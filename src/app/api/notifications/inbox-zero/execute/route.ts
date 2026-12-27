@@ -17,6 +17,7 @@ import {
   parseInboxZeroRules,
   withoutJevTriage,
 } from "@/utils/controllers/notifications/inboxZero";
+import type { UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -38,7 +39,7 @@ const inboxZeroExecuteBodySchema = z.object({
 });
 
 const loadPreview = async (
-  userId: number,
+  userId: UserId | number,
   rules: NonNullable<ReturnType<typeof parseInboxZeroRules>>,
   db: Pick<Prisma.TransactionClient, "notification" | "section">,
   now: Date
@@ -67,7 +68,7 @@ const publicPreview = (
 };
 
 const previewChanged = async (
-  userId: number,
+  userId: UserId | number,
   rules: NonNullable<ReturnType<typeof parseInboxZeroRules>>
 ) => {
   const preview = await loadPreview(userId, rules, prisma, new Date());

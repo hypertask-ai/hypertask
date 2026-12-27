@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import type { UserId } from "@/lib/ids";
 
 export const MY_TASKS_SCOPE_VALUES = [
   "assigned",
@@ -31,7 +32,7 @@ export function effectiveMyTasksScopes(
 }
 
 export function buildMyTasksScopeOr(
-  userId: number,
+  userId: UserId | number,
   scopes: MyTasksScope[],
 ): Prisma.TaskWhereInput[] {
   const clauses: Prisma.TaskWhereInput[] = [];

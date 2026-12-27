@@ -19,7 +19,7 @@ async function handler(request: NextRequest) {
     return NextResponse.json(response);
   } catch (error) {
     console.log("[trash] getTrashByProjectId failed", { error });
-    return NextResponse.json(error, { status: 500 });
+    return NextResponse.json({ message: "Internal server error" }, { status: 500 });
   }
 }
 

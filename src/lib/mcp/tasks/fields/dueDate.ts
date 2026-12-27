@@ -23,7 +23,10 @@ export async function updateTaskDueDate(context: TaskUpdateFieldContext, task: T
             }),
         })
         if (!dueDateResponse.ok) {
-            const errorData = await dueDateResponse.json().catch(() => null)
+            const errorData = await dueDateResponse.json().catch((error: unknown) => {
+                console.warn('[MCP Update Task] Could not parse the due date error response', error instanceof Error ? error.name : 'unknown')
+                return null
+            })
             const message = toErrorMessage(
                 errorData,
                 `Due date update failed: ${dueDateResponse.status}`
@@ -31,6 +34,9 @@ export async function updateTaskDueDate(context: TaskUpdateFieldContext, task: T
             const code = (errorData as { code?: unknown } | null)?.code
             throw (typeof code === 'string' ? forwardedRefusal(dueDateResponse.status, code, message, 'due_date') : null) ?? new ServerError(message)
         }
-        await dueDateResponse.json().catch(() => null)
+        await dueDateResponse.json().catch((error: unknown) => {
+            console.warn('[MCP Update Task] Could not parse the due date response', error instanceof Error ? error.name : 'unknown')
+            return null
+        })
     }
 }

@@ -18,7 +18,7 @@ function harness(t, options) {
   }
   const calls = [], reports = [], usage = [], pending = [], logs = [], redis = new Map();
   t.mock.method(console, "error", (...args) => logs.push(args));
-  const flags = stubFlags({ "htpr-8049-always-use-this-key": false, "htpr-7732-baseten-byok": false });
+  const flags = stubFlags({ "htpr-8049-always-use-this-key": false });
   const prisma = {
     aiUsage: { aggregate: async () => ({ _sum: { costUsd: options.spent ?? 0 } }) },
     team: { findUnique: async () => ({ id: "team-1", aiProviderSettings: {}, compedUntil: null, compedPlan: null }) },

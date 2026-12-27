@@ -34,6 +34,7 @@ import {
   streamStoppedOnDailyAllowance,
   streamStoppedOnSpentAllowance,
 } from "@/lib/nativeAgent/heartbeatTurnEnvelope";
+import type { TeamId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -72,7 +73,7 @@ function heartbeatSelfCallBase(): string {
 
 type AgentCandidate = {
   id: string;
-  userId: number;
+  userId: UserId | number;
   displayName: string;
   heartbeatAt: Date | null;
 };
@@ -172,7 +173,7 @@ const deliverCompletedExecution = async (
 const deliverAllowanceExhaustedNotice = async (
   agent: AgentCandidate,
   periodKey: string,
-  teamId: string | null,
+  teamId: TeamId | string | null,
 ) => {
   const delivery = await deliverAgentMessageNotification({
     db: prisma,
@@ -475,7 +476,10 @@ async function runHeartbeat(request: NextRequest) {
             take: 1,
           },
         },
-      }).catch(() => undefined);
+      }).catch((error: unknown) => {
+        console.warn("native agent heartbeat: inbox probe failed", error);
+        return undefined;
+      });
       const inbox = probe === null
         ? { ok: false as const, kind: "not_found" as const }
         : probe?.notificationsToAgent.length === 0
@@ -562,7 +566,9 @@ async function runHeartbeat(request: NextRequest) {
           error instanceof HeartbeatClaimLostError
             ? "heartbeat claim was won by another invocation"
             : `durable claim failed: ${errorText(error)}`,
-        ).catch(() => undefined);
+        ).catch((error: unknown) => {
+          console.warn("native agent heartbeat: execution failure not recorded", error);
+        });
         if (error instanceof HeartbeatClaimLostError) continue;
         throw error;
       }

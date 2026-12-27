@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 class ManagedSmartSplitMutationError extends Error {
   constructor() {
@@ -60,7 +61,7 @@ test("create-view overwrite returns 409 before mutating a smart split", async ()
       upsert: async () => ({ id: "project-view-15", default_view: null }),
     },
   };
-  const route = load("src/pages/api/projects/views/create-view.ts", {
+  const route = callAppRoute(load("src/app/api/projects/views/create-view/route.ts", {
     "src/lib/prisma.ts": { default: prisma },
     "src/lib/realtime/server.ts": { broadcastBoardChange: () => undefined },
     "src/utils/controllers/projects/views/viewsHelperAPIfunctions.ts": {
@@ -77,7 +78,7 @@ test("create-view overwrite returns 409 before mutating a smart split", async ()
     "src/lib/auth/getSessionUser.ts": {
       getSessionUser: async () => ({ userId: 6, source: "legacy", needsBridge: true }),
     },
-  }).default;
+  }));
   const res = response();
 
   await route({
@@ -115,7 +116,7 @@ test("private saves never select a same-title public team view", async () => {
       },
     },
   };
-  const route = load("src/pages/api/projects/views/create-view.ts", {
+  const route = callAppRoute(load("src/app/api/projects/views/create-view/route.ts", {
     "src/lib/prisma.ts": { default: prisma },
     "src/lib/realtime/server.ts": { broadcastBoardChange: () => undefined },
     "src/utils/controllers/projects/views/viewsHelperAPIfunctions.ts": {
@@ -132,7 +133,7 @@ test("private saves never select a same-title public team view", async () => {
     "src/lib/auth/getSessionUser.ts": {
       getSessionUser: async () => ({ userId: 6, source: "legacy", needsBridge: true }),
     },
-  }).default;
+  }));
   const res = response();
 
   await route({
@@ -163,7 +164,7 @@ test("update-view returns 409 before mutating a smart split", async () => {
       upsert: async () => ({ id: "project-view-15" }),
     },
   };
-  const route = load("src/pages/api/projects/views/update-view.ts", {
+  const route = callAppRoute(load("src/app/api/projects/views/update-view/route.ts", {
     "src/lib/prisma.ts": { default: prisma },
     "src/lib/realtime/server.ts": { broadcastBoardChange: () => undefined },
     "src/utils/controllers/projects/views/viewsHelperAPIfunctions.ts": {
@@ -179,7 +180,7 @@ test("update-view returns 409 before mutating a smart split", async () => {
     "src/lib/auth/getSessionUser.ts": {
       getSessionUser: async () => ({ userId: 6, source: "legacy", needsBridge: true }),
     },
-  }).default;
+  }));
   const res = response();
 
   await route({

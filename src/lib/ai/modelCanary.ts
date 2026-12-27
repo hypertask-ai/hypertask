@@ -1,3 +1,4 @@
+import type { TeamId } from "@/lib/ids";
 import { randomUUID } from "node:crypto";
 import { streamText } from "ai";
 import { selectModel } from "@/lib/ai/chatStream/models";
@@ -102,7 +103,7 @@ function originalError(error: unknown) {
   return current;
 }
 
-export async function probeModelCanary(option: TAiModelOption, lane: string, credential: string | undefined, teamId: string, signal: AbortSignal) {
+export async function probeModelCanary(option: TAiModelOption, lane: string, credential: string | undefined, teamId: TeamId | string, signal: AbortSignal) {
   const started = Date.now();
   let stage: Stage = lane === "gateway" ? "gateway" : "provider";
   try {

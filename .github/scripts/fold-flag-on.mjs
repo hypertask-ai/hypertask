@@ -121,11 +121,15 @@ function isReference(node, ts) {
   if (parent.name === node || parent.propertyName === node || (ts.isQualifiedName(parent) && parent.right === node)) return false;
   return !ts.isImportClause(parent) && !ts.isNamespaceImport(parent) && !ts.isExportSpecifier(parent) && !ts.isLabeledStatement(parent) && !ts.isBreakOrContinueStatement(parent);
 }
-function droppable(node, ts) {
+const isFlagSnapshotRead = (node, ts) => {
+  const call = ts.isAwaitExpression(node) ? strip(node.expression, ts) : null;
+  return Boolean(call) && ts.isCallExpression(call) && ts.isIdentifier(call.expression) && call.expression.text === "featureFlagsForUser" && call.arguments.every((argument) => droppable(argument, ts));
+};
+function droppable(node, ts, allowed = () => false) {
   let safe = true;
   const kind = ts.SyntaxKind;
   const scan = (child) => {
-    if (!safe || ts.isFunctionLike(child)) return;
+    if (!safe || ts.isFunctionLike(child) || allowed(child, ts)) return;
     const updates = (ts.isPrefixUnaryExpression(child) || ts.isPostfixUnaryExpression(child)) && [kind.PlusPlusToken, kind.MinusMinusToken].includes(child.operator);
     const assigns = ts.isBinaryExpression(child) && child.operatorToken.kind >= kind.FirstAssignment && child.operatorToken.kind <= kind.LastAssignment;
     if (ts.isAwaitExpression(child) || ts.isYieldExpression(child) || ts.isNewExpression(child) || ts.isSpreadElement(child) || ts.isTaggedTemplateExpression(child) || updates || assigns ||
@@ -286,7 +290,7 @@ function foldFlagExtended(filePath, source, symbol, ts, key, target) {
 function foldOnce(filePath, source, symbol, ts, key, target) {
   const file = parseSource(filePath, source, ts);
   if (!file) return null;
-  const aliases = new Map(), declared = [], references = [], edits = [], objectMaps = new Map(), dropped = new Set(), paramReaders = new Map(), readers = new Set(), conditionals = new Map(), foldedConditionals = new Set();
+  const aliases = new Map(), declared = [], references = [], edits = [], objectMaps = new Map(), dropped = new Set(), paramReaders = new Map(), readers = new Set(), conditionals = new Map(), foldedConditionals = new Set(), emptiedMaps = new Set();
   let bindings = [], blocked = false;
   const before = referencesIn(file, ts);
   const isSymbol = (node) => Boolean(node) && ts.isIdentifier(node) && node.text === symbol;
@@ -353,7 +357,7 @@ function foldOnce(filePath, source, symbol, ts, key, target) {
     ? (aliases.get(node.text) ?? []).find(({ scope }) => scope.pos <= node.pos && node.end <= scope.end)?.value
     : undefined;
   const isAlias = (node) => aliasValue(node) !== undefined;
-  const finish = (text) => parseSource(filePath, text, ts) && !mentions(text, symbol) && !(key && mentions(text, key)) ? text : null;
+  const finish = (text) => parseSource(filePath, text, ts) && !mentions(text, symbol) && !(key && mentions(text, key)) && ![...emptiedMaps].some((name) => mentions(text, name)) ? text : null;
   const lineEdit = (node) => {
     const span = statementSpan(source, node.getStart(file), node.getEnd());
     if (span) edits.push([span[0], span[1], ""]); else blocked = true;
@@ -643,13 +647,13 @@ function foldOnce(filePath, source, symbol, ts, key, target) {
     ts.forEachChild(node, visit);
   }
   visit(file);
-  for (const entry of objectMaps.values()) {
+  for (const [name, entry] of objectMaps) {
     const elements = [...entry.literal.properties];
     const drop = new Set(elements.flatMap((element, index) => dropped.has(element) ? [index] : []));
     if (!drop.size) continue;
     const removals = dropElements(elements, drop, file);
-    if (!removals) { blocked = true; break; }
-    edits.push(...removals);
+    if (!removals) emptiedMaps.add(name);
+    edits.push(...(removals ?? [[entry.literal.getStart(file), entry.literal.getEnd(), "{}"]]));
   }
   for (const binding of bindings) lineEdit(binding.statement);
   for (const entry of foldedConditionals) lineEdit(entry.statement);
@@ -746,7 +750,7 @@ function foldOnce(filePath, source, symbol, ts, key, target) {
       if (!ts.isVariableStatement(statement) || statement.declarationList.declarations.length !== 1 || !(statement.declarationList.flags & ts.NodeFlags.Const) ||
           statement.modifiers?.length || !declaration.initializer) return;
       const initializer = strip(declaration.initializer, ts);
-      if (!droppable(initializer, ts) && !ts.isCallExpression(initializer)) return;
+      if (!droppable(initializer, ts, emptiedMaps.size ? isFlagSnapshotRead : undefined) && !ts.isCallExpression(initializer)) return;
       const targets = [statement];
       const findAssignments = (node) => {
         if (ts.isExpressionStatement(node)) {

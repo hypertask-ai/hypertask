@@ -52,6 +52,7 @@ function render({ mobile = false, current = playlist[0] } = {}) {
     "./ArchiveTaskNotifications": { default: () => null },
     "./RemindMeTaskDetail": { default: () => null },
     "./ShareTaskButton": { default: () => null },
+    "../PhoneTicket/PhoneTicketBar": { default: () => null },
     "./HTCButton": { default: () => null },
   };
   const TaskDetailTitleContainer = loadModule("src/components/PageComponents/TaskDetail/TopRow/TaskDetailTitleContainer.tsx", stubs).default;

@@ -1,3 +1,4 @@
+import type { TaskId } from '@/lib/ids'
 import { searchPreviewText, searchComments, searchTasks } from '@/utils/controllers/turbopuffer/turbopufferHelper'
 import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
@@ -53,7 +54,7 @@ export async function rankedSearchWhere(
     const taskWhere: Prisma.TaskWhereInput = { AND: [effectiveWhere, extraWhere] }
     const commentTaskWhere: Prisma.TaskWhereInput = { AND: [stripPositiveCommentWhere(where), extraWhere] }
     let cursorValid = true
-    let page: { taskId: number }[]
+    let page: { taskId: TaskId | number }[]
     if (taskOrderBy) {
       page = (await prisma.task.findMany({
         where: taskWhere, select: { id: true }, orderBy: taskOrderBy, take: limit,
@@ -105,7 +106,7 @@ export async function rankedSearchWhere(
           const pageTaskIds = page.map(({ taskId }) => taskId)
           const rawRows = await prisma.$queryRaw<{
             id: number
-            taskId: number
+            taskId: TaskId | number
             commentText: string | null
             text: string | null
             createdAt: Date

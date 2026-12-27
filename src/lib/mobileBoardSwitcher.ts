@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import type { IProject } from "@/models/model";
 import {
   orderBoardsForSwitcher,
@@ -57,5 +58,5 @@ export const getNextMobileBoardSelection = (
   return Math.max(selectedIndex - 1, 0);
 };
 
-export const getMobileBoardOptionId = (projectId: number): string =>
+export const getMobileBoardOptionId = (projectId: ProjectId | number): string =>
   `mobile-board-option-${projectId}`;

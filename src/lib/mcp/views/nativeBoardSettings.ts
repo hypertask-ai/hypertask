@@ -1,3 +1,4 @@
+import type { ProjectId } from '@/lib/ids';
 import { RefusalError } from '@/lib/api/refusalError';
 import prisma from '@/lib/prisma';
 import { sanitizeBoardFilters } from '@/utils/helperFunctions/Views/BoardFilterSanitizer';
@@ -141,7 +142,7 @@ export function normalizeNativeBoardFilters(value: unknown) {
   return sanitized;
 }
 
-export async function canonicalBoardColumns(projectId: number, visibleSectionIds: unknown) {
+export async function canonicalBoardColumns(projectId: ProjectId | number, visibleSectionIds: unknown) {
   if (!Array.isArray(visibleSectionIds)) {
     throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'visible_section_ids must be an array', forwarded: true });
   }
@@ -166,7 +167,7 @@ export async function canonicalBoardColumns(projectId: number, visibleSectionIds
   }));
 }
 
-export async function allBoardColumns(projectId: number) {
+export async function allBoardColumns(projectId: ProjectId | number) {
   const sections = await prisma.section.findMany({
     where: { projectId, deleted: false },
     select: { id: true },

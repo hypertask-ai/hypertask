@@ -4,10 +4,11 @@ import { isGuestUser } from "@/lib/demo/guest";
 import { computeActivationForUser } from "@/lib/analytics/activationFacts";
 import { captureAnalyticsOccurrence, serverAnalyticsProperties } from "./analyticsOccurrences";
 import { legacyAccountCategory } from "./savedWorkAnalytics";
+import type { UserId } from "@/lib/ids";
 
 const ACTIVATION_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
-export async function captureActivationCompleted(userId: number, occurredAt = new Date()): Promise<void> {
+export async function captureActivationCompleted(userId: UserId | number, occurredAt = new Date()): Promise<void> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { id: true, uid: true, email: true, joinedAt: true },

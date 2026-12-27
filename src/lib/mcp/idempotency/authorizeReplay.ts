@@ -63,7 +63,8 @@ export async function authorizeIdempotencyReplay(result: object, principal: Boar
       }
     }
     await visit(result);
-    if (!resources) throw new IdempotencyAccessError();
+    const boardless = "projectId" in result && result.projectId === null;
+    if (!resources && !boardless) throw new IdempotencyAccessError();
   } catch {
     throw new IdempotencyAccessError();
   }

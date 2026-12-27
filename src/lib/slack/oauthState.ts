@@ -1,3 +1,4 @@
+import type { UserId, TeamId } from "@/lib/ids";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 const STATE_TTL_MS = 10 * 60 * 1000;
@@ -9,8 +10,8 @@ export type SlackOAuthState = {
   expiresAt: number;
   issuedAt: number;
   nonce: string;
-  teamId: string;
-  userId: number;
+  teamId: TeamId | string;
+  userId: UserId | number;
   version: 2;
 };
 
@@ -35,7 +36,7 @@ function stateSignature(encodedPayload: string, secret: string): string {
 }
 
 export function createSlackOAuthState(
-  input: { nonce: string; teamId: string; userId: number },
+  input: { nonce: string; teamId: TeamId | string; userId: UserId | number },
   secret: string,
   nowMs = Date.now(),
 ): string {

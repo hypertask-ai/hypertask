@@ -24,7 +24,7 @@ const { selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
 const { appendAgentChatTools } = load('src/lib/mcp-server/tools/chat-inbox.tool.ts')
 const { searchCodeCatalog } = load('src/lib/mcp-server/code-search.ts')
 
-const TOP_1_RATE = 0.9
+const TOP_1_RATE = 0.95
 const NARROW_ACTIONS = 4
 
 const intentFamilies = {
@@ -82,6 +82,64 @@ const narrowedActions = {
   'notify me when this ticket changes': ['follow'],
 }
 
+const safeRoutes = {
+  'remove myself from a ticket': ['tasks', 'assign'],
+  'take me off this ticket': ['tasks', 'assign'],
+  'remove the person from this card': ['tasks', 'assign'],
+  'shut down a board we no longer use': ['projects', 'archive'],
+  'close down an old board': ['projects', 'archive'],
+  'shut the old board down': ['projects', 'archive'],
+  'retire a project': ['projects', 'archive'],
+  'answer the person who messaged me in chat': ['chat_reply'],
+  'read the discussion on a ticket': ['comments', 'list'],
+  'show me what people said on this ticket': ['comments', 'list'],
+  'which tickets are stuck waiting on me': ['tasks', 'list'],
+  'put away finished tickets': ['tasks', 'archive'],
+  'put finished tickets away': ['tasks', 'archive'],
+  "this ticket can't start until another one is done": ['tasks', 'link'],
+  'this ticket depends on the API card': ['tasks', 'link'],
+  'resend a webhook that failed to arrive': ['webhooks', 'replay'],
+  'remove Sarah from this ticket': ['tasks', 'assign', 'update', 'unlink'],
+  'remove the label from this ticket': ['tasks', 'update'],
+  'delete this ticket': ['tasks', 'delete'],
+  'remove this ticket from the board': ['tasks', 'delete'],
+}
+
+const auditRoutes = {
+  'who is waiting on me': ['tasks', 'list'],
+  'close an old board': ['projects', 'archive'],
+  'delete a board': ['projects', 'archive'],
+  "what's on my plate today": ['tasks', 'list'],
+  'add a tag to a ticket': ['tasks', 'update'],
+  'bring back an archived page': ['pages', 'restore'],
+  'stop being assigned to this': ['tasks', 'assign'],
+  'add a dropdown field to the board': ['custom_fields', 'list'],
+  'who am I logged in as': ['user_context', 'get'],
+  'how many hours did I log last week': ['time', 'report'],
+  'undo deleting a ticket': ['tasks', 'update'],
+  'read the comments on a ticket': ['comments', 'list'],
+  'install a skill': ['skills', 'import'],
+  'list webhooks': ['webhooks', 'get'],
+  'unassign me': ['tasks', 'assign'],
+  'set up webhooks': ['webhooks', 'configure'],
+}
+
+const neighbourRoutes = {
+  'close this ticket': ['tasks', 'update'],
+  'close a ticket on the old board': ['tasks', 'update'],
+  'delete a board view': ['views', 'delete'],
+  'delete a column from the board': ['sections', 'delete'],
+  'add a label to the board': ['labels', 'create'],
+  'add a comment to a ticket': ['comments', 'add'],
+  'change the due date field on a ticket': ['tasks', 'update'],
+  'log 3 hours on this ticket': ['time', 'log'],
+  'stop my timer': ['time', 'stop'],
+  'unarchive this notification': ['inbox', 'unarchive'],
+  'delete the webhook': ['webhooks', 'delete'],
+}
+
+const humanCatalog = () => selectMcpTools(resolvePortableTools(MCP_TOOLS), true, {}, ...Array(10).fill(true)).filter((tool) => !tool.hidden)
+
 async function agentCatalog() {
   const tools = selectMcpTools(resolvePortableTools(MCP_TOOLS), true, { agent: true, agentRole: 'write' }, ...Array(10).fill(true))
   return (await appendAgentChatTools(tools, { agentId: 'agent-1', user: { id: 7 } })).filter((tool) => !tool.hidden)
@@ -109,6 +167,33 @@ test('undo, hand-over and put-away phrases narrow to one ticket action', async (
     assert.equal(top.name, 'hypertask_tasks', query)
     assert.ok(top.matchedActions.every((action) => expected.includes(action)), `"${query}" matched ${top.matchedActions}`)
   }
+})
+
+test('unassign, shut-down, waiting and resend phrases never reach a destructive or opposite action', async () => {
+  const catalog = await agentCatalog()
+  for (const [query, [tool, ...actions]] of Object.entries(safeRoutes)) {
+    const [top] = searchCodeCatalog(catalog, query, 5).tools
+    assert.deepEqual([top.name, ...top.matchedActions], [`hypertask_${tool}`, ...actions], query)
+  }
+})
+
+test('audited everyday phrases and their near neighbours reach exactly one tool and action for agents and people', async () => {
+  for (const catalog of [await agentCatalog(), humanCatalog()]) {
+    for (const [query, [tool, action]] of Object.entries({ ...auditRoutes, ...neighbourRoutes })) {
+      const [top] = searchCodeCatalog(catalog, query, 5).tools
+      assert.deepEqual([top.name, ...top.matchedActions], [`hypertask_${tool}`, action], query)
+    }
+  }
+})
+
+test('taking a board out of a list never offers to archive the board', async () => {
+  const [top] = searchCodeCatalog(await agentCatalog(), 'remove the board from my sidebar', 5).tools
+  assert.notDeepEqual(top.matchedActions, ['archive'])
+})
+
+test('asking which tickets are blocked never offers to link them', async () => {
+  const [top] = searchCodeCatalog(await agentCatalog(), 'which tickets are blocked by this one', 5).tools
+  assert.ok(!top.matchedActions.includes('link'), String(top.matchedActions))
 })
 
 function transport(t, headersOn) {

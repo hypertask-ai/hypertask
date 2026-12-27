@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { reportMcpOperationCrash } from "@/lib/mcp/operationCrashReport";
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
@@ -20,7 +21,7 @@ import {
   resolveMcpAddMemberTarget,
 } from "@/lib/mcp/projects/addMemberTarget";
 
-export async function GET(request: NextRequest, props: { params: Promise<{ projectId: string }> }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ projectId: `${ProjectId}` | string }> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
   try {
@@ -100,7 +101,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
   })(request)
 }
 
-export async function POST(request: NextRequest, props: { params: Promise<{ projectId: string }> }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ projectId: `${ProjectId}` | string }> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
   try {

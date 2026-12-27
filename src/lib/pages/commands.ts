@@ -1,5 +1,6 @@
 import { CommandMode } from "@/models/enums";
 import type { CommandGroup } from "@/components/Modals/commands/HTC/HTCTypes";
+import type { ProjectId } from "@/lib/ids";
 
 export function pageCommandGroups(pathname: string | null): CommandGroup[] {
   const commandLists = [
@@ -11,7 +12,7 @@ export function pageCommandGroups(pathname: string | null): CommandGroup[] {
   return [{ group: "Pages", commandLists }];
 }
 
-export function pageCreationTarget({ pathname, projectId }: { pathname: string | null; projectId?: number }):
+export function pageCreationTarget({ pathname, projectId }: { pathname: string | null; projectId?: ProjectId | number }):
   | { kind: "current-surface" }
   | { kind: "navigate"; href: string } {
   if (pathname === "/pages" || pathname?.startsWith("/detail/")) return { kind: "current-surface" };

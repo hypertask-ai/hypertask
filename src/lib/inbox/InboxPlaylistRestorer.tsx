@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useGetNotifications } from "@/hooks/Inbox/useGetNotifications";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { decisionsSplitName } from "@/lib/configs/inbox.config";
 import { NEEDS_YOU_SPLIT } from "@/lib/inbox/needsYou";
 import {
@@ -14,8 +15,8 @@ import { tasksPlayListAtom } from "@/store";
 import { useRecoilState } from "@/lib/state";
 
 type Props = {
-  userId: number;
-  task: { projectId: number; uniqueIndex: number };
+  userId: UserId | number;
+  task: { projectId: ProjectId | number; uniqueIndex: number };
 };
 
 const InboxPlaylistRestorer = ({ userId, task }: Props) => {

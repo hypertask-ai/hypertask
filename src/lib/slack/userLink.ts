@@ -1,3 +1,4 @@
+import type { UserId, TeamId } from "@/lib/ids";
 import type { Prisma } from "@prisma/client";
 
 import { decryptSecret } from "@/lib/crypto/byokCipher";
@@ -41,7 +42,7 @@ export type SlackActor = {
   slackTeamId: string;
   slackUserId: string;
   teamAiProviderSettings: unknown;
-  teamId: string;
+  teamId: TeamId | string;
   user: LinkedSlackUser;
 };
 
@@ -61,7 +62,7 @@ export function selectConfirmedUniqueTeamMember(
 
 export async function isSlackInstallTeamMember(
   installId: string,
-  userId: number,
+  userId: UserId | number,
 ): Promise<boolean> {
   const install = await prisma.slackInstall.findFirst({
     where: {
@@ -177,7 +178,7 @@ export async function getSlackAutoLinkDisabledUserId(
 export async function setSlackAutoLinkDisabled(
   installId: string,
   slackUserId: string,
-  userId: number | null,
+  userId: UserId | number | null,
 ): Promise<void> {
   const redis = await getRedis();
   const key = slackAutoLinkDisabledKey(installId, slackUserId);
@@ -186,7 +187,7 @@ export async function setSlackAutoLinkDisabled(
 }
 
 async function listSlackInstallTeamMembers(
-  teamId: string,
+  teamId: TeamId | string,
 ): Promise<SlackTeamMember[]> {
   const team = await prisma.team.findUnique({
     where: { id: teamId },

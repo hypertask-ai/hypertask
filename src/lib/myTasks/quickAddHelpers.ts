@@ -13,14 +13,15 @@ import {
   parseMyTasksDefaultBoardId,
   type MyTasksViewConfig,
 } from "@/models/MyTasksView";
+import type { ProjectId, TaskId } from "@/lib/ids";
 
 export const MY_TASKS_QUICK_ADD_DEFAULT_BOARD_KEY =
   "htpr-6460-my-tasks-default-board";
 
 export function resolveMyTasksQuickAddBoardId(
   defaultBoardId: unknown,
-  writableBoardIds: ReadonlySet<number> | readonly number[] | undefined,
-): number | null {
+  writableBoardIds: ReadonlySet<ProjectId | number> | readonly (ProjectId | number)[] | undefined,
+): ProjectId | number | null {
   const parsed = parseMyTasksDefaultBoardId(defaultBoardId);
   if (parsed === null) return null;
   if (writableBoardIds === undefined) return parsed;
@@ -52,7 +53,7 @@ type QuickAddVisibilityOptions = {
 
 export function myTasksQuickAddTaskVisibleInPayload(
   payload: MyTasksListPayload,
-  taskId: number,
+  taskId: TaskId | number,
   options: QuickAddVisibilityOptions,
 ): boolean {
   const now = new Date();

@@ -14,6 +14,7 @@ import useAppShellSurfaceShortcuts from "@/hooks/Homepage/useAppShellSurfaceShor
 import { useGetNotificationCount } from "@/hooks/Inbox/useGetNotifications";
 import { PRESS_FEEDBACK } from "@/lib/configs/general.config";
 import { cn } from "@/utils/undoActions/helperFuncs";
+import { useShownPath } from "@/hooks/Task Detail/useShownPath";
 import { shouldShowMobilePrimaryDock } from "./mobileShellVisibility";
 import {
   clearMobileDockHeight,
@@ -26,7 +27,7 @@ interface MobileTabBarProps {
 }
 
 const MobileTabBar = ({ currentUserId }: MobileTabBarProps) => {
-  const pathname = usePathname();
+  const pathname = useShownPath(usePathname());
   const hydrated = useHydrated();
   const openerDisabled = !hydrated;
   const dockRef = useRef<HTMLElement>(null);

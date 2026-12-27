@@ -42,10 +42,10 @@ function gatedValue(file, name, bindings, extraNames = [], flagName) {
 
 const visibility = { restore: false, loaded: true };
 
-function groups(showHistory, graphite2Enabled = false, isMobile = false, kanbanSelectAllEnabled, removeImageGeneration = false) {
+function groups(showHistory, isMobile = false, kanbanSelectAllEnabled, removeImageGeneration = false) {
   const getCommands = gatedValue(palette, "getCommands", {
-    getAllCommands, useCallback: (callback) => callback, isMobile, keepAiChatClosedKeywords: "", aiChatAutoOpenCommandName: "", blockerCommentEnabled: false, shareKeyLabels: false, removeImageGeneration, graphite2Enabled, visibility,
-  }, ["getThemeCommands", "getLegacyCommands"], "(graphite2Enabled) || visibility.restore || !visibility.loaded");
+    getAllCommands, useCallback: (callback) => callback, isMobile, keepAiChatClosedKeywords: "", aiChatAutoOpenCommandName: "", blockerCommentEnabled: false, shareKeyLabels: false, removeImageGeneration, visibility,
+  }, ["getThemeCommands", "getLegacyCommands"], "(visibility.restore) || !visibility.loaded");
   return getCommands({ context: "Task", kanbanSelectAllEnabled, taskOptions: { showHistory, isKanban: false } });
 }
 
@@ -64,24 +64,22 @@ function searchCommands(commandGroups, query) {
   return result.flatMap((group) => group.commandLists);
 }
 
-for (const graphite2Enabled of [false, true]) {
-  for (const isMobile of [false, true]) {
-    for (const shown of [false, true]) {
-      test(`graphite 2 ${graphite2Enabled}, mobile ${isMobile}, log ${shown ? "shown" : "hidden"}: name, aliases and shortcut`, () => {
-        const commandGroups = groups(shown, graphite2Enabled, isMobile);
-        const matches = commandGroups.flatMap((group) => group.commandLists).filter((command) => command.key === "toggleHistory");
-        assert.equal(matches.length, 1);
-        const command = matches[0];
-        assert.equal(command.name, `${shown ? "Hide" : "Show"} agent log`);
-        assert.equal(command.commandMode, CommandMode.ToggleHistory);
-        assert.deepEqual(command.keyboard, ["CTRL", "SHIFT", "H"]);
-        assert.ok(command.keywords.includes("agent log agent entries"));
-        for (const keyword of ["history", "activity", "log"]) assert.ok(command.keywords.split(" ").includes(keyword));
-        for (const query of ["agent log", "AGENT LOG", "agent entries", "history", "activity", "log"]) {
-          assert.ok(searchCommands(commandGroups, query).some((match) => match.key === command.key), `Missing result for ${query}`);
-        }
-      });
-    }
+for (const isMobile of [false, true]) {
+  for (const shown of [false, true]) {
+    test(`mobile ${isMobile}, log ${shown ? "shown" : "hidden"}: name, aliases and shortcut`, () => {
+      const commandGroups = groups(shown, isMobile);
+      const matches = commandGroups.flatMap((group) => group.commandLists).filter((command) => command.key === "toggleHistory");
+      assert.equal(matches.length, 1);
+      const command = matches[0];
+      assert.equal(command.name, `${shown ? "Hide" : "Show"} agent log`);
+      assert.equal(command.commandMode, CommandMode.ToggleHistory);
+      assert.deepEqual(command.keyboard, ["CTRL", "SHIFT", "H"]);
+      assert.ok(command.keywords.includes("agent log agent entries"));
+      for (const keyword of ["history", "activity", "log"]) assert.ok(command.keywords.split(" ").includes(keyword));
+      for (const query of ["agent log", "AGENT LOG", "agent entries", "history", "activity", "log"]) {
+        assert.ok(searchCommands(commandGroups, query).some((match) => match.key === command.key), `Missing result for ${query}`);
+      }
+    });
   }
 }
 
@@ -90,18 +88,14 @@ test("the palette memoizes the registry and keeps selection and theme arguments 
   assert.match(memo.text, /buildPaletteCommands\(/);
   assert.match(read("src/components/Modals/commands/HTC/buildPaletteCommands.ts"), /getCommands\(\{[\s\S]*?\.\.\.contextOptions,/);
   assert.ok(memo.declaration.initializer.arguments[1].elements.some((node) => node.getText(memo.source) === "getCommands"));
-  for (const graphite2Enabled of [false, true]) {
-    for (const isMobile of [false, true]) {
-      for (const kanbanSelectAllEnabled of [false, true]) {
-        const options = { context: "Task", kanbanSelectAllEnabled, taskOptions: { showHistory: false, isKanban: false } };
-        const commandGroups = groups(false, graphite2Enabled, isMobile, kanbanSelectAllEnabled);
-        const commands = commandGroups.flatMap((group) => group.commandLists);
-        assert.ok(commands.some((command) => command.key === "lightTheme"));
-        assert.ok(commands.some((command) => command.key === "amoledTheme"));
-        assert.deepEqual(commandGroups, graphite2Enabled
-          ? getAllCommands(options, kanbanSelectAllEnabled, false, "", "", false, true, true, true, visibility)
-          : getAllCommands(options, kanbanSelectAllEnabled, false, "", "", false, true, true));
-      }
+  for (const isMobile of [false, true]) {
+    for (const kanbanSelectAllEnabled of [false, true]) {
+      const options = { context: "Task", kanbanSelectAllEnabled, taskOptions: { showHistory: false, isKanban: false } };
+      const commandGroups = groups(false, isMobile, kanbanSelectAllEnabled);
+      const commands = commandGroups.flatMap((group) => group.commandLists);
+      assert.ok(commands.some((command) => command.key === "lightTheme"));
+      assert.ok(commands.some((command) => command.key === "amoledTheme"));
+      assert.deepEqual(commandGroups, getAllCommands(options, kanbanSelectAllEnabled, false, "", "", false, true, true));
     }
   }
   const command = getAllCommands({ context: "Task" }).flatMap((group) => group.commandLists).find((item) => item.key === "toggleHistory");
@@ -163,12 +157,10 @@ test("shared commands default to showing image settings", () => {
   }
 });
 
-test("image settings command is gone from both palette modes", () => {
-  for (const graphite2Enabled of [false, true]) {
-    const commands = groups(false, graphite2Enabled, false, false)
-      .flatMap((group) => group.commandLists);
-    assert.equal(commands.some((command) => command.key === "settingsAiFeaturesImageGeneration"), false);
-  }
+test("image settings command is gone from the palette", () => {
+  const commands = groups(false, false, false)
+    .flatMap((group) => group.commandLists);
+  assert.equal(commands.some((command) => command.key === "settingsAiFeaturesImageGeneration"), false);
 });
 
 test("stale image results are always hidden and never dispatch", () => {

@@ -1,4 +1,6 @@
-export function slackConnectHref(teamId: string | null | undefined): string {
+import type { TeamId, UserId } from "@/lib/ids";
+
+export function slackConnectHref(teamId: TeamId | string | null | undefined): string {
   const id = teamId?.trim();
   return id
     ? `/api/slack/install?teamId=${encodeURIComponent(id)}`
@@ -6,10 +8,10 @@ export function slackConnectHref(teamId: string | null | undefined): string {
 }
 
 export async function resolveSlackInstallTeamId(
-  userId: number,
+  userId: UserId | number,
   requestedTeamId: string | null | undefined,
-  hasAccess: (userId: number, teamId: string) => Promise<boolean>,
-  soleTeamId: (userId: number) => Promise<string | null>,
+  hasAccess: (userId: UserId | number, teamId: TeamId | string) => Promise<boolean>,
+  soleTeamId: (userId: UserId | number) => Promise<string | null>,
 ): Promise<string | null> {
   const requested = requestedTeamId?.trim() ?? "";
   if (requested) {

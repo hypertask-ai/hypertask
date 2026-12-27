@@ -25,7 +25,8 @@ import AttachmentView from "@/components/Common/AttachmentsView";
 import DescriptonBody from "./DescriptionContainer/DescriptonBody";
 import { StaticDescriptionFrame } from "./DescriptionContainer/StaticDescriptionShell";
 import { linkifyHtml } from "@/utils/helperFunctions/linkifyHtml";
-import TaskInfo, { TaskInfoLateDetails } from "../TaskInfoColumn/TaskInfo";
+import { TaskInfoLateDetails } from "../TaskInfoColumn/TaskInfo";
+import PhoneTicketInfo from "../PhoneTicket/PhoneTicketInfo";
 import type { ITaskInfoContainer } from "../TaskInfoColumn/taskInfoHelpers";
 import { taskDetailSpacing } from "@/lib/configs/taskDetail.config";
 import BaseCommentAndDescriptionContainer from "./BaseCommentAndDescriptionContainer";
@@ -161,7 +162,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
 
           if (currentItemIndex === taskInfoVirtualIndex && _mbl) {
             contentToRender = (
-              <TaskInfo
+              <PhoneTicketInfo
                 showAssignModal={showAssignModal}
                 toggleModal={toggleModal}
                 slugs={slugs}

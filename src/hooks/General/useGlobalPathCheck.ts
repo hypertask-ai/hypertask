@@ -12,7 +12,8 @@ import { useEffect, useState } from "react";
 import { useRecoilState } from "@/lib/state";
 
 const useGlobalPathCheck = (currentUser: IUser | null, drawnByServer = false) => {
-  const [allowShowSettings, setAllowShowSettings] = useState(drawnByServer);
+  const pathname = usePathname();
+  const [allowShowSettings, setAllowShowSettings] = useState(drawnByServer || pathname?.startsWith("/detail/") === true);
   const [showTrialModal, setShowTrialModal] = useRecoilState(showTrialModalAtom);
   const [_, setGlobalFocus] = useRecoilState(globalNotificationFocusAtom);
   const [__, setInboxTaskIndexAtom] = useRecoilState(InboxTaskIndexAtom);
@@ -22,7 +23,6 @@ const useGlobalPathCheck = (currentUser: IUser | null, drawnByServer = false) =>
   );
   const { closeAIChatInterface } = useGlobalUIState();
 
-  const pathname = usePathname();
   useEffect(() => {
     const excludedPaths = [
       "/login",

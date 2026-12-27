@@ -1,10 +1,10 @@
-
+import type { UserId, ProjectId, AgentId } from "@/lib/ids";
 
 export async function maybeOfferRepeatedInstruction(args: {
-  userId: number;
-  projectId: number | null | undefined;
+  userId: UserId | number;
+  projectId: ProjectId | number | null | undefined;
   sessionId: string | null | undefined;
-  actingAgentId?: string | null;
+  actingAgentId?: AgentId | string | null;
   teamAiSettings?: unknown;
 }): Promise<string | null> {
   try {

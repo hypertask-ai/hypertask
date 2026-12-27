@@ -50,7 +50,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         });
         res.status(200).json(response);
     } catch (error) {
-        console.error("[activity/addLastActiveAt] request failed");
-        res.status(500).json({ message: "Internal Server Error", error: error });
+        console.error("[activity/addLastActiveAt] request failed", error);
+        res.status(500).json({ message: "Internal Server Error" });
     }
 }

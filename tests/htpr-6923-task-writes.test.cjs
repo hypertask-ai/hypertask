@@ -1,12 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { load } = require("./task-route-loader.cjs");
+const { load, loadEndpoint } = require("./task-route-loader.cjs");
 const { pins } = require("./helpers/htpr-6992-pins.cjs");
 const pin = pins("a1-task-writes");
 
 const routeFiles = {
-  update: "src/pages/api/tasks/single.ts",
-  move: "src/pages/api/tasks/moveTask.ts",
+  update: "tasks/single",
+  move: "tasks/moveTask",
 };
 const operationFiles = {
   update: "src/lib/api/task-writes/update.ts",
@@ -87,7 +87,7 @@ function fixture(kind, scenario) {
       default: (...args) => effects.push(["notify", ...args]),
     },
   };
-  const current = load(routeFiles[kind], mocks).default;
+  const current = loadEndpoint(routeFiles[kind], mocks);
   const operation = load(operationFiles[kind], mocks).PUT;
   return { current, operation, effects };
 }

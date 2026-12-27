@@ -1,8 +1,10 @@
+import type { UserId, ProjectId, TaskId } from "@/lib/ids";
+
 export type TaskPlaylistNavigation = "next" | "back" | "stay";
 export type TaskArchiveNavigationOutcome = "navigated" | "stayed";
 
 type TaskPlaylistIdentity = {
-  projectId: number | string;
+  projectId: ProjectId | number | string;
   uniqueIndex: number | string;
 };
 
@@ -14,17 +16,17 @@ export function shouldAdvanceAfterNotificationArchive(
 
 type InboxMessage = {
   id: number | string;
-  taskId: number;
-  projectId: number;
-  userId: number;
+  taskId: TaskId | number;
+  projectId: ProjectId | number;
+  userId: UserId | number;
   status: string;
   waitingOnSynthetic?: boolean;
 };
 
 export function inboxMessageForTask<T extends InboxMessage>(
   inboxMessages: T[] | undefined,
-  task: { id?: number; projectId?: number } | null | undefined,
-  userId: number | null | undefined,
+  task: { id?: number; projectId?: ProjectId | number } | null | undefined,
+  userId: UserId | number | null | undefined,
   blockedInboxArchive = false,
 ): T | undefined {
   return inboxMessages?.find(

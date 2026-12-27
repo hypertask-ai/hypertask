@@ -54,7 +54,8 @@ function fieldError(
 
 export async function handleCreateAgentRequest(
   request: NextRequest,
-  authMode: 'mcp' | 'management' = 'mcp'
+  authMode: 'mcp' | 'management' = 'mcp',
+  createAgent: typeof createAgentForUser = createAgentForUser
 ): Promise<NextResponse> {
   const rateLimited = await checkMcpRateLimit(request)
   if (rateLimited) return rateLimited
@@ -89,7 +90,7 @@ export async function handleCreateAgentRequest(
     )
   }
 
-  return createAgentForUser(
+  return createAgent(
     request,
     ctx.user,
     managementAgentTokenScope(ctx.management)
