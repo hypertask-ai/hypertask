@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from '@/lib/ids'
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types'
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto'
 
@@ -11,15 +12,15 @@ export const SESSION_TTL_SECONDS = 600 * 60 * 24 * 7
 const TOKEN_PART_PATTERN = /^[A-Za-z0-9_-]+$/
 
 type SessionPayload = {
-  id: number
+  id: UserId | number
   email?: string
-  agentId?: string
+  agentId?: AgentId | string
   teamScope?: AgentTokenTeamScope | null
   agentTokenGeneration?: string | null
 }
 
 export type SessionRevocationClaims = {
-  userId: number
+  userId: UserId | number
   expiresAt: number
   issuedAt: number
 }

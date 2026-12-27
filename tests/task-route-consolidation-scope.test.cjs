@@ -22,7 +22,7 @@ function hasInlineIdentity(source) {
 
 test("every existing App Router task route uses the single loader and the shared access predicate", () => {
   assert.equal(hasInlineIdentity("const user = isValidUser(cookie)"), true);
-  const routes = walk(path.join(root, "src/app/api/tasks")).filter((file) => file.endsWith("/route.ts"));
+  const routes = walk(path.join(root, "src/app/api/tasks")).filter((file) => file.endsWith("/route.ts") && !fs.readFileSync(file, "utf8").includes("appTaskWriteHandlers("));
   assert.equal(routes.length, 3);
   for (const file of routes) {
     const source = fs.readFileSync(file, "utf8");
@@ -37,7 +37,7 @@ test("every existing App Router task route uses the single loader and the shared
   const getAll = read("src/lib/api/task-writes/getAll.ts");
   assert.match(getAll, /getSessionUser\(/);
   assert.doesNotMatch(getAll, /isValidUser|cookies\(\)|nookies_user/);
-  assert.doesNotMatch(read("src/pages/api/tasks/getAll.ts"), /getSessionUser|isValidUser|cookies\(\)|nookies_user/);
+  assert.doesNotMatch(read("src/app/api/tasks/getAll/route.ts"), /getSessionUser|isValidUser|cookies\(\)|nookies_user/);
 });
 
 test("there are no same-URL Pages task twins eligible for deletion", () => {

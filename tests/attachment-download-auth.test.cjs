@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { load } = require("./task-route-loader.cjs");
+const { load, loadEndpoint } = require("./task-route-loader.cjs");
 
 const base = "https://files.hypertask.app/";
 const key = "tasks/attachments/123_private.png";
@@ -84,7 +84,7 @@ function harness({ userId = 985, attachments = [], descriptions = [], comments =
       const text = await response.text();
       return { statusCode: response.status, body: response.headers.get("content-type")?.includes("application/json") ? JSON.parse(text) : text, headers: Object.fromEntries(response.headers) };
     }
-    const handler = load("src/pages/api/tasks/downloadAttachment.ts", mocks).default;
+    const handler = loadEndpoint("tasks/downloadAttachment", mocks);
     const res = { headers: {}, setHeader(name, value) { this.headers[name.toLowerCase()] = value; },
       status(code) { this.statusCode = code; return this; },
       json(value) { this.body = value; return this; }, send(value) { this.body = value; return this; } };

@@ -172,6 +172,7 @@ export const AgendaRow = ({
       project={project}
       currentSetting="None"
       sentCardParts={sentCardParts}
+      commandsOpenForCard
       assignedUsers={humanAssignees}
       agentAssignees={agentAssignees}
       blockingUser={task.waitingOnUser ?? undefined}
