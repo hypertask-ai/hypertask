@@ -74,6 +74,7 @@ test('agent read uses task permission helper, not caller run ownership; returns 
   assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
   assert.deepEqual(calls[0], [ctx.user, { task_id: 42 }, 'caller-agent', undefined, null])
   assert.deepEqual(calls[1], {
+    relationLoadStrategy: 'join',
     where: { run: { taskId: 42 } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20,
     select: {
       id: true, runId: true, type: true, text: true, createdAt: true,
