@@ -5,7 +5,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { REQUEST_EXAMPLES, SCHEMA_EXAMPLES, summarizeOperation } from "./openapi-docs.mjs";
+import { documentPathParameter, REQUEST_EXAMPLES, SCHEMA_EXAMPLES, summarizeOperation, withExamples } from "./openapi-docs.mjs";
 import { BODY_FIELDS, BODY_VALIDATORS, BODYLESS_WRITES, createSchemaReader, DECLARED_BODIES, isUntyped, operationKey, QUERY_VALIDATORS } from "./openapi-schemas.mjs";
 import { createEntityComponents, declaredResponse, RESPONSE_FIELDS } from "./openapi-responses.mjs";
 
@@ -73,6 +73,7 @@ const IDEMPOTENCY_KEY_PARAMETER = {
   required: false,
   description: "Unique key for this write. A retry with the same key and body does not repeat the write.",
   schema: { type: "string", maxLength: 256 },
+  example: "create-release-notes-2026-01-15",
 };
 const RETRY_AFTER = { "Retry-After": { description: "Seconds to wait before retrying", schema: { type: "integer" } } };
 const RATE_LIMIT_HEADERS = {
@@ -98,11 +99,11 @@ export function nextRouteToOpenApiPath(route) {
 }
 
 function pathParameters(route) {
-  return route.split("/").flatMap((segment) => {
+  return route.split("/").flatMap((segment, index, segments) => {
     const match = DYNAMIC_SEGMENT.exec(segment);
     if (!match) return [];
-    const description = match[1] ? "One or more slash-separated path segments" : undefined;
-    return [{ name: match[2], in: "path", required: true, schema: { type: "string", description } }];
+    const { description, example } = documentPathParameter(match[2], segments[index - 1]);
+    return [{ name: match[2], in: "path", required: true, description, schema: { type: "string" }, example }];
   });
 }
 
@@ -235,7 +236,7 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
     paths[nextRouteToOpenApiPath(route)] = item;
   }
   const sortedPaths = Object.fromEntries(Object.keys(paths).sort(byCodeUnit).map((key) => [key, paths[key]]));
-  return {
+  return withExamples({
     openapi: "3.1.0",
     info: {
       title: "Hypertask REST API",
@@ -265,7 +266,7 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
         ServiceUnavailable: SERVICE_UNAVAILABLE,
       },
     },
-  };
+  });
 }
 
 export function buildRouteTable(spec, { root = defaultRoot } = {}) {

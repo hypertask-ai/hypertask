@@ -23,6 +23,7 @@ import {
   mapVisibleMcpAgent,
   mcpVisibleAgentSelect,
 } from '@/lib/mcp/agents'
+import type { AgentId, ProjectId, UserId } from '@/lib/ids'
 import prisma from '@/lib/prisma'
 import {
   buildMcpImageUrls,
@@ -74,7 +75,7 @@ export interface CommentItem {
   commentText: string
   createdAt: string
   editedAt: string | null
-  editedBy: { userId: number; agentId: string | null; isAgent?: true } | null
+  editedBy: { userId: UserId | number; agentId: AgentId | string | null; isAgent?: true } | null
   type?: 'comment' | 'activity'
   kind: string | null
   activity?: Prisma.JsonValue | null
@@ -144,7 +145,7 @@ export type AddCommentResponse = {
     text: string
     createdAt: string
     editedAt: string | null
-    editedBy: { userId: number; agentId: string | null; isAgent?: true } | null
+    editedBy: { userId: UserId | number; agentId: AgentId | string | null; isAgent?: true } | null
     creatorId?: number
     agent?: McpAgentSummary
     agent_display_name?: string
@@ -200,7 +201,7 @@ const COMMENT_LIST_FIELDS = [
 
 const COMMENT_LIST_ACTIVITY_FIELDS = ['type', 'activity'] as const
 
-const commentInclude = (userId: number, projectId: number) => ({
+const commentInclude = (userId: UserId | number, projectId: ProjectId | number) => ({
   creator: {
     select: {
       id: true,
@@ -225,8 +226,8 @@ const commentInclude = (userId: number, projectId: number) => ({
 
 function mapCommentToResponse(
   comment: any,
-  userId: number,
-  projectId: number,
+  userId: UserId | number,
+  projectId: ProjectId | number,
   includeActivity = false,
   reactionAgents: VisibleReactionAgents = new Map()
 ): CommentItem {
@@ -279,8 +280,8 @@ function mapCommentToResponse(
 function applyDurableCommentAttribution<T extends object>(
   mapped: T,
   comment: any,
-  userId: number,
-  projectId: number
+  userId: UserId | number,
+  projectId: ProjectId | number
 ): T {
   return overlayDurableAgentDisplayName(mapped, {
     hasAgentRow: Boolean(comment.agent),

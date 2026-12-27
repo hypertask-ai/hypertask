@@ -39,50 +39,38 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useRecoilValue } from "@/lib/state";
 import { appShellRailAtom, currentProjectAtom } from "@/store";
 import { useStableCanViewOthers } from "./useStableCanViewOthers";
+import {
+  buildRanges,
+  buildTimeReportCsv,
+  changedEntryDate,
+  defaultCustomRange,
+  entrySeconds,
+  groupEntries,
+  isRunningParam,
+  isValidEntryMinutes,
+  listTeams,
+  localDayKey,
+  memberLabel,
+  type MinimalBoard,
+  parseGroupMode,
+  rangeFromUpdate,
+  type RangeMode,
+  rangeToUpdate,
+  resolveActiveRange,
+  splitParamValues,
+  summarizeEntries,
+  taskSearchLabel,
+  type TeamMembersResponse,
+  ticketLabel,
+  type TimeEntryRowProps,
+  timeFormatter,
+  type TimeLogTask,
+  timeReportFilename,
+  toTimeLogTask,
+  uniqueMembers,
+  validBoardIds,
+} from "./timeReportHelpers";
 
-type GroupMode = "day" | "task" | "user";
-type PresetRange =
-  | "today"
-  | "yesterday"
-  | "week"
-  | "lastWeek"
-  | "month"
-  | "lastMonth";
-type RangeMode = PresetRange | "all" | "custom";
-
-interface MinimalBoard {
-  id: number;
-  title?: string | null;
-  name?: string | null;
-  teamId?: string | null;
-  team?: {
-    id: string;
-    title: string;
-  } | null;
-}
-
-interface TeamMember {
-  id: number;
-  displayName?: string | null;
-  email?: string | null;
-  name?: string | null;
-}
-
-interface TeamMembersResponse {
-  owner?: TeamMember | null;
-  members?: TeamMember[];
-}
-
-const dayFormatter = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-});
-
-const timeFormatter = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
 
 const selectClassName =
   "h-9 w-full rounded-[5px] border-x-0 border-t-0 border-b border-border bg-containerBackground px-3 text-[14px] text-white-black outline-none";
@@ -93,93 +81,6 @@ const buttonClassName =
 const timeReportSurfaceClassName =
   "flex flex-col gap-8 rounded-[5px] bg-cardBackground p-4 shadow-md sm:p-5";
 
-function localDayKey(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
-    date.getDate()
-  ).padStart(2, "0")}`;
-}
-
-function dayLabel(value: string) {
-  const date = new Date(value);
-  const today = new Date();
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-
-  if (localDayKey(date) === localDayKey(today)) return "Today";
-  if (localDayKey(date) === localDayKey(yesterday)) return "Yesterday";
-  return dayFormatter.format(date);
-}
-
-function ticketLabel(entry: TimeReportEntry) {
-  return entry.task.ticketNumber ?? String(entry.task.uniqueIndex);
-}
-
-function taskSearchLabel(task: BoardTaskSearchResult) {
-  return `${task.ticketNumber ?? task.uniqueIndex} ${task.title}`;
-}
-
-function entrySeconds(entry: TimeReportEntry, now: number) {
-  return entry.endedAt || entry.pausedAt
-    ? entry.seconds
-    : Math.max(0, Math.floor((now - new Date(entry.startedAt).getTime()) / 1000));
-}
-
-function buildRange(kind: PresetRange) {
-  const now = new Date();
-  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const to = new Date(from);
-
-  if (kind === "yesterday") {
-    from.setDate(from.getDate() - 1);
-    to.setTime(from.getTime());
-  } else if (kind === "week" || kind === "lastWeek") {
-    const daysSinceMonday = (from.getDay() + 6) % 7;
-    from.setDate(from.getDate() - daysSinceMonday - (kind === "lastWeek" ? 7 : 0));
-    to.setTime(from.getTime());
-    to.setDate(to.getDate() + 6);
-  } else if (kind === "month" || kind === "lastMonth") {
-    from.setDate(1);
-    if (kind === "lastMonth") from.setMonth(from.getMonth() - 1);
-    to.setFullYear(from.getFullYear(), from.getMonth() + 1, 0);
-  }
-
-  to.setHours(23, 59, 59, 999);
-  return { from: from.toISOString(), to: to.toISOString() };
-}
-
-function startOfDayIso(dayKey: string) {
-  return new Date(`${dayKey}T00:00:00`).toISOString();
-}
-
-function endOfDayIso(dayKey: string) {
-  return new Date(`${dayKey}T23:59:59.999`).toISOString();
-}
-
-function formatCsvDuration(seconds: number) {
-  const totalMinutes = Math.floor(seconds / 60);
-  return `${Math.floor(totalMinutes / 60)}:${String(totalMinutes % 60).padStart(2, "0")}`;
-}
-
-function csvField(value: string | number) {
-  const raw = String(value);
-  const safe = /^[=+\-@\t\r\n]/.test(raw) ? `'${raw}` : raw;
-  return `"${safe.replaceAll('"', '""')}"`;
-}
-
-function filenameSlug(value: string) {
-  return (
-    value
-      .normalize("NFKD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "board"
-  );
-}
-
-function memberLabel(member: TeamMember) {
-  return member.displayName || member.email || member.name || `User ${member.id}`;
-}
 
 function TimeEntryRow({
   entry,
@@ -196,22 +97,7 @@ function TimeEntryRow({
   selected,
   onSelect,
   onOpenTimeLog,
-}: {
-  entry: TimeReportEntry;
-  now: number;
-  currentUserId: number | null;
-  hideTask?: boolean;
-  hideUser?: boolean;
-  onPause: (taskId: number) => Promise<void>;
-  onResume: (taskId: number) => Promise<void>;
-  onStop: (taskId: number) => Promise<void>;
-  isPausing: boolean;
-  isResuming: boolean;
-  isStopping: boolean;
-  selected: boolean;
-  onSelect: (entryId: number, selected: boolean) => void;
-  onOpenTimeLog: (entry: TimeReportEntry) => void;
-}) {
+}: TimeEntryRowProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editDate, setEditDate] = useState("");
   const [editHours, setEditHours] = useState("");
@@ -243,24 +129,16 @@ function TimeEntryRow({
       notifyError(new Error("Pick a date"), { action: "validate-time-entry-date", fallback: "Pick a date", bucket: "user" });
       return;
     }
-    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+    if (!isValidEntryMinutes(minutes)) {
       notifyError(new Error("Enter a duration from 1 minute to 24 hours"), { action: "validate-time-entry-duration", fallback: "Enter a duration from 1 minute to 24 hours", bucket: "user" });
       return;
     }
 
-    const originalDate = localDayKey(new Date(entry.startedAt));
     try {
       await updateEntry.mutateAsync({
         entryId: entry.id,
         minutes,
-        ...(editDate !== originalDate
-          ? {
-              date: editDate,
-              timezoneOffsetMinutes: new Date(
-                `${editDate}T12:00:00`
-              ).getTimezoneOffset(),
-            }
-          : {}),
+        ...changedEntryDate(entry.startedAt, editDate),
       });
       cancelEditing();
     } catch (error) {
@@ -464,37 +342,18 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   const currentUserId = Number.isInteger(Number(currentUser?.id))
     ? Number(currentUser.id)
     : null;
-  const boardValues = (searchParams?.getAll("board") ?? [])
-    .flatMap((value) => value.split(","))
-    .map((value) => value.trim())
-    .filter(Boolean);
+  const boardValues = splitParamValues(searchParams?.getAll("board"));
   const task = searchParams?.get("task") || undefined;
   const quickAdd = searchParams?.get("add") === "1";
-  const userValues = (searchParams?.getAll("user") ?? [])
-    .flatMap((value) => value.split(","))
-    .map((value) => value.trim())
-    .filter(Boolean);
+  const userValues = splitParamValues(searchParams?.getAll("user"));
   const from = searchParams?.get("from") || undefined;
   const to = searchParams?.get("to") || undefined;
-  const runningValue = searchParams?.get("running")?.toLowerCase();
-  const running = runningValue === "1" || runningValue === "true";
-  const groupValue = searchParams?.get("group");
-  const group: GroupMode = groupValue === "task" || groupValue === "user" ? groupValue : "day";
+  const running = isRunningParam(searchParams?.get("running"));
+  const group = parseGroupMode(searchParams?.get("group"));
   const { data: projectsData = [] } = useGetAllProjectsMinimal(["projects-minimal"]);
   const boards = Array.isArray(projectsData) ? (projectsData as MinimalBoard[]) : [];
   const todayKey = localDayKey(new Date());
-  const ranges = useMemo(
-    () => ({
-      today: buildRange("today"),
-      yesterday: buildRange("yesterday"),
-      week: buildRange("week"),
-      lastWeek: buildRange("lastWeek"),
-      month: buildRange("month"),
-      lastMonth: buildRange("lastMonth"),
-    }),
-
-    [todayKey]
-  );
+  const ranges = useMemo(() => buildRanges(), [todayKey]);
 
   const replaceParams = useCallback(
     (updates: Record<string, string | null>) => {
@@ -509,19 +368,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
     [router, searchParams]
   );
 
-  const teams = useMemo(() => {
-    const result = new Map<string, { teamId: string; title: string }>();
-    boards.forEach((candidate) => {
-      if (!candidate.teamId || result.has(candidate.teamId)) return;
-      const currentTeamTitle =
-        currentProject?.teamId === candidate.teamId ? currentProject.team?.title : undefined;
-      result.set(candidate.teamId, {
-        teamId: candidate.teamId,
-        title: candidate.team?.title ?? currentTeamTitle ?? "Team",
-      });
-    });
-    return [...result.values()];
-  }, [boards, currentProject]);
+  const teams = useMemo(() => listTeams(boards, currentProject), [boards, currentProject]);
 
   const boardFromUrl = boards.find((candidate) =>
     boardValues.includes(String(candidate.id))
@@ -534,14 +381,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
     teams[0]?.teamId ??
     "";
   const boardsForTeam = boards.filter((candidate) => candidate.teamId === selectedTeamId);
-  const selectedBoardIds = [
-    ...new Set(
-      boardValues.filter((value) => {
-        const parsed = Number(value);
-        return Number.isInteger(parsed) && parsed > 0;
-      })
-    ),
-  ];
+  const selectedBoardIds = validBoardIds(boardValues);
   const selectedBoard =
     selectedBoardIds.length === 1
       ? boards.find((candidate) => String(candidate.id) === selectedBoardIds[0])
@@ -552,16 +392,10 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
     selectedTeamId,
     { owner: null, members: [] }
   );
-  const members = useMemo(() => {
-    const response = teamMembersQuery.data as TeamMembersResponse | undefined;
-    const candidates = [
-      ...(response?.owner ? [response.owner] : []),
-      ...(Array.isArray(response?.members) ? response.members : []),
-    ];
-    const unique = new Map<number, TeamMember>();
-    candidates.forEach((member) => unique.set(member.id, member));
-    return [...unique.values()];
-  }, [teamMembersQuery.data]);
+  const members = useMemo(
+    () => uniqueMembers(teamMembersQuery.data as TeamMembersResponse | undefined),
+    [teamMembersQuery.data]
+  );
   const report = useTimeReport({
     team: selectedTeamId || undefined,
     board: selectedBoardIds.length ? selectedBoardIds : undefined,
@@ -600,49 +434,11 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
     }
   }, [report.error]);
 
-  const totals = useMemo(() => {
-    const perUser = new Map<number, { id: number; name: string; seconds: number }>();
-    let total = 0;
-    entries.forEach((entry) => {
-      const seconds = entrySeconds(entry, now);
-      total += seconds;
-      const subtotal = perUser.get(entry.userId) ?? {
-        id: entry.userId,
-        name: entry.userName,
-        seconds: 0,
-      };
-      subtotal.seconds += seconds;
-      perUser.set(entry.userId, subtotal);
-    });
-    return { total, perUser: [...perUser.values()] };
-  }, [entries, now]);
+  const totals = useMemo(() => summarizeEntries(entries, now), [entries, now]);
 
   const runningEntries = entries.filter((entry) => !entry.endedAt);
   const completedEntries = entries.filter((entry) => entry.endedAt);
-  const groups = useMemo(() => {
-    const result = new Map<
-      string,
-      { key: string; label: string; entries: TimeReportEntry[] }
-    >();
-    completedEntries.forEach((entry) => {
-      const key =
-        group === "day"
-          ? localDayKey(new Date(entry.startedAt))
-          : group === "task"
-            ? String(entry.taskId)
-            : String(entry.userId);
-      const label =
-        group === "day"
-          ? dayLabel(entry.startedAt)
-          : group === "task"
-            ? `${ticketLabel(entry)} ${entry.task.title}`
-            : entry.userName;
-      const existing = result.get(key);
-      if (existing) existing.entries.push(entry);
-      else result.set(key, { key, label, entries: [entry] });
-    });
-    return [...result.values()];
-  }, [completedEntries, group]);
+  const groups = useMemo(() => groupEntries(completedEntries, group), [completedEntries, group]);
 
   const stop = async (taskIdToStop: number) => {
     try {
@@ -668,14 +464,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
     }
   };
 
-  const activeRange: RangeMode =
-    searchParams?.get("range") === "custom"
-      ? "custom"
-      : !from && !to
-        ? "all"
-        : ((Object.keys(ranges) as PresetRange[]).find(
-            (preset) => ranges[preset].from === from && ranges[preset].to === to
-          ) ?? "custom");
+  const activeRange = resolveActiveRange(ranges, searchParams?.get("range"), from, to);
   const selectedUserValues = userValues.map((value) =>
     value === "me" && currentUserId ? String(currentUserId) : value
   );
@@ -693,11 +482,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
     () => new Set()
   );
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
-  const [timeLogTask, setTimeLogTask] = useState<{
-    taskId: number;
-    ticketId: string;
-    title: string;
-  } | null>(null);
+  const [timeLogTask, setTimeLogTask] = useState<TimeLogTask | null>(null);
   const taskSearch = useBoardTaskSearch(
     entryBoard,
     taskQuery,
@@ -766,12 +551,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
     return () => document.removeEventListener("keydown", clearSelection);
   }, [selectedEntryIds.size]);
 
-  const openTimeLog = (entry: TimeReportEntry) =>
-    setTimeLogTask({
-      taskId: entry.taskId,
-      ticketId: ticketLabel(entry),
-      title: entry.task.title,
-    });
+  const openTimeLog = (entry: TimeReportEntry) => setTimeLogTask(toTimeLogTask(entry));
 
   const selectEntry = (entryId: number, selected: boolean) => {
     setSelectedEntryIds((previous) => {
@@ -802,7 +582,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
       notifyError(new Error("Pick a date"), { action: "validate-time-entry-date", fallback: "Pick a date", bucket: "user" });
       return;
     }
-    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+    if (!isValidEntryMinutes(minutes)) {
       notifyError(new Error("Enter a duration from 1 minute to 24 hours"), { action: "validate-time-entry-duration", fallback: "Enter a duration from 1 minute to 24 hours", bucket: "user" });
       return;
     }
@@ -829,34 +609,12 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   const exportCsv = useCallback((exportEntries: TimeReportEntry[] = entries) => {
     if (exportEntries.length === 0) return;
 
-    const rows = exportEntries.map((entry) => {
-      const seconds = entrySeconds(entry, now);
-      return [
-        localDayKey(new Date(entry.startedAt)),
-        timeFormatter.format(new Date(entry.startedAt)),
-        entry.endedAt ? timeFormatter.format(new Date(entry.endedAt)) : "",
-        formatCsvDuration(seconds),
-        (seconds / 3600).toFixed(2),
-        ticketLabel(entry),
-        entry.task.title,
-        entry.task.projectName,
-        entry.userName,
-      ];
-    });
-    const csv = [
-      ["Date", "Start", "End", "Duration", "Hours", "Ticket", "Task", "Board", "User"],
-      ...rows,
-    ]
-      .map((row) => row.map(csvField).join(","))
-      .join("\r\n");
+    const csv = buildTimeReportCsv(exportEntries, now);
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    const scope = selectedBoard
-      ? filenameSlug(selectedBoard.title ?? selectedBoard.name ?? "board")
-      : "all-boards";
     link.href = url;
-    link.download = `time-${scope}-${localDayKey(new Date())}.csv`;
+    link.download = timeReportFilename(selectedBoard);
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -1011,13 +769,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                       return;
                     }
                     if (value === "custom") {
-                      const start = new Date();
-                      start.setDate(start.getDate() - 6);
-                      replaceParams({
-                        from: startOfDayIso(localDayKey(start)),
-                        to: endOfDayIso(todayKey),
-                        range: "custom",
-                      });
+                      replaceParams(defaultCustomRange(todayKey));
                       return;
                     }
                     replaceParams({
@@ -1046,19 +798,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                       value={from ? localDayKey(new Date(from)) : ""}
                       max={to ? localDayKey(new Date(to)) : undefined}
                       onClick={(event) => event.currentTarget.showPicker?.()}
-                      onChange={(event) => {
-                        if (!event.target.value) {
-                          replaceParams({ from: null });
-                          return;
-                        }
-                        const nextFrom = startOfDayIso(event.target.value);
-                        replaceParams({
-                          from: nextFrom,
-                          ...(to && nextFrom > to
-                            ? { to: endOfDayIso(event.target.value) }
-                            : {}),
-                        });
-                      }}
+                      onChange={(event) => replaceParams(rangeFromUpdate(event.target.value, to))}
                     />
                   </ScopeField>
                   <ScopeField label="To">
@@ -1068,19 +808,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                       value={to ? localDayKey(new Date(to)) : ""}
                       min={from ? localDayKey(new Date(from)) : undefined}
                       onClick={(event) => event.currentTarget.showPicker?.()}
-                      onChange={(event) => {
-                        if (!event.target.value) {
-                          replaceParams({ to: null });
-                          return;
-                        }
-                        const nextTo = endOfDayIso(event.target.value);
-                        replaceParams({
-                          to: nextTo,
-                          ...(from && nextTo < from
-                            ? { from: startOfDayIso(event.target.value) }
-                            : {}),
-                        });
-                      }}
+                      onChange={(event) => replaceParams(rangeToUpdate(event.target.value, from))}
                     />
                   </ScopeField>
                 </>

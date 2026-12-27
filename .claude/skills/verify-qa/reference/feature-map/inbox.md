@@ -288,3 +288,5 @@ For Inbox Zero, capture the preview and then the unchanged inbox after Cancel.
 Archive the sandbox inbox row the reminder created.
 Clear any waiting-on person or agent you set, and restore the blocker comment if you cleared one.
 Return each flag to the mode it had before the check.
+
+- Inbox playlist restore on the ticket page: `src/lib/inbox/InboxPlaylistRestorer.tsx`.

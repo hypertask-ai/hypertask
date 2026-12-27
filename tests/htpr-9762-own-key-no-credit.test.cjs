@@ -95,7 +95,7 @@ test("Hypertask-funded credit and other own-key provider failures still answer 5
     const h = mcpHarness(options);
     const { status, body } = await h.post();
     assert.equal(status, 502);
-    assert.equal(body.error, options.failure?.message ?? "Insufficient Balance");
+    assert.equal(body.error, "AI service is temporarily unavailable");
     assert.equal(h.reports.length, 1);
     assert.equal(h.serverFaults.length, 0);
   }
@@ -106,7 +106,7 @@ test("an unclassified own-key failure still answers 500 and reports its server f
   const h = mcpHarness({ failure });
   const { status, body } = await h.post();
   assert.equal(status, 500);
-  assert.deepEqual(body, { success: false, error: failure.message });
+  assert.deepEqual(body, { success: false, error: "Failed to generate ticket text" });
   assert.equal(h.reports.length, 1);
   assert.deepEqual(h.serverFaults, [failure]);
 });
