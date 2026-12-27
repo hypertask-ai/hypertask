@@ -75,7 +75,7 @@ export async function jevInboxTriage(args: { items: JevTriageItem[]; userId: Use
     }
     const eligibility = await Promise.all([
       storePlanIdForProject(null, teamId),
-      prisma.team.findUnique({ where: { id: teamId }, select: { aiProviderSettings: true, byokApiKeys: { where: { enabled: true }, select: { provider: true } } } }),
+      prisma.team.findUnique({ relationLoadStrategy: "join", where: { id: teamId }, select: { aiProviderSettings: true, byokApiKeys: { where: { enabled: true }, select: { provider: true } } } }),
       resolveTeamByokApiKey("openai", { trustedTeamId: teamId }),
       resolveTeamByokApiKey("claude", { trustedTeamId: teamId }),
     ]).catch((error: unknown) => {
