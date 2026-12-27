@@ -14,6 +14,6 @@ export const loadMobileTopBar = () => import("./MobileTopBar").then((module) => 
 const LaterMobileTopBar = dynamic(loadMobileTopBar);
 
 export default function ReadyMobileTopBar(props: ComponentProps<typeof MobileTopBar>) {
-  const [TopBar] = useState(() => loadedMobileTopBar ?? LaterMobileTopBar);
-  return <TopBar {...props} />;
+  const [ReadyBar] = useState(() => loadedMobileTopBar ?? LaterMobileTopBar);
+  return <ReadyBar {...props} />;
 }
