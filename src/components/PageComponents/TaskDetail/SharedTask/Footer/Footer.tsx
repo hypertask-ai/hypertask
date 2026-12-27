@@ -12,7 +12,6 @@ type Props = {
   children: ReactNode;
   shareId: string;
   shareType: TaskShareType;
-  sharedUserEmail: string;
   checkBoardMember: 200 | 201 | 400 | undefined;
   stackedOnPhone?: boolean;
 };

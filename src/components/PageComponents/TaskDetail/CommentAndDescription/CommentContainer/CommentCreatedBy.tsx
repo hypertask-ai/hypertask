@@ -29,7 +29,7 @@ const CommentCreatedBy = () => {
   let subject: PersonHovercardSubject | null = null;
   if (comment.agent) {
     subject = { kind: "agent", id: comment.agent.id };
-  } else if (!comment.agentDisplayName && comment.creator) {
+  } else if (!comment.agentDisplayName && comment.creator?.id) {
     subject = { kind: "user", id: comment.creator.id };
   }
 
