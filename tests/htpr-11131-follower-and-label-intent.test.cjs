@@ -34,13 +34,18 @@ async function follow({ session = { userId: ACTOR }, body, taskAgentId = null, a
     id: TASK, userId: TASK_OWNER, projectId: BOARD, agentId: taskAgentId, title: "Task", uniqueIndex: 3,
   };
   const members = [ACTOR, TARGET, TASK_OWNER];
+  const canOpen = ({ userId, agentId }) =>
+    agentId ? AGENTS.find(({ id }) => id === agentId).boards.includes(BOARD) : members.includes(userId);
   const matches = (row, where) =>
     row.userId === where.userId && (where.agentId === undefined || row.agentId === where.agentId);
   const handler = loadModule("src/pages/api/follower/createFollower.ts", {
     "@/lib/auth/desktopCliTokenUser": { logDesktopCliResponse: () => {} },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => session },
     "@/lib/prisma": { default: {
-      task: { findUnique: async ({ where }) => (where.id === TASK ? task : null) },
+      task: {
+        findUnique: async ({ where }) => (where.id === TASK ? task : null),
+        findFirst: async ({ where }) => (where.id === TASK && where.project.AND.every(canOpen) ? task : null),
+      },
       agent: { findFirst: async ({ where }) => {
         const [own, team] = where.OR;
         return AGENTS.find((agent) => agent.id === where.id && (
@@ -57,6 +62,7 @@ async function follow({ session = { userId: ACTOR }, body, taskAgentId = null, a
       user: { findFirst: async ({ where }) => ({ displayName: `Person ${where.id}` }) },
     } },
     "@/lib/flags": stubFlags({ "yper4-651-self-follow-quiet": true }),
+    "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: (userId, agentId) => ({ userId, agentId }) },
     "@/utils/controllers/tasks/getSharedTask": {
       checkIfBoardMember: async (userId, projectId) =>
         projectId === BOARD && members.includes(userId) ? 200 : 201,
@@ -123,22 +129,24 @@ test("createFollower hides another person's private agent", async () => {
   assertNoEffects(result);
 });
 
-test("createFollower refuses an outsider adding a board member", async () => {
-  const result = await follow({ session: { userId: OUTSIDER }, body: { userId: TARGET, taskId: TASK } });
-  assert.equal(result.status, 403);
-  assertNoEffects(result);
+test("createFollower refuses an outsider or an off-board agent session", async () => {
+  for (const session of [{ userId: OUTSIDER }, { userId: ACTOR, agentId: "actor-agent" }]) {
+    const result = await follow({ session, body: { userId: TARGET, taskId: TASK } });
+    assert.equal(result.status, 404);
+    assertNoEffects(result);
+  }
 });
 
 test("createFollower refuses an outsider before mentioning an agent already on the task", async () => {
   const session = { userId: OUTSIDER };
   const body = { agentId: "outsider-agent", taskId: TASK };
   const owned = await follow({ session, body, taskAgentId: "outsider-agent" });
-  assert.equal(owned.status, 403);
+  assert.equal(owned.status, 404);
   assertNoEffects(owned);
   const assigned = await follow({
     session, body, assignees: [{ userId: OUTSIDER, agentId: "outsider-agent" }],
   });
-  assert.equal(assigned.status, 403);
+  assert.equal(assigned.status, 404);
   assertNoEffects(assigned);
 });
 

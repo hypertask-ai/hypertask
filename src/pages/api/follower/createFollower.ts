@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import prisma from "@/lib/prisma";
 import { createFollowerService } from "@/utils/controllers/followers/createFollowerService";
-import { checkIfBoardMember } from "@/utils/controllers/tasks/getSharedTask";
+import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 
 const positiveId = z.number().int().positive();
 
@@ -55,19 +55,20 @@ const handler: NextApiHandler = async (
         .json({ message: "Followers can only be added as the signed-in user." });
     }
 
-    const task = await prisma.task.findUnique({
-      where: { id: taskId },
-      select: { projectId: true },
+    const task = await prisma.task.findFirst({
+      where: {
+        id: taskId,
+        project: {
+          status: "Normal",
+          AND: [
+            projectContentAccessWhere(actorUserId, session.agentId, session.teamScope),
+            projectContentAccessWhere(actorUserId),
+          ],
+        },
+      },
+      select: { id: true },
     });
     if (!task) return res.status(404).json({ message: "Task not found." });
-
-    const actorBoardAccess = await checkIfBoardMember(actorUserId, task.projectId);
-    if (actorBoardAccess === 201) {
-      return res.status(403).json({ message: "User does not belong in this board." });
-    }
-    if (actorBoardAccess !== 200) {
-      return res.status(404).json({ message: "Board not found." });
-    }
 
     const result = await createFollowerService({
       userId: targetUserId ?? userId,
