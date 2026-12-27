@@ -52,7 +52,10 @@ type ManagementKeyHttpError = Error & {
 };
 
 const readResponse = async <T extends ApiResponse>(response: Response) => {
-  const data = (await response.json().catch(() => ({}))) as Partial<T>;
+  const data = (await response.json().catch((error: unknown) => {
+    console.warn("[management-keys] Could not parse the management key response", error instanceof Error ? error.name : "unknown");
+    return {};
+  })) as Partial<T>;
   if (!response.ok || !data.success) {
     const requestError: ManagementKeyHttpError = new Error(
       data.error || "Management key request failed",

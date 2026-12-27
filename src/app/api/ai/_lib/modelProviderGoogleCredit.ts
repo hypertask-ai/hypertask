@@ -28,7 +28,9 @@ export async function recordGoogleCreditExhausted(now = new Date()): Promise<voi
       "EX",
       GOOGLE_CREDIT_EXHAUSTED_COOLDOWN_SECONDS,
     );
-  } catch {}
+  } catch (error) {
+    console.warn("[ai/google-credit] Could not save the credit cooldown", error instanceof Error ? error.name : "unknown");
+  }
 }
 
 export async function isGoogleCreditExhaustedCooldownActive(now = new Date()): Promise<boolean> {
@@ -41,7 +43,9 @@ export async function isGoogleCreditExhaustedCooldownActive(now = new Date()): P
       creditExhaustedUntil = until;
       return true;
     }
-  } catch {}
+  } catch (error) {
+    console.warn("[ai/google-credit] Could not read the credit cooldown", error instanceof Error ? error.name : "unknown");
+  }
   return false;
 }
 
