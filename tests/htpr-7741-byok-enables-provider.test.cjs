@@ -24,7 +24,6 @@ function harness({ settings = {}, rows = {}, paid = true, owner = true, failSett
       assertUserCanManageTeamByok: async () => owner ? { ok: true } : { ok: false, status: 403, message: "Forbidden" },
     },
     "@/lib/flags": { isFeatureEnabled: async () => true },
-    "@/lib/flags/definitions/htpr-7732-baseten-byok": { HTPR_7732_BASETEN_BYOK_FLAG: "htpr-7732-baseten-byok" },
     "@/lib/flags/definitions/htpr-8049-always-use-this-key": { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG: "htpr-8049-always-use-this-key" },
     "@/lib/ai/forcedTeamKey": load(path.join(root, "src/lib/ai/forcedTeamKey.ts")),
     "@/utils/controllers/teams/updateTeamAiSettingsAtomically": {

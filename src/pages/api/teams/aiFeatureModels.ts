@@ -38,7 +38,6 @@ function effectiveModel(
   customEndpointConfigured: boolean,
   haiku55Enabled = false,
   context: AiDefaultModelContext = {},
-  grokGemini4Enabled = false,
 ): string | null {
   const enabledSettings = updateAiFeatureToggleSettings(
     settings,
@@ -68,7 +67,7 @@ function effectiveModel(
     planDefault,
     haiku55Enabled,
   ), settings, haiku55Enabled) : null;
-  if (resolved && !grokGemini4Enabled && isGrokGemini4ModelKey(resolved.modelKey)) {
+  if (resolved && isGrokGemini4ModelKey(resolved.modelKey)) {
     return filterModelOptionForTeam(planDefault, settings, haiku55Enabled).id;
   }
   return resolved?.id ?? null;
@@ -80,7 +79,6 @@ function featureRow(
   customEndpointConfigured: boolean,
   haiku55Enabled = false,
   context: AiDefaultModelContext = {},
-  grokGemini4Enabled = false,
 ) {
   const kind = AI_FEATURES[feature].modelKind;
   const savedOverride =
@@ -89,7 +87,7 @@ function featureRow(
       : getAiFeatureModelOverride(feature as ModelAiFeature, settings, haiku55Enabled);
 
   const savedModelKey = getAiModelOptionById(savedOverride)?.modelKey;
-  const override = !grokGemini4Enabled && isGrokGemini4ModelKey(savedModelKey)
+  const override = isGrokGemini4ModelKey(savedModelKey)
     ? null : savedOverride;
 
   return {
@@ -112,7 +110,6 @@ function featureRow(
       customEndpointConfigured,
       haiku55Enabled,
       context,
-      grokGemini4Enabled,
     ),
     ...(feature === "dictation"
       ? { provider: resolveDictationProvider(settings) }
@@ -125,12 +122,11 @@ function featureModelsResponse(
   customEndpointConfigured: boolean,
   haiku55Enabled = false,
   context: AiDefaultModelContext = {},
-  grokGemini4Enabled = false,
 ) {
   return Object.fromEntries(
     (Object.keys(AI_FEATURES) as AiFeature[]).map((feature) => [
       feature,
-      featureRow(feature, settings, customEndpointConfigured, haiku55Enabled, context, grokGemini4Enabled),
+      featureRow(feature, settings, customEndpointConfigured, haiku55Enabled, context),
     ]),
   );
 }
@@ -144,12 +140,11 @@ const handler: NextApiHandler = async (
   );
   if (!session) return res.status(401).json({ message: "Unauthorized" });
   const user = { id: session.userId, accountId: undefined as string | undefined };
-  const [row, grokGemini4Enabled, haiku55Enabled] = await Promise.all([
+  const [row, haiku55Enabled] = await Promise.all([
     prisma.user.findUnique({
       where: { id: session.userId },
       select: { id: true, accountId: true },
     }),
-    Promise.resolve(false),
     haiku55ModelEnabled(user.id),
   ]);
   if (!row) return res.status(401).json({ message: "Unauthorized" });
@@ -176,7 +171,7 @@ const handler: NextApiHandler = async (
     const customEndpointConfigured = Boolean(customEndpoint);
     return res
       .status(200)
-      .json(featureModelsResponse(lookup.settings, customEndpointConfigured, haiku55Enabled, defaultContext, grokGemini4Enabled));
+      .json(featureModelsResponse(lookup.settings, customEndpointConfigured, haiku55Enabled, defaultContext));
   }
 
   if (req.method === "POST") {
@@ -249,7 +244,7 @@ const handler: NextApiHandler = async (
             ? requestedModel.trim()
             : requestedModel;
         const selectedModelKey = typeof selectedModel === "string" ? getAiModelOptionById(selectedModel)?.modelKey : undefined;
-        const normalizedModel = !grokGemini4Enabled && isGrokGemini4ModelKey(selectedModelKey)
+        const normalizedModel = isGrokGemini4ModelKey(selectedModelKey)
           ? null : selectedModel;
         if (
           normalizedModel !== null &&
@@ -288,7 +283,7 @@ const handler: NextApiHandler = async (
     const defaultContext = await getAiDefaultModelContext({ trustedTeamId: normalizedTeamId, userId: user.id }, haiku55Enabled);
     return res
       .status(200)
-      .json(featureModelsResponse(nextSettings, customEndpointConfigured, haiku55Enabled, defaultContext, grokGemini4Enabled));
+      .json(featureModelsResponse(nextSettings, customEndpointConfigured, haiku55Enabled, defaultContext));
   }
 
   res.setHeader("Allow", "GET, POST");

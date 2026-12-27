@@ -381,7 +381,6 @@ export async function selectTaskWriterModel(args: {
         settings: teamContext.settings,
         plan: storePlanId,
         ...await resolveAutoFundingContext(keyLookup, storePlanId, args.byokProviderFlags),
-        grokGemini4Enabled: false,
         planDefault: requestDefaultModelOption,
         forcedProvider: await autoForcedProvider(keyLookup),
       })
@@ -412,12 +411,12 @@ export async function selectTaskWriterModel(args: {
       );
   if (selection.modelOption) {
     selection = selectionFromModelOption(
-      filterModelOptionForTeam(selection.modelOption, teamContext.settings, haiku55Enabled, false)
+      filterModelOptionForTeam(selection.modelOption, teamContext.settings, haiku55Enabled)
     );
   }
   if (isGrokGemini4ModelKey(selection.modelOption?.modelKey)) {
     selection = selectionFromModelOption(
-      filterModelOptionForTeam(requestDefaultModelOption, teamContext.settings, haiku55Enabled, false),
+      filterModelOptionForTeam(requestDefaultModelOption, teamContext.settings, haiku55Enabled),
     );
   }
   if (
@@ -428,7 +427,7 @@ export async function selectTaskWriterModel(args: {
     )
   ) {
     selection = selectionFromModelOption(
-      filterModelOptionForTeam(requestDefaultModelOption, teamContext.settings, haiku55Enabled, false),
+      filterModelOptionForTeam(requestDefaultModelOption, teamContext.settings, haiku55Enabled),
     );
   }
   const haikuByok = defaultContext.byok?.provider === "openrouter" &&
@@ -492,7 +491,7 @@ export async function selectTaskWriterModel(args: {
   }
   if (isGrokGemini4ModelKey(selection.modelOption?.modelKey)) {
     selection = selectionFromModelOption(
-      filterModelOptionForTeam(requestDefaultModelOption, teamContext.settings, haiku55Enabled, false),
+      filterModelOptionForTeam(requestDefaultModelOption, teamContext.settings, haiku55Enabled),
     );
     byokApiKey = await getSelectionApiKey(selection);
   }

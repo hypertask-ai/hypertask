@@ -294,12 +294,7 @@ export async function resolveForcedTeamKey(lookup?: ByokLookupContext): Promise<
 async function forcedKeyEligible(forced: ForcedTeamKey, lookup?: ByokLookupContext) {
   const plan = await resolveLookupPlan(lookup);
   if (!plan || plan === "Free") return false;
-  if (forced.provider !== "baseten") return true;
-  try {
-    return false;
-  } catch {
-    return false;
-  }
+  return forced.provider !== "baseten";
 }
 
 function forcedServesProvider(forced: ForcedTeamKey, provider: TByokProviderKey) {

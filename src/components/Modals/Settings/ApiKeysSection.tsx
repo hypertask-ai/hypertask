@@ -14,7 +14,15 @@ import {
   type TByokProviderKey,
 } from "@/lib/aiProviders";
 import {
-  SAVE_DEBOUNCE_MS, gatewayRow, providerRows, type ByokKeyRow, type CustomInputs, type ProviderRow, type ServerRow, type TestResponse, type TestState,
+  SAVE_DEBOUNCE_MS,
+  gatewayRow,
+  providerRows,
+  type ByokKeyRow,
+  type CustomInputs,
+  type ProviderRow,
+  type ServerRow,
+  type TestResponse,
+  type TestState,
 } from "./apiKeysSectionHelpers";
 import { teamByokKeysQueryKey } from "@/hooks/useTeamCustomEndpoint";
 import { teamAiProvidersQueryKey, teamOwnerOnlyNotice, useTeamAiProviders } from "@/hooks/useTeamAiProviders";
@@ -723,7 +731,7 @@ const ApiKeysSection = () => {
   const haiku55Enabled = true;
   const flagProviderRows = providerRows.filter((row) => row.source !== "xai");
   const visibleProviderRows = haikuDefaultEnabled || haiku55Enabled
-    ? flagProviderRows.map((row) => ({ ...row, modelLabels: row.modelLabels.filter((label) => label !== "Haiku 4.5" && (label !== "Gemini 4 Argon")) }))
+    ? flagProviderRows.map((row) => ({ ...row, modelLabels: row.modelLabels.filter((label) => label !== "Haiku 4.5" && label !== "Gemini 4 Argon") }))
     : flagProviderRows.map((row) => ({ ...row, modelLabels: row.modelLabels.filter((label) => label !== "Gemini 4 Argon") }));
 
   const { billing } = useSettingsTeam();

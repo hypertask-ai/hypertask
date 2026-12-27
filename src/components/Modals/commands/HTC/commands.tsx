@@ -162,13 +162,9 @@ const Commands = (props: Props) => {
   let isTicketPrefixCommandVisible = excludeTicketPrefixCommand;
   isTicketPrefixCommandVisible = includeTicketPrefixCommand;
   const buildId = process.env.NEXT_PUBLIC_BUILD_ID?.slice(0, 7) || "dev";
-  let hiddenBasetenCommandKey: string | undefined;
-  hiddenBasetenCommandKey = "settingsApiKeysBasetenApiKey";
   const alwaysUseThisKeyEnabled = useFlag(HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG);
   let hiddenAlwaysUseCommandKey: string | undefined;
   if (!alwaysUseThisKeyEnabled) hiddenAlwaysUseCommandKey = "settingsApiKeysAlwaysUseThisKey";
-  let hiddenXaiCommandKeys = "";
-  hiddenXaiCommandKeys = "settingsApiKeysXaiApiKey settingsAiModelsXai";
   const githubConnectEnabled = useFlag(HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG);
   let hiddenGithubCommandKey: string | null = "settingsGithub";
   if (githubConnectEnabled) hiddenGithubCommandKey = null;
@@ -187,8 +183,8 @@ const Commands = (props: Props) => {
       now: openedAt, boardLayout, calendarSettings, projects, currentProject, frequentlyUsed, contextOptions,
       getCommands, triageInboxEnabled, appShellRailOn, kanbanSelectAllEnabled: true,
       selectedTasksFirst, pinCommentActions, pageActions, pagesEnabled: true, standalonePages: true, pathname,
-      isMobile, onAgentChat, onCalendar, onMyTasks, showByokApiKeys, hiddenBasetenCommandKey,
-      hiddenAlwaysUseCommandKey, hiddenXaiCommandKeys, hiddenGithubCommandKey,
+      isMobile, onAgentChat, onCalendar, onMyTasks, showByokApiKeys,
+      hiddenAlwaysUseCommandKey, hiddenGithubCommandKey,
       autoTaskDescriptionsEnabled: false, isTicketPrefixCommandVisible,
       leftSidebarName: appShellRailOn && !isMobile
         ? leftSidebarCommandName(isRailHiddenOnPage()) : "",
@@ -205,9 +201,7 @@ const Commands = (props: Props) => {
     pageActions,
     pathname,
     hiddenGithubCommandKey,
-    hiddenBasetenCommandKey,
     hiddenAlwaysUseCommandKey,
-    hiddenXaiCommandKeys,
     currentProject,
     frequentlyUsed,
     isMobile,

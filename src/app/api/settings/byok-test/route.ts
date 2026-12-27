@@ -83,9 +83,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (
-    body.provider === "baseten"
-  ) {
+  if (body.provider === "baseten") {
     return NextResponse.json({ message: "Baseten is unavailable" }, { status: 403 });
   }
 

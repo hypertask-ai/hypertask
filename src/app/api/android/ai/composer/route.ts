@@ -87,7 +87,6 @@ async function getComposer(request: NextRequest) {
         storePlanId,
         providersWithByok,
         haiku55Enabled: defaultContext.haiku55Enabled,
-        grokGemini4Enabled: false,
         haikuDefaultEnabled: defaultContext.haikuDefaultEnabled,
         defaultContext,
       }),

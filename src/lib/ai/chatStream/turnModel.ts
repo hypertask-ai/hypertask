@@ -205,7 +205,6 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
         settings: teamProviderSettings,
         plan: storePlanId,
         ...await resolveAutoFundingContext(selectionLookupContext, storePlanId, body.byokProviderFlags),
-        grokGemini4Enabled: false,
         planDefault: requestDefaultModelOption,
         forcedProvider: await autoForcedProvider(selectionLookupContext),
         stepUp,
@@ -239,12 +238,12 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
     }
     if (selection.modelOption) {
       selection = selectionFromModelOption(
-        filterModelOptionForTeam(selection.modelOption, teamProviderSettings, haiku55Enabled, false)
+        filterModelOptionForTeam(selection.modelOption, teamProviderSettings, haiku55Enabled)
       );
     }
     if (isGrokGemini4ModelKey(selection.modelOption?.modelKey)) {
       selection = selectionFromModelOption(
-        filterModelOptionForTeam(requestDefaultModelOption, teamProviderSettings, haiku55Enabled, false),
+        filterModelOptionForTeam(requestDefaultModelOption, teamProviderSettings, haiku55Enabled),
       );
     }
     if (
@@ -255,7 +254,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       )
     ) {
       selection = selectionFromModelOption(
-        filterModelOptionForTeam(requestDefaultModelOption, teamProviderSettings, haiku55Enabled, false),
+        filterModelOptionForTeam(requestDefaultModelOption, teamProviderSettings, haiku55Enabled),
       );
     }
     const haikuByok = defaultContext.byok?.provider === "openrouter" &&
@@ -326,7 +325,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
 
     if (isGrokGemini4ModelKey(selection.modelOption?.modelKey)) {
       selection = selectionFromModelOption(
-        filterModelOptionForTeam(requestDefaultModelOption, teamProviderSettings, haiku55Enabled, false),
+        filterModelOptionForTeam(requestDefaultModelOption, teamProviderSettings, haiku55Enabled),
       );
       byokApiKey = await getSelectionApiKey(selection);
     }

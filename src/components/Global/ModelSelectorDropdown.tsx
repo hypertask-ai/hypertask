@@ -11,7 +11,18 @@ import {
 import SettingsToggle from "@/components/Modals/Settings/SettingsToggle";
 import { useCurrentBoardBilling } from "@/hooks/General/useCurrentBoardBilling";
 import {
-  aiModelDefinitions, AUTO_MODEL_OPTION_ID, getAiModelDefinition, getAiEffortLabel, getAiModelOption, getAiModelOptionById, getMobileAiChatModelLabel, getNearestAiModelOption, isPremiumAiModelDefinition, MOBILE_AI_CHAT_QUICK_MODEL_IDS, type TAiEffort, type TAiModelKey,
+  aiModelDefinitions,
+  AUTO_MODEL_OPTION_ID,
+  getAiModelDefinition,
+  getAiEffortLabel,
+  getAiModelOption,
+  getAiModelOptionById,
+  getMobileAiChatModelLabel,
+  getNearestAiModelOption,
+  isPremiumAiModelDefinition,
+  MOBILE_AI_CHAT_QUICK_MODEL_IDS,
+  type TAiEffort,
+  type TAiModelKey,
 } from "@/lib/aiModelOptions";
 import { AI_PROVIDERS } from "@/lib/aiProviders";
 import { useTeamAiProviders } from "@/hooks/useTeamAiProviders";
@@ -77,7 +88,6 @@ const AIModelDropDownList = ({
   calm = false,
 }: AIModelDropDownListProps) => {
   const alwaysUseThisKey = useFlag(HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG);
-  const modelFlagsLoaded = true;
   const quickModelIds = haiku55Enabled
     ? ["claude-haiku-5-5", ...MOBILE_AI_CHAT_QUICK_MODEL_IDS]
     : MOBILE_AI_CHAT_QUICK_MODEL_IDS;
@@ -169,7 +179,7 @@ const AIModelDropDownList = ({
     setIsOpen(false);
   };
   useSelectedOptionSync({
-    enabled: modelFlagsLoaded && (!respectTeamAvailability || !providerSettingsLoading) && !customEndpoint.isLoading,
+    enabled: (!respectTeamAvailability || !providerSettingsLoading) && !customEndpoint.isLoading,
     autoSelected, availableOptionsLength: availableOptions.length,
     requestedOptionId: requestedOption.id, selectedOption, optionCallback,
   });
@@ -747,7 +757,7 @@ function SubmenuRow({
 const AIModelDropDownButton = (props: AIModelDropDownButtonProps) => {
   const haikuDefaultEnabled = true;
   const haiku55Enabled = true;
-  const visibleModelOptions = getVisibleModelOptions(false, haikuDefaultEnabled, haiku55Enabled);
+  const visibleModelOptions = getVisibleModelOptions(haikuDefaultEnabled, haiku55Enabled);
   return <AIModelDropDownList {...props} haikuDefaultEnabled={haikuDefaultEnabled} haiku55Enabled={haiku55Enabled} visibleModelOptions={visibleModelOptions} />;
 };
 
