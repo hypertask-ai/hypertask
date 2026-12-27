@@ -1,4 +1,4 @@
-import type { useLandingSectionReadiness } from "./LandingPage";
+import type { useLandingSectionReadiness } from "./landingBoardLifecycle";
 
 import { useLandingSectionState } from "./useLandingSectionState";
 import { useCommittedBoardReadinessTrace } from "./LandingPageShared";
