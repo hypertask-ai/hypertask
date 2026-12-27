@@ -1,11 +1,14 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const { stubFlags } = require("./helpers/flags.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
+
+const DELETE_DRAFTS_GUARD = "htpr-11138-delete-drafts-guard";
 
 const load = (file, prisma, stubs = {}) => loadModule(`src/pages/api/${file}.ts`, {
   "@/lib/prisma": { default: prisma },
   "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
-  "@/lib/flags": { isFeatureEnabled: async () => true },
+  "@/lib/flags": stubFlags({ [DELETE_DRAFTS_GUARD]: true }),
   "@/lib/auth/unverifiedEmailAccount": { unverifiedEmailAccount: async () => "allowed" },
   "@/utils/controllers/getMemberAndOwnerForBoard": { default: async () => [7] },
   "@/utils/controllers/projects/getAll": { getProjectViewInclude: () => ({}) },
@@ -44,7 +47,7 @@ test("discarding a draft needs a valid task and draft type, and deletes only tha
   assert.deepEqual(deletes, []);
   assert.equal((await send(handler, { taskId: 101, draftType: "Comment", userId: 999 })).status, 200);
   assert.deepEqual(deletes, [{ where: { type: "Comment", taskId: 101, userId: 7 } }]);
-  const unguarded = load("drafts/deleteDrafts", prisma, { "@/lib/flags": { isFeatureEnabled: async () => false } });
+  const unguarded = load("drafts/deleteDrafts", prisma, { "@/lib/flags": stubFlags({ [DELETE_DRAFTS_GUARD]: false }) });
   assert.equal((await send(unguarded, { taskId: "101", draftType: "Comment" })).status, 200);
 });
 
