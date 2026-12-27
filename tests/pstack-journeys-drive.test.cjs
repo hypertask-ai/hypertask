@@ -8,13 +8,13 @@ const load = () => import("../scripts/pstack-verifier.mjs");
 const binding = { sha: "a".repeat(40), run: "9", attempt: "1" };
 const request = (files, extra = {}) => ({ ...binding, authors: ["grok"], baseSha: "b".repeat(40), title: "HYP-1 [BUGFIX] Fix the inbox", body: "Author-Model: grok", diff: "", files, filesTruncated: false, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1", ...extra });
 const page = (name, text) => ({ name, text });
-const INBOX_PAGE = "# Inbox\nInbox rows from `src/pages/api/queues/inboxReminder.ts`.";
+const INBOX_PAGE = "# Inbox\nInbox rows from `src/app/api/queues/inboxReminder/route.ts`.";
 const pagePlan = (reason = "page") => ({ actions: [{ op: "goto", path: "/inbox" }], expect: [{ text: "Inbox" }], reason });
 const changePlan = () => ({ actions: [{ op: "goto", path: "/all-tasks" }], expect: [{ text: "All tasks" }], reason: "" });
 
 test("a mapped page gets its own journey from the page text, then the change journey", async () => {
   const prompts = [];
-  const plan = await (await load()).planFromRequest(request(["src/pages/api/queues/inboxReminder.ts"]), {
+  const plan = await (await load()).planFromRequest(request(["src/app/api/queues/inboxReminder/route.ts"]), {
     binding,
     pages: [page("inbox", INBOX_PAGE)],
     ask(prompt) {

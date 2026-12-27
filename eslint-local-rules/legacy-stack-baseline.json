@@ -56,7 +56,6 @@
     "src/pages/api/queues/agentWebhookDelivery.ts",
     "src/pages/api/queues/boardWebhookDelivery.ts",
     "src/pages/api/queues/duedateQueue.ts",
-    "src/pages/api/queues/inboxReminder.ts",
     "src/pages/api/queues/notificationDigestQueue.ts",
     "src/pages/api/queues/sweep.ts",
     "src/pages/api/queues/taskDeleteQueue.ts",

@@ -1,51 +1,58 @@
-
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { appTaskWriteHandlers } from "@/lib/api/task-writes/appRoute";
+import prisma from "@/lib/prisma";
 import {
   cancelInboxReminderJob,
   cancelInboxReminderRevisionJob,
   cancelLegacyInboxReminderJobIfSafe,
   scheduleInboxReminderJob,
 } from "@/utils/controllers/reminders/inboxReminderJobs";
-import { subMinutes } from "date-fns"
-
-
-import type { NextApiRequest, NextApiResponse } from 'next'
-import prisma from "@/lib/prisma";
-import { getSessionUser } from "@/lib/auth/getSessionUser";
+import { logPersonal } from "@/utils/controllers/logs/quietPersonalLog";
 import { nextReminderRevision } from "@/utils/controllers/reminders/revision";
 import { userCanAccessTask } from "@/utils/controllers/tasks/assertTaskAccess";
 import { syncMyTasksSnoozeFromReminder } from "@/utils/controllers/tasks/myTasksSnooze";
-import { logPersonal } from "@/utils/controllers/logs/quietPersonalLog";
 
-const REMINDER_LOCK_CLASS = 1_446_420_610
+export const runtime = "nodejs";
 
-export default  async function handler(
-  req: NextApiRequest,
-  res: NextApiResponse
-) {
-  const session = await getSessionUser(
-    new Headers(req.headers as Record<string, string>)
-  );
-  if (!session) return res.status(401).json({ message: "Unauthorized" });
+const REMINDER_LOCK_CLASS = 1_446_420_610;
 
-  const reminderBody = req.body ?? {}
-  await logPersonal(session.userId, "inboxReminder", { taskId: reminderBody.taskId ?? null, userId: session.userId, outcome: "received", }, reminderBody)
+const present = z.unknown().refine(Boolean);
+const requiredFieldsSchema = z.object({
+  taskId: present,
+  projectId: present,
+  remindAt: present,
+  userId: z.unknown().optional(),
+});
+const reminderSchema = z.object({
+  taskId: z.number().int(),
+  projectId: z.number().int(),
+  remindAt: z.coerce.date(),
+  reminderOption: z.enum(["DurationComplete", "NewNotification"]).nullish(),
+  remindTask: z.unknown().optional(),
+});
 
-  const {taskId, userId: bodyUserId, projectId, remindAt, reminderOption, remindTask } = req.body;
-  if (!taskId || !projectId || !remindAt) return res.status(400).json({message:"Missing Required Information"})
-  if (bodyUserId != null && Number(bodyUserId) !== session.userId) {
-    return res.status(403).json({ message: "Forbidden" });
-  }
-  const userId = session.userId;
-  if (!(await userCanAccessTask(userId, Number(taskId)))) {
-    return res.status(403).json({ message: "Forbidden" });
-  }
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = appTaskWriteHandlers({
+  "*": async () => async (request, session) => {
+    if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    const { userId } = session;
+    const body = (await request.json()) ?? {};
+    await logPersonal(userId, "inboxReminder", { taskId: body.taskId ?? null, userId, outcome: "received" }, body);
 
-  const remindAtDate = new Date(remindAt);
-  const defaultInvoke = reminderOption ?? "DurationComplete"
-  try {
-      const hideOnMyTasks = true
+    const required = requiredFieldsSchema.safeParse(body);
+    if (!required.success) return NextResponse.json({ message: "Missing Required Information" }, { status: 400 });
+    if (required.data.userId != null && Number(required.data.userId) !== userId) {
+      return NextResponse.json({ message: "Forbidden" }, { status: 403 });
+    }
+    if (!(await userCanAccessTask(userId, Number(required.data.taskId)))) {
+      return NextResponse.json({ message: "Forbidden" }, { status: 403 });
+    }
+
+    try {
+      const { taskId, projectId, remindAt: remindAtDate, reminderOption, remindTask } = reminderSchema.parse(body);
+      const defaultInvoke = reminderOption ?? "DurationComplete";
       const reminder = await prisma.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${REMINDER_LOCK_CLASS}::int, ${Number(taskId)}::int)`
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${REMINDER_LOCK_CLASS}::int, ${taskId}::int)`
         const existing = await tx.reminder.findMany({
           where: { userId, taskId },
           orderBy: { id: "asc" },
@@ -95,25 +102,21 @@ export default  async function handler(
             },
           })
         }
-        if (hideOnMyTasks) {
-          await syncMyTasksSnoozeFromReminder({
-            userId,
-            taskId,
-            snoozeUntil: remindAtDate,
-            client: tx,
-          })
-        }
+        await syncMyTasksSnoozeFromReminder({
+          userId,
+          taskId,
+          snoozeUntil: remindAtDate,
+          client: tx,
+        })
         return { reminder: saved, previous }
       })
-
-
       await cancelInboxReminderJob(userId, taskId)
       await cancelInboxReminderRevisionJob(reminder.previous)
       await cancelLegacyInboxReminderJobIfSafe(userId, taskId)
-      await scheduleInboxReminderJob(reminder.reminder, subMinutes(remindAtDate, 0))
-      return res.status(200).json(reminder.reminder)
-  } catch (error) {
-    return res.status(500).json(error)
-  }
- 
-};
+      await scheduleInboxReminderJob(reminder.reminder, remindAtDate)
+      return NextResponse.json(reminder.reminder);
+    } catch (error) {
+      return NextResponse.json(error, { status: 500 });
+    }
+  },
+}, { authorizationEndpoint: "shared-session" });
