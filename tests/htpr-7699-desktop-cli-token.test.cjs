@@ -137,7 +137,7 @@ function harness() {
   const handlers = {};
   const cases = {
     writer: { file: "src/app/api/ai/task-writer/route.ts", method: "POST", endpoint: "task-writer" },
-    defaults: { file: "src/pages/api/tasks/createGlobally.ts", method: "GET", endpoint: "task-defaults" },
+    defaults: { route: "tasks/createGlobally", method: "GET", endpoint: "task-defaults" },
     private: { file: "src/pages/api/savedContent/toggleSaved.ts", method: "POST", endpoint: "comment-star-pin" },
     public: { file: "src/pages/api/savedContent/toggleSaved.ts", method: "POST", endpoint: "comment-star-pin" },
     mentions: { route: "tasks/searchByParam", method: "GET", endpoint: "mention-search" },

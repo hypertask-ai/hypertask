@@ -8,7 +8,7 @@ const read = (relativePath) =>
   fs.readFileSync(path.join(root, relativePath), "utf8");
 
 test("global create defaults reject invalid scope and fall back from stale sections", () => {
-  const route = read("src/pages/api/tasks/createGlobally.ts");
+  const route = read("src/app/api/tasks/createGlobally/route.ts");
 
   assert.match(route, /const project_id = Number\(projectId\)/);
   assert.match(route, /taskWriteAccessWhere\(session\.userId, null\)/);
@@ -16,7 +16,7 @@ test("global create defaults reject invalid scope and fall back from stale secti
   assert.match(route, /project: taskWriteAccessWhere\(session\.userId, session\.agentId, session\.teamScope\)/);
   assert.match(route, /id: requestedSectionId,[\s\S]*projectId: project_id/);
   assert.match(route, /requestedSection \?\?[\s\S]*ranking: "asc"/);
-  assert.match(route, /status\(404\)\.json\(\{ message: "No active section found" \}\)/);
+  assert.match(route, /reply\(\{ message: "No active section found" \}, 404\)/);
   assert.doesNotMatch(route, /throw "No section"/);
 });
 

@@ -769,7 +769,7 @@
       }
     }
   },
-  "src/pages/api/tasks/createGlobally.ts": {
+  "src/app/api/tasks/createGlobally/route.ts": {
     "POST": {
       "status": 401,
       "body": {

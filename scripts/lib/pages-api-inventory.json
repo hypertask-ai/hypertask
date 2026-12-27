@@ -82,7 +82,6 @@
     "src/pages/api/stripe/session/checkout.ts": "active-internal",
     "src/pages/api/stripe/webhook.ts": "external-webhook-or-queue",
     "src/pages/api/tasks/(un)archive.ts": "active-internal",
-    "src/pages/api/tasks/createGlobally.ts": "active-internal",
     "src/pages/api/tasks/deleteTask.ts": "active-internal",
     "src/pages/api/tasks/n8nUpload.ts": "active-internal",
     "src/pages/api/teams/aiFeatureModels.ts": "active-internal",
