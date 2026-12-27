@@ -25,6 +25,18 @@ export function agentChatInstructions(tools: readonly PortableTool[]): string | 
   return 'Agent Chat: use your own agent token. Call hypertask_chat_inbox at startup and on your next run to read unanswered sidebar chats. Reply with hypertask_chat_reply using sessionId as session_id and the message id as reply_to_message_id. No separate chat registration is needed. POST /api/mcp/chat/heartbeat with {} while you are listening so the sidebar says Online. The same listen and reply commands are hypertask chat listen and hypertask chat reply.'
 }
 
+const SERVER_INSTRUCTIONS = 'Hypertask is a project board. Boards are projects: hypertask_projects lists them and gives project_id and section_id. Tasks are tickets such as HTPR-123: read or change them with hypertask_tasks, find them by words with hypertask_search. Use hypertask_comments for ticket discussion and hypertask_drafts for text a person should review before it is visible. These tools take { action, input }. Reads return 20 short rows; limit goes up to 50 and response_format "detailed" adds every field. Delete or archive only when the user asks for it.'
+
+const CODE_MODE_INSTRUCTIONS = 'Code Mode: call hypertask_code_search with plain words such as "create a task" to get the tool, action and input fields. Then call hypertask_code_execute once with a script that awaits hypertask.call(name, { action, input }) and returns only what you need. Reach every other hypertask_ tool the same way. Finished writes are not undone when a script fails, so check before retrying.'
+
+export function serverInstructions(tools: readonly PortableTool[]): string {
+  return [
+    SERVER_INSTRUCTIONS,
+    tools.some((tool) => tool.name === 'hypertask_code_search') ? CODE_MODE_INSTRUCTIONS : undefined,
+    agentChatInstructions(tools),
+  ].filter((part) => part !== undefined).join('\n\n')
+}
+
 export function mcpServerVersion(env: Record<string, string | undefined> = process.env): string {
   const build = env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7)
   return build ? `1.0.0+${build}` : '1.0.0'
@@ -300,7 +312,7 @@ async function dispatchMethod(
           tools: { listChanged: false },
         },
         serverInfo: MCP_SERVER_INFO,
-        ...(agentChatInstructions(tools) ? { instructions: agentChatInstructions(tools) } : {}),
+        instructions: serverInstructions(tools),
       })
     }
     case 'ping':
