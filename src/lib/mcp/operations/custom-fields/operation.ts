@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
     );
     if (!query.success) {
       return validationError(
-        "project_id must be a positive integer",
+        query.error.issues[0].message,
         "project_id",
         searchParams.has("project_id") ? "invalid_format" : "missing_field"
       );

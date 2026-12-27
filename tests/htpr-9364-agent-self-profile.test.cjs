@@ -19,22 +19,19 @@ function seed({ actingAgentId = "self-agent", enabled = true, photoURL = null, w
 }
 const ownedRow = (where) => [state.rows.get(where.id)].find((found) => found?.userId === where.userId);
 
+const updateMany = async ({ where, data }) => {
+  if (state.write === "throw") throw new Error("database down");
+  if (state.write === "miss" || !ownedRow(where)) return { count: 0 };
+  Object.assign(ownedRow(where), data);
+  state.writes.push({ where: { ...where }, data: { ...data } });
+  return { count: 1 };
+};
+
 const { handlePatchAgentRequest } = loadModule("src/lib/mcp/agents/lifecycleRequests.ts", {
   "@/lib/prisma": { default: { agent: {
     findFirst: async ({ where }) => ownedRow(where) && { ...ownedRow(where) },
-    updateMany: async ({ where, data }) => {
-      if (state.write === "throw") throw new Error("database down");
-      if (state.write === "miss" || !ownedRow(where)) return { count: 0 };
-      Object.assign(ownedRow(where), data);
-      state.writes.push({ where: { ...where }, data: { ...data } });
-      return { count: 1 };
-    },
-    updateManyAndReturn: async ({ where, data }) => {
-      if (!ownedRow(where)) return [];
-      Object.assign(ownedRow(where), data);
-      state.writes.push({ where: { ...where }, data: { ...data } });
-      return [{ ...ownedRow(where) }];
-    },
+    updateMany,
+    updateManyAndReturn: async (query) => (await updateMany(query)).count ? [{ ...ownedRow(query.where) }] : [],
   } } },
   "@/lib/flags": { isFeatureEnabled: async (key, userId) => state.flagCalls.push([key, userId]) && state.enabled },
   "@/lib/mcp/auth": {

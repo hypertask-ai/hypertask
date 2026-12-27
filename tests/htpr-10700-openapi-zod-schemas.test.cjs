@@ -166,6 +166,7 @@ test("HTPR-10849: Idempotency-Key is documented exactly where handlers read it",
       .map(([method]) => `${method} ${route}`),
   );
   assert.deepEqual(keyed, [
+    "post /api/mcp/admin/agents",
     "post /api/mcp/admin/keys",
     "post /api/mcp/admin/tokens",
     "post /api/mcp/agents/create",

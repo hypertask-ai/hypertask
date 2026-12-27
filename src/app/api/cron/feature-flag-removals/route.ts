@@ -103,26 +103,29 @@ async function sweep(lease: { held: boolean }) {
   const deferred = eligible.length - due.length;
   if (due.length === 0) return NextResponse.json({ filed: 0, failed: [], deferred });
 
-  const project = await prisma.project.findFirst({
-    where: { id: REMOVAL_PROJECT_ID, status: "Normal" },
-    select: {
-      uniqueIdentifier: true,
-      section: {
-        where: { deleted: false, visibility: true, id: REMOVAL_SECTION_ID },
-        orderBy: { id: "asc" },
-        take: 1,
-        select: { id: true, section_title: true },
+  const [project, label] = await Promise.all([
+    prisma.project.findFirst({
+      relationLoadStrategy: "join",
+      where: { id: REMOVAL_PROJECT_ID, status: "Normal" },
+      select: {
+        uniqueIdentifier: true,
+        section: {
+          where: { deleted: false, visibility: true, id: REMOVAL_SECTION_ID },
+          orderBy: { id: "asc" },
+          take: 1,
+          select: { id: true, section_title: true },
+        },
       },
-    },
-  });
+    }),
+    prisma.label.findFirst({
+      where: { projectId: REMOVAL_PROJECT_ID, value: REMOVAL_LABEL_VALUE },
+      select: { id: true },
+    }),
+  ]);
   const section = project?.section[0];
   if (!project?.uniqueIdentifier || !section) {
     return NextResponse.json({ error: "removal destination is not configured" }, { status: 500 });
   }
-  const label = await prisma.label.findFirst({
-    where: { projectId: REMOVAL_PROJECT_ID, value: REMOVAL_LABEL_VALUE },
-    select: { id: true },
-  });
 
   const filed: string[] = [];
   const failed: string[] = [];

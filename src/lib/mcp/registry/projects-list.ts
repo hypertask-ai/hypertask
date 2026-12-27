@@ -5,6 +5,7 @@ import { statusFilterSchema } from '@/lib/mcp-server/validations/common/filters'
 import { listFilterSchema, withListQuerySchema } from '@/lib/mcp-server/validations/common/listQuery';
 import { paginationSchema, sortOrderSchema } from '@/lib/mcp-server/validations/common/pagination';
 import { responseObject } from './list-fields';
+import { strictLimitParam } from './list-params';
 
 const projectSortFieldSchema = z.enum(['createdAt', 'title']);
 
@@ -23,7 +24,7 @@ export const projectsListRequestSchema = withListQuerySchema(
   .strict();
 
 export const projectsListRestRequestSchema = z.object({
-  limit: z.coerce.number().int().positive().safe().default(50).catch(50),
+  limit: strictLimitParam(50, 100),
   offset: z.coerce.number().int().min(0).max(2_147_483_647).default(0),
 } satisfies Partial<Record<keyof typeof projectsListRequestSchema.shape, z.ZodType>>);
 

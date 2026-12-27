@@ -177,7 +177,7 @@ export async function GET(request: NextRequest) {
     const uniqueIndexParam = searchParams.get('unique_index')
     const uniqueIndex = uniqueIndexParam ? (isNaN(parseInt(uniqueIndexParam)) ? null : parseInt(uniqueIndexParam)) : null
     const projectIdForLookup = projectIdResult.value
-    const lookupIdOutOfRange = findIdParamOutOfRange({ cursor: cursorId, task_id: taskIds, unique_index: uniqueIndex })
+    const lookupIdOutOfRange = findIdParamOutOfRange({ project_id: projectIdForLookup, board_id: boardIdResult.value, cursor: cursorId, task_id: taskIds, unique_index: uniqueIndex })
     if (lookupIdOutOfRange) return validationError(idOutOfRangeMessage(lookupIdOutOfRange))
 
     const methodCount = [!!taskIds, !!ticketNumbers, !!uniqueIndex].filter(Boolean).length
@@ -387,7 +387,9 @@ export async function GET(request: NextRequest) {
         { status: 400 },
       )
     }
-    const restQuery = tasksListOperation.restRequest.parse(readQueryParams(tasksListOperation.restRequest, searchParams))
+    const parsedRestQuery = tasksListOperation.restRequest.safeParse(readQueryParams(tasksListOperation.restRequest, searchParams))
+    if (!parsedRestQuery.success) return validationError(parsedRestQuery.error.issues[0].message)
+    const restQuery = parsedRestQuery.data
     const { has_due_date: hasDueDate, due_date_before: dueDateBefore, due_date_after: dueDateAfter } = restQuery
     const { created_by: createdBy, created_since: createdSince, has_comments: hasComments, has_attachments: hasAttachments } = restQuery
     const statusParam = parseTaskStatusParam(searchParams.get('status'), tasksListOperation.statuses)
@@ -398,7 +400,7 @@ export async function GET(request: NextRequest) {
     let search = restQuery.search
     let limit = Math.min(limitResult.value ?? 50, 100)
     const offset = offsetResult.value
-    let sortBy = restQuery.sort_by ?? 'updatedAt'
+    let sortBy: string = restQuery.sort_by ?? 'updatedAt'
     const sortOrderParam = parseSortOrderParam(searchParams.get('sort_order'), 'desc')
     if (!sortOrderParam) return validationError('sort_order must be asc or desc')
     let sortOrder = sortOrderParam

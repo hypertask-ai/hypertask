@@ -2,10 +2,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { NextRequest } = require("next/server");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 let created;
 
 const { POST } = loadModule("src/app/oauth/register/route.ts", {
+  "@/lib/flags": stubFlags({ "htpr-11126-oauth-input-cors": true }),
   "@/lib/prisma": {
     default: {
       oAuthClient: {

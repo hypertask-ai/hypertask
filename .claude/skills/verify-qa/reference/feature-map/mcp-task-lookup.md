@@ -7,6 +7,7 @@
 - `related-task-context` Related task context.
 - `indexed-ticket-lookup` With `htpr-8977-indexed-ticket-lookup` on, a ticket-number lookup finds candidates with `lower(ticketNumber)` instead of a case-insensitive scan of every task, then returns the same ticket.
 - `materialized-ticket-lookup` With `htpr-8977-materialized-ticket-lookup` on as well, that candidate query is a materialized step, so the lower(ticketNumber) index is used before the database has statistics for it. The returned ticket does not change. Both flags default to Everyone.
+- `strict-list-filters` List reads refuse a bad filter with a 400 that names the field, instead of a 500 or a silently ignored filter. The shared checks are in `src/lib/mcp/registry/list-params.ts`.
 
 ## How to get to it (user POV)
 
@@ -34,6 +35,10 @@ Look up one existing QA ticket by `ticket_number` through `hypertask_tasks` with
 With `htpr-8977-indexed-ticket-lookup` on and `htpr-8977-materialized-ticket-lookup` off, candidates come from `lower("ticketNumber") = lower(...)`. A number that contains `\`, `%`, or `_` uses `ILIKE` instead. The query reads at most 9 ids. More than 8 candidates, or a candidate query that fails, falls back to the older case-insensitive match. Zero candidates skip the live-task scan and still check old ticket-number aliases.
 
 With both flags on, the equality lookup runs inside a materialized step first. Wildcard numbers stay on the `ILIKE` query. `htpr-8977-indexed-ticket-lookup` off uses the older match and ignores `htpr-8977-materialized-ticket-lookup`. Do not switch either flag on production. Do not create a ticket to force two matches. Record an unavailable second match as UNREACHABLE.
+
+### Strict list filters
+
+With a QA bearer token, require 400 and the field name for `GET /api/mcp/tasks?project_id=999999999999`, the same route with `has_due_date=1`, `created_by=abc` or `sort_by=bogus`, `GET /api/mcp/projects?limit=abc`, and `GET /api/mcp/comments?task_id=<readable ticket>` with `limit=0` or `sort_order=bogus`. Repeat each route with valid or blank values and require 200. Local proof: `node --test tests/htpr-11093-strict-list-parsers.test.cjs`.
 
 ### Unknown input field guidance
 
