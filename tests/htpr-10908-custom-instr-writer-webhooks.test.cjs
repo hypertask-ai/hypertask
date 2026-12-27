@@ -79,7 +79,7 @@ test("workspace webhook creation joins its project relation", async () => {
       sealWebhookSigningKey: (v) => v,
       webhookSigningKeyHint: () => "hint",
     },
-    "./ssrfGuard": { assertSafeWebhookTarget: async () => {} },
+    "./ssrfGuard": { assertSafeWebhookTarget: async () => ({ ok: true }) },
     "./outbox": { createBoardWebhookTestDelivery: async () => ({}), retryBoardWebhookDelivery: async () => ({}) },
   });
 
