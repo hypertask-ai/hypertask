@@ -20,11 +20,11 @@ const common = {
 
 test("getByTask joins task labels", async () => {
   let captured;
-  const handler = loadModule("src/app/api/labels/getByTask/route.ts", { ...common, "@/lib/prisma": { default: {
+  const handler = loadModule("src/pages/api/labels/getByTask.ts", { ...common, "@/lib/prisma": { default: {
     task: { findFirst: async () => ({ id: 42 }) },
     taskLabel: { findMany: async (args) => { captured = args; return []; } },
-  } } }).GET;
-  assert.equal((await handler(new Request("https://example.invalid/api/labels/getByTask?taskId=42"))).status, 200);
+  } } }).default;
+  assert.equal((await call(handler, { query: { taskId: "42" } })).status, 200);
   assert.equal(captured.relationLoadStrategy, "join");
 });
 
