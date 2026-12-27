@@ -10374,7 +10374,10 @@
                 ]
               },
               "example": {
-                "action": "take"
+                "action": "take",
+                "grantHash": "0000000000000000000000000000000000000000000000000000000000000000",
+                "session": "session-42",
+                "ttlMinutes": 30
               }
             }
           }

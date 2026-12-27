@@ -214,6 +214,7 @@ export const REQUEST_EXAMPLES = {
   "POST /api/mcp/assignees/assign": { task_id: 4201, user_id: 7, intent: "assign" },
   "POST /api/mcp/custom-fields/value": { task_id: 4201, field_name: "Budget", value: 1200 },
   "POST /api/mcp/feedback": { surface: "api", kind: "friction", note: "The error did not name the missing field." },
+  "POST /api/mcp/manager-leases": { action: "take", grantHash: "0".repeat(64), session: "session-42", ttlMinutes: 30 },
   "POST /api/mcp/skills": { scope: "project", project_id: 101, name: "Release notes", body: "List every change since the last release." },
   "POST /api/mcp/tasks/attachments": { task_id: 4201, files: [{ filename: "notes.txt", content_type: "text/plain", data: "UmVhZHkgZm9yIHJldmlldy4=" }] },
   "POST /api/mcp/tasks/batch": { op: "get", task_ids: [4201, 4202] },
@@ -332,7 +333,7 @@ export function withExamples(spec) {
     responses: Object.fromEntries(Object.entries(operation.responses).map(([status, response]) => [status, status < "300" && response.content ? { ...response, content: mediaExample(response.content, "reply", false) } : response])),
   });
   const paths = Object.fromEntries(Object.entries(spec.paths).map(([route, item]) => [
-    route, Object.fromEntries(Object.entries(item).map(([key, value]) => [key, key === "parameters" ? value : operationExamples(value)])),
+    route, Object.fromEntries(Object.entries(item).map(([key, value]) => [key, key === "parameters" ? value.map(parameterExample) : operationExamples(value)])),
   ]));
   return { ...spec, paths };
 }
