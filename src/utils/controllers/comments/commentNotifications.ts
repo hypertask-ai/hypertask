@@ -114,8 +114,8 @@ export async function createNotificationForComment(
   };
   const agentInclude = { agent: { select: { id: true, userId: true } } };
   const [agentAssignees, agentFollowers] = await Promise.all([
-    prisma.assignees.findMany({ where: agentWhere, include: agentInclude }),
-    prisma.follower.findMany({ where: agentWhere, include: agentInclude }),
+    prisma.assignees.findMany({ relationLoadStrategy: "join", where: agentWhere, include: agentInclude }),
+    prisma.follower.findMany({ relationLoadStrategy: "join", where: agentWhere, include: agentInclude }),
   ]);
 
   if (agentAssignees.length + agentFollowers.length === 0) return;
@@ -230,6 +230,7 @@ export async function sendCommentEmails(
   const [senderName, recipients] = await Promise.all([
     resolveCommentSenderName(dependencies, creatorId, currentUser, fromAgentId),
     prisma.user.findMany({
+      relationLoadStrategy: "join",
       where: { id: { in: emailRecipientIds } },
       select: {
         id: true,

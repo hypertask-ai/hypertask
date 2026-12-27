@@ -19,6 +19,7 @@ export const POST = taskWriteRoute({
       }
 
       const relation = await prisma.taskRelations.findFirst({
+        relationLoadStrategy: "join",
         where: {
           id: Number(relationId),
           sourceTask: { project: getProjectWhere(session.userId) },

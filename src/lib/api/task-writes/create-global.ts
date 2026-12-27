@@ -159,6 +159,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         return NextResponse.json({ message: "Invalid task id" }, { status: 400, headers: responseHeaders });
       }
       const target = await prisma.task.findFirst({
+        relationLoadStrategy: "join",
         where: { id: taskId, projectId, status: "Normal", project: taskWriteAccessWhere(userId, agentId, session.teamScope) },
         include: { description_: { select: { content: true } } },
       });
