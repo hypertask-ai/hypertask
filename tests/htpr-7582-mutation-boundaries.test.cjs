@@ -25,7 +25,7 @@ function handlers(f, auth) {
     '@/lib/mcp/operationCrashReport': { reportMcpOperationCrash: () => {} },
     '@/utils/controllers/notifications/boardAccess': { notificationBoardAccessWhere: () => ({}) },
     '@/lib/mcp/tasks/agentMutationFence': { lockTaskTeamScope: async () => {}, TaskTeamScopeError: class extends Error {} },
-    '@/pages/api/queues/inboxQueue': {
+    '@/utils/controllers/reminders/inboxReminderJobs': {
       cancelInboxReminderJob: async () => {}, cancelInboxReminderRevisionJob: async () => {},
       cancelLegacyInboxReminderJobIfSafe: async () => {}, scheduleInboxReminderJob: async () => {},
     },

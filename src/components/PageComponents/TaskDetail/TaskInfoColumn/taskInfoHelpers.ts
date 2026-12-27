@@ -1,6 +1,6 @@
 import type { LabelResponse } from "@/lib/api/contracts/taskWrites";
-import type { CustomFieldType } from "@prisma/client";
 import { addFieldOptions, filledRightColumnFields, type CustomFieldValueEdits, type RightColumnFieldValues } from "@/lib/taskDetail/rightColumnFields";
+import type { ICustomField, ICustomFieldValue } from "@/lib/taskDetail/taskInfoRail";
 import type { IAssignees, ICycle, ISection, ITask, ITaskLabel, IUser } from "@/models/model";
 import { splitAssignees } from "@/lib/assignees";
 import { postJsonWithResponse } from "@/lib/httpClient";
@@ -8,19 +8,13 @@ import { EstimateConstants } from "@/lib/constants/constants";
 import { daysSince, stalenessLevel } from "@/lib/staleness";
 import { WAITING_ON_OVERDUE_MS } from "@/lib/waitingOn";
 
-export interface ICustomField {
-  id: number;
-  name: string;
-  type: CustomFieldType;
-  options: { id: string; label: string }[] | null;
-  ranking: string;
-  showInRail?: boolean | null;
-}
-
-export interface ICustomFieldValue {
-  fieldId: number;
-  value: string;
-  numericValue: number | null;
+export interface CustomFieldRowProps {
+  field: ICustomField;
+  existing: ICustomFieldValue | null;
+  taskId: number;
+  startEditing?: boolean;
+  onSaved?: (fieldId: number | string, value: string) => void;
+  onEditEnded?: (fieldId: number | string, savedValue: string) => void;
 }
 
 export interface ITaskInfoContainer {

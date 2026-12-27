@@ -183,7 +183,7 @@ test('inbox archive/unarchive/seen scope selected IDs and sibling writes without
   ]) {
     const f = await bearerFixture();
     f.notifications.forEach(row => { row.status = initialStatus; });
-    const route = f.load(file, { '@/pages/api/queues/inboxQueue': {}, '@/utils/controllers/tasks/myTasksSnooze': {} }).POST;
+    const route = f.load(file, { '@/utils/controllers/reminders/inboxReminderJobs': {}, '@/utils/controllers/tasks/myTasksSnooze': {} }).POST;
     const result = await route(request('/api/mcp/inbox', { notification_ids: [150, 40600, 21280] }));
     assert.equal(result.status, 200);
     assert.equal((await result.json())[key], 2);

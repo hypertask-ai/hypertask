@@ -87,7 +87,7 @@ function fixture(options = {}) {
     "@/utils/controllers/reminders/revision": { nextReminderRevision: (rows) => new Date(1_800_000_000_000 + rows.length) },
     "@/utils/controllers/tasks/myTasksSnooze": { syncMyTasksSnoozeFromReminder: async () => {} },
     "@/lib/realtime/server": { broadcastInboxChange: async () => {} },
-    "@/pages/api/queues/inboxQueue": {
+    "@/utils/controllers/reminders/inboxReminderJobs": {
       cancelInboxReminderJob: async (userId, taskId) => { events.push({ type: "cancelJob", userId, taskId }); },
       cancelInboxReminderRevisionJob: async (reminder) => { events.push({ type: "cancelRevision", reminderId: reminder?.id ?? null }); },
       cancelLegacyInboxReminderJobIfSafe: async () => {},

@@ -99,7 +99,7 @@ function harness({ userId = 42 } = {}) {
     "@/utils/controllers/notifications/visibleInboxScope": {},
   };
   async function request(route, query = {}, method = "GET") {
-    const handler = route === "updateSeen" ? asPagesHandler(load("src/app/api/comments/updateSeen/route.ts", mocks))
+    const handler = ["updateSeen", "getCount", "getCountByTask"].includes(route) ? asPagesHandler(load(`src/app/api/comments/${route}/route.ts`, mocks))
       : load(`src/pages/api/comments/${route}.ts`, mocks).default;
     const res = { headers: {}, send(value) { this.body = value; return this; }, setHeader(name, value) { this.headers[name] = value; },
       status(code) { this.statusCode = code; return this; }, json(value) { this.body = value; return this; } };
