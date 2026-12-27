@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 function recorder(calls, name, result) {
   return async (args) => {
@@ -17,7 +18,10 @@ function unexpectedWrite() {
 function memberStubs(prisma) {
   return {
     "@/lib/prisma": { default: { ...prisma, $transaction: unexpectedWrite } },
-    "@/lib/flags": { HTPR_10125_ATOMIC_BOARD_JOIN_FLAG: "atomic-join", isFeatureEnabled: async () => false },
+    "@/lib/flags": {
+      HTPR_10125_ATOMIC_BOARD_JOIN_FLAG: "htpr-10125-atomic-board-join",
+      ...stubFlags({ "htpr-10125-atomic-board-join": false }),
+    },
     "@/lib/mcp/agents/delegatedAccess": {
       AgentBoardInviteScopeError: class extends Error {},
       assertAgentBoardInviteScope: unexpectedWrite,
