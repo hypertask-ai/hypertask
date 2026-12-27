@@ -92,7 +92,8 @@ const writePersistedStateToStorage = (state: Record<string, unknown>) => {
     }
 
     window.localStorage.setItem(RECOIL_PERSIST_STORAGE_KEY, JSON.stringify(state));
-  } catch {
+  } catch (error) {
+    console.warn("[state] Could not write persisted state", error instanceof Error ? error.message : "unknown");
   }
 };
 

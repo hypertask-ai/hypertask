@@ -1,4 +1,5 @@
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
@@ -28,6 +29,7 @@ import {
   TEAM_MANAGEMENT_KEY_PREFIX,
 } from '@/lib/mcp/managementKeyTeamScope'
 import prisma from '@/lib/prisma'
+import { openWebhookSigningKey, sealWebhookSigningKey } from '@/lib/webhooks/signingKeyStore'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -214,6 +216,17 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    return await withIdempotentResponse(
+      {
+        request,
+        operation: 'create_management_key',
+        ctx,
+        projectId: null,
+        requestBody: input,
+        seal: (body) => ({ ...body, key: sealWebhookSigningKey(String(body.key)) }),
+        open: (body) => ({ ...body, key: openWebhookSigningKey(String(body.key)) }),
+      },
+      async () => {
     const created = await auth.api.createApiKey({
       body: {
         name: input.name,
@@ -282,6 +295,8 @@ export async function POST(request: NextRequest) {
         warning: 'Store this key securely. It will not be shown again.',
       },
       { status: 201 }
+    )
+      },
     )
   } catch (error) {
     if (error instanceof z.ZodError) {

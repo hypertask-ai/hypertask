@@ -29,7 +29,8 @@ export function getCookieConsent(): CookieConsent | null {
 export function setCookieConsent(value: CookieConsent): void {
   try {
     window.localStorage.setItem(COOKIE_CONSENT_KEY, value);
-  } catch {
+  } catch (error) {
+    console.warn("[cookieConsent] Could not save the choice", error instanceof Error ? error.message : "unknown");
   }
   window.dispatchEvent(
     new CustomEvent<CookieConsent>(COOKIE_CONSENT_CHANGE_EVENT, { detail: value }),

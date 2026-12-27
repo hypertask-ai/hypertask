@@ -16,7 +16,11 @@ export function parseClientCookies(): Record<string, string> {
     if (cookies[name] !== undefined) continue;
     let value = pair.slice(index + 1).trim();
     if (value[0] === '"') value = value.slice(1, -1);
-    try { value = decodeURIComponent(value); } catch {}
+    try {
+      value = decodeURIComponent(value);
+    } catch (error) {
+      console.warn("[client-cookies] decode failed", error instanceof Error ? error.message : "unknown");
+    }
     cookies[name] = value;
   }
   return cookies;
