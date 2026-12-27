@@ -11,14 +11,18 @@ import { validateProjectAccess } from '@/lib/mcp/tasks/services'
 import { resolveTaskIdOnly, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
 import { htmlToMarkdown } from '@/utils/controllers/pages/htmlToMarkdown'
 
+function logRejectedQuery(error: unknown) {
+  console.warn('[mcp/tasks/description-versions] Query rejected', error instanceof Error ? error.message : 'unknown')
+}
+
 function startQuery<T>(run: () => Promise<T>): Promise<T> {
   try {
     const promise = run()
-    promise.catch(() => {})
+    promise.catch(logRejectedQuery)
     return promise
   } catch (error) {
     const rejected = Promise.reject(error)
-    rejected.catch(() => {})
+    rejected.catch(logRejectedQuery)
     return rejected
   }
 }

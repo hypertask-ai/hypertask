@@ -70,7 +70,8 @@ const writeStoredRevision = (
         window.localStorage.removeItem(candidateKey);
       }
     }
-  } catch {
+  } catch (error) {
+    console.warn("[inboxRevision] Could not store the revision", error instanceof Error ? error.message : "unknown");
   }
 };
 
@@ -162,7 +163,8 @@ export const clearInboxReadModelRevisionStorage = (): void => {
         window.localStorage.removeItem(key);
       }
     }
-  } catch {
+  } catch (error) {
+    console.warn("[inboxRevision] Could not clear stored revisions", error instanceof Error ? error.message : "unknown");
   }
 };
 

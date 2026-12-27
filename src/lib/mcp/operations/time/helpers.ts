@@ -22,7 +22,10 @@ export async function authenticateMcpTime(request: NextRequest) {
     };
   }
 
-  const body = await request.json().catch(() => null);
+  const body = await request.json().catch((error: unknown) => {
+    console.warn("[mcp/time] Could not parse the request", error instanceof Error ? error.name : "unknown");
+    return null;
+  });
   return { ctx, body, response: null };
 }
 

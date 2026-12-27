@@ -14,7 +14,10 @@ type RouteContext = { params: Promise<{ publicId: string }> }
 
 async function changeLink(request: NextRequest, { params }: RouteContext, remove: boolean) {
   try {
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null)
+    const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+      console.warn('[pages/links] Could not load current user', error instanceof Error ? error.message : 'unknown')
+      return null
+    })
 
     let userId: UserId | number
     if (currentUser) {

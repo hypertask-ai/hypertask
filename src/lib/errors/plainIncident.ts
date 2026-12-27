@@ -20,7 +20,8 @@ export function plainPageName(urlOrPath: unknown): string {
   let path = urlOrPath.trim();
   try {
     path = new URL(path, "https://app.invalid").pathname;
-  } catch {
+  } catch (error) {
+    console.warn("[plainIncident] Could not parse the page address", error instanceof Error ? error.name : "unknown");
   }
   for (const [pattern, name] of PAGE_RULES) {
     if (pattern.test(path)) return name;

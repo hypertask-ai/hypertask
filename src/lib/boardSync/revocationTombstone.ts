@@ -36,7 +36,8 @@ export const persistBoardRevocationFallback = (
       fallbackStorageKey(accountId, projectId),
       "1",
     );
-  } catch {
+  } catch (error) {
+    console.warn("[revocationTombstone] Could not persist the fallback flag", error instanceof Error ? error.message : "unknown");
   }
 };
 
@@ -49,7 +50,8 @@ export const clearBoardRevocationTombstone = (
     globalThis.localStorage?.removeItem(
       fallbackStorageKey(accountId, projectId),
     );
-  } catch {
+  } catch (error) {
+    console.warn("[revocationTombstone] Could not clear the fallback flag", error instanceof Error ? error.message : "unknown");
   }
 };
 
