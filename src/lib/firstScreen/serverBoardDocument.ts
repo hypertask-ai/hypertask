@@ -5,7 +5,8 @@ import { cache } from "react";
 import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
-import { featureFlagsForUser } from "@/lib/flags";
+import { featureFlagsForUser, isFeatureEnabled } from "@/lib/flags";
+import { HTPR_11139_BOARD_DOCUMENT_LISTED_FIELDS_FLAG } from "@/lib/flags/definitions/htpr-11139-board-document-listed-fields";
 import getBoardTasks from "@/utils/controllers/projects/getBoardTasks";
 import { recordHumanBoardActivity } from "@/lib/ai/humanBoardActivity";
 import notificationGetCount from "@/utils/controllers/notifications/getCountWithBoardAccessRequests";
@@ -13,7 +14,7 @@ import { fetchUserPreferenceController } from "@/utils/controllers/users/fetch_p
 import { DEFAULT_CARD_PARTS, resolveCardParts, shownCardParts } from "@/lib/kanban/cardParts";
 import { BOARD_DISPLAY_COOKIE, defaultBoardDisplay, parseBoardDisplay, requestShowsMobile } from "./boardDisplay";
 import { BOARD_DOCUMENT_ROUTE_HEADER, BOARD_DOCUMENT_TIMEOUT_MS,
-  projectBoardDocumentPayload, projectBoardDocumentUser, type BoardDocument } from "./boardDocument";
+  projectBoardDocumentPayload, projectBoardDocumentUser, projectListedBoardDocumentPayload, type BoardDocument } from "./boardDocument";
 import { hydrateBoardSections, hydrateBoardWithPayload, type BoardTasksPayload } from "./boardPayload";
 import { pinProjectViewToUrl, projectBoardFirstScreen } from "./boardView";
 
@@ -39,6 +40,7 @@ export async function readBoardDocument(route: string, displayCookie: string | u
   const principal = await getSessionUser(await headers());
   if (!principal || principal.userId !== user.id) return null;
   const flags = await featureFlagsForUser(user.id);
+  const listedFieldsOnly = await isFeatureEnabled(HTPR_11139_BOARD_DOCUMENT_LISTED_FIELDS_FLAG, user.id);
   if (performance.now() > deadline) return null;
   const cookieDisplay = parseBoardDisplay(displayCookie, user.id, { desktopChat: true });
   if (!cookieDisplay && displayCookie !== undefined) return null;
@@ -54,7 +56,8 @@ export async function readBoardDocument(route: string, displayCookie: string | u
   ]);
   if (performance.now() > deadline || response.status !== 200 || !("tasks" in response.json) ||
       counts.status !== 200 || !("all" in counts.json) || !("unseen" in counts.json)) return null;
-  const payload = projectBoardDocumentPayload(response.json as unknown as BoardTasksPayload);
+  const board = response.json as unknown as BoardTasksPayload;
+  const payload = listedFieldsOnly ? projectListedBoardDocumentPayload(board) : projectBoardDocumentPayload(board);
   if (payload.project?.id !== projectId) return null;
   void recordHumanBoardActivity(projectId, principal);
   const viewSlug = url.searchParams.get("view");
@@ -87,6 +90,14 @@ export async function readBoardDocument(route: string, displayCookie: string | u
   };
 }
 
+export async function reportBoardDocumentFailure(error: unknown): Promise<null> {
+  const user = await getServerCookieUser();
+  if (!user) return null;
+  const logsFailure = await isFeatureEnabled(HTPR_11139_BOARD_DOCUMENT_LISTED_FIELDS_FLAG, user.id);
+  if (logsFailure) console.error("[first-screen] board document read failed", error);
+  return null;
+}
+
 export const getServerBoardDocument = cache(async (): Promise<BoardDocument | null> => {
   const requestHeaders = await headers();
   const route = requestHeaders.get(BOARD_DOCUMENT_ROUTE_HEADER);
@@ -97,7 +108,10 @@ export const getServerBoardDocument = cache(async (): Promise<BoardDocument | nu
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const snapshot = await Promise.race([
-      readBoardDocument(route, displayCookie, deadline).catch(() => null),
+      readBoardDocument(route, displayCookie, deadline).catch(reportBoardDocumentFailure).catch((error: unknown) => {
+        console.error("[first-screen] board document failure report failed", error);
+        return null;
+      }),
       new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), BOARD_DOCUMENT_TIMEOUT_MS); }),
     ]);
     return performance.now() <= deadline ? snapshot : null;

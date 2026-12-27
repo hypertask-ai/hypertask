@@ -136,6 +136,15 @@ function flushPersistedState() {
   dirtyPersistKeys.clear();
 }
 
+export function clearPersistedState() {
+  if (persistWriteTimer) clearTimeout(persistWriteTimer);
+  persistWriteTimer = null;
+  hasPendingPersistWrite = false;
+  dirtyPersistKeys.clear();
+  persistedStateCache = null;
+  writePersistedStateToStorage({});
+}
+
 const handleVisibilityChange = () => {
   if (document.visibilityState === "hidden") flushPersistedState();
 };
