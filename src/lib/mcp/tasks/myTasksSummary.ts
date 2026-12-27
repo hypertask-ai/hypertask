@@ -1,3 +1,4 @@
+import type { UserId, AgentId, ProjectId } from '@/lib/ids';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import prisma from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
@@ -11,10 +12,10 @@ export const MY_TASKS_DEFAULT_LIMIT = 50;
 const doneNameFallback = (title: string) => columnRole(title) === "done";
 
 export interface MyTasksSummaryOptions {
-  userId: number;
-  agentId?: string | null;
+  userId: UserId | number;
+  agentId?: AgentId | string | null;
   teamScope?: AgentTokenTeamScope | null;
-  projectId?: number | null;
+  projectId?: ProjectId | number | null;
   overdueOnly?: boolean;
   includeTasks?: boolean;
   limit?: number;
@@ -145,7 +146,7 @@ export async function getMyTasksSummary({
   const aggregates = typeof db.$queryRaw === "function"
     ? await (async () => {
         const [rawRows, rows] = await Promise.all([
-          db.$queryRaw<Array<{ projectId: number; total: number; overdue: number }>>(Prisma.sql`
+          db.$queryRaw<Array<{ projectId: ProjectId | number; total: number; overdue: number }>>(Prisma.sql`
             SELECT
               t."projectId" AS "projectId",
               COUNT(*)::int AS total,
