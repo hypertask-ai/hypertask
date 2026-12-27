@@ -36,7 +36,7 @@ function parsePagesBody(text: string, contentType: string | null): unknown {
 }
 
 export function appTaskWriteHandlers(
-  routes: Partial<Record<AppMethod, () => Promise<TaskWriteRoute>>>,
+  routes: Partial<Record<AppMethod | "*", () => Promise<TaskWriteRoute>>>,
   options: {
     methodNotAllowed?: unknown;
     authorizationEndpoint?: "mention-search" | "task-write";
@@ -44,7 +44,7 @@ export function appTaskWriteHandlers(
   } = {},
 ): Record<AppMethod, AppRouteHandler> {
   const handle = async (request: NextRequest, method: AppMethod): Promise<NextResponse> => {
-    const loadRoute = routes[method];
+    const loadRoute = routes[method] ?? routes["*"];
     if (!loadRoute) {
       return NextResponse.json(options.methodNotAllowed ?? { message: "Method not allowed" }, { status: 405 });
     }
@@ -77,7 +77,7 @@ export function appTaskWriteHandlers(
         query: taskReadQuery({ headers, json, url: request.url }),
       }, session);
       status = response?.status ?? 200;
-      if (!response) return new NextResponse(null, { status });
+      if (!response || status === 304) return new NextResponse(null, { status });
       return new NextResponse(await response.text() || null, { status, headers: response.headers });
     } finally {
       if (session?.source === "cli-bearer") {

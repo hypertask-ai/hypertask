@@ -126,3 +126,13 @@ test("the App Router adapter answers HEAD with 405 and logs desktop CLI decision
   assert.equal((await handlers.GET(new Request(url))).status, 403);
   assert.deepEqual(logged, [[session, "task-write", 403, { url: "/api/x", method: "GET" }]]);
 });
+
+test("the App Router adapter serves the catch-all route and answers 304 without a body", async () => {
+  const { GET, DELETE } = appAdapterWith(null)({
+    "*": async () => async () => ({ status: 304, headers: new Headers({ "content-type": "application/json" }), text: async () => '{"message":"Missing"}' }),
+    DELETE: async () => async () => Response.json({ via: "DELETE" }),
+  });
+  const unchanged = await GET(new Request("https://example.invalid/api/x"));
+  assert.deepEqual([unchanged.status, await unchanged.text(), unchanged.headers.get("content-type")], [304, "", null]);
+  assert.deepEqual(await (await DELETE(new Request("https://example.invalid/api/x", { method: "DELETE" }))).json(), { via: "DELETE" });
+});
