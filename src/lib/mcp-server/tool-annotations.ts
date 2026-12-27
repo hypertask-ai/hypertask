@@ -38,8 +38,8 @@ export const READ_ONLY_ACTIONS_BY_TOOL: Readonly<Record<string, Readonly<Record<
   hypertask_attachments: { attach: false },
 }
 
-const DESTRUCTIVE_ACTIONS = new Set(['delete', 'archive', 'revoke', 'remove', 'purge'])
-const OPEN_WORLD_WRITERS = new Set(['hypertask_webhooks'])
+const DESTRUCTIVE_ACTIONS = new Set(['delete', 'archive', 'revoke', 'remove', 'purge', 'set', 'profile', 'answer', 'cancel'])
+const OPEN_WORLD_WRITERS = new Set(['hypertask_webhooks', 'hypertask_attachments', 'hypertask_skills'])
 
 const READ_ONLY: HonestAnnotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
 
