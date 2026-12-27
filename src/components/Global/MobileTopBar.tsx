@@ -4,6 +4,7 @@
 
 import { lazy, Suspense, useState, type ComponentType } from "react";
 import { usePathname } from "next/navigation";
+import { useShownPath } from "@/hooks/Task Detail/useShownPath";
 import { PanelLeft } from "lucide-react";
 import { useRecoilValue } from "@/lib/state";
 import { mobileTopBarTitleAtom } from "@/store";
@@ -31,7 +32,7 @@ const MobileTopBar = ({
 }) => {
   const HeaderStrip = headerStrip ?? MobileHeaderStrip;
   const hydrated = useHydrated();
-  const pathname = usePathname();
+  const pathname = useShownPath(usePathname());
   const calendarTitle = useRecoilValue(mobileTopBarTitleAtom);
   const [showBoards, setShowBoards] = useState(false);
 
