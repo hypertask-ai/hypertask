@@ -17,7 +17,7 @@ export async function buildCallerCatalog(
   options: { lean?: boolean } = {},
 ): Promise<readonly PortableTool[]> {
   const ctx = authInfo.extra?.mcpAuthContext as McpAuthContext | undefined
-  const userId = Number(authInfo.clientId)
+  const userId = ctx?.user.id ?? Number(authInfo.clientId)
   const presenceTool = getAgentPresenceTool()
   const available = await boardAccessCatalog(
     tools.map((tool) => (tool.name === presenceTool.name ? presenceTool : tool)),
