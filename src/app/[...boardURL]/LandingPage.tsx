@@ -1,8 +1,7 @@
 'use client'
 import Unauthorized from "../unauthorized/page";
-import type { useLandingSectionState } from "./useLandingSectionState";
-import { completeBoardReadinessTrace, emitBoardReadinessAfterPaint, markBoardReadinessPhase , createBoardReadinessRouteEntryId, flushBoardReadinessTrace, markBoardNetworkQueryPublished } from "@/lib/analytics/boardReadinessPhases";
-import { boardSwitchIntentHoldsAddressRepair, resolveBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
+import { createBoardReadinessRouteEntryId, flushBoardReadinessTrace, markBoardNetworkQueryPublished } from "@/lib/analytics/boardReadinessPhases";
+import { boardSwitchIntentHoldsAddressRepair } from "@/lib/analytics/boardSwitchLatency";
 
 import { useLandingSection } from "./LandingPageSection";
 import type { SectionCompProps } from "./LandingPageSection";
@@ -14,8 +13,9 @@ import type { LandingPageInput } from "./LandingPageShared";
 import { buildPreviousBoardCookie, findLocalBoardProject, hydrateCachedBoard, isWaitingForBoardHydration, repairBoardUrlParams, resolveLocalDatabasePilot } from "./landingPageHelpers";
 import type { BoardAccessState, NetworkAccessState, SurfaceResolution, useLandingBoardAccessContext, useLandingBoardHydrationContext, useLandingBoardQueryContext } from "./landingPageHelpers";
 
-import { BoardRenderSnapshot, EMPTY_NOTIFICATION_COUNT, useCommittedBoardReadinessTrace, AppShellRail, TrialModal, ViewTabsBar, ShellViewControls, GuestAuthLinks, Header, TableView } from "./LandingPageShared";
+import { EMPTY_NOTIFICATION_COUNT, useCommittedBoardReadinessTrace, AppShellRail, TrialModal, ViewTabsBar, ShellViewControls, GuestAuthLinks, Header, TableView } from "./LandingPageShared";
 export { type LandingPageInput } from "./LandingPageShared";
+import { useCommittedBoardRender, useLandingSectionReadiness, useLandingSurfaceReconciliation, useMissingBoardRetry, useReadyBoardRender } from "./landingBoardLifecycle";
 import { useLandingBoardSurface } from "./useLandingBoardSurface";
 export { useLandingBoardSurface };
 
@@ -39,7 +39,7 @@ import { addLastActivityAt } from "@/utils/api/helperFunctions";
 import { BOARD_TASKS_KEY, fetchBoardTasks, isBoardPayloadHydrated, isBoardTasksPayload } from "@/utils/api/Homepage";
 
 import { MOBILE_BOARD_SWITCHER_QUERY_KEY } from "@/hooks/MultiPages/useGetAllAccessibleBoardList";
-import { getActiveBoardLayoutPreferenceFromProject, getActiveSortingModeFromProject, pinProjectToUrlView, resolveBoardLayoutFromSurface } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
+import { getActiveSortingModeFromProject, pinProjectToUrlView } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { TBoardSortingViewMode } from "@/models/Views/model";
 
 import { useDeferredSubscriptionCheck } from "@/hooks/General/useDeferredSubscriptionCheck";
@@ -526,70 +526,14 @@ useEffect(() => {
 
 export function useLandingBoardHydration(context: useLandingBoardHydrationContext) {
   const {
-  setShowAiChatInterface, slugs, pinnedProject, data, surfaceResolutionRef,
-  lastObservedBoardLayoutRef, boardLayout, pendingProgrammaticSurfaceRef, surfaceInitializationKey, userSurfaceChangeVersionRef,
-  requestedSurface, boardLayoutPreference, setBoardLayout, setSurfaceInitializedFor, searchParams,
+  setShowAiChatInterface, slugs, pinnedProject, data, surfaceInitializationKey, searchParams,
   surfaceInitializedFor, projectIndex, hydrationFailedProjectId, dataFetching, welcomeAiHandledRef,
-  setAiChatExplicitOpenAt, currentView, pathname, router, refetchProjects,
-  setProjectLookupFailed, user, hydrationRetryAttemptsRef, setHydrationFailedProjectId, hydratingRef,
+  setAiChatExplicitOpenAt, currentView, pathname, router, user, hydrationRetryAttemptsRef, setHydrationFailedProjectId, hydratingRef,
   queryClient, setHydrationRetryToken, hydrationRetryToken,
   } = context;
   const setAiChatAutoOpenSuppressed = useSetRecoilState(aiChatAutoOpenSuppressedAtom)
 
-useEffect(() => {
-  if (!pinnedProject) return
-  const origin = data?.dataOrigin === "indexeddb" ? "indexeddb" : "network"
-  const previous = surfaceResolutionRef.current
-  const layoutChanged = lastObservedBoardLayoutRef.current !== boardLayout
-  if (pendingProgrammaticSurfaceRef.current === boardLayout) {
-    pendingProgrammaticSurfaceRef.current = null
-  } else if (layoutChanged && previous?.key === surfaceInitializationKey) {
-    userSurfaceChangeVersionRef.current += 1
-    pendingProgrammaticSurfaceRef.current = null
-  }
-  lastObservedBoardLayoutRef.current = boardLayout
-  const resolvedLayout = resolveBoardLayoutFromSurface(
-    requestedSurface,
-    getActiveBoardLayoutPreferenceFromProject(pinnedProject),
-    boardLayoutPreference,
-  )
-  if (!previous || previous.key !== surfaceInitializationKey) {
-    surfaceResolutionRef.current = {
-      key: surfaceInitializationKey,
-      origin,
-      appliedLayout: resolvedLayout,
-      userChangeVersionAtApply: userSurfaceChangeVersionRef.current,
-    }
-    pendingProgrammaticSurfaceRef.current = resolvedLayout
-    setBoardLayout(resolvedLayout)
-    setSurfaceInitializedFor(surfaceInitializationKey)
-    return
-  }
-
-  if (previous.origin === "indexeddb" && origin === "network") {
-    const userChangedSurface =
-      userSurfaceChangeVersionRef.current > previous.userChangeVersionAtApply
-    const reconciledLayout = userChangedSurface ? boardLayout : resolvedLayout
-    surfaceResolutionRef.current = {
-      key: surfaceInitializationKey,
-      origin: "network",
-      appliedLayout: reconciledLayout,
-      userChangeVersionAtApply: userSurfaceChangeVersionRef.current,
-    }
-    if (!userChangedSurface && boardLayout !== resolvedLayout) {
-      pendingProgrammaticSurfaceRef.current = resolvedLayout
-      setBoardLayout(resolvedLayout)
-    }
-  }
-}, [
-  boardLayout,
-  boardLayoutPreference,
-  data?.dataOrigin,
-  pinnedProject,
-  requestedSurface,
-  setBoardLayout,
-  surfaceInitializationKey,
-])
+useLandingSurfaceReconciliation(context)
 
 useEffect(() => {
   if (searchParams?.get("welcome_ai") !== "1" || welcomeAiHandledRef.current) return;
@@ -641,29 +585,7 @@ useEffect(() => {
   }
 }, [slugs, searchParams, router, pathname, currentView, setShowAiChatInterface, data?.updatedProjects, dataFetching, projectIndex, surfaceInitializedFor, surfaceInitializationKey, hydrationFailedProjectId]);
 
-const retryCountRef = useRef(0)
-const MAX_RETRIES = 3
-
-useEffect(() => {
-  if (!dataFetching && data?.updatedProjects && projectIndex === -1 && slugs) {
-    if (retryCountRef.current < MAX_RETRIES) {
-      retryCountRef.current += 1
-      console.log(`⚠️ Project not found in list, retrying fetch... (attempt ${retryCountRef.current}/${MAX_RETRIES})`, { slugs, projectCount: data.updatedProjects.length })
-      const retryTimer = setTimeout(() => {
-        refetchProjects()
-      }, 1000)
-      return () => clearTimeout(retryTimer)
-    } else {
-      console.error(`❌ Project not found after ${MAX_RETRIES} retries. Redirecting to homepage.`, { slugs })
-      retryCountRef.current = 0
-      setProjectLookupFailed(true)
-      router.push('/')
-    }
-  } else if (projectIndex >= 0) {
-    retryCountRef.current = 0
-  }
-  return undefined
-}, [dataFetching, data?.updatedProjects, projectIndex, slugs, refetchProjects, router])
+useMissingBoardRetry(context)
 
 useEffect(() => {
   const proj = data?.updatedProjects?.[projectIndex]
@@ -872,45 +794,18 @@ useEffect(() => {
   url.searchParams.delete("invite");
   window.history.replaceState(getNextRouterAwareHistoryState(window.history.state), "", `${url.pathname}${url.search}${url.hash}`);
 }, [inviteRequested, isMblForChat, showCommands, inviteOpenAttempts, authenticated, isGuest, boardDataReady, currentBoardAccessStatus, readyProject?.id, requestedProjectId, inviteProject?.id, user.id, setShowCommands])
-const readyBoardRender = useMemo<BoardRenderSnapshot | null>(
-  () =>
-    boardDataReady && readyProject
-      ? {
-          accountId: user.id,
-          projects: projectsForSection,
-          projectIndex,
-          activeSortingMode,
-          boardLayout: boardLayoutForRender,
-          readinessSource: data?.dataOrigin ?? "unknown",
-          readinessProjectId: readyProject.id,
-          readinessRouteEntryId,
-        }
-      : null,
-  [
-    activeSortingMode,
-    boardDataReady,
-    boardLayoutForRender,
-    data?.dataOrigin,
-    projectIndex,
-    projectsForSection,
-    readinessRouteEntryId,
-    readyProject,
-    user.id,
-  ],
-)
-const committedBoardRenderRef = useRef<BoardRenderSnapshot | null>(null)
-useLayoutEffect(() => {
-  if (readyBoardRender) committedBoardRenderRef.current = readyBoardRender
-}, [readyBoardRender])
-const committedBoardRender = committedBoardRenderRef.current
-const boardRender =
-  readyBoardRender ??
-  (committedBoardRender?.accountId === user.id &&
-    currentBoardAccessStatus !== "denied" &&
+const readyBoardRender = useReadyBoardRender({
+  accountId: user.id, projects: projectsForSection, projectIndex, activeSortingMode,
+  boardLayout: boardLayoutForRender, readinessSource: data?.dataOrigin ?? "unknown",
+  readinessRouteEntryId, readyProject, boardDataReady,
+})
+const boardRender = useCommittedBoardRender(
+  readyBoardRender,
+  user.id,
+  currentBoardAccessStatus !== "denied" &&
     !projectLookupFailed &&
-    hydrationFailedProjectId !== requestedProjectId
-      ? committedBoardRender
-      : null)
+    hydrationFailedProjectId !== requestedProjectId,
+)
 
 return (
     <BoardDocumentBoundary fallback={
@@ -1095,47 +990,4 @@ return (
     </>
 
 );
-}
-
-export function useLandingSectionReadiness(context: Pick<SectionCompProps & ReturnType<typeof useLandingSectionState> & { boardReadinessTraceScope: ReturnType<typeof useCommittedBoardReadinessTrace> }, "boardReadinessTraceScope" | "_currentProject" | "_allProjects" | "_projectIndex" | "readinessCompletionRef" | "readinessFrameRef" | "readinessPaintFrameRef" | "markBoardUsable" | "releaseSecondaryStartup" | "readinessEntryKey">) {
-  const {
-  boardReadinessTraceScope, _currentProject, _allProjects, _projectIndex, readinessCompletionRef,
-  readinessFrameRef, readinessPaintFrameRef, markBoardUsable, releaseSecondaryStartup, readinessEntryKey,
-  } = context;
-
-useLayoutEffect(() => {
-  if (!boardReadinessTraceScope) return;
-  if (_currentProject?.id !== _allProjects[_projectIndex]?.id) return;
-  const readinessCompletion = readinessCompletionRef.current;
-  markBoardReadinessPhase("firstBoardCommit", boardReadinessTraceScope);
-  readinessFrameRef.current = window.requestAnimationFrame(() => {
-    readinessPaintFrameRef.current = window.requestAnimationFrame(() => {
-      emitBoardReadinessAfterPaint(
-        readinessCompletion,
-        boardReadinessTraceScope,
-      );
-      resolveBoardSwitchIntent(readinessCompletion);
-      completeBoardReadinessTrace(
-        readinessCompletion,
-        boardReadinessTraceScope,
-      );
-      markBoardUsable();
-      releaseSecondaryStartup();
-    });
-  });
-
-  return () => {
-    if (readinessFrameRef.current !== null) {
-      window.cancelAnimationFrame(readinessFrameRef.current);
-    }
-    if (readinessPaintFrameRef.current !== null) {
-      window.cancelAnimationFrame(readinessPaintFrameRef.current);
-    }
-  };
-}, [
-  boardReadinessTraceScope,
-  markBoardUsable,
-  readinessEntryKey,
-  releaseSecondaryStartup,
-]);
 }
