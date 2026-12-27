@@ -88,9 +88,9 @@ function assertRefused(result, status, message) {
   assert.deepEqual(result.effects, { followers: [], notifications: [], mentions: [], pushes: [] });
 }
 
-for (const field of ["userId", "targetUserId"]) {
+for (const [field, signature] of [["userId", { mentionById: ACTOR }], ["targetUserId", {}]]) {
   test(`createFollower follows the person named by ${field} and signs as the session user`, async () => {
-    const result = await follow({ body: { [field]: TARGET, taskId: TASK, mentionById: ACTOR } });
+    const result = await follow({ body: { [field]: TARGET, taskId: TASK, ...signature } });
     assert.equal(result.status, 200);
     assert.deepEqual(result.followers, [
       { userId: TARGET, taskId: TASK, mentionById: ACTOR, agentId: null },
@@ -102,12 +102,6 @@ for (const field of ["userId", "targetUserId"]) {
     assert.equal(result.pushes[0].notificationTitle, `Person ${ACTOR} added you to a task`);
   });
 }
-
-test("createFollower signs as the session user when mentionById is omitted", async () => {
-  const result = await follow({ body: { userId: TARGET, taskId: TASK } });
-  assert.equal(result.status, 200);
-  assert.equal(result.followers[0].mentionById, ACTOR);
-});
 
 const outsider = { userId: OUTSIDER };
 const person = { userId: TARGET, taskId: TASK };
@@ -156,16 +150,13 @@ test("createFollower adds a team agent on the board whose owner is not a board m
 });
 
 test("createFollower refuses malformed bodies", async () => {
-  const bodies = [
-    undefined,
-    { userId: TARGET },
-    { taskId: TASK },
+  for (const body of [
+    undefined, { userId: TARGET }, { taskId: TASK },
     { userId: { not: 0 }, taskId: TASK },
     { userId: TARGET, targetUserId: ACTOR, taskId: TASK },
     { userId: TARGET, agentId: "team-agent", taskId: TASK },
     { userId: TARGET, taskId: TASK, fromAgentId: "team-agent" },
-  ];
-  for (const body of bodies) {
+  ]) {
     assertRefused(await follow({ body }), 400, JSON.stringify(body));
   }
 });
