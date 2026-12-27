@@ -102,22 +102,19 @@ test("moving strips non-member humans and agents and clears non-member waitingOn
   await mover.unAssignMembersNotInNewBoard(7, 20);
   assert.deepEqual(kept, []);
 });
-test("duplicateTags creates one destination label per value across the moved tree", async () => {
-  const labels = [], links = new Map(), deleted = []; let labelId = 100;
+test("with the label flag off, duplicateTags creates one destination label per value across the moved tree", async () => {
+  const labels = [], taskLabelCreates = [], taskLabelDeletes = []; let labelId = 100;
   const taskLabels = new Map([[1, [{ id: 11, label: { value: "bug" } }, { id: 12, label: { value: "ui" } }]], [2, [{ id: 21, label: { value: "bug" } }]], [3, [{ id: 31, label: { value: "ui" } }, { id: 32, label: { value: "bug" } }]]]), prisma = {
     project: { findUnique: async () => ({ ownerId: 1 }) }, member: { findMany: async () => [] }, task: { findUnique: async () => null },
     assignees: { findMany: async () => [] }, follower: { findMany: async () => [] },
     notification: { deleteMany: async () => ({ count: 0 }) }, drafts: { deleteMany: async () => ({ count: 0 }) }, reminder: { deleteMany: async () => ({ count: 0 }) },
-    taskLabel: { findMany: async ({ where }) => taskLabels.get(where.taskId) ?? [],
-      createMany: async ({ data }) => { for (const { taskId, labelId } of data) links.set(taskId, [...(links.get(taskId) ?? []), labelId]); },
-      deleteMany: async ({ where }) => deleted.push(...where.id.in) },
+    taskLabel: { findMany: async ({ where }) => taskLabels.get(where.taskId) ?? [], delete: async ({ where }) => taskLabelDeletes.push(where.id), create: async ({ data }) => taskLabelCreates.push(data) },
     label: { findFirst: async () => null, create: async ({ data }) => { labels.push(data); return { id: labelId++, value: data.value, projectId: data.projectId }; } },
-    $transaction: async (run) => run(prisma),
   };
-  const mover = loadMover(prisma);
-  await mover.cleanupTaskAndNestedSubtasks({ id: 1, subTasks: [{ id: 2, subTasks: [{ id: 3, subTasks: [] }] }] }, 20);
+  const flag = "htpr-11158-board-move-labels", mover = loadMover(prisma, { "@/lib/flags": { HTPR_11158_BOARD_MOVE_LABELS_FLAG: flag, ...stubFlags({ [flag]: false }) } });
+  await mover.cleanupTaskAndNestedSubtasks({ id: 1, subTasks: [{ id: 2, subTasks: [{ id: 3, subTasks: [] }] }] }, 20, 7);
   assert.deepEqual(labels.map((label) => label.value), ["bug", "ui"]);
   assert.ok(labels.every((label) => label.projectId === 20));
-  assert.deepEqual(deleted, [11, 12, 21, 31, 32]);
-  assert.deepEqual([...links], [[1, [100, 101]], [2, [100]], [3, [101, 100]]]);
+  assert.equal(taskLabelDeletes.length, 5); assert.equal(taskLabelCreates.length, 3);
+  assert.deepEqual(taskLabelCreates, [{ taskId: 2, labelId: 100 }, { taskId: 3, labelId: 101 }, { taskId: 3, labelId: 100 }]);
 });

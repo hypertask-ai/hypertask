@@ -2,6 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
 const prismaClient = require("@prisma/client");
+const { stubFlags } = require("./helpers/flags.cjs");
+
+const labelFlag = "htpr-11158-board-move-labels";
 
 const noop = async () => {};
 
@@ -142,6 +145,7 @@ function labels(links, extraLabels = []) {
     "@/pages/api/queues/duedateQueue": {}, "@/utils/controllers/tasks/single": {}, "@/lib/api/errorMessage": {},
     "@/utils/controllers/assignees/autoAssignForSection": {}, "@/utils/controllers/projects/getAllIncludes": {},
     "@/utils/controllers/projects/archivedBoardTickets": {}, "../turbopuffer/turbopufferHelper": {},
+    "@/lib/flags": { HTPR_11158_BOARD_MOVE_LABELS_FLAG: labelFlag, ...stubFlags({ [labelFlag]: (_key, userId) => userId === 6 }) },
   });
   return { db, duplicateTags, linked: () => db.read().links.map((link) => link.labelId) };
 }
@@ -151,11 +155,11 @@ for (const failure of ["label.create", "taskLabel.create", "taskLabel.deleteMany
     const { db, duplicateTags, linked } = labels([{ id: 1, taskId: 7, labelId: "old-bug" }, { id: 2, taskId: 7, labelId: "old-ui" }]);
     const cache = new Map();
     db.failAt(failure);
-    await assert.rejects(duplicateTags(7, 20, cache), /database lost/);
+    await assert.rejects(duplicateTags(7, 20, 6, cache), /database lost/);
     assert.deepEqual(linked(), ["old-bug", "old-ui"]);
     assert.equal(cache.size, 0);
     db.failAt(null);
-    await duplicateTags(7, 20, cache);
+    await duplicateTags(7, 20, 6, cache);
     assert.deepEqual(linked(), ["new-bug", "new-ui"]);
     assert.deepEqual([...cache], [["bug", "new-bug"], ["ui", "new-ui"]]);
   });
@@ -166,8 +170,15 @@ test("twin, blank and already moved labels settle on one destination link per va
     { id: 1, taskId: 7, labelId: "old-bug" }, { id: 2, taskId: 7, labelId: "old-bug-twin" },
     { id: 3, taskId: 7, labelId: "old-blank" }, { id: 4, taskId: 7, labelId: "dest-ui" }, { id: 5, taskId: 8, labelId: "old-ui" },
   ], [{ id: "dest-ui", value: "ui", projectId: 20 }]);
-  await duplicateTags(7, 20);
+  await duplicateTags(7, 20, 6);
   assert.deepEqual(linked().sort(), ["dest-ui", "new-bug", "old-ui"]);
-  await duplicateTags(7, 20);
+  await duplicateTags(7, 20, 6);
   assert.deepEqual(linked().sort(), ["dest-ui", "new-bug", "old-ui"]);
+});
+
+test("a person without the label flag keeps the old one by one label move", async () => {
+  const { db, duplicateTags, linked } = labels([{ id: 1, taskId: 7, labelId: "old-bug" }, { id: 2, taskId: 7, labelId: "old-ui" }]);
+  db.failAt("label.create");
+  await assert.rejects(duplicateTags(7, 20, 7), /database lost/);
+  assert.deepEqual(linked(), ["old-ui"]);
 });
