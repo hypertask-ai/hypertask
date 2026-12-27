@@ -47,7 +47,9 @@ export async function sendEmail({
 
       try {
         message = JSON.parse(errorText).message || errorText;
-      } catch {}
+      } catch (error) {
+        console.warn("[sendEmail] unreadable Resend error response", { errorName: error instanceof Error ? error.name : "UnknownError" });
+      }
 
       throw new Error(`Resend API error: ${response.status} - ${message}`);
     }

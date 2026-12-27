@@ -25,7 +25,10 @@ export async function POST(request: NextRequest) {
     if (session.source !== "cli-bearer" && (!origin || origin !== new URL(getRequestBaseUrl(request)).origin)) {
       return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
     }
-    const rawBody = await request.json().catch(() => undefined);
+    const rawBody = await request.json().catch((error: unknown) => {
+      console.warn("[onboarding/qa-arm] invalid JSON body", { errorName: error instanceof Error ? error.name : "UnknownError" });
+      return undefined;
+    });
     if (rawBody === undefined) {
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
