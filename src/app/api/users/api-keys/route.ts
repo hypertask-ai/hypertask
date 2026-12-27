@@ -57,7 +57,10 @@ export async function POST(request: NextRequest) {
     }
 
     const parsed = createApiKeySchema.safeParse(
-      await request.json().catch(() => null)
+      await request.json().catch((error: unknown) => {
+        console.warn('[api-keys] invalid JSON body', { errorName: error instanceof Error ? error.name : 'unknown' })
+        return null
+      })
     )
     if (!parsed.success) {
       return NextResponse.json(
