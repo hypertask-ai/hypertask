@@ -13,7 +13,7 @@
 - `paid-checkout-thanks` Stripe sends the browser to `/full-plan-confirmation` with the checkout session. The page shows "Thank You for Upgrading!" Continue opens the open board, the previous board, or the onboarding screen.
 - `internal-reset-tool` `/reset` asks for an admin password, then offers Reset User & Transfer Content and Reset Trial Period. The first moves one internal account's boards and teams onto another and resets the source. The second restarts a person's 14-day trial.
 - `trial-paywall` An onboarded person whose trial is still unused can open `/trial` and sees a full-screen Choose Your Plan paywall. Anyone else is sent home.
-- `trial-checkout-return` `/trial-plan-confirmation` shows Choose Trial Plan, or "Your Pro Plan trial is now active!" after a matching checkout. Anything else shows "Something Went Wrong".
+- `trial-checkout-return` `/trial-plan-confirmation` shows Choose Trial Plan, or "Your Pro Plan trial is now active!" after a matching checkout. An account with no trial to start sees "No trial to set up". A failed checkout or Stripe error shows "Something Went Wrong".
 - `plan-ai-caps` Included AI is $5 per paid seat each month, $2.50 per member on BYOK, and $1 a month plus $0.25 a day on Free. There is no switch. `resolveTeamAllowancePolicy` in `src/app/api/ai/_lib/planAllowancePolicy.ts` and `demoCapsEnabled` in `src/lib/demo/demoAllowance.ts` apply these caps to every team.
 - `free-auto-ai-cap` A Free team's automatic AI stops at $2 a month and runs only on boards a person opened or edited in the last 14 days. BYOK, comped Pro and paid teams are unchanged.
 - `remaining-ai-spend` Slack and label batches and embeddings reserve spend against that cap, and native web search stays off on Hypertask keys. There is no switch.
@@ -66,7 +66,7 @@ Open `/trial` while signed in and onboarded. The app allows it only when the tri
 
 ### Trial checkout return
 
-Open `/trial-plan-confirmation` while signed in. The page tries to create a Stripe customer when the team has none, then looks up the team from the query or from the signed-in user's own team. With a portal link, a Stripe customer on the user, and no checkout `session_id` or `success` flag, the heading is "Choose Trial Plan". The card shows the start-plan control for that team. After checkout, a session whose Stripe customer matches the signed-in user shows "Your Pro Plan trial is now active!" The line under it is "Check your board for your current plan details". Let's Go opens the board already open in the app, the previous board, or the onboarding screen. Any other result shows "Something Went Wrong".
+Open `/trial-plan-confirmation` while signed in. The page ignores team and customer values in the URL and uses only the team the signed-in user owns. Without a Stripe customer on the user, or without an owned team, it shows "No trial to set up" and a See plans link, and calls no Stripe API. Otherwise it creates a Stripe customer when the team has none. With a portal link and no checkout `session_id` or `success` flag, the heading is "Choose Trial Plan". The card shows the start-plan control for that team. After checkout, a session whose Stripe customer matches the signed-in user shows "Your Pro Plan trial is now active!" The line under it is "Check your board for your current plan details". Let's Go opens the board already open in the app, the previous board, or the onboarding screen. Any other result shows "Something Went Wrong".
 
 ### Plan AI caps
 

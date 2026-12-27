@@ -33,7 +33,7 @@ function matches(team, where) {
     (where.googleAccount?.userId === undefined || where.googleAccount.userId === team.googleAccount.userId);
 }
 
-function harness(teams, checkoutCustomerId = "cus_viewer_personal") {
+function harness(teams, checkoutCustomerId = "cus_viewer_personal", { viewerCustomerId = "cus_viewer_personal", stripeDown = false } = {}) {
   const calls = { teamIdsRead: [], customersCreated: [], subscriptionsListed: [], portals: [] };
   const prisma = {
     team: {
@@ -61,6 +61,7 @@ function harness(teams, checkoutCustomerId = "cus_viewer_personal") {
     subscriptions: {
       list: async ({ customer }) => {
         calls.subscriptionsListed.push(customer);
+        if (stripeDown) throw new Error("stripe unavailable");
         return { data: [] };
       },
     },
@@ -79,10 +80,12 @@ function harness(teams, checkoutCustomerId = "cus_viewer_personal") {
   }
   const TrialPlan = () => null;
   const Success = () => null;
+  const NoTrial = () => null;
   const { default: Page } = loadModule("src/app/trial-plan-confirmation/page.tsx", {
     stripe: { default: Stripe },
     "./TrialPlan": { default: TrialPlan },
     "./SuccessPage": { default: Success },
+    "./NoTrial": { default: NoTrial },
     "@/lib/prisma": { default: prisma },
     "@/lib/flags": { ...stubFlags({ [HTPR_9926_PLAN_STATE_GUARDS_FLAG]: true }), HTPR_9926_PLAN_STATE_GUARDS_FLAG },
     "@/lib/seatBillingLock": { withTeamSeatBillingLock: async () => assert.fail("no plan state may change") },
@@ -91,11 +94,11 @@ function harness(teams, checkoutCustomerId = "cus_viewer_personal") {
         id: VIEWER_ID,
         accountId: "account_viewer",
         email: "viewer@example.test",
-        stripe_customer_id: "cus_viewer_personal",
+        stripe_customer_id: viewerCustomerId,
       }),
     },
   });
-  return { calls, TrialPlan, Success, render: (params = {}) => Page({ searchParams: Promise.resolve(params) }) };
+  return { calls, TrialPlan, Success, NoTrial, render: (params = {}) => Page({ searchParams: Promise.resolve(params) }) };
 }
 
 const untouched = { teamIdsRead: [], customersCreated: [], subscriptionsListed: [], portals: [] };
@@ -103,7 +106,7 @@ const untouched = { teamIdsRead: [], customersCreated: [], subscriptionsListed: 
 test("a viewer who owns no team gets no billing portal link from URL values", async () => {
   const page = harness([victimTeam()]);
   const element = await page.render(victimParams);
-  assert.notEqual(element.type, page.TrialPlan);
+  assert.equal(element.type, page.NoTrial);
   assert.doesNotMatch(JSON.stringify(element), /billing\.stripe\.test|cus_victim/);
   assert.deepEqual(page.calls, untouched);
 });
@@ -143,6 +146,22 @@ test("an owner without a billing customer opens the portal for the one just prov
   assert.equal(element.props.teamInfo.stripe_customer_id, "cus_provisioned");
   assert.deepEqual(page.calls.customersCreated, ["team_viewer"]);
   assert.deepEqual(page.calls.portals, ["cus_provisioned"]);
+});
+
+test("a viewer who cannot start a trial is answered without waiting on Stripe", async () => {
+  const teams = [teamRow("viewer", VIEWER_ID, null)];
+  const page = harness(teams, undefined, { viewerCustomerId: null });
+  const element = await page.render(victimParams);
+  assert.equal(element.type, page.NoTrial);
+  assert.deepEqual(page.calls, untouched);
+  assert.equal(teams[0].stripe_customer_id, null);
+});
+
+test("a Stripe failure shows the error text instead of crashing the page", async () => {
+  const page = harness([teamRow("viewer", VIEWER_ID, "cus_viewer_team")], undefined, { stripeDown: true });
+  const element = await page.render();
+  assert.equal(element.props.children, "Something Went Wrong");
+  assert.deepEqual(page.calls.portals, []);
 });
 
 test("a finished checkout shows success only to the customer who paid", async () => {

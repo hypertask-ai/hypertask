@@ -9,6 +9,7 @@ import {
 } from "@/lib/subscription";
 import type { OwnedStripeCustomerId } from "@/lib/ids";
 import type { IUser } from "@/models/model";
+import NoTrial from "./NoTrial";
 import TrialPlan from "./TrialPlan";
 import Success from "./SuccessPage";
 
@@ -16,38 +17,33 @@ export const metadata: Metadata = {
   title: "Trial Plan",
 };
 
-async function findOwnedTeamWithCustomer(user: IUser) {
-  const team = await findTeam(user);
-  if (!team || team.stripe_customer_id) return team;
+type OwnedTeam = NonNullable<Awaited<ReturnType<typeof findTeam>>>;
 
+async function loadOwnedTrial(user: IUser, team: OwnedTeam) {
   try {
-    const customerId = await createCustomerIfNull(user.email ?? "", team.id);
-    return customerId ? { ...team, stripe_customer_id: customerId as OwnedStripeCustomerId } : team;
+    const customerId = team.stripe_customer_id ||
+      ((await createCustomerIfNull(user.email ?? "", team.id)) as OwnedStripeCustomerId | undefined);
+    if (!customerId) return null;
+
+    const hasSub = await hasSubscription(team.id);
+    const manageLink = await generateCustomerPortalLink(customerId);
+    if (!manageLink) return null;
+
+    return {
+      hasSub,
+      manageLink,
+      teamInfo: {
+        teamTitle: team.title ?? "",
+        teamId: team.id,
+        totalSeats: team.totalSeats,
+        stripe_customer_id: customerId,
+        googleAccountId: team.googleAccountId,
+      },
+    };
   } catch (error) {
-    console.error("trial-plan-confirmation: customer provisioning failed", error);
-    return team;
+    console.error("trial-plan-confirmation: loading the trial failed", error);
+    return null;
   }
-}
-
-async function loadOwnedTrial(user: IUser) {
-  const team = await findOwnedTeamWithCustomer(user);
-  if (!team?.stripe_customer_id) return null;
-
-  const hasSub = await hasSubscription(team.id);
-  const manageLink = await generateCustomerPortalLink(team.stripe_customer_id);
-  if (!manageLink) return null;
-
-  return {
-    hasSub,
-    manageLink,
-    teamInfo: {
-      teamTitle: team.title ?? "",
-      teamId: team.id,
-      totalSeats: team.totalSeats,
-      stripe_customer_id: team.stripe_customer_id,
-      googleAccountId: team.googleAccountId,
-    },
-  };
 }
 
 export default async function Page(
@@ -60,13 +56,18 @@ export default async function Page(
 ) {
   const { session_id: sessionId, success } = await props.searchParams;
   const user = await requireServerCookieUser();
-  const trial = await loadOwnedTrial(user);
 
-  if (trial && user.stripe_customer_id && !sessionId && !success)
-    return <TrialPlan {...trial} />;
+  if (sessionId || success) {
+    const checkoutCustomerId = sessionId ? await checkTrialSuccess(sessionId) : "";
+    if (checkoutCustomerId && checkoutCustomerId === user.stripe_customer_id)
+      return <Success />;
+    return <>Something Went Wrong</>;
+  }
 
-  const checkoutCustomerId = sessionId ? await checkTrialSuccess(sessionId) : "";
-  if (checkoutCustomerId && checkoutCustomerId === user.stripe_customer_id)
-    return <Success />;
-  return <>Something Went Wrong</>;
+  if (!user.stripe_customer_id) return <NoTrial />;
+  const team = await findTeam(user);
+  if (team === null) return <NoTrial />;
+
+  const trial = team ? await loadOwnedTrial(user, team) : null;
+  return trial ? <TrialPlan {...trial} /> : <>Something Went Wrong</>;
 }
