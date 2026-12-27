@@ -62,6 +62,7 @@ interface KanbanTaskCardProps {
   selectionMode?: boolean;
   phoneHoldSelect?: boolean;
   progressive?: boolean;
+  commandsOpenForCard?: boolean;
 }
 
 const KanbanTaskCard = ({
@@ -101,6 +102,7 @@ const KanbanTaskCard = ({
   onSelectionClick,
   selectionMode = false,
   progressive = false,
+  commandsOpenForCard = false,
 }: KanbanTaskCardProps) => {
   const savedParts = useCardParts();
   const parts = savedParts ?? EMPTY_CARD_PARTS;
@@ -177,6 +179,7 @@ const KanbanTaskCard = ({
         archiveNotificationCallback={archiveNotificationCallback}
         hover={hover}
         handleStarTask={handleStarTask}
+        openCommands={commandsOpenForCard ? () => openTaskCommands() : undefined}
         staleClock={showsStaleClock ? (
           <TaskStaleClock
             enabled={getActiveStalenessFromProject(project)}

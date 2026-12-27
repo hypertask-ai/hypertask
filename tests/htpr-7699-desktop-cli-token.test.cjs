@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const jwt = require("jsonwebtoken");
-const { load } = require("./task-route-loader.cjs");
+const { load, loadEndpoint } = require("./task-route-loader.cjs");
 const { access, matches, hydrate, enforcedScope } = require("./helpers/agent-board-scope.cjs");
 
 const TEST_SIGNING_KEY = ["desktop", "7699", "test", "signing", "key", "0000000000"].join("-");
@@ -426,9 +426,9 @@ test("CLI final outcomes include infrastructure refusals without exposing error 
 });
 
 test("taskWriteHandler refuses when its injected session authenticator rejects the credential", async () => {
-  for (const file of ["src/pages/api/tasks/createGlobally.ts", "src/pages/api/tasks/create.ts", "src/pages/api/tasks/recoverTask.ts"]) {
+  for (const file of ["tasks/createGlobally", "tasks/create", "tasks/recoverTask"]) {
     const h = harness();
-    const handler = load(file, h.mocks).default;
+    const handler = loadEndpoint(file, h.mocks);
     const req = { method: "POST", headers: { Authorization: `Bearer ${h.token()}` }, cookies: {}, query: {}, body: { taskId: 150, projectId: 15, title: "Never create", description: "Body" } };
     const res = { statusCode: 200, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; }, setHeader() {} };
     await handler(req, res);
