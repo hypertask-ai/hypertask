@@ -371,6 +371,7 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
         let existing = await tx.task.findFirst({ where, select: ticketSelect })
         if (!existing && tx.comment?.findFirst) {
           const logged = await tx.comment.findFirst({
+            relationLoadStrategy: 'join',
             where: { agentId: null, text: { contains: marker }, task: openWhere },
             select: { task: { select: ticketSelect } },
           })
@@ -380,6 +381,7 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
         if (lookup && tx.comment?.findMany) {
           const logged = await pageRepeat(
             (skip) => tx.comment.findMany({
+              relationLoadStrategy: 'join',
               where: { agentId: null, AND: lookup.clauses, task: openWhere },
               orderBy: { id: 'asc' },
               skip,
@@ -394,6 +396,7 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
           const logged = await pageRepeat(
             async (skip) => {
               const rows = await tx.task.findMany({
+                relationLoadStrategy: 'join',
                 where: { AND: [openWhere, ...lookup.clauses.map(descriptionClause)] },
                 orderBy: { id: 'asc' },
                 skip,
@@ -431,6 +434,7 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
           })
           if (!closed && tx.comment?.findFirst) {
             const logged = await tx.comment.findFirst({
+              relationLoadStrategy: 'join',
               where: { agentId: null, text: { contains: marker }, task: closedWhere },
               orderBy: { id: 'desc' }, select: { task: { select: closedSelect } },
             })

@@ -46,6 +46,7 @@ export async function createSlackTaskFromThread(
   capacityAllowed?: boolean,
 ): Promise<void> {
   const install = await prisma.slackInstall.findUnique({
+    relationLoadStrategy: "join",
     where: { slackTeamId: event.slackTeamId },
     select: {
       defaultProjectId: true,
