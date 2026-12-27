@@ -577,6 +577,20 @@ export async function isFeatureEnabled(
   );
 }
 
+export async function isFeatureEnabledForEveryone(
+  key: string,
+  db: FeatureFlagDatabase = prisma,
+): Promise<boolean> {
+  if (RETIRED_FEATURE_FLAG_KEYS.has(key)) return false;
+  const modes = db === prisma ? await rawFlagModes() : null;
+  const row = modes
+    ? modes.find((row) => row.key === key)
+    : await db.featureFlag.findUnique({ where: { key }, select: { mode: true } });
+  const declared = (FEATURE_FLAG_KEYS as readonly string[]).includes(key);
+  if (!row && !declared) return false;
+  return (row?.mode ?? defaultFeatureFlagMode(key)) === "EVERYONE";
+}
+
 export async function listFeatureFlagModes(
   options: { includeTicketTitles?: boolean; includeLastChange?: boolean; principal?: { userId: UserId | number; agentId?: AgentId | string | null; teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null } } = {},
 ): Promise<FeatureFlagRow[]> {
