@@ -39,6 +39,7 @@ async function fixture({ enabled = true, role = 'write', slow = false, managemen
       },
     } },
     '@/lib/mcp/operationContext': context,
+    '@/lib/mcp/idempotency/idempotentResponse': { withIdempotentResponse: (_opts, producer) => producer(async () => true) },
     '@/lib/auth/crossTeamContext': { crossTeamRequestFence: () => null },
     '@/lib/auth/agentScope': { agentScopeEnforced: () => true, recordAgentBoardScopeMiss() {} },
     '@/lib/mcp/operationCrashReport': { reportMcpOperationCrash: (_request, error) => { throw error } },

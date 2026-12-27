@@ -49,7 +49,7 @@ const Login = async () => {
 				</>
 			);
 		}
-	} catch {}
+	} catch (error) { console.warn("[ui] handled error", { error: error }); }
 	return (
 		<>
 			<SignupPageViewed enabled={enabled} userId={userId} />

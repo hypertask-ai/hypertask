@@ -1,6 +1,7 @@
 import type { IApiClient } from '../../types/index';
 import { logger } from '../../utils/logger';
 import { generateCorrelationId } from '../../utils/correlation';
+import { idempotencyHeadersForInvocation, type McpInvocationIdentity } from '../../utils/invocation-idempotency';
 import { SectionCrudInputSchema } from '../../validations/project.validation';
 import { columnRoleFor, type BoardColumnRole } from '@/lib/mcp/boards/columnRole';
 import type {
@@ -44,7 +45,7 @@ export type SectionCrudResponse =
 export class SectionService {
   constructor(private readonly apiClient: IApiClient) {}
 
-  async manageSection(params: unknown, options?: { roleEnabled?: boolean }): Promise<SectionCrudResponse> {
+  async manageSection(params: unknown, options?: { roleEnabled?: boolean; invocation?: McpInvocationIdentity }): Promise<SectionCrudResponse> {
     const validatedInput = SectionCrudInputSchema.parse(params);
     const roleEnabled = options?.roleEnabled === true;
 
@@ -66,7 +67,7 @@ export class SectionService {
           project_id: validatedInput.project_id!,
           title: validatedInput.title!,
           after_section_id: validatedInput.after_section_id,
-        }, roleEnabled);
+        }, roleEnabled, options?.invocation);
       case 'update':
         return this.updateSection({
           project_id: validatedInput.project_id!,
@@ -202,7 +203,7 @@ export class SectionService {
     project_id: number;
     title: string;
     after_section_id?: number;
-  }, roleEnabled = false): Promise<CreateSectionResponse> {
+  }, roleEnabled = false, invocation?: McpInvocationIdentity): Promise<CreateSectionResponse> {
     const correlationId = generateCorrelationId();
     const body: Record<string, unknown> = { title: params.title };
     if (params.after_section_id !== undefined) {
@@ -211,7 +212,11 @@ export class SectionService {
 
     const response = await this.apiClient.makeRequest<CreateSectionResponse>(
       `/mcp/projects/${params.project_id}/sections`,
-      { method: 'POST', body: JSON.stringify(body) },
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+        ...idempotencyHeadersForInvocation('create_section', invocation, params),
+      },
       correlationId
     );
 

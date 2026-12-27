@@ -167,6 +167,7 @@ test("HTPR-10849: Idempotency-Key is documented exactly where handlers read it",
   );
   assert.deepEqual(keyed, [
     "post /api/mcp/admin/keys",
+    "post /api/mcp/admin/tokens",
     "post /api/mcp/agents/create",
     "post /api/mcp/agents/runs/{id}/activities",
     "post /api/mcp/chat/rooms/{roomId}/messages",
@@ -235,6 +236,7 @@ test("HTPR-10906: 503 is documented exactly on idempotent writes", () => {
     const keyed = Boolean(operation.parameters?.some(({ $ref }) => $ref === "#/components/parameters/IdempotencyKey"));
     assert.equal(operation.responses["503"]?.$ref === "#/components/responses/ServiceUnavailable", keyed, name);
   }
+  assert.match(spec.paths["/api/mcp/feedback"].post.responses["503"].description, /feedback/);
 });
 
 test("HTPR-10915: every published request body is typed and bodyless writes omit it", () => {
@@ -287,4 +289,51 @@ test("HTPR-10999: every parameter, request body and 2xx JSON reply is documented
   );
   assert.ok(json.length >= 250);
   assert.deepEqual(json.filter(([, media]) => media.example === undefined).map(([label]) => label), []);
+});
+
+test("HTPR-11097: task replies are fully shaped and bare objects stay under the ceiling", async () => {
+  const { BARE_OBJECT_CEILING, checkBareObjects } = await import("../scripts/openapi-generate.mjs");
+  const { findBareObjects } = await import("../scripts/openapi-responses.mjs");
+  const bare = findBareObjects(spec);
+  assert.ok(BARE_OBJECT_CEILING <= 39);
+  assert.ok(bare.length <= BARE_OBJECT_CEILING, bare.join("\n"));
+  assert.deepEqual(bare.filter((location) => location.startsWith("/paths//api/mcp/tasks")), []);
+  assert.deepEqual(findBareObjects({ plain: { type: "object" }, nullable: { type: ["object", "null"] }, shaped: { type: "object", properties: {} } }), ["/plain", "/nullable"]);
+  const added = { ...spec, planted: Array.from({ length: BARE_OBJECT_CEILING - bare.length + 1 }, () => ({ type: "object" })) };
+  assert.equal(checkBareObjects(spec), 0);
+  assert.equal(checkBareObjects(added), 1);
+});
+
+test("HTPR-11097: task replies publish the fields handlers return", () => {
+  const context = successOf("get", "/api/mcp/tasks/context").properties;
+  assert.deepEqual(context.linkedPRs.items, { type: "string" });
+  assert.equal(context.comments.items.$ref, "#/components/schemas/TaskContextComment");
+  const { notFound } = successOf("post", "/api/mcp/tasks/batch").properties;
+  assert.deepEqual(notFound.anyOf.map(({ items }) => items.type ?? items.$ref), ["integer", "string", "#/components/schemas/TaskIdentifier"]);
+  assert.equal(successOf("post", "/api/mcp/tasks/create").anyOf[0].properties.agent.$ref, "#/components/schemas/AgentReference");
+  assert.ok(spec.components.schemas.TaskRelationTarget.properties.status);
+});
+
+test("HTPR-11106: project, AI and hello replies are fully shaped", async () => {
+  const { findBareObjects } = await import("../scripts/openapi-responses.mjs");
+  const typed = /^\/paths\/\/api\/mcp\/(projects|ai|hello)\/|^\/components\/schemas\/(ProjectInstruction|Hello|Ai|Board)/;
+  assert.deepEqual(findBareObjects(spec).filter((location) => typed.test(location)), []);
+});
+
+test("HTPR-11106: project, AI and hello replies publish the fields handlers return", () => {
+  const { schemas } = spec.components;
+  const usage = successOf("get", "/api/mcp/ai/usage").properties;
+  assert.equal(usage.usage.$ref, "#/components/schemas/AiUsageTotals");
+  assert.deepEqual(schemas.AiUsagePeriod.properties.startDate, { type: "string" });
+  assert.deepEqual(schemas.AiUsageGroup.properties.key.anyOf.map(({ type }) => type), ["string", "integer", "null"]);
+  assert.deepEqual(successOf("post", "/api/mcp/ai/task-writer").properties.title.type, ["string", "null"]);
+  assert.ok(successOf("get", "/api/mcp/ai/models/status").properties.configuredReason);
+  assert.ok(successOf("get", "/api/mcp/projects/{projectId}/github").properties.githubUnavailable);
+  assert.deepEqual(schemas.BoardMember.properties.id.anyOf.map(({ type }) => type), ["integer", "string"]);
+  assert.deepEqual(schemas.LabelReference.properties.id, { type: "string" });
+  for (const method of ["get", "post"]) {
+    const hello = successOf(method, "/api/mcp/hello").properties;
+    assert.equal(hello.nextSteps.items.$ref, "#/components/schemas/HelloStep");
+    assert.equal(hello.boards.items.$ref, "#/components/schemas/HelloBoard");
+  }
 });

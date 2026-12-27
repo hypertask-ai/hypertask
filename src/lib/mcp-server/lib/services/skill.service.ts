@@ -10,6 +10,7 @@ import {
 } from '../../validations/skill.validation';
 import { logger } from '../../utils/logger';
 import { generateCorrelationId } from '../../utils/correlation';
+import { idempotencyHeadersForInvocation, type McpInvocationIdentity } from '../../utils/invocation-idempotency';
 
 export interface Skill {
   id: number;
@@ -124,7 +125,7 @@ export class SkillService {
     }
   }
 
-  async createSkill(params: unknown): Promise<SkillResponse> {
+  async createSkill(params: unknown, invocation?: McpInvocationIdentity): Promise<SkillResponse> {
     const correlationId = generateCorrelationId();
 
     try {
@@ -143,6 +144,7 @@ export class SkillService {
         {
           method: 'POST',
           body: JSON.stringify(validatedInput),
+          ...idempotencyHeadersForInvocation('create_skill', invocation, validatedInput),
         },
         correlationId
       );

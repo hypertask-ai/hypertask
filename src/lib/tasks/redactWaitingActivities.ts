@@ -17,6 +17,7 @@ async function loadWaitingAgents(comments: readonly { activity?: unknown }[], pr
     members: { some: accepted(projectId) },
   }] : [];
   return prisma.agent.findMany({
+    relationLoadStrategy: "join",
     where: sharedPrivate ? { visibility: "PRIVATE", OR: [...ids, ...names] } : { OR: [...ids, ...names] },
     select: {
       id: true, displayName: true, photoURL: true, userId: true, visibility: true,

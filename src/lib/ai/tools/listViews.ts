@@ -49,6 +49,7 @@ export function createListViewsTool(context: ToolContext) {
 
         if (input.view_id) {
           const view = await prisma.view.findFirst({
+            relationLoadStrategy: "join",
             where: { id: input.view_id },
             select: {
               ...viewSelect,
@@ -122,6 +123,7 @@ export function createListViewsTool(context: ToolContext) {
           const [total, views] = await Promise.all([
             prisma.view.count({ where: viewWhere }),
             prisma.view.findMany({
+              relationLoadStrategy: "join",
               where: viewWhere,
               select: {
                 ...viewSelect,
@@ -164,6 +166,7 @@ export function createListViewsTool(context: ToolContext) {
         }
 
         const allProjectViews = await prisma.project_View.findMany({
+          relationLoadStrategy: "join",
           where: { projectId: { in: projectIds } },
           select: {
             id: true,

@@ -9,6 +9,7 @@ const getInvite= async (inviteId:string ) => {
         try {
             
             const invitedProject = await prisma.invite.findFirst({
+                relationLoadStrategy: "join",
                 where:{
                     id:inviteId
                 },

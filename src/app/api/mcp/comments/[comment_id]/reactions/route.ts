@@ -98,6 +98,7 @@ async function notifyReaction(
         }
       );
       const devices = await prisma.subscribedDevices.findMany({
+        relationLoadStrategy: "join",
         where: { userId: target.creatorId! },
         include: { user: true },
       });
@@ -128,6 +129,7 @@ export const POST = wrapMcpRoute(createCommentReactionHandler({
   actorUserId: (ctx) => userIdSchema.parse(ctx.user.id),
   findTarget: async (ctx, commentId) => {
     const comment = await prisma.comment.findUnique({
+      relationLoadStrategy: "join",
       where: { id: commentId, task: { project: getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope) } },
       select: {
         id: true,

@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 const root = path.resolve(__dirname, "..");
 let jitiEntryId = 0;
@@ -56,7 +57,7 @@ function loadRoute(
 ) {
   const calls = [];
   resetModules([
-    "src/pages/api/members/removeTeamMember.ts",
+    "src/app/api/members/removeTeamMember/route.ts",
     "src/utils/controllers/teams/leave.ts",
   ]);
   stubModule("src/utils/controllers/teams/leave.ts", {
@@ -66,7 +67,7 @@ function loadRoute(
     },
   });
   return {
-    handler: loadTs("src/pages/api/members/removeTeamMember.ts"),
+    handler: callAppRoute(loadTs("src/app/api/members/removeTeamMember/route.ts")),
     calls,
   };
 }

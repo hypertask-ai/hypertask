@@ -193,5 +193,5 @@ test('authorized cron returns counts only, and failures return a fixed error wit
   assert.equal(failure.status, 500);
   assert.equal(failure.headers.get('cache-control'), 'no-store');
   assert.deepEqual(await failure.json(), { error: 'webhook_signing_key_sweep_failed' });
-  assert.deepEqual(logs, []);
+  assert.deepEqual(logs, [['[webhook-signing-key-sweep] sweep failed', 'Error']]);
 });

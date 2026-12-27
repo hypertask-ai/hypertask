@@ -71,7 +71,14 @@ function loadEndpoint(route, mocks = {}) {
   const { taskWriteHandler } = load("src/lib/api/task-writes/route.ts", mocks);
   let handler;
   load(appRoute, { ...mocks, "@/lib/api/task-writes/appRoute": {
-    appTaskWriteHandlers: (routes, options) => { handler = taskWriteHandler(routes, options); return {}; },
+    appTaskWriteHandlers: (routes, options) => {
+      const inner = taskWriteHandler(routes, options);
+      handler = (req, res) => {
+        for (const [name, value] of Object.entries(options?.responseHeaders ?? {})) res.setHeader(name, value);
+        return inner(req, res);
+      };
+      return {};
+    },
   } });
   return handler;
 }

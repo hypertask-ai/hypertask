@@ -14,11 +14,13 @@ const REDIS_PREFIX = 'mcp:idempotency:'
 export function normalizeIdempotencyKey(
   headerValue: string | null | undefined
 ): string | null {
-  if (headerValue == null || headerValue.trim() === '') {
-    return null
-  }
+  if (headerValue == null) return null
 
   const trimmed = headerValue.trim()
+  if (trimmed === '') {
+    throw new RefusalError({ status: 400, reason: 'invalid_field', field: 'Idempotency-Key',
+      message: 'Idempotency-Key must not be blank. Leave the header out or give it a unique value.' })
+  }
   if (trimmed.length > IDEMPOTENCY_KEY_MAX_LEN) {
     throw new RefusalError({ status: 400, reason: 'invalid_field', field: 'Idempotency-Key',
       message: `Idempotency-Key must be at most ${IDEMPOTENCY_KEY_MAX_LEN} characters` })
@@ -45,8 +47,22 @@ export function createIdempotencyRedisKey(
   return `${REDIS_PREFIX}${operation}:v2:${digest}`
 }
 
+function sha256(text: string): string {
+  return crypto.createHash('sha256').update(text).digest('hex')
+}
+
+function sortObjectKeys(_key: string, value: unknown): unknown {
+  return isObject(value)
+    ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+    : value
+}
+
 function hashRequestBody(requestBody: unknown): string {
-  return crypto.createHash('sha256').update(JSON.stringify({ body: requestBody })).digest('hex')
+  return sha256(JSON.stringify({ body: requestBody }, sortObjectKeys))
+}
+
+function legacyHashRequestBody(requestBody: unknown): string {
+  return sha256(JSON.stringify({ body: requestBody }))
 }
 
 export function createIdempotencyRecord(requestBody: unknown, response?: object): string {
@@ -59,7 +75,7 @@ export type IdempotencyResult<T extends object> = T & {
 
 export class IdempotencyInProgressError extends RefusalError {
   constructor(operation: string) {
-    super({ status: 409, reason: 'idempotency_in_progress',
+    super({ status: 409, reason: 'idempotency_in_progress', retryAfterSeconds: 2,
       message: `A request with this Idempotency-Key is already in progress for ${operation}. Retry shortly.` })
     this.name = 'IdempotencyInProgressError'
   }
@@ -90,9 +106,17 @@ export class IdempotencyStoreUnavailableError extends RefusalError {
 }
 
 const DERIVED_KEY_PREFIX = 'mcp-invocation-'
-const PENDING_TTL_SECONDS = 300
+const PENDING_STALE_SECONDS = 900
 const WAIT_TOTAL_MS = 3000
 const WAIT_INTERVAL_MS = 150
+
+const SETTLE_CLAIM_SCRIPT = `
+local current = redis.call("GET", KEYS[1])
+if current and current ~= ARGV[1] then return 0 end
+if ARGV[2] == "" then return redis.call("DEL", KEYS[1]) end
+redis.call("SET", KEYS[1], ARGV[2], "EX", ARGV[3])
+return 1
+`
 
 const UNEXPECTED_ERRORS = new Set<unknown>([
   Error, TypeError, RangeError, ReferenceError, SyntaxError, AggregateError,
@@ -114,7 +138,7 @@ function isObject(value: unknown): value is object {
 
 function replayIfCached<T extends object>(
   raw: string | null,
-  bodyHash: string
+  acceptedBodyHashes: readonly unknown[]
 ): IdempotencyResult<T> | null {
   if (!raw) return null
   let record: unknown
@@ -124,10 +148,19 @@ function replayIfCached<T extends object>(
     return null
   }
   if (!isObject(record) || !('bodyHash' in record)) return null
-  if (record.bodyHash !== bodyHash) throw new IdempotencyKeyMismatchError()
+  if (!acceptedBodyHashes.includes(record.bodyHash)) throw new IdempotencyKeyMismatchError()
   if ('outcomeUnknown' in record) throw new IdempotencyOutcomeUnknownError()
-  if (!('response' in record) || !isObject(record.response)) return null
-  return { ...(record.response as T), idempotent_replayed: true }
+  if ('response' in record && isObject(record.response)) {
+    return { ...(record.response as T), idempotent_replayed: true }
+  }
+  if ('startedAt' in record && Date.now() - Number(record.startedAt) > PENDING_STALE_SECONDS * 1000) {
+    throw new IdempotencyOutcomeUnknownError()
+  }
+  return null
+}
+
+function createClaim(bodyHash: string): string {
+  return JSON.stringify({ bodyHash, claimId: crypto.randomUUID(), startedAt: Date.now() })
 }
 
 export async function withIdempotency<T extends object>(
@@ -150,52 +183,39 @@ export async function withIdempotency<T extends object>(
     agentId, teamScope
   )
   const bodyHash = hashRequestBody(requestBodyForHashing)
-  const completedTtlSeconds = clientKey.startsWith(DERIVED_KEY_PREFIX)
+  const acceptedBodyHashes = [bodyHash, legacyHashRequestBody(requestBodyForHashing)]
+  const claim = createClaim(bodyHash)
+  const ttlSeconds = clientKey.startsWith(DERIVED_KEY_PREFIX)
     ? MCP_INVOCATION_TTL_SECONDS
     : DEFAULT_TTL_SECONDS
 
   let redis: Awaited<ReturnType<typeof getRedis>>
-  let claimed = false
   try {
     redis = await getRedis()
 
-    const existing = replayIfCached<T>(await redis.get(redisKey), bodyHash)
-    if (existing) {
-      await authorizeIdempotencyReplay(existing, { userId, agentId, teamScope })
-      return existing
-    }
-
-    const ok = await redis.set(
-      redisKey,
-      createIdempotencyRecord(requestBodyForHashing),
-      'EX',
-      PENDING_TTL_SECONDS,
-      'NX'
-    )
-    claimed = ok === 'OK'
-
-    if (!claimed) {
-      const deadline = WAIT_TOTAL_MS
-      for (let waited = 0; waited < deadline; waited += WAIT_INTERVAL_MS) {
-        await sleep(WAIT_INTERVAL_MS)
-        const raw = await redis.get(redisKey)
-        const replay = replayIfCached<T>(raw, bodyHash)
-        if (replay) {
-          await authorizeIdempotencyReplay(replay, { userId, agentId, teamScope })
-          return replay
-        }
-        if (raw == null) break
+    for (let waited = 0; ; waited += WAIT_INTERVAL_MS) {
+      const raw = await redis.get(redisKey)
+      if (raw === claim) break
+      const replay = replayIfCached<T>(raw, acceptedBodyHashes)
+      if (replay) {
+        await authorizeIdempotencyReplay(replay, { userId, agentId, teamScope })
+        return replay
       }
-      throw new IdempotencyInProgressError(operation)
+      if (raw == null && await redis.set(redisKey, claim, 'EX', ttlSeconds, 'NX') === 'OK') break
+      if (waited >= WAIT_TOTAL_MS) throw new IdempotencyInProgressError(operation)
+      await sleep(WAIT_INTERVAL_MS)
     }
   } catch (error) {
     if (error instanceof RefusalError) throw error
     console.warn(
-      `[MCP ${operation}] Redis idempotency claim failed (refusing keyed write):`,
+      `[MCP ${operation}] Idempotency claim failed (refusing keyed write):`,
       error
     )
     throw new IdempotencyStoreUnavailableError()
   }
+
+  const settleClaim = (next: string) =>
+    redis.eval(SETTLE_CLAIM_SCRIPT, 1, redisKey, claim, next, ttlSeconds)
 
   let claimKept = false
   const keepClaim = () => { claimKept = true }
@@ -203,12 +223,7 @@ export async function withIdempotency<T extends object>(
   try {
     const result = await producer(keepClaim)
     try {
-      await redis.set(
-        redisKey,
-        createIdempotencyRecord(requestBodyForHashing, result),
-        'EX',
-        completedTtlSeconds
-      )
+      await settleClaim(createIdempotencyRecord(requestBodyForHashing, result))
     } catch (error) {
       console.warn(
         `[MCP ${operation}] Redis idempotency publish failed (write still succeeded):`,
@@ -219,14 +234,9 @@ export async function withIdempotency<T extends object>(
   } catch (error) {
     try {
       if (claimKept || writeMayHaveLanded(error)) {
-        await redis.set(
-          redisKey,
-          JSON.stringify({ bodyHash, outcomeUnknown: true }),
-          'EX',
-          PENDING_TTL_SECONDS
-        )
+        await settleClaim(JSON.stringify({ bodyHash, outcomeUnknown: true }))
       } else {
-        await redis.del(redisKey)
+        await settleClaim('')
       }
     } catch (settleError) {
       console.warn("[idempotencyStore] Could not settle the claim after a failed write", settleError instanceof Error ? settleError.message : "unknown")

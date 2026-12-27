@@ -146,6 +146,7 @@ async function resolveTeamForUser(
   if (ownedTeam) return ownedTeam;
 
   const membership = await prisma.member_Team.findFirst({
+    relationLoadStrategy: "join",
     where: {
       userId: user.id,
       status: "Accepted",

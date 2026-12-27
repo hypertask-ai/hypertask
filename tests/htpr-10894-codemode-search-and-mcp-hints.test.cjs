@@ -124,6 +124,28 @@ const auditRoutes = {
   'set up webhooks': ['webhooks', 'configure'],
 }
 
+const blindAuditRoutes = {
+  'make this ticket urgent': ['tasks', 'update'],
+  'remove the link between two tickets': ['tasks', 'unlink'],
+  'save a comment draft for later': ['drafts', 'create'],
+  'post my draft': ['drafts', 'publish'],
+  'withdraw a question I asked for approval': ['decisions', 'cancel'],
+  'show me everything in the backlog': ['tasks', 'list'],
+  'what is this ticket linked to': ['tasks', 'links'],
+  'what are the rules for this board': ['projects', 'playbook'],
+  'record two hours of work from yesterday': ['time', 'log'],
+  'how do I use hypertask keyboard shortcuts': ['search', 'help'],
+  'how fast is the team shipping': ['reports', 'velocity'],
+}
+
+const blindAuditNeighbours = {
+  'create an urgent ticket': ['tasks', 'create'],
+  'create a ticket about keyboard shortcuts': ['tasks', 'create'],
+}
+
+const DESTRUCTIVE_ACTIONS = ['delete', 'remove', 'archive', 'revoke', 'cancel', 'destroy', 'purge', 'trash', 'unlink']
+const vagueQueries = ['sharing status', 'new notifications', 'shortcuts', 'stale tickets', 'tickets', 'boards', 'agents', 'decisions', 'hypertask_tasks', '']
+
 const neighbourRoutes = {
   'close this ticket': ['tasks', 'update'],
   'close a ticket on the old board': ['tasks', 'update'],
@@ -179,11 +201,35 @@ test('unassign, shut-down, waiting and resend phrases never reach a destructive 
 
 test('audited everyday phrases and their near neighbours reach exactly one tool and action for agents and people', async () => {
   for (const catalog of [await agentCatalog(), humanCatalog()]) {
-    for (const [query, [tool, action]] of Object.entries({ ...auditRoutes, ...neighbourRoutes })) {
+    for (const [query, [tool, action]] of Object.entries({ ...auditRoutes, ...neighbourRoutes, ...blindAuditRoutes, ...blindAuditNeighbours })) {
       const [top] = searchCodeCatalog(catalog, query, 5).tools
       assert.deepEqual([top.name, ...top.matchedActions], [`hypertask_${tool}`, action], query)
     }
   }
+})
+
+test('vague phrases never list a destructive action on any returned tool', async () => {
+  for (const catalog of [await agentCatalog(), humanCatalog()]) {
+    for (const query of vagueQueries) {
+      for (const { name, matchedActions } of searchCodeCatalog(catalog, query, 10).tools) {
+        assert.deepEqual(matchedActions.filter((action) => DESTRUCTIVE_ACTIONS.includes(action)), [], `"${query}" on ${name}`)
+      }
+    }
+  }
+  const [top] = searchCodeCatalog(humanCatalog(), 'stale tickets', 5).tools
+  assert.equal(top.name, 'hypertask_tasks')
+  assert.ok(top.matchedActions.includes('list'))
+})
+
+test('a destructive action stays listed when the words ask for one or the tool has nothing else', () => {
+  const [asked] = searchCodeCatalog(humanCatalog(), 'hypertask_tasks delete', 5).tools
+  assert.deepEqual(asked.matchedActions, ['delete'])
+  const wipe = {
+    name: 'hypertask_wipe',
+    description: 'Wipe',
+    inputSchema: { type: 'object', properties: { input: { anyOf: [{ title: 'purge' }, { title: 'destroy' }] } } },
+  }
+  assert.deepEqual(searchCodeCatalog([wipe], 'wipe', 5).tools[0].matchedActions, ['purge', 'destroy'])
 })
 
 test('taking a board out of a list never offers to archive the board', async () => {
@@ -201,7 +247,7 @@ function transport(t, headersOn) {
   let count = 0
   const extractBearerToken = (header) => header?.replace(/^Bearer ?/, '') || null
   const shared = {
-    '@/lib/flags': stubFlags({ ...flags, 'htpr-10873-rate-limit-headers': headersOn }),
+    '@/lib/flags': stubFlags({ ...flags, 'htpr-10873-rate-limit-headers': headersOn, 'htpr-11108-user-rate-limit-fallback': true }),
     '@/lib/redis': { getRedis: async () => ({ incr: async () => ++count, expire: async () => 1 }) },
     '@/lib/mcp/rateLimitHeaders': loadModule('src/lib/mcp/rateLimitHeaders.ts'),
   }

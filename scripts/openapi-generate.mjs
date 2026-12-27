@@ -7,10 +7,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { documentPathParameter, REQUEST_EXAMPLES, SCHEMA_EXAMPLES, summarizeOperation, withExamples } from "./openapi-docs.mjs";
 import { BODY_FIELDS, BODY_VALIDATORS, BODYLESS_WRITES, createSchemaReader, DECLARED_BODIES, isUntyped, operationKey, QUERY_VALIDATORS } from "./openapi-schemas.mjs";
-import { createEntityComponents, declaredResponse, RESPONSE_FIELDS } from "./openapi-responses.mjs";
+import { createEntityComponents, declaredResponse, findBareObjects, RESPONSE_FIELDS } from "./openapi-responses.mjs";
 
 export const SPEC_FILE = "src/generated/openapi.json";
 export const ROUTES_FILE = "src/generated/mcp-routes.json";
+export const BARE_OBJECT_CEILING = 39;
 export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"];
 const INTERNAL_ROUTES = new Set(["/api/mcp/cli-error", "/api/mcp/factory/[operation]", "/api/mcp/flags", "/api/mcp/flags/reviews", "/api/mcp/manager-leases"]);
 const BODY_METHODS = new Set(["POST", "PUT", "PATCH"]);
@@ -87,6 +88,7 @@ const SERVICE_UNAVAILABLE = {
   headers: RETRY_AFTER,
   content: ERROR_CONTENT,
 };
+const FEEDBACK_UNAVAILABLE = { description: "The feedback could not be filed right now. Send it again later.", content: ERROR_CONTENT };
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const byCodeUnit = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
@@ -197,6 +199,7 @@ function buildOperation(method, route, job, sources, { requestSchema, queryParam
       Object.entries(ERROR_RESPONSES).map(([status, [name]]) => [status, { $ref: `#/components/responses/${name}` }]),
     ),
     ...(acceptsIdempotencyKey ? { 503: { $ref: "#/components/responses/ServiceUnavailable" } } : {}),
+    ...(entry === "POST /api/mcp/feedback" ? { 503: FEEDBACK_UNAVAILABLE } : {}),
   };
   return operation;
 }
@@ -361,6 +364,17 @@ function checkFile(file, expected, regenerated) {
   return 1;
 }
 
+export function checkBareObjects(spec, ceiling = BARE_OBJECT_CEILING) {
+  const bare = findBareObjects(spec);
+  if (bare.length <= ceiling) return 0;
+  process.stderr.write([
+    `OpenAPI bare objects: ${bare.length} schemas are {type: "object"} without a shape, above the ceiling of ${ceiling}.`,
+    "Declare the fields of the new one. Never raise BARE_OBJECT_CEILING.",
+    ...bare.map((location) => `  ${location}`),
+  ].join("\n") + "\n");
+  return 1;
+}
+
 export function main(argv) {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -389,7 +403,7 @@ export function main(argv) {
     [path.relative(process.cwd(), path.join(root, ROUTES_FILE)), renderRouteTable(buildRouteTable(spec, { root }))],
   ];
   const regenerated = positionals[0] ?? path.relative(process.cwd(), specFile);
-  return Math.max(...checks.map(([file, expected]) => checkFile(file, expected, regenerated)));
+  return Math.max(checkBareObjects(spec), ...checks.map(([file, expected]) => checkFile(file, expected, regenerated)));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

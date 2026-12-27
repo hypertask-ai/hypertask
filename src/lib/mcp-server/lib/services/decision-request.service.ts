@@ -1,6 +1,7 @@
 import type { IApiClient } from '../../types/index'
 import type { DecisionRequestCrudInput } from '../../validations/decision-request.validation'
 import { generateCorrelationId } from '../../utils/correlation'
+import { idempotencyHeadersForInvocation, type McpInvocationIdentity } from '../../utils/invocation-idempotency'
 import { logger } from '../../utils/logger'
 import type { CommentId, TaskId } from "@/lib/ids"
 
@@ -41,7 +42,7 @@ type ListParams = Pick<
 export class DecisionRequestService {
   constructor(private readonly apiClient: IApiClient) {}
 
-  async createDecisionRequest(params: CreateParams): Promise<DecisionRequestResponse> {
+  async createDecisionRequest(params: CreateParams, invocation?: McpInvocationIdentity): Promise<DecisionRequestResponse> {
     const correlationId = generateCorrelationId()
     try {
       const response = await this.apiClient.makeRequest<DecisionRequestResponse>(
@@ -49,6 +50,7 @@ export class DecisionRequestService {
         {
           method: 'POST',
           body: JSON.stringify(params),
+          ...idempotencyHeadersForInvocation('create_decision', invocation, params),
         },
         correlationId
       )

@@ -77,6 +77,11 @@ function mergeAgentRevocation(
   );
 }
 
+function warnAndUseEmptyBody(error: unknown) {
+  console.warn(error);
+  return {};
+}
+
 function agentHttpError(res: Response, data: { message?: string; error?: string }, fallback: string) {
   return Object.assign(new Error(data.message ?? data.error ?? fallback), {
     status: res.status,
@@ -142,7 +147,7 @@ export function useAgents(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...vars, projectId }),
       });
-      const data = (await res.json().catch(() => ({}))) as {
+      const data = (await res.json().catch(warnAndUseEmptyBody)) as {
         success?: boolean;
         agent?: IAgent;
         error?: string;
@@ -163,7 +168,7 @@ export function useAgents(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const data = (await res.json().catch(() => ({}))) as {
+      const data = (await res.json().catch(warnAndUseEmptyBody)) as {
         success?: boolean;
         agent?: IAgent;
         error?: string;
@@ -187,7 +192,7 @@ export function useAgents(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ teamId, role }),
       });
-      const data = (await res.json().catch(() => ({}))) as {
+      const data = (await res.json().catch(warnAndUseEmptyBody)) as {
         success?: boolean;
         agent?: Pick<IAgent, "id" | "role">;
         error?: string;
@@ -223,7 +228,7 @@ export function useAgents(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ revoked }),
       });
-      const data = (await res.json().catch(() => ({}))) as {
+      const data = (await res.json().catch(warnAndUseEmptyBody)) as {
         success?: boolean;
         agent?: AgentRevocationResult;
         token?: string;
@@ -258,7 +263,7 @@ export function useAgents(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ projectId, agentId }),
       });
-      const data = (await res.json().catch(() => ({}))) as {
+      const data = (await res.json().catch(warnAndUseEmptyBody)) as {
         message?: string;
         error?: string;
       };

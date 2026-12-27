@@ -84,6 +84,7 @@ export async function resolveSlackActor(
   slackUserId: string,
 ): Promise<SlackActor | null> {
   const install = await prisma.slackInstall.findUnique({
+    relationLoadStrategy: "join",
     where: { slackTeamId },
     select: {
       encryptedBotToken: true,
@@ -136,6 +137,7 @@ export async function resolveSlackActor(
       } catch (error) {
         if (!isUniqueConstraintError(error)) throw error;
         const concurrentLink = await prisma.slackUserLink.findUnique({
+          relationLoadStrategy: "join",
           where: {
             installId_slackUserId: { installId: install.id, slackUserId },
           },
@@ -190,6 +192,7 @@ async function listSlackInstallTeamMembers(
   teamId: TeamId | string,
 ): Promise<SlackTeamMember[]> {
   const team = await prisma.team.findUnique({
+    relationLoadStrategy: "join",
     where: { id: teamId },
     select: {
       googleAccount: { select: { userId: true } },
@@ -211,6 +214,7 @@ async function listSlackInstallTeamMembers(
   if (!team) return [];
 
   const owner = await prisma.user.findUnique({
+    relationLoadStrategy: "join",
     where: { id: team.googleAccount.userId },
     select: {
       id: true,

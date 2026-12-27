@@ -50,6 +50,7 @@ export async function addExistingUserToProject(
   }
 
   const project = await prisma.project.findFirst({
+    relationLoadStrategy: "join",
     where: {
       id: projectId,
       status: "Normal",

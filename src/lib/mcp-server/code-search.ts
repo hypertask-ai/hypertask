@@ -1,6 +1,8 @@
 import type { PortableTool } from './stateless-http'
 import { summaryForToolName } from './config/tool-summaries'
 import { firstSentence, jsonSchemaFor } from './deferred-tools'
+import { CONSOLIDATED_TOOL_DESCRIPTIONS } from './config/consolidated-descriptions'
+import { CODE_OUTPUTS } from './code-output-keys'
 
 export const CODE_SEARCH_MAX_BYTES = 7600
 
@@ -32,6 +34,9 @@ export type CodeSearchTool = {
   matchedActions: string[]
   inputSchema: { type: 'object'; required?: string[] } & Partial<FieldSummary>
   inputFields?: Record<string, FieldSummary>
+  resultRows?: Record<string, string>
+  rowKeys?: readonly string[]
+  callSignature?: string
 }
 
 export type CodeSearchPayload = { tools: CodeSearchTool[]; guidance?: string }
@@ -46,12 +51,24 @@ type RankedTool = {
 
 const WEIGHTS = { toolName: 100, contextToolName: 50, actionName: 40, actionKeyword: 30, distinctiveAction: 50, contextDistinctiveAction: 25, parameter: 20, parameterDescription: 6, description: 15, unmatchedToolName: -20 }
 const CONTEXT_START = /\b(?:to|for|of|in|on|with|from|by|at|about|into|onto|against|until|when|whenever|while|once)\b/i
+const DESTRUCTIVE_VERB = String.raw`(?:delet(?:e|ed|ing|ion)|remov(?:e|ed|ing|al)|archiv(?:e|ed|ing)|trash(?:ed|ing)?|purg(?:e|ed|ing)|destroy(?:ed|ing)?|revok(?:e|ed|ing)|cancel(?:l?ed|l?ing)?|unlink(?:ed|ing)?|unassign(?:ed|ing)?|discard(?:ed|ing)?|eras(?:e|ed|ing)|drop(?:ped|ping)?|clos(?:e|ed|ing)|withdraw(?:ing)?|get(?:ting)?\s+rid\s+of|throw(?:ing)?\s+away|shut(?:ting)?\s+down)\b`
+const NEGATED_DESTRUCTION = new RegExp(
+  String.raw`\b(?:(?:do|does|did|should|must|would)n['’]?t|(?<!\bcan\s+)not|never|without|avoid|instead\s+of|rather\s+than)\s+(?:(?:to|ever|be|want|need|try|going|let|you|anyone|actually|accidentally)\s+)*${DESTRUCTIVE_VERB}(?:(?:\s*,\s*${DESTRUCTIVE_VERB})*\s*,?\s*(?:or|nor|and)\s+${DESTRUCTIVE_VERB})?(?:\s+any(?:thing)?\b)?`,
+  'gi'
+)
+const UNDONE_DESTRUCTION = new RegExp(String.raw`\b(?:undo|reverse|revert)\s+(?:(?:a|an|the|this|that|my|our|last)\s+)*${DESTRUCTIVE_VERB}(?:\s+of\b)?`, 'gi')
 const PHRASE_INTENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bto-do/gi, 'todo'],
   [/^\s*(?:who|what|which\s+(?:people|teammates))(?:['’]?s|\s+(?:is|are))\s+(?:still\s+)?waiting\s+(?:on|for)\s+(?:me|us)\b(?!.*\bchats?\b).*$|^.*\bon\s+my\s+plate\b.*$/i, 'list tickets'],
   [/^\s*(?:who\s+am\s+i\b|(?:which|what)\s+(?:account|user)\s+am\s+i\b).*$/i, 'whoami'],
   [/\bhow\s+(?:many\s+(?:hours|minutes)|much\s+time|long)\b(?=.*\b(?:log|logged|track|tracked|record|recorded)\b).*$/i, 'report time'],
-  [/\b(?:(?:undo|reverse|revert)\s+(?:deleting|trashing|removing|the\s+(?:deletion|removal)\s+of)|undelete|untrash)\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:ticket|card|task|issue)s?\b/gi, 'update ticket status'],
+  [/\b(?:(?:undo|reverse|revert)\s+(?:(?:a|the|this|that|my|our|last)\s+)*(?:delet(?:e|ing|ion)|trash(?:ing)?|remov(?:e|ing|al))(?:\s+of)?|undelete|untrash)(?:\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:ticket|card|task|issue)s?\b|[\s.!?]*$)/gi, 'update ticket status'],
+  [UNDONE_DESTRUCTION, 'restore'],
+  [/^\s*(?:which|what|show|list|see|find)\b(?=.*\b(?:ticket|card|task|issue)s?\b)(?=.*\b(?:unassigned|unowned|not\s+assigned|(?:no|without|missing)\s+(?:(?:a|an|any)\s+)?(?:owner|assignee)s?)\b).*$/i, 'list tickets'],
+  [/\b(?:(?:turn|switch)(?:ing)?\s+off|disabl(?:e|ing)|deactivat(?:e|ing)|paus(?:e|ing))\b(?=.*\bwebhooks?\b)|\b(?:turn|switch)\b(?=.*\bwebhooks?\s+off\b)/gi, 'configure'],
+  [/\bburn[\s-]?(?:down|up)\b(?:\s+chart)?/gi, 'report velocity'],
+  [/\bstory\s+points?\b/gi, 'estimate'],
+  [/^\s*(?:mention\s+(?:\S+\s+){1,3}?|tag\s+(?:someone|somebody|(?:a|my)\s+(?:teammate|colleague))\s+)(?=(?:on|in)\b.*\b(?:ticket|card|task|issue|comment)s?\b)/i, 'add comment '],
   [/\b(?:stop|quit)\s+(?:being|getting)\s+assigned\b/gi, 'unassign'],
   [/\b(?:bring|get)\s+back\s+(?:(?:a|an|the|this|that|my|our)\s+)?archived\s+(page|doc|document)s?\b|\b(?:unarchive|restore)\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:archived\s+)?(?:page|doc|document)s?\b/gi, 'restore page'],
   [/\b(?:add|put|apply|attach|set)\s+(?:(?:a|an|the|this|that|another|new)\s+)*(?:\w+\s+)?(?:tag|label)s?\s+(?:to|on|onto)\b(?=(?:\s+\w+){0,3}?\s+(?:ticket|card|task|issue)s?\b)/gi, 'update'],
@@ -71,13 +88,27 @@ const PHRASE_INTENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^\s*(?:answer|reply|respond)\b(?=.*\b(?:who|that)\s+(?:messaged|wrote|pinged)\b|.*\bin\s+(?:the\s+)?chat\b)(?!.*\b(?:ticket|card|task|issue|comment)s?\b).*$/i, 'reply in chat'],
   [/\bre(?:send|deliver|try)\b/gi, 'replay'],
   [/\b(?:catch|bring|get)\s+(?:me|us)\s+up\b(?:\s+to\s+(?:speed|date)\b)?/gi, 'missed'],
+  [/\b(?:make|mark|set|flag)\s+(?:(?:(?:a|an|the|this|that|these|those|my|our)\s+)?(?:(?:ticket|card|task|issue)s?|[a-z]\w*-\d+)|this|that|it)\s+(?:as\s+|to\s+)?(?:(?:more|very)\s+)?(?:urgent|critical|important|(?:top|high|low)\s+priority)\b/gi, 'update ticket priority'],
+  [/\b(?:remove|delete|break|clear|cut|drop)\s+(?:(?:a|an|the|this|that)\s+)?(?:link|relation|relationship|connection|dependency)\s+between\b(?=.*\b(?:ticket|card|task|issue)s?\b)/gi, 'unlink'],
+  [/\b(?:save|store|keep)\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:(?:comment|reply|note|message|description)\s+)?(?:as\s+(?:a\s+)?)?draft\b(?!\s+report)(?:\s+for\s+later\b)?/gi, 'create draft'],
+  [/\b(?:post|publish|send)\s+(?:(?:a|the|this|that|my|our)\s+)?(?:(?:saved|comment|reply)\s+)*draft\b(?!\s+report)/gi, 'publish draft'],
+  [/\b(?:withdraw|retract|cancel|take\s+back)\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:question|decision|approval\s+request|request\s+for\s+approval)s?\b.*$/i, 'cancel decision'],
+  [/^\s*(?:show|list|see|view|what(?:['’]?s|\s+is))\b(?!.*\b(?:column|section|comment|chat|page|doc|report|view)s?\b).*\bbacklog\b.*$/i, 'list tickets'],
+  [/^\s*(?:what|which|show|list|see)\b(?=.*\b(?:ticket|card|task|issue)s?\b)(?!.*\b(?:page|doc|document|comment|file|repo|repository|repositories)s?\b).*\blinked\s+(?:to|with)\b.*$/i, 'list ticket links'],
+  [/\b(?:record|enter|register)\s+(?=(?:[\w.]+\s+){1,3}?(?:hour|minute|min)s?\b)/gi, 'log '],
+  [/^\s*(?:(?:how|what|where|which|show|list|see|are\s+there)\b(?!.*\b(?:ticket|card|task|issue)s?\b).*)?\bkeyboard\s+shortcuts?\b.*$|^\s*how\s+(?:do|can)\s+(?:i|we|you)\s+use\s+hypertask\W*$/i, 'search help'],
 ]
 const DETACH_FROM_TICKET = /\b(?:remove|take|pull|drop)\b(?:(?!\b(?:ticket|card|task|issue)s?\b).)*?\b(?:from|off)\b(?:\s+\w+){0,3}?\s+(?:ticket|card|task|issue)s?\b/i
 const DETACH_ACTIONS = ['assign', 'update', 'unlink']
+const DESTRUCTIVE_ACTIONS = new Set(['delete', 'remove', 'archive', 'revoke', 'cancel', 'destroy', 'purge', 'trash', 'unlink'])
+const DESTRUCTIVE_INTENT = new Set([...DESTRUCTIVE_ACTIONS, 'withdraw', 'unassign', 'drop', 'close', 'shut'])
 const MAX_TYPE_DEPTH = 2
 const MAX_ENUM_VALUES = 12
 const NUMBER_CODES = /\d=[\w ]+(?:[,;] \d=[\w ]+)+/
 const OMISSION_GUIDANCE = 'Shortened to fit. Search a tool name plus an action, for example "hypertask_tasks create", to get every input field of that action.'
+
+const NO_MATCH_GUIDANCE = 'No tools matched query. Describe the action in plain English, for example "list tasks" or "add a comment".'
+const DECISIVE_SCORE_RATIO = 2
 
 const STOP_WORDS = new Set(
   'a an the to for of in on onto over my me i we you us our they them and or with from by at as about into against until when whenever while once is are was were be been has have had it its one this that these those how do did does can could should will need want would like so just something please all any every everything manage hypertask'.split(' ')
@@ -142,6 +173,7 @@ const ACTION_KEYWORDS: Record<string, Record<string, string>> = {
     members: 'list user who',
     invite_member: 'create user share access permission agent let join',
     manifest: 'structure',
+    playbook: 'rule guideline',
     github_repos: 'list repository',
     set_github_repos: 'repository',
   },
@@ -158,7 +190,7 @@ const ACTION_KEYWORDS: Record<string, Record<string, string>> = {
     features: 'list flag',
   },
   hypertask_pages: { search: 'look', versions: 'history list', restore: 'version previous undo revert' },
-  hypertask_reports: { velocity: 'speed metric' },
+  hypertask_reports: { velocity: 'speed metric fast pace throughput shipping' },
   hypertask_search: { help: 'doc article', semantic: 'rag', related: 'similar duplicate' },
   hypertask_time: { start: 'track begin', stop: 'finish end', pause: 'break hold', resume: 'continue carry back', log: 'track minute create', report: 'summary total long work spent spend', running: 'list active current ticking' },
   hypertask_tokens: { mint: 'create' },
@@ -242,6 +274,17 @@ function actionScore(index: ActionIndex, tokens: readonly string[], target: Set<
   }, 0)
 }
 
+function withoutUnaskedDestruction(matched: string[], actions: ReadonlyMap<string, ActionIndex>, tokens: readonly string[], qualifiers: readonly string[]): string[] {
+  const [only] = matched.length === 1 ? matched : []
+  const index = only === undefined ? undefined : actions.get(only)
+  const narrowed = index !== undefined && qualifiers.some((token) => index.name.has(token) || index.keywords.has(token))
+  if (narrowed || tokens.some((token) => DESTRUCTIVE_INTENT.has(token))) return matched
+  const safeMatches = matched.filter((action) => !DESTRUCTIVE_ACTIONS.has(action))
+  if (safeMatches.length) return safeMatches
+  const safeActions = [...actions.keys()].filter((action) => !DESTRUCTIVE_ACTIONS.has(action))
+  return safeActions.length ? safeActions : matched
+}
+
 function rankTool({ tool, name, schema, actions, whole, description }: ToolIndex, tokens: readonly string[], target: Set<string>, rarity: Rarity): RankedTool {
   const named = tokens.filter((token) => name.has(token))
   const qualifiers = tokens.filter((token) => !name.has(token))
@@ -251,7 +294,7 @@ function rankTool({ tool, name, schema, actions, whole, description }: ToolIndex
     tool,
     schema,
     actions: new Map([...actions].map(([action, index]) => [action, index.schema])),
-    matchedActions: scores.filter(({ score }) => score === best).map(({ action }) => action),
+    matchedActions: withoutUnaskedDestruction(scores.filter(({ score }) => score === best).map(({ action }) => action), actions, tokens, qualifiers),
     score: named.reduce((score, token) => score + (target.has(token) ? WEIGHTS.toolName : WEIGHTS.contextToolName), 0)
       + (named.length ? (name.size - named.length) * WEIGHTS.unmatchedToolName : 0)
       + best
@@ -264,23 +307,31 @@ function withoutTicketDelete(ranked: RankedTool): RankedTool {
   return { ...ranked, matchedActions: DETACH_ACTIONS.filter((action) => ranked.actions.has(action)) }
 }
 
+function withoutWeakRunnersUp(ranked: RankedTool[]): RankedTool[] {
+  const [top, second] = ranked
+  return top && second && top.score > 0 && top.score >= second.score * DECISIVE_SCORE_RATIO ? [top] : ranked
+}
+
 function rankTools(tools: readonly PortableTool[], query: string, limit: number): RankedTool[] {
+  const asked = query.replace(NEGATED_DESTRUCTION, ' ')
   const words = query.trim().toLowerCase().split(/\s+/)
   const named = tools.filter((tool) => words.includes(tool.name))
-  const phrase = PHRASE_INTENTS.reduce((text, [pattern, intent]) => text.replace(pattern, intent), query)
+  const phrase = PHRASE_INTENTS.reduce((text, [pattern, intent]) => text.replace(pattern, intent), asked)
   const tokens = [...searchTokens(phrase)]
+  if (!tokens.length && query.trim() && (asked !== query || !/[a-z0-9]/i.test(query))) return []
   const target = searchTokens(phrase.split(CONTEXT_START, 1)[0] ?? '')
   const indexes = (named.length ? named : tools).map(indexTool)
   const rarity = {
     action: rarityOf(tokens, indexes, ({ name, actions, whole }, token) => name.has(token) || [...actions.values(), ...(whole ? [whole] : [])].some((action) => action.name.has(token) || action.keywords.has(token))),
     text: rarityOf(tokens, indexes, (index, token) => index.tokens.has(token)),
   }
-  return indexes
+  const ranked = indexes
     .map((index) => rankTool(index, tokens, target, rarity))
-    .filter((ranked) => tokens.length === 0 || named.length > 0 || ranked.score > 0)
+    .filter(({ score }) => tokens.length === 0 || named.length > 0 || score > 0)
     .sort((a, b) => b.score - a.score || a.tool.name.localeCompare(b.tool.name))
+  return (named.length > 1 ? ranked : withoutWeakRunnersUp(ranked))
     .slice(0, limit)
-    .map((ranked) => DETACH_FROM_TICKET.test(query) ? withoutTicketDelete(ranked) : ranked)
+    .map((entry) => DETACH_FROM_TICKET.test(asked) ? withoutTicketDelete(entry) : entry)
 }
 
 function fieldType(node: SchemaNode, depth = 0): string {
@@ -346,8 +397,32 @@ function withFields(outline: CodeSearchTool, ranked: RankedTool, action?: string
   }
 }
 
+function callSignature({ tool, schema, actions, matchedActions: [action] }: RankedTool): string {
+  const required = (action === undefined ? schema : actions.get(action))?.required ?? []
+  const input = `{ ${[...required, '...'].join(', ')} }`
+  return `hypertask.call('${tool.name}', ${action === undefined ? input : `{ action: '${action}', input: ${input} }`})`
+}
+
+function withCallShape(outline: CodeSearchTool, ranked: RankedTool): CodeSearchTool {
+  const outputs = Object.entries(CODE_OUTPUTS[outline.name] ?? {}).filter(([action]) => outline.matchedActions.includes(action))
+  const rowKeys = outputs.find(([action]) => action === outline.matchedActions[0])?.[1].keys
+  return {
+    ...outline,
+    callSignature: callSignature(ranked),
+    ...(rowKeys ? { rowKeys } : {}),
+    ...(outputs.length ? { resultRows: Object.fromEntries(outputs.map(([action, { path, keys }]) => [action, `${path}: ${keys.join(', ')}`])) } : {}),
+  }
+}
+
+export function buildCodeActionIndex(): string {
+  return CONSOLIDATED_TOOL_DESCRIPTIONS
+    .map(({ name, actions }) => `${name.replace(/^hypertask_/, '')}: ${Object.keys(actions).join(',')}`)
+    .join('\n')
+}
+
 export function searchCodeCatalog(tools: readonly PortableTool[], query: string, limit: number): CodeSearchPayload {
   const ranked = rankTools(tools, query, limit)
+  if (!ranked.length) return { tools: [], guidance: NO_MATCH_GUIDANCE }
   const fits = (entries: CodeSearchTool[]) => wireBytes({ tools: entries, guidance: OMISSION_GUIDANCE }) <= CODE_SEARCH_MAX_BYTES
   let entries = ranked.map(toolOutline)
   while (entries.length > 1 && !fits(entries)) entries = entries.slice(0, -1)
@@ -359,6 +434,8 @@ export function searchCodeCatalog(tools: readonly PortableTool[], query: string,
       if (fits(expanded)) entries = expanded
       else complete = false
     }
+    const described = entries.map((entry, position) => position === index ? withCallShape(entry, candidate) : entry)
+    if (fits(described)) entries = described
   })
   return { tools: entries, ...(complete ? {} : { guidance: OMISSION_GUIDANCE }) }
 }

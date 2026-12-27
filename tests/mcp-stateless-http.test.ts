@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { z } from 'zod'
+import { createMetaTools } from '../src/lib/mcp-server/deferred-tools'
 import { handleMcpHttp } from '../src/lib/mcp-server/mcp-http'
 import {
   handleStatelessMcpRequest,
@@ -26,6 +27,7 @@ function rpc(
     sessionId?: string
     accept?: string
     protocolVersion?: string
+    url?: string
   } = {}
 ): Request {
   const headers = new Headers({
@@ -37,7 +39,7 @@ function rpc(
   }
   if (options.sessionId) headers.set('Mcp-Session-Id', options.sessionId)
   if (options.protocolVersion) headers.set('MCP-Protocol-Version', options.protocolVersion)
-  return new Request('https://mcp.hypertask.ai/mcp', {
+  return new Request(options.url ?? 'https://mcp.hypertask.ai/mcp', {
     method: 'POST',
     headers,
     body: JSON.stringify({
@@ -93,6 +95,24 @@ test('two isolated instances interleave initialize, tools/list, and tools/call w
   assert.equal(callOnB.status, 200)
   assert.match((await json(callOnA)).result.content[0].text, /alpha/)
   assert.match((await json(callOnB)).result.content[0].text, /beta/)
+})
+
+test('/mcp?tools=meta lists only the two meta tools on a catalog that advertises schemas', async () => {
+  const schemaTool: PortableTool = { ...echoTool, inputSchema: { type: 'object', properties: { text: { type: 'string' } } } }
+  const catalog: PortableTool[] = [schemaTool]
+  catalog.push(...createMetaTools(() => catalog).map((tool) => ({ ...tool, hidden: true })))
+  const list = async (url: string, tools: readonly PortableTool[]) => {
+    const response = await handleMcpHttp(rpc('tools/list', {}, { url }), {
+      authenticate: async () => ({ token: 'test-token', clientId: '6' }),
+      tools,
+    })
+    return (await json(response)).result.tools as Array<{ name: string; inputSchema: { required?: string[] } }>
+  }
+  const meta = await list('https://mcp.hypertask.ai/mcp?tools=meta', catalog)
+  assert.deepEqual(meta.map((tool) => tool.name), ['hypertask_search_tools', 'hypertask_describe_tool'])
+  assert.deepEqual(meta.map((tool) => tool.inputSchema.required), [['query'], ['name']])
+  assert.deepEqual((await list('https://mcp.hypertask.ai/mcp', catalog)).map((tool) => tool.name), ['echo'])
+  assert.deepEqual((await list('https://mcp.hypertask.ai/mcp?tools=meta', [schemaTool])).map((tool) => tool.name), ['echo'])
 })
 
 const negotiations = [

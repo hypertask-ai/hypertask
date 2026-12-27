@@ -7,7 +7,7 @@ import { searchCodeCatalog } from './code-search'
 import { jsonSchemaFor } from './deferred-tools'
 import { executeCodeSandbox, CODE_MODE_LIMITS } from './code-sandbox'
 import { executeCodeWorker } from './code-sandbox-host'
-import { executeToolResult } from './tool-response'
+import { executeToolResult, redactModelFacingMessage } from './tool-response'
 import type { PortableTool } from './stateless-http'
 
 export const CODE_SEARCH_NAME = 'hypertask_code_search'
@@ -33,6 +33,62 @@ function flagLookupFailed(error: unknown): false {
   return false
 }
 
+type JournalEntry = { index: number; tool: string; action: string | null; ok: boolean | null; ms: number; inFlight?: true; receipt?: unknown }
+
+const CHECK_WRITES = 'check any in-flight writes before retrying'
+
+function createCallJournal() {
+  const entries: (JournalEntry & { startedAt: number })[] = []
+  return {
+    async record(index: number, tool: string, input: unknown, run: () => Promise<unknown>): Promise<unknown> {
+      const action = (input as { action?: unknown } | null)?.action
+      const entry: (typeof entries)[number] = {
+        index, tool: tool.slice(0, 80), action: typeof action === 'string' ? action.slice(0, 80) : null, ok: null, ms: 0, inFlight: true, startedAt: Date.now(),
+      }
+      entries.push(entry)
+      try {
+        const value = await run()
+        entry.ok = true
+        return value
+      } catch (error) {
+        entry.ok = false
+        entry.receipt = (error as { receipt?: unknown } | null)?.receipt
+        throw error
+      } finally {
+        entry.ms = Date.now() - entry.startedAt
+        delete entry.inFlight
+      }
+    },
+    snapshot: (): JournalEntry[] => entries.map(({ startedAt, receipt, ...entry }) => ({
+      ...entry,
+      ...(entry.inFlight ? { ms: Date.now() - startedAt } : {}),
+      ...(receipt === undefined ? {} : { receipt }),
+    })),
+  }
+}
+
+function failedRun(error: unknown, calls: JournalEntry[], logs: string[]): Error {
+  const message = redactModelFacingMessage(error instanceof Error ? error.message : '') || 'Code Mode script failed'
+  const summary = calls.map(({ index, tool, action, ok, inFlight, receipt }) =>
+    `#${index} ${tool}${action ? ` ${action}` : ''} ${inFlight ? 'in flight' : ok ? 'ok' : receipt === undefined ? 'failed' : 'partly saved, see receipt'}`)
+  const text = [
+    message,
+    ...(calls.length ? [`Calls started: ${summary.join('; ')}.`] : []),
+    ...(calls.length && !message.includes(CHECK_WRITES) ? [`Finished writes are not rolled back; ${CHECK_WRITES}.`] : []),
+  ].join('\n')
+  const structuredContent = { error: message, calls, ...(logs.length ? { logs } : {}) }
+  return Object.assign(new Error(text), {
+    toolResult: { content: [{ type: 'text', text }, { type: 'text', text: JSON.stringify(structuredContent) }], structuredContent, isError: true },
+  })
+}
+
+function partialReceipt(response: Awaited<ReturnType<typeof executeToolResult>>): unknown {
+  if (response.structuredContent) return response.structuredContent
+  const detail = response.content[1]
+  if (detail?.type !== 'text') return undefined
+  try { return JSON.parse(detail.text) } catch { return detail.text }
+}
+
 export async function appendCodeModeTools(tools: readonly PortableTool[], userId: UserId | number, options: { lean?: boolean } = {}): Promise<readonly PortableTool[]> {
   try {
     if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId)) return tools
@@ -56,27 +112,30 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
     },
   }, {
     name: CODE_EXECUTE_NAME,
-    description: 'Run an async JavaScript body in an isolated runtime exposing only hypertask.call(name, args). Return JSON. No Node, files, environment, network, imports or dynamic code generation. Maximum 25 serialized tool calls, 5 seconds, 250 ms of script CPU, 16 MiB memory, 262144 JSON characters per boundary. Uses existing caller permissions; cannot invoke Code Mode recursively. Not a transaction: completed or in-flight writes are not rolled back on error or timeout; check before retrying.',
+    description: 'Run an async JavaScript body in an isolated runtime exposing only hypertask.call(name, args). Return JSON. No Node, files, environment, network, imports or dynamic code generation. Maximum 25 serialized tool calls, 5 seconds, 250 ms of script CPU, 16 MiB memory, 262144 JSON characters per boundary. Uses existing caller permissions; cannot invoke Code Mode recursively. Await every call; a failed call that is not awaited fails the run. Returns { result, calls, logs }, and errors also list calls. Not a transaction: completed or in-flight writes are not rolled back on error or timeout; check before retrying.',
     parameters: executeParameters,
     inputSchema: jsonSchemaFor(executeParameters),
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-    outputSchema: { type: 'object', properties: { result: {} }, required: ['result'] },
+    outputSchema: { type: 'object', properties: { result: {}, error: { type: 'string' }, calls: { type: 'array', items: { type: 'object' } }, logs: { type: 'array', items: { type: 'string' } } }, required: ['calls'] },
     execute: async (args, token, invocation) => {
       if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId).catch(flagLookupFailed)) throw new Error('Code Mode is unavailable')
       const { code } = executeParameters.parse(args)
-      const execute = await isFeatureEnabled(HTPR_10657_MCP_ABUSE_LIMITS_FLAG, userId).catch(flagLookupFailed) ? executeCodeWorker : executeCodeSandbox
-      const result = await execute(code, async (name, input, index) => {
+      const useWorker = await isFeatureEnabled(HTPR_10657_MCP_ABUSE_LIMITS_FLAG, userId).catch((error: unknown) => !flagLookupFailed(error))
+      const execute: typeof executeCodeWorker = useWorker ? executeCodeWorker : executeCodeSandbox
+      const journal = createCallJournal()
+      const logs: string[] = []
+      const result = await execute(code, (name, input, index) => journal.record(index, name, input, async () => {
         if (name === CODE_EXECUTE_NAME || name === CODE_SEARCH_NAME) throw new Error('Recursive Code Mode calls are not allowed')
         const tool = catalog.find((candidate) => candidate.name === name)
         if (!tool) throw new Error('Tool is unavailable for this caller')
         const response = await executeToolResult(tool, input, token, invocation ? { ...invocation, requestId: `${invocation.requestId}:code:${index}` } : undefined)
         const text = response.content.find((item) => item.type === 'text')
-        if (response.isError) throw new Error(text?.type === 'text' ? text.text : 'Tool call refused')
+        if (response.isError) throw Object.assign(new Error(text?.type === 'text' ? text.text : 'Tool call refused'), { receipt: partialReceipt(response) })
         if (response.structuredContent) return response.structuredContent
         if (text?.type !== 'text') return null
         try { return JSON.parse(text.text) } catch { return text.text }
-      })
-      return JSON.stringify({ result })
+      }), (text) => logs.push(text)).catch((error: unknown) => { throw failedRun(error, journal.snapshot(), logs) })
+      return JSON.stringify({ result, calls: journal.snapshot(), ...(logs.length ? { logs } : {}) })
     },
   }]
 }

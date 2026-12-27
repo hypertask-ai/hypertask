@@ -6,6 +6,7 @@ import { getProjectWhere } from "./getAllIncludes";
 
 export async function getBoardHygiene(projectId: number, userId: number, agentId?: string | null, teamScope?: AgentTokenTeamScope | null) {
   const project = await prisma.project.findFirst({
+    relationLoadStrategy: "join",
     where: { id: projectId, status: "Normal", ...getProjectWhere(userId, agentId, teamScope) },
     select: {
       id: true,

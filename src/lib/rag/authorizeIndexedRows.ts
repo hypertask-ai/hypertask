@@ -16,6 +16,7 @@ export async function authorizeIndexedRows(
       select: { id: true, projectId: true },
     }),
     prisma.comment.findMany({
+      relationLoadStrategy: "join",
       where: { id: { in: commentRows.map((row) => Number(row.id)).filter(Number.isSafeInteger) }, task: { status: { not: "Deleted" }, project } },
       select: { id: true, taskId: true, task: { select: { projectId: true } } },
     }),

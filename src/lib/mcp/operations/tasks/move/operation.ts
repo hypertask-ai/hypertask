@@ -385,12 +385,16 @@ export async function POST(request: NextRequest) {
     void broadcastBoardChange(taskRef.projectId, { originUserId: user.id });
     void broadcastBoardChange(target_project_id, { originUserId: user.id });
 
-    const fullTask = await prisma.task.findUnique({
+    const fullTaskRead = prisma.task.findUnique({
+      relationLoadStrategy: "join",
       where: { id: taskRef.id, project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope) },
       include: taskDetailInclude(user.id),
     });
 
-    const sessionAgent = await getMcpSessionAgentSummary(ctx.agentId, user.id);
+    const [fullTask, sessionAgent] = await Promise.all([
+      fullTaskRead,
+      getMcpSessionAgentSummary(ctx.agentId, user.id),
+    ]);
     const agentField = sessionAgent ? { agent: sessionAgent } : {};
     const mapped = mapTaskToDetail(fullTask ?? result.task!, user.id);
     const [task] = await nameMovedTicketKeys(user.id, [mapped]);

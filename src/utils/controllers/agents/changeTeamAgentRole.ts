@@ -9,25 +9,26 @@ export async function changeTeamAgentRole(
   role: AgentRole,
 ) {
   return prisma.$transaction(async (tx) => {
-    const team = await tx.team.findFirst({
-      where: { id: teamId, googleAccount: { is: { userId } } },
-      select: { id: true },
-    });
+    const [team, agent] = await Promise.all([
+      tx.team.findFirst({
+        where: { id: teamId, googleAccount: { is: { userId } } },
+        select: { id: true },
+      }),
+      tx.agent.findFirst({
+        where: {
+          id: agentId,
+          ...boardAgentVisibilityWhere(userId),
+          members: {
+            some: { project: { teamId } },
+            every: { project: { OR: [{ teamId }, { teamId: null }] } },
+          },
+        },
+        select: { id: true, runtimeType: true },
+      }),
+    ]);
     if (!team) {
       return { ok: false as const, status: 403, error: "Only the team owner can change agent roles" };
     }
-
-    const agent = await tx.agent.findFirst({
-      where: {
-        id: agentId,
-        ...boardAgentVisibilityWhere(userId),
-        members: {
-          some: { project: { teamId } },
-          every: { project: { OR: [{ teamId }, { teamId: null }] } },
-        },
-      },
-      select: { id: true, runtimeType: true },
-    });
     if (!agent) {
       return { ok: false as const, status: 404, error: "Agent does not exist in this team" };
     }

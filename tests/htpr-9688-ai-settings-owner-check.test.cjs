@@ -3,6 +3,7 @@ const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { asPagesHandler } = require("./helpers/app-route-as-pages.cjs");
 
 const teamId = "fixture-inne-team";
 const ownerUserId = 101;
@@ -24,12 +25,12 @@ function providerRoute({ owner }) {
       findUnique: async () => ({ id: teamId }),
     },
   };
-  return (sessionUserId) => loadModule("src/pages/api/teams/aiProviderSettings.ts", {
+  return (sessionUserId) => asPagesHandler(loadModule("src/app/api/teams/aiProviderSettings/route.ts", {
     "@/lib/prisma": { default: prisma },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: sessionUserId }) },
     "@/app/api/ai/_lib/byokKeys": { getOpenAiOnlyDefaultContext: async () => ({ openaiOnlyDefaultEnabled: false, hasDirectOpenAiKey: false, hasClaudeRoute: false }) },
     "@/utils/controllers/teams/updateTeamAiSettingsAtomically": { updateTeamAiSettingsAtomically: async () => null },
-  }).default;
+  }));
 }
 
 async function getProviders(handler) {

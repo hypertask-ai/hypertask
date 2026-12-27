@@ -26,6 +26,7 @@ async function boardOfTask(userId: UserId | number, input: ActAsInput): Promise<
 
 async function boardOfComment(userId: UserId | number, commentId: CommentId | number): Promise<number> {
   const comment = await prisma.comment.findFirst({
+    relationLoadStrategy: 'join',
     where: { id: commentId, task: { status: { not: 'Deleted' }, project: getProjectWhere(userId) } },
     select: { task: { select: { projectId: true } } },
   })
@@ -35,6 +36,7 @@ async function boardOfComment(userId: UserId | number, commentId: CommentId | nu
 
 async function boardOfDecision(userId: UserId | number, decisionId: number): Promise<number> {
   const decision = await prisma.decisionRequest.findFirst({
+    relationLoadStrategy: 'join',
     where: { id: decisionId, task: { status: { not: 'Deleted' }, project: getProjectWhere(userId) } },
     select: { task: { select: { projectId: true } } },
   })

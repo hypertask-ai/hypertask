@@ -70,6 +70,7 @@ export async function prepareCommentReactionWebhook(
 ): Promise<PreparedCommentReactionWebhook | null> {
   if (!input.added) return null;
   const comment = await prisma.comment.findUnique({
+    relationLoadStrategy: "join",
     where: { id: input.commentId },
     select: {
       id: true,

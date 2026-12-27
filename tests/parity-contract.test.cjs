@@ -763,7 +763,7 @@ test("trusted validation permits only the CLI package selected by the trusted ru
   assert.match(rejected.stderr, /CLI package must match the trusted runner/);
 });
 
-test("trusted validation permits renewing an expired transition and rejects every other change", () => {
+test("trusted validation permits date-only renewals from seven days before expiry and rejects every other change", () => {
   const root = path.resolve(__dirname, "..");
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "parity-renewal-"));
   const dayFromNow = (offset) =>
@@ -854,5 +854,40 @@ test("trusted validation permits renewing an expired transition and rejects ever
   rejected(
     run(unexpiredContract, changedUnexpired),
     /inbox\.manage: cli transition changed before every trusted entry was implemented/,
+  );
+
+  const expiringSoon = setAllExpiry(structuredClone(contract), dayFromNow(6));
+  const renewedEarly = run(expiringSoon, renewedContract);
+  assert.equal(
+    renewedEarly.status,
+    0,
+    `${renewedEarly.stdout}\n${renewedEarly.stderr}`,
+  );
+
+  rejected(
+    run(setAllExpiry(structuredClone(contract), dayFromNow(8)), renewedContract),
+    /inbox\.manage: cli transition changed before every trusted entry was implemented/,
+  );
+  rejected(
+    run(expiringSoon, changedIssue),
+    /inbox\.manage: cli transition changed before every trusted entry was implemented/,
+  );
+  rejected(
+    run(expiringSoon, changedEntries),
+    /boards\.structure: cli transition changed before every trusted entry was implemented/,
+  );
+  rejected(
+    run(
+      expiringSoon,
+      setAllExpiry(structuredClone(contract), dayFromNow(3)),
+    ),
+    /inbox\.manage: cli transition changed before every trusted entry was implemented/,
+  );
+  rejected(
+    run(
+      expiringSoon,
+      setAllExpiry(structuredClone(contract), beyondLimit),
+    ),
+    /planned transition exceeds the 30-day limit/,
   );
 });

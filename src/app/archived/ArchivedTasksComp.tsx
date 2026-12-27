@@ -14,6 +14,8 @@ import {  useQueryClient } from '@tanstack/react-query';
 import { scrollToCenterIfNearBottom, scrollToCenterIfNearTop } from '@/utils/helperFunctions/helperFunctions';
 import Tooltip from '@/components/Common/Tooltip';
 import globalConstants from '@/lib/constants';
+import { notifyError } from '@/lib/errors/userError';
+import { putJson } from '@/lib/httpClient';
 import { useDeviceContext } from '@/lib/contexts/deviceContext';
 import useHypertasksNavigate from '@/hooks/MultiPages/Route/useHypertasksNavigate';
 import { useArchiveInfiniteScroll } from './useArchiveInfiniteScroll';
@@ -40,7 +42,7 @@ const ArchivedTasksContainer = ({
             const cookies = parseClientCookies()
             _currentUser = JSON.parse(cookies.nookies_user)
         } catch (error) {
-            
+            console.warn("[ui] handled error", { error: error });
         }
     }
 
@@ -190,15 +192,12 @@ const ArchivedTasksContainer = ({
     const markAsUnarchive = async (task: ITask) => {
 
         try {
-            await fetch(`/api/tasks/single`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ newTask: { id: task.id, status: 'Normal' } })
-            })
+            await putJson("/api/tasks/single", { newTask: { id: task.id, status: 'Normal' } })
             queryClient.refetchQueries({queryKey:["archived"]});
             queryClient.refetchQueries({queryKey:["archivedMeta"]});
 
         } catch (error) {
+            notifyError(error, { action: "unarchive-task", fallback: "Could not unarchive this task. Please try again." });
         }
     }
 

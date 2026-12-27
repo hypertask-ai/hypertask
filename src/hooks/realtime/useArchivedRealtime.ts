@@ -55,7 +55,7 @@ export function useArchivedRealtime(userId: number | null | undefined): void {
         queryFn: () => getAllProjects({ id: userId } as IUser, null),
         staleTime: 30 * 1000,
       })
-      .catch(() => undefined);
+      .catch((error) => console.warn(error));
   }, [queryClient, userId]);
 
   useEffect(() => {

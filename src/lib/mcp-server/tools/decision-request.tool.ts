@@ -2,6 +2,7 @@ import { TOOL_METADATA } from '../config/tool-metadata'
 import { DecisionRequestService } from '../lib/services/decision-request.service'
 import { normalizeTaskInput } from '../utils/normalize-task-input'
 import { executeWithService } from '../utils/executeWithService'
+import type { McpInvocationIdentity } from '../utils/invocation-idempotency'
 import {
   getDecisionRequestCrudBaseSchema,
   validateAndSanitizeDecisionRequestCrudInput,
@@ -13,7 +14,7 @@ export const decisionRequestTool = {
   name: TOOL_METADATA.DECISION_REQUEST.name,
   description: TOOL_METADATA.DECISION_REQUEST.description,
   parameters: DecisionRequestCrudBaseSchema,
-  execute: async (args: unknown, context: any) => {
+  execute: async (args: unknown, context: any, invocation?: McpInvocationIdentity) => {
     const rawArgs = args as Record<string, any>
     const action = rawArgs?.action ?? 'create'
     const normalizedArgs =
@@ -33,7 +34,7 @@ export const decisionRequestTool = {
             unique_index: validatedInput.unique_index,
             question: validatedInput.question,
             options: validatedInput.options,
-          })
+          }, invocation)
           return {
             success: true,
             decision_request: result.decision_request,

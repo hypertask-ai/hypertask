@@ -14,7 +14,8 @@ export async function GET(request: NextRequest) {
   }
   try {
     return NextResponse.json(await sweepWebhookSigningKeys(prisma), { headers })
-  } catch {
+  } catch (error) {
+    console.error('[webhook-signing-key-sweep] sweep failed', error instanceof Error ? error.name : 'unknown')
     return NextResponse.json({ error: 'webhook_signing_key_sweep_failed' }, { status: 500, headers })
   }
 }

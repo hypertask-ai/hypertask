@@ -94,6 +94,7 @@ async function taskQuestions(request: NextRequest, actionChipsFlag: boolean) {
   let allowanceFallbacksEnabled = false;
   try {
     const task = await prisma.task.findFirst({
+      relationLoadStrategy: "join",
       where: {
         id: parsedBody.data.taskId,
         project: {
@@ -186,6 +187,7 @@ async function taskQuestions(request: NextRequest, actionChipsFlag: boolean) {
     );
     if (!viewerLastComment) {
       const olderViewerComments = await prisma.comment.findMany({
+        relationLoadStrategy: "join",
         where: {
           taskId: task.id,
           creatorId: viewer.id,

@@ -455,13 +455,6 @@ const baseline = {
             {
               "data": {
                 "userId": 985
-              },
-              "include": {
-                "messages": {
-                  "orderBy": {
-                    "createdAt": "asc"
-                  }
-                }
               }
             }
           ]
@@ -484,13 +477,6 @@ const baseline = {
             {
               "data": {
                 "userId": 985
-              },
-              "include": {
-                "messages": {
-                  "orderBy": {
-                    "createdAt": "asc"
-                  }
-                }
               }
             }
           ]
@@ -579,13 +565,6 @@ const baseline = {
             {
               "data": {
                 "userId": 985
-              },
-              "include": {
-                "messages": {
-                  "orderBy": {
-                    "createdAt": "asc"
-                  }
-                }
               }
             }
           ]

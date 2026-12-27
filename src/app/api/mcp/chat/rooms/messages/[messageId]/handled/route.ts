@@ -30,6 +30,7 @@ export async function POST(
   }
   const { messageId } = await params;
   const delivery = await prisma.agentRoomDelivery.findUnique({
+    relationLoadStrategy: "join",
     where: {
       messageId_agentId: { messageId, agentId: ctx.agentId },
     },

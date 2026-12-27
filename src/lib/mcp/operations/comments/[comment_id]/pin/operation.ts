@@ -14,6 +14,7 @@ export function commentSaveOperation(mode: 'pin' | 'star') {
     authorizeWrite: (ctx) => requireAgentWriteRole(ctx),
     findTarget: async (ctx, commentId) => {
       const comment = await prisma.comment.findFirst({
+        relationLoadStrategy: 'join',
         where: {
           id: commentId,
           task: { project: projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope), AND: [{ project: projectContentAccessWhere(ctx.user.id) }] },

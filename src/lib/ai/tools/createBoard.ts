@@ -157,23 +157,33 @@ export function createCreateBoardTool(context: ToolContext) {
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_create_board");
 
-        const dbUser = await prisma.user.findUnique({
-          where: { id: user.id },
-          select: {
-            id: true,
-            email: true,
-            displayName: true,
-            accountId: true,
-          },
-        });
+        const teamId = input.team_id.trim();
+        const [dbUser, team, membership] = await Promise.all([
+          prisma.user.findUnique({
+            where: { id: user.id },
+            select: {
+              id: true,
+              email: true,
+              displayName: true,
+              accountId: true,
+            },
+          }),
+          prisma.team.findUnique({
+            where: { id: teamId },
+            select: { id: true, googleAccountId: true },
+          }),
+          prisma.member_Team.findFirst({
+            where: {
+              userId: user.id,
+              teamId,
+              status: "Accepted",
+            },
+            select: { id: true },
+          }),
+        ]);
         if (!dbUser) {
           return { success: false, error: "User not found" };
         }
-
-        const team = await prisma.team.findUnique({
-          where: { id: input.team_id.trim() },
-          select: { id: true, googleAccountId: true },
-        });
         if (!team) {
           return {
             success: false,
@@ -183,14 +193,6 @@ export function createCreateBoardTool(context: ToolContext) {
           };
         }
 
-        const membership = await prisma.member_Team.findFirst({
-          where: {
-            userId: user.id,
-            teamId: team.id,
-            status: "Accepted",
-          },
-          select: { id: true },
-        });
         const ownsTeam =
           dbUser.accountId != null && dbUser.accountId === team.googleAccountId;
 

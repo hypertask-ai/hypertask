@@ -1,5 +1,6 @@
 import { reportMcpOperationCrash } from "@/lib/mcp/operationCrashReport";
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
+import { withIdempotentResponse } from "@/lib/mcp/idempotency/idempotentResponse";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -14,6 +15,7 @@ import {
   mintAccountMcpToken,
   revokeAccountMcpToken,
 } from "@/lib/mcp/accountTokens";
+import { openWebhookSigningKey, sealWebhookSigningKey } from "@/lib/webhooks/signingKeyStore";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -68,9 +70,20 @@ export async function POST(request: NextRequest) {
 
   try {
     const input = mintTokenSchema.parse(await request.json());
-    return NextResponse.json(
-      mintAccountMcpToken(ctx.user, input.expires_in_days),
-      { status: 201 },
+    return await withIdempotentResponse(
+      {
+        request,
+        operation: "create_account_token",
+        ctx,
+        projectId: null,
+        requestBody: input,
+        seal: (minted) => ({ ...minted, token: sealWebhookSigningKey(String(minted.token)) }),
+        open: (minted) => ({ ...minted, token: openWebhookSigningKey(String(minted.token)) }),
+      },
+      async () => NextResponse.json(
+        mintAccountMcpToken(ctx.user, input.expires_in_days),
+        { status: 201 },
+      ),
     );
   } catch (error) {
     if (error instanceof z.ZodError) {

@@ -215,6 +215,12 @@ const local = { id: 102, projectId: 10, title: "Same board" };
 function fixture(foreignParent = false) {
   return { id: 101, projectId: 10, title: "Task", parentTask: foreignParent ? foreign : { ...local, subTasks: [local, foreign] }, subTasks: [local, foreign] };
 }
+function sharedFixture(foreignParent) {
+  return {
+    ...fixture(foreignParent), Task_Summary: [], description_: null, priority: null, estimate: null,
+    project: { id: 10, name: "board", title: "Board" }, user: { displayName: "Avery", photoURL: null },
+  };
+}
 function assertNoLeak(output) {
   assert.ok(!JSON.stringify(output).includes(sentinel), "foreign title must never be serialized");
 }
@@ -373,7 +379,7 @@ for (const foreignParent of [false, true]) {
     assert.equal(output.tasks[0].sub_tasks.length, 1);
   });
   test(`public task share omits foreign titles (foreignParent=${foreignParent})`, async () => {
-    const { getSharedTaskInfo } = load("src/utils/controllers/tasks/getSharedTask.ts", readerStubs({ taskSharing: { findFirst: async () => ({ task: fixture(foreignParent) }) } }));
+    const { getSharedTaskInfo } = load("src/utils/controllers/tasks/getSharedTask.ts", readerStubs({ taskSharing: { findFirst: async () => ({ task: sharedFixture(foreignParent) }) } }));
     const output = await getSharedTaskInfo("share-id");
     assertNoLeak(output);
     assert.equal(output.task.subTasks.length, 1);

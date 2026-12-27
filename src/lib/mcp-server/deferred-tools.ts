@@ -13,10 +13,6 @@ import type { PortableTool } from './stateless-http'
 
 type CatalogTool = PortableTool
 
-export function estimateTokens(value: unknown): number {
-  return Math.ceil(JSON.stringify(value).length / 4)
-}
-
 export function firstSentence(text: string): string {
   const paragraph = (text.split(/\n\n/, 1)[0] ?? text).trim()
   const sentence = paragraph.match(/^[^.!?]+[.!?]?/)?.[0]?.trim() ?? paragraph
@@ -89,42 +85,79 @@ export function listMetaTools(tools: readonly CatalogTool[]): ListedTool[] {
     }))
 }
 
-export function listToolsFull(tools: readonly CatalogTool[]): ListedTool[] {
-  return tools.map((tool) => ({
-    name: tool.name,
-    description: tool.description,
-    inputSchema: jsonSchemaFor(tool.parameters),
-    ...(tool.annotations ? { annotations: tool.annotations } : {}),
-  }))
+const SEARCH_STOPWORDS = new Set(['a', 'an', 'the', 'to', 'for', 'of', 'in', 'on', 'my', 'hypertask'])
+const SEARCH_SYNONYMS = new Map([
+  ['ticket', 'task'],
+  ['card', 'task'],
+  ['issue', 'task'],
+  ['board', 'project'],
+  ['column', 'section'],
+])
+const SEARCH_WEIGHTS = { namePhrase: 10, nameToken: 4, actionToken: 3, descriptionToken: 1, descriptionPhrase: 1 }
+
+type SearchableTool = Pick<CatalogTool, 'name' | 'description' | 'hidden' | 'inputSchema'>
+
+function singular(word: string): string {
+  if (word.length > 4 && word.endsWith('ies')) return `${word.slice(0, -3)}y`
+  return word.length > 3 && /[^siu]s$/.test(word) ? word.slice(0, -1) : word
+}
+
+function searchTokens(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 0 && !SEARCH_STOPWORDS.has(word))
+    .map(singular)
+    .map((word) => SEARCH_SYNONYMS.get(word) ?? word)
+}
+
+function actionNames(tool: SearchableTool): string {
+  const properties = tool.inputSchema?.properties as Record<string, { enum?: unknown }> | undefined
+  const actions = properties?.action?.enum
+  return Array.isArray(actions) ? actions.join(' ') : ''
+}
+
+function withoutExclusions(description: string): string {
+  return description.replace(/^Do not use when:.*$/gm, '')
+}
+
+function searchScore(tool: SearchableTool, needle: string, queryTokens: ReadonlySet<string>): number {
+  const nameTokens = searchTokens(tool.name)
+  const actionTokens = searchTokens(actionNames(tool))
+  const description = withoutExclusions(tool.description)
+  const descriptionTokens = searchTokens(description)
+  const phrase = [...queryTokens].join(' ')
+  const nameHasPhrase = tool.name.toLowerCase().includes(needle)
+    || (phrase.length > 0 && nameTokens.join(' ').includes(phrase))
+  let score = nameHasPhrase ? SEARCH_WEIGHTS.namePhrase : 0
+  if (description.toLowerCase().includes(needle)) score += SEARCH_WEIGHTS.descriptionPhrase
+  for (const token of queryTokens) {
+    if (nameTokens.includes(token)) score += SEARCH_WEIGHTS.nameToken
+    if (actionTokens.includes(token)) score += SEARCH_WEIGHTS.actionToken
+    if (descriptionTokens.includes(token)) score += SEARCH_WEIGHTS.descriptionToken
+  }
+  return score
 }
 
 export function searchToolCatalog(
-  tools: readonly Pick<CatalogTool, 'name' | 'description' | 'hidden'>[],
+  tools: readonly SearchableTool[],
   query: string,
   limit = 20
 ): Array<{ name: string; description: string }> {
   const needle = query.trim().toLowerCase()
-  const ranked = tools
+  const queryTokens = new Set(searchTokens(needle))
+  return tools
     .filter((tool) => !tool.hidden)
-    .map((tool) => {
-      const name = tool.name.toLowerCase()
-      const description = tool.description.toLowerCase()
-      const spacedNeedle = needle.replace(/\s+/g, ' ')
-      const spacedName = name.replace(/_/g, ' ')
-      if (spacedNeedle.length > 0 && spacedName.includes(spacedNeedle)) {
-        return { name: tool.name, description: deferredDescription(tool), score: 0 }
-      }
-      const nameHit = needle.length === 0 || name.includes(needle)
-      const descHit = needle.length > 0 && description.includes(needle)
-      if (!nameHit && !descHit) return null
-      const score = nameHit && needle.length > 0 ? 0 : 1
-      return { name: tool.name, description: deferredDescription(tool), score }
-    })
-    .filter((row): row is { name: string; description: string; score: number } => row !== null)
-    .sort((a, b) => a.score - b.score || a.name.localeCompare(b.name))
+    .map((tool) => ({
+      name: tool.name,
+      description: deferredDescription(tool),
+      score: searchScore(tool, needle, queryTokens),
+      nameLength: searchTokens(tool.name).length,
+    }))
+    .filter((row) => row.score > 0)
+    .sort((a, b) => b.score - a.score || a.nameLength - b.nameLength || a.name.localeCompare(b.name))
     .slice(0, Math.max(1, Math.min(limit, 50)))
-
-  return ranked.map(({ name, description }) => ({ name, description }))
+    .map(({ name, description }) => ({ name, description }))
 }
 
 export function describeToolCatalog(

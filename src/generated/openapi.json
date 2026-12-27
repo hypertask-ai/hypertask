@@ -1286,6 +1286,11 @@
         "tags": [
           "agents.manage"
         ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
         "requestBody": {
           "required": false,
           "content": {
@@ -1388,6 +1393,9 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       },
@@ -3861,26 +3869,87 @@
                     "success": {
                       "type": "boolean"
                     },
+                    "checkedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "stateCheckedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "configuredReason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "models": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/AiModelStatus"
                       }
                     },
                     "settings": {
-                      "type": "object"
+                      "$ref": "#/components/schemas/AiTeamSettings"
                     }
                   },
                   "required": [
                     "success",
+                    "checkedAt",
+                    "state",
+                    "reason",
+                    "stateCheckedAt",
+                    "configured",
+                    "configuredReason",
                     "models",
                     "settings"
                   ]
                 },
                 "example": {
                   "success": true,
-                  "models": [],
-                  "settings": {}
+                  "checkedAt": "2026-01-15T09:30:00.000Z",
+                  "state": "waiting",
+                  "reason": "Needed for the January release",
+                  "stateCheckedAt": "2026-01-15T09:30:00.000Z",
+                  "configured": true,
+                  "configuredReason": "Example configured reason",
+                  "models": [
+                    {
+                      "id": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b",
+                      "optionId": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b",
+                      "label": "Example label",
+                      "model": "claude-haiku-5.5",
+                      "lane": "Example lane"
+                    }
+                  ],
+                  "settings": {
+                    "teamId": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b",
+                    "gdprSafeMode": true,
+                    "ownKeyOnly": true,
+                    "gateway": {
+                      "configured": true,
+                      "source": "Example source"
+                    },
+                    "unreadable": true
+                  }
                 }
               }
             }
@@ -4445,7 +4514,10 @@
                       "type": "string"
                     },
                     "title": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "priority": {
                       "type": "integer"
@@ -4471,30 +4543,39 @@
                     "customFields": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/TaskWriterFieldValue"
                       }
                     },
                     "skills": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/TaskWriterSkill"
                       }
                     }
                   },
                   "required": [
                     "success",
                     "html",
+                    "title",
                     "mode",
                     "model",
-                    "provider"
+                    "provider",
+                    "skills"
                   ]
                 },
                 "example": {
                   "success": true,
                   "html": "<p>Ready for review.</p>",
+                  "title": "Publish release notes",
                   "mode": "task_writer",
                   "model": "claude-haiku-5.5",
-                  "provider": "anthropic"
+                  "provider": "anthropic",
+                  "skills": [
+                    {
+                      "slug": "weekly-status",
+                      "name": "Release notes"
+                    }
+                  ]
                 }
               }
             }
@@ -4608,14 +4689,14 @@
                     "groups": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/AiUsageGroup"
                       }
                     },
                     "teamId": {
                       "type": "string"
                     },
                     "period": {
-                      "type": "object"
+                      "$ref": "#/components/schemas/AiUsagePeriod"
                     },
                     "spendUsd": {
                       "type": [
@@ -4624,20 +4705,7 @@
                       ]
                     },
                     "usage": {
-                      "anyOf": [
-                        {
-                          "type": "object"
-                        },
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "object"
-                          }
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/AiUsageTotals"
                     }
                   },
                   "required": [
@@ -8903,6 +8971,21 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "description": "The feedback could not be filed right now. Send it again later.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -9313,7 +9396,7 @@
                     "boards": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/NamedReference"
+                        "$ref": "#/components/schemas/HelloBoard"
                       }
                     },
                     "boardsTotal": {
@@ -9323,19 +9406,45 @@
                       "type": "boolean"
                     },
                     "urlFormats": {
-                      "type": "object"
+                      "$ref": "#/components/schemas/HelloUrlFormats"
                     },
                     "capabilities": {
-                      "type": "object"
+                      "$ref": "#/components/schemas/HelloCapabilities"
                     },
                     "conventions": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/HelloConvention"
                       }
                     },
                     "conventionsTruncated": {
                       "type": "boolean"
+                    },
+                    "agent": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/AgentReference"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "startBoard": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/HelloStartBoard"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "nextSteps": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HelloStep"
+                      }
                     }
                   },
                   "required": [
@@ -9347,7 +9456,10 @@
                     "urlFormats",
                     "capabilities",
                     "conventions",
-                    "conventionsTruncated"
+                    "conventionsTruncated",
+                    "agent",
+                    "startBoard",
+                    "nextSteps"
                   ]
                 },
                 "example": {
@@ -9361,15 +9473,56 @@
                     {
                       "id": 101,
                       "name": "Release notes",
-                      "title": "Publish release notes"
+                      "title": "Publish release notes",
+                      "boardUrl": "https://example.com/demo",
+                      "taskUrlTemplate": "Example task url template"
                     }
                   ],
                   "boardsTotal": 1,
                   "boardsTruncated": false,
-                  "urlFormats": {},
-                  "capabilities": {},
-                  "conventions": [],
-                  "conventionsTruncated": false
+                  "urlFormats": {
+                    "ticket": "Example ticket",
+                    "comment": "Example comment",
+                    "board": "101",
+                    "boardView": "Example board view",
+                    "inboxSplit": "Example inbox split"
+                  },
+                  "capabilities": {
+                    "decisions": "Example decisions",
+                    "tasks": "Example tasks",
+                    "batch": "Example batch",
+                    "comments": "Example comments",
+                    "pages": "Example pages"
+                  },
+                  "conventions": [
+                    {
+                      "projectId": 101,
+                      "boardTitle": "Demo board",
+                      "playbook": {
+                        "working_rules": "Example working rules",
+                        "notes": "Example notes"
+                      },
+                      "instructions": "Example instructions"
+                    }
+                  ],
+                  "conventionsTruncated": false,
+                  "agent": {
+                    "id": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b",
+                    "displayName": "Demo User",
+                    "photoURL": "https://example.com/demo"
+                  },
+                  "startBoard": {
+                    "id": 101,
+                    "title": "Publish release notes",
+                    "boardUrl": "https://example.com/demo"
+                  },
+                  "nextSteps": [
+                    {
+                      "step": "Example step",
+                      "command": "ImproveReadability",
+                      "tool": "tasks.list"
+                    }
+                  ]
                 }
               }
             }
@@ -9435,7 +9588,7 @@
                     "boards": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/NamedReference"
+                        "$ref": "#/components/schemas/HelloBoard"
                       }
                     },
                     "boardsTotal": {
@@ -9445,19 +9598,45 @@
                       "type": "boolean"
                     },
                     "urlFormats": {
-                      "type": "object"
+                      "$ref": "#/components/schemas/HelloUrlFormats"
                     },
                     "capabilities": {
-                      "type": "object"
+                      "$ref": "#/components/schemas/HelloCapabilities"
                     },
                     "conventions": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/HelloConvention"
                       }
                     },
                     "conventionsTruncated": {
                       "type": "boolean"
+                    },
+                    "agent": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/AgentReference"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "startBoard": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/HelloStartBoard"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "nextSteps": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HelloStep"
+                      }
                     }
                   },
                   "required": [
@@ -9469,7 +9648,10 @@
                     "urlFormats",
                     "capabilities",
                     "conventions",
-                    "conventionsTruncated"
+                    "conventionsTruncated",
+                    "agent",
+                    "startBoard",
+                    "nextSteps"
                   ]
                 },
                 "example": {
@@ -9483,15 +9665,56 @@
                     {
                       "id": 101,
                       "name": "Release notes",
-                      "title": "Publish release notes"
+                      "title": "Publish release notes",
+                      "boardUrl": "https://example.com/demo",
+                      "taskUrlTemplate": "Example task url template"
                     }
                   ],
                   "boardsTotal": 1,
                   "boardsTruncated": false,
-                  "urlFormats": {},
-                  "capabilities": {},
-                  "conventions": [],
-                  "conventionsTruncated": false
+                  "urlFormats": {
+                    "ticket": "Example ticket",
+                    "comment": "Example comment",
+                    "board": "101",
+                    "boardView": "Example board view",
+                    "inboxSplit": "Example inbox split"
+                  },
+                  "capabilities": {
+                    "decisions": "Example decisions",
+                    "tasks": "Example tasks",
+                    "batch": "Example batch",
+                    "comments": "Example comments",
+                    "pages": "Example pages"
+                  },
+                  "conventions": [
+                    {
+                      "projectId": 101,
+                      "boardTitle": "Demo board",
+                      "playbook": {
+                        "working_rules": "Example working rules",
+                        "notes": "Example notes"
+                      },
+                      "instructions": "Example instructions"
+                    }
+                  ],
+                  "conventionsTruncated": false,
+                  "agent": {
+                    "id": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b",
+                    "displayName": "Demo User",
+                    "photoURL": "https://example.com/demo"
+                  },
+                  "startBoard": {
+                    "id": 101,
+                    "title": "Publish release notes",
+                    "boardUrl": "https://example.com/demo"
+                  },
+                  "nextSteps": [
+                    {
+                      "step": "Example step",
+                      "command": "ImproveReadability",
+                      "tool": "tasks.list"
+                    }
+                  ]
                 }
               }
             }
@@ -12073,20 +12296,23 @@
                     "installations": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/BoardGithubInstallation"
                       }
                     },
                     "connected": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/BoardGithubConnected"
                       }
                     },
                     "available": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/BoardGithubAvailable"
                       }
+                    },
+                    "githubUnavailable": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -12096,7 +12322,8 @@
                     "canConnect",
                     "installations",
                     "connected",
-                    "available"
+                    "available",
+                    "githubUnavailable"
                   ]
                 },
                 "example": {
@@ -12104,9 +12331,33 @@
                   "projectId": 101,
                   "version": "1.4.0",
                   "canConnect": true,
-                  "installations": [],
-                  "connected": [],
-                  "available": []
+                  "installations": [
+                    {
+                      "id": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b",
+                      "accountLogin": "Example account login",
+                      "accountType": "Example account type",
+                      "installedByMe": true
+                    }
+                  ],
+                  "connected": [
+                    {
+                      "repositoryId": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b",
+                      "fullName": "Example full name",
+                      "provenance": "Example provenance",
+                      "installationId": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b",
+                      "isPrivate": true
+                    }
+                  ],
+                  "available": [
+                    {
+                      "repositoryId": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b",
+                      "fullName": "Example full name",
+                      "installationId": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b",
+                      "isPrivate": true,
+                      "onOtherBoard": true
+                    }
+                  ],
+                  "githubUnavailable": true
                 }
               }
             }
@@ -12214,20 +12465,23 @@
                     "installations": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/BoardGithubInstallation"
                       }
                     },
                     "connected": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/BoardGithubConnected"
                       }
                     },
                     "available": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/BoardGithubAvailable"
                       }
+                    },
+                    "githubUnavailable": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -12237,7 +12491,8 @@
                     "canConnect",
                     "installations",
                     "connected",
-                    "available"
+                    "available",
+                    "githubUnavailable"
                   ]
                 },
                 "example": {
@@ -12245,9 +12500,33 @@
                   "projectId": 101,
                   "version": "1.4.0",
                   "canConnect": true,
-                  "installations": [],
-                  "connected": [],
-                  "available": []
+                  "installations": [
+                    {
+                      "id": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b",
+                      "accountLogin": "Example account login",
+                      "accountType": "Example account type",
+                      "installedByMe": true
+                    }
+                  ],
+                  "connected": [
+                    {
+                      "repositoryId": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b",
+                      "fullName": "Example full name",
+                      "provenance": "Example provenance",
+                      "installationId": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b",
+                      "isPrivate": true
+                    }
+                  ],
+                  "available": [
+                    {
+                      "repositoryId": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b",
+                      "fullName": "Example full name",
+                      "installationId": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b",
+                      "isPrivate": true,
+                      "onOtherBoard": true
+                    }
+                  ],
+                  "githubUnavailable": true
                 }
               }
             }
@@ -12929,14 +13208,21 @@
                     "columns": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/BoardColumn"
                       }
                     },
                     "transitions": {
                       "type": "string"
                     },
                     "report": {
-                      "type": "object"
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/BoardHygieneReport"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -12951,7 +13237,15 @@
                   "success": true,
                   "projectId": 101,
                   "boardTitle": "Demo board",
-                  "columns": [],
+                  "columns": [
+                    {
+                      "id": 101,
+                      "title": "Publish release notes",
+                      "position": "Example position",
+                      "role": "assistant",
+                      "wipLimit": 1
+                    }
+                  ],
                   "transitions": "Example transitions"
                 }
               }
@@ -13032,7 +13326,7 @@
                     "members": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/BoardMember"
                       }
                     }
                   },
@@ -13045,7 +13339,13 @@
                 "example": {
                   "success": true,
                   "projectId": 101,
-                  "members": []
+                  "members": [
+                    {
+                      "id": 101,
+                      "displayName": "Demo User",
+                      "email": "demo@example.com"
+                    }
+                  ]
                 }
               }
             }
@@ -13144,7 +13444,7 @@
                       "type": "string"
                     },
                     "member": {
-                      "type": "object"
+                      "$ref": "#/components/schemas/BoardMembership"
                     },
                     "agent": {
                       "$ref": "#/components/schemas/AgentReference"
@@ -13243,9 +13543,13 @@
                       "type": "integer"
                     },
                     "playbook": {
-                      "type": [
-                        "object",
-                        "null"
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/BoardPlaybook"
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     }
                   },
@@ -13258,7 +13562,10 @@
                 "example": {
                   "success": true,
                   "projectId": 101,
-                  "playbook": {}
+                  "playbook": {
+                    "working_rules": "Example working rules",
+                    "notes": "Example notes"
+                  }
                 }
               }
             }
@@ -13355,9 +13662,13 @@
                       "type": "integer"
                     },
                     "playbook": {
-                      "type": [
-                        "object",
-                        "null"
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/BoardPlaybook"
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     }
                   },
@@ -13370,7 +13681,10 @@
                 "example": {
                   "success": true,
                   "projectId": 101,
-                  "playbook": {}
+                  "playbook": {
+                    "working_rules": "Example working rules",
+                    "notes": "Example notes"
+                  }
                 }
               }
             }
@@ -16813,21 +17127,37 @@
                       }
                     },
                     "notFound": {
-                      "type": "array",
-                      "items": {
-                        "type": "object"
-                      }
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/TaskIdentifier"
+                          }
+                        }
+                      ]
                     },
                     "results": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/TaskBatchResult"
                       }
                     },
                     "reusedKeyCollisions": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/TaskKeyCollision"
                       }
                     }
                   },
@@ -16960,7 +17290,7 @@
                     "saved_content": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/TaskSavedContent"
                       }
                     }
                   },
@@ -17113,25 +17443,25 @@
                     "relatedTasks": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/TaskRelatedContext"
                       }
                     },
                     "comments": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/CommentSummary"
+                        "$ref": "#/components/schemas/TaskContextComment"
                       }
                     },
                     "pullRequests": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/TaskPullRequest"
                       }
                     },
                     "linkedPRs": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "type": "string"
                       }
                     },
                     "linkedPRsTruncated": {
@@ -17144,18 +17474,18 @@
                       "type": "boolean"
                     },
                     "skill_context": {
-                      "type": "object"
+                      "$ref": "#/components/schemas/TaskSkillContext"
                     },
                     "agentActivities": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/TaskAgentActivity"
                       }
                     },
                     "reusedKeyCollisions": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/TaskKeyCollision"
                       }
                     }
                   },
@@ -17198,18 +17528,35 @@
                       "uniqueIndex": 42
                     }
                   ],
-                  "relatedTasks": [],
+                  "relatedTasks": [
+                    {
+                      "id": 101,
+                      "ticketNumber": "DEMO-42",
+                      "title": "Publish release notes",
+                      "uniqueIndex": 42,
+                      "section": "In progress"
+                    }
+                  ],
                   "comments": [
                     {
-                      "id": 501,
-                      "text": "<p>Ready for review.</p>",
-                      "type": "Comment",
-                      "creatorId": 7,
+                      "id": 101,
+                      "author": "Example author",
+                      "text": "Ready for review.",
                       "createdAt": "2026-01-15T09:30:00.000Z"
                     }
                   ],
-                  "pullRequests": [],
-                  "linkedPRs": [],
+                  "pullRequests": [
+                    {
+                      "id": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b",
+                      "repositoryOwner": "Example repository owner",
+                      "repositoryName": "Example repository name",
+                      "number": 1,
+                      "url": "https://example.com/demo"
+                    }
+                  ],
+                  "linkedPRs": [
+                    "Example linked pr"
+                  ],
                   "linkedPRsTruncated": false,
                   "commentCount": 1,
                   "truncated": false
@@ -17394,7 +17741,7 @@
                           "$ref": "#/components/schemas/TaskDetail"
                         },
                         "agent": {
-                          "type": "object"
+                          "$ref": "#/components/schemas/AgentReference"
                         },
                         "message": {
                           "type": "string"
@@ -17818,7 +18165,7 @@
                     "versions": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/TaskDescriptionVersion"
                       }
                     }
                   },
@@ -17827,7 +18174,15 @@
                   ]
                 },
                 "example": {
-                  "versions": []
+                  "versions": [
+                    {
+                      "id": 101,
+                      "version": 3,
+                      "content": "Ready for review.",
+                      "author_id": 101,
+                      "agent_id": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b"
+                    }
+                  ]
                 }
               }
             }
@@ -18787,7 +19142,7 @@
                     "boards": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/MyTasksBoard"
                       }
                     }
                   },
@@ -18808,7 +19163,14 @@
                   "board_count": 1,
                   "returned": 1,
                   "truncated": false,
-                  "boards": []
+                  "boards": [
+                    {
+                      "project_id": 101,
+                      "board": "101",
+                      "total": 1,
+                      "overdue": 1
+                    }
+                  ]
                 }
               }
             }
@@ -19484,7 +19846,7 @@
                     "relations": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/TaskRelationLink"
                       }
                     }
                   },
@@ -19495,7 +19857,12 @@
                 },
                 "example": {
                   "success": true,
-                  "relations": []
+                  "relations": [
+                    {
+                      "relationType": "Example relation type",
+                      "direction": "Example direction"
+                    }
+                  ]
                 }
               }
             }
@@ -19628,7 +19995,7 @@
                       "type": "boolean"
                     },
                     "relation": {
-                      "type": "object"
+                      "$ref": "#/components/schemas/TaskRelation"
                     }
                   },
                   "required": [
@@ -19638,7 +20005,12 @@
                 },
                 "example": {
                   "success": true,
-                  "relation": {}
+                  "relation": {
+                    "id": 101,
+                    "sourceTaskId": 101,
+                    "targetTaskId": 101,
+                    "relationType": "Example relation type"
+                  }
                 }
               }
             }
@@ -20139,7 +20511,7 @@
                     "reusedKeyCollisions": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/TaskKeyCollision"
                       }
                     }
                   },
@@ -21099,7 +21471,7 @@
                       "type": "boolean"
                     },
                     "task": {
-                      "type": "object"
+                      "$ref": "#/components/schemas/TaskWaitingOn"
                     }
                   },
                   "required": [
@@ -21109,7 +21481,13 @@
                 },
                 "example": {
                   "success": true,
-                  "task": {}
+                  "task": {
+                    "id": 101,
+                    "blockerCommentId": 101,
+                    "waitingOnUserId": 101,
+                    "waitingOnAgentId": "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b",
+                    "waitingOnSetById": 101
+                  }
                 }
               }
             }
@@ -25423,6 +25801,125 @@
           }
         }
       },
+      "AiDuplicateCheck": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      },
+      "AiFundingSource": {
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AiModelStatus": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "optionId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "lane": {
+            "type": "string"
+          },
+          "capability": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "stage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "statusCode": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "safeError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latencyMs": {
+            "type": "integer"
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastCheckedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastPassAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "dailyFailDates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AiProviderSetting": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "chinaHosted": {
+            "type": "boolean"
+          },
+          "gdprNote": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
       "AiSession": {
         "type": "object",
         "properties": {
@@ -25454,6 +25951,109 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "AiTeamSettings": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gdprSafeMode": {
+            "type": "boolean"
+          },
+          "ownKeyOnly": {
+            "type": "boolean"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiProviderSetting"
+            }
+          },
+          "gateway": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiFundingSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "jev": {
+            "$ref": "#/components/schemas/AiDuplicateCheck"
+          },
+          "unreadable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiUsageGroup": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requests": {
+            "type": "integer"
+          },
+          "inputTokens": {
+            "type": "integer"
+          },
+          "outputTokens": {
+            "type": "integer"
+          },
+          "totalTokens": {
+            "type": "integer"
+          },
+          "cachedInputTokens": {
+            "type": "integer"
+          },
+          "cacheWriteInputTokens": {
+            "type": "integer"
+          }
+        }
+      },
+      "AiUsagePeriod": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          }
+        }
+      },
+      "AiUsageTotals": {
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "integer"
+          },
+          "inputTokens": {
+            "type": "integer"
+          },
+          "outputTokens": {
+            "type": "integer"
+          },
+          "totalTokens": {
+            "type": "integer"
           }
         }
       },
@@ -25513,6 +26113,232 @@
             "type": "boolean"
           },
           "nextStep": {
+            "type": "string"
+          }
+        }
+      },
+      "BoardColumn": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "wipLimit": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "BoardGithubAvailable": {
+        "type": "object",
+        "properties": {
+          "repositoryId": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "installationId": {
+            "type": "string"
+          },
+          "isPrivate": {
+            "type": "boolean"
+          },
+          "onOtherBoard": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BoardGithubConnected": {
+        "type": "object",
+        "properties": {
+          "repositoryId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "provenance": {
+            "type": "string"
+          },
+          "installationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isPrivate": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      },
+      "BoardGithubInstallation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "accountLogin": {
+            "type": "string"
+          },
+          "accountType": {
+            "type": "string"
+          },
+          "installedByMe": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BoardHygieneColumn": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "openTickets": {
+            "type": "integer"
+          },
+          "staleTickets": {
+            "type": "integer"
+          },
+          "wipLimit": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "overLimit": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "BoardHygieneReport": {
+        "type": "object",
+        "properties": {
+          "untaggedOpenTickets": {
+            "type": "integer"
+          },
+          "unusedTags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelReference"
+            }
+          },
+          "staleAfterDays": {
+            "type": "integer"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardHygieneColumn"
+            }
+          },
+          "duplicateGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelDuplicateGroup"
+            }
+          },
+          "missingViews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelReference"
+            }
+          },
+          "titleCaseChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelRename"
+            }
+          }
+        }
+      },
+      "BoardMember": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/UserReference"
+          }
+        }
+      },
+      "BoardMembership": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "userId": {
+            "type": "integer"
+          },
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "BoardPlaybook": {
+        "type": "object",
+        "properties": {
+          "definition_of_done": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "working_rules": {
+            "type": "string"
+          },
+          "notes": {
             "type": "string"
           }
         }
@@ -25918,6 +26744,182 @@
           }
         }
       },
+      "HelloBoard": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "boardUrl": {
+            "type": "string"
+          },
+          "taskUrlTemplate": {
+            "type": "string"
+          }
+        }
+      },
+      "HelloCapabilities": {
+        "type": "object",
+        "properties": {
+          "decisions": {
+            "type": "string"
+          },
+          "tasks": {
+            "type": "string"
+          },
+          "batch": {
+            "type": "string"
+          },
+          "comments": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "string"
+          },
+          "leases": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "string"
+          },
+          "escalate": {
+            "type": "string"
+          },
+          "nextTask": {
+            "type": "string"
+          },
+          "webhooks": {
+            "type": "string"
+          },
+          "reactions": {
+            "type": "string"
+          },
+          "abilities": {
+            "type": "string"
+          },
+          "agent_chat": {
+            "type": "string"
+          },
+          "features": {
+            "type": "string"
+          }
+        }
+      },
+      "HelloConvention": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "integer"
+          },
+          "boardTitle": {
+            "type": "string"
+          },
+          "playbook": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoardPlaybook"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "HelloStartBoard": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "boardUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "HelloStep": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "arguments": {
+            "$ref": "#/components/schemas/HelloStepArguments"
+          }
+        }
+      },
+      "HelloStepArguments": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "input": {
+            "$ref": "#/components/schemas/HelloStepInput"
+          }
+        }
+      },
+      "HelloStepInput": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "HelloUrlFormats": {
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "board": {
+            "type": "string"
+          },
+          "boardView": {
+            "type": "string"
+          },
+          "inboxSplit": {
+            "type": "string"
+          },
+          "page": {
+            "type": "string"
+          },
+          "rules": {
+            "type": "string"
+          }
+        }
+      },
       "InboxItemSummary": {
         "type": "object",
         "properties": {
@@ -26021,6 +27023,102 @@
           }
         }
       },
+      "InstructionAttachment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fileType": {
+            "type": "string"
+          },
+          "fileSource": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "fileSize": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "descriptionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commentId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "chatMessageId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "AI_Custom_Instructions_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "taskId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "LabelDuplicateGroup": {
+        "type": "object",
+        "properties": {
+          "canonical": {
+            "$ref": "#/components/schemas/LabelReference"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelReference"
+            }
+          }
+        }
+      },
+      "LabelReference": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "LabelRename": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "suggestedName": {
+            "type": "string"
+          }
+        }
+      },
       "LabelSummary": {
         "type": "object",
         "properties": {
@@ -26088,6 +27186,71 @@
               "object",
               "null"
             ]
+          }
+        }
+      },
+      "MyTask": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "integer"
+          },
+          "ticket_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "section": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "MyTasksBoard": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer"
+          },
+          "board": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "overdue": {
+            "type": "integer"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyTask"
+            }
           }
         }
       },
@@ -26213,7 +27376,7 @@
           "attachments": {
             "type": "array",
             "items": {
-              "type": "object"
+              "$ref": "#/components/schemas/InstructionAttachment"
             }
           }
         }
@@ -26495,6 +27658,30 @@
           "success"
         ]
       },
+      "TaskAgentActivity": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "agentName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "TaskAssignee": {
         "type": "object",
         "properties": {
@@ -26518,6 +27705,86 @@
           },
           "agentAssigner": {
             "$ref": "#/components/schemas/AgentReference"
+          }
+        }
+      },
+      "TaskBatchResult": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "integer"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "task": {
+            "$ref": "#/components/schemas/TaskDetail"
+          },
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          }
+        }
+      },
+      "TaskContextComment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "author": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "TaskDescriptionVersion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "content": {
+            "type": "string"
+          },
+          "author_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "agent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -26699,6 +27966,58 @@
           }
         }
       },
+      "TaskIdentifier": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "integer"
+          },
+          "ticket_number": {
+            "type": "string"
+          },
+          "unique_index": {
+            "type": "integer"
+          },
+          "project_id": {
+            "type": "integer"
+          }
+        }
+      },
+      "TaskKeyCollision": {
+        "type": "object",
+        "properties": {
+          "requestedKey": {
+            "type": "string"
+          },
+          "liveTaskId": {
+            "type": "integer"
+          },
+          "liveTicketNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "movedTaskId": {
+            "type": "integer"
+          },
+          "movedTicketNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "movedProjectId": {
+            "type": "integer"
+          },
+          "movedUniqueIndex": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "TaskLease": {
         "type": "object",
         "properties": {
@@ -26737,6 +28056,48 @@
           }
         }
       },
+      "TaskPullRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "repositoryOwner": {
+            "type": "string"
+          },
+          "repositoryName": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "lifecycle": {
+            "type": "string"
+          },
+          "checkState": {
+            "type": "string"
+          },
+          "headSha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "displayState": {
+            "type": "string"
+          }
+        }
+      },
       "TaskReference": {
         "type": "object",
         "properties": {
@@ -26766,6 +28127,115 @@
           },
           "score": {
             "type": "number"
+          }
+        }
+      },
+      "TaskRelatedContext": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "ticketNumber": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "uniqueIndex": {
+            "type": "integer"
+          },
+          "section": {
+            "type": "string"
+          },
+          "assignees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskAssignee"
+            }
+          },
+          "agentActivities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskAgentActivity"
+            }
+          },
+          "relationType": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string"
+          }
+        }
+      },
+      "TaskRelation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "sourceTaskId": {
+            "type": "integer"
+          },
+          "targetTaskId": {
+            "type": "integer"
+          },
+          "relationType": {
+            "type": "string"
+          }
+        }
+      },
+      "TaskRelationLink": {
+        "type": "object",
+        "properties": {
+          "relationType": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string"
+          },
+          "otherTask": {
+            "$ref": "#/components/schemas/TaskRelationTarget"
+          }
+        }
+      },
+      "TaskRelationTarget": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "ticketNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "integer"
+          },
+          "uniqueIndex": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "TaskSavedContent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
           }
         }
       },
@@ -26835,6 +28305,52 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "TaskSkill": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "TaskSkillContext": {
+        "type": "object",
+        "properties": {
+          "active_skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskSkill"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
           }
         }
       },
@@ -26991,6 +28507,74 @@
             "items": {
               "$ref": "#/components/schemas/TaskTreeNode"
             }
+          }
+        }
+      },
+      "TaskWaitingOn": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "blockerCommentId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "waitingOnUserId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "waitingOnAgentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "waitingOnSetById": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "waitingOnSetAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "TaskWriterFieldValue": {
+        "type": "object",
+        "properties": {
+          "fieldId": {
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          }
+        }
+      },
+      "TaskWriterSkill": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },

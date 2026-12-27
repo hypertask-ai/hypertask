@@ -56,6 +56,7 @@ export async function getProjectTeamProviderContext(
   }
 
   const project = await prisma.project.findFirst({
+    relationLoadStrategy: "join",
     where: {
       id: projectId,
       status: "Normal",

@@ -125,7 +125,7 @@ for (const failure of ['database', 'flag']) {
     await assert.rejects(store.withIdempotency('create_task', 42, 'cached-key', {}, async () => {
       writes++;
       return { task: { id: 21 } };
-    }, 'expanded-agent', null), store.IdempotencyAccessError);
+    }, 'expanded-agent', null), store.IdempotencyStoreUnavailableError);
     assert.equal(writes, 0);
   });
 }

@@ -51,6 +51,7 @@ async function changeLink(request: NextRequest, { params }: RouteContext, remove
     const outcome = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "Page" WHERE "publicId" = ${publicId} FOR UPDATE`
       const page = await tx.page.findFirst({
+        relationLoadStrategy: 'join',
         where: {
           publicId,
           project: { status: 'Normal', ...taskWriteAccessWhere(userId, null) },
@@ -77,6 +78,7 @@ async function changeLink(request: NextRequest, { params }: RouteContext, remove
         }
       } else {
         const task = await tx.task.findFirst({
+          relationLoadStrategy: 'join',
           where: {
             id: taskId,
             status: { not: 'Deleted' },

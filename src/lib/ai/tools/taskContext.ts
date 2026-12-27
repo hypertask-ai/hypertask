@@ -53,6 +53,7 @@ export function createTaskContextTool(context: ToolContext) {
         const [task, commentCount, recentComments, prComments, relations] =
           await Promise.all([
             prisma.task.findFirst({
+              relationLoadStrategy: "join",
               where: {
                 id: resolvedTask.id,
                 projectId: input.project_id,
@@ -62,6 +63,7 @@ export function createTaskContextTool(context: ToolContext) {
             }),
             prisma.comment.count({ where: commentWhere }),
             prisma.comment.findMany({
+              relationLoadStrategy: "join",
               where: commentWhere,
               select: {
                 id: true,
@@ -85,6 +87,7 @@ export function createTaskContextTool(context: ToolContext) {
               take: 200,
             }),
             prisma.taskRelations.findMany({
+              relationLoadStrategy: "join",
               where: {
                 OR: [
                   {

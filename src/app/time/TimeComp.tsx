@@ -43,21 +43,16 @@ import {
   buildRanges,
   buildTimeReportCsv,
   changedEntryDate,
-  defaultCustomRange,
   entrySeconds,
   groupEntries,
-  isRunningParam,
   isValidEntryMinutes,
   listTeams,
   localDayKey,
-  memberLabel,
   type MinimalBoard,
-  parseGroupMode,
   rangeFromUpdate,
   type RangeMode,
   rangeToUpdate,
   resolveActiveRange,
-  splitParamValues,
   summarizeEntries,
   taskSearchLabel,
   type TeamMembersResponse,
@@ -68,8 +63,29 @@ import {
   timeReportFilename,
   toTimeLogTask,
   uniqueMembers,
-  validBoardIds,
 } from "./timeReportHelpers";
+import {
+  allEntriesSelected,
+  boardOption,
+  defaultScopeUpdate,
+  entryBoardHint,
+  entryEndLabel,
+  entryRefs,
+  handleEntryKey,
+  hasActiveTimer,
+  hasUnmanagedEntries,
+  keepVisibleIds,
+  memberOption,
+  newEntryPayload,
+  parseReportParams,
+  rangeModeUpdate,
+  rangeOptions,
+  resolveCurrentUserId,
+  resolveReportScope,
+  resolveUserValues,
+  runningFilterUpdate,
+  userFilterUpdate,
+} from "@/utils/time/timeCompHelpers";
 
 
 const selectClassName =
@@ -186,11 +202,7 @@ function TimeEntryRow({
         <span className="min-w-28 truncate text-text-light-gray">{entry.userName}</span>
       )}
       <span className="shrink-0 tabular-nums text-text-light-gray">
-        {timeFormatter.format(new Date(entry.startedAt))} – {entry.endedAt
-          ? timeFormatter.format(new Date(entry.endedAt))
-          : entry.pausedAt
-            ? "Paused"
-            : "Now"}
+        {timeFormatter.format(new Date(entry.startedAt))} – {entryEndLabel(entry)}
       </span>
       {isEditing ? (
         <div className="flex items-center gap-2">
@@ -203,10 +215,7 @@ function TimeEntryRow({
             step="1"
             value={editHours}
             onChange={(event) => setEditHours(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") void save();
-              if (event.key === "Escape") cancelEditing();
-            }}
+            onKeyDown={(event) => handleEntryKey(event.key, save, cancelEditing)}
             className="w-16 border-x-0 border-t-0 border-b border-border bg-transparent px-1.5 py-0.5 text-white-black outline-none"
             placeholder="Hours"
           />
@@ -219,10 +228,7 @@ function TimeEntryRow({
             step="1"
             value={editMinutes}
             onChange={(event) => setEditMinutes(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") void save();
-              if (event.key === "Escape") cancelEditing();
-            }}
+            onKeyDown={(event) => handleEntryKey(event.key, save, cancelEditing)}
             className="w-16 border-x-0 border-t-0 border-b border-border bg-transparent px-1.5 py-0.5 text-white-black outline-none"
             placeholder="Minutes"
           />
@@ -232,10 +238,7 @@ function TimeEntryRow({
             value={editDate}
             onChange={(event) => setEditDate(event.target.value)}
             onClick={(event) => event.currentTarget.showPicker?.()}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") void save();
-              if (event.key === "Escape") cancelEditing();
-            }}
+            onKeyDown={(event) => handleEntryKey(event.key, save, cancelEditing)}
             className="w-32 border-x-0 border-t-0 border-b border-border bg-transparent px-1.5 py-0.5 text-white-black outline-none dark:[&::-webkit-calendar-picker-indicator]:invert"
           />
           <button
@@ -339,17 +342,9 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   const currentProject = useRecoilValue(currentProjectAtom);
   const isMbl = useContext(MobileViewContext);
   const appShellRailOn = useRecoilValue(appShellRailAtom) && !isMbl;
-  const currentUserId = Number.isInteger(Number(currentUser?.id))
-    ? Number(currentUser.id)
-    : null;
-  const boardValues = splitParamValues(searchParams?.getAll("board"));
-  const task = searchParams?.get("task") || undefined;
+  const currentUserId = resolveCurrentUserId(currentUser?.id);
+  const { boardValues, task, userValues, from, to, running, group } = parseReportParams(searchParams);
   const quickAdd = searchParams?.get("add") === "1";
-  const userValues = splitParamValues(searchParams?.getAll("user"));
-  const from = searchParams?.get("from") || undefined;
-  const to = searchParams?.get("to") || undefined;
-  const running = isRunningParam(searchParams?.get("running"));
-  const group = parseGroupMode(searchParams?.get("group"));
   const { data: projectsData = [] } = useGetAllProjectsMinimal(["projects-minimal"]);
   const boards = Array.isArray(projectsData) ? (projectsData as MinimalBoard[]) : [];
   const todayKey = localDayKey(new Date());
@@ -370,23 +365,8 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
 
   const teams = useMemo(() => listTeams(boards, currentProject), [boards, currentProject]);
 
-  const boardFromUrl = boards.find((candidate) =>
-    boardValues.includes(String(candidate.id))
-  );
-  const teamFromUrl = searchParams?.get("team") ?? undefined;
-  const selectedTeamId =
-    teams.find((teamOption) => teamOption.teamId === teamFromUrl)?.teamId ??
-    boardFromUrl?.teamId ??
-    teams.find((teamOption) => teamOption.teamId === currentProject?.teamId)?.teamId ??
-    teams[0]?.teamId ??
-    "";
-  const boardsForTeam = boards.filter((candidate) => candidate.teamId === selectedTeamId);
-  const selectedBoardIds = validBoardIds(boardValues);
-  const selectedBoard =
-    selectedBoardIds.length === 1
-      ? boards.find((candidate) => String(candidate.id) === selectedBoardIds[0])
-      : undefined;
-  const entryBoard = selectedBoardIds.length === 1 ? selectedBoardIds[0] : undefined;
+  const { selectedTeamId, boardsForTeam, selectedBoardIds, selectedBoard, entryBoard } =
+    resolveReportScope(boards, teams, boardValues, searchParams?.get("team"), currentProject);
   const teamMembersQuery = useGetAllTeamMembers(
     ["team-members", selectedTeamId],
     selectedTeamId,
@@ -412,20 +392,11 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   const stopTimer = useStopTimer();
   const createEntry = useCreateTimeEntry();
   const bulkDeleteEntries = useDeleteTimeEntries();
-  const now = useTimerNow(
-    entries.some((entry) => !entry.endedAt && !entry.pausedAt)
-  );
+  const now = useTimerNow(hasActiveTimer(entries));
 
   useEffect(() => {
     if (searchParams?.toString() || !selectedTeamId) return;
-    replaceParams({
-      team: selectedTeamId,
-      board: null,
-      user: null,
-      from: ranges.week.from,
-      to: ranges.week.to,
-      group: "day",
-    });
+    replaceParams(defaultScopeUpdate(selectedTeamId, ranges.week.from, ranges.week.to));
   }, [ranges.week.from, ranges.week.to, replaceParams, searchParams, selectedTeamId]);
 
   useEffect(() => {
@@ -465,9 +436,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   };
 
   const activeRange = resolveActiveRange(ranges, searchParams?.get("range"), from, to);
-  const selectedUserValues = userValues.map((value) =>
-    value === "me" && currentUserId ? String(currentUserId) : value
-  );
+  const selectedUserValues = resolveUserValues(userValues, currentUserId);
   const truncated = entries.length >= 1000;
 
   const [addEntryOpen, setAddEntryOpen] = useState(false);
@@ -533,11 +502,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   }, [quickAdd, quickAddRequestKey, task, taskSearch.data]);
 
   useEffect(() => {
-    const visibleIds = new Set(entries.map((entry) => entry.id));
-    setSelectedEntryIds((previous) => {
-      const next = new Set([...previous].filter((id) => visibleIds.has(id)));
-      return next.size === previous.size ? previous : next;
-    });
+    setSelectedEntryIds((previous) => keepVisibleIds(previous, entries));
   }, [entries]);
 
   useEffect(() => {
@@ -588,12 +553,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
     }
 
     try {
-      await createEntry.mutateAsync({
-        taskId: selectedTask.id,
-        date: entryDate,
-        minutes,
-        timezoneOffsetMinutes: new Date(`${entryDate}T12:00:00`).getTimezoneOffset(),
-      });
+      await createEntry.mutateAsync(newEntryPayload(selectedTask.id, entryDate, minutes));
       setTaskQuery("");
       setSelectedTask(null);
       setTaskPickerOpen(false);
@@ -626,11 +586,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   );
 
   const requestBulkDelete = () => {
-    if (
-      selectedEntries.some(
-        (entry) => entry.userId !== currentUserId && !entry.canManage
-      )
-    ) {
+    if (hasUnmanagedEntries(selectedEntries, currentUserId)) {
       notifyError(new Error("You can only delete entries you manage"), { action: "validate-bulk-delete-time-entries", fallback: "You can only delete entries you manage", bucket: "user" });
       return;
     }
@@ -640,10 +596,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   const deleteSelected = async () => {
     try {
       const results = await bulkDeleteEntries.mutateAsync(
-        selectedEntries.map((entry) => ({
-          entryId: entry.id,
-          taskId: entry.taskId,
-        }))
+        entryRefs(selectedEntries)
       );
       const deletedIds = new Set(
         results.filter((result) => result.success).map((result) => result.entryId)
@@ -724,13 +677,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
               <ScopeField label="Board" containerOnly>
                 <MultiSelectDropdown
                   ariaLabel="Filter by board"
-                  options={boardsForTeam.map((boardOption) => ({
-                    value: String(boardOption.id),
-                    label:
-                      boardOption.title ??
-                      boardOption.name ??
-                      `Board ${boardOption.id}`,
-                  }))}
+                  options={boardsForTeam.map(boardOption)}
                   selected={selectedBoardIds}
                   onChange={(values) =>
                     replaceParams({
@@ -745,16 +692,9 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                 <ScopeField label="User" containerOnly>
                   <MultiSelectDropdown
                     ariaLabel="Filter by user"
-                    options={members.map((member) => ({
-                      value: String(member.id),
-                      label: memberLabel(member),
-                    }))}
+                    options={members.map(memberOption)}
                     selected={selectedUserValues}
-                    onChange={(values) =>
-                      replaceParams({
-                        user: values.length ? values.join(",") : null,
-                      })
-                    }
+                    onChange={(values) => replaceParams(userFilterUpdate(values))}
                   />
                 </ScopeField>
               )}
@@ -762,31 +702,13 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                 <select
                   className={selectClassName}
                   value={activeRange}
-                  onChange={(event) => {
-                    const value = event.target.value as RangeMode;
-                    if (value === "all") {
-                      replaceParams({ from: null, to: null, range: null });
-                      return;
-                    }
-                    if (value === "custom") {
-                      replaceParams(defaultCustomRange(todayKey));
-                      return;
-                    }
-                    replaceParams({
-                      from: ranges[value].from,
-                      to: ranges[value].to,
-                      range: null,
-                    });
-                  }}
+                  onChange={(event) =>
+                    replaceParams(rangeModeUpdate(event.target.value as RangeMode, ranges, todayKey))
+                  }
                 >
-                  <option value="today">Today</option>
-                  <option value="yesterday">Yesterday</option>
-                  <option value="week">This week</option>
-                  <option value="lastWeek">Last week</option>
-                  <option value="month">This month</option>
-                  <option value="lastMonth">Last month</option>
-                  <option value="all">All</option>
-                  <option value="custom">Custom range</option>
+                  {rangeOptions.map(({ value, label }) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
                 </select>
               </ScopeField>
               {activeRange === "custom" && (
@@ -817,11 +739,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                 <select
                   className={selectClassName}
                   value={running ? "running" : "all"}
-                  onChange={(event) =>
-                    replaceParams({
-                      running: event.target.value === "running" ? "1" : null,
-                    })
-                  }
+                  onChange={(event) => replaceParams(runningFilterUpdate(event.target.value))}
                 >
                   <option value="all">All</option>
                   <option value="running">Running only</option>
@@ -877,9 +795,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
               <div className="flex flex-col gap-4 rounded-[5px] bg-containerBackground p-4">
                 {!entryBoard && (
                   <p className="text-[14px] text-text-light-gray">
-                    {selectedBoardIds.length > 1
-                      ? "Pick one board above to add an entry."
-                      : "Pick a board above to add an entry."}
+                    {entryBoardHint(selectedBoardIds.length)}
                   </p>
                 )}
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -944,9 +860,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                       value={entryHours}
                       placeholder="0"
                       onChange={(event) => setEntryHours(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") void addEntry();
-                      }}
+                      onKeyDown={(event) => handleEntryKey(event.key, addEntry)}
                     />
                   </ScopeField>
                   <ScopeField label="Minutes">
@@ -961,9 +875,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                       value={entryMinutes}
                       placeholder="0"
                       onChange={(event) => setEntryMinutes(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") void addEntry();
-                      }}
+                      onKeyDown={(event) => handleEntryKey(event.key, addEntry)}
                     />
                   </ScopeField>
                 </div>
@@ -1054,9 +966,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                     <input
                       type="checkbox"
                       aria-label={`Select all entries for ${grouped.label}`}
-                      checked={grouped.entries.every((entry) =>
-                        selectedEntryIds.has(entry.id)
-                      )}
+                      checked={allEntriesSelected(grouped.entries, selectedEntryIds)}
                       onChange={(event) =>
                         selectEntries(
                           grouped.entries.map((entry) => entry.id),

@@ -169,7 +169,7 @@ test('new window starts a fresh key and sets expiry on its first plain INCR', as
   assert.equal(h.expires.length, 2)
 })
 
-test('awaited Redis and first-write expiry errors fail open', async () => {
+test('awaited Redis and first-write expiry errors admit a caller under the limit', async () => {
   const h = harness()
   await h.call()
   h.hold()
@@ -188,7 +188,7 @@ test('awaited Redis and first-write expiry errors fail open', async () => {
   assert.equal(expiry.warnings.length, 1)
 })
 
-test('connection errors fail open', async () => {
+test('connection errors admit a caller under the limit', async () => {
   const h = harness({ initial: 50 })
   await h.call()
   h.failConnection()

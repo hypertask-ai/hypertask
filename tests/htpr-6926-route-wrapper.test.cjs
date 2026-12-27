@@ -76,7 +76,9 @@ function harness({ legacy = false, count = 1, revoked = false, agent = false, us
   const rate = load('src/lib/mcp/auth/rateLimit.ts', {
     'next/server': { NextRequest, NextResponse }, crypto,
     '@/lib/flags/keys': { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: 'htpr-10150-relaxed-mcp-rate-limits' },
+    '@/lib/flags/definitions/htpr-11108-user-rate-limit-fallback': { HTPR_11108_USER_RATE_LIMIT_FALLBACK_FLAG: 'htpr-11108-user-rate-limit-fallback' },
     '@/lib/flags': { featureFlagCandidateUserIds: async () => null },
+    '@/lib/flags/modeCache': { flagCacheCommand: operation => operation },
     '@/lib/redis': { getRedis: async () => ({ incr: async () => { events.push('rate'); return count }, expire: async () => {} }) },
     '@/lib/mcp/rateLimitDecision': decision, './session': { ...session, validateMcpAuth: async request => { authCalls++; return session.validateMcpAuth(request) } },
     '../operationContext': context,
@@ -108,7 +110,7 @@ const legacyWire = (result, reference = result) => {
   const body = Object.fromEntries(Object.entries(reply).filter(([key]) => legacyKeys.includes(key)))
   return { ...result, headers: result.headers.filter(([name]) => name !== 'content-type'), body: result.status === 500 ? typeof body.error : body }
 }
-const withoutTiming = headers => [...headers].filter(([name]) => name !== 'server-timing')
+const withoutTiming = headers => [...headers].filter(([name]) => !['server-timing', 'x-request-id'].includes(name))
 
 async function quiet(run) {
   const original = { log: console.log, info: console.info, error: console.error }
@@ -435,6 +437,23 @@ test('wrapped responses carry existing and diagnostic Server-Timing names withou
   assert.throws(() => assertPrivate(`${header}, user;desc="${h.authContext.user.id}"`), assert.AssertionError)
   const legacy = await h.wrapper.wrapMcpRoute(async () => NextResponse.json({}))(new NextRequest('http://mcp.test/api/mcp/x'))
   assert.equal(legacy.headers.has('Server-Timing'), false)
+}))
+
+test('every reply carries the caller request id, or a fresh one when it is missing or unusable', () => quiet(async () => {
+  const h = harness()
+  const send = async (supplied, handler = async () => NextResponse.json({}), url = 'http://mcp.test/api/mcp/x') => {
+    const reply = await h.wrapper.wrapMcpRoute(handler)(new NextRequest(url, { headers: supplied === undefined ? {} : { 'x-request-id': supplied } }))
+    return { status: reply.status, id: reply.headers.get('x-request-id') }
+  }
+  const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+  assert.equal((await send('trace-7')).id, 'trace-7')
+  assert.equal((await send('a'.repeat(128))).id, 'a'.repeat(128))
+  for (const unusable of [undefined, '', 'a'.repeat(129), 'caf\u00e9']) assert.match((await send(unusable)).id, uuid)
+  assert.notEqual((await send()).id, (await send()).id)
+  const refused = async () => NextResponse.json({ error: 'no' }, { status: 403 })
+  assert.deepEqual(await send('trace-8', refused), { status: 403, id: 'trace-8' })
+  const authenticated = await scaffold(h)(h.request())
+  assert.match(authenticated.headers.get('x-request-id'), uuid)
 }))
 
 test('timing excludes wrapper setup from handler, and instance age advances across requests', async () => {

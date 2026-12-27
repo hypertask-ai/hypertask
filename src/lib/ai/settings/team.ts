@@ -58,7 +58,11 @@ export async function readTeamSettingsPage(userId: UserId | number, scope: Setti
   const team = board?.teamId ? await getManagementKeyTeam(userId, board.teamId) : null;
   if (!team) return {};
   const [members, labels] = await Promise.all([
-    prisma.member_Team.findMany({ where: { teamId: team.id, status: InviteStatus.Accepted }, select: { userId: true, user: { select: { displayName: true, email: true } } } }),
+    prisma.member_Team.findMany({
+      relationLoadStrategy: "join",
+      where: { teamId: team.id, status: InviteStatus.Accepted },
+      select: { userId: true, user: { select: { displayName: true, email: true } } },
+    }),
     prisma.label.findMany({ where: { projectId: scope.projectId }, select: { id: true, value: true } }),
   ]);
   return { team: { id: team.id, title: team.title, isOwner: team.isOwner, members, boardLabels: labels } };
@@ -69,6 +73,7 @@ export async function readTeamSettingChange(userId: UserId | number, scope: Sett
   if (change.kind === "team-member") {
     if (change.targetUserId === userId) throw new Error("You cannot remove yourself here. Use Leave team in Settings.");
     const member = await prisma.member_Team.findFirst({
+      relationLoadStrategy: "join",
       where: { teamId: team.id, userId: change.targetUserId, status: InviteStatus.Accepted },
       select: { user: { select: { displayName: true, email: true } } },
     });
@@ -80,6 +85,7 @@ export async function readTeamSettingChange(userId: UserId | number, scope: Sett
     if (board.ownerId !== userId) throw new Error("Only the board owner can change roles on this board.");
     if (change.targetUserId === userId || change.targetUserId === board.ownerId) throw new Error("You cannot change your own role or the board owner's role.");
     const member = await prisma.member.findFirst({
+      relationLoadStrategy: "join",
       where: { projectId: board.id, userId: change.targetUserId, agentId: null, status: "Accepted" },
       select: { role: true, user: { select: { displayName: true, email: true } } },
     });
@@ -88,6 +94,7 @@ export async function readTeamSettingChange(userId: UserId | number, scope: Sett
   }
   if (change.labelId) {
     const label = await prisma.label.findFirst({
+      relationLoadStrategy: "join",
       where: { id: change.labelId, projectId: scope.projectId, project: { teamId: team.id, ...boardAccessWhere(userId) } },
       select: { value: true, project: { select: { title: true } } },
     });

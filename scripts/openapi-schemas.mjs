@@ -15,6 +15,7 @@ const QUERY_HELPER_READ = /\w\(\s*searchParams,\s*["'](\w+)["'](?:,\s*\d+)?(?:,\
 const ROUTE_BODY_PARSE = /\b([\w$]+(?:\.[\w$]+)?)\.(?:safeParse|parse)\(\s*await\s+\w+\.json\(\)/;
 const BODY_VARIABLE_PARSE = /\b([\w$]+)\.(?:safeParse|parse)\(\s*(?:body|rawBody)\s*\)/;
 const QUERY_SCHEMA_READ = /\breadQueryParams\(\s*(\w+)((?:\.\w+)*)\s*,/g;
+const OPERATION_QUERY_SCHEMA = /\bquery\s*:\s*\{\s*schema\s*:\s*(\w+)((?:\.\w+)*)\b/g;
 const VALIDATORS = "src/lib/mcp-server/validations";
 const REGISTRY = "src/lib/mcp/registry";
 const IDEMPOTENCY_READ = /\.get\(\s*["']Idempotency-Key["']\s*\)/i;
@@ -361,6 +362,7 @@ export function createSchemaReader(root) {
     const parsed = {};
     for (const { file, text } of parts) {
       for (const [, name, member] of text.matchAll(QUERY_SCHEMA_READ)) Object.assign(parsed, querySchema(file, text, name, member).properties);
+      for (const [, name, member] of text.matchAll(OPERATION_QUERY_SCHEMA)) Object.assign(parsed, querySchema(file, text, name, member).properties);
       for (const [, name] of text.matchAll(QUERY_READ)) names.add(name);
       for (const [, name, aliases = ""] of text.matchAll(QUERY_HELPER_READ)) [name, ...(aliases.match(/\w+/g) ?? [])].forEach((read) => names.add(read));
     }

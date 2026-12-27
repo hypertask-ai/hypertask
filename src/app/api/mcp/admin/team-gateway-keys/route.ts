@@ -78,6 +78,7 @@ async function resolveTarget(
     : {};
   const teams = target.teamId
     ? await prisma.team.findMany({
+        relationLoadStrategy: "join",
         where: { id: target.teamId, ...ownerWhere },
         select: {
           id: true,
@@ -86,6 +87,7 @@ async function resolveTarget(
         },
       })
     : await prisma.team.findMany({
+        relationLoadStrategy: "join",
         where: {
           id: { startsWith: target.teamIdPrefix },
           ...ownerWhere,
@@ -146,6 +148,7 @@ export async function GET(request: NextRequest) {
     },
   });
   const teams = await prisma.team.findMany({
+    relationLoadStrategy: "join",
     where: { id: { in: rows.map((row) => row.teamId) } },
     select: {
       id: true,

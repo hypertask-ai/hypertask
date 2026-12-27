@@ -374,6 +374,7 @@ export async function DELETE(request: NextRequest) {
     const { id } = query.data
 
     const agentSubscription = await prisma.agentWebhookSubscription.findUnique({
+      relationLoadStrategy: 'join',
       where: { id },
       select: { id: true, agentId: true, agent: { select: { userId: true } } },
     })

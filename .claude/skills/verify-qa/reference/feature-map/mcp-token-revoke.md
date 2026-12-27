@@ -8,6 +8,7 @@
 
 - Settings > Connect > MCP (`/settings/mcp`) and Settings > REST API: the TOKEN card (`src/components/Modals/Settings/McpTokenControls.tsx`, wired from `src/components/Modals/Settings/McpSection.tsx` and `src/components/Modals/Settings/ApiSection.tsx` via `src/components/Modals/McpToken/hooks/useMcpConnections.ts` and `src/components/Modals/McpToken/hooks/useMcpToken.ts`) shows **Token active**, the expiry, and **Copy**, **Revoke**, **Renew**. The same section shows **Connect your AI** for each client.
 - The MCP tool `hypertask_tokens` with `action: "revoke"` (one token, or `revoke_all`), and `/api/mcp/token` revoke.
+- Account token creation (`POST /api/mcp/admin/tokens`) replays on `Idempotency-Key` and fails closed with 503 on outage; MCP routes attach `x-request-id`, and error catches in `src/app/api/app-shell/bootstrap/route.ts` and `src/app/api/cron/webhook-signing-key-sweep/route.ts` log caught failures.
 - `dedupe-api-storms-retired` The MCP token card reads the shared token once and stays enabled without the retired `htpr-9921-dedupe-api-storms` switch (`src/components/Modals/McpToken/hooks/useMcpToken.ts`).
 
 ### Which account to test on

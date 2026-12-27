@@ -27,6 +27,7 @@ const accessibleTask = (
   agentId?: AgentId | string,
 ) =>
   prisma.task.findFirst({
+    relationLoadStrategy: "join",
     where: {
       ...taskAccessWhere(userId, taskId, {
         agentId,

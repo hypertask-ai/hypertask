@@ -59,6 +59,7 @@ import {
 import { loadVisibleReactionAgents } from '@/lib/mcp/comments/visibleReactionAgents'
 import { overlayDurableAgentDisplayName } from '@/lib/agents/publicAgent'
 import { COMMENT_KINDS, parseCommentKind, routeComment, type CommentKind } from './agentChatterRouting'
+import { refuseField, refuseListQuery, refuseNonMembers } from './fieldRefusal'
 import { AGENT_LOG_NOTE, AGENT_LOG_NO_FILES, prepareAgentLogEntry, writeAgentLogEntry, type AgentLogPrincipal } from './agentLog'
 import {
   assertKnownProjectionFields,
@@ -358,28 +359,14 @@ export async function GET(request: NextRequest) {
     if (listQuery?.filter.updated_since) {
       const since = parseUpdatedSince(listQuery.filter.updated_since)
       if (!since) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: 'Validation error',
-            message: 'filter.updated_since must be an ISO datetime',
-          },
-          { status: 400 },
-        )
+        return refuseListQuery('filter.updated_since must be an ISO datetime')
       }
       commentWhere.createdAt = { gte: since }
     }
 
     const COMMENT_SORT_FIELDS = ['createdAt', 'id'] as const
     if (listQuery?.sortBy && !COMMENT_SORT_FIELDS.includes(listQuery.sortBy as 'createdAt' | 'id')) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Validation error',
-          message: 'sort must be createdAt or id',
-        },
-        { status: 400 },
-      )
+      return refuseListQuery('sort must be createdAt or id')
     }
     try {
       assertKnownProjectionFields(
@@ -391,27 +378,13 @@ export async function GET(request: NextRequest) {
       )
     } catch (error) {
       if (error instanceof ListQueryParseError) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: 'Validation error',
-            message: error.message,
-          },
-          { status: 400 },
-        )
+        return refuseListQuery(error.message)
       }
       throw error
     }
     const cursorId = listQuery?.cursor ? parseNumericCursor(listQuery.cursor) : null
     if (listQuery?.cursor && cursorId === null) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Validation error',
-          message: 'cursor must be a previous nextCursor value',
-        },
-        { status: 400 },
-      )
+      return refuseListQuery('cursor must be a previous nextCursor value')
     }
 
     const sortField = listQuery?.sortBy === 'id' ? 'id' : 'createdAt'
@@ -541,26 +514,17 @@ export async function POST(request: NextRequest) {
     const { dry_run, task_id, ticket_number, unique_index, text, content_type, project_id, images, has_attachments, mentions: mentionInputs, reply_to_comment_id, reply_to_invocation_id } = body
     let mentions: McpMentionInput[] | undefined
     if (dry_run !== undefined && typeof dry_run !== 'boolean') {
-      return NextResponse.json(
-        buildFieldError('invalid_field', 'dry_run', 'dry_run must be a boolean'),
-        { status: 400 }
-      )
+      return refuseField(false, 400, ['invalid_field', 'dry_run', 'dry_run must be a boolean'])
     }
     if (has_attachments !== undefined && typeof has_attachments !== 'boolean') {
-      return NextResponse.json(
-        buildFieldError('invalid_field', 'has_attachments', 'has_attachments must be a boolean'),
-        { status: 400 }
-      )
+      return refuseField(false, 400, ['invalid_field', 'has_attachments', 'has_attachments must be a boolean'])
     }
     const dryRun = dry_run ?? false
     let kind: CommentKind | undefined
     try {
       kind = parseCommentKind(body.kind)
     } catch (error) {
-      return NextResponse.json(
-        buildFieldError('invalid_field', 'kind', error instanceof Error ? error.message : 'Invalid kind', COMMENT_KINDS),
-        { status: 400 }
-      )
+      return refuseField(false, 400, ['invalid_field', 'kind', error instanceof Error ? error.message : 'Invalid kind', COMMENT_KINDS])
     }
     const { dry_run: _dryRun, ...idempotencyBody } = body
 
@@ -568,14 +532,7 @@ export async function POST(request: NextRequest) {
       reply_to_comment_id !== undefined &&
       (!Number.isSafeInteger(reply_to_comment_id) || reply_to_comment_id <= 0)
     ) {
-      return NextResponse.json(
-        buildFieldError(
-          'invalid_field',
-          'reply_to_comment_id',
-          'reply_to_comment_id must be a positive integer'
-        ),
-        { status: 400 }
-      )
+      return refuseField(false, 400, ['invalid_field', 'reply_to_comment_id', 'reply_to_comment_id must be a positive integer'])
     }
     if (reply_to_comment_id !== undefined && !ctx.agentId) {
       return NextResponse.json(
@@ -592,14 +549,7 @@ export async function POST(request: NextRequest) {
       reply_to_invocation_id !== undefined &&
       (!Number.isSafeInteger(reply_to_invocation_id) || reply_to_invocation_id <= 0)
     ) {
-      return NextResponse.json(
-        buildFieldError(
-          'invalid_field',
-          'reply_to_invocation_id',
-          'reply_to_invocation_id must be a positive integer'
-        ),
-        { status: 400 }
-      )
+      return refuseField(false, 400, ['invalid_field', 'reply_to_invocation_id', 'reply_to_invocation_id must be a positive integer'])
     }
     if (reply_to_invocation_id !== undefined && !ctx.agentId) {
       return NextResponse.json(
@@ -615,14 +565,7 @@ export async function POST(request: NextRequest) {
       reply_to_invocation_id !== undefined &&
       reply_to_comment_id !== undefined
     ) {
-      return NextResponse.json(
-        buildFieldError(
-          'invalid_field',
-          'reply_to_invocation_id',
-          'Provide either reply_to_comment_id or reply_to_invocation_id, not both'
-        ),
-        { status: 400 }
-      )
+      return refuseField(false, 400, ['invalid_field', 'reply_to_invocation_id', 'Provide either reply_to_comment_id or reply_to_invocation_id, not both'])
     }
 
     let clientIdempotencyKey: string | null
@@ -631,138 +574,49 @@ export async function POST(request: NextRequest) {
         request.headers.get('Idempotency-Key')
       )
     } catch (error) {
-      return NextResponse.json(
-        {
-          ...buildFieldError(
-            'invalid_field',
-            'Idempotency-Key',
-            error instanceof Error ? error.message : 'Invalid Idempotency-Key header'
-          ),
-          ...(dryRun && { valid: false })
-        },
-        { status: 400 }
-      )
+      return refuseField(dryRun, 400, ['invalid_field', 'Idempotency-Key', error instanceof Error ? error.message : 'Invalid Idempotency-Key header'])
     }
 
     if (!text || typeof text !== 'string' || text.trim().length === 0) {
-      return NextResponse.json(
-        {
-          ...buildFieldError('missing_field', 'text', 'Comment text is required'),
-          ...(dryRun && { valid: false })
-        },
-        { status: 400 }
-      )
+      return refuseField(dryRun, 400, ['missing_field', 'text', 'Comment text is required'])
     }
 
     if (text.length > 5000) {
-      return NextResponse.json(
-        {
-          ...buildFieldError(
-            'invalid_field',
-            'text',
-            'Comment text must be 5000 characters or less'
-          ),
-          ...(dryRun && { valid: false })
-        },
-        { status: 400 }
-      )
+      return refuseField(dryRun, 400, ['invalid_field', 'text', 'Comment text must be 5000 characters or less'])
     }
 
     if (content_type !== undefined && content_type !== 'html' && content_type !== 'markdown') {
-      return NextResponse.json(
-        {
-          ...buildFieldError(
-            'invalid_field',
-            'content_type',
-            'Invalid content_type. Must be one of: html, markdown',
-            CONTENT_TYPE_ALLOWED_VALUES
-          ),
-          ...(dryRun && { valid: false })
-        },
-        { status: 400 }
-      )
+      return refuseField(dryRun, 400, ['invalid_field', 'content_type', 'Invalid content_type. Must be one of: html, markdown', CONTENT_TYPE_ALLOWED_VALUES])
     }
 
     const validation = validateTaskIdentifier({ task_id, ticket_number, unique_index, project_id })
     if (!validation.valid) {
-      return NextResponse.json(
-        {
-          ...buildFieldError(validation.code, validation.field, validation.error),
-          ...(dryRun && { valid: false })
-        },
-        { status: 400 }
-      )
+      return refuseField(dryRun, 400, [validation.code, validation.field, validation.error])
     }
 
     if (ticket_number && !/^[a-zA-Z0-9_-]+$/.test(ticket_number)) {
-      return NextResponse.json(
-        {
-          ...buildFieldError(
-            'invalid_field',
-            'ticket_number',
-            'Invalid ticket_number format'
-          ),
-          ...(dryRun && { valid: false })
-        },
-        { status: 400 }
-      )
+      return refuseField(dryRun, 400, ['invalid_field', 'ticket_number', 'Invalid ticket_number format'])
     }
 
     if (images !== undefined) {
       if (!Array.isArray(images)) {
-        return NextResponse.json(
-          {
-            ...buildFieldError(
-              'invalid_field',
-              'images',
-              'images must be an array of strings'
-            ),
-            ...(dryRun && { valid: false })
-          },
-          { status: 400 }
-        )
+        return refuseField(dryRun, 400, ['invalid_field', 'images', 'images must be an array of strings'])
       }
 
       for (let i = 0; i < images.length; i++) {
         const imageUrl = images[i]
         if (typeof imageUrl !== 'string' || imageUrl.trim().length === 0) {
-          return NextResponse.json(
-            {
-              ...buildFieldError(
-                'invalid_field',
-                `images[${i}]`,
-                `images[${i}] must be a non-empty string URL`
-              ),
-              ...(dryRun && { valid: false })
-            },
-            { status: 400 }
-          )
+          return refuseField(dryRun, 400, ['invalid_field', `images[${i}]`, `images[${i}] must be a non-empty string URL`])
         }
 
         if (!imageUrl.startsWith('http://') && !imageUrl.startsWith('https://')) {
-          return NextResponse.json(
-            {
-              ...buildFieldError(
-                'invalid_field',
-                `images[${i}]`,
-                `images[${i}] must be a valid HTTP/HTTPS URL`
-              ),
-              ...(dryRun && { valid: false })
-            },
-            { status: 400 }
-          )
+          return refuseField(dryRun, 400, ['invalid_field', `images[${i}]`, `images[${i}] must be a valid HTTP/HTTPS URL`])
         }
       }
     }
 
     if (mentionInputs !== undefined && !Array.isArray(mentionInputs)) {
-      return NextResponse.json(
-        {
-          ...buildFieldError('invalid_field', 'mentions', 'mentions must be an array'),
-          ...(dryRun && { valid: false })
-        },
-        { status: 400 }
-      )
+      return refuseField(dryRun, 400, ['invalid_field', 'mentions', 'mentions must be an array'])
     }
 
     const parsed = commentsCreateOperation.restRequest.safeParse(body)
@@ -778,17 +632,7 @@ export async function POST(request: NextRequest) {
     )
 
     if (!task) {
-      return NextResponse.json(
-        {
-          ...buildFieldError(
-            'not_found',
-            'task_id/ticket_number',
-            'Task not found or access denied'
-          ),
-          ...(dryRun && { valid: false })
-        },
-        { status: 404 }
-      )
+      return refuseField(dryRun, 404, ['not_found', 'task_id/ticket_number', 'Task not found or access denied'])
     }
 
     const taskWithOwner = await prisma.task.findUnique({
@@ -797,13 +641,7 @@ export async function POST(request: NextRequest) {
     })
 
     if (!taskWithOwner) {
-      return NextResponse.json(
-        {
-          ...buildFieldError('not_found', 'task_id/ticket_number', 'Task not found'),
-          ...(dryRun && { valid: false })
-        },
-        { status: 404 }
-      )
+      return refuseField(dryRun, 404, ['not_found', 'task_id/ticket_number', 'Task not found'])
     }
 
 
@@ -816,44 +654,13 @@ export async function POST(request: NextRequest) {
         allowAgents: true,
       })
       if (resolution.error) {
-        return NextResponse.json(
-          {
-            ...buildFieldError(
-              resolution.error.status === 404 ? 'not_found' : 'invalid_field',
-              'mentions',
-              resolution.error.message
-            ),
-            ...(dryRun && { valid: false })
-          },
-          { status: resolution.error.status }
-        )
+        return refuseField(dryRun, resolution.error.status, [resolution.error.status === 404 ? 'not_found' : 'invalid_field', 'mentions', resolution.error.message])
       }
       if (resolution.invalid) {
-        return NextResponse.json(
-          {
-            ...buildFieldError(
-              'invalid_field',
-              'mentions',
-              'each mention must be a board member name or id, or { user_id, display_name }'
-            ),
-            ...(dryRun && { valid: false })
-          },
-          { status: 400 }
-        )
+        return refuseField(dryRun, 400, ['invalid_field', 'mentions', 'each mention must be a board member name or id, or { user_id, display_name }'])
       }
       if (resolution.problems.length > 0) {
-        return NextResponse.json(
-          {
-            ...buildFieldError('invalid_field', 'mentions', mentionProblemMessage(resolution.problems[0])),
-            details: {
-              field: 'mentions',
-              code: resolution.problems[0].reason === 'ambiguous' ? 'ambiguous_mention' : 'unknown_mention',
-              problems: resolution.problems,
-            },
-            ...(dryRun && { valid: false })
-          },
-          { status: 400 }
-        )
+        return refuseField(dryRun, 400, ['invalid_field', 'mentions', mentionProblemMessage(resolution.problems[0])], { field: 'mentions', code: resolution.problems[0].reason === 'ambiguous' ? 'ambiguous_mention' : 'unknown_mention', problems: resolution.problems })
       }
       mentions = resolution.mentions
     }
@@ -865,35 +672,8 @@ export async function POST(request: NextRequest) {
           .map((mention) => mention.user_id)
           .filter((id): id is number => typeof id === 'number')
       )
-
-      if (memberCheck.error) {
-        return NextResponse.json(
-          {
-            ...buildFieldError(
-              memberCheck.error.status === 404 ? 'not_found' : 'invalid_field',
-              'mentions',
-              memberCheck.error.message
-            ),
-            ...(dryRun && { valid: false })
-          },
-          { status: memberCheck.error.status }
-        )
-      }
-
-      if (memberCheck.invalidIds.length > 0) {
-        return NextResponse.json(
-          {
-            ...buildFieldError(
-              'invalid_field',
-              'mentions',
-              `User(s) ${memberCheck.invalidIds.join(', ')} are not members of this project and cannot be mentioned.`
-            ),
-            details: { field: 'mentions', code: 'not_project_member', invalidIds: memberCheck.invalidIds },
-            ...(dryRun && { valid: false })
-          },
-          { status: 400 }
-        )
-      }
+      const refusal = refuseNonMembers(dryRun, 'mentions', memberCheck)
+      if (refusal) return refusal
     }
 
     const userObj = await prisma.user.findUnique({
@@ -907,13 +687,7 @@ export async function POST(request: NextRequest) {
     })
 
     if (!userObj) {
-      return NextResponse.json(
-        {
-          ...buildFieldError('not_found', 'user_id', 'User not found'),
-          ...(dryRun && { valid: false })
-        },
-        { status: 404 }
-      )
+      return refuseField(dryRun, 404, ['not_found', 'user_id', 'User not found'])
     }
 
     let sanitizedText = formatRichTextInput(
@@ -934,13 +708,7 @@ export async function POST(request: NextRequest) {
     sanitizedText = normalizeBlockHtml(sanitizedText)
 
     if (!hasVisibleContent(sanitizedText) && (images?.length ?? 0) === 0 && !hasImageAttachments && has_attachments !== true) {
-      return NextResponse.json(
-        {
-          ...buildFieldError('missing_field', 'text', 'Comment text is required'),
-          ...(dryRun && { valid: false })
-        },
-        { status: 400 }
-      )
+      return refuseField(dryRun, 400, ['missing_field', 'text', 'Comment text is required'])
     }
 
     const textMentionIds = extractTipTapContent(sanitizedText).mentions.map((id) => parseInt(id, 10))
@@ -949,35 +717,8 @@ export async function POST(request: NextRequest) {
         taskWithOwner.projectId,
         textMentionIds
       )
-
-      if (memberCheck.error) {
-        return NextResponse.json(
-          {
-            ...buildFieldError(
-              memberCheck.error.status === 404 ? 'not_found' : 'invalid_field',
-              'text',
-              memberCheck.error.message
-            ),
-            ...(dryRun && { valid: false })
-          },
-          { status: memberCheck.error.status }
-        )
-      }
-
-      if (memberCheck.invalidIds.length > 0) {
-        return NextResponse.json(
-          {
-            ...buildFieldError(
-              'invalid_field',
-              'text',
-              `User(s) ${memberCheck.invalidIds.join(', ')} are not members of this project and cannot be mentioned.`
-            ),
-            details: { field: 'text', code: 'not_project_member', invalidIds: memberCheck.invalidIds },
-            ...(dryRun && { valid: false })
-          },
-          { status: 400 }
-        )
-      }
+      const refusal = refuseNonMembers(dryRun, 'text', memberCheck)
+      if (refusal) return refusal
     }
 
     const writingPolicy = await agentWritingPolicyEnabled(user.id)
@@ -1011,17 +752,7 @@ export async function POST(request: NextRequest) {
       ? await prepareAgentLogEntry(agentLogPrincipal, sanitizedText)
       : null
     if (writingPolicy && ctx.agentId && kind === undefined && !agentLogEntry) {
-      return NextResponse.json(
-        {
-          ...buildFieldError(
-            'missing_field',
-            'kind',
-            'Nothing was saved: this post has no text the agent log can hold. Add text, or choose kind (question|qa|done) to post for people.'
-          ),
-          ...(dryRun && { valid: false })
-        },
-        { status: 400 }
-      )
+      return refuseField(dryRun, 400, ['missing_field', 'kind', 'Nothing was saved: this post has no text the agent log can hold. Add text, or choose kind (question|qa|done) to post for people.'])
     }
     const routedTo = agentLogEntry ? 'log' as const : 'comments' as const
     const logStatusFlagOn = routedTo === 'log'

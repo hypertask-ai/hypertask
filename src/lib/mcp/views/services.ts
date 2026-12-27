@@ -364,6 +364,7 @@ export async function updateView(input: UpdateViewInput) {
     assertEmptySections(input.board_empty_sections);
 
     const view = await prisma.view.findUnique({
+        relationLoadStrategy: 'join',
         where: { id: viewId },
         select: {
             id: true,
@@ -507,6 +508,7 @@ export async function applyView(input: { viewId: string; userId: UserId | number
     const { viewId, userId, agentId } = input;
 
     const view = await prisma.view.findUnique({
+        relationLoadStrategy: 'join',
         where: { id: viewId },
         select: {
             id: true,
@@ -579,6 +581,7 @@ export async function applyView(input: { viewId: string; userId: UserId | number
 
 export async function deleteView(viewId: string, userId: UserId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
     const view = await prisma.view.findUnique({
+        relationLoadStrategy: 'join',
         where: { id: viewId },
         select: {
             id: true,
