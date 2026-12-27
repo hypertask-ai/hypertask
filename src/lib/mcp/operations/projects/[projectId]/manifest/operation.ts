@@ -1,3 +1,4 @@
+import type { ProjectId } from '@/lib/ids'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
@@ -9,7 +10,7 @@ import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 
 export async function GET(
   request: NextRequest,
-  props: { params: Promise<{ projectId: string }> }
+  props: { params: Promise<Record<'projectId', string>> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params
@@ -29,7 +30,7 @@ export async function GET(
       )
     }
 
-    const projectId = parseInt(params.projectId)
+    const projectId: ProjectId | number = parseInt(params.projectId)
     if (isNaN(projectId)) {
       return NextResponse.json(
         {

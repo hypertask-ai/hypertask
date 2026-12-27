@@ -1,3 +1,4 @@
+import type { ProjectId } from '@/lib/ids'
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { openWebhookSigningKey, sealWebhookSigningKey, webhookSigningKeyHint } from '@/lib/webhooks/signingKeyStore'
@@ -65,7 +66,7 @@ function maskSecret(secret: string): string {
 
 function serialize(sub: {
   id: string
-  projectId: number | null
+  projectId: ProjectId | number | null
   url: string
   secret: string
   events: string[]
