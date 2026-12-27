@@ -19,8 +19,8 @@ on:
     - cron: '23 3 * * *'
 
 concurrency:
-  group: ci-tests-${{ github.event.pull_request.number || github.sha }}${{ github.run_attempt > 1 && format('-{0}', github.run_id) || '' }}
-  cancel-in-progress: true
+  group: ci-tests-${{ github.event.pull_request.number || github.ref }}${{ github.run_attempt > 1 && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # One knob for the Test step. YPER4-554 (HT Product Lead, 2026-10-24) capped it
 # at 2 because 3 or more count-split shards queued other pulls. YPER4-777 broke
@@ -1746,8 +1746,8 @@ jobs:
       - name: Download checksum-verified pinned native CLI
         if: github.event_name == 'push' || steps.scope.outputs.heavy_needed == 'true'
         env:
-          TRUSTED_CLI_BINARY_VERSION: "0.2.80"
-          TRUSTED_CLI_BINARY_SHA256: "32d96449a7968d39bb256090ce551984cc23f53127f61283b3f7f5591de8523e"
+          TRUSTED_CLI_BINARY_VERSION: "0.2.81"
+          TRUSTED_CLI_BINARY_SHA256: "d5e3dd49b800978819cdfdd93c2c016aa222eb1952de1d775521c9d7fe57beaf"
         run: |
           set -euo pipefail
           CLI_BINARY="$RUNNER_TEMP/hypertask-native"

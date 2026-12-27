@@ -140,11 +140,11 @@ function harness() {
     defaults: { file: "src/pages/api/tasks/createGlobally.ts", method: "GET", endpoint: "task-defaults" },
     private: { file: "src/pages/api/savedContent/toggleSaved.ts", method: "POST", endpoint: "comment-star-pin" },
     public: { file: "src/pages/api/savedContent/toggleSaved.ts", method: "POST", endpoint: "comment-star-pin" },
-    mentions: { file: "src/pages/api/tasks/searchByParam.ts", method: "GET", endpoint: "mention-search" },
+    mentions: { route: "tasks/searchByParam", method: "GET", endpoint: "mention-search" },
   };
   async function call(area, token, overrides = {}) {
     const spec = cases[area];
-    handlers[area] ??= load(spec.file, mocks);
+    handlers[area] ??= spec.route ? { default: loadEndpoint(spec.route, mocks) } : load(spec.file, mocks);
     const headers = { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(state.cookieId ? { cookie: "fixture-cookie" } : {}) };
     const body = { projectId: 15, PROMPT: "Write a task", requestKind: "manual", taskId: 150, commentId: 1500, type: area === "public" ? "Public" : "Private", userId: 77, agentId: "forged-actor", ...overrides.body };
     if (area === "writer") {

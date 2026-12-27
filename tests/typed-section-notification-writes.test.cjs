@@ -177,6 +177,7 @@ test(`rename and delete exact patches, same cache behavior and failure settling`
   const calls = []; let failure = false;
   const write = async (...args) => { calls.push(["write", ...args]); if (failure) throw new Error("denied"); };
   const fn = declaration("src/components/Modals/commands/manageColumn.tsx", "handleSectionUpdateVis", {
+    ...load("src/components/Modals/commands/manageColumnHelpers.ts", {}),
     writeSection: (...args) => write(...args),
     sections: [section], updating: false, title: "Renamed", ticketsFinished: true, currentUser: { id: 985 }, currentProject: { id: 15, section: [section], sections: [section] }, refuseLastColumnDelete: () => false,
     axios: { isAxiosError: (error) => Boolean(error && (error.isAxiosError || error.response)) },

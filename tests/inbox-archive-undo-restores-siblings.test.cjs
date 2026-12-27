@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { asPagesHandler } = require("./helpers/app-route-as-pages.cjs");
 
 function makeRes() {
   const res = {
@@ -47,14 +48,14 @@ function makeNotificationStub(row) {
 async function loadMarkAsDone({ row }) {
   const stub = makeNotificationStub(row);
   const broadcasts = [];
-  const handler = loadModule("src/pages/api/notifications/markAsDone.ts", {
+  const handler = asPagesHandler(loadModule("src/app/api/notifications/markAsDone/route.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6 }) },
     "@/lib/realtime/server": {
       broadcastInboxChange: async (...args) => broadcasts.push(args),
       socketIdFromHeader: () => null,
     },
     "@/lib/prisma": { default: { notification: stub.notification } },
-  }).default;
+  }));
   return { handler, calls: stub.calls, broadcasts };
 }
 
