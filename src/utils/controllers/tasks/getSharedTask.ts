@@ -7,6 +7,12 @@ import {
   PRIVATE_AGENT_DISPLAY_NAME,
   redactAgentIdentitiesForPublicShare,
 } from "@/lib/agents/publicAgent";
+import {
+  publicSharedTaskSelect,
+  toPublicSharedComment,
+  toPublicSharedTask,
+  type SharedCommentRow,
+} from "@/lib/tasks/publicSharedTask";
 import { IComment } from "@/models/model";
 
 type SharedCommentWithAgentAttribution = Record<string, unknown> & {
@@ -52,12 +58,11 @@ export const getSharedComments = async (
       Prisma.sql`(SELECT "projectId" FROM "Task" share_task WHERE share_task.id = c."taskId")`,
       Prisma.sql`c.activity`,
     );
-    const comments: any[] = await prisma.$queryRaw`
+    const comments = await prisma.$queryRaw<SharedCommentRow[]>`
           SELECT
               c.id,
               c.text,
               c."taskId",
-              c."creatorId",
               c."createdAt",
               ${sharedActivity} AS activity,
               c."agentId",
@@ -73,7 +78,11 @@ export const getSharedComments = async (
               'unified', r."unified",
               -- HTPR-7122: an agent reaction shows an agent, never its owner. A public
               -- share names no agent, like its comments.
-              'users', JSONB_AGG(CASE WHEN r."agentId" IS NULL THEN TO_JSONB(u.*) ELSE JSONB_BUILD_OBJECT(
+              'users', JSONB_AGG(CASE WHEN r."agentId" IS NULL THEN JSONB_BUILD_OBJECT(
+                  'id', NULL,
+                  'displayName', u."displayName",
+                  'photoURL', u."photoURL"
+              ) ELSE JSONB_BUILD_OBJECT(
                   'id', NULL,
                   'isAgent', true,
                   'displayName', 'Private agent',
@@ -91,13 +100,23 @@ export const getSharedComments = async (
   
           -- =========== attachments
           (
-                  SELECT JSONB_AGG(a.*)
+                  SELECT JSONB_AGG(JSONB_BUILD_OBJECT(
+                      'id', a.id,
+                      'createdAt', a."createdAt",
+                      'fileType', a."fileType",
+                      'fileSource', a."fileSource",
+                      'fileName', a."fileName",
+                      'fileSize', a."fileSize"
+                  ))
                   FROM "Attachment" a
                   WHERE a."commentId" = c.id
               ) as attachments,
   
           -- =========== creator
-          COALESCE(to_jsonb(creator), 'null') AS creator,
+          CASE WHEN creator.id IS NULL THEN 'null'::jsonb ELSE JSONB_BUILD_OBJECT(
+              'displayName', creator."displayName",
+              'photoURL', creator."photoURL"
+          ) END AS creator,
           CASE WHEN agent.id IS NULL THEN 'null'::jsonb ELSE JSONB_BUILD_OBJECT(
               'id', agent.id,
               'displayName', agent."displayName",
@@ -124,7 +143,7 @@ export const getSharedComments = async (
       `;
     return {
       status: 200,
-      json: redactSharedComments(comments),
+      json: redactSharedComments(comments).map(toPublicSharedComment),
     };
   } catch (error) {
     console.log(error);
@@ -140,56 +159,15 @@ export const getSharedTaskInfo = async (shareId: string) => {
     where: {
       id: shareId,
     },
-    include: {
-      task: {
-        include: {
-          project: {
-            include: {
-              team: {
-                include: {
-                  googleAccount: true,
-                },
-              },
-              ai_custom_instructions: true,
-            },
-          },
-          user: true,
-          description_: {
-            include: {
-              attachments: true,
-            },
-          },
-          priority: true,
-          estimate: true,
-          Task_Summary: { take: 1, orderBy: { createdAt: "desc" } },
-          subTasks: {
-            where: {
-              status: {
-                not: "Deleted",
-              },
-            },
-            orderBy: {
-              createdAt: "asc",
-            },
-          },
-          parentTask: {
-            include: {
-              subTasks: { where: { status: { not: "Deleted" } } },
-            },
-          },
-        },
-      },
-      user: true,
-    },
+    select: publicSharedTaskSelect,
     relationLoadStrategy: "join",
   });
 
-  if (shared?.task) {
-    shared.task = stripForeignTaskRelations(shared.task);
-    const summaryRow = shared.task.Task_Summary?.[0];
-    if (summaryRow?.content) summaryRow.content = await scrubStoredTaskSummary(summaryRow.content, shared.task.id, 0, shared.task.projectId) ?? summaryRow.content;
-  }
-  return redactAgentIdentitiesForPublicShare(shared);
+  if (!shared) return null;
+  shared.task = stripForeignTaskRelations(shared.task);
+  const summaryRow = shared.task.Task_Summary[0];
+  if (summaryRow?.content) summaryRow.content = await scrubStoredTaskSummary(summaryRow.content, shared.task.id, 0, shared.task.projectId) ?? summaryRow.content;
+  return toPublicSharedTask(shared);
 };
 
 export const processSharedComments = (comments: IComment[]) => {
