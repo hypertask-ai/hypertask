@@ -83,8 +83,9 @@ async function removeComment(db: Prisma.TransactionClient, { commentId, actor }:
 }
 
 export async function deleteCommentService(params: DeleteCommentParams) {
+  const remove = (mayDelete: typeof canDeleteComment) => prisma.$transaction((tx) => removeComment(tx, params, mayDelete))
   const enforceOwnership = await isFeatureEnabled(HTPR_11112_COMMENT_DELETE_OWNERSHIP_FLAG, params.actor.userId)
-  await prisma.$transaction((tx) => removeComment(tx, params, enforceOwnership ? canDeleteComment : () => true))
+  await (enforceOwnership ? remove(canDeleteComment) : remove(() => true))
 
   await deleteCommentInTurbopuffer(params.commentId)
 

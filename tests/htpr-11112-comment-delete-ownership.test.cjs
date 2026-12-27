@@ -4,11 +4,7 @@ const { NextRequest } = require("next/server");
 const { stubFlags } = require("./helpers/flags.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const author = 6;
-const otherMember = 42;
-const hyperAi = 332;
-const commentId = 9;
-const taskId = 91;
+const [author, otherMember, hyperAi, commentId, taskId] = [6, 42, 332, 9, 91];
 const flagKey = "htpr-11112-comment-delete-ownership";
 const refusalMessage = "You can only delete your own comments";
 const teamScope = { teamId: "team-a", accessBinding: "owner:account-a:0" };
