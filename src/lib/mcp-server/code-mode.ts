@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids'
 import { z } from 'zod'
 import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_10657_MCP_ABUSE_LIMITS_FLAG } from '@/lib/flags/definitions/htpr-10657-mcp-abuse-limits'
@@ -27,7 +28,7 @@ export function isLeanCodeModeRequest(request: Request): boolean {
   return isCode(new URL(request.url).searchParams.get('mode')) || isCode(request.headers.get('X-MCP-Mode'))
 }
 
-export async function appendCodeModeTools(tools: readonly PortableTool[], userId: number, options: { lean?: boolean } = {}): Promise<readonly PortableTool[]> {
+export async function appendCodeModeTools(tools: readonly PortableTool[], userId: UserId | number, options: { lean?: boolean } = {}): Promise<readonly PortableTool[]> {
   try {
     if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId)) return tools
   } catch { return tools }

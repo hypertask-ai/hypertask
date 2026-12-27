@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from '@/lib/ids'
 import { internalServerProblem } from '@/lib/api/problemDetails'
 import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
 import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
@@ -56,7 +57,7 @@ export interface UpdateCommentResponse {
     text: string
     createdAt: string
     editedAt: string | null
-    editedBy: { userId: number; agentId: string | null; isAgent?: true } | null
+    editedBy: { userId: UserId | number; agentId: AgentId | string | null; isAgent?: true } | null
     creatorId?: number
     agent?: McpAgentSummary
     agent_display_name?: string

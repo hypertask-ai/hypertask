@@ -1,3 +1,5 @@
+import type { TeamId } from "@/lib/ids";
+
 
 const LAST_BOARD_TEAM_KEY = "lastBoardTeamId";
 
@@ -9,7 +11,7 @@ export function getLastBoardTeam(): string | null {
   }
 }
 
-export function setLastBoardTeam(teamId: string): void {
+export function setLastBoardTeam(teamId: TeamId | string): void {
   try {
     window.localStorage.setItem(LAST_BOARD_TEAM_KEY, teamId);
   } catch {

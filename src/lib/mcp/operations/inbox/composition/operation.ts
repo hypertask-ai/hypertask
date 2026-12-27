@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids';
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes"
@@ -144,7 +145,7 @@ export async function GET(request: NextRequest) {
         const projectDoneTitles = doneTitlesByProject.get(projectId)
 
         type Bucket = {
-            userId: number
+            userId: UserId | number
             total: number
             byType: Record<string, number>
             byActor: Record<ActorKind, number>
