@@ -40,15 +40,6 @@ function hasTrustedMutationOrigin(request: NextRequest): boolean {
   }
 }
 
-async function readJsonBody(request: NextRequest): Promise<unknown> {
-  try {
-    return await request.json();
-  } catch (error) {
-    console.warn("[agent-webhook] invalid JSON body", { errorName: error instanceof Error ? error.name : "UnknownError" });
-    return null;
-  }
-}
-
 function inputError(error: unknown) {
   if (error instanceof AgentWebhookInputError) {
     return NextResponse.json(
@@ -198,5 +189,14 @@ export async function POST(
     return NextResponse.json(result, { status: 202 });
   } catch (error) {
     return inputError(error);
+  }
+}
+
+async function readJsonBody(request: NextRequest): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch (error) {
+    console.warn("[agent-webhook] invalid JSON body", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    return null;
   }
 }
