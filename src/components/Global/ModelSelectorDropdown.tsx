@@ -1,6 +1,5 @@
-import { useFlag, useFlagLoaded } from "@/hooks/useFlag";
+import { useFlag } from "@/hooks/useFlag";
 import { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG } from "@/lib/flags/definitions/htpr-8049-always-use-this-key";
-import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import { forcedByokProvider, modelOptionMatchesForcedKey } from "@/lib/ai/forcedTeamKey";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
@@ -14,7 +13,6 @@ import { useCurrentBoardBilling } from "@/hooks/General/useCurrentBoardBilling";
 import {
   aiModelDefinitions,
   AUTO_MODEL_OPTION_ID,
-  isGrokGemini4ModelKey,
   getAiModelDefinition,
   getAiEffortLabel,
   getAiModelOption,
@@ -90,8 +88,6 @@ const AIModelDropDownList = ({
   calm = false,
 }: AIModelDropDownListProps) => {
   const alwaysUseThisKey = useFlag(HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG);
-  const grokGemini4Loaded = useFlagLoaded(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
-  const modelFlagsLoaded = !isGrokGemini4ModelKey(aiSelected?.id) || grokGemini4Loaded;
   const quickModelIds = haiku55Enabled
     ? ["claude-haiku-5-5", ...MOBILE_AI_CHAT_QUICK_MODEL_IDS]
     : MOBILE_AI_CHAT_QUICK_MODEL_IDS;
@@ -183,7 +179,7 @@ const AIModelDropDownList = ({
     setIsOpen(false);
   };
   useSelectedOptionSync({
-    enabled: modelFlagsLoaded && (!respectTeamAvailability || !providerSettingsLoading) && !customEndpoint.isLoading,
+    enabled: (!respectTeamAvailability || !providerSettingsLoading) && !customEndpoint.isLoading,
     autoSelected, availableOptionsLength: availableOptions.length,
     requestedOptionId: requestedOption.id, selectedOption, optionCallback,
   });
@@ -759,10 +755,9 @@ function SubmenuRow({
 }
 
 const AIModelDropDownButton = (props: AIModelDropDownButtonProps) => {
-  const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
   const haikuDefaultEnabled = true;
   const haiku55Enabled = true;
-  const visibleModelOptions = getVisibleModelOptions(grokGemini4Enabled, haikuDefaultEnabled, haiku55Enabled);
+  const visibleModelOptions = getVisibleModelOptions(haikuDefaultEnabled, haiku55Enabled);
   return <AIModelDropDownList {...props} haikuDefaultEnabled={haikuDefaultEnabled} haiku55Enabled={haiku55Enabled} visibleModelOptions={visibleModelOptions} />;
 };
 

@@ -174,7 +174,6 @@ for (const failure of [false, true]) test(`demo board uses the dedicated gateway
 for (const status of [200, 401, null]) test(`BYOK test POST records a sanitized attempt; provider status=${status}`, async () => {
   const h = harness();
   h.stubs['@/lib/flags'] = { isFeatureEnabled: async () => true };
-  h.stubs['@/lib/flags/definitions/htpr-7732-baseten-byok'] = {};
   const providers = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, fsCache: false })(path.join(root, 'src/lib/aiProviders.ts'));
   h.stubs['@/lib/aiProviders'] = providers;
   h.stubs['./providerTest'] = { buildByokTestRequest: () => ({ url: 'https://provider.test', modelLabel: 'Fixture', modelId: 'actual-model-id', init: { method: 'POST', headers: { Authorization: 'private-key' } } }), classifyByokTestResponse: (code) => code === 200 ? 'works' : 'invalid' };

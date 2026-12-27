@@ -559,7 +559,10 @@ export async function applyView(input: { viewId: string; userId: UserId | number
         if (userProjectView.unsavedViewId && userProjectView.unsavedViewId !== viewId) {
             await db.view
                 .delete({ where: { id: userProjectView.unsavedViewId, ...(input.teamScope != null ? { project_view: { projectId, project: savedViewBoardAccessWhere(userId, agentId, input.teamScope) } } : {}) } })
-                .catch(() => undefined);
+                .catch((error: unknown) => {
+                    console.warn("[views] unsaved view cleanup failed", error);
+                    return undefined;
+                });
         }
     };
     if (input.teamScope != null) await prisma.$transaction(apply);

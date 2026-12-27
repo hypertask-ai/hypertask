@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { createHash } from "node:crypto";
 
 import { getQaLoginClientIp } from "@/lib/auth/qaLoginRateLimit";
@@ -36,7 +37,7 @@ export function getTicketAccountSwitchClientIp(request: Request): string | null 
 }
 
 export function getTicketAccountSwitchAttemptKeys(
-  userId: number,
+  userId: UserId | number,
   clientIp: string,
   nowMs = Date.now(),
 ) {
@@ -78,7 +79,7 @@ function claimMemoryCount(key: string): number {
 }
 
 export async function claimTicketAccountSwitchAttempt(
-  userId: number,
+  userId: UserId | number,
   clientIp: string,
   nowMs = Date.now(),
 ): Promise<TicketAccountSwitchAttemptDecision> {

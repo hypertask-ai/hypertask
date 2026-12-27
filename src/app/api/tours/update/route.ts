@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
     console.error('Error updating tour status:', error);
     return NextResponse.json({
       message: 'Internal server error',
-      error: error instanceof Error ? error.message : 'Unknown error'
+      error: 'Failed to update tour status'
     }, { status: 500 });
   } finally {
     logDesktopCliAuthorization(session, "shared-session", status, {

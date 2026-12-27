@@ -18,6 +18,7 @@ test("store re-exports the same workspace view atoms without changing their defa
     calendarBoardsSidebarOpenAtom: false,
     calendarTaskFiltersAtom: { assignedToMe: false, updatedBy: [], createdBy: [], priority: [], assignees: [], assigneeAgents: [], updatedByAgents: [], labels: [], size: [], matchFilters: "ANY" },
     calendarSortAtom: null, agentToEditAtom: null, mobileTopBarTitleAtom: null, showAccountSwitcherAtom: false,
+    phoneTicketBarSlotAtom: { title: null, actions: null }, phoneTicketBackAtom: null,
   };
   assert.deepEqual(Object.keys(workspace).sort(), Object.keys(defaults).sort());
   for (const [name, value] of Object.entries(defaults)) {

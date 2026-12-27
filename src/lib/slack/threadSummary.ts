@@ -1,3 +1,4 @@
+import type { TeamId, ProjectId, TaskId } from "@/lib/ids";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import {
   resolveAiModel as resolveLegacyAiModel,
@@ -58,9 +59,9 @@ export type SlackThreadSummaryContext = {
   botToken: string;
   channelId: string;
   installedByUserId: number;
-  projectId: number | null;
-  taskId?: number | null;
-  teamId: string;
+  projectId: ProjectId | number | null;
+  taskId?: TaskId | number | null;
+  teamId: TeamId | string;
   threadTs: string;
   userNameCache: Map<string, Promise<string>>;
 };
@@ -229,12 +230,14 @@ function selectRecentTranscriptMessages(
   return messages.slice(firstIncludedIndex);
 }
 
+type SlackUserId = string;
+
 function resolveSlackUserName(
   context: Pick<
     SlackThreadSummaryContext,
     "botToken" | "teamId" | "userNameCache"
   >,
-  userId: string,
+  userId: SlackUserId,
 ): Promise<string> {
   const cacheKey = `${context.teamId}:${userId}`;
   const cached = context.userNameCache.get(cacheKey);

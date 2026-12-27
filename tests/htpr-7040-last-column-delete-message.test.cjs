@@ -5,6 +5,7 @@ const path = require("node:path");
 const ts = require("typescript");
 const axios = require("axios");
 const { load } = require("./task-route-loader.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 const { loadSource } = require("./helpers/loadModule.cjs");
 const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
 
@@ -44,7 +45,7 @@ function serverFixture() {
   const service = load("src/utils/controllers/section/sectionService.ts", mocks);
   const controller = load("src/utils/controllers/section/update.ts", mocks).default;
   mocks["@/utils/controllers/section/update"] = { default: controller };
-  const pages = load("src/pages/api/section/update.ts", mocks).default;
+  const pages = callAppRoute(load("src/app/api/section/update/route.ts", mocks));
   const web = load("src/lib/api/section-writes/update.ts", mocks).POST;
   const post = async (typed) => {
     const body = { sectionId: 91, newSection: { deleted: true } };

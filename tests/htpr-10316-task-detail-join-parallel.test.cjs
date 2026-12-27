@@ -14,7 +14,7 @@ function taskFixture(overrides = {}) {
 
 function setup({ task }) {
   const events = [];
-  const calls = { findFirst: [], flag: [], scrub: [], attach: [], reactionReads: 0 };
+  const calls = { findFirst: [], flag: [], scrub: [], attach: [], person: [], reactionReads: 0 };
   const reactions = [{ emoji: "thumbsup", count: "1", unified: "1f44d", users: [] }];
   const track = (name, records, value) => async (...args) => {
     if (records) records.push(args);
@@ -32,6 +32,7 @@ function setup({ task }) {
     "@/lib/prisma": {
       default: {
         task: { findFirst: track("findFirst", calls.findFirst, task) },
+        user: { findUnique: track("person", calls.person, { id: 7, displayName: "Ada", photoURL: null }) },
         $queryRaw: async () => {
           calls.reactionReads += 1;
           return track("reactions", null, reactions)();
@@ -83,6 +84,20 @@ test("fetchTaskDetail joins relations and runs post reads in parallel", async ()
   assert.deepEqual(calls.flag, []);
   assert.deepEqual(calls.scrub[0], ["Summary", 42, 6, 15]);
   assert.deepEqual(calls.attach, []);
+});
+
+test("the person a ticket waits on arrives with the ticket, read alongside the rest", async () => {
+  const { loaded, events, calls } = setup({ task: taskFixture({ waitingOnUserId: 7 }) });
+  const detail = await loaded.fetchTaskDetail("project-15", 7, 6);
+  assert.equal(detail.waitingOnUser?.displayName, "Ada");
+  assert.ok(events.indexOf("person:start") < events.indexOf("scrub:end"));
+  assert.deepEqual(calls.person[0][0].select, { id: true, displayName: true, photoURL: true });
+});
+
+test("a ticket that waits on nobody asks for nobody", async () => {
+  const { loaded, calls } = setup({ task: taskFixture() });
+  assert.equal((await loaded.fetchTaskDetail("project-15", 7, 6)).waitingOnUser, null);
+  assert.deepEqual(calls.person, []);
 });
 
 test("fetchTaskDetail returns null without post reads when the task is missing", async () => {

@@ -6,7 +6,6 @@ import { browserMutationIsSameOrigin } from "@/lib/agentRuns/service";
 import { normalizeThemePreference } from "@/lib/themePreferences";
 import { actOnSettingProposal, loadSettingProposal } from "@/lib/ai/settings/proposals";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
 import { HTPR_7622_AI_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7622-ai-settings";
 import type { UserId } from "@/lib/ids";
 import { settingProposalCard, settingsScopeSchema, type SettingsScope } from "@/lib/ai/settings/catalog";
@@ -47,7 +46,7 @@ export async function POST(request: NextRequest) {
     let scope: SettingsScope | undefined;
     if (input.data.scope) {
       const [graphite2, visibility] = await Promise.all([
-        isFeatureEnabled(HTPR_8054_GRAPHITE_2_FLAG, userId), readThemeVisibility(userId),
+        Promise.resolve(false), readThemeVisibility(userId),
       ]);
       scope = { ...input.data.scope, theme: normalizeThemePreference(request.cookies.get("theme")?.value, true, visibility.restore || graphite2, visibility.restore) ?? "system" };
     }

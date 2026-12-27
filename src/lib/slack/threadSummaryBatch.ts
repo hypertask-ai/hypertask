@@ -1,3 +1,4 @@
+import type { TeamId, UserId, TaskId } from "@/lib/ids";
 import { fundedBatchAllowed } from "@/app/api/ai/_lib/aiFunding";
 import { remainingSpendPathEnabled, teamPlanAllowanceEnabled } from "@/app/api/ai/_lib/planAllowancePolicy";
 import { gatewayFundingSourceForApiKey } from "@/app/api/ai/_lib/modelProvider";
@@ -24,8 +25,8 @@ export type SlackBatchEntry = {
   transcript: string;
   model: string;
   gatewayKey: string;
-  teamId: string;
-  userId: number;
+  teamId: TeamId | string;
+  userId: UserId | number;
 };
 
 export type PreparedSlackSummary =
@@ -36,7 +37,7 @@ export type PreparedSlackSummary =
 export async function prepareSlackSummaryForBatch(
   context: SlackThreadSummaryContext,
   thread: { id: string; lastMessageTs: string },
-  taskIds: number[],
+  taskIds: Array<TaskId | number>,
 ): Promise<PreparedSlackSummary> {
   const source = await loadSlackThreadSource(context);
   if (!source.transcript) return { type: "empty" };
