@@ -340,26 +340,30 @@ function filterMovedTree(task: any, movedIds: Set<number>): any | null {
 
 export async function duplicateTags(taskId: number, newProjectId: number, labelIdByValue = new Map<string, string>()) {
   const taskLabels = await prisma.taskLabel.findMany({ where: { taskId }, include: { label: true }, relationLoadStrategy: "join" });
-  for (const taskLabel of taskLabels) {
-    await prisma.taskLabel.delete({ where: { id: taskLabel.id } });
-    const value = taskLabel.label.value;
-    if (!value) continue;
-    const cached = labelIdByValue.get(value);
-    if (cached !== undefined) {
-      await prisma.taskLabel.create({ data: { taskId, labelId: cached } });
-      continue;
+  if (taskLabels.length === 0) return;
+  const values = [...new Set(taskLabels.flatMap(({ label }) => (label.value ? [label.value] : [])))];
+  const resolved = await prisma.$transaction(async (tx) => {
+    const labelIds = new Map<string, string>();
+    for (const value of values) {
+      const labelId = labelIdByValue.get(value)
+        ?? (await tx.label.findFirst({ where: { projectId: newProjectId, value }, select: { id: true } }))?.id
+        ?? (await tx.label.create({ data: { value, projectId: newProjectId }, select: { id: true } })).id;
+      labelIds.set(value, labelId);
     }
-    const existing = await prisma.label.findFirst({ where: { projectId: newProjectId, value } });
-    if (existing) {
-      labelIdByValue.set(value, existing.id);
-      await prisma.taskLabel.create({ data: { taskId, labelId: existing.id } });
-      continue;
-    }
-    const createdLabel = await prisma.label.create({
-      data: { value, projectId: newProjectId, task: { create: { taskId } } },
+    const replacementIds = [...labelIds.values()];
+    await tx.taskLabel.createMany({
+      data: replacementIds.map((labelId) => ({ taskId, labelId })),
+      skipDuplicates: true,
     });
-    if (createdLabel?.id != null) labelIdByValue.set(value, createdLabel.id);
-  }
+    await tx.taskLabel.deleteMany({
+      where: {
+        id: { in: taskLabels.map((taskLabel) => taskLabel.id) },
+        labelId: { notIn: replacementIds },
+      },
+    });
+    return labelIds;
+  });
+  for (const [value, labelId] of resolved) labelIdByValue.set(value, labelId);
 }
 
 type BoardMembership = { humanIds: Set<number>; agentIds: Set<string> };
