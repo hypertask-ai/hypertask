@@ -47,6 +47,8 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-10382-cycle-delete-guard",
   "htpr-10378-stale-agent-run-cleanup",
   "htpr-10313-disable-verify-code-stats",
+  "htpr-10616-sidebar-account-avatar",
+  "htpr-10738-steady-ticket-rows",
   "htpr-10657-mcp-abuse-limits",
   "htpr-10662-finished-first-cards",
   "htpr-10932-pages-with-ticket",

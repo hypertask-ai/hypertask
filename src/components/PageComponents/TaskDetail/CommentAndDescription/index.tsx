@@ -1,7 +1,5 @@
 "use client";
-import { useFlag } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
-import { HTPR_10738_STEADY_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-10738-steady-ticket-rows";
 import { useThreadSettled } from "@/hooks/Task Detail/useThreadSettled";
 import React, { useContext, useEffect, useMemo } from "react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
@@ -113,8 +111,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
   };
   const descriptionRow = { index: descriptionVirtualIndex, key: "description", start: 0 };
   const taskInfoRow = { index: taskInfoVirtualIndex, key: "task-info", start: 0 };
-  const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
-  const { ticketStart, threadRows, firstUnreadRowId } = useFirstPaintThread(steadyRows && serverRowsShown);
+  const { ticketStart, threadRows, firstUnreadRowId } = useFirstPaintThread(serverRowsShown);
   const serverRenderedRows = [...(taskInfoVirtualIndex >= 0 ? [taskInfoRow] : []), descriptionRow, ...threadRows];
   const measuredItems = liveRowsShown ? virtualizer.getVirtualItems() : [];
   const pinnedLiveRow = !_mbl ? descriptionRow : (taskInfoVirtualIndex >= 0) ? taskInfoRow : null;
@@ -123,7 +120,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
     : liveRowsShown && pinnedLiveRow && !measuredItems.some((item) => item.index === pinnedLiveRow.index)
       ? [pinnedLiveRow, ...measuredItems]
       : measuredItems;
-  const naturalHeight = steadyRows && serverRowsShown;
+  const naturalHeight = serverRowsShown;
   const measuredThreadHeight = !naturalHeight && (!cachedLayout || numberOfComments || numberOfUploadingComments)
     ? `${virtualizer.getTotalSize()}px`
     : undefined;
@@ -290,7 +287,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
       )}
     </BaseCommentAndDescriptionContainer>
   );
-  return cachedLayout || steadyRows ? <TaskPagesProvider>{content}</TaskPagesProvider> : content;
+  return <TaskPagesProvider>{content}</TaskPagesProvider>;
 };
 
 type DescriptionAuthor = {
@@ -301,7 +298,6 @@ type DescriptionAuthor = {
 };
 
 const ServerRenderedDescription = (author: DescriptionAuthor) => {
-  const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
   const isMbl = useContext(MobileViewContext);
   const { setCarousalItems, currentTask } = useTaskContext();
   const { description, descriptionAttachments } = useDescriptionAndCommentsContext();
@@ -310,7 +306,7 @@ const ServerRenderedDescription = (author: DescriptionAuthor) => {
     <DescriptionContainer>
       <DescriptionTopRow {...author} />
       <StaticDescriptionFrame html={html} isMbl={!!isMbl} />
-      {steadyRows && (
+      {(
         <>
           <AttachmentView active={false} attachments={descriptionAttachments} setCarousalItems={setCarousalItems} compact={false} />
           <div data-task-reactions-slot className="flow-root min-h-[38px]">
@@ -344,7 +340,6 @@ const Description = ({
   reactions: React.ReactNode;
 }) => {
   const { cachedLayout } = useTaskContext();
-  const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
   return (
     <>
       <DescriptionContainer>
@@ -360,16 +355,11 @@ const Description = ({
         {reactions}
         {isUploadingDescription || hasDraft ? null : cachedLayout ? (
           <DescriptionSubTask />
-        ) : steadyRows ? (
+        ) : (
           <>
             <DescriptionSubTask />
             <DescriptionPages />
           </>
-        ) : (
-          <TaskPagesProvider>
-            <DescriptionSubTask />
-            <DescriptionPages />
-          </TaskPagesProvider>
         )}
       </DescriptionContainer>
     </>

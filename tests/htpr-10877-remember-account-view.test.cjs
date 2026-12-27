@@ -72,7 +72,7 @@ function browser(t, { enabled = true, rejectSwitch = false } = {}) {
     saved: () => JSON.parse(localStorage.getItem(KEY) ?? "{}"),
     click: async (account) => {
       await show(Modal);
-      const button = [...view.container.querySelectorAll("button")].find((el) => el.textContent.includes(account.email));
+      const button = [...view.container.querySelectorAll("[data-common-modal-row]")].find((el) => el.textContent.includes(account.email));
       await React.act(async () => button.click());
     },
     digit: async (account) => { await show(Modal); await press({ key: String(account.id) }); },

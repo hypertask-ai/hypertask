@@ -9,7 +9,7 @@ const load = (file, dependencies) => loadModule(file, dependencies);
 const { CommandMode } = load("src/models/enums.ts", {});
 const iconoir = load("src/components/Common/IconoirIcons.tsx", { "react/jsx-runtime": require("react/jsx-runtime") });
 
-function renderRail({ wide = false, apple = false, inboxRowFill = true, pathname = "/my-tasks" } = {}) {
+function renderRail({ wide = false, apple = false, inboxRowFill = true, pathname = "/my-tasks", guest = false } = {}) {
   const updates = [];
   const navigation = [];
   const icon = (props) => React.createElement("svg", props);
@@ -36,7 +36,7 @@ function renderRail({ wide = false, apple = false, inboxRowFill = true, pathname
     "@/hooks/Homepage/useAppShellSurfaceShortcuts": { __esModule: true, default: () => ({ navigateToBoard: (layout) => navigation.push(layout) }), RAIL_TOGGLE_KEY: "0" },
     "@/hooks/MultiPages/Sidebar/useGetAnnouncements": { useGetAnnouncements: () => ({ data: [] }) },
     "@/hooks/General/useGetUserPreferences": { useGetUserPreferences: () => ({ data: {} }) },
-    "@/lib/demo/isGuestClient": { isGuestCookieUser: () => false },
+    "@/lib/demo/isGuestClient": { isGuestCookieUser: () => guest },
     "@/components/Modals/Settings/settingsNavigation": { useSettingsNavigation: () => ({ openSettings: () => navigation.push("settings") }) },
     "@tanstack/react-query": { useQueryClient: () => ({}) },
     "@/store/currentPageActions": { currentPageActionsAtom: "page-actions" },
@@ -122,8 +122,8 @@ test("New Task is available across sidebar routes with platform-correct tooltip"
 });
 
 for (const wide of [false, true]) {
-  test(`Settings has its accessible name and still opens (${wide ? "expanded" : "collapsed"})`, () => {
-    const rail = renderRail({ wide });
+  test(`the guest Settings gear has its accessible name and still opens (${wide ? "expanded" : "collapsed"})`, () => {
+    const rail = renderRail({ wide, guest: true });
     const trigger = rail.nodes.find((node) => node.props["data-testid"] === "app-shell-settings");
     assert.equal(trigger.props["aria-label"], "Settings");
     trigger.props.onClick();

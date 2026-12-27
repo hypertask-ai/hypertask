@@ -501,7 +501,6 @@ function threadRender({ hydrated, mobile = false, measured = false, comments = f
     NewCommentComponent: () => React.createElement("div", { id: "comment", style: { height: 168 } }, "Composer"),
     taskDetailSpacing: { mobile: {} },
     TaskPagesProvider: ({ children }) => children,
-    HTPR_10738_STEADY_TICKET_ROWS_FLAG: "steady-rows",
     useFirstPaintThread: () => ({ threadRows: [] }),
     CommentsProvider: ({ children }) => children,
     CommentsContainer: () => React.createElement("div", { "data-stored-comment": true }, "Existing comment"),
