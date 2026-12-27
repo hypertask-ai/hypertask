@@ -1,6 +1,7 @@
 import { resolveTeamAllowancePolicy } from "@/app/api/ai/_lib/planAllowancePolicy";
 import { billedCostEnabled, teamAllowanceSnapshot } from "@/app/api/ai/_lib/sharedAllowance";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { getTeamGatewayFunding } from "@/app/api/ai/_lib/byokKeys";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
 import prisma from "@/lib/prisma";
@@ -24,6 +25,8 @@ export const runtime = "nodejs";
 
 const GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh/v1";
 let gatewayReportAuthWarningLogged = false;
+
+const gatewayReportsSchema = z.array(z.looseObject({ results: z.array(z.unknown()) }));
 
 type PercentageRow = { label: string; pct: number };
 
@@ -447,9 +450,13 @@ export async function GET(request: Request) {
   const now = new Date();
   const { endDate, startDate } = gatewayBillingPeriodRange(now);
   const policyPromise = resolveTeamAllowancePolicy(teamId, funding.source);
-  policyPromise.catch(() => {});
+  policyPromise.catch((error: unknown) => {
+    console.warn("[ai-usage] allowance policy lookup failed", { errorName: error instanceof Error ? error.name : "unknown" });
+  });
   const billedPromise = funding.source !== "customer" ? billedCostEnabled(user.id) : Promise.resolve(false);
-  billedPromise.catch(() => {});
+  billedPromise.catch((error: unknown) => {
+    console.warn("[ai-usage] billed cost lookup failed", { errorName: error instanceof Error ? error.name : "unknown" });
+  });
   const baseReportParams = {
     end_date: endDate,
     start_date: startDate,
@@ -539,6 +546,9 @@ export async function GET(request: Request) {
         policyPromise,
         billedPromise,
       ]);
+    if (!gatewayReportsSchema.safeParse([dailyPayload, modelPayload, tagPayload]).success) {
+      throw new Error("Invalid AI Gateway report response");
+    }
     const allowanceUsd = policy.mode === "plan" ? policy.monthlyUsd : teamAiAllowanceUsd(await storePlanIdForProject(null, teamId));
     const totalPlatformUsd = Math.max(
       aggregateGatewayTeamUsage(dailyPayload).totalCost,
