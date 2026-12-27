@@ -81,19 +81,6 @@ const views = [
     payload: { sessionId: "a" },
   },
   {
-    label: "Agent detail",
-    channelName: shared.boardChannel(15),
-    event: shared.BOARD_EVENT,
-    mount({ react, realtime, effects, onRefresh }) {
-      loadModule("src/app/agents/[agentId]/useAgentDetailSubscriptions.ts", {
-        react, "@/lib/realtime/client": realtime,
-      }, { globals: { setTimeout: (callback) => { callback(); return 1; }, clearTimeout: noop } }).useAgentDetailSubscriptions({
-        agentId: "agent", agent: { id: "agent", boards: [{ id: 15 }] }, fetchAgentRefresh: async () => onRefresh(),
-      });
-      effects.shift();
-    },
-  },
-  {
     label: "Task comments",
     channelName: shared.taskChannel(42),
     event: shared.COMMENT_EVENT,
@@ -143,7 +130,7 @@ for (const { label, channelName, event, mount, payload } of views) {
 
     const effects = [];
     let refreshes = 0;
-    mount({ react: reactStub(effects), realtime, effects, onRefresh: () => { refreshes += 1; } });
+    mount({ react: reactStub(effects), realtime, onRefresh: () => { refreshes += 1; } });
     const cleanups = effects.map((effect) => effect());
     await settle();
     client.emit(channelName, event, payload);

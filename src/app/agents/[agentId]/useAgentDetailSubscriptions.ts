@@ -1,7 +1,7 @@
 "use client";
 
 import { invalidateSequencedResponse } from "@/lib/agents/responseSequence";
-import { connectRealtimeClient, releaseRealtimeClientIfIdle, retainRealtimeChannel, } from "@/lib/realtime/client";
+import { connectRealtimeClient, releaseRealtimeClientIfIdle, } from "@/lib/realtime/client";
 import { BOARD_EVENT, boardChannel } from "@/lib/realtime/shared";
 import { useEffect, useRef } from "react";
 import { POLL_MS } from "./agentDetailTypes";
@@ -110,10 +110,16 @@ export function useAgentDetailSubscriptions({
       };
 
       unsubs = boardIds.map((boardId) => {
-        const channel = retainRealtimeChannel(client, boardChannel(boardId));
-        channel.bind(BOARD_EVENT, scheduleRefresh);
-        return () => channel.release();
+        const channelName = boardChannel(boardId);
+        const channel = client.subscribe(channelName);
+        const onBoardEvent = () => scheduleRefresh();
+        channel.bind(BOARD_EVENT, onBoardEvent);
+        return () => {
+          channel.unbind(BOARD_EVENT, onBoardEvent);
+          client.unsubscribe(channelName);
+        };
       });
+      unsubs.push(() => releaseRealtimeClientIfIdle(client));
     })();
 
     return () => {
