@@ -5,9 +5,6 @@ const assert = require('node:assert/strict')
 const { NextRequest } = require('next/server')
 const { loadModule } = require('./helpers/loadModule.cjs')
 
-const HTPR_10313_DISABLE_VERIFY_CODE_STATS_FLAG = 'htpr-10313-disable-verify-code-stats'
-const verifyCodeStatsFlag = { HTPR_10313_DISABLE_VERIFY_CODE_STATS_FLAG }
-
 function loadTypescriptModule(relativePath, aliases = {}) {
   aliases = withStubs({
     '@/lib/flags/keys': require('./helpers/flag-files.cjs').load('src/lib/flags/keys.ts'),
@@ -494,7 +491,6 @@ test('verify-code requires email, reserves capacity, and verifies the bound pair
       verifySession: () => null,
     },
     '@/lib/flags': stubFlags({}),
-    '@/lib/flags/definitions/htpr-10313-disable-verify-code-stats': verifyCodeStatsFlag,
     '@/utils/controllers/demo/adoptGuestBoards': { adoptGuestBoards: async () => {} },
     '@/utils/controllers/demo/resolveLoginBoard': { resolveLoginBoard: async () => undefined },
     '@/lib/auth/slimUserCookie': loadTypescriptModule('src/lib/auth/slimUserCookie.ts'),
@@ -604,7 +600,7 @@ test('verify-code requires email, reserves capacity, and verifies the bound pair
   assert.equal(calls.verifications.length, 3)
 })
 
-function loadVerifyCodeRoute(flagEnabled, getStats) {
+function loadVerifyCodeRoute(getStats) {
   return loadTypescriptModule(
     'src/app/api/auth/verify-code/route.ts',
     {
@@ -638,8 +634,7 @@ function loadVerifyCodeRoute(flagEnabled, getStats) {
         signSession: () => 'session',
         verifySession: () => null,
       },
-      '@/lib/flags': stubFlags({ [HTPR_10313_DISABLE_VERIFY_CODE_STATS_FLAG]: flagEnabled }),
-      '@/lib/flags/definitions/htpr-10313-disable-verify-code-stats': verifyCodeStatsFlag,
+      '@/lib/flags': stubFlags({}),
       '@/utils/controllers/demo/adoptGuestBoards': { adoptGuestBoards: async () => {} },
       '@/utils/controllers/demo/resolveLoginBoard': { resolveLoginBoard: async () => undefined },
       '@/lib/auth/slimUserCookie': { slimUserForCookie: () => ({}) },
@@ -655,9 +650,9 @@ function loadVerifyCodeRoute(flagEnabled, getStats) {
   )
 }
 
-test('verify-code GET returns 405 without reading stats when the disable flag is on', async () => {
+test('verify-code GET returns 405 without reading stats', async () => {
   let getStatsCalls = 0
-  const route = loadVerifyCodeRoute(true, async () => {
+  const route = loadVerifyCodeRoute(async () => {
     getStatsCalls += 1
     return {}
   })
@@ -669,23 +664,4 @@ test('verify-code GET returns 405 without reading stats when the disable flag is
   assert.equal(response.status, 405)
   assert.deepEqual(await response.json(), { error: 'Method not allowed' })
   assert.equal(getStatsCalls, 0)
-})
-
-test('verify-code GET returns legacy stats when the disable flag is off', async () => {
-  const stats = { total: 3, active: 1 }
-  let getStatsCalls = 0
-  const route = loadVerifyCodeRoute(false, async () => {
-    getStatsCalls += 1
-    return stats
-  })
-
-  const response = await route.GET(
-    new NextRequest('https://app.hypertask.ai/api/auth/verify-code')
-  )
-  const body = await response.json()
-
-  assert.equal(response.status, 200)
-  assert.deepEqual(body.stats, stats)
-  assert.equal(typeof body.currentTime, 'string')
-  assert.equal(getStatsCalls, 1)
 })

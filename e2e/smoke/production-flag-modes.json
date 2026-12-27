@@ -9,7 +9,6 @@
     "htpr-10265-agent-self-join": "OWNER_AND_QA",
     "htpr-10287-device-login-unpin": "EVERYONE",
     "htpr-10312-sign-oauth-success-redirect": "EVERYONE",
-    "htpr-10313-disable-verify-code-stats": "EVERYONE",
     "htpr-10317-guest-cleanup-trashed-rows": "EVERYONE",
     "htpr-10374-cancel-all-plans": "OWNER_AND_QA",
     "htpr-10376-lock-agent-oauth-scope": "EVERYONE",
