@@ -178,14 +178,16 @@ async function releaseJobLock(redis: Redis, lock: string, token: string) {
     if (typeof redis.eval === "function") {
       await redis.eval(RELEASE_LOCK_SCRIPT, 1, lock, token);
     }
-  } catch {
+  } catch (error) {
+    console.warn("[qstash] Could not release the job lock", error instanceof Error ? error.message : String(error));
   }
 }
 
 async function cancelMessage(messageId: string) {
   try {
     await getQstashClient().messages.cancel([messageId]);
-  } catch {
+  } catch (error) {
+    console.warn("[qstash] Could not cancel the queued message", error instanceof Error ? error.message : String(error));
   }
 }
 

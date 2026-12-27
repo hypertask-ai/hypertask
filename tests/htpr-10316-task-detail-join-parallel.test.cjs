@@ -56,6 +56,7 @@ function setup({ task }) {
     "@/utils/controllers/tasks/attachAgentStatus": {
       attachAgentStatus: track("attach", calls.attach, [{ id: 42, agentStatus: { online: true } }]),
     },
+    "./linkedPages": { linkedPages: async () => undefined },
     "./loadHelpers": {
       applyDurableAgentAttribution: (value) => value,
       parseDetailSlug: () => ({ projectId: 15, uniqueIndex: 7 }),

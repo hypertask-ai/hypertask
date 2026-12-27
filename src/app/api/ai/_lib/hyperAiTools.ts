@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import { createHash } from "node:crypto";
 
 import { tool, type ToolSet } from "ai";
@@ -24,15 +25,15 @@ type PortableMcpTool = {
 };
 
 type HyperAiToolUser = {
-  id: number;
+  id: UserId | number;
   email: string;
 };
 
 type CreateHyperAiToolsInput = {
   user: HyperAiToolUser;
-  actingAgentId: string | null;
-  projectId: number;
-  taskId: number;
+  actingAgentId: AgentId | string | null;
+  projectId: ProjectId | number;
+  taskId: TaskId | number;
   sourceMessageId: string;
   sourceMessageText: string;
   sourceMessageCreatedAt: Date | null;

@@ -8,7 +8,7 @@ import { PanelLeft } from "lucide-react";
 import { useRecoilValue } from "@/lib/state";
 import { mobileTopBarTitleAtom } from "@/store";
 import { IUser } from "@/models/model";
-import { MOBILE_TARGET } from "@/lib/configs/general.config";
+import { MOBILE_TARGET, PRESS_FEEDBACK } from "@/lib/configs/general.config";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import MobileTopBarActions from "./MobileTopBarActions";
 
@@ -58,7 +58,7 @@ const MobileTopBar = ({
     <>
       <header
         data-testid="mobile-top-bar"
-        className={`${onDetail ? "absolute" : "fixed"} inset-x-0 top-0 z-floating flex items-stretch gap-[10px] bg-containerBackground px-[14px] md:hidden`}
+        className={`${onDetail ? "absolute" : "fixed [html:has([data-ticket-page])_&]:absolute"} inset-x-0 top-0 z-floating flex items-stretch gap-[10px] bg-containerBackground px-[14px] md:hidden`}
         style={{
           height: "calc(48px + env(safe-area-inset-top))",
           paddingTop: "env(safe-area-inset-top)",
@@ -68,7 +68,7 @@ const MobileTopBar = ({
           type="button"
           aria-label="Switch board"
           onClick={() => setShowBoards(true)}
-          className={`${MOBILE_TARGET} text-white-black`}
+          className={`${MOBILE_TARGET} ${PRESS_FEEDBACK} text-white-black`}
         >
           <PanelLeft size={18} strokeWidth={1.75} />
         </button>

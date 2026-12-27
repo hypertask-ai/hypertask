@@ -106,7 +106,10 @@ async function listConnections(userId: number): Promise<Connection[]> {
 
 export async function GET(request: NextRequest) {
   try {
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
+    const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+      console.warn("[connections/list] current user lookup failed", error instanceof Error ? error.name : "unknown");
+      return null;
+    });
     const userCookie = currentUser ? undefined : (await cookies()).get("nookies_user");
     const { isValid, user } = currentUser
       ? { isValid: true, user: currentUser.user }

@@ -1,3 +1,4 @@
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { planKindFromStripePriceId } from "@/lib/planFromStripePriceId";
 import { isInternalCompTeam } from "@/lib/internalCompTeams";
@@ -51,8 +52,8 @@ export function storePlanIdForTeam(
 }
 
 export async function storePlanIdForProject(
-  projectId: number | null | undefined,
-  teamId?: string | null
+  projectId: ProjectId | number | null | undefined,
+  teamId?: TeamId | string | null
 ) {
   if (!projectId && !teamId) return "Free";
   const team = projectId
@@ -100,7 +101,7 @@ export async function storePlanIdForProject(
   );
 }
 
-export async function backgroundClaudeModelEnabled(userId: number | null | undefined): Promise<boolean> {
+export async function backgroundClaudeModelEnabled(userId: UserId | number | null | undefined): Promise<boolean> {
   try {
     const { isFeatureEnabled } = await import("@/lib/flags");
     return true;
@@ -109,7 +110,7 @@ export async function backgroundClaudeModelEnabled(userId: number | null | undef
   }
 }
 
-export async function batchBackgroundAiEnabled(userId: number | null | undefined): Promise<boolean> {
+export async function batchBackgroundAiEnabled(userId: UserId | number | null | undefined): Promise<boolean> {
   try {
     const { isFeatureEnabled } = await import("@/lib/flags");
     return true;
@@ -118,14 +119,14 @@ export async function batchBackgroundAiEnabled(userId: number | null | undefined
   }
 }
 
-export async function haiku55ModelEnabled(_userId?: number | null): Promise<boolean> {
+export async function haiku55ModelEnabled(_userId?: UserId | number | null): Promise<boolean> {
   return true;
 }
 
 export async function assertModelAllowedForPlan(
-  projectId: number | null | undefined,
+  projectId: ProjectId | number | null | undefined,
   modelOption: TAiModelOption | undefined,
-  teamId?: string | null,
+  teamId?: TeamId | string | null,
   credential?: unknown,
 ) {
   if (
@@ -167,7 +168,7 @@ export async function assertModelAllowedForPlan(
 }
 
 export async function assertImageModelAllowedForPlan(
-  projectId: number | null | undefined,
+  projectId: ProjectId | number | null | undefined,
   model: TAiImageModelDefinition,
   credential?: unknown,
 ) {

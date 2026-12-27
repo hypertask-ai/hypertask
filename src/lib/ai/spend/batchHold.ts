@@ -6,6 +6,7 @@ import type { BatchItemOutcome, BatchTextRequest } from "@/lib/ai/batch/batchJob
 import { batchHoldMicroUsd, halfPriceMicroUsd, monthEndHoldUntilMs, upperBoundTokens } from "@/lib/ai/spend/remainingSpend";
 import { aiAllowancePeriod } from "@/lib/aiAllowancePolicy";
 import { getRedis } from "@/lib/redis";
+import type { UserId, TeamId } from "@/lib/ids";
 export const MIN_BATCH_HOLD_TTL_SECONDS = 48 * 60 * 60;
 const RELEASE_IF_MATCHES = 'if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1]) else return 0 end';
 const intentKey = (id: string) => `ai-batch-hold:v1:${id}`;
@@ -38,7 +39,7 @@ async function releaseOwnedKey(
   if ((await redis.get(key)) === expectedValue) await redis.del(key);
 }
 export async function holdPlanBatch(args: {
-  idempotencyKey: string; teamId: string; userId: number; gatewayKey: string; model: string; requests: BatchTextRequest[];
+  idempotencyKey: string; teamId: TeamId | string; userId: UserId | number; gatewayKey: string; model: string; requests: BatchTextRequest[];
 }): Promise<void> {
   if (await readIntent(args.idempotencyKey)) return;
   const funding = await getTeamGatewayFunding({ trustedTeamId: args.teamId });

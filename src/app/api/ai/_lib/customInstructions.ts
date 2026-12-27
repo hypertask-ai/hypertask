@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, TeamId, UserId } from "@/lib/ids";
 import { fetchWithoutBrotli } from "@/lib/net/fetchWithoutBrotli";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import type { Prisma } from "@prisma/client";
@@ -52,7 +53,7 @@ export class ProjectAccessError extends Error {
   }
 }
 
-export async function loadCustomInstructionText(projectId: number) {
+export async function loadCustomInstructionText(projectId: ProjectId | number) {
   const instruction = await prisma.aI_Custom_Instructions.findFirst({
     where: { projectId },
     select: { customInstruction: true },
@@ -60,7 +61,7 @@ export async function loadCustomInstructionText(projectId: number) {
   return instruction?.customInstruction ?? "";
 }
 
-export async function assertProjectAccess(userId: number, projectId: number, agentId?: string | null, teamScope?: AgentTokenTeamScope | null, db: Pick<Prisma.TransactionClient, "project"> = prisma) {
+export async function assertProjectAccess(userId: UserId | number, projectId: ProjectId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null, db: Pick<Prisma.TransactionClient, "project"> = prisma) {
   const project = await db.project.findFirst({
     where: {
       id: projectId,
@@ -78,7 +79,7 @@ export async function assertProjectAccess(userId: number, projectId: number, age
 
 export async function withScopedProjectWrite<T>(
   principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal,
-  projectId: number,
+  projectId: ProjectId | number,
   write: (db: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
   if (principal.teamScope == null) return write(prisma);
@@ -90,9 +91,9 @@ export async function withScopedProjectWrite<T>(
 }
 
 export async function uploadCustomInstructionFiles(args: {
-  userId: number;
-  projectId: number;
-  teamId?: string | null;
+  userId: UserId | number;
+  projectId: ProjectId | number;
+  teamId?: TeamId | string | null;
   urls: string[];
 }) {
   const project = await assertProjectAccess(args.userId, args.projectId);
@@ -159,8 +160,8 @@ export async function uploadCustomInstructionFiles(args: {
 }
 
 export async function deleteCustomInstructionFile(args: {
-  userId: number;
-  projectId: number;
+  userId: UserId | number;
+  projectId: ProjectId | number;
   sourceUrl: string;
   fileIdToRemove?: number | null;
 }) {
@@ -191,7 +192,7 @@ export async function deleteCustomInstructionFile(args: {
 }
 
 export async function retrieveCustomInstructionFileContext(args: {
-  projectId: number;
+  projectId: ProjectId | number;
   prompt: string;
   principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal;
 }) {
@@ -232,9 +233,9 @@ async function extractCustomInstructionText(
   gatewayApiKey?: string,
   gatewayTags?: AiGatewayTags,
   usageContext?: {
-    userId: number;
-    teamId?: string | null;
-    projectId?: number | null;
+    userId: UserId | number;
+    teamId?: TeamId | string | null;
+    projectId?: ProjectId | number | null;
   }
 ) {
   const fileName = getFileNameFromUrl(url);
@@ -284,9 +285,9 @@ async function extractBinaryDocumentTextWithOpenAI(
   gatewayApiKey?: string,
   gatewayTags?: AiGatewayTags,
   usageContext?: {
-    userId: number;
-    teamId?: string | null;
-    projectId?: number | null;
+    userId: UserId | number;
+    teamId?: TeamId | string | null;
+    projectId?: ProjectId | number | null;
   }
 ) {
   if (!gatewayApiKey && !isAiGatewayEnabled()) {

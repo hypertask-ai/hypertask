@@ -1,3 +1,5 @@
+import type { ProjectId, TaskId } from "@/lib/ids";
+
 export function resolveHyperMentionComposition(input: {
   composedForTaskId?: number;
   composedForOwnerId?: number | string;
@@ -6,9 +8,9 @@ export function resolveHyperMentionComposition(input: {
   currentOwnerId?: number | string;
   currentProjectId?: number;
 }): {
-  taskId: number | undefined;
+  taskId: TaskId | number | undefined;
   ownerId: number | string | undefined;
-  projectId: number | undefined;
+  projectId: ProjectId | number | undefined;
   taskIds: number[];
 } {
   const useComposed = input.composedForTaskId != null;

@@ -25,7 +25,7 @@ const SplitTitle = ({
   showUnseenIndicator?: boolean;
   trailingAction?: ReactNode;
 }) => {
-  const { classes } = useInboxZeroStyling();
+  const { isInboxZero, classes } = useInboxZeroStyling();
 
   const showUnreadDot = showUnseenIndicator && !tab.hasUnseen;
 
@@ -46,7 +46,7 @@ const SplitTitle = ({
           className={`flex items-baseline gap-1 ${
             isSelected
               ? `font-semibold ${classes.textPrimary}`
-              : "font-normal text-text-light-gray"
+              : `font-normal ${isInboxZero ? classes.textMuted : "text-text-light-gray"}`
           }`}
         >
           <span className="footer_tags">{tab.project}</span>

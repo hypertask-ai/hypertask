@@ -1,4 +1,5 @@
 import type { TRegisterBoard } from "./registerView";
+import type { ProjectId } from "@/lib/ids";
 import { canAttachAgentToTeam } from "@/utils/controllers/agents/teamScope";
 
 export type OwnedAgentForBoard = {
@@ -12,7 +13,7 @@ export type OwnedAgentForBoard = {
 
 export function addExistingAgentGroups(
   ownedAgents: OwnedAgentForBoard[],
-  projectId: number,
+  projectId: ProjectId | number,
   boardTeamId: string | null,
   keyword: string,
   crossTeamEnabled = false,

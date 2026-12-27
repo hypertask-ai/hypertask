@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  FIXES_ENTRY_TITLE,
+  DIGEST_VERSION,
   MAX_TOPIC_ENTRIES,
   buildDigestEntries,
   entrySummary,
@@ -12,8 +12,8 @@ import {
 } from "../src/lib/rocketDigest/entries";
 import {
   RELEASE_SECTION_TITLES,
+  isEndUserFeature,
   isInternalLabel,
-  ticketKind,
   toShippedTickets,
   type ReleaseEventRow,
 } from "../src/lib/rocketDigest/selection";
@@ -92,22 +92,32 @@ test("buildDigestEntries keeps the newest topics when it caps a run", () => {
   assert.equal(MAX_TOPIC_ENTRIES, 12);
 });
 
-test("buildDigestEntries makes one entry per topic and groups fixes", () => {
+test("buildDigestEntries emits features only, oldest first", () => {
   const entries = buildDigestEntries([
     ticket({ uniqueIndex: 1, title: "Board picker", releasedAt: day("2026-10-20") }),
     ticket({ uniqueIndex: 2, title: "Wide cards scroll", kind: "fix", releasedAt: day("2026-10-21") }),
     ticket({ uniqueIndex: 3, title: "Search operators", kind: "improvement", releasedAt: day("2026-10-19") }),
-    ticket({ uniqueIndex: 4, title: "Undo archive", kind: "fix", releasedAt: day("2026-10-22") }),
+    ticket({ uniqueIndex: 4, title: "Account shortcut", releasedAt: day("2026-10-18") }),
   ]);
 
   assert.deepEqual(
-    entries.map((entry) => entry.title),
-    ["Search operators", "Board picker", FIXES_ENTRY_TITLE],
+    entries.map((entry) => [entry.title, entry.ticketIds]),
+    [
+      ["Account shortcut", [4]],
+      ["Board picker", [1]],
+    ],
   );
-  assert.deepEqual(entries[2].ticketIds, [2, 4]);
-  assert.equal(entries[2].releasedAt.toISOString(), day("2026-10-22").toISOString());
-  assert.match(entries[2].content, /Wide cards scroll/);
-  assert.match(entries[2].content, /Undo archive/);
+  assert.equal(DIGEST_VERSION, 5);
+});
+
+test("buildDigestEntries posts nothing when only fixes and improvements shipped", () => {
+  assert.deepEqual(
+    buildDigestEntries([
+      ticket({ uniqueIndex: 1, kind: "fix" }),
+      ticket({ uniqueIndex: 2, kind: "improvement" }),
+    ]),
+    [],
+  );
 });
 
 test("entrySummary drops the internal flag link and the ticket template fields", () => {
@@ -174,24 +184,6 @@ test("buildDigestEntries skips tickets without a usable description", () => {
   );
 });
 
-test("buildDigestEntries groups fixes without a bulk count and caps the list", () => {
-  const fixes = Array.from({ length: 1062 }, (_, index) =>
-    ticket({
-      uniqueIndex: 5000 + index,
-      title: `Small fix ${index + 1}`,
-      description: "<p>Fixed.</p>",
-      kind: "fix",
-      releasedAt: new Date(day("2026-11-01").getTime() + index * 60_000),
-    }),
-  );
-  const entries = buildDigestEntries(fixes);
-
-  assert.equal(entries.length, 1);
-  assert.equal(entries[0].title, FIXES_ENTRY_TITLE);
-  assert.doesNotMatch(entries[0].content, /more/);
-  assert.equal(entries[0].content.split("; ").length, 4);
-});
-
 test("toShippedTickets keeps released work and drops internal or reverted tickets", () => {
   const rows = [
     row(),
@@ -206,10 +198,7 @@ test("toShippedTickets keeps released work and drops internal or reverted ticket
 
   assert.deepEqual(
     toShippedTickets(rows).map((entry) => [entry.uniqueIndex, entry.kind]),
-    [
-      [9001, "feature"],
-      [9006, "fix"],
-    ],
+    [[9001, "feature"]],
   );
 });
 
@@ -225,14 +214,66 @@ test("toShippedTickets keeps the first release event and drops reverted work", (
   assert.equal(toShippedTickets([row({ task: { section: "Flag: Off" } })]).length, 0);
 });
 
-test("labels decide what is internal and what kind of change it is", () => {
-  assert.equal(isInternalLabel("CI"), true);
-  assert.equal(isInternalLabel("agent-fleet"), true);
-  assert.equal(isInternalLabel("Cursor runners 6 Nov"), true);
-  assert.equal(isInternalLabel("FEATURE 💎"), false);
-  assert.equal(ticketKind(["Bug", "brain-medium"]), "fix");
-  assert.equal(ticketKind(["FEATURE 💎"]), "feature");
-  assert.equal(ticketKind(["Quick wins"]), "improvement");
+test("isInternalLabel recognises engineering labels only", () => {
+  for (const label of ["CI", "agent-fleet", "Cursor runners 6 Nov", "MCP", "api", "CLI"]) {
+    assert.equal(isInternalLabel(label), true, label);
+  }
+  for (const label of ["FEATURE 💎", "Security", "flag:qa-only"]) {
+    assert.equal(isInternalLabel(label), false, label);
+  }
+});
+
+const FEATURE = "FEATURE 💎";
+
+const endUserFeatures: [string, string[]][] = [
+  ["Sticky note colours", [FEATURE]],
+  ["Sign in with a passkey", [FEATURE, "Security"]],
+  ["Share a board by link", [FEATURE, "flag:qa-only"]],
+  ["[FEATURE] Keyboard shortcut to switch accounts", []],
+  ["HTPR-1234 [FEATURE] Keyboard shortcut to switch accounts", []],
+];
+
+const everythingElse: [string, string[]][] = [
+  ["Sticky note colours", []],
+  ["Sticky note colours", ["Bug"]],
+  ["Sticky note colours", [FEATURE, "Bug"]],
+  ["[FEATURE] Sticky note colours", ["Bug"]],
+  ["Sticky note colours", ["IMPROVEMENT ⚒️"]],
+  ...["BUGFIX", "BUG", "FIX", "IMPROVE", "REFACTOR", "INFRA", "SPEED", "SECURITY", "CI", "QA", "DOCS", "CHORE", "TEST"].flatMap(
+    (tag): [string, string[]][] => [
+      [`[${tag}] Sticky note colours`, []],
+      [`[${tag}] Sticky note colours`, [FEATURE]],
+      [`HTPR-1234 [${tag}] Sticky note colours`, [FEATURE]],
+      [`[FEATURE] [${tag}] Sticky note colours`, []],
+    ],
+  ),
+  ...["MCP", "api", "CLI", "AI Code Enablement", "Agent Features", "Agent-first 🤖", "refactor", "wasted runs"].map(
+    (label): [string, string[]] => ["[FEATURE] Sticky note colours", [FEATURE, label]],
+  ),
+  ...[
+    "Agent feedback, friction: call failed",
+    "Sync OpenAPI entries",
+    "Enforce mandatory route wrapper via ESLint rule",
+    "Add formal TLA+ verification model",
+    "Adopt branded core domain IDs across six library modules",
+    "Weekly verification skill upkeep",
+    "Desktop auto-updater",
+    "Use direct Google API credits",
+    "Use direct Anthropic credits",
+    "Unify board label schemas across REST and MCP",
+  ].map((title): [string, string[]] => [title, [FEATURE]]),
+];
+
+test("isEndUserFeature accepts labelled and tagged end-user features", () => {
+  for (const [title, labels] of endUserFeatures) {
+    assert.equal(isEndUserFeature(title, labels), true, `${title} ${labels.join()}`);
+  }
+});
+
+test("isEndUserFeature rejects untagged, non-feature and internal work", () => {
+  for (const [title, labels] of everythingElse) {
+    assert.equal(isEndUserFeature(title, labels), false, `${title} ${labels.join()}`);
+  }
 });
 
 test("digestUntil reads the cursor marker and ignores junk", () => {

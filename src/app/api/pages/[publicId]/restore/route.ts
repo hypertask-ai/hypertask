@@ -8,6 +8,7 @@ import { readJsonBody } from '@/lib/mcp/readJsonBody'
 import { parsePositiveInt } from '@/lib/parsePositiveInt'
 import { loadCurrentUser } from '@/lib/auth/currentUser'
 import { getPage, PageArchivedError, restorePageVersion } from '@/utils/controllers/pages/pageService'
+import type { UserId } from '@/lib/ids'
 
 type RouteContext = { params: Promise<{ publicId: string }> }
 type RestorePageBody = { version_id?: unknown }
@@ -16,7 +17,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   try {
     const currentUser = await loadCurrentUser(request.headers, true).catch(() => null)
 
-    let userId: number
+    let userId: UserId | number
     if (currentUser) {
       userId = currentUser.userId
     } else {

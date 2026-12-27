@@ -26,7 +26,7 @@ const separateBlocks = (html: string) => html.replace(BLOCK_TAG, " <");
 
 const stripHtmlFallback = (html: string) => html.split(/<[^>]*>?/).join("");
 
-const getCollapsedCommentPreview = (
+export const getCollapsedCommentPreview = (
   commentText: string,
   attachments: IAttachment[] | undefined,
   canParseHtml: boolean

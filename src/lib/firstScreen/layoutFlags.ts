@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import "server-only";
 import { featureFlagsForUser, RETIRED_FEATURE_FLAG_KEYS } from "@/lib/flags";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
@@ -8,7 +9,7 @@ const layoutFlagKeys = {
 };
 
 export async function resolveLayoutFlags(
-  userId: number | null,
+  userId: UserId | number | null,
   isMobile: boolean,
   candidates: readonly ({ flags: FirstScreenFlags } | null)[] = [],
 ) {

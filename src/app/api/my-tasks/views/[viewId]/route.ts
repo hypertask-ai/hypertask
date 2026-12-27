@@ -39,7 +39,10 @@ export async function PATCH(
     if (!viewId) {
       return NextResponse.json({ error: "A valid view id is required" }, { status: 400 });
     }
-    const parsed = viewUpdateBodySchema.safeParse(await request.json().catch(() => null));
+    const parsed = viewUpdateBodySchema.safeParse(await request.json().catch((error: unknown) => {
+      console.warn("[my-tasks-views] Could not parse the request body", error instanceof Error ? error.name : "unknown");
+      return null;
+    }));
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message ?? "A JSON body is required" },

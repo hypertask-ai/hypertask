@@ -1,3 +1,4 @@
+import type { TeamId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
 import { isInternalCompTeam } from "@/lib/internalCompTeams";
@@ -17,11 +18,11 @@ import {
 type FundingSource = "shared" | "managed" | "customer";
 const FLAT_TEAM_PRICE_IDS = new Set(["price_1U7MmqIhmcH60VccoCD7iFea"]);
 const POLICY_CACHE_TTL_MS = 5 * 60 * 1000;
-const owners = new Map<string, { userId: number; uid?: string; compedPro: boolean; expiresAt: number }>();
+const owners = new Map<string, { userId: UserId | number; uid?: string; compedPro: boolean; expiresAt: number }>();
 const seatSnapshots = new Map<string, { seats: number; month: string; expiresAt: number }>();
 const seatHighWaters = new Map<string, { month: string; observedSeats: number; highWater: number; expiresAt: number }>();
 
-async function teamOwner(teamId: string): Promise<{ userId: number; uid?: string; compedPro: boolean; expiresAt: number }> {
+async function teamOwner(teamId: TeamId | string): Promise<{ userId: UserId | number; uid?: string; compedPro: boolean; expiresAt: number }> {
   const cached = owners.get(teamId);
   if (cached && cached.expiresAt > Date.now()) return cached;
   const team = await prisma.team.findUnique({
@@ -37,7 +38,7 @@ async function teamOwner(teamId: string): Promise<{ userId: number; uid?: string
   return owner;
 }
 
-async function planMode(teamId: string): Promise<"legacy" | "plan" | "strict"> {
+async function planMode(teamId: TeamId | string): Promise<"legacy" | "plan" | "strict"> {
   try {
     await teamOwner(teamId);
     return "plan";
@@ -46,11 +47,11 @@ async function planMode(teamId: string): Promise<"legacy" | "plan" | "strict"> {
   }
 }
 
-export async function teamPlanAllowanceEnabled(teamId: string): Promise<boolean> {
+export async function teamPlanAllowanceEnabled(teamId: TeamId | string): Promise<boolean> {
   return await planMode(teamId) !== "legacy";
 }
 
-async function ownerIsGuest(owner: { userId: number; uid?: string }): Promise<boolean> {
+async function ownerIsGuest(owner: { userId: UserId | number; uid?: string }): Promise<boolean> {
   if (owner.uid === undefined) {
     const user = await prisma.user.findUnique({ where: { id: owner.userId }, select: { uid: true } });
     if (!user) throw new Error("AI allowance owner identity is unavailable");
@@ -60,7 +61,7 @@ async function ownerIsGuest(owner: { userId: number; uid?: string }): Promise<bo
 }
 
 async function seatAllowanceBasis(
-  teamId: string,
+  teamId: TeamId | string,
   owner: { compedPro: boolean },
   fundingSource: FundingSource,
   demoGlobal: boolean,
@@ -73,7 +74,7 @@ async function seatAllowanceBasis(
   return savedPlan === "Pro" && owner.compedPro ? "seats" : null;
 }
 
-export async function freeAutomaticAiLimitsEnabled(teamId: string): Promise<boolean> {
+export async function freeAutomaticAiLimitsEnabled(teamId: TeamId | string): Promise<boolean> {
   try {
     const owner = await teamOwner(teamId);
     return await seatAllowanceBasis(teamId, owner, "shared", await ownerIsGuest(owner)) === null;
@@ -82,7 +83,7 @@ export async function freeAutomaticAiLimitsEnabled(teamId: string): Promise<bool
   }
 }
 
-export async function remainingSpendPathEnabled(teamId: string): Promise<boolean> {
+export async function remainingSpendPathEnabled(teamId: TeamId | string): Promise<boolean> {
   try { await teamOwner(teamId); return true; }
   catch { return false; }
 }
@@ -94,7 +95,7 @@ if seats > previous then redis.call("SET", KEYS[1], seats, "EX", ARGV[2]) end
 return seats
 `;
 
-async function cachedPaidSeats(teamId: string, month: string, byok: boolean): Promise<number> {
+async function cachedPaidSeats(teamId: TeamId | string, month: string, byok: boolean): Promise<number> {
   const cached = seatSnapshots.get(`${teamId}:${byok ? "members" : "seats"}`);
   if (cached && cached.month === month && cached.expiresAt > Date.now()) return cached.seats;
   const seats = byok ? await teamMembers(teamId) : await paidSeats(teamId);
@@ -102,7 +103,7 @@ async function cachedPaidSeats(teamId: string, month: string, byok: boolean): Pr
   return seats;
 }
 
-async function teamMembers(teamId: string): Promise<number> {
+async function teamMembers(teamId: TeamId | string): Promise<number> {
   const team = await prisma.team.findUnique({
     relationLoadStrategy: "join",
     where: { id: teamId },
@@ -118,7 +119,7 @@ async function teamMembers(teamId: string): Promise<number> {
   ]).size);
 }
 
-async function paidSeats(teamId: string): Promise<number> {
+async function paidSeats(teamId: TeamId | string): Promise<number> {
   const team = await prisma.team.findUnique({
     relationLoadStrategy: "join",
     where: { id: teamId },
@@ -168,7 +169,7 @@ async function paidSeats(teamId: string): Promise<number> {
 }
 
 export async function resolveTeamAllowancePolicy(
-  teamId: string,
+  teamId: TeamId | string,
   fundingSource: FundingSource,
 ): Promise<TeamAllowancePolicy> {
   const mode = await planMode(teamId);

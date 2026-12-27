@@ -4,6 +4,7 @@ import { taskWriteRoute, type TaskWriteRoute } from "@/lib/api/task-writes/route
 import { sendMentionEmail } from "@/utils/controllers/notifications/sendMentionEmail";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { userCanAccessTaskContent } from "@/utils/controllers/tasks/assertTaskAccess";
+import type { UserId, TaskId } from "@/lib/ids";
 
 const route = taskWriteRoute({
   schema: z.custom<Record<string, any>>(() => true),
@@ -13,11 +14,11 @@ const route = taskWriteRoute({
     const { sender, receiver, taskTitle, taskLink, mentionType, taskId } =
       body as {
         sender: string;
-        receiver: number;
+        receiver: UserId | number;
         taskTitle: string;
         taskLink: string;
         mentionType?: "mention";
-        taskId?: number;
+        taskId?: TaskId | number;
       };
     if (Number(receiver) === session.userId) {
       return NextResponse.json({ message: "receiver is a sender" }, { status: 201 });

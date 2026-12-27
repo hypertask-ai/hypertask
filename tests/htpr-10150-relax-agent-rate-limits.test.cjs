@@ -43,11 +43,8 @@ function rateLimitHarness({ flagOn, redis = counterRedis() } = {}) {
         return flags.on
       },
       'htpr-10873-rate-limit-headers': false,
+      'htpr-10896-shared-agent-rate-limit': false,
     }),
-    '@/lib/flags/modeCache': {
-      withFeatureFlagSnapshot: run => run(),
-      releaseFlagSnapshotUnless: () => {},
-    },
     '@/lib/redis': { getRedis: async () => redis },
     './session': {
       extractBearerToken: value => value?.replace(/^Bearer /, '') ?? null,

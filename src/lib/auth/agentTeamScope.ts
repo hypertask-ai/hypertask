@@ -1,10 +1,11 @@
 import prisma from '@/lib/prisma'
 import { getManagementKeyTeam } from '@/lib/mcp/managementKeyTeamScope'
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types'
+import type { UserId, TeamId } from '@/lib/ids'
 
 export async function resolveAgentTeamScope(
-  userId: number,
-  agent: { credentialTeamId: string | null; credentialTeamAccessBinding: string | null },
+  userId: UserId | number,
+  agent: { credentialTeamId: TeamId | string | null; credentialTeamAccessBinding: string | null },
 ): Promise<AgentTokenTeamScope | null> {
   const { credentialTeamId: teamId, credentialTeamAccessBinding: accessBinding } = agent
   if (teamId === null && accessBinding === null) return null

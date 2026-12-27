@@ -12,6 +12,7 @@ import {
   deleteOwnedAgentProviderKey,
   upsertOwnedAgentProviderKey,
 } from "@/lib/agents/visibility";
+import type { AgentId } from "@/lib/ids";
 
 const UNSUPPORTED_AGENT_PROVIDERS = new Set<string>(["custom", "baseten"]);
 
@@ -56,7 +57,7 @@ async function requireOwnedAgent(request: NextRequest, ref: string) {
 
 export async function GET(
   request: NextRequest,
-  props: { params: Promise<{ agentId: string }> },
+  props: { params: Promise<{ agentId: AgentId | string }> },
 ) {
   const params = await props.params;
   const access = await requireOwnedAgent(request, params.agentId);
@@ -96,7 +97,7 @@ export async function GET(
 
 export async function PUT(
   request: NextRequest,
-  props: { params: Promise<{ agentId: string }> },
+  props: { params: Promise<{ agentId: AgentId | string }> },
 ) {
   const params = await props.params;
   const access = await requireOwnedAgent(request, params.agentId);
@@ -173,7 +174,7 @@ export async function PUT(
 
 export async function DELETE(
   request: NextRequest,
-  props: { params: Promise<{ agentId: string }> },
+  props: { params: Promise<{ agentId: AgentId | string }> },
 ) {
   const params = await props.params;
   const access = await requireOwnedAgent(request, params.agentId);

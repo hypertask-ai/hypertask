@@ -3,8 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { agentTokenCredentialFields, createMcpToken } from "@/lib/mcp/auth";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import type { AgentId } from "@/lib/ids";
 
-export async function POST(request: NextRequest, props: { params: Promise<{ agentId: string }> }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ agentId: AgentId | string }> }) {
   const params = await props.params;
   const session = await getSessionUser(request.headers);
   const userId = session?.userId;
@@ -67,7 +68,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ agen
   return NextResponse.json({ success: true, token }, { headers: { "Cache-Control": "no-store" } });
 }
 
-export async function DELETE(request: NextRequest, props: { params: Promise<{ agentId: string }> }) {
+export async function DELETE(request: NextRequest, props: { params: Promise<{ agentId: AgentId | string }> }) {
   const params = await props.params;
   const session = await getSessionUser(request.headers);
   const userId = session?.userId;

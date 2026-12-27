@@ -108,6 +108,7 @@ const getBoardTasks = async (
         customFieldValues: {
           select: { fieldId: true, value: true, numericValue: true },
         },
+        taskReadStates: { where: { userId: currentUserId ?? userId }, select: { lastReadAt: true } },
       },
       relationLoadStrategy: "join",
     });
