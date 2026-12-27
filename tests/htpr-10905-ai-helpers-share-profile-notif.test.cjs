@@ -62,23 +62,26 @@ test("changing notification status joins the user read and returns the user", as
 test("updating a profile picture joins the returned relations", async () => {
   const updateUser = { id: 42, photoURL: "https://example.com/a.png" };
   const queries = {};
-  const { default: handler } = loadModule("src/pages/api/users/updateProfilePicture.ts", {
+  const { POST } = loadModule("src/app/api/users/updateProfilePicture/route.ts", {
     "@/lib/auth/getSessionUser": sessionStub,
     "@/lib/prisma": { default: {
       userPicture: { update: async () => ({ basePhotoURL: "", displayName: "Ada" }) },
       user: { update: async (args) => { queries.user = args; return updateUser; } },
     } },
   });
-  const res = createResponse();
-  await handler({ headers: {}, body: { url: "https://example.com/a.png" } }, res);
-  assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.body, { updateUser });
+  const send = (body) => POST(new Request("https://example.invalid/api/users/updateProfilePicture", { method: "POST", body: JSON.stringify(body) }));
+  const res = await send({ url: "https://example.com/a.png" });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { updateUser });
   assert.deepEqual(queries.user, {
     where: { id: 42 },
     data: { photoURL: "https://example.com/a.png" },
     relationLoadStrategy: "join",
     include: { UserSetting: true, userPicture: true },
   });
+  assert.equal((await send({ url: null, displayName: null })).status, 200);
+  assert.deepEqual(queries.user.data, { photoURL: "", displayName: "Ada" });
+  assert.equal((await send({ url: 7 })).status, 400);
 });
 
 test("reading a share link joins its task", async () => {

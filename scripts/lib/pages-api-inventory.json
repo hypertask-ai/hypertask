@@ -94,9 +94,7 @@
     "src/pages/api/urls/addIntoTask.ts": "active-internal",
     "src/pages/api/urls/fetchUrls.ts": "active-internal",
     "src/pages/api/users/addDevice.ts": "active-internal",
-    "src/pages/api/users/completeOnboardingStep1.ts": "active-internal",
     "src/pages/api/users/getByEmails.ts": "active-internal",
-    "src/pages/api/users/update.ts": "active-internal",
-    "src/pages/api/users/updateProfilePicture.ts": "active-internal"
+    "src/pages/api/users/update.ts": "active-internal"
   }
 }

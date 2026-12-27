@@ -269,7 +269,7 @@ const onboardingSessions = new Map([['ht_session=user-session', userId], ['ht_se
 function setupOnboardingStep1(t, options) {
   t.mock.method(console, 'log', () => {})
   const harness = makeHarness(options)
-  const { default: handler } = loadTs('src/pages/api/users/completeOnboardingStep1.ts', {
+  const { POST } = loadTs('src/app/api/users/completeOnboardingStep1/route.ts', {
     ...harness.aliases,
     '@/lib/auth/getSessionUser': {
       getSessionUser: async (headers) => {
@@ -279,10 +279,12 @@ function setupOnboardingStep1(t, options) {
     },
   })
   const post = async (body, session) => {
-    const response = { status(value) { this.statusCode = value; return this }, json(value) { this.body = value; return this } }
-    const headers = session ? { cookie: `ht_session=${session}` } : {}
-    await handler({ method: 'POST', headers, cookies: session ? { ht_session: session } : {}, body }, response)
-    return response
+    const response = await POST(new NextRequest('https://app.hypertask.ai/api/users/completeOnboardingStep1', {
+      method: 'POST',
+      headers: session ? { Cookie: `ht_session=${session}` } : {},
+      body: JSON.stringify(body),
+    }))
+    return { statusCode: response.status, body: await response.json() }
   }
   return { ...harness, post }
 }

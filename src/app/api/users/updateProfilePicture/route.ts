@@ -1,20 +1,24 @@
-import { NextApiHandler, NextApiRequest, NextApiResponse } from "next";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { methodNotAllowed } from "@/lib/api/methodNotAllowed";
 import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 
-const handler: NextApiHandler = async (
-  req: NextApiRequest,
-  res: NextApiResponse
-) => {
+export const runtime = "nodejs";
+
+const profileBodySchema = z.object({
+  url: z.string().nullish(),
+  displayName: z.string().nullish(),
+});
+
+export async function POST(request: Request): Promise<NextResponse> {
   try {
-    const session = await getSessionUser(
-      new Headers(req.headers as Record<string, string>)
-    );
+    const session = await getSessionUser(request.headers);
     if (!session) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     const userId = session.userId;
-    const { url, displayName } = req.body;
+    const { url, displayName } = profileBodySchema.parse(await request.json());
 
     const userPicture = await prisma.userPicture.update({
       where: {
@@ -48,11 +52,14 @@ const handler: NextApiHandler = async (
       },
     });
 
-    return res.status(200).json({ updateUser });
+    return NextResponse.json({ updateUser });
   } catch (error) {
     console.log("🚀 ~ error:", error);
-    return res.status(400).json({ message: JSON.stringify(error) });
+    return NextResponse.json({ message: JSON.stringify(error) }, { status: 400 });
   }
-};
+}
 
-export default handler;
+export {
+  methodNotAllowed as GET, methodNotAllowed as HEAD, methodNotAllowed as PUT,
+  methodNotAllowed as PATCH, methodNotAllowed as DELETE, methodNotAllowed as OPTIONS,
+};

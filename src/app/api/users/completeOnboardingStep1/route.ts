@@ -1,9 +1,11 @@
-import { NextApiHandler, NextApiRequest, NextApiResponse } from "next";
+import { NextResponse } from "next/server";
 import { z } from "zod";
-
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import { methodNotAllowed } from "@/lib/api/methodNotAllowed";
 import prisma from "@/lib/prisma";
 import { provisionFirstWorkspace } from "@/utils/controllers/users/provisionFirstWorkspace";
+
+export const runtime = "nodejs";
 
 const requiredText = z.string().trim().min(1);
 
@@ -21,15 +23,18 @@ const onboardingStep1Schema = z.preprocess(
   }),
 );
 
-const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse) => {
-  if (req.method !== "POST") return res.status(405).json({ message: "Method not allowed" });
-
+export async function POST(request: Request): Promise<NextResponse> {
   try {
-    const session = await getSessionUser(new Headers(req.headers as Record<string, string>));
-    if (!session) return res.status(401).json({ message: "Unauthorized" });
+    const session = await getSessionUser(request.headers);
+    if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
-    const parsed = onboardingStep1Schema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ message: "Bad request. missing or invalid info" });
+    const parsed = onboardingStep1Schema.safeParse(await request.json().catch((error: unknown) => {
+      console.warn("[users/completeOnboardingStep1] Could not parse request body", error instanceof Error ? error.name : "unknown");
+      return null;
+    }));
+    if (!parsed.success) {
+      return NextResponse.json({ message: "Bad request. missing or invalid info" }, { status: 400 });
+    }
     const { teamTitle, companySize, companyRole } = parsed.data;
 
     const user = await prisma.user.findUnique({
@@ -37,13 +42,13 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
       where: { id: session.userId },
       include: { UserSetting: { include: { user: true, favorites: true } } },
     });
-    if (!user) return res.status(404).json({ message: "User doesn't exist" });
+    if (!user) return NextResponse.json({ message: "User doesn't exist" }, { status: 404 });
 
     const ownedTeam = await prisma.team.findFirst({
       where: { googleAccount: { userId: user.id } },
       orderBy: { createdAt: "asc" },
     });
-    if (ownedTeam) return res.status(200).json({ response: { Project: null, Team: ownedTeam } });
+    if (ownedTeam) return NextResponse.json({ response: { Project: null, Team: ownedTeam } });
 
     const response = await provisionFirstWorkspace(
       user,
@@ -54,12 +59,15 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
       companyRole,
       { createInitialBoard: false },
     );
-    if (!response) return res.status(500).json({ message: "Onboarding step failed" });
-    return res.status(200).json({ response });
+    if (!response) return NextResponse.json({ message: "Onboarding step failed" }, { status: 500 });
+    return NextResponse.json({ response });
   } catch (error) {
     console.error("completeOnboardingStep1 error:", error);
-    return res.status(500).json({ message: "Onboarding step failed" });
+    return NextResponse.json({ message: "Onboarding step failed" }, { status: 500 });
   }
-};
+}
 
-export default handler;
+export {
+  methodNotAllowed as GET, methodNotAllowed as HEAD, methodNotAllowed as PUT,
+  methodNotAllowed as PATCH, methodNotAllowed as DELETE, methodNotAllowed as OPTIONS,
+};
