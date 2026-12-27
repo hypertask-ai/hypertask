@@ -26,7 +26,7 @@ function threadPage(mobile) {
   const Thread = loadModule(`${FOLDER}/index.tsx`, {
     ...nothingBy("./DescriptionContainer/TopRow/DescriptionTopRow", "./UploadingDescription/UploadingDescriptionContainer", "./DescriptionContainer/DescriptionSubTasks/DescriptionSubTasks",
       "@/components/Common/AttachmentsView", "./UploadingComment/UploadingCommentContainer", "./DescriptionContainer/DescriptonBody",
-      "../TaskInfoColumn/TaskInfo", "@/components/Common/RichTextPersonHovercards", "./AgentRunActivityRow", "./CommentCreatedBy", "./CommentTaskActivity", "./CommentOptions/ReplyToComment", "./CommentReactions"),
+      "../TaskInfoColumn/TaskInfo", "../PhoneTicket/PhoneTicketInfo", "@/components/Common/RichTextPersonHovercards", "./AgentRunActivityRow", "./CommentCreatedBy", "./CommentTaskActivity", "./CommentOptions/ReplyToComment", "./CommentReactions"),
     "next/dynamic": { default: () => nothing },
     "./DescriptionContainer/DescriptionSubTasks/DescriptionPages": { default: nothing, LinkedPageList: nothing },
     "./DescriptionContainer/BottomRow/DescriptionReactions": { default: () => React.createElement("button", null, "Add reaction") },

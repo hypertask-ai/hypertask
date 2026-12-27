@@ -1,4 +1,3 @@
-import { HTPR_7732_BASETEN_BYOK_FLAG } from "@/lib/flags/definitions/htpr-7732-baseten-byok";
 import type { NextApiHandler, NextApiRequest, NextApiResponse } from "next";
 import prisma from "@/lib/prisma";
 import { decryptByokSecret, encryptByokSecret } from "@/lib/crypto/byokCipher";
@@ -108,13 +107,12 @@ const handler: NextApiHandler = async (
     return res.status(401).json({ message: "Unauthorized" });
   }
   const getTeamId = req.method === "GET" && typeof req.query.teamId === "string" ? req.query.teamId.trim() : "";
-  const [row, team, basetenEnabled] = await Promise.all([
+  const [row, team] = await Promise.all([
     prisma.user.findUnique({
       where: { id: session.userId },
       select: { id: true, accountId: true },
     }),
     getTeamId ? prisma.team.findUnique({ relationLoadStrategy: "join", where: { id: getTeamId }, select: { googleAccount: { select: { userId: true } }, googleAccountId: true, members: { where: { userId: session.userId, status: "Accepted" }, select: { id: true }, take: 1 } } }) : Promise.resolve(null),
-    getTeamId ? isFeatureEnabled(HTPR_7732_BASETEN_BYOK_FLAG, session.userId) : Promise.resolve(false),
   ]);
   if (!row) {
     return res.status(401).json({ message: "Unauthorized" });
@@ -159,7 +157,7 @@ const handler: NextApiHandler = async (
 
     const visibleProviders = BYOK_PROVIDER_KEYS.filter(
       (provider) =>
-        (provider !== "baseten" || basetenEnabled) &&
+        provider !== "baseten" &&
         (!isGdprSafeModeEnabled(snapshot.aiProviderSettings) ||
           !isByokProviderRestrictedInGdprSafeMode(provider)),
     );
@@ -253,7 +251,7 @@ const handler: NextApiHandler = async (
       if (!(await isFeatureEnabled(HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG, user.id))) {
         return res.status(403).json({ message: "Always use this key is unavailable" });
       }
-      if (alwaysUse && provider === "baseten" && !(await isFeatureEnabled(HTPR_7732_BASETEN_BYOK_FLAG, user.id))) {
+      if (alwaysUse && provider === "baseten") {
         return res.status(403).json({ message: "Always use this key is unavailable" });
       }
       if (alwaysUse && !(await isPaidTeam(teamId))) {
@@ -324,11 +322,7 @@ const handler: NextApiHandler = async (
     }
 
     const disablingBaseten = provider === "baseten" && enabled === false && !hasKeyPayload;
-    if (
-      provider === "baseten" &&
-      !disablingBaseten &&
-      !(await isFeatureEnabled(HTPR_7732_BASETEN_BYOK_FLAG, user.id))
-    ) {
+    if (provider === "baseten" && !disablingBaseten) {
       return res.status(403).json({ message: "Baseten is unavailable" });
     }
 

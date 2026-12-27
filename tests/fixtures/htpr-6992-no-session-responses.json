@@ -267,7 +267,7 @@
       }
     }
   },
-  "src/pages/api/projects/archive.ts": {
+  "src/app/api/projects/archive/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -281,7 +281,7 @@
       }
     }
   },
-  "src/pages/api/projects/boardTasks.ts": {
+  "src/app/api/projects/boardTasks/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -296,7 +296,7 @@
       }
     }
   },
-  "src/pages/api/projects/create.ts": {
+  "src/app/api/projects/create/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -324,7 +324,7 @@
       }
     }
   },
-  "src/pages/api/projects/getAll.ts": {
+  "src/app/api/projects/getAll/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -339,7 +339,7 @@
       }
     }
   },
-  "src/pages/api/projects/getAllMinimal.ts": {
+  "src/app/api/projects/getAllMinimal/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -354,7 +354,7 @@
       }
     }
   },
-  "src/pages/api/projects/getArchived.ts": {
+  "src/app/api/projects/getArchived/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -368,7 +368,7 @@
       }
     }
   },
-  "src/pages/api/projects/getFavorites.ts": {
+  "src/app/api/projects/getFavorites/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -382,7 +382,7 @@
       }
     }
   },
-  "src/pages/api/projects/getFirst.ts": {
+  "src/app/api/projects/getFirst/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -397,7 +397,7 @@
       }
     }
   },
-  "src/pages/api/projects/lastActivity.ts": {
+  "src/app/api/projects/lastActivity/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -454,7 +454,7 @@
       }
     }
   },
-  "src/pages/api/projects/update.ts": {
+  "src/app/api/projects/update/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -468,7 +468,7 @@
       }
     }
   },
-  "src/pages/api/projects/views/create-view.ts": {
+  "src/app/api/projects/views/create-view/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -530,7 +530,7 @@
       }
     }
   },
-  "src/pages/api/projects/views/set-default-order.ts": {
+  "src/app/api/projects/views/set-default-order/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -544,7 +544,7 @@
       }
     }
   },
-  "src/pages/api/projects/views/smart-split.ts": {
+  "src/app/api/projects/views/smart-split/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -573,7 +573,7 @@
       }
     }
   },
-  "src/pages/api/projects/views/switch-view.ts": {
+  "src/app/api/projects/views/switch-view/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -587,7 +587,7 @@
       }
     }
   },
-  "src/pages/api/projects/views/unsaved-view.ts": {
+  "src/app/api/projects/views/unsaved-view/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -601,7 +601,7 @@
       }
     }
   },
-  "src/pages/api/projects/views/update-order.ts": {
+  "src/app/api/projects/views/update-order/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -615,7 +615,7 @@
       }
     }
   },
-  "src/pages/api/projects/views/update-view.ts": {
+  "src/app/api/projects/views/update-view/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -629,7 +629,7 @@
       }
     }
   },
-  "src/pages/api/section/create.ts": {
+  "src/app/api/section/create/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -643,7 +643,7 @@
       }
     }
   },
-  "src/pages/api/section/getAll.ts": {
+  "src/app/api/section/getAll/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -657,7 +657,7 @@
       }
     }
   },
-  "src/pages/api/section/getProjectSections.ts": {
+  "src/app/api/section/getProjectSections/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -671,7 +671,7 @@
       }
     }
   },
-  "src/pages/api/section/rename.ts": {
+  "src/app/api/section/rename/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -699,7 +699,7 @@
       }
     }
   },
-  "src/pages/api/section/update.ts": {
+  "src/app/api/section/update/route.ts": {
     "POST": {
       "status": 401,
       "body": {

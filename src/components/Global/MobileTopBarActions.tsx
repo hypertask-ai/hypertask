@@ -19,9 +19,11 @@ import { isGuestUser } from "@/lib/demo/guest";
 const MobileTopBarActions = ({
   currentUser,
   onCalendar,
+  hideAccount = false,
 }: {
   currentUser: IUser | null;
   onCalendar: boolean;
+  hideAccount?: boolean;
 }) => {
   const setCalendarBoardsOpen = useSetRecoilState(
     calendarBoardsSidebarOpenAtom,
@@ -66,7 +68,7 @@ const MobileTopBarActions = ({
         onClick={() => toggleShowCommands()}
       />
 
-      <button
+      {!hideAccount && <button
         type="button"
         aria-label={profileLabel}
         onClick={openProfile}
@@ -81,7 +83,7 @@ const MobileTopBarActions = ({
             title={currentUser.displayName || currentUser.email}
           />
         )}
-      </button>
+      </button>}
     </>
   );
 };

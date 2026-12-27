@@ -97,7 +97,9 @@ export async function postSignedWebhook(input: {
       durationMs: Date.now() - startedAt,
     }
   } finally {
-    await agent.close().catch(() => {})
+    await agent.close().catch((error: unknown) => {
+      console.warn('[webhook delivery] agent close failed', error)
+    })
   }
 }
 
@@ -107,7 +109,8 @@ async function recordOutcome(id: string, ok: boolean): Promise<void> {
       where: { id },
       data: { lastDeliveryAt: new Date(), lastDeliveryOk: ok },
     })
-  } catch {
+  } catch (error) {
+    console.warn('[webhook delivery] outcome not recorded', error)
   }
 }
 

@@ -105,7 +105,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
   const { filled, emptyFieldOptions } = buildRightColumnFields({ task: currentTask, labelsFromTQ, priority: priority_, size: sizeValue, customEdits });
   const { waitingOnUser, waitingOnAge, waitingOnIsOverdue, pullRequests, openWaitingOnPicker, clearWaitingOn } = useWaitingOnRail({
     taskId: currentTask.id,
-    waitingOnUserId: currentTask.waitingOnUserId,
+    waitingOnUserId: currentTask.waitingOnUserId, sentWaitingOnUser: currentTask.waitingOnUser,
     waitingOnSetAt: currentTask.waitingOnSetAt,
     taskPullRequests: currentTask.pullRequests,
     membersAndOwner,
@@ -234,7 +234,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
           >
             <span className="inline-flex max-w-full items-center gap-1.5 font-medium text-white-black">
               <span className="truncate">
-                {(currentTask.waitingOnAgent?.displayName) || waitingOnUser?.displayName || "Unknown user"}
+                {(currentTask.waitingOnAgent?.displayName) || waitingOnUser?.displayName || (membersAndOwner ? "Unknown user" : "")}
               </span>
               {waitingOnAge && (
                 <span
@@ -373,17 +373,15 @@ const TaskInfo = (props: ITaskInfoContainer) => {
           className="cursor-pointer group"
         >
           <Tooltip portal {...railTooltips.priority} />
-          <Suspense fallback={<></>}>
-            {priority_ ? (
-              <PriorityLabelComponent
-                stopPropogation={false}
-                fontSize={_mbl ? 12 : 13}
-                priority={priority_}
-              />
-            ) : (
-              <ClickableSpan title="No Priority" />
-            )}
-          </Suspense>
+          {priority_ ? (
+            <PriorityLabelComponent
+              stopPropogation={false}
+              fontSize={_mbl ? 12 : 13}
+              priority={priority_}
+            />
+          ) : (
+            <ClickableSpan title="No Priority" />
+          )}
         </TaskInfoValue>
       </TaskInfoRow>
       )}
@@ -397,13 +395,11 @@ const TaskInfo = (props: ITaskInfoContainer) => {
           className="cursor-pointer group"
         >
           <Tooltip portal {...railTooltips.size} />
-          <Suspense fallback={<></>}>
-            <ClickableSpan
-              title={
-                !sizeValue || sizeValue === "-" ? emptySizeLabel : sizeValue
-              }
-            />
-          </Suspense>
+          <ClickableSpan
+            title={
+              !sizeValue || sizeValue === "-" ? emptySizeLabel : sizeValue
+            }
+          />
         </TaskInfoValue>
       </TaskInfoRow>
       )}

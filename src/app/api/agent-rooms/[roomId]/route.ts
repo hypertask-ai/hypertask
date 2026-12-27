@@ -29,7 +29,7 @@ export async function GET(
     return NextResponse.json(
       {
         success: false,
-        error: error instanceof Error ? error.message : "Failed to load room",
+        error: error instanceof AgentRoomError ? error.message : "Failed to load room",
       },
       { status },
     );

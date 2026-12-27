@@ -1,11 +1,15 @@
 import { MobileViewContext } from '@/lib/contexts/mobileContext';
 import React, { ReactNode, useContext, useRef } from 'react'
+export const BELOW_PHONE_BAR_HEIGHT = "min-h-[calc(100svh-var(--mobile-top-bar-h))]";
+
 interface IPageContainer {
   children?: ReactNode;
   bodyClassName?: string;
+  belowPhoneBar?: boolean;
 
 }
-const TaskDetailMainContainer: React.FC<IPageContainer> = ({ children, bodyClassName = "" }) => {
+const TaskDetailMainContainer: React.FC<IPageContainer> = ({ children, bodyClassName = "", belowPhoneBar = false }) => {
+  const phoneHeight = belowPhoneBar ? BELOW_PHONE_BAR_HEIGHT : "min-h-screen";
   const scrollContainer = useRef<HTMLDivElement | null>(null);
   const _mbl = useContext(MobileViewContext);
   return (
@@ -13,7 +17,7 @@ const TaskDetailMainContainer: React.FC<IPageContainer> = ({ children, bodyClass
       ref={scrollContainer}
       className={`
         ${_mbl  
-          ? "@container bg-taskDetailPage flex flex-col w-full min-h-screen items-center"
+          ? `@container bg-taskDetailPage flex flex-col w-full ${phoneHeight} items-center`
           : "@container flex min-w-0 w-full items-center justify-center flex-col min-h-screen bg-taskDetailPage"
         }`}
     >
@@ -23,7 +27,7 @@ const TaskDetailMainContainer: React.FC<IPageContainer> = ({ children, bodyClass
         className={`
         ${bodyClassName}
         ${_mbl
-            ? "bg-taskDetal-container flex flex-col no-scrollbar scrollbar-none w-full  min-h-screen "
+            ? `bg-taskDetal-container flex flex-col no-scrollbar scrollbar-none w-full ${phoneHeight}`
             : "w-full min-w-0 min-h-screen flex flex-col items-start space-y-4 bg-taskDetal-container max-w-[71rem] mx-auto"
           }`}
       >

@@ -83,6 +83,16 @@ export const mobileTopBarTitleAtom = atom<string | null>({
     default: null,
 });
 
+export const phoneTicketBarSlotAtom = atom<{ title: HTMLElement | null; actions: HTMLElement | null }>({
+    key: "phoneTicketBarSlot",
+    default: { title: null, actions: null },
+});
+
+export const phoneTicketBackAtom = atom<{ run: () => void } | null>({
+    key: "phoneTicketBack",
+    default: null,
+});
+
 export const showAccountSwitcherAtom = atom<boolean>({
     key: "showAccountSwitcher",
     default: false,

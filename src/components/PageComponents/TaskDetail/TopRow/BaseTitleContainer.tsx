@@ -14,6 +14,7 @@ interface BaseTitleContainerProps {
   zIndex?: number | string;
   useHorizontalPadding?: boolean;
   clearDesktopNavigation?: boolean;
+  scrollsAway?: boolean;
 }
 
 const BaseTitleContainer: React.FC<BaseTitleContainerProps> = ({
@@ -28,6 +29,7 @@ const BaseTitleContainer: React.FC<BaseTitleContainerProps> = ({
   zIndex: zIndexOverride,
   useHorizontalPadding = true,
   clearDesktopNavigation = false,
+  scrollsAway = false,
 }) => {
   const _mbl = useContext(MobileViewContext);
   const zIndex = zIndexOverride ?? ("var(--z-sticky)");
@@ -38,13 +40,13 @@ const BaseTitleContainer: React.FC<BaseTitleContainerProps> = ({
     _mbl
       ?
         cn(
-          "items-start sticky top-[env(safe-area-inset-top)] border-b",
+          scrollsAway ? "items-start leading-5" : "items-start sticky top-[env(safe-area-inset-top)] border-b",
           dataAttribute === "task-detail" ? "border-border-light-gray-thin" : "border-light-black-border-1",
-          dataAttribute === "task-detail" ? "pt-2" : "pt-4"
+          scrollsAway ? "pt-0" : dataAttribute === "task-detail" ? "pt-2" : "pt-4"
         )
       : "pt-9 items-baseline pb-[8px]",
-    _mbl && dataAttribute === "task-detail" && "task-detail-title-safe-fill",
-    !hasSummary && "pb-3",
+    _mbl && !scrollsAway && dataAttribute === "task-detail" && "task-detail-title-safe-fill",
+    !hasSummary && !scrollsAway && "pb-3",
     !_mbl && showScrollDivider && "shadow-[0_1px_0_0_var(--border-light-gray-thin)]",
     containerClassName
   );

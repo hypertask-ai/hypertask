@@ -5,17 +5,14 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
 
-const flag = "htpr-8054-graphite-2";
 const iconoir = load("src/components/Common/IconoirIcons.tsx");
 const icon = () => React.createElement("svg");
 const tooltip = () => null;
 const hookReact = { ...React, useState: () => [false, () => {}], useMemo: (fn) => fn(), useCallback: (fn) => fn, useEffect: () => {}, useLayoutEffect: () => {} };
 const cn = (...values) => values.filter(Boolean).join(" ");
 
-function common(enabled) {
+function common() {
   return {
-    "@/hooks/useFlag": { useFlag: (key) => key === flag && enabled },
-    "@/lib/flags/definitions/htpr-8054-graphite-2": { HTPR_8054_GRAPHITE_2_FLAG: flag },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
     "@/utils/undoActions/helperFuncs": { cn },
   };
@@ -26,8 +23,8 @@ function documentFor(element, theme) {
   return new JSDOM(html).window.document;
 }
 
-function renderControls(enabled, theme) {
-  const mocks = common(enabled);
+function renderControls(theme) {
+  const mocks = common();
   const Writer = load("src/components/Common/AIWriterButton.tsx", { ...mocks, "./Tooltip": { default: tooltip } }).default;
   const { DesktopAttachment } = load("src/components/Common/AttachmentsUpload/AttachmentControls.tsx", {
     ...mocks,
@@ -46,10 +43,10 @@ function renderControls(enabled, theme) {
   ), theme);
 }
 
-function renderRail({ enabled, wide, pathname, inboxRowFill, board = false }) {
+function renderRail({ wide, pathname, inboxRowFill, board = false }) {
   const { CommandMode } = load("src/models/enums.ts");
   const mocks = {
-    ...common(enabled),
+    ...common(),
     react: hookReact,
     "next/link": { default: "a" },
     "next/dynamic": { default: () => () => null },
@@ -69,7 +66,7 @@ function renderRail({ enabled, wide, pathname, inboxRowFill, board = false }) {
     "@/components/Modals/Settings/settingsNavigation": { useSettingsNavigation: () => ({ openSettings: () => {} }) },
     "@tanstack/react-query": { useQueryClient: () => ({}) },
     "@/store/currentPageActions": { currentPageActionsAtom: "page-actions" },
-    "@/hooks/useFlag": { useFlag: (key) => key === flag ? enabled : false },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/Inbox/useGetNotifications": { prefetchInboxQuery: () => {} },
   };
   const HeaderIconWrapper = load("src/components/PageComponents/Kanban/HeaderComponents/HeaderIconWrapper.tsx", mocks).default;
@@ -83,25 +80,23 @@ function renderRail({ enabled, wide, pathname, inboxRowFill, board = false }) {
   return documentFor(React.createElement(Rail, { variant: board ? "board" : "global", currentUser: { id: 985 }, currentProject: board ? { id: 1, timeTrackingEnabled: true } : null }), "");
 }
 
-for (const theme of ["light", "amoled", "graphite-2"]) {
-  test(`AI controls use the flag's colour in ${theme}`, () => {
-    for (const enabled of [false, true]) {
-      const doc = renderControls(enabled, theme);
-      for (const selector of ["#writer", "#create-comment-ai-writer-button"]) {
-        const control = doc.querySelector(selector);
-        assert.ok(control, selector);
-        assert.equal(control.classList.contains("text-white-black"), enabled);
-        assert.equal(control.classList.contains("text-hypertasks-ai-purple"), !enabled);
-      }
+for (const theme of ["light", "amoled"]) {
+  test(`AI controls use the AI colour in ${theme}`, () => {
+    const doc = renderControls(theme);
+    for (const selector of ["#writer", "#create-comment-ai-writer-button"]) {
+      const control = doc.querySelector(selector);
+      assert.ok(control, selector);
+      assert.equal(control.classList.contains("text-white-black"), false);
+      assert.equal(control.classList.contains("text-hypertasks-ai-purple"), true);
     }
   });
 }
 
-test("rail controls and their RailItem wrappers use flag-controlled corners", () => {
-  for (const enabled of [false, true]) for (const wide of [false, true]) for (const board of [false, true]) {
-    const doc = renderRail({ enabled, wide, board, pathname: "/my-tasks", inboxRowFill: false });
-    const expected = enabled ? "rounded-[4px]" : "rounded-[5px]";
-    const opposite = enabled ? "rounded-[5px]" : "rounded-[4px]";
+test("rail controls and their RailItem wrappers share the same corners", () => {
+  for (const wide of [false, true]) for (const board of [false, true]) {
+    const doc = renderRail({ wide, board, pathname: "/my-tasks", inboxRowFill: false });
+    const expected = "rounded-[5px]";
+    const opposite = "rounded-[4px]";
     const labels = ["Your Kanban boards", "Go to inbox", "Board layout", "Table layout", "Go to calendar", "AI Chat", "Agents"];
     if (board) labels.push("Running timers");
     const selectors = labels.map((label) => `[aria-label="${label}"]`);
@@ -123,10 +118,10 @@ test("rail controls and their RailItem wrappers use flag-controlled corners", ()
 });
 
 test("AI Chat glyph on the inbox always uses the chat icon", () => {
-  for (const enabled of [false, true]) for (const wide of [false, true]) for (const pathname of ["/inbox", "/my-tasks"]) for (const inboxRowFill of [true]) {
-    const doc = renderRail({ enabled, wide, pathname, inboxRowFill });
+  for (const wide of [false, true]) for (const pathname of ["/inbox", "/my-tasks"]) for (const inboxRowFill of [true]) {
+    const doc = renderRail({ wide, pathname, inboxRowFill });
     const chat = doc.querySelector('[aria-label="AI Chat"]');
-    const expected = enabled || (pathname === "/inbox" && inboxRowFill) ? iconoir.IconoirChat : iconoir.IconoirSparks;
+    const expected = pathname === "/inbox" && inboxRowFill ? iconoir.IconoirChat : iconoir.IconoirSparks;
     const glyph = documentFor(React.createElement(expected, { size: 18, strokeWidth: 1.5 }), "");
     assert.equal(chat.querySelector("svg").outerHTML, glyph.querySelector("svg").outerHTML);
     assert.equal(doc.querySelector("aside").hasAttribute("data-inbox-rail"), pathname === "/inbox" && inboxRowFill);

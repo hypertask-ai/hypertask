@@ -1,3 +1,4 @@
+import type { TaskId } from '@/lib/ids';
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams';
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  let taskId: number | undefined;
+  let taskId: TaskId | number | undefined;
   if (query.task) {
     let task;
     try {
