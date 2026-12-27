@@ -1,4 +1,5 @@
 "use client";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { useCalendarView } from "@/hooks/Calendar/useCalendarView";
 import { useCalendarRealtime } from "@/hooks/realtime/useCalendarRealtime";
 import { IAgent, ILabel, ITask, IUser } from "@/models/model";
@@ -77,7 +78,7 @@ interface IContextProps {
   setCurrentDay: Dispatch<SetStateAction<Date>>;
   setCurrentTask: Dispatch<SetStateAction<number>>;
   handleDateSelect: (date: Date | undefined) => void;
-  handleProjectToggle: (projectId: number, checked: boolean) => void;
+  handleProjectToggle: (projectId: ProjectId | number, checked: boolean) => void;
   handleTaskFilterToggle: (
     filterName:
       | "assignees"
@@ -117,7 +118,7 @@ export const CalendarProvider = ({
   accountId,
 }: {
   children: ReactNode;
-  accountId: number;
+  accountId: UserId | number;
 }) => {
   const contextProps = useCalendarView(accountId);
   const projectIds = useMemo(

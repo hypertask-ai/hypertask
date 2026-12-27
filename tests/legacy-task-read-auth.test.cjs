@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { load } = require("./task-route-loader.cjs");
+const { load, loadEndpoint } = require("./task-route-loader.cjs");
 
 const projects = [
   { id: 15, ownerId: 42, members: [] },
@@ -53,7 +53,7 @@ function harness(userId = 42) {
   };
   async function request(route, body) {
     const migrated = ["drafts/getDrafts", "urls/fetchUrls"].includes(route);
-    const handler = migrated ? require("./helpers/app-route-pages.cjs").pagesHandlerForAppRoute(load, `src/app/api/${route}/route.ts`, mocks) : load(`src/pages/api/${route}.ts`, mocks).default;
+    const handler = migrated ? require("./helpers/app-route-pages.cjs").pagesHandlerForAppRoute(load, `src/app/api/${route}/route.ts`, mocks) : loadEndpoint(route, mocks);
     const res = { setHeader() {}, status(code) { this.statusCode = code; return this; }, json(value) { this.body = value; return this; } };
     const method = ["drafts/getDrafts", "tasks/getTaskMinimal", "ai/generateComments"].includes(route) ? "POST" : "GET";
     await handler({ method, query: body, body, headers: {} }, res);
