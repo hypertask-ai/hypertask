@@ -85,6 +85,21 @@ test('a flowY part ignores vertical movement but still checks x, width and the f
   assert.deepEqual(matrix.matrixDifferences(label, 'ticket-long-thread', flow, boxes), [`${label}: comment-box moved 30,0px`]);
 });
 
+test('width-scoped matrix flag changes exempt only matching widths in both diff and settle', () => {
+  const expected = { ...sideBySide, 'ai-sidebar': anchor(0, 0, 320, 900) };
+  const url = 'https://app.hypertask.ai/detail/project-15/10911';
+  const entries = [{ flag: 'htpr-10911-phone-ticket-page', ticket: url, page: 'ticket-short-thread', widths: [390], anchors: ['properties-panel'], reason: 'compact phone fields', approvedIn: url }];
+  const enabled = width => ({ entries, registry: ['htpr-10911-phone-ticket-page'], flags: { 'htpr-10911-phone-ticket-page': true }, width });
+  const boxes = { ...same(), 'properties-panel': null };
+  assert.deepEqual(diff(boxes, enabled(390)), []);
+  assert.equal(diff(boxes, enabled(1440)).length, 1);
+  assert.deepEqual(matrix.requiredMatrixAnchors('ticket-short-thread', 390, expected), ['comment-list', 'properties-panel', 'comment-box']);
+  assert.deepEqual(matrix.requiredMatrixAnchors('ticket-short-thread', 390, expected, enabled(390)), ['comment-list', 'comment-box']);
+  assert.deepEqual(matrix.requiredMatrixAnchors('ticket-short-thread', 1440, expected, enabled(1440)), ['comment-list', 'properties-panel', 'comment-box', 'ai-sidebar']);
+  assert.deepEqual(matrix.validateMatrixFlagChanges(entries, ['htpr-10911-phone-ticket-page'], ['ticket-short-thread']), []);
+  assert.ok(matrix.validateMatrixFlagChanges([{ ...entries[0], widths: [400] }], ['htpr-10911-phone-ticket-page'], ['ticket-short-thread']).length);
+});
+
 test('committed matrix flag changes validate against the registry for every page', () => {
   const entries = JSON.parse(fs.readFileSync(path.join(__dirname, '../e2e/smoke/layout-lock-matrix.flag-changes.json'), 'utf8'));
   const committed = JSON.parse(fs.readFileSync(path.join(__dirname, '../e2e/smoke/layout-lock-matrix.baseline.json'), 'utf8'));

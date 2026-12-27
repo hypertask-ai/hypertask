@@ -136,6 +136,8 @@ for (const name of [...screens, 'ticket from board card']) {
     } else if (screen === 'new-task') {
       await expect(page.locator('#createTaskModal')).toBeVisible()
       await expect(page.locator('#create-task-tiptap-description').first()).toBeVisible()
+    } else if (phone && flags['htpr-10891-my-tasks-phone-cards']) {
+      await expect(page.getByTestId('my-tasks-phone-controls')).toBeVisible()
     } else {
       await expect(page.getByTestId('my-tasks-title')).toBeVisible()
     }
