@@ -147,7 +147,6 @@ test("listener migrates saved themes on width and device scheme changes without 
       "@/hooks/useThemeVisibility": { useThemeVisibility: () => ({ restore: false, loaded: true }) },
       "@/hooks/useFlag": { useFlag: () => false },
       "@/lib/flags/keys": { HTPR_7328_ROUNDED_THEME_FLAG: "htpr-7328-rounded-theme" },
-      "@/lib/flags/definitions/htpr-9000-square-corners": { HTPR_9000_SQUARE_CORNERS_FLAG: "htpr-9000-square-corners" },
       "@/lib/themePreferences": jiti("../src/lib/themePreferences.ts"),
     }, {
       document,
@@ -162,7 +161,7 @@ test("listener migrates saved themes on width and device scheme changes without 
       const preference = normalizeThemePreference(stored, enabled, false);
       const theme = resolveThemePreference(preference === "rounded" && !desktop.matches ? "system" : preference, dark.matches ? "dark" : "light");
       assert.equal(attributes["data-theme"], theme);
-      assert.deepEqual([...classes], resolvedThemeDomMetadata[theme].classes);
+      assert.deepEqual([...classes].filter(name => name !== "ht-square-corners"), resolvedThemeDomMetadata[theme].classes);
       assert.equal(color, resolvedThemeDomMetadata[theme].themeColor);
       assert.equal(document.cookie, `theme=${stored}`);
     };
@@ -221,7 +220,6 @@ test("listener preserves the server theme until restoration switches load", () =
       "@/hooks/useThemeVisibility": { useThemeVisibility: () => ({ restore: true, loaded, system: true, porcelain: true, graphite: false, amoled: true, dia: true }) },
       "@/hooks/useFlag": { useFlag: () => true },
       "@/lib/flags/keys": { HTPR_7328_ROUNDED_THEME_FLAG: "rounded" },
-      "@/lib/flags/definitions/htpr-9000-square-corners": { HTPR_9000_SQUARE_CORNERS_FLAG: "htpr-9000-square-corners" },
       "@/lib/themePreferences": jiti("../src/lib/themePreferences.ts"),
     }, { document, window: { matchMedia: () => media }, MutationObserver: class { observe() {} disconnect() {} } });
     listener();

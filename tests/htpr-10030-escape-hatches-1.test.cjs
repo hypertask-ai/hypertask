@@ -6,9 +6,9 @@ const routeStub = { taskWriteRoute: (options) => options };
 const realtime = (calls) => ({ broadcastBoardChange: (...args) => calls.push(args) });
 
 test("parent writes preserve controller arguments, responses, and board notifications", async () => {
-  for (const [file, body, change] of [
-    ["add-parent", { orphanId: 7, parentId: 8 }, { id: 7, parentTaskId: 8 }],
-    ["remove-parent", { childId: 7 }, { id: 7, parentTaskId: null }],
+  for (const [file, body, change, missing] of [
+    ["add-parent", { orphanId: 7, parentId: 8 }, { id: 7, parentTaskId: 8 }, { status: 400, json: { message: "Missing Required Data" } }],
+    ["remove-parent", { childId: 7 }, { id: 7, parentTaskId: null }, { status: 200, json: "Missing Required Data" }],
   ]) {
     const calls = [];
     const actor = { id: 3 };
@@ -27,7 +27,8 @@ test("parent writes preserve controller arguments, responses, and board notifica
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), result.json);
     assert.deepEqual(calls, [[15, { originUserId: 3 }]]);
-    assert.equal(await (await POST.operation({}, actor)).json(), "Missing Required Data");
+    const refused = await POST.operation({}, actor);
+    assert.deepEqual({ status: refused.status, json: await refused.json() }, missing);
   }
 });
 

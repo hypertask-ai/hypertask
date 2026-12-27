@@ -154,7 +154,7 @@ test('the inbox document is built from a live flag read and never produces a tic
   reset();
   const document = await getServerInboxDocument();
   assert.ok(document);
-  assert.equal(document.flags.values['htpr-9000-square-corners'], undefined);
+  assert.equal(document.flags.values['htpr-8988-chat-window-layout'], undefined);
   const { getServerTicketShell } = require('../src/lib/firstScreen/serverTicketShell.ts');
   assert.equal(await getServerTicketShell(), null);
 });

@@ -154,7 +154,7 @@ export async function mcpHandler(request: Request): Promise<Response> {
         true,
         true,
         true,
-      ), ctx), ctx.user.id), ctx.user.id, { lean: isLeanCodeModeRequest(working) })
+      ), ctx), ctx.user.id), ctx.user.id, { lean: isLeanCodeModeRequest(working), agentId: ctx.agentId })
       if (isLegacySseRequest(working)) {
         return handleLegacySseRequest(working, authInfo, resolvedTools, portableTools)
       }

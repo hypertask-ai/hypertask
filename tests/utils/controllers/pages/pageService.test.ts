@@ -48,7 +48,7 @@ async function demo() {
         currentPage.updatedAt = data.updatedAt
         return { ...currentPage }
       },
-      updateMany: async ({
+      updateManyAndReturn: async ({
         where,
         data,
       }: {
@@ -56,14 +56,14 @@ async function demo() {
         data: Record<string, any>
       }) => {
         if (where.version !== undefined && where.version !== currentPage.version) {
-          return { count: 0 }
+          return []
         }
         if (data.contentHtml !== undefined) currentPage.contentHtml = data.contentHtml
         if (data.contentText !== undefined) currentPage.contentText = data.contentText
         if (data.title !== undefined) currentPage.title = data.title
         currentPage.version += data.version.increment
         currentPage.updatedAt = data.updatedAt
-        return { count: 1 }
+        return [{ ...currentPage }]
       },
     },
     docVersion: {

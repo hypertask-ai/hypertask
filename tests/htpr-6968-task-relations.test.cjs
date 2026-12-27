@@ -161,7 +161,7 @@ const scenarios = {
     ["forged agent ignored", { body: { ...defaults.setRecurrence, agentId: "forged" } }], ["denied", { denied: true, expected: error(404, "Task not found") }],
     ["controller refusal", { result: { status: 409, json: { message: "Conflict" } } }], ["write throws", { writeThrows: "Write unavailable" }],
   ],
-  addParent: [["set", {}], ["missing parent", { body: { orphanId: 42 }, expected: { status: 200, body: "Missing Required Data" } }], ["refused", { result: { status: 409, json: { message: "Cycle" } } }], ["write throws as empty array", { writeThrows: "Write unavailable", expected: { status: 200, body: [] } }]],
+  addParent: [["set", {}], ["missing parent", { body: { orphanId: 42 }, expected: error(400, "Missing Required Data") }], ["refused", { result: { status: 409, json: { message: "Cycle" } } }], ["write throws", { writeThrows: "Write unavailable", expected: error(500, "Internal server error") }]],
   removeParent: [["clear", {}], ["missing child", { body: {}, expected: { status: 200, body: "Missing Required Data" } }], ["refused", { result: { status: 403, json: { message: "Forbidden" } } }], ["write throws as empty array", { writeThrows: "Write unavailable", expected: { status: 200, body: [] } }]],
   addRelations: [
     ["cross-board broadcast", {}], ["same board once", { sameBoard: true }], ["missing", { body: {}, expected: { status: 200, body: "Missing Required Data" } }],

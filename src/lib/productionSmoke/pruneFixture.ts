@@ -24,9 +24,10 @@ export interface CoreSmokePruneDb {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 export function isPrunableSmokeComment(activity: unknown, fixture: CoreSmokePruneFixture): boolean {
-  if (!isRecord(activity) || activity.type !== "TaskAssigned") return false;
+  if (!isRecord(activity) || (activity.type !== "TaskAssigned" && activity.type !== "TaskMove")) return false;
   const { data } = activity;
   if (!isRecord(data) || Number(data.fromUserId) !== fixture.userId) return false;
+  if (activity.type === "TaskMove") return true;
   const { toAgent, toUser } = data;
   return (isRecord(toAgent) && toAgent.id === fixture.agentId) ||
     (isRecord(toUser) && Number(toUser.userId) === fixture.userId);

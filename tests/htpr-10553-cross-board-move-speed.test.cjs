@@ -119,7 +119,7 @@ test("moveTaskToDifferentBoard joins page queries, selects ranking, reuses secti
       },
     },
     member: { findMany: noRows },
-    member_Team: { findFirst: noRows },
+    member_Team: { findMany: async () => [{ userId: 7 }] },
     page: { findMany: noRows },
     estimate: { updateMany: async (query) => estimateWrites.push(query) },
     priority: { updateMany: async (query) => priorityWrites.push(query) },
@@ -159,7 +159,7 @@ test("moveTaskToDifferentBoard joins page queries, selects ranking, reuses secti
   assert.equal(mutations.length, 3);
 
   const nestedLoads = taskQueries.filter((query) => query.include?.subTasks);
-  assert.equal(nestedLoads.length, 3);
+  assert.equal(nestedLoads.length, 2);
   for (const query of nestedLoads) assert.equal(query.relationLoadStrategy, "join");
 
   const joinedPageQueries = pageQueries.filter((query) => query.include);

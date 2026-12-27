@@ -12,7 +12,7 @@ const dir = path.resolve(__dirname, "../.claude/skills/verify-mcp-api");
 const bin = path.join(dir, "bin/ht-verify-api");
 const read = (file) => readFileSync(path.join(dir, file), "utf8");
 const AREAS = ["rest-tasks-boards", "mcp-tools", "auth-oauth", "code-mode", "rate-limit-headers"];
-const { phrases } = require(path.join(dir, "data/search-battery.json"));
+const { phrases, negatedQueries } = require(path.join(dir, "data/search-battery.json"));
 const TOKEN = "sentinel-agent-token-10581";
 const H2S = ["## Sub-features", "## How to get to it (user POV)", "## Driving it with ht-verify-api", "## Gotchas"];
 
@@ -32,8 +32,9 @@ test("the search battery holds 30 distinct phrases with expected tools and actio
   assert.ok(Object.values(phrases).every((expect) => expect.length > 0 && expect.every((entry) => /^hypertask_\w+\.\w+$/.test(entry))));
 });
 
-const LEAN = ["hypertask_code_search", "hypertask_code_execute"];
-const HEALTHY = { discover: true, search: "ranked", codeMode: true, repeatPage: false, toolPadding: 0, cpuError: "Code Mode script used more than 250 ms of CPU", rate: () => ({}) };
+const LEAN = ["hypertask_code_search", "hypertask_code_execute", "hypertask_code_query"];
+const HEALTHY = { discover: true, search: "ranked", codeMode: true, repeatPage: false, toolPadding: 0, cpuError: "Code Mode script used more than 250 ms of CPU", rate: () => ({}), badInputs: {} };
+const BAD_INPUTS = { limit: ["abc", "0"], sort_order: ["invalid"], unknown_param: ["1"] };
 
 function rateHeaders(overrides) {
   const values = { limit: 120, remaining: 119, reset: Math.floor(Date.now() / 1000) + 30, ...overrides };
@@ -49,6 +50,7 @@ function taskPage(cursor, repeatPage) {
 function runTool({ name, arguments: { query, code } }, search) {
   if (name === "hypertask_code_search") {
     if (search === "empty") return { tools: [] };
+    if (search === "destructive-negation" && negatedQueries.includes(query)) return { tools: [{ name: "hypertask_comments", matchedActions: ["delete"] }] };
     const [name, action] = (phrases[query]?.[0] ?? "hypertask_tasks.list").split(".");
     return { tools: [{ name, matchedActions: [search === "wrong-action" ? "other" : action], description: search === "oversized" ? "x".repeat(9000) : "" }] };
   }
@@ -65,7 +67,11 @@ function fixture(behavior) {
     const url = new URL(req.url, "http://fixture");
     if (url.pathname === "/.well-known/oauth-protected-resource") return json(res, 200, { resource: "http://fixture/mcp", authorization_servers: ["https://app.hypertask.ai"] });
     if (req.headers.authorization !== `Bearer ${TOKEN}`) return json(res, 401, { jsonrpc: "2.0", error: { code: -32001, message: "Authentication required." }, id: null }, { "www-authenticate": 'Bearer realm="hypertask-mcp", error="invalid_token", resource_metadata="http://fixture/.well-known/oauth-protected-resource"' });
-    if (url.searchParams.get("sort_order") === "invalid") return json(res, 400, { success: false, error: "sort_order must be asc or desc" });
+    const bad = [...url.searchParams].find(([name, value]) => BAD_INPUTS[name]?.includes(value));
+    if (bad) {
+      const status = behavior.badInputs[`${url.pathname}?${bad.join("=")}`] ?? 400;
+      return json(res, status, { success: status === 200, status }, { "content-type": status === 200 ? "application/json" : "application/problem+json" });
+    }
     const timing = { "server-timing": `auth_db;dur=1.5, total;dur=4.2;desc="${TOKEN}"`, "retry-after": "1", ...rateHeaders(behavior.rate(timed++)) };
     if (url.pathname === "/api/mcp/projects") return json(res, 200, { success: true, projects: [{ id: 1, name: TOKEN }] }, timing);
     if (url.pathname === "/api/mcp/tasks") return json(res, 200, { success: true, ...taskPage(url.searchParams.get("cursor"), behavior.repeatPage) }, timing);
@@ -125,7 +131,10 @@ for (const [area, overrides, expected] of [
   ["code-mode", { codeMode: false }, "code mode exposed for caller"],
   ["code-mode", { cpuError: "Code Mode execution timed out" }, "code execute stops a CPU loop"],
   ["mcp-tools", { toolPadding: 40_000 }, "tools/list size default"],
+  ["code-mode", { search: "destructive-negation" }, "code search negation offers no delete or archive"],
   ["rest-tasks-boards", { repeatPage: true }, "cursor pagination"],
+  ["rest-tasks-boards", { badInputs: { "/api/mcp/tasks?limit=abc": 200 } }, "bad input 400 /api/mcp/tasks?limit=abc"],
+  ["rest-tasks-boards", { badInputs: { "/api/mcp/projects?unknown_param=1": 500 } }, "bad input 400 /api/mcp/projects?unknown_param=1"],
 ]) {
   test(`${area} fails only on: ${expected}`, async (t) => {
     const { cli } = await startFixture(t, overrides);
@@ -166,6 +175,10 @@ test("the nightly workflow drives every area against production and cannot hide 
   const { drive } = workflow.jobs;
   assert.equal(workflow.on.schedule.length, 1);
   assert.ok(Object.hasOwn(workflow.on, "workflow_dispatch"));
+  const prodHealth = yaml.load(readFileSync(path.resolve(__dirname, "../.github/workflows/prod-health.yml"), "utf8"));
+  assert.deepEqual(workflow.on.workflow_run, { workflows: [prodHealth.name], types: ["completed"] });
+  assert.match(drive.if, /github\.event\.workflow_run\.event == 'push'/);
+  assert.match(drive.strategy.matrix.exclude, /github\.event_name == 'workflow_run' && '\[\{"area":"write-idempotency"\}\]' \|\| '\[\]'/);
   assert.deepEqual(workflow.permissions, { contents: "read" });
   assert.deepEqual(drive.strategy.matrix.area, [...AREAS, "write-idempotency"]);
   assert.equal(drive.strategy["fail-fast"], false);

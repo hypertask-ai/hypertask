@@ -23,8 +23,7 @@ function share(overrides = {}) {
 
 function harness(row, { session = null, membership = 201 } = {}) {
   const memberChecks = [];
-  const { default: handler } = loadModule("src/pages/api/share/getSharedTask.ts", {
-    next: {},
+  const { POST: handler } = loadModule("src/app/api/share/getSharedTask/route.ts", {
     "@/lib/prisma": { taskSharing: { findUnique: async () => row } },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => session },
     "@/utils/controllers/tasks/getSharedTask": {
@@ -36,9 +35,8 @@ function harness(row, { session = null, membership = 201 } = {}) {
 }
 
 async function call(handler) {
-  const res = { statusCode: 0, body: null, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
-  await handler({ method: "POST", headers: {}, query: { shareId: "share-1" } }, res);
-  return res;
+  const response = await handler(new Request("https://example.invalid/api/share/getSharedTask?shareId=share-1", { method: "POST" }));
+  return { statusCode: response.status, body: await response.json() };
 }
 
 test("an Anyone link returns only the ids needed to open the ticket, never task content", async () => {
@@ -83,3 +81,12 @@ for (const [name, row] of [
     assert.deepEqual(res.body, {});
   });
 }
+
+test("a missing, empty or repeated share id returns nothing", async () => {
+  const { handler } = harness(share());
+  for (const query of ["", "?shareId=", "?shareId=share-1&shareId=share-2"]) {
+    const response = await handler(new Request(`https://example.invalid/api/share/getSharedTask${query}`, { method: "POST" }));
+    assert.equal(response.status, 400, query);
+    assert.deepEqual(await response.json(), {});
+  }
+});

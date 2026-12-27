@@ -241,7 +241,7 @@ export async function PATCH(
       }
 
       const answeredDecisionRequestWrite = async (tx: import('@prisma/client').Prisma.TransactionClient) => {
-        const claimed = await tx.decisionRequest.updateMany({
+        const updated = await tx.decisionRequest.updateManyAndReturn({
           where: { id: decisionRequest.id, status: DecisionRequestStatus.Pending },
           data: {
             status: DecisionRequestStatus.Answered,
@@ -251,8 +251,7 @@ export async function PATCH(
             answeredAt: new Date(),
           },
         })
-        if (claimed.count === 0) return null
-        return tx.decisionRequest.findUnique({ where: { id: decisionRequest.id } })
+        return updated[0] ?? null
       }
       const answeredDecisionRequest = ctx.teamScope != null ? await prisma.$transaction(async (tx) => {
         await lockTaskTeamScope(tx, decisionRequest.taskId, ctx.user.id, ctx.agentId, ctx.teamScope)
@@ -298,12 +297,11 @@ export async function PATCH(
     }
 
     const cancelledDecisionRequestWrite = async (tx: import('@prisma/client').Prisma.TransactionClient) => {
-      const claimed = await tx.decisionRequest.updateMany({
+      const updated = await tx.decisionRequest.updateManyAndReturn({
         where: { id: decisionRequest.id, status: DecisionRequestStatus.Pending },
         data: { status: DecisionRequestStatus.Cancelled },
       })
-      if (claimed.count === 0) return null
-      return tx.decisionRequest.findUnique({ where: { id: decisionRequest.id } })
+      return updated[0] ?? null
     }
     const cancelledDecisionRequest = ctx.teamScope != null ? await prisma.$transaction(async (tx) => {
       await lockTaskTeamScope(tx, decisionRequest.taskId, ctx.user.id, ctx.agentId, ctx.teamScope)

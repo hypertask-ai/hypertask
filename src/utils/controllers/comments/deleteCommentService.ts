@@ -1,14 +1,28 @@
+import type { Prisma } from '@prisma/client'
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types'
+import type { AgentId, UserId } from '@/lib/ids'
+import { RefusalError } from '@/lib/api/refusalError'
+import { REFUSAL_REASON } from '@/lib/api/refusalReason'
+import { HTPR_11112_COMMENT_DELETE_OWNERSHIP_FLAG, isFeatureEnabled } from '@/lib/flags'
+import { canDeleteComment } from '@/lib/htc/isCommentCreatedByUser'
 import { projectContentAccessWhere } from '@/utils/controllers/projects/getAllIncludes'
 import prisma from '@/lib/prisma'
 import { deleteCommentInTurbopuffer } from '@/utils/controllers/turbopuffer/turbopufferHelper'
 
 export interface DeleteCommentParams {
   commentId: number
-  userId?: number
-  agentId?: string | null
-  teamScope?: AgentTokenTeamScope | null
+  actor: {
+    userId: UserId | number
+    agentId?: AgentId | string | null
+    teamScope?: AgentTokenTeamScope | null
+  }
 }
+
+const commentNotFound = () =>
+  new RefusalError({ status: 404, reason: REFUSAL_REASON.notFound, message: 'Comment not found' })
+
+const deletionForbidden = (message: string) =>
+  new RefusalError({ status: 403, reason: REFUSAL_REASON.forbidden, message })
 
 function isPullRequestUnlinkActivity(activity: unknown): boolean {
   if (!activity || typeof activity !== 'object' || Array.isArray(activity)) return false
@@ -18,29 +32,29 @@ function isPullRequestUnlinkActivity(activity: unknown): boolean {
   return (data as { action?: unknown }).action === 'unlinked'
 }
 
-export async function deleteCommentService(params: DeleteCommentParams) {
-  const { commentId } = params
-
-  const comment = await prisma.comment.findUnique({
+async function removeComment(db: Prisma.TransactionClient, { commentId, actor }: DeleteCommentParams, mayDelete: typeof canDeleteComment) {
+  const comment = await db.comment.findUnique({
     where: { id: commentId },
     select: { id: true, taskId: true, creatorId: true, activity: true }
   })
 
   if (!comment) {
-    throw new Error('Comment not found')
+    throw commentNotFound()
   }
+
+  if (actor.teamScope != null) {
+    await db.$queryRaw`SELECT id FROM "Task" WHERE id = ${comment.taskId} FOR UPDATE`
+    if (!await db.comment.findFirst({
+      where: { id: commentId, task: { project: projectContentAccessWhere(actor.userId, actor.agentId, actor.teamScope) } }, select: { id: true },
+    })) throw commentNotFound()
+  }
+
+  if (!mayDelete(comment, actor.userId)) throw deletionForbidden('You can only delete your own comments')
 
   if (isPullRequestUnlinkActivity(comment.activity)) {
-    throw new Error('Comment cannot be deleted')
+    throw deletionForbidden('Comment cannot be deleted')
   }
 
-  const remove = async (db: typeof prisma | import('@prisma/client').Prisma.TransactionClient) => {
-    if (params.teamScope != null) {
-      await db.$queryRaw`SELECT id FROM "Task" WHERE id = ${comment.taskId} FOR UPDATE`
-      if (params.userId == null || !await db.comment.findFirst({
-        where: { id: commentId, task: { project: projectContentAccessWhere(params.userId, params.agentId, params.teamScope) } }, select: { id: true },
-      })) throw new Error('Comment not found or access denied')
-    }
   await db.notification.updateMany({
     where: { commentId },
     data: { status: 'Deleted' }
@@ -57,7 +71,7 @@ export async function deleteCommentService(params: DeleteCommentParams) {
   })
 
   if (deleteResult.count === 0) {
-    throw new Error('Comment not found')
+    throw commentNotFound()
   }
 
   if (comment.taskId !== null && comment.creatorId !== null) {
@@ -66,12 +80,14 @@ export async function deleteCommentService(params: DeleteCommentParams) {
       data: { totalComments: { decrement: 1 } },
     })
   }
+}
 
-  }
-  if (params.teamScope != null) await prisma.$transaction(remove)
-  else await remove(prisma)
+export async function deleteCommentService(params: DeleteCommentParams) {
+  const remove = (mayDelete: typeof canDeleteComment) => prisma.$transaction((tx) => removeComment(tx, params, mayDelete))
+  const enforceOwnership = await isFeatureEnabled(HTPR_11112_COMMENT_DELETE_OWNERSHIP_FLAG, params.actor.userId)
+  await (enforceOwnership ? remove(canDeleteComment) : remove(() => true))
 
-  await deleteCommentInTurbopuffer(commentId)
+  await deleteCommentInTurbopuffer(params.commentId)
 
   return { deleted: true }
 }

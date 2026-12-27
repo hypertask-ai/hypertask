@@ -1,11 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { randomUUID } from 'crypto'
 import prisma from '@/lib/prisma'
+import { isFeatureEnabled } from '@/lib/flags'
+import { HTPR_11126_OAUTH_INPUT_CORS_FLAG } from '@/lib/flags/definitions/htpr-11126-oauth-input-cors'
+import { hasNulByte, invalidRequest, openCorsPreflight, withOpenCors } from '@/lib/net/publicFormEndpoint'
 import { isValidRedirectUri } from '@/lib/oauth/redirect-uri'
 
+export async function OPTIONS() {
+  if (await isFeatureEnabled(HTPR_11126_OAUTH_INPUT_CORS_FLAG, 0)) return openCorsPreflight()
+  return new Response(null, { status: 204, headers: { Allow: 'OPTIONS, POST' } })
+}
+
 export async function POST(request: NextRequest) {
+  const strictInput = await isFeatureEnabled(HTPR_11126_OAUTH_INPUT_CORS_FLAG, 0)
+  const response = await registerClient(request, strictInput)
+  if (strictInput) return withOpenCors(response)
+  return response
+}
+
+async function registerClient(request: NextRequest, strictInput: boolean) {
   try {
     const body = await request.json()
+    if (strictInput && (body === null || typeof body !== 'object' || Array.isArray(body))) {
+      return invalidRequest('Request body must be a JSON object')
+    }
+    if (strictInput && hasNulByte([body.client_name, ...(Array.isArray(body.redirect_uris) ? body.redirect_uris : [])])) {
+      return invalidRequest('Parameters must not contain NUL characters')
+    }
 
     if (!body.redirect_uris || !Array.isArray(body.redirect_uris) || body.redirect_uris.length === 0) {
       return NextResponse.json(

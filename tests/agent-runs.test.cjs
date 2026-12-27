@@ -80,7 +80,7 @@ function fakeRunTransaction(events = [
       },
     },
     agentRun: {
-      createMany: async ({ data }) => {
+      createManyAndReturn: async ({ data }) => {
         const candidate = data[0];
         const conflict = runs.some(
           (run) =>
@@ -90,14 +90,20 @@ function fakeRunTransaction(events = [
               (candidate.chatSessionId != null &&
                 run.chatSessionId === candidate.chatSessionId)),
         );
-        if (conflict) return { count: 0 };
-        runs.push({ ...candidate, stoppedById: null });
-        return { count: 1 };
+        if (conflict) return [];
+        const run = { ...candidate, stoppedById: null };
+        runs.push(run);
+        return [{ ...run }];
       },
       updateMany: async ({ where, data }) => {
         const matching = runs.filter((run) => runMatches(run, where));
         matching.forEach((run) => Object.assign(run, data));
         return { count: matching.length };
+      },
+      updateManyAndReturn: async ({ where, data }) => {
+        const matching = runs.filter((run) => runMatches(run, where));
+        matching.forEach((run) => Object.assign(run, data));
+        return matching.map((run) => ({ ...run }));
       },
       findFirst: async ({ where }) => runs.find((run) => runMatches(run, where)) ?? null,
       findMany: async () =>

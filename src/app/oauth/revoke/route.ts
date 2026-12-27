@@ -1,6 +1,9 @@
 import { createHash } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { isFeatureEnabled } from '@/lib/flags'
+import { HTPR_11126_OAUTH_INPUT_CORS_FLAG } from '@/lib/flags/definitions/htpr-11126-oauth-input-cors'
+import { invalidRequest, readFormBody } from '@/lib/net/publicFormEndpoint'
 
 const SERIALIZABLE_ATTEMPTS = 3
 
@@ -17,7 +20,13 @@ function noStoreResponse() {
 
 export async function POST(request: NextRequest) {
   try {
-    const formData = await request.formData()
+    const formData = await readFormBody(request)
+    if (!formData) {
+      if (await isFeatureEnabled(HTPR_11126_OAUTH_INPUT_CORS_FLAG, 0)) {
+        return invalidRequest('Request body must be form-encoded')
+      }
+      throw new TypeError('Unreadable OAuth revocation request body')
+    }
     const token = formData.get('token')
     const clientId = formData.get('client_id')
     const tokenTypeHint = formData.get('token_type_hint')

@@ -79,20 +79,25 @@ export async function PATCH(
         select: { id: true },
       });
     }
+    const participantSelect = { draft: true, lastReadAt: true } as const;
     if (markRead) {
       const now = new Date();
-      await prisma.chatSessionParticipant.updateMany({
+      const updated = await prisma.chatSessionParticipant.updateManyAndReturn({
         where: {
           sessionId: access.session.id,
           userId,
           OR: [{ lastReadAt: null }, { lastReadAt: { lt: now } }],
         },
         data: { lastReadAt: now },
+        select: participantSelect,
       });
+      if (updated[0]) {
+        return NextResponse.json({ success: true, participant: updated[0] });
+      }
     }
     const participant = await prisma.chatSessionParticipant.findUnique({
       where,
-      select: { draft: true, lastReadAt: true },
+      select: participantSelect,
     });
 
     return NextResponse.json({ success: true, participant });

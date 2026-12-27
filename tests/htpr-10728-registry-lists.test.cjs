@@ -34,6 +34,7 @@ test("MCP tools and REST routes read the same registry definitions", async () =>
   const sortField = projectsListOperation.sortField.extract(["title"]);
   const projects = { "@/lib/mcp/registry/projects-list": { projectsListOperation: { ...projectsListOperation, sortField } } };
   assert.equal((await list("projects", "sort_by=createdAt", projects)).status, 400);
+  assert.equal((await list("projects", "limit=nope")).status, 400);
 });
 
 const deletedFilter = `filter=${encodeURIComponent(JSON.stringify({ status: "Deleted" }))}`;
@@ -46,7 +47,7 @@ for (const [resource, query, ids, limit = 50] of [
   ["tasks", "project_id=15&created_by=7", []],
   ["projects", "status=Deleted&limit=500", [17, 4062], 100],
   ["projects", `${deletedFilter}&fields=id`, [17, 4062]],
-  ["projects", "status=open&limit=nope&unknown=1", [15, 4060]],
+  ["projects", "status=open&limit=&unknown=1", [15, 4060]],
 ]) {
   test(`legacy GET /api/mcp/${resource}?${query} returns the same rows`, async () => {
     const { status, body } = await list(resource, query);

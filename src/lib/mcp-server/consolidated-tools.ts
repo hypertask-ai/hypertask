@@ -8,6 +8,7 @@ import { nearestFieldName } from './nearest-field'
 import { assertToolProjection, projectToolRows, withSourceFields } from './projectionFields'
 import { createMetaTools } from './deferred-tools'
 import { annotationsForActions } from './config/tool-annotations'
+import { resolveToolAnnotations } from './tool-annotations'
 import type { AgentRole } from '@/lib/mcp/agents/scopes'
 import { runAsAgent } from './utils/actAsAgent'
 import { AuthorizationError, ValidationError } from './utils/errors'
@@ -273,7 +274,7 @@ export function selectMcpTools(
       description: `Does: ${definition.does}\nUse when: ${definition.use_when}\nDo not use when: ${definition.do_not_use_when}\nParameters and caveats: ${definition.parameters_and_caveats}${boardAliasEnabled ? ' board_id is an alias for project_id.' : ''}`,
       parameters,
       inputSchema: schema,
-      annotations: annotationsForActions(Object.values(actions)),
+      annotations: resolveToolAnnotations(definition.name, names),
       outputSchema: CONSOLIDATED_OUTPUT_SCHEMA,
       input_examples: definition.input_examples.filter((example) => names.includes((example as { action: string }).action)),
       ...(topLevelInputFields || inputWrapperFields || taskIdTicketReference ? {
