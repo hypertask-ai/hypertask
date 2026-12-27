@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma";
 import createArchiveActivity from "@/utils/controllers/activities/createArchiveActivity";
 import sendNotificationForTask from "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove";
-import { cancelDueDateJob } from "@/pages/api/queues/duedateQueue";
+import { cancelDueDateJob } from "@/utils/controllers/tasks/duedateQueue";
 import {
   broadcastBoardChange,
   broadcastTaskChange,

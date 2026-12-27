@@ -11,6 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { parse } from 'node-html-parser'
 import { highlightedSearchSnippet } from '../src/lib/search/autocomplete'
 import { parseSearchQuery } from '../src/lib/search/operators'
+import { asPagesHandler } from './helpers/loadModule.cjs'
 
 const require = createRequire(import.meta.url)
 const root = path.resolve(__dirname, '..')
@@ -45,7 +46,7 @@ for (const [file, exports] of [
 const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false })
 const helper = jiti(path.join(root, 'src/utils/controllers/turbopuffer/turbopufferHelper.ts')) as typeof import('../src/utils/controllers/turbopuffer/turbopufferHelper')
 const { turbopufferGetDocuments } = jiti(path.join(root, 'src/utils/controllers/search/document.ts')) as typeof import('../src/utils/controllers/search/document')
-const handler = jiti(path.join(root, 'src/pages/api/search/document.ts')).default as any
+const handler = asPagesHandler(jiti(path.join(root, 'src/app/api/search/document/route.ts')))
 
 const source = fs.readFileSync(path.join(root, 'src/app/search/SearchComp.tsx'), 'utf8')
 const ast = ts.createSourceFile('SearchComp.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)

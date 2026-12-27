@@ -129,7 +129,7 @@ function moveHarness(targetBoard) {
     "@/utils/controllers/getMemberAndOwnerForBoard": { default: async () => [] },
     "@/utils/generateRank": { default: () => "rank" },
     "./getNextUniqueTaskIndex": { getNextUniqueTaskIndex: async () => 9 },
-    "@/pages/api/queues/duedateQueue": { cancelDueDateJob: async () => undefined, scheduleDueDateJob: async () => undefined },
+    "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: async () => undefined, scheduleDueDateJob: async () => undefined },
     "date-fns": { subMinutes: (value) => value },
     "@/utils/controllers/tasks/single": {
       TASK_IDENTITY_CONFLICT_CODE: "task_identity_conflict",

@@ -136,7 +136,7 @@ function saveHarness() {
     "@/utils/controllers/projects/archivedBoardTickets": { archivedBoardTicketRefusal: async () => null },
     "@/utils/controllers/tasks/single": { updateTaskSingle: async (body) => { updates.push(body); return { status: 200, json: { ...body, projectId: 7 } }; } },
     "@/lib/realtime/server": { broadcastBoardChange: async () => {}, broadcastTaskChange: async () => {} },
-    "../queues/duedateQueue": queue, "@/pages/api/queues/duedateQueue": queue,
+    "../queues/duedateQueue": queue, "@/utils/controllers/tasks/duedateQueue": queue,
     "next/server": { NextResponse: { json: Response.json } }, "better-auth/cookies": { parseCookies: () => new Map() },
   };
   stubs["./route"] = moduleWithStubs("src/lib/api/task-writes/route.ts", stubs);

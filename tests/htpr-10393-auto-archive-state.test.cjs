@@ -20,7 +20,7 @@ function loadSweep({ candidates, count }) {
     "@/utils/controllers/tasks/single": { updateTaskSingle: async () => ({ status: 200 }) },
     "@/utils/controllers/activities/createArchiveActivity": { __esModule: true, default: async (args) => effects.activities.push(args) },
     "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": { __esModule: true, default: async (...args) => effects.notifications.push(args) },
-    "@/pages/api/queues/duedateQueue": { cancelDueDateJob: async () => { effects.cancels += 1; } },
+    "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: async () => { effects.cancels += 1; } },
     "@/lib/realtime/server": {
       broadcastBoardChange: async (...args) => effects.boardBroadcasts.push(args),
       broadcastTaskChange: async (...args) => effects.taskBroadcasts.push(args),
@@ -79,7 +79,7 @@ function loadArchive({ taskStatus = "Normal", updateStatus = 200 } = {}) {
     "@/models/model": {},
     "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": { __esModule: true, default: async (...args) => effects.notifications.push(args) },
     "@/utils/controllers/activities/createArchiveActivity": { __esModule: true, default: async (args) => effects.activities.push(args) },
-    "@/pages/api/queues/duedateQueue": { cancelDueDateJob: async () => { effects.cancels += 1; } },
+    "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: async () => { effects.cancels += 1; } },
     "@/utils/controllers/tasks/single": {
       updateTaskSingle: async (newTask) => {
         effects.updates.push(newTask);

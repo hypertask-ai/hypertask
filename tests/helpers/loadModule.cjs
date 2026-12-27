@@ -134,4 +134,12 @@ function findElement(element, type) {
   }
 }
 
-module.exports = { loadModule, loadSource, stubModule, reloadModule, findElement, root };
+function asPagesHandler({ POST }) {
+  return async (req, res) => {
+    const response = await POST(new Request("https://example.invalid", { method: "POST", body: JSON.stringify(req.body) }));
+    const text = await response.text();
+    return res.status(response.status).json(text ? JSON.parse(text) : null);
+  };
+}
+
+module.exports = { loadModule, asPagesHandler, loadSource, stubModule, reloadModule, findElement, root };

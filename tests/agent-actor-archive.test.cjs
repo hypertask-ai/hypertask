@@ -193,7 +193,7 @@ function loadArchiveHandler({
       },
     },
     "@/models/model": {},
-    "@/pages/api/queues/duedateQueue": {
+    "@/utils/controllers/tasks/duedateQueue": {
       cancelDueDateJob: async () => {
         sideEffects.cancelDueDate += 1;
       },

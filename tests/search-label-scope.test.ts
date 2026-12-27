@@ -4,7 +4,7 @@ import path from 'node:path'
 import { createJiti } from 'jiti'
 import { candidateQuery } from '../src/lib/search/chips'
 import { parseSearchQuery } from '../src/lib/search/operators'
-import { stubModule } from './helpers/loadModule.cjs'
+import { stubModule, asPagesHandler } from './helpers/loadModule.cjs'
 
 const root = path.resolve(__dirname, '..')
 type Label = { id: string; value: string; projectId: number }
@@ -131,7 +131,7 @@ test('dedupe trims case-insensitive names, sums counts and preserves all duplica
 })
 
 test('dedupe name selection searches all case and whitespace variants through the real exact-name filters', async () => {
-  const documentHandler = jiti(path.join(root, 'src/pages/api/search/document.ts')).default as any
+  const documentHandler = asPagesHandler(jiti(path.join(root, 'src/app/api/search/document/route.ts')))
   const rows = [...labels, { id: 'padded', value: ' Bug ', projectId: 8 }]
   await lookup({}, { labels: rows, flags: {} })
   state.labelQueries = []

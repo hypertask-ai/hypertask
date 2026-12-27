@@ -301,7 +301,7 @@ test("inline agent image entrypoints, upload transaction and prompts stay wired"
         "@/utils/controllers/getMemberAndOwnerForBoard": {},
         "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": {},
         "@/utils/controllers/activities/createArchiveActivity": {},
-        "@/pages/api/queues/duedateQueue": {},
+        "@/utils/controllers/tasks/duedateQueue": {},
         "@/utils/controllers/activities/createTaskDueDateActivity": {},
       };
       const { createCreateTaskTool } = load("src/lib/ai/tools/createTask.ts", stubs);

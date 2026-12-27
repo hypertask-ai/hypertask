@@ -240,7 +240,7 @@ function harness({ tasks = [task(20)], pages = [page(10)], links = [link(10, 20)
     "@/utils/controllers/getMemberAndOwnerForBoard": { __esModule: true, default: async () => [7] },
     "@/utils/generateRank": { __esModule: true, default: () => "rank" },
     "./getNextUniqueTaskIndex": { getNextUniqueTaskIndex: async () => 100 },
-    "@/pages/api/queues/duedateQueue": { cancelDueDateJob: noop, scheduleDueDateJob: noop },
+    "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: noop, scheduleDueDateJob: noop },
     "date-fns": { subMinutes: (value) => value },
     "@/utils/controllers/tasks/single": single,
     "@/lib/api/errorMessage": { toErrorMessage: (body, fallback) => body?.message ?? fallback },

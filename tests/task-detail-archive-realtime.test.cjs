@@ -60,7 +60,7 @@ function loadArchiveHandler() {
       default: async () => undefined,
     },
     "@/models/model": {},
-    "@/pages/api/queues/duedateQueue": {
+    "@/utils/controllers/tasks/duedateQueue": {
       cancelDueDateJob: async () => undefined,
     },
     "@/utils/controllers/tasks/single": {
@@ -146,7 +146,7 @@ function loadSweepAutoArchives() {
         __esModule: true,
         default: async () => undefined,
       },
-    "@/pages/api/queues/duedateQueue": {
+    "@/utils/controllers/tasks/duedateQueue": {
       cancelDueDateJob: async () => undefined,
     },
     "@/lib/realtime/server": {
