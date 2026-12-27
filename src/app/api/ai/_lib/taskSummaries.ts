@@ -518,7 +518,8 @@ function recoverSummaryText(text?: string) {
     if (typeof parsed.summary === "string" && parsed.summary.trim()) {
       return completeRecoveredSummary(parsed.summary);
     }
-  } catch {
+  } catch (error) {
+    console.warn("[taskSummaries] Could not parse the recovered summary", error instanceof Error ? error.name : "unknown");
   }
 
   const summaryStart = unfenced.indexOf("## What this is");

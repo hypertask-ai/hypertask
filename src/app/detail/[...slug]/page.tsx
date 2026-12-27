@@ -125,7 +125,9 @@ export default async function Page(
     console.warn("[humanBoardActivity] Switch lookup failed", task.id, error);
   }
   try {
-    waitUntil(requestTaskSummaryRefreshOnView({ taskId: task.id, ownerUserId: task.userId }).catch(() => undefined));
+    waitUntil(requestTaskSummaryRefreshOnView({ taskId: task.id, ownerUserId: task.userId }).catch((error: unknown) => {
+      console.warn("[task-summary] Could not refresh the task summary on view", error instanceof Error ? error.name : "unknown");
+    }));
   } catch (error) {
     console.warn("[task-summary] Switch lookup failed", task.id, error);
   }

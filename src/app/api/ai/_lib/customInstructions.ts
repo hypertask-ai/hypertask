@@ -207,7 +207,8 @@ export async function retrieveCustomInstructionFileContext(args: {
     boardMemoryEnabled = configRows.some(
       (row) => row.source === BOARD_MEMORY_CONFIG_SOURCE
     );
-  } catch {
+  } catch (error) {
+    console.warn("[customInstructions] Could not load the board memory setting", error instanceof Error ? error.name : "unknown");
   }
   const rows = await searchCustomInstructionFiles({
     projectId: args.projectId,
@@ -359,7 +360,8 @@ function normalizeTextFromType(text: string, contentType: string, extension: str
   } else if (contentType.includes("json") || extension === "json") {
     try {
       normalized = JSON.stringify(JSON.parse(text), null, 2);
-    } catch {
+    } catch (error) {
+      console.warn("[customInstructions] Could not parse the JSON file", error instanceof Error ? error.name : "unknown");
       normalized = text;
     }
   }
@@ -381,7 +383,8 @@ function getFileNameFromUrl(url: string) {
     const pathname = new URL(url).pathname;
     const name = pathname.split("/").filter(Boolean).pop();
     return name ? decodeURIComponent(name) : "custom-instruction-file";
-  } catch {
+  } catch (error) {
+    console.warn("[customInstructions] Could not read the file name from the URL", error instanceof Error ? error.name : "unknown");
     return "custom-instruction-file";
   }
 }
