@@ -22,6 +22,8 @@ const useFollowers = (task: ITask) => {
       (item: any) => item?.userId === userId && item.taskId === taskId,
     );
 
+    const isSelf = userId === currentUser?.id;
+
     try {
       const response = await postJsonWithResponse("/api/follower/createFollower", {
         userId,
@@ -42,9 +44,10 @@ const useFollowers = (task: ITask) => {
           taskId: task.id,
         });
         toast("Added as follower");
-      } else toast(followNote(response.data));
+      } else if (isSelf) toast(followNote(response.data));
     } catch (error: any) {
-      toast(followNote(error?.response?.data));
+      if (isSelf) toast(followNote(error?.response?.data));
+      else toast("Could not add them as a follower");
     }
   };
 

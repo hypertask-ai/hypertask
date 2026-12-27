@@ -432,6 +432,7 @@ const MyTasksBulkSelectionProviderInner = ({
         await axiosClient.post("/labels/assignLabel", {
           taskId: task.id,
           labelId: label.id,
+          intent: shouldAssign ? "assign" : "remove",
         });
       }, `${selectedTasks.length} tasks updated`),
     [runSameBoardOperation, selectedTasks.length],

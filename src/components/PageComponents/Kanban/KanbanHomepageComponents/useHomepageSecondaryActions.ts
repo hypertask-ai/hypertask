@@ -98,6 +98,7 @@ export const useHomepageSecondaryActions = ({
       const response = await axiosClient.post("/labels/assignLabel", {
         taskId: task.id,
         labelId: label.id,
+        intent: shouldAssign ? "assign" : "remove",
       });
       updateTaskInCache({ taskLabels: response.data }, task.id, currentProject.id, getBulkSourceSectionId(task), currentProject);
     },

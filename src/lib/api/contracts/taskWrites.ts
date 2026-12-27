@@ -30,7 +30,11 @@ export const assigneeBodySchema = z.object({
   agentId,
   intent: z.enum(["assign", "unassign", "toggle"]).optional(),
 });
-export const labelBodySchema = z.object({ taskId: id, labelId: z.string() });
+export const labelBodySchema = z.object({
+  taskId: id,
+  labelId: z.string().min(1),
+  intent: z.enum(["assign", "remove"]).optional(),
+});
 
 export const taskWriteErrorSchema = z.looseObject({ message: z.string(), error: z.string().optional() });
 export const taskPropertyResponseSchema = taskRelationSchema.extend({

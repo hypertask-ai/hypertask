@@ -162,7 +162,7 @@ test("assignLabel broadcasts task:changed to open detail views", async () => {
   const handler = loadHandler("src/pages/api/labels/assignLabel.ts", stubs);
   const res = makeResponse();
   await handler(
-    { method: "POST", body: { taskId: TASK_ID, labelId: 1 }, headers: requestHeaders },
+    { method: "POST", body: { taskId: TASK_ID, labelId: "1" }, headers: requestHeaders },
     res
   );
   assert.equal(res.statusCode(), 200);

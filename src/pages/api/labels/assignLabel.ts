@@ -9,6 +9,7 @@ import {
 } from '@/lib/agentWebhooks/outbox';
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { validateProjectMemberIds } from "@/lib/mcp/tasks/services";
+import { labelBodySchema } from "@/lib/api/contracts/taskWrites";
 import type { IUser } from "@/models/model";
 
 class LabelAssignmentError extends Error {
@@ -47,9 +48,10 @@ export default  async function handler(
       displayName: userRow.displayName ?? undefined,
     } as IUser;
     
-    const {taskId,  labelId} = req.body;
-    if (!taskId || !labelId ) return res.status(400).json({message:"Missing Required Information"})
-    const { projectId, taskLabels, agentWebhookDeliveryIds } =
+    const parsed = labelBodySchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Invalid label assignment" });
+    const { taskId, labelId, intent } = parsed.data;
+    const { changed, projectId, taskLabels, agentWebhookDeliveryIds } =
       await prisma.$transaction(async (tx) => {
       const lockedTasks = await tx.$queryRaw<Array<{ projectId: number }>>`
           SELECT "projectId"
@@ -96,6 +98,12 @@ export default  async function handler(
 
         const labelToCheck = labelsBefore.find((row) => row.labelId === labelId) ?? null;
         let projectId = task.projectId;
+        const alreadyInIntendedState =
+          (intent === "assign" && labelToCheck !== null) ||
+          (intent === "remove" && labelToCheck === null);
+        if (alreadyInIntendedState) {
+          return { changed: false, projectId, taskLabels: labelsBefore, agentWebhookDeliveryIds: [] };
+        }
         let taskLabels;
 
         if (!labelToCheck) {
@@ -136,8 +144,10 @@ export default  async function handler(
             },
           },
         });
-        return { projectId, taskLabels, agentWebhookDeliveryIds };
+        return { changed: true, projectId, taskLabels, agentWebhookDeliveryIds };
       });
+
+    if (!changed) return res.status(200).json(taskLabels);
 
     try {
       await publishAgentWebhookDeliveries(agentWebhookDeliveryIds);
