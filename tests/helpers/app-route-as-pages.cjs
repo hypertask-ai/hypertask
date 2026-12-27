@@ -5,7 +5,7 @@ function asPagesHandler(route) {
       return res.status(405).json({ message: "Method not allowed" });
     }
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(query)) for (const item of [value].flat()) params.append(key, item);
+    for (const [key, value] of Object.entries(query)) for (const item of [value].flat()) if (item !== undefined) params.append(key, String(item));
     const bodyless = method === "GET" || method === "HEAD" || body === undefined;
     const response = await handler(new Request(`https://example.invalid/api/route?${params}`, {
       method, headers: { ...headers, "content-type": "application/json" }, body: bodyless ? undefined : JSON.stringify(body),

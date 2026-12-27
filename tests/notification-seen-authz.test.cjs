@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, "..");
 
 function loadTypeScript(relativePath, stubs) {
   const loaded = load(relativePath, stubs);
-  return asPagesHandler(loaded);
+  return relativePath.startsWith("src/app/api/") ? asPagesHandler(loaded) : loaded.default;
 }
 
 function responseRecorder() {
