@@ -146,10 +146,11 @@ for (const shape of PLAN_SHAPES) {
       for (const conclusions of ciState.cases(verifier.REQUIRED_CI_CONTEXTS)) {
         const label = JSON.stringify(conclusions);
         const ci = requiredCi(verifier.REQUIRED_CI_CONTEXTS, conclusions);
-        const { checksPassed, checksPending } = verifier.emptyPlanGate(ci);
-        const verdict = await shape.judge(verifier, { checksPassed, checksPending });
+        const { checksPassed, checksPending, failed } = verifier.emptyPlanGate(ci);
+        const verdict = await shape.judge(verifier, { checksPassed, checksPending: checksPending || failed });
         const { status, comments } = await postVerdict(verifier, verdict, ci);
         assert.equal(status.state, ciState.state, label);
+        if (ciState.state === "failure") assert.equal(status.description, "FAIL: required check failed", label);
         if (ciState.state === "pending") {
           assert.equal(status.description, WAITING, label);
           assert.deepEqual(comments, [], label);

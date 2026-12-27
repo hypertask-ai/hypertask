@@ -239,3 +239,59 @@ test("the recheck reruns a green head whose recorded base is no longer its base"
   assert.equal(selectDrift([{ number: 1, verifiedBase: BASE }]).length, 1);
   assert.equal(selectDrift([{ number: 1 }]).length, 0);
 });
+
+const CHECK_FAILED = "FAIL: required check failed";
+const REUSED = "PASS: author claude, verifier deepseek/deepseek-v4.1-flash";
+for (const [name, conclusions, state, description] of [
+  ["all green", {}, "success", REUSED],
+  ["one red", { "ci-tests": "failure" }, "failure", CHECK_FAILED],
+  ["one pending", { "secret-scan": null }, "pending", "waiting for required checks"],
+  ["one red and one pending", { "ci-tests": "failure", "secret-scan": null }, "pending", "waiting for required checks"],
+]) test(`a reused pass with required checks ${name} posts ${state}`, async (t) => {
+  const { markCommand, REQUIRED_CI_CONTEXTS } = await load();
+  const head = "d".repeat(40), commit = `repos/${REPO}/commits/${head}`, posted = [];
+  const env = { GITHUB_REPOSITORY: REPO, HEAD_SHA: head, GITHUB_RUN_ID: "10", GITHUB_RUN_ATTEMPT: "1", MARK: "success", MARK_DESCRIPTION: REUSED };
+  const previous = Object.keys(env).map((key) => [key, process.env[key]]);
+  Object.assign(process.env, env);
+  t.after(() => { for (const [key, value] of previous) value === undefined ? delete process.env[key] : (process.env[key] = value); });
+  await markCommand({
+    token: "app-token",
+    now: Date.parse("2026-12-27T12:00:00Z"),
+    fetch: async (_url, options) => { posted.push(JSON.parse(options.body)); return { ok: true }; },
+    gh: ([, url]) => {
+      const reply = url === `${commit}/statuses` ? "[]" : ciReply(url, commit, requiredCi(REQUIRED_CI_CONTEXTS, conclusions));
+      if (!reply) throw new Error(`unexpected gh call: ${url}`);
+      return reply;
+    },
+  });
+  assert.deepEqual(posted.map((status) => [status.state, status.description]), [[state, description]]);
+});
+
+for (const [name, description, conclusions, reruns] of [
+  ["a required-check failure stays put while a check is red", CHECK_FAILED, { "ci-tests": "failure" }, 0],
+  ["a required-check failure stays put while a check is pending", CHECK_FAILED, { "ci-tests": null }, 0],
+  ["a required-check failure reruns once every check is green", CHECK_FAILED, {}, 1],
+  ["a real verdict failure never reruns", "FAIL: author claude, verifier deepseek/deepseek-v4.1-flash", {}, 0],
+]) test(`recheck: ${name}`, async () => {
+  const { rerunRequest, sweep } = await recheck();
+  const { REQUIRED_CI_CONTEXTS } = await load();
+  const head = "d".repeat(40), commit = `repos/${REPO}/commits/${head}`;
+  const statuses = [{ context: "pstack-verifier", state: "failure", description, target_url: `https://github.com/${REPO}/actions/runs/10/attempts/1`, created_at: "2026-12-27T12:00:00Z" }];
+  const writes = [];
+  const call = (args) => {
+    if (args.includes("--method")) { writes.push(args.at(-1)); return ""; }
+    const url = args[1];
+    if (url.startsWith(`repos/${REPO}/pulls?`)) return JSON.stringify([{ number: 5, state: "open", base: { ref: "production", sha: BASE }, head: { sha: head } }]);
+    if (url === `${commit}/statuses`) return JSON.stringify(statuses);
+    if (url === `repos/${REPO}/actions/runs/10`) return JSON.stringify({ path: ".github/workflows/pstack-verifier.yml" });
+    if (url.includes("pstack-verifier-request.yml/runs")) return JSON.stringify({ workflow_runs: [{ id: 77 }] });
+    const reply = ciReply(url, commit, requiredCi(REQUIRED_CI_CONTEXTS, conclusions));
+    if (!reply) throw new Error(`unexpected gh call: ${url}`);
+    return reply;
+  };
+  const expected = Array(reruns).fill(`repos/${REPO}/actions/runs/77/rerun`);
+  assert.equal(await rerunRequest(REPO, head, call), reruns === 1);
+  assert.deepEqual(writes.splice(0), expected);
+  await sweep(REPO, call, { batch: () => ({ exitCode: 0, map: { [head]: statuses } }), env: { GH_TOKEN: "t" } });
+  assert.deepEqual(writes, expected);
+});

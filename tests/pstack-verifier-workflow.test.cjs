@@ -20,7 +20,7 @@ const expected = {
   drive: { contents: "read", packages: "read" },
   "drive-base": { contents: "read", packages: "read" },
   judge: { contents: "read", packages: "read", checks: "read", statuses: "read", actions: "read" },
-  mark: { contents: "read", statuses: "read" },
+  mark: { checks: "read", contents: "read", statuses: "read" },
   post: { actions: "read", checks: "read", contents: "read", "pull-requests": "write", statuses: "read" },
   cancel: { contents: "read", statuses: "read" },
 };
@@ -213,7 +213,7 @@ test("recheck waits on production, reruns only a verifier wait, and pages past a
   const recheck = read(".github/workflows/pstack-verifier-recheck.yml");
   assert.deepEqual(recheck.on.workflow_run.workflows, ["CI Tests", "PR Guards"]);
   assert.equal(recheck.on.workflow_run.workflows.includes("Pstack Verifier Request"), false);
-  assert.deepEqual(recheck.jobs.recheck.permissions, { contents: "read", "pull-requests": "read", statuses: "read", actions: "write" });
+  assert.deepEqual(recheck.jobs.recheck.permissions, { contents: "read", "pull-requests": "read", statuses: "read", checks: "read", actions: "write" });
   assert.deepEqual(Object.keys(recheck.jobs), ["recheck"]);
   assert.deepEqual(Object.keys(recheck.on).sort(), ["schedule", "workflow_dispatch", "workflow_run"]);
   const enabled = (expr, env) => Function(`return (${expr

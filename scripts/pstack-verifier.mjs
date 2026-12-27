@@ -824,6 +824,7 @@ export const BOT_LOGINS = new Set(["dependabot", "dependabot[bot]", "app/dependa
 const BOT_COMMITTERS = new Set([...BOT_LOGINS, "web-flow"]);
 const MANIFEST_BASENAMES = new Set(["package.json", "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock"]);
 export const WAIT_LIMIT_MS = 90 * 60 * 1000;
+export const REQUIRED_CHECK_FAILED = "FAIL: required check failed";
 export const VERIFIER_LOGINS = ["github-actions[bot]", "hypertask-runners[bot]"];
 const VERIFIER_JOBS = new Set(["resolve", "plan", "drive", "judge", "post", "cancel", "pstack-verifier"]);
 export function docsShortcut(files, filesTruncated = false) {
@@ -1002,7 +1003,7 @@ export function statusDescription({ verdict, notes = "", authorFamilies = [], bo
 export function settleWaiting({ runs, statuses, authorFamilies = [], verifierModel = "", now = Date.now(), limitMs = WAIT_LIMIT_MS } = {}) {
   const gate = emptyPlanGate({ runs, statuses });
   if (gate.checksPassed) return { verdict: "PASS+NOTES", state: "success", description: statusDescription({ verdict: "PASS+NOTES", authorFamilies, verifierModel }), notes: "no app path: no user path" };
-  if (!gate.checksPending && gate.failed) return { verdict: "FAIL", state: "failure", description: statusDescription({ verdict: "FAIL", authorFamilies, verifierModel }), notes: "required check failed" };
+  if (!gate.checksPending && gate.failed) return { verdict: "FAIL", state: "failure", description: REQUIRED_CHECK_FAILED, notes: "required check failed" };
   const started = openWaitStartedAt(statuses);
   const age = started ? now - Date.parse(started) : 0;
   if (started && Number.isFinite(age) && age >= limitMs) return { verdict: "FAIL", state: "failure", description: "FAIL: required checks did not finish", notes: "required checks did not finish" };
@@ -1023,6 +1024,15 @@ export async function collectCheckRuns(readPage, pages = 5) {
     if (runs.length >= Number(body?.total_count) || chunk.length < 100) return runs;
   }
   return runs;
+}
+export async function readRequiredChecks(call, repo, sha) {
+  const runs = await collectCheckRuns(async (page) => JSON.parse(call(["api", `repos/${repo}/commits/${sha}/check-runs?per_page=100&page=${page}`])));
+  const { statuses } = JSON.parse(call(["api", `repos/${repo}/commits/${sha}/status`]));
+  return { runs, statuses };
+}
+async function settleRequiredChecks(call, { repo, sha, statuses, ...options }) {
+  const latest = await readRequiredChecks(call, repo, sha);
+  return settleWaiting({ ...options, runs: latest.runs, statuses: [...latest.statuses, ...statuses] });
 }
 export async function waitForCiChecks(read, { sleep = (ms) => new Promise((done) => { setTimeout(done, ms); }), rounds = CI_WAIT_ROUNDS, intervalMs = CI_WAIT_INTERVAL_MS, pending = ciChecksPending } = {}) {
   let runs = [];
@@ -2387,7 +2397,7 @@ async function judgeCommand() {
       }), { pending: (snapshot) => emptyPlanGate(snapshot).checksPending || (bugfixNoPath && reproFirstWaiting(snapshot.runs)) });
       const ready = emptyPlanGate(gate);
       checksPassed = ready.checksPassed;
-      checksPending = ready.checksPending;
+      checksPending = ready.checksPending || ready.failed;
       reproFirst = reproFirstPassed(gate.runs);
     } catch (error) { console.log(`ci checks unread: ${failureText(error)}`); }
   }
@@ -2457,9 +2467,7 @@ export async function postCommand(io = {}) {
   let state = passed ? "success" : saved.verdict === "UNEVALUATED" ? "error" : "failure";
   let description = statusDescription(saved);
   if (passed || saved.verdict === "PENDING") {
-    const runs = await collectCheckRuns(async (page) => JSON.parse(call(["api", `repos/${repo}/commits/${binding.sha}/check-runs?per_page=100&page=${page}`])));
-    const latestPerContext = JSON.parse(call(["api", `repos/${repo}/commits/${binding.sha}/status`])).statuses;
-    const settled = settleWaiting({ runs, statuses: [...latestPerContext, ...statuses], authorFamilies: saved.authorFamilies, verifierModel: saved.verifierModel, now: io.now });
+    const settled = await settleRequiredChecks(call, { repo, sha: binding.sha, statuses, authorFamilies: saved.authorFamilies, verifierModel: saved.verifierModel, now: io.now });
     if (!passed || settled.state !== "success") {
       saved = { ...saved, verdict: settled.verdict, notes: settled.notes };
       state = settled.state;
@@ -2478,10 +2486,16 @@ export async function markCommand(io = {}) {
   if (!["pending", "failure", "success"].includes(mode)) return;
   const repo = requireRepo(process.env.GITHUB_REPOSITORY);
   const binding = bindingNow();
-  const statuses = JSON.parse((io.gh ?? gh)(["api", `repos/${repo}/commits/${binding.sha}/statuses`]));
+  const call = io.gh ?? gh;
+  const statuses = JSON.parse(call(["api", `repos/${repo}/commits/${binding.sha}/statuses`]));
   if (!ownsAppStatus(statuses, binding.run, binding.attempt, true)) { console.log("not owner"); return; }
-  const description = process.env.MARK_DESCRIPTION || (mode === "pending" ? "Planning a user check" : "FAIL: author model unknown");
-  await postStatus({ repo, ...binding, state: mode, description, fetchImpl: io.fetch, token: io.token });
+  let state = mode;
+  let description = process.env.MARK_DESCRIPTION || (mode === "pending" ? "Planning a user check" : "FAIL: author model unknown");
+  if (mode === "success") {
+    const settled = await settleRequiredChecks(call, { repo, sha: binding.sha, statuses, now: io.now });
+    if (settled.state !== "success") ({ state, description } = settled);
+  }
+  await postStatus({ repo, ...binding, state, description, fetchImpl: io.fetch, token: io.token });
 }
 export async function cancelCommand(io = {}) {
   const repo = requireRepo(process.env.GITHUB_REPOSITORY);
