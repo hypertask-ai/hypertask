@@ -146,10 +146,9 @@ export async function updateSection(input: UpdateSectionInput): Promise<UpdateSe
   }
 
   try {
-    const [existing, requestedProjectAccess] = await Promise.all([
-      prisma.section.findUnique({ where: { id: sectionId } }),
-      projectId != null ? canAccessProject(projectId, userId, agentId, teamScope) : null
-    ])
+    const existing = await prisma.section.findUnique({
+      where: { id: sectionId }
+    })
     if (!existing) {
       return { status: 400, json: { message: 'Section not found' } }
     }
@@ -161,7 +160,7 @@ export async function updateSection(input: UpdateSectionInput): Promise<UpdateSe
     const titleChanged =
       section_title != null && section_title !== existing.section_title
 
-    const hasAccess = requestedProjectAccess ?? await canAccessProject(existing.projectId, userId, agentId, teamScope)
+    const hasAccess = await canAccessProject(existing.projectId, userId, agentId, teamScope)
     if (!hasAccess) {
       return { status: 403, json: { message: 'User does not have permission to update this section' } }
     }

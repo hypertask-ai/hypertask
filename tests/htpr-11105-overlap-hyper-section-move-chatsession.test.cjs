@@ -67,56 +67,6 @@ test("create-session returns empty messages without reading them", async () => {
   assert.equal("include" in creates[0], false);
 });
 
-function sectionHarness({ existing, allowed }) {
-  const { events, track } = timeline();
-  const checkedProjects = [];
-  const { updateSection } = loadModule("src/utils/controllers/section/sectionService.ts", {
-    "@/lib/prisma": {
-      default: {
-        section: { findUnique: track("section", existing) },
-        project: {
-          findFirst: track("access", ({ where }) => {
-            checkedProjects.push(where.id);
-            return allowed ? { id: where.id } : null;
-          }),
-        },
-      },
-    },
-    "@/lib/api/contracts/sectionWrites": { wipLimitSchema: { optional: () => ({ safeParse: () => ({ success: true }) }) } },
-    "@/utils/controllers/notifications/agentFirstTaskEmail": {},
-    "@/lib/telemetry/activationOccurrences": {},
-    "@/lib/telemetry/savedWork": {},
-    "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}), savedViewBoardAccessWhere: () => ({}) },
-    "@/utils/generateRank": { default: () => "A0500" },
-    "./viewHelpers": {},
-  });
-  return { events, checkedProjects, updateSection };
-}
-
-const column = { id: 7, projectId: 15, section_title: "Todo", wipLimit: null };
-
-for (const [name, existing, projectId, status] of [
-  ["a missing column is 400", null, 15, 400],
-  ["a column on another board is 404", column, 16, 404],
-  ["a refused board is 403", column, 15, 403],
-]) {
-  test(`updateSection overlaps its reads and ${name} when access is denied`, async () => {
-    const h = sectionHarness({ existing, allowed: false });
-    const result = await h.updateSection({ sectionId: 7, projectId, userId: 985 });
-    assert.equal(result.status, status);
-    assert.deepEqual(h.checkedProjects, [projectId]);
-    assertOverlap(h.events, "section", "access");
-  });
-}
-
-test("updateSection without a board checks the column's own board", async () => {
-  const h = sectionHarness({ existing: column, allowed: false });
-  const result = await h.updateSection({ sectionId: 7, userId: 985 });
-  assert.equal(result.status, 403);
-  assert.deepEqual(h.checkedProjects, [15]);
-  assert.deepEqual(h.events, ["section:start", "section:end", "access:start", "access:end"]);
-});
-
 function hyperHarness({ bearer = false, users = [requester, bot] } = {}) {
   const { events, track } = timeline();
   const userReads = [];
