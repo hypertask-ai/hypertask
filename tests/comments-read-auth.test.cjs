@@ -84,6 +84,7 @@ function harness({ userId = 42 } = {}) {
     "@/utils/controllers/comments/deleteCommentService": { deleteCommentService: async () => { calls.push(["delete"]); } },
     "@/utils/controllers/notifications/creation-service/check-reminder_create-notification": { default: async () => false },
     "@/utils/controllers/notifications/shouldNotify": {},
+    "@/lib/flags": {},
     "@/lib/realtime/server": { broadcastTaskComment: async () => {} },
     "@/utils/controllers/FCM": {},
     "@/utils/controllers/notifications/mentionText": {},

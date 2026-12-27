@@ -37,7 +37,10 @@ function oauthFixture() {
   const authorize = f.load('src/app/oauth/authorize/route.ts', {
     'next/headers': { cookies: async () => activeRequest.cookies },
     '@/lib/auth/devicePairingOAuth': paired,
-    '@/lib/flags': stubFlags({ "htpr-10312-sign-oauth-success-redirect": true }),
+    '@/lib/flags': stubFlags({
+      "htpr-10312-sign-oauth-success-redirect": true,
+      "htpr-11126-oauth-input-cors": true,
+    }),
   });
   const token = f.load('src/app/oauth/token/route.ts', {
     '@/lib/auth/devicePairingOAuth': paired,

@@ -63,7 +63,10 @@ stubModule(path.join(root, "src/lib/prisma.ts"), {
   },
 });
 
-stubModule(path.join(root, "src/lib/flags.ts"), stubFlags({ "htpr-10312-sign-oauth-success-redirect": true }));
+stubModule(path.join(root, "src/lib/flags.ts"), stubFlags({
+  "htpr-10312-sign-oauth-success-redirect": true,
+  "htpr-11126-oauth-input-cors": true,
+}));
 
 const jiti = require("jiti")(
   path.join(root, "tests/oauth-authorize-session-identity-entry.cjs"),

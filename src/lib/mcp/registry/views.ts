@@ -6,6 +6,7 @@ import { VIEW_LIST_SORT_FIELDS } from '@/lib/mcp/views/viewRefusal';
 import { paginationSchema, sortOrderSchema } from '@/lib/mcp-server/validations/common/pagination';
 import { SORTING_MODES, SUBTASK_SETTINGS, type TBoardSortingLevel } from '../../../models/Views/model';
 import { responseObject } from './list-fields';
+import { blankAsMissing, strictIdParam, strictLimitParam } from './list-params';
 
 export const viewVisibilitySchema = z.enum(['Public', 'Private']);
 const viewListSortFieldSchema = z.enum(VIEW_LIST_SORT_FIELDS);
@@ -47,12 +48,10 @@ const viewsListRequestSchema = z
   .extend({ sort_by: viewListSortFieldSchema.optional(), sort_order: sortOrderSchema })
   .strict();
 
-const blankAsMissing = (value: unknown) => value || undefined;
-
 const viewsListRestRequestSchema = z.object({
-  projectId: z.string().regex(/^\d+$/).transform(Number).pipe(z.int().positive()).optional(),
+  projectId: strictIdParam('project_id').optional(),
   visibility: viewsListRequestSchema.shape.visibility,
-  limit: z.string().optional().transform((value) => Math.min(parseInt(value || '50'), 100)),
+  limit: strictLimitParam(50, 100),
   offset: z.string().optional().transform((value) => Math.max(parseInt(value || '0'), 0)),
   sort_by: z.preprocess(blankAsMissing, viewListSortFieldSchema.default('lastUsedAt')),
   sort_order: z.preprocess(blankAsMissing, sortOrderSchema.unwrap().default('desc')),

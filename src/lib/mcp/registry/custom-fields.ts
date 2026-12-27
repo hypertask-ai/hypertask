@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { createCustomField, getCustomFieldsForProject, upsertCustomFieldValue } from '@/utils/controllers/customFields';
 import { responseObject } from './list-fields';
+import { strictIdParam } from './list-params';
 
 const customFieldTypes = ['Number', 'Text', 'Select', 'Date'] as const;
 const positiveIdSchema = (field: 'project_id' | 'task_id') => {
@@ -14,7 +15,7 @@ const customFieldsListRequestSchema = z.object({
 }).strict();
 
 const customFieldsListRestRequestSchema = z.object({
-  project_id: z.string().trim().regex(/^\d+$/).transform(Number).pipe(positiveIdSchema('project_id')),
+  project_id: strictIdParam('project_id'),
 } satisfies Record<keyof typeof customFieldsListRequestSchema.shape, z.ZodType>);
 
 export const customFieldsListOperation = {

@@ -521,16 +521,14 @@ async function updateOwnAgentProfile(
   }
   if (picture) data.photoURL = await storeAgentPicture(agentId, picture.picture)
 
-  let updated = 0
+  let agent: AgentLifecycleRecord | undefined
   try {
-    updated = (await prisma.agent.updateMany({ where, data })).count
+    ;[agent] = await prisma.agent.updateManyAndReturn({ where, data, select: LIFECYCLE_SELECT })
   } finally {
     if (data.photoURL) {
-      await deleteAgentPicture(agentId, updated === 1 ? existing.photoURL : data.photoURL)
+      await deleteAgentPicture(agentId, agent ? existing.photoURL : data.photoURL)
     }
   }
-  if (updated !== 1) return notFound()
-  const agent = await prisma.agent.findFirst({ where, select: LIFECYCLE_SELECT })
   if (!agent) return notFound()
   return NextResponse.json({
     success: true,

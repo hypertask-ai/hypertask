@@ -51,7 +51,7 @@ function harness({ redirectUri = LOOPBACK, grantTypes = ["authorization_code", "
     oAuthClient: { findUnique: async () => ({ client_id: code.client_id, client_name: "Claude Code", grant_types: grantTypes }) },
     oAuthRefreshToken: { findUnique: async ({ where }) => rows.find((row) => row.tokenHash === where.tokenHash) ?? null },
   };
-  const flags = { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG: TEAM_FLAG, ...stubFlags({ [LOCK_FLAG]: lockFlag, [TEAM_FLAG]: true, [REFRESH_FLAG]: refreshFlag }) };
+  const flags = { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG: TEAM_FLAG, ...stubFlags({ [LOCK_FLAG]: lockFlag, [TEAM_FLAG]: true, [REFRESH_FLAG]: refreshFlag, "htpr-11126-oauth-input-cors": true }) };
   const auth = loadModule("src/lib/mcp/auth/verifyJwt.ts", { "@/lib/prisma": { default: prisma }, "@/lib/flags": flags, "@/utils/controllers/logs/createLog": { default: async () => {} } });
   const { POST } = loadModule("src/app/oauth/token/route.ts", {
     "@/lib/prisma": { default: prisma }, "@/lib/flags": flags, "@/lib/mcp/auth": auth,
@@ -143,13 +143,31 @@ test("the mobile app still gets a refresh token while the flag is off", async ()
   assert.equal(h.connections.length, 0);
 });
 
-test("authorization-server metadata advertises refresh_token unless the flag is off", async () => {
-  const grants = async (value) => {
-    const { GET } = loadModule("src/app/.well-known/oauth-authorization-server/route.ts", { "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, ...stubFlags({ [REFRESH_FLAG]: value }) } });
+test("authorization-server metadata advertises refresh_token only when the flag is on for everyone", async (t) => {
+  const redisUrl = process.env.REDIS_URL;
+  delete process.env.REDIS_URL;
+  t.after(() => { if (redisUrl !== undefined) process.env.REDIS_URL = redisUrl; });
+  let userLookups = 0;
+  const METADATA_EVERYONE_FLAG = "htpr-11067-oauth-metadata-everyone";
+  const grants = async (findUnique) => {
+    const { GET } = loadModule("src/app/.well-known/oauth-authorization-server/route.ts", {
+      "@/lib/prisma": { default: { featureFlag: { findUnique }, user: { findUnique: async () => { userLookups += 1; return { id: 6, email: "valentin.yeo@gmail.com" }; } } } },
+    });
     return (await (await GET()).json()).grant_types_supported;
   };
-  assert.deepEqual(await grants(true), ["authorization_code", "refresh_token"]);
-  assert.deepEqual(await grants((_key, userId) => userId === 6), ["authorization_code", "refresh_token"]);
-  assert.deepEqual(await grants(false), ["authorization_code"]);
+  for (const mode of ["OFF", "OWNER_ONLY", "OWNER_AND_QA"]) {
+    assert.deepEqual(await grants(async ({ where }) => (where.key === REFRESH_FLAG ? { mode } : null)), ["authorization_code"], mode);
+  }
+  assert.deepEqual(await grants(async () => null), ["authorization_code"]);
+  assert.deepEqual(await grants(async ({ where }) => (where.key === REFRESH_FLAG ? { mode: "EVERYONE" } : null)), ["authorization_code", "refresh_token"]);
   assert.deepEqual(await grants(async () => { throw new Error("database unavailable"); }), ["authorization_code"]);
+  assert.equal(userLookups, 0);
+  assert.deepEqual(
+    await grants(async ({ where }) => {
+      if (where.key === METADATA_EVERYONE_FLAG) return { mode: "OFF" };
+      if (where.key === REFRESH_FLAG) return { mode: "OWNER_AND_QA" };
+      return null;
+    }),
+    ["authorization_code", "refresh_token"],
+  );
 });

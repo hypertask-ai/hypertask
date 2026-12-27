@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { checkMcpRateLimit, validateMcpAuth } from '@/lib/mcp/auth'
 import { requestFieldError } from '@/lib/mcp/operations/reports/requestFieldError'
+import { parsePositiveInt32 } from '@/lib/mcp/parseInt32Id'
 import { readQueryParams } from '@/lib/mcp/registry/list-fields'
 import { reportsVelocityOperation } from '@/lib/mcp/registry/reports'
 import { loadVelocityReport } from '@/utils/controllers/reports/velocityReport'
@@ -22,6 +23,13 @@ export const GET = wrapMcpRoute(async (request: NextRequest) => {
     const query = readQueryParams(reportsVelocityOperation.restRequest, request.nextUrl.searchParams)
     const parsed = reportsVelocityOperation.restRequest.safeParse(query)
     if (!parsed.success) return requestFieldError(parsed.error, query)
+    const parsedProjectId = parsePositiveInt32(request.nextUrl.searchParams.get('project_id'))
+    if (!parsedProjectId.ok) {
+      return NextResponse.json(
+        buildFieldError('invalid_field', 'project_id', parsedProjectId.message),
+        { status: 400 }
+      )
+    }
 
     const report = await loadVelocityReport({
       projectId: parsed.data.project_id,

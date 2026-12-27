@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AGENT_WEBHOOK_EVENTS } from '@/lib/agentWebhooks/events';
 import { responseObject } from './list-fields';
+import { databaseIdRange } from './list-params';
 
 const agentWebhookActionSchema = z.enum(['get', 'configure', 'test', 'replay', 'rotate', 'delete']);
 
@@ -42,7 +43,8 @@ const agentWebhookRestRequestSchema = z
 const boardWebhookProjectIdSchema = z.coerce
   .number('project_id is required')
   .int('project_id is required')
-  .positive('project_id is required');
+  .positive('project_id is required')
+  .refine(...databaseIdRange('project_id'));
 
 const boardWebhookCreateRestRequestSchema = z.looseObject({
   project_id: boardWebhookProjectIdSchema,

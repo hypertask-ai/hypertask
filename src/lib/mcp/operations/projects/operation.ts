@@ -89,8 +89,7 @@ export async function GET(request: NextRequest) {
         { status: 400 },
       )
     }
-    const limit = Math.min(pagination.data.limit, 100)
-    const offset = pagination.data.offset
+    const { limit, offset } = pagination.data
     const sortBy = projectsListOperation.sortField.safeParse(listQuery?.sortBy || searchParams.get('sort_by') || 'title')
     const legacySortOrder = parseSortOrderParam(searchParams.get('sort_order'), 'asc')
     if (!legacySortOrder) {

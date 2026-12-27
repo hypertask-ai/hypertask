@@ -40,10 +40,10 @@ function harness(contentHtml, { authorized = true, accessible = true } = {}) {
     $queryRaw: async () => [{ id: 1 }],
     page: {
       findUnique: async (args) => { reads.push(args); return { ...page, _count: { links: 0 } }; },
-      updateMany: async ({ where, data }) => {
+      updateManyAndReturn: async ({ where, data }) => {
         assert.equal(where.version, page.version);
         page = { ...page, ...data, version: page.version + data.version.increment };
-        return { count: 1 };
+        return [{ ...page }];
       },
     },
     docVersion: { create: async ({ data }) => { snapshots.push(data); return data; } },

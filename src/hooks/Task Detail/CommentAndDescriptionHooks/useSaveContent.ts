@@ -602,22 +602,18 @@ export default function useSaveContent() {
           })
         );
 
-        if (!_mbl) {
-          toast("Comment added successfully!");
-        }
-
-        let urlsToAdd = [...result.urls, ...AttachmentUrls];
-
-        if (urlsToAdd.length > 0) {
-          await fetch(`/api/urls/addIntoTask`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
+        const urlsToAdd = [...result.urls, ...AttachmentUrls];
+        try {
+          if (urlsToAdd.length > 0) {
+            await postJsonWithResponse("/api/urls/addIntoTask", {
               urlsToAdd,
               commentId: data.id,
               title: currentTask.title,
-            }),
-          });
+            });
+          }
+          if (!_mbl) toast("Comment added successfully!");
+        } catch (error) {
+          notifyError(error, { action: "save-comment-links", fallback: "Your comment was saved, but its links and attachments were not." });
         }
 
         if(result.relations.length>0) addRelationsHandler(result.relations);

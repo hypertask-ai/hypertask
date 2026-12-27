@@ -122,7 +122,9 @@
         {"name": "CallerScopeOnly", "expect": "holds"},
         {"name": "NoPostDeadlineDispatch", "expect": "holds"},
         {"name": "LateCallDrop", "expect": "holds"},
-        {"name": "SerializedWrites", "expect": "holds"}
+        {"name": "SerializedWrites", "expect": "holds"},
+        {"name": "ReadOnlyScope", "expect": "holds"},
+        {"name": "JournalComplete", "expect": "holds"}
       ]
     },
     "code-mode-sandbox-bug": {

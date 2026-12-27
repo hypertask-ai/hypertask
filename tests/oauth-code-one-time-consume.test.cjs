@@ -167,7 +167,7 @@ stubModule('src/lib/prisma.ts', {
   },
 })
 
-stubModule('src/lib/flags.ts', stubFlags({ 'htpr-10376-lock-agent-oauth-scope': false }))
+stubModule('src/lib/flags.ts', stubFlags({ 'htpr-10376-lock-agent-oauth-scope': false, 'htpr-11126-oauth-input-cors': true }))
 stubModule('src/lib/mcp/auth.ts', {
   createOAuthToken: (...args) => {
     calls.mintAttempts.push(args)

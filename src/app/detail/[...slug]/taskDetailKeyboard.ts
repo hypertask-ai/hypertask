@@ -1,6 +1,7 @@
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import { requestCommentSnippetPicker } from "@/lib/snippets";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
+import { canDeleteComment } from "@/lib/htc/isCommentCreatedByUser";
 import { isChatSurfaceElement } from "@/lib/keyboard/chatSurfaceFocus";
 import type { TaskDetailContext } from "./TaskDetailContext";
 import type { TaskDetailCommand } from "./TaskDetailKeyboardContext";
@@ -102,7 +103,8 @@ export function createTaskDetailKeyboard(context: TaskDetailContext) {
     }
 
     if (e.ctrlKey && e.shiftKey && e.key === "#") {
-      idToDelete && setShowCommentDeleteModal(true);
+      const focusedComment = context.comments?.find((comment) => Number(comment.id) === Number(idToDelete));
+      if (canDeleteComment(focusedComment, context.currentUser?.id)) setShowCommentDeleteModal(true);
       return;
     }
 
