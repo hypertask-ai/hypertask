@@ -23,6 +23,7 @@ export async function announcedTicketIds(exclude: readonly number[] = []): Promi
 function toRows(
   entries: readonly {
     timestamp: Date;
+    from?: string | null;
     task: {
       uniqueIndex: number;
       title: string;
@@ -34,8 +35,9 @@ function toRows(
     };
   }[],
 ): ReleaseEventRow[] {
-  return entries.map(({ timestamp, task }) => ({
+  return entries.map(({ timestamp, from, task }) => ({
     timestamp,
+    from,
     task: {
       uniqueIndex: task.uniqueIndex,
       title: task.title,
@@ -65,6 +67,7 @@ export async function selectShippedTickets(
     },
     select: {
       timestamp: true,
+      from: true,
       task: {
         select: {
           uniqueIndex: true,
