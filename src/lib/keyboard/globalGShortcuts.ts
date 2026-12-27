@@ -1,4 +1,5 @@
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
+import { isEditableElement } from "@/utils/aiChat/focusRequestWindow";
 
 export type GlobalGShortcutAction =
   | "Timers"
@@ -110,4 +111,38 @@ export function createGlobalGShortcutCapture({
     event.stopImmediatePropagation();
     void onShortcut(action, event);
   };
+}
+
+export function resolveGlobalPageShortcut(
+  event: Pick<GlobalGShortcutEvent, "altKey" | "keyCode" | "shiftKey">,
+  cmdControl: boolean,
+): Exclude<GlobalGShortcutAction, "Board" | "Calendar"> | null {
+  const { altKey, keyCode, shiftKey } = event;
+  if (keyCode === KeyCodes.THREE) return shiftKey ? "Trash" : null;
+  const modified = cmdControl || shiftKey || altKey;
+  if (keyCode === KeyCodes.SEMICOLON && modified) return null;
+  if (
+    keyCode === KeyCodes.M &&
+    (modified || document.activeElement?.tagName?.toLowerCase() === "select")
+  )
+    return null;
+  const action = GLOBAL_G_SHORTCUTS.get(keyCode);
+  return !action || action === "Board" || action === "Calendar" ? null : action;
+}
+
+export function consumeGPrefix(startedAt: { current: number | null }, delayMs: number) {
+  if (!startedAt.current || Date.now() - startedAt.current >= delayMs) {
+    return false;
+  }
+  startedAt.current = null;
+  return true;
+}
+
+export function isGShortcutFocusBlocked(): boolean {
+  const activeElement = document.activeElement as HTMLElement | null;
+  return (
+    isEditableElement(activeElement) ||
+    Boolean(activeElement?.closest(".ProseMirror, .chatwindow, [role='dialog']")) ||
+    Boolean(document.querySelector(".modal.show"))
+  );
 }

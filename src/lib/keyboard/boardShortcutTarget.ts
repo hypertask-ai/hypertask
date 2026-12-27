@@ -66,3 +66,13 @@ export const boardFromDeviceFirst = async (
   void queryClient.prefetchQuery(boardListQuery(userId, fetchBoards));
   return cachedBoard;
 };
+
+export const previousBoardIdFromCookie = (cookies: string): number => {
+  const value = cookies
+    .split("; ")
+    .find((cookie) => cookie.startsWith("previousBoard="))
+    ?.split("=")[1];
+  return Number(
+    decodeURIComponent(value ?? "").split("|&|")[0]?.replace("project-", ""),
+  );
+};
