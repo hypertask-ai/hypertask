@@ -25,17 +25,18 @@ export async function adoptGuestBoards(
     const previousSession = verifySession(previousSessionToken ?? undefined);
     if (!previousSession || await isSessionTokenRevoked(previousSessionToken ?? undefined, { failClosed: true })) return 0;
 
-    const guest = await prisma.user.findUnique({
-      where: { id: previousSession.id },
-      select: { id: true, uid: true },
-    });
+    const [guest, target] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: previousSession.id },
+        select: { id: true, uid: true },
+      }),
+      prisma.user.findUnique({
+        where: { id: targetUserId },
+        select: { accountId: true },
+      }),
+    ]);
     if (!guest?.uid || !shouldAdoptGuest(guest, targetUserId)) return 0;
     const { id: guestId, uid: guestUid } = guest;
-
-    const target = await prisma.user.findUnique({
-      where: { id: targetUserId },
-      select: { accountId: true },
-    });
     if (!target?.accountId) return 0;
 
     const [ownedBoards, memberships] = await Promise.all([
