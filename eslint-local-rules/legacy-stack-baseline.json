@@ -122,7 +122,6 @@
     "src/components/PageComponents/Pricing/pricing-settings.tsx",
     "src/components/generalCommandActions.ts",
     "src/components/sidebars/RightSidebar/Notifications Sidebar/EmailNotificationsSidebar.tsx",
-    "src/components/sidebars/leftSidebar.tsx",
     "src/utils/axiosClient.ts"
   ],
   "nookies": [],
