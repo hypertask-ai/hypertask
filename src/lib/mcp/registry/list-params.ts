@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams';
-import { positiveIdParam } from './rest-fields';
 
 export const blankAsMissing = (value: unknown) => value || undefined;
 
@@ -12,7 +11,7 @@ export const databaseIdRange = (name: string) =>
 
 const positiveIntegerParam = (name: string) => {
   const message = `${name} must be a positive integer`;
-  return z.string(message).trim().pipe(positiveIdParam(message));
+  return z.string(message).trim().regex(/^\d+$/, message).transform(Number).pipe(z.int(message).positive(message));
 };
 
 export const strictIdParam = (name: string) => positiveIntegerParam(name).refine(...databaseIdRange(name));

@@ -167,7 +167,7 @@ test("custom fields and webhooks refuse oversized board ids before reading data"
   });
   const webhooks = loadModule("src/lib/mcp/operations/webhooks/operation.ts", {
     ...routeStubs,
-    "@/lib/api/refusal": { refusalOf: () => null },
+    "@/lib/api/refusal": { RefusalError: class extends Error {}, refusalOf: () => null },
     "@/lib/webhooks/signingKeyStore": {},
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
     "@/lib/mcp/webhooks/ssrfGuard": {},
