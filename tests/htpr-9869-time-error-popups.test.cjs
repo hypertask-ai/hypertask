@@ -7,15 +7,20 @@ const ts = require("typescript");
 const files = {
   "src/app/time/TimeComp.tsx": {
     catches: {
-      "edit-time-entry": "Unable to edit time entry",
-      "delete-time-entry": "Unable to delete time entry",
       "stop-timer": "Unable to stop timer",
       "pause-timer": "Unable to pause timer",
       "resume-timer": "Unable to resume timer",
       "add-time-entry": "Unable to add time entry",
       "bulk-delete-time-entries": "Unable to delete time entries",
     },
-    validations: 6,
+    validations: 4,
+  },
+  "src/app/time/TimeEntryRowContent.tsx": {
+    catches: {
+      "edit-time-entry": "Unable to edit time entry",
+      "delete-time-entry": "Unable to delete time entry",
+    },
+    validations: 2,
   },
   "src/components/Modals/TimeLog/TimeLogModal.tsx": {
     catches: {
