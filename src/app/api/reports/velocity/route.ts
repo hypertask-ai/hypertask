@@ -25,8 +25,14 @@ export async function GET(request: NextRequest) {
 
 async function getVelocityReport(request: NextRequest) {
   const [session, currentUser] = await Promise.all([
-    getSessionUser(request.headers).catch(() => null),
-    loadCurrentUser(request.headers, true).catch(() => null),
+    getSessionUser(request.headers).catch((error: unknown) => {
+      console.warn("[reports/velocity] session lookup failed", { errorName: error instanceof Error ? error.name : "unknown" });
+      return null;
+    }),
+    loadCurrentUser(request.headers, true).catch((error: unknown) => {
+      console.warn("[reports/velocity] current user lookup failed", { errorName: error instanceof Error ? error.name : "unknown" });
+      return null;
+    }),
   ]);
   const cookieUser = currentUser
     ? currentUser.user
