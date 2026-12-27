@@ -39,6 +39,7 @@ export function appTaskWriteHandlers(
   routes: Partial<Record<AppMethod | "*", () => Promise<TaskWriteRoute>>>,
   options: {
     methodNotAllowed?: unknown;
+    responseHeaders?: Record<string, string>;
     authorizationEndpoint?: "mention-search" | "shared-session" | "task-write";
     authenticate?: (headers: Headers) => Promise<SessionUser | null>;
   } = {},
@@ -86,7 +87,11 @@ export function appTaskWriteHandlers(
       }
     }
   };
-  const bind = (method: AppMethod): AppRouteHandler => (request) => handle(request, method);
+  const bind = (method: AppMethod): AppRouteHandler => async (request) => {
+    const response = await handle(request, method);
+    for (const [name, value] of Object.entries(options.responseHeaders ?? {})) response.headers.set(name, value);
+    return response;
+  };
   return {
     GET: bind("GET"), HEAD: bind("HEAD"), POST: bind("POST"), PUT: bind("PUT"),
     PATCH: bind("PATCH"), DELETE: bind("DELETE"), OPTIONS: bind("OPTIONS"),

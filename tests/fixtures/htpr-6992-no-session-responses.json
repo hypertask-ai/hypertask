@@ -797,7 +797,7 @@
       }
     }
   },
-  "src/pages/api/tasks/detailMeta.ts": {
+  "src/app/api/tasks/detailMeta/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -867,7 +867,7 @@
       }
     }
   },
-  "src/pages/api/tasks/getTask.ts": {
+  "src/app/api/tasks/getTask/route.ts": {
     "GET": {
       "status": 401,
       "body": {
