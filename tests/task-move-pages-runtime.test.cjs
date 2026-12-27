@@ -20,14 +20,14 @@ function setSafeImportEnvironment() {
   ).toString("base64");
 }
 
-test("the legacy task-move route loads in its Node server runtime", () => {
+test("the task-move route loads in its Node server runtime", () => {
   setSafeImportEnvironment();
 
   const jiti = require("jiti")(
     path.join(root, "tests/task-move-pages-runtime-jiti-entry.cjs"),
     { interopDefault: true, alias: { "@": path.join(root, "src") } },
   );
-  const route = jiti(path.join(root, "src/pages/api/tasks/moveTask.ts"));
+  const route = jiti(path.join(root, "src/app/api/tasks/moveTask/route.ts"));
 
-  assert.equal(typeof route.default, "function");
+  assert.equal(typeof route.PUT, "function");
 });

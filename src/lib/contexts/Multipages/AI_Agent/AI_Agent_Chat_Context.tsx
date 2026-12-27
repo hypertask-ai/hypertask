@@ -1,4 +1,5 @@
 "use client";
+import type { ProjectId, TeamId } from "@/lib/ids";
 import type { FileItem } from "@/components/Common/AttachmentsUpload/FileUploadHandler";
 import { useAiChat } from "@/hooks/MultiPages/AIChat/useAiChat";
 import toast from "react-hot-toast";
@@ -64,14 +65,14 @@ export interface ChatContextType {
   chatMounted: boolean;
   setChatMounted: Dispatch<SetStateAction<boolean>>;
   currentAiOption: TAiModal;
-  modelTeamId: string | null;
+  modelTeamId: TeamId | string | null;
   modelBilling: TeamBillingSnapshot | null;
   displayAiOptions: TAiModal[];
   editor: Editor | null;
   editorEnabled: boolean;
   editorMountProps: {
     contextCallback: (node: any) => void;
-    projectId?: number;
+    projectId?: ProjectId | number;
     onEditor: (editor: Editor | null) => void;
     listening?: boolean;
   };

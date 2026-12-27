@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { load } = require("./task-route-loader.cjs");
+const { load, loadEndpoint } = require("./task-route-loader.cjs");
 const { pins } = require("./helpers/htpr-6992-pins.cjs");
 const pin = pins("a1-lifecycle");
 const globalAssigneeLoop = "for(constassigneeofassigneesas(IUser|IAgent)[]){if(isAgentAssignee(assignee)){agentAssigneeIds.push(assignee.id);constagentOwnerId=awaitgetActiveAgentOwnerId(assignee.id);if(agentOwnerId!=null){assigneeUserIds.push(agentOwnerId);normalizedAssignees.push({userId:agentOwnerId,agentId:assignee.id,});}else{hasInvalidAssignee=true;}}elseif(typeofassignee.id===\"number\"){assigneeUserIds.push(assignee.id);normalizedAssignees.push({userId:assignee.id});}else{hasInvalidAssignee=true;}}";
@@ -147,7 +147,7 @@ function fixture(kind, scenario) {
     "@/utils/controllers/tasks/addRelatedTasks": { addRelatedTasks: record("relations", { status: 200, json: [{ id: 9 }] }) },
     "@/utils/controllers/urls/addIntoTaskDesc": { default: record("urls", undefined) },
   };
-  return { current: load(`src/pages/api/tasks/${paths[kind]}.ts`, mocks).default, web: load(`src/lib/api/task-writes/${operations[kind]}.ts`, mocks).POST, effects, background, session };
+  return { current: loadEndpoint(`tasks/${paths[kind]}`, mocks), web: load(`src/lib/api/task-writes/${operations[kind]}.ts`, mocks).POST, effects, background, session };
 }
 async function invoke(fx, body, target, scenario, method = "POST") {
   const token = scenario.signedAgent ? "agent-token" : "user-token";
