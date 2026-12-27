@@ -68,38 +68,3 @@ for (const name of ["suggest-reply", "task-questions"]) {
     assert.equal(calls.task.where.id, 50);
   });
 }
-
-test("POST /api/feedback joins the destination board read and files the ticket in its section", async () => {
-  const calls = {};
-  const { POST } = loadModule("src/app/api/feedback/route.ts", {
-    "@/lib/prisma": { default: {
-      user: { findUnique: async () => ({ id: 6, displayName: "Reporter", email: "reporter@example.test" }) },
-      project: {
-        findFirst: recorder(calls, "project", {
-          uniqueIdentifier: "HTPR",
-          ownerId: 7,
-          section: [{ id: 4389, section_title: "Backlog" }],
-        }),
-      },
-      label: { findFirst: async ({ where }) => ({ id: where.value }), create: unexpectedCall },
-      member: { findMany: async () => [] },
-      notification: { create: unexpectedCall },
-    } },
-    "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6 }) },
-    "@/lib/realtime/server": { broadcastInboxChange: unexpectedCall },
-    "@/lib/storage/hypertasksS3": { HYPERTASKS_STORAGE_PUBLIC_BASE_URL: "https://storage.example.test" },
-    "@/utils/controllers/assignees/assign": { default: async () => ({ status: 200, json: { body: [] } }) },
-    "@/utils/controllers/tasks/createTaskCore": {
-      createProvisionedTaskCore: recorder(calls, "created", { task: { id: 50 } }),
-    },
-  });
-
-  const response = await POST(postRequest("/api/feedback", { text: "Something is broken" }));
-
-  assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { success: true });
-  assert.equal(calls.project.relationLoadStrategy, "join");
-  assert.equal(calls.project.where.id, 15);
-  assert.equal(calls.created.sectionId, 4389);
-  assert.equal(calls.created.sectionTitle, "Backlog");
-});

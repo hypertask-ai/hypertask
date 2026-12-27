@@ -215,7 +215,6 @@ export async function POST(request: NextRequest) {
         select: { id: true, displayName: true, email: true },
       }),
       prisma.project.findFirst({
-        relationLoadStrategy: "join",
         where: { id: FEEDBACK_PROJECT_ID, status: "Normal" },
         select: {
           uniqueIdentifier: true,
