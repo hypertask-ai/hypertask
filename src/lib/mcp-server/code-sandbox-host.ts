@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
-import { CODE_MODE_LIMITS, guestSource } from './code-sandbox'
+import { CODE_MODE_LIMITS, FLUENT_CLIENT, guestSource } from './code-sandbox'
 
 type WorkerMessage =
   | { type: 'ready' }
@@ -14,7 +14,7 @@ const WORKER_FILE = path.join(process.cwd(), 'src', 'lib', 'mcp-server', 'code-s
 let running = 0
 
 const TRACK_CALLS = `(async (run) => {
-  const { apply } = Reflect, { then, finally: settle } = Promise.prototype, { create, defineProperties, freeze } = Object
+  const { apply } = Reflect, { then, finally: settle } = Promise.prototype, { defineProperties } = Object
   const entries = []
   const track = (promise) => {
     const entry = { promise, handled: false, settled: false }
@@ -23,8 +23,7 @@ const TRACK_CALLS = `(async (run) => {
     apply(then, promise, [done, done])
     const chain = (onValue, onError) => {
       entry.handled = true
-      const next = apply(then, promise, [onValue, onError])
-      return typeof onError === 'function' ? next : track(next)
+      return track(apply(then, promise, [onValue, onError]))
     }
     return defineProperties(promise, {
       constructor: { value: undefined },
@@ -34,8 +33,7 @@ const TRACK_CALLS = `(async (run) => {
     })
   }
   const { call } = hypertask
-  const tracked = create(null, { call: { value: freeze((name, args) => track(call(name, args))), enumerable: true } })
-  const output = await run(freeze(tracked))
+  const output = await run(${FLUENT_CLIENT}((name, args) => track(call(name, args))))
   for (let idleTurns = 0; idleTurns < 20; idleTurns++) {
     for (const entry of entries) {
       if (entry.handled && entry.settled) continue
@@ -61,13 +59,14 @@ function workerInput(code: string) {
   }
 }
 
-export async function executeCodeWorker(code: string, call: (name: string, args: unknown, index: number) => Promise<unknown>, onLog?: (text: string) => void): Promise<unknown> {
+export async function executeCodeWorker(code: string, call: (name: string, args: unknown, index: number) => Promise<unknown>, onLog?: (text: string) => void, maxInFlight = 1): Promise<unknown> {
   if (code.length > CODE_MODE_LIMITS.maxCodeLength) throw new Error('Code Mode script is too long')
   if (running >= CODE_MODE_LIMITS.maxConcurrent) throw new Error('Code Mode is busy; retry shortly')
   const runInCallerContext = AsyncLocalStorage.snapshot()
   const deadline = Date.now() + CODE_MODE_LIMITS.timeoutMs
   let active = true
-  let queue = Promise.resolve()
+  const waiting: Extract<WorkerMessage, { type: 'call' }>[] = []
+  let inFlight = 0
   let watch: ReturnType<typeof setInterval> | undefined
   let worker: Worker | undefined
   running++
@@ -91,6 +90,17 @@ export async function executeCodeWorker(code: string, call: (name: string, args:
           })
         }
       }
+      const startWaitingCalls = () => {
+        while (inFlight < maxInFlight) {
+          const next = waiting.shift()
+          if (!next) return
+          inFlight++
+          void dispatch(next).finally(() => {
+            inFlight--
+            startWaitingCalls()
+          })
+        }
+      }
       guest.once('error', (error) => {
         console.warn('[code-mode] worker failed', { errorName: error instanceof Error ? error.name : 'unknown' })
         reject(new Error('Code Mode stopped because of a server fault'))
@@ -98,7 +108,10 @@ export async function executeCodeWorker(code: string, call: (name: string, args:
       guest.once('exit', () => reject(new Error('Code Mode stopped unexpectedly')))
       guest.on('message', (message: WorkerMessage) => {
         if (message.type === 'ready') started = guest.performance.eventLoopUtilization()
-        else if (message.type === 'call') queue = queue.then(() => dispatch(message))
+        else if (message.type === 'call') {
+          waiting.push(message)
+          startWaitingCalls()
+        }
         else if (message.type === 'log') onLog?.(message.text)
         else if (message.type === 'error') reject(new Error(message.message))
         else resolve(JSON.parse(message.text))

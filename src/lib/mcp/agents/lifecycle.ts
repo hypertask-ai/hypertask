@@ -45,10 +45,11 @@ export type AgentLifecycleDatabase = {
       where: OwnedAgentWhere
       select: typeof LIFECYCLE_SELECT
     }): Promise<AgentLifecycleRecord | null>
-    updateMany(args: {
+    updateManyAndReturn(args: {
       where: OwnedAgentWhere
       data: Prisma.AgentUpdateManyMutationInput
-    }): Promise<{ count: number }>
+      select: typeof LIFECYCLE_SELECT
+    }): Promise<AgentLifecycleRecord[]>
   }
   user: {
     findUnique(args: {
@@ -167,7 +168,7 @@ export async function launchOwnedAgent(
     )
   }
 
-  const transition = await database.agent.updateMany({
+  const updated = await database.agent.updateManyAndReturn({
     where: {
       ...scopeWhere,
       id: existing.id,
@@ -182,23 +183,24 @@ export async function launchOwnedAgent(
       credentialTeamAccessBinding: effectiveTeamScope?.accessBinding ?? null,
       runtimeGeneration: { increment: 1 },
     },
+    select: LIFECYCLE_SELECT,
   })
 
-  const current = await findLifecycleAgent(database, { ...scopeWhere, id: existing.id, userId })
-  if (!current) return { status: 'not_found' }
-
-  if (transition.count === 0) {
+  if (updated.length === 0) {
+    const current = await findLifecycleAgent(database, { ...scopeWhere, id: existing.id, userId })
+    if (!current) return { status: 'not_found' }
     return { status: 'ok', agent: current, token: null, alreadyRunning: true }
   }
 
+  const agent = { ...updated[0], id: agentIdSchema.parse(updated[0].id) }
   const revealed =
     issuedCredential &&
-    current.revokedAt === null &&
-    deps.credentialFields(issuedCredential).mcpTokenHash === current.mcpTokenHash
+    agent.revokedAt === null &&
+    deps.credentialFields(issuedCredential).mcpTokenHash === agent.mcpTokenHash
       ? issuedCredential
       : null
 
-  return { status: 'ok', agent: current, token: revealed, alreadyRunning: false }
+  return { status: 'ok', agent, token: revealed, alreadyRunning: false }
 }
 
 export type ArchiveOwnedAgentResult =
@@ -223,14 +225,14 @@ export async function archiveOwnedAgent(
     return { status: 'ok', agent: existing }
   }
 
-  const transition = await database.agent.updateMany({
+  const updated = await database.agent.updateManyAndReturn({
     where: { ...scopeWhere, id: existing.id, userId },
     data: { archivedAt },
+    select: LIFECYCLE_SELECT,
   })
-  if (transition.count !== 1) return { status: 'not_found' }
+  if (updated.length !== 1) return { status: 'not_found' }
 
-  const agent = await findLifecycleAgent(database, { ...scopeWhere, id: existing.id, userId })
-  if (!agent) return { status: 'not_found' }
+  const agent = { ...updated[0], id: agentIdSchema.parse(updated[0].id) }
   return { status: 'ok', agent }
 }
 
@@ -252,13 +254,13 @@ export async function renameOwnedAgent(
     return { status: 'ok', agent: existing }
   }
 
-  const transition = await database.agent.updateMany({
+  const updated = await database.agent.updateManyAndReturn({
     where: { ...scopeWhere, id: existing.id, userId },
     data: { displayName },
+    select: LIFECYCLE_SELECT,
   })
-  if (transition.count !== 1) return { status: 'not_found' }
+  if (updated.length !== 1) return { status: 'not_found' }
 
-  const agent = await findLifecycleAgent(database, { ...scopeWhere, id: existing.id, userId })
-  if (!agent) return { status: 'not_found' }
+  const agent = { ...updated[0], id: agentIdSchema.parse(updated[0].id) }
   return { status: 'ok', agent }
 }

@@ -32,6 +32,7 @@ const RATE_WINDOW_SECONDS = 60;
 const CLOCK_SKEW_SECONDS = 5;
 const CODE_SEARCH = "hypertask_code_search";
 const CODE_EXECUTE = "hypertask_code_execute";
+const CODE_QUERY = "hypertask_code_query";
 const KEPT_HEADERS = ["content-type", "server-timing", "www-authenticate", "mcp-protocol-version"];
 const INIT = { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "ht-verify-api", version: "1" } };
 const token = process.env.HYPERTASKS_JWT_TOKEN || "";
@@ -336,7 +337,7 @@ const drives = {
     for (const options of [{ route: "/mcp?mode=code" }, { headers: { "x-mcp-mode": "code" } }]) {
       const lean = await rpc(base, "tools/list", {}, true, options);
       const leanNames = toolNames(lean);
-      const exact = leanNames.length === 2 && leanNames.includes(CODE_SEARCH) && leanNames.includes(CODE_EXECUTE);
+      const exact = leanNames.length === 3 && [CODE_SEARCH, CODE_EXECUTE, CODE_QUERY].every((name) => leanNames.includes(name));
       t(`lean code mode via ${options.route ? "query" : "header"}`, rpcOk(lean) && exact && lean.bytes < LEAN_LIST_BYTES, lean, { tools: leanNames, limitBytes: LEAN_LIST_BYTES });
     }
   },

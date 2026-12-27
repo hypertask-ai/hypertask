@@ -29,6 +29,12 @@ const { handlePatchAgentRequest } = loadModule("src/lib/mcp/agents/lifecycleRequ
       state.writes.push({ where: { ...where }, data: { ...data } });
       return { count: 1 };
     },
+    updateManyAndReturn: async ({ where, data }) => {
+      if (!ownedRow(where)) return [];
+      Object.assign(ownedRow(where), data);
+      state.writes.push({ where: { ...where }, data: { ...data } });
+      return [{ ...ownedRow(where) }];
+    },
   } } },
   "@/lib/flags": { isFeatureEnabled: async (key, userId) => state.flagCalls.push([key, userId]) && state.enabled },
   "@/lib/mcp/auth": {
