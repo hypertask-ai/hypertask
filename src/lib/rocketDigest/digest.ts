@@ -18,7 +18,7 @@ import {
   DIGEST_PROJECT_ID,
   RELEASE_SECTION_TITLES,
 } from "./selection";
-import { announcementDigest } from "./cursor";
+import { announcementDigest, isOutdatedDigest } from "./cursor";
 import { announcedTicketIds, selectShippedTickets } from "./shipped";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -28,6 +28,7 @@ const ALARM_MARKER = "latest-updates-alarm";
 const ALARM_USER_ID = 332;
 const ALARM_CLAIM_SECONDS = 6 * 60 * 60;
 const RUN_CLAIM_SECONDS = 10 * 60;
+const DELETE_CHUNK_SIZE = 10;
 const LAST_RUN_KEY = "rocket-digest:last-run";
 const LAST_RUN_TTL_SECONDS = 90 * 24 * 60 * 60;
 
@@ -72,28 +73,21 @@ async function claim(key: string, now: Date | null, seconds: number): Promise<bo
   }
 }
 
-function digestVersion(body: unknown): number | null {
-  if (!announcementDigest(body)) return null;
-  const version = (announcementDigest(body) as { version?: unknown }).version;
-  return typeof version === "number" ? version : 0;
-}
-
 async function outdatedDigestEntryIds(): Promise<number[]> {
   const rows = await prisma.announcments.findMany({ select: { id: true, body: true } });
   return rows
-    .filter((row) => {
-      const version = digestVersion(row.body);
-      return version !== null && version < DIGEST_VERSION;
-    })
+    .filter((row) => isOutdatedDigest(row.body, DIGEST_VERSION))
     .map((row) => row.id);
 }
 
 async function dropDigestEntries(outdated: readonly number[]): Promise<number> {
-  if (!outdated.length) return 0;
-  await prisma.$transaction([
-    prisma.userAnnouncement.deleteMany({ where: { announcementId: { in: [...outdated] } } }),
-    prisma.announcments.deleteMany({ where: { id: { in: [...outdated] } } }),
-  ]);
+  for (let start = 0; start < outdated.length; start += DELETE_CHUNK_SIZE) {
+    const ids = outdated.slice(start, start + DELETE_CHUNK_SIZE);
+    await prisma.$transaction([
+      prisma.userAnnouncement.deleteMany({ where: { announcementId: { in: ids } } }),
+      prisma.announcments.deleteMany({ where: { id: { in: ids } } }),
+    ]);
+  }
   return outdated.length;
 }
 

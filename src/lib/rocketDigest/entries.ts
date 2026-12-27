@@ -15,9 +15,9 @@ export type DigestEntry = {
   ticketIds: number[];
 };
 
-export const DIGEST_VERSION = 5;
+export const DIGEST_VERSION = 6;
 export const MAX_TOPIC_ENTRIES = 12;
-export const MAX_CATCHUP_TOPIC_ENTRIES = 40;
+export const MAX_CATCHUP_TOPIC_ENTRIES = 10;
 
 const MAX_TITLE_LENGTH = 80;
 const MAX_SUMMARY_LENGTH = 170;

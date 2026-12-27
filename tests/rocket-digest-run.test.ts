@@ -13,7 +13,7 @@ type FakeTask = {
   taskLabels: { label: { value: string | null } }[];
 };
 
-type FakeEvent = { timestamp: Date; to: string; task: FakeTask };
+type FakeEvent = { timestamp: Date; from: string; to: string; task: FakeTask };
 
 type FakeAnnouncement = { id: number; body: unknown; createdAt: Date };
 
@@ -33,8 +33,8 @@ function task(overrides: Partial<FakeTask> & { uniqueIndex: number }): FakeTask 
   };
 }
 
-function event(timestamp: Date, owner: FakeTask, to = "Flag: Everyone"): FakeEvent {
-  return { timestamp, to, task: owner };
+function event(timestamp: Date, owner: FakeTask, to = "Flag: Everyone", from = "QA"): FakeEvent {
+  return { timestamp, from, to, task: owner };
 }
 
 function matchesEvent(row: FakeEvent, where: Record<string, any>): boolean {
@@ -141,7 +141,7 @@ async function main() {
     client.taskSectionEvent.findMany = async ({ where }: { where: Record<string, any> }) =>
       events
         .filter((row) => matchesEvent(row, where))
-        .map((row) => ({ timestamp: row.timestamp, task: row.task }));
+        .map((row) => ({ timestamp: row.timestamp, from: row.from, task: row.task }));
     client.task.findMany = async () => [];
     client.$transaction = async (operations: Promise<unknown>[]) => Promise.all(operations);
 
@@ -169,7 +169,7 @@ async function main() {
       );
       assert.deepEqual(
         created.map((row) => (row.body as { digest: { version: number } }).digest.version),
-        [5, 5],
+        [6, 6],
       );
       assert.deepEqual(calls, ["create", "create", "delete"]);
       assert.equal(announcements.length, 2);
@@ -214,6 +214,59 @@ async function main() {
         announcements.map((row) => row.id),
         [1],
       );
+    });
+
+    await test("a catch-up run posts the ten newest releases and clears old entries in small chunks", async () => {
+      restoreAll();
+      const announcements = Array.from({ length: 23 }, (_, index) =>
+        staleRow(index + 1, [index + 1], "2026-11-02"),
+      );
+      const releases = Array.from({ length: 13 }, (_, index) =>
+        event(new Date(day("2026-11-03").getTime() + index * 3_600_000), task({ uniqueIndex: 100 + index })),
+      );
+      const { created } = install(releases, announcements);
+      const deletedChunks: number[][] = [];
+      const deleteMany = client.announcments.deleteMany;
+      client.announcments.deleteMany = async (query: { where: { id: { in: number[] } } }) => {
+        deletedChunks.push([...query.where.id.in]);
+        return deleteMany(query);
+      };
+      let transactions = 0;
+      client.$transaction = async (operations: Promise<unknown>[]) => {
+        transactions += 1;
+        return Promise.all(operations);
+      };
+
+      const run = await runRocketDigest({ dryRun: false, now: day("2026-11-11") });
+
+      assert.equal(run.posted, 10);
+      assert.equal(run.cleared, 23);
+      assert.equal(transactions, 3);
+      assert.deepEqual(deletedChunks.map((ids) => ids.length), [10, 10, 3]);
+      assert.deepEqual(
+        created.map((row) => (row.body as { digest: { ticketIds: number[] } }).digest.ticketIds[0]),
+        Array.from({ length: 10 }, (_, index) => 103 + index),
+      );
+      assert.deepEqual(announcements, created);
+    });
+
+    await test("a killed flag stays out even while its ticket sits in No Flag", async () => {
+      restoreAll();
+      const killed = task({ uniqueIndex: 7939, section: "No Flag" });
+      const live = task({ uniqueIndex: 8949, section: "No Flag" });
+      install(
+        [
+          event(day("2026-11-04"), killed, "No Flag", "Flag: Only Me + QA"),
+          event(day("2026-11-04"), live, "No Flag", "QA"),
+        ],
+        [],
+      );
+      client.task.findMany = async () =>
+        [killed, live].map((row) => ({ ...row, sectionChangedAt: day("2026-11-04") }));
+
+      const run = await runRocketDigest({ dryRun: true, now: day("2026-11-11") });
+
+      assert.deepEqual(run.entries.map((entry) => entry.ticketIds), [[8949]]);
     });
 
     await test("a dry run reads the same releases and writes nothing", async () => {
