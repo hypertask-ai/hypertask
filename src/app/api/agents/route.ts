@@ -20,6 +20,7 @@ import {
   ensureDefaultTeamAgent,
   lockTeamAgentSeed,
 } from "@/utils/controllers/agents/ensureDefaultTeamAgent";
+import type { AgentId } from "@/lib/ids";
 
 const createAgentSchema = z.object({
   displayName: z.string(),
@@ -168,13 +169,13 @@ export async function GET(request: NextRequest) {
   >();
 
   if (agentIds.length > 0) {
-    type CommentRow = { agentId: string | null; createdAt: Date | string | null };
+    type CommentRow = { agentId: AgentId | string | null; createdAt: Date | string | null };
     type OAuthRow = { agent_id: string | null; clientId: string; clientName: string | null; createdAt: Date | string };
     const toIso = (value: Date | string) => (value instanceof Date ? value : new Date(value)).toISOString();
     const raw = typeof prisma.$queryRaw === "function";
     const [lastPosts, usedCodes] = await Promise.all([
       raw
-        ? prisma.$queryRaw<{ agentId: string; createdAt: Date | string }[]>`
+        ? prisma.$queryRaw<{ agentId: AgentId | string; createdAt: Date | string }[]>`
             SELECT a."agentId", latest."createdAt"
             FROM unnest(${agentIds}::text[]) AS a("agentId")
             CROSS JOIN LATERAL (

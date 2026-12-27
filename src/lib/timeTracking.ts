@@ -7,6 +7,7 @@ import { broadcastTimeChange } from "@/lib/realtime/server";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { manualEntryTimes } from "@/lib/timeManualEntry";
 import isProjectAdmin from "@/utils/controllers/projects/isProjectAdmin";
+import type { UserId, AgentId, TeamId, ProjectId, TaskId } from "@/lib/ids";
 import {
   createTimeEntryOnActiveBoard,
   deleteTimeEntryOnActiveBoard,
@@ -31,11 +32,11 @@ export { TimeTrackingDisabledError } from "@/lib/timeEntryWriter";
 export { elapsedSeconds, resumedStartedAt, stoppedAt } from "@/lib/timeDuration";
 
 type BoardTimeTotalRow = {
-  taskId: number;
+  taskId: TaskId | number;
   totalSeconds: bigint;
 };
 
-export async function boardTimeSummary(userId: number, projectId: number) {
+export async function boardTimeSummary(userId: UserId | number, projectId: ProjectId | number) {
   const project = await prisma.project.findFirst({
     where: {
       id: projectId,
@@ -93,7 +94,7 @@ export async function boardTimeSummary(userId: number, projectId: number) {
   const entriesByTask = new Map<
     number,
     {
-      taskId: number;
+      taskId: TaskId | number;
       totalSeconds: number;
       runningEntries: Array<{
         pausedAt: Date | null;
@@ -132,7 +133,7 @@ export async function boardTimeSummary(userId: number, projectId: number) {
   };
 }
 
-function notifyTimeChange(taskId: number, projectId?: number) {
+function notifyTimeChange(taskId: TaskId | number, projectId?: ProjectId | number) {
   void (async () => {
     const project =
       projectId ??
@@ -152,9 +153,9 @@ const timeWriteClient: TimeWriteClient = {
 };
 
 export async function startTimer(
-  userId: number,
-  taskId: number,
-  agentId?: string | null,
+  userId: UserId | number,
+  taskId: TaskId | number,
+  agentId?: AgentId | string | null,
   teamScope?: AgentTokenTeamScope | null,
 ) {
   const started = await startTimerOnActiveBoard(
@@ -168,9 +169,9 @@ export async function startTimer(
 }
 
 export async function stopTimer(
-  userId: number,
-  taskId: number,
-  agentId?: string | null,
+  userId: UserId | number,
+  taskId: TaskId | number,
+  agentId?: AgentId | string | null,
   teamScope?: AgentTokenTeamScope | null,
 ) {
   const entry = await stopTimerOnAccessibleBoard(
@@ -185,9 +186,9 @@ export async function stopTimer(
 }
 
 export async function pauseTimer(
-  userId: number,
-  taskId: number,
-  agentId?: string | null,
+  userId: UserId | number,
+  taskId: TaskId | number,
+  agentId?: AgentId | string | null,
   teamScope?: AgentTokenTeamScope | null,
 ) {
   const entry = await pauseTimerOnActiveBoard(
@@ -202,9 +203,9 @@ export async function pauseTimer(
 }
 
 export async function resumeTimer(
-  userId: number,
-  taskId: number,
-  agentId?: string | null,
+  userId: UserId | number,
+  taskId: TaskId | number,
+  agentId?: AgentId | string | null,
   teamScope?: AgentTokenTeamScope | null,
 ) {
   const entry = await resumeTimerOnActiveBoard(
@@ -219,10 +220,10 @@ export async function resumeTimer(
 }
 
 export async function logMinutes(
-  userId: number,
-  taskId: number,
+  userId: UserId | number,
+  taskId: TaskId | number,
   minutes: number,
-  agentId?: string | null,
+  agentId?: AgentId | string | null,
   date?: string,
   timezoneOffsetMinutes?: number,
   note?: string | null,
@@ -253,8 +254,8 @@ export async function logMinutes(
 }
 
 export async function createManualEntry(
-  userId: number,
-  taskId: number,
+  userId: UserId | number,
+  taskId: TaskId | number,
   date: string,
   minutes: number,
   timezoneOffsetMinutes?: number,
@@ -282,7 +283,7 @@ export async function createManualEntry(
   return entry;
 }
 
-export async function listRunning(userId: number, agentId?: string | null, teamScope?: AgentTokenTeamScope | null) {
+export async function listRunning(userId: UserId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
   const entries = await prisma.timeEntry.findMany({
     relationLoadStrategy: "join",
     where: {
@@ -321,7 +322,7 @@ export async function listRunning(userId: number, agentId?: string | null, teamS
   }));
 }
 
-export async function listEntries(userId: number, taskId: number) {
+export async function listEntries(userId: UserId | number, taskId: TaskId | number) {
   const task = await prisma.task.findFirst({
     where: {
       id: taskId,
@@ -354,14 +355,14 @@ export async function listEntries(userId: number, taskId: number) {
 }
 
 export async function listReport(
-  userId: number,
+  userId: UserId | number,
   options: {
-    agentId?: string | null;
+    agentId?: AgentId | string | null;
     teamScope?: AgentTokenTeamScope | null;
-    teamId?: string;
+    teamId?: TeamId | string;
     boardId?: number;
     boardIds?: number[];
-    taskId?: number;
+    taskId?: TaskId | number;
     filterUserId?: number;
     filterUserIds?: number[];
     from?: Date;
@@ -469,8 +470,8 @@ export async function listReport(
 }
 
 export async function administeredProjectIds(
-  userId: number,
-  scope: { teamId?: string; boardIds?: number[]; agentId?: string | null; teamScope?: AgentTokenTeamScope | null } = {}
+  userId: UserId | number,
+  scope: { teamId?: TeamId | string; boardIds?: number[]; agentId?: AgentId | string | null; teamScope?: AgentTokenTeamScope | null } = {}
 ) {
   const projects = await prisma.project.findMany({
     where: {
@@ -493,13 +494,13 @@ export async function administeredProjectIds(
 }
 
 export async function updateEntry(
-  userId: number,
+  userId: UserId | number,
   entryId: number,
   minutes?: number,
   date?: string,
   timezoneOffsetMinutes?: number,
   note?: string | null,
-  agentId?: string | null,
+  agentId?: AgentId | string | null,
   teamScope?: AgentTokenTeamScope | null,
 ) {
   if (minutes !== undefined && (!Number.isInteger(minutes) || minutes <= 0 || minutes > 1440)) {
@@ -539,9 +540,9 @@ export async function updateEntry(
 }
 
 export async function deleteEntry(
-  userId: number,
+  userId: UserId | number,
   entryId: number,
-  agentId?: string | null,
+  agentId?: AgentId | string | null,
   teamScope?: AgentTokenTeamScope | null,
 ) {
   const result = await deleteTimeEntryOnActiveBoard(timeWriteClient, {
@@ -555,7 +556,7 @@ export async function deleteEntry(
   return true;
 }
 
-export async function taskSummary(userId: number, taskId: number, agentId?: string | null, teamScope?: AgentTokenTeamScope | null) {
+export async function taskSummary(userId: UserId | number, taskId: TaskId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
   const select = { project: { select: { status: true, timeTrackingEnabled: true } } } as const;
   const task = teamScope != null
     ? await prisma.task.findFirst({ where: { id: taskId, project: getProjectWhere(userId, agentId, teamScope) }, select })

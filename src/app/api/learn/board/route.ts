@@ -16,6 +16,7 @@ import {
 import {
   KEYBOARD_SHORTCUT_TUTORIAL_ENABLED,
 } from "@/lib/tutorial/keyboardShortcutTutorial";
+import type { ProjectId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -34,7 +35,7 @@ const BOARD_TITLE = "Learn Hypertask";
 const TUTORIAL_COLUMN_TITLE = "Ready to ship";
 
 const tutorialBoardUrl = (
-  projectId: number,
+  projectId: ProjectId | number,
   tutorialInboxTargets: LearnTutorialInboxTarget[],
   returnBoardId: number | null,
 ) =>

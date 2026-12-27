@@ -1,3 +1,4 @@
+import type { TaskId, UserId } from "@/lib/ids";
 import crypto from "node:crypto";
 import { parse, type Node } from "node-html-parser";
 import { escapeHtml } from "@/utils/helperFunctions/escapeHtml";
@@ -60,16 +61,16 @@ function inboundDomain(): string {
 }
 
 function signingPayload(
-  taskId: number,
-  userId: number,
+  taskId: TaskId | number,
+  userId: UserId | number,
   issuedDay: number,
 ): string {
   return `${TOKEN_VERSION}:${taskId.toString(36)}:${userId.toString(36)}:${issuedDay.toString(36)}`;
 }
 
 function signatureFor(
-  taskId: number,
-  userId: number,
+  taskId: TaskId | number,
+  userId: UserId | number,
   issuedDay: number,
 ): string {
   return crypto
@@ -89,8 +90,8 @@ function isPositiveSafeInteger(value: number): boolean {
 }
 
 export function createInboundReplyAddress(
-  taskId: number,
-  userId: number,
+  taskId: TaskId | number,
+  userId: UserId | number,
 ): string {
   if (!isPositiveSafeInteger(taskId) || !isPositiveSafeInteger(userId)) {
     throw new Error("A positive task id and user id are required");
@@ -105,8 +106,8 @@ export function createInboundReplyAddress(
 }
 
 export function createNotificationReplyAddress(
-  taskId: number,
-  userId: number,
+  taskId: TaskId | number,
+  userId: UserId | number,
 ): string | undefined {
   if (
     !process.env.RESEND_WEBHOOK_SECRET ||
@@ -137,7 +138,7 @@ export function normalizeSenderEmail(value: string): string | null {
 
 export function verifyInboundReplyAddress(
   value: string,
-): { taskId: number; userId: number } | null {
+): { taskId: TaskId | number; userId: UserId | number } | null {
   const address = bareEmailAddress(value);
   const at = address.lastIndexOf("@");
   if (at <= 0 || address.slice(at + 1).toLowerCase() !== inboundDomain()) {

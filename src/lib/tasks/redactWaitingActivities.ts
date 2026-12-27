@@ -3,10 +3,11 @@ import {
   collectWaitingTargets, concealedWaitingNames, hiddenWaitingAgents, redactWaitingOnActivity,
   replaceConcealedNames, type WaitingAgentRecord,
 } from "@/lib/tasks/waitingAgentPrivacy";
+import type { UserId, ProjectId, TaskId } from "@/lib/ids";
 
-const accepted = (projectId: number) => ({ projectId, status: "Accepted" as const });
+const accepted = (projectId: ProjectId | number) => ({ projectId, status: "Accepted" as const });
 
-async function loadWaitingAgents(comments: readonly { activity?: unknown }[], projectId: number, sharedPrivate: boolean) {
+async function loadWaitingAgents(comments: readonly { activity?: unknown }[], projectId: ProjectId | number, sharedPrivate: boolean) {
   const targets = collectWaitingTargets(comments);
   if (targets.ids.length === 0 && targets.names.length === 0) return [];
   const ids = targets.ids.length ? [{ id: { in: targets.ids } }] : [];
@@ -25,7 +26,7 @@ async function loadWaitingAgents(comments: readonly { activity?: unknown }[], pr
 }
 
 function applyRedaction<T extends { activity?: unknown }>(
-  comments: T[], hiddenIds: ReadonlySet<string>, hiddenNames: ReadonlySet<string>, viewerUserId: number,
+  comments: T[], hiddenIds: ReadonlySet<string>, hiddenNames: ReadonlySet<string>, viewerUserId: UserId | number,
 ) {
   return comments.map((comment) => ({
     ...comment,
@@ -33,27 +34,27 @@ function applyRedaction<T extends { activity?: unknown }>(
   }));
 }
 
-export async function withPublicWaitingActivities<T extends { activity?: unknown }>(comments: T[], userId: number, projectId: number) {
+export async function withPublicWaitingActivities<T extends { activity?: unknown }>(comments: T[], userId: UserId | number, projectId: ProjectId | number) {
   const targets = collectWaitingTargets(comments);
   if (targets.ids.length === 0 && targets.names.length === 0) return comments;
   const hidden = hiddenWaitingAgents(await loadWaitingAgents(comments, projectId, false), userId, projectId);
   return applyRedaction(comments, hidden.hiddenIds, hidden.hiddenNames, userId);
 }
 
-export async function concealedWaitingDisplayNames(comments: readonly { activity?: unknown }[], userId: number, projectId: number) {
+export async function concealedWaitingDisplayNames(comments: readonly { activity?: unknown }[], userId: UserId | number, projectId: ProjectId | number) {
   const agents = await loadWaitingAgents(comments, projectId, false);
   const hidden = agents.length === 0 ? { hiddenIds: new Set<string>(), hiddenNames: new Set<string>() } : hiddenWaitingAgents(agents, userId, projectId);
   return concealedWaitingNames(comments, hidden.hiddenIds, hidden.hiddenNames, userId);
 }
 
-export async function scrubStoredTaskSummary(content: string | null | undefined, taskId: number, userId: number, projectId: number) {
+export async function scrubStoredTaskSummary(content: string | null | undefined, taskId: TaskId | number, userId: UserId | number, projectId: ProjectId | number) {
   if (!content) return content;
   const comments = await prisma.comment.findMany({ where: { taskId, activity: { path: ["type"], equals: "TaskWaitingOn" } }, select: { activity: true } });
   const names = await concealedWaitingDisplayNames(comments, userId, projectId);
   return names.length === 0 ? content : replaceConcealedNames(content, names);
 }
 
-export async function redactSharedPrivateWaitingActivities<T extends { activity?: unknown }>(comments: T[], projectId: number) {
+export async function redactSharedPrivateWaitingActivities<T extends { activity?: unknown }>(comments: T[], projectId: ProjectId | number) {
   const targets = collectWaitingTargets(comments);
   if (targets.ids.length === 0 && targets.names.length === 0) return comments;
   const agents = await loadWaitingAgents(comments, projectId, true);

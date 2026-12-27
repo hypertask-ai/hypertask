@@ -5,10 +5,11 @@ import { getCurrentUserFromCookies } from "@/app/api/ai/_lib/editorAi";
 import { validateMcpAuth } from "@/lib/mcp/auth";
 import { hasOAuthAccessTokenClaims } from "@/lib/mcp/oauthTokenContract";
 import { JWT_ISSUER, JWT_MCP_AUDIENCE } from "@/lib/mcp/auth/verifyJwt";
+import type { UserId } from "@/lib/ids";
 
 export type AiRequestUser = {
   source?: "cli-bearer";
-  id: number;
+  id: UserId | number;
   email?: string;
   displayName?: string | null;
 };
@@ -59,7 +60,7 @@ function logCliBearerDecision(
   endpoint: CliBearerChatEndpoint,
   decision: "allow" | "refuse",
   reason: string,
-  userId?: number,
+  userId?: UserId | number,
 ) {
   console.info("[ai/cli-bearer]", { endpoint, decision, reason, ...(userId ? { userId } : {}) });
 }

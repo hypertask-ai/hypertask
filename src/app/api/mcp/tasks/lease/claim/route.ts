@@ -13,11 +13,12 @@ import {
   isValidTaskId,
 } from '@/lib/mcp/tasks/lease';
 import { lockAgentMutationFence, lockTaskTeamScope, TaskTeamScopeError } from '@/lib/mcp/tasks/agentMutationFence';
+import type { AgentId, TaskId } from '@/lib/ids';
 
 type LeaseRow = {
-  taskId: number;
+  taskId: TaskId | number;
   holder: number;
-  agentId: string | null;
+  agentId: AgentId | string | null;
   token: string | null;
   expiresAt: Date;
   heartbeatAt: Date;
@@ -203,7 +204,7 @@ export async function POST(request: NextRequest) {
           );
         }
       }
-      const conflictingLeases = await prisma.$queryRaw<Array<{ holder: number; agentId: string | null }>>`
+      const conflictingLeases = await prisma.$queryRaw<Array<{ holder: number; agentId: AgentId | string | null }>>`
         SELECT "holder", "agentId"
         FROM "TaskLease"
         WHERE "taskId" = ${task.id} AND "expiresAt" > now()

@@ -6,6 +6,7 @@ import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import createActivity from "@/utils/controllers/activities/createActivity";
 import { actingAgentSelect } from "@/lib/agents/activityAttribution";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
+import type { UserId, AgentId, TaskId, CommentId } from "@/lib/ids";
 
 const AGENT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -19,13 +20,13 @@ export async function setTaskWaitingOn({
   agentId,
   teamScope,
 }: {
-  taskId: number;
-  userId?: number | null;
-  waitingAgentId?: string | null;
-  blockerCommentId?: number | null;
+  taskId: TaskId | number;
+  userId?: UserId | number | null;
+  waitingAgentId?: AgentId | string | null;
+  blockerCommentId?: CommentId | number | null;
   reason?: string | null;
   currentUser: { id: number };
-  agentId?: string | null;
+  agentId?: AgentId | string | null;
   teamScope?: AgentTokenTeamScope | null;
 }) {
 
@@ -60,7 +61,7 @@ export async function setTaskWaitingOn({
     return { status: 400, body: { message: "Provide a person or an agent, not both" } };
   }
 
-  let waitingAgent: { id: string; displayName: string | null; userId: number; visibility: "PRIVATE" | "TEAM" } | null = null;
+  let waitingAgent: { id: string; displayName: string | null; userId: UserId | number; visibility: "PRIVATE" | "TEAM" } | null = null;
   if (typeof waitingAgentId === "string") {
     if (!AGENT_UUID.test(waitingAgentId)) {
       return { status: 400, body: { message: "Agent id must be a UUID" } };

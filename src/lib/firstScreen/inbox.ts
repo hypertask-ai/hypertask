@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import type { INotification } from "@/models/model";
 import { getInitialInboxSplitIndex, type InboxSplitKey } from "@/lib/inboxSplitSettings";
 import { getInboxTabs, resolveInboxStructuredData } from "@/utils/helperFunctions/inboxHelpers";
@@ -11,7 +12,7 @@ export function projectInboxFirstScreen({
   now: string;
   locale: string;
   split?: string;
-  projectId?: string;
+  projectId?: `${ProjectId}` | string;
 }) {
   const rows = notifications.map((row) => ({ ...row }));
   const nowMs = new Date(now).getTime();

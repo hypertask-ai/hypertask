@@ -1,14 +1,15 @@
 import { createHmac, timingSafeEqual } from 'crypto'
+import type { UserId, AgentId } from '@/lib/ids'
 
 
 export const CONSENT_TOKEN_TTL_SECONDS = 300
 
 export type ConsentRequest = {
-  userId: number
+  userId: UserId | number
   clientId: string
   redirectUri: string
   codeChallenge: string
-  agentId?: string | null
+  agentId?: AgentId | string | null
   devicePairingId?: string | null
 }
 

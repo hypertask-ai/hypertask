@@ -1,3 +1,4 @@
+import type { AgentId, TeamId, UserId } from '@/lib/ids'
 import type { Prisma, PrismaClient } from '@prisma/client'
 
 import { agentWithinTeamWhere } from '@/lib/mcp/managementKeyTeamScope'
@@ -39,96 +40,96 @@ type AgentManagementTransaction = {
     delete(args: { where: { id: string } }): Promise<unknown>
   }
   assignees: {
-    deleteMany(args: { where: { agentId: string } }): Promise<WriteCount>
+    deleteMany(args: { where: { agentId: AgentId | string } }): Promise<WriteCount>
     updateMany(args: {
       where: { agentAssignerId: string }
       data: { agentAssignerId: null }
     }): Promise<WriteCount>
   }
   member: {
-    deleteMany(args: { where: { agentId: string } }): Promise<WriteCount>
+    deleteMany(args: { where: { agentId: AgentId | string } }): Promise<WriteCount>
   }
   follower: {
-    deleteMany(args: { where: { agentId: string } }): Promise<WriteCount>
+    deleteMany(args: { where: { agentId: AgentId | string } }): Promise<WriteCount>
   }
   comment: {
     updateMany(args: {
-      where: { agentId: string }
+      where: { agentId: AgentId | string }
       data: { agentId: null; agentDisplayName: string }
     }): Promise<WriteCount>
   }
   taskLease: {
-    deleteMany(args: { where: { agentId: string } }): Promise<WriteCount>
+    deleteMany(args: { where: { agentId: AgentId | string } }): Promise<WriteCount>
   }
   section: {
     updateMany(args: {
-      where: { autoAssignAgentId: string }
+      where: { autoAssignAgentId: AgentId | string }
       data: { autoAssignAgentId: null }
     }): Promise<WriteCount>
   }
   task: {
     updateMany(args: {
-      where: { agentId: string }
+      where: { agentId: AgentId | string }
       data: { agentId: null }
     }): Promise<WriteCount>
   }
   page: {
     updateMany(args: {
-      where: { agentId: string }
+      where: { agentId: AgentId | string }
       data: { agentId: null }
     }): Promise<WriteCount>
   }
   report: {
     updateMany(args: {
-      where: { agentId: string }
+      where: { agentId: AgentId | string }
       data: { agentId: null }
     }): Promise<WriteCount>
   }
   taskEvidence: {
     updateMany(args: {
-      where: { agentId: string }
+      where: { agentId: AgentId | string }
       data: { agentId: null }
     }): Promise<WriteCount>
   }
   taskSession: {
     updateMany(args: {
-      where: { agentId: string }
+      where: { agentId: AgentId | string }
       data: { agentId: null }
     }): Promise<WriteCount>
   }
   decisionRequest: {
     updateMany(args: {
-      where: { agentId: string }
+      where: { agentId: AgentId | string }
       data: { agentId: null }
     }): Promise<WriteCount>
   }
   description: {
     updateMany(args: {
-      where: { agentId: string }
+      where: { agentId: AgentId | string }
       data: { agentId: null }
     }): Promise<WriteCount>
   }
   priority: {
     updateMany(args: {
-      where: { addedByAgentId: string }
+      where: { addedByAgentId: AgentId | string }
       data: { addedByAgentId: null }
     }): Promise<WriteCount>
   }
   estimate: {
     updateMany(args: {
-      where: { addedByAgentId: string }
+      where: { addedByAgentId: AgentId | string }
       data: { addedByAgentId: null }
     }): Promise<WriteCount>
   }
   notification: {
     updateMany(args: {
-      where: { agentId: string } | { fromAgentId: string }
+      where: { agentId: AgentId | string } | { fromAgentId: AgentId | string }
       data: { agentId: null } | { fromAgentId: null }
     }): Promise<WriteCount>
   }
   webhookSubscription: {
     updateMany(args: {
-      where: { agentId: string; projectId?: { not: null } }
+      where: { agentId: AgentId | string; projectId?: { not: null } }
       data: { agentId: null } | { active: false }
     }): Promise<WriteCount>
   }
@@ -140,7 +141,7 @@ type AgentManagementTransaction = {
   }
   chatSession: {
     updateMany(args: {
-      where: { agentId: string }
+      where: { agentId: AgentId | string }
       data: { agentId: null }
     }): Promise<WriteCount>
   }
@@ -167,7 +168,7 @@ export type AgentManagementDatabase = AgentManagementTransaction & {
           }
         }
       }
-    }): Promise<Array<OwnedAgentRow & { credentialTeamId: string | null }>>
+    }): Promise<Array<OwnedAgentRow & { credentialTeamId: TeamId | string | null }>>
   }
   $transaction<T>(
     callback: (transaction: AgentManagementTransaction) => Promise<T>,
@@ -198,8 +199,8 @@ export type DeleteOwnedAgentResult = {
 
 export async function listOwnedAgents(
   database: AgentManagementDatabase,
-  userId: number,
-  teamId?: string,
+  userId: UserId | number,
+  teamId?: TeamId | string,
   options: { teamBound?: boolean } = {}
 ): Promise<OwnedAgent[]> {
   const agents = await database.agent.findMany({
@@ -254,9 +255,9 @@ function toOwnedAgent(agent: OwnedAgentRow): OwnedAgent {
 
 export async function getOwnedAgent(
   database: Pick<PrismaClient, 'agent'>,
-  userId: number,
-  agentId: string,
-  teamId?: string
+  userId: UserId | number,
+  agentId: AgentId | string,
+  teamId?: TeamId | string
 ): Promise<OwnedAgentDetail | null> {
   const agent = await database.agent.findFirst({
     where: {
@@ -297,9 +298,9 @@ function isSerializationConflict(error: unknown): boolean {
 
 export async function deleteOwnedAgent(
   database: AgentManagementDatabase,
-  userId: number,
-  agentId: string,
-  invalidateRuntime?: (agentId: string, fenceGeneration?: number) => Promise<void>
+  userId: UserId | number,
+  agentId: AgentId | string,
+  invalidateRuntime?: (agentId: AgentId | string, fenceGeneration?: number) => Promise<void>
 ): Promise<DeleteOwnedAgentResult | null> {
   let deleted: (DeleteOwnedAgentResult & { runtime_generation: number }) | null = null
 

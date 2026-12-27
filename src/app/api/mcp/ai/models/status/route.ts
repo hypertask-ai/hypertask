@@ -10,6 +10,7 @@ import prisma from "@/lib/prisma";
 import { providerRows } from "@/utils/controllers/teams/aiProviderSettingsView";
 import { getTeamAiSettingsForViewer } from "@/utils/controllers/teams/getTeamAiSettingsForViewer";
 import { reportAiRequestError } from "@/app/api/ai/_lib/aiErrorReport";
+import type { UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,7 +35,7 @@ const JEV = {
   model: DUPLICATE_DECISION_MODEL_SLUG,
 };
 
-async function readJev(userId: number) {
+async function readJev(userId: UserId | number) {
   try {
     return { ...JEV, enabled: true };
   } catch (error) {

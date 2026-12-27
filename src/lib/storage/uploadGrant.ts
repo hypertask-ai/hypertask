@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 
@@ -8,13 +9,13 @@ export type UploadGrantFile = {
 };
 
 export type UploadGrant = {
-  userId: number;
+  userId: UserId | number;
   keys: string[];
   taskLinkFiles?: UploadGrantFile[];
 };
 
 export type TaskAttachmentLinkReceipt = {
-  userId: number;
+  userId: UserId | number;
   key: string;
   fileName: string;
   contentType: string;

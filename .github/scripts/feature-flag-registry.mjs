@@ -12,12 +12,47 @@ try {
 }
 export { typescript };
 
-export function git(args) {
+let evaluationCache = null;
+
+export function withEvaluationCache(run) {
+  const outer = evaluationCache;
+  evaluationCache = new Map();
+  try {
+    return run();
+  } finally {
+    evaluationCache = outer;
+  }
+}
+
+function cached(key, compute) {
+  if (!evaluationCache) return compute();
+  const hit = evaluationCache.get(key);
+  if (hit?.error) throw hit.error;
+  if (hit) return hit.value;
+  try {
+    const value = compute();
+    evaluationCache.set(key, { value });
+    return value;
+  } catch (error) {
+    if (typeof error.status === "number") evaluationCache.set(key, { error });
+    throw error;
+  }
+}
+
+const CACHED_GIT_COMMANDS = new Set(["show", "cat-file", "ls-tree", "rev-parse", "merge-base", "diff"]);
+
+function runGit(args) {
   return execFileSync("git", args, {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
     stdio: ["ignore", "pipe", "pipe"],
   });
+}
+
+export function git(args) {
+  if (!CACHED_GIT_COMMANDS.has(args[0])) return runGit(args);
+  if (args[0] === "cat-file" && args[1] === "-e" && evaluationCache?.get(`git\0show\0${args[2]}`)?.value !== undefined) return "";
+  return cached(`git\0${args.join("\0")}`, () => runGit(args));
 }
 
 function isJsxTextApostrophe(source, index) {
@@ -302,7 +337,8 @@ export function parseFlagFiles(paths, read) {
 }
 
 function flagFilesAt(ref) {
-  return parseFlagFiles(flagDefinitionPaths(ref), (path) => git(["show", `${ref}:${path}`]));
+  return cached(`flagFiles\0${ref}`, () =>
+    parseFlagFiles(flagDefinitionPaths(ref), (path) => git(["show", `${ref}:${path}`])));
 }
 
 export function assertAddedFlagReleaseRisks(ref, keys) {
@@ -715,6 +751,10 @@ function assertPolicyBindingImmutable(sourceFile, name, declaration) {
 }
 
 export function parseDefinitions(ref) {
+  return cached(`definitions\0${ref}`, () => readDefinitions(ref));
+}
+
+function readDefinitions(ref) {
   const paths = ["src/lib/flags.ts"];
   const definitionsPath = "src/lib/flags/definitions.ts";
   if (git(["ls-tree", "--name-only", ref, definitionsPath]).trim()) paths.push(definitionsPath);

@@ -4,6 +4,7 @@ import path from "node:path";
 import { compileFunction } from "node:vm";
 import { buildSync } from "esbuild";
 import { z } from "zod";
+import { describeQueryParameter } from "./openapi-docs.mjs";
 
 const HTTP_METHOD = /^(?:GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD)$/;
 const DECLARATION = /^(?=(?:export\s+)?(?:async\s+)?(?:const|let|function\*?|class|type|interface|enum)\s)/m;
@@ -49,6 +50,7 @@ export const BODY_VALIDATORS = {
 };
 
 export const BODY_FIELDS = {
+  "POST /api/mcp/admin/agents": { from: ["management.validation", "CreateAgentInputSchema"], required: ["display_name"], optional: ["project_ids", "role"] },
   "POST /api/mcp/agents/create": { from: ["management.validation", "CreateAgentInputSchema"], required: ["display_name"], optional: ["project_ids", "role"] },
   "POST /api/mcp/agents/revoke": { from: ["management.validation", "RevokeAgentInputSchema"], required: ["agent_id"] },
   "POST /api/mcp/agents/rotate-token": { from: ["management.validation", "RevokeAgentInputSchema"], required: ["agent_id"] },
@@ -65,8 +67,56 @@ export const BODY_FIELDS = {
   "POST /api/mcp/tasks/description-restore": { from: ["task.validation", "TaskDescriptionHistoryInputSchema"], required: ["version_id"], optional: TASK_REFERENCE },
   "POST /api/mcp/tasks/related": { from: ["task.validation", "FindRelatedTasksInputSchema"], optional: [...TASK_REFERENCE, "text", "limit"] },
   "POST /api/mcp/tasks/relations": { from: ["task.validation", "LinkTasksInputSchema"], required: ["relation_type"], optional: [...RELATION_ENDS, "project_id"] },
+  "DELETE /api/mcp/tasks/relations": { from: ["task.validation", "LinkTasksInputSchema"], optional: [...RELATION_ENDS, "project_id"] },
   "POST /api/mcp/teams/[teamId]/boards": { from: ["project.validation", "CreateBoardInputSchema"], required: ["title", "sections"], optional: ["description", "labels", "tasks"] },
 };
+
+const positiveId = z.number().int().positive();
+const sessionTitle = z.string().min(1).max(120);
+
+export const DECLARED_BODIES = {
+  "POST /api/mcp/agents/runs/[id]/stop": z.strictObject({ status: z.enum(["done", "stopped"]).optional().describe("Final status of the run. Defaults to stopped.") }),
+  "POST /api/mcp/agents/[agentId]": z.strictObject({
+    taskId: positiveId, source: z.literal("runtime"), title: z.string().min(1).max(250).nullish(), projectId: positiveId.nullish(), boardNumber: positiveId.nullish(),
+  }),
+  "PATCH /api/mcp/agents/[agentId]": z.object({
+    display_name: z.string().min(1).max(60).optional(),
+    picture: z.object({ content_type: z.enum(["image/png", "image/jpeg", "image/gif", "image/webp"]), data: z.string().describe("Raw base64 image data") }).optional(),
+    archived: z.boolean().optional(),
+    revoked: z.literal(false).optional().describe("Send false to switch the agent back on"),
+    visibility: z.enum(["PRIVATE", "TEAM"]).optional().describe("Must be the only field in the body"),
+    add_project_ids: z.array(positiveId).optional(),
+    remove_project_ids: z.array(positiveId).optional(),
+  }),
+  "POST /api/mcp/ai/sessions": z.object({ id: z.guid(), title: sessionTitle.optional(), project_id: positiveId.nullish() }),
+  "PATCH /api/mcp/ai/sessions/[sessionId]": z.object({ title: sessionTitle }),
+  "POST /api/mcp/comments/[comment_id]/reactions": z.object({ emoji: z.string().min(1).describe("1 to 8 non-alphanumeric Unicode characters"), active: z.boolean().describe("True adds the reaction, false removes it") }),
+  "PATCH /api/mcp/flags": z.object({
+    key: z.string(), mode: z.enum(["OWNER_ONLY", "OWNER_AND_QA", "EVERYONE", "OFF"]), reason: z.string().max(500).optional(), failure: z.string().max(300).optional(),
+    qaPass: z.string().max(500).optional(), ownerRequest: z.object({ source: z.string(), quote: z.string().max(1000), requestedAt: z.iso.datetime({ offset: true }) }).optional(),
+  }),
+  "POST /api/mcp/flags/reviews": z.object({
+    key: z.string(), mode: z.literal("EVERYONE"), aiReviewUrl: z.string(), independentReview: z.string().max(300), liveQaUrl: z.string(), inboxCycle: z.literal("passed"),
+  }),
+  "POST /api/mcp/manager-leases": z.object({
+    action: z.enum(["take", "renew", "release", "handoff", "status"]), operationId: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/).optional(),
+    session: z.string().optional(), grant: z.string().optional(), grantHash: z.string().optional(), ttlMinutes: z.number().optional(),
+  }),
+  "PUT /api/mcp/projects/[projectId]/github": z.object({
+    repositoryIds: z.array(z.string().regex(/^[1-9][0-9]{0,19}$/)).max(50), version: z.string().min(1).max(256).describe("The version returned by the matching GET"),
+  }),
+  "POST /api/mcp/tasks/card-actions": z.object({ task_id: positiveId, project_id: positiveId, action: z.enum(["star", "inbox"]), active: z.boolean() }),
+  "POST /api/mcp/time/delete": z.object({ entry_id: positiveId }),
+  "POST /api/mcp/time/update": z.object({
+    entry_id: positiveId, minutes: z.number().int().min(1).max(1440).optional(), date: z.iso.date().optional(), note: z.string().optional(), timezone_offset_minutes: z.number().optional(),
+  }),
+};
+
+export const BODYLESS_WRITES = new Set([
+  "POST /api/mcp/admin/agents/[agentId]/token", "POST /api/mcp/agents/[agentId]/archive", "POST /api/mcp/chat/rooms/messages/[messageId]/handled",
+  "POST /api/mcp/drafts/[draft_id]/publish", "POST /api/mcp/factory/[operation]", "POST /api/mcp/hello", "POST /api/mcp/token",
+  "POST /api/mcp/token/refresh", "POST /api/mcp/view/[viewId]/apply", "POST /api/mcp/webhooks/[id]/test",
+]);
 
 const REGISTRY_BODIES = {
   "PATCH /api/mcp/decisions/{}": { required: ["action"] },
@@ -291,6 +341,8 @@ export function createSchemaReader(root) {
   }
 
   function requestSchema(entry, parts) {
+    if (BODYLESS_WRITES.has(entry)) return undefined;
+    if (DECLARED_BODIES[entry]) return toJsonSchema(DECLARED_BODIES[entry]);
     const [method, route] = entry.split(" ");
     return parsedSchema(parts, ROUTE_BODY_PARSE)
       ?? boundSchema(entry, parts)
@@ -320,7 +372,7 @@ export function createSchemaReader(root) {
     return [...names].sort().map((name) => {
       const { default: _default, description, ...schema } = sources.find((properties) => properties[name])?.[name] ?? { type: "string" };
       const shape = schema.type === "object" ? { content: { "application/json": { schema } } } : { schema };
-      return { name, in: "query", description, ...shape };
+      return { name, in: "query", description: description ?? describeQueryParameter(name), ...shape };
     });
   }
 

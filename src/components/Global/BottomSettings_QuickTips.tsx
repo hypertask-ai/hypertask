@@ -28,6 +28,7 @@ import { ITips } from "@/models/model";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
+import { useShownPath } from "@/hooks/Task Detail/useShownPath";
 import UnseenLogo from "@/assets/test.png";
 import SeenLogo from "@/assets/output-onlinetools 1.png";
 import Image from "next/image";
@@ -242,7 +243,7 @@ const BottomSettings_QuickTips = ({
 };
 
 const QuickTips = ({ boardTips, tidyBoardTips }: { boardTips: ITips[]; tidyBoardTips: ITips[] }) => {
-  const pathname = usePathname();
+  const pathname = useShownPath(usePathname());
   const searchParams = useSearchParams();
   const tutorialRequested = searchParams?.get("tutorial") === "1";
   const [tutorialStored, setTutorialStored] = useState(false);

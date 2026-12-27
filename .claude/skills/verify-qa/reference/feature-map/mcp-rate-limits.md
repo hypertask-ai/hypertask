@@ -8,10 +8,11 @@
 - `relaxed-budgets` With `htpr-10150-relaxed-mcp-rate-limits` on, both budgets widen to 600 for human tokens and 2400 for agents and CLI sessions. The flag lives in `src/lib/flags/definitions/htpr-10150-relaxed-mcp-rate-limits.ts` and defaults to Owner + QA, so QA sees the wider budgets and everyone else keeps 120 and 600.
 - `budget-override` `MCP_RATE_LIMIT_PER_MINUTE` and `MCP_AGENT_RATE_LIMIT_PER_MINUTE` win over both the flag and the defaults.
 - `refresh-window` `src/app/api/mcp/token/refresh/route.ts` limits token refreshes per client IP to 10 a minute. With `htpr-10150-relaxed-mcp-rate-limits` on for the caller the ceiling is 120 a minute, and `MCP_REFRESH_RATE_LIMIT_PER_MINUTE` overrides that 120. An opaque `htk_` key carries no user id, so it keeps 10 even at Everyone because `userId === 0` exits before the flag lookup. Its 429 `Retry-After` is read from the live Redis TTL.
+- `create-retry-keys` The create routes under `src/app/api` for attachments, escalations, skills, custom fields, agents, agent chat messages and room messages accept `Idempotency-Key`: a retry replays the first answer, a changed body gets 422, and a Redis outage gets 503 with nothing written.
 
 ## How to get to it (user POV)
 
-- An AI client (claude.ai connector, Claude Code, Cursor, Codex) calls `https://app.hypertask.ai/mcp` with its own bearer token.
+- An AI client (claude.ai connector, Claude Code, Cursor, Codex) calls `https://app.hypertask.ai/mcp` (`src/app/mcp`) and reads the public API spec at `src/app/openapi.json` covering `src/app/api` routes with its own bearer token.
 - A CLI session runs `hypertask` commands on a host, and each command calls `/mcp` with an `htk_` token or an agent JWT.
 - Several sessions on one host share one outbound IP, so they queue behind the refresh window and the per-token window.
 - Past the budget the server answers 429, and the client retries after `Retry-After` seconds.

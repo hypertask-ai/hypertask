@@ -1,8 +1,9 @@
 import { PRIVATE_AGENT_DISPLAY_NAME } from "@/lib/agents/publicAgent";
+import type { UserId, AgentId, ProjectId } from "@/lib/ids";
 
 export type WaitingAgentRecord = {
-  id: string; displayName: string | null; photoURL: string | null; userId: number;
-  visibility: "PRIVATE" | "TEAM"; members: readonly { projectId: number }[];
+  id: string; displayName: string | null; photoURL: string | null; userId: UserId | number;
+  visibility: "PRIVATE" | "TEAM"; members: readonly { projectId: ProjectId | number }[];
 };
 
 type WaitingData = {
@@ -14,9 +15,9 @@ const waitingData = (activity: unknown): WaitingData | null => {
   const row = activity as { type?: string; data?: WaitingData };
   return row.type === "TaskWaitingOn" && row.data && typeof row.data === "object" ? row.data : null;
 };
-const canSee = (agent: WaitingAgentRecord, userId: number, projectId: number) =>
+const canSee = (agent: WaitingAgentRecord, userId: UserId | number, projectId: ProjectId | number) =>
   agent.userId === userId || (agent.visibility === "TEAM" && agent.members.some((member) => member.projectId === projectId));
-const hides = (data: WaitingData, hiddenIds: ReadonlySet<string>, hiddenNames: ReadonlySet<string>, viewerUserId: number) => {
+const hides = (data: WaitingData, hiddenIds: ReadonlySet<string>, hiddenNames: ReadonlySet<string>, viewerUserId: UserId | number) => {
   const agentId = typeof data.waitingOnAgentId === "string" ? data.waitingOnAgentId : "";
   const name = typeof data.waitingOnDisplayName === "string" ? data.waitingOnDisplayName : "";
   const ownerId = typeof data.waitingOnAgentOwnerId === "number" ? data.waitingOnAgentOwnerId : null;
@@ -36,7 +37,7 @@ export function collectWaitingTargets(comments: readonly { activity?: unknown }[
   }
   return { ids: [...ids], names: [...names] };
 }
-export function hiddenWaitingAgents(agents: readonly WaitingAgentRecord[], userId: number, projectId: number) {
+export function hiddenWaitingAgents(agents: readonly WaitingAgentRecord[], userId: UserId | number, projectId: ProjectId | number) {
   const hiddenIds = new Set<string>();
   const hiddenNames = new Set<string>();
   for (const agent of agents) {
@@ -47,7 +48,7 @@ export function hiddenWaitingAgents(agents: readonly WaitingAgentRecord[], userI
   return { hiddenIds, hiddenNames };
 }
 export function concealedWaitingNames(
-  comments: readonly { activity?: unknown }[], hiddenIds: ReadonlySet<string>, hiddenNames: ReadonlySet<string>, viewerUserId: number,
+  comments: readonly { activity?: unknown }[], hiddenIds: ReadonlySet<string>, hiddenNames: ReadonlySet<string>, viewerUserId: UserId | number,
 ) {
   const names = new Set<string>();
   for (const comment of comments) {
@@ -71,8 +72,8 @@ export function redactWaitingOnActivity(
   delete publicData.waitingOnAgentOwnerId;
   return { ...(activity as object), data: { ...publicData, waitingOnDisplayName: PRIVATE_AGENT_DISPLAY_NAME, waitingOnAgentId: null } };
 }
-export function presentWaitingAgent<T extends { waitingOnAgentId?: string | null; projectId?: number; waitingOnAgent?: unknown }>(
-  task: T, agentsById: ReadonlyMap<string, WaitingAgentRecord>, viewerUserId: number,
+export function presentWaitingAgent<T extends { waitingOnAgentId?: AgentId | string | null; projectId?: ProjectId | number; waitingOnAgent?: unknown }>(
+  task: T, agentsById: ReadonlyMap<string, WaitingAgentRecord>, viewerUserId: UserId | number,
 ) {
   if (!task.waitingOnAgentId) return task;
   const agent = agentsById.get(task.waitingOnAgentId);

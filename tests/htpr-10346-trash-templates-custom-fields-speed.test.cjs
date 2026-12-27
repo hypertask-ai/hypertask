@@ -213,6 +213,7 @@ function customFieldsRoute(access, fields) {
     },
     "@prisma/client": { CustomFieldType: {} },
     "@/lib/mcp/agents/readRoleGuard": { requireAgentWriteRole: async () => null },
+    "@/lib/mcp/idempotency/idempotentResponse": {},
     "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} },
     "@/lib/mcp/routeWrapper": {
       wrapMcpRoute: (handler) => handler,

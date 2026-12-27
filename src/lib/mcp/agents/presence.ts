@@ -1,3 +1,4 @@
+import type { AgentId, TeamId, UserId } from '@/lib/ids'
 import { RefusalError } from '@/lib/api/refusal'
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
@@ -22,7 +23,7 @@ export type TeamAgentPresence = {
 }
 
 export class TeamAgentPresenceNotFoundError extends RefusalError {
-  constructor(teamId: string) {
+  constructor(teamId: TeamId | string) {
     super({ status: 404, reason: 'not_found', field: 'team_id', message: `Team ${teamId} not found` })
     this.name = 'TeamAgentPresenceNotFoundError'
   }
@@ -37,8 +38,8 @@ function classifyPresence(lastSeenAt: Date, now: number): AgentPresenceStatus {
 }
 
 export async function getTeamAgentPresence(
-  teamId: string,
-  caller?: { userId: number; agentId?: string | null; teamScope?: AgentTokenTeamScope | null },
+  teamId: TeamId | string,
+  caller?: { userId: UserId | number; agentId?: AgentId | string | null; teamScope?: AgentTokenTeamScope | null },
   options?: { teamVerified?: boolean },
 ): Promise<TeamAgentPresence[]> {
   if (caller?.teamScope != null && caller.teamScope.teamId !== teamId) throw new TeamAgentPresenceNotFoundError(teamId)

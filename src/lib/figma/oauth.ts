@@ -1,3 +1,5 @@
+import type { FigmaConnection } from "@prisma/client";
+import type { UserId } from "@/lib/ids";
 import {
   createHash,
   createHmac,
@@ -27,7 +29,7 @@ export type FigmaToken = {
   accessToken: string;
   expiresAt: Date;
   refreshToken?: string;
-  userId?: string;
+  userId?: FigmaConnection["figmaUserId"];
 };
 
 type FigmaOAuthAttempt = {
@@ -36,7 +38,7 @@ type FigmaOAuthAttempt = {
   issuedAt: number;
   returnTo: string;
   state: string;
-  userId: number;
+  userId: UserId | number;
   version: 1;
 };
 
@@ -111,7 +113,7 @@ function sameValue(left: string, right: string): boolean {
 }
 
 export function createFigmaOAuthAttempt(
-  userId: number,
+  userId: UserId | number,
   returnTo: string | null | undefined,
   secret: string,
   nowMs = Date.now(),

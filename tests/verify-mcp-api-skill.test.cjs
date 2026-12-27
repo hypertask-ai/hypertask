@@ -171,6 +171,7 @@ test("the nightly workflow drives every area against production and cannot hide 
   assert.equal(drive.strategy["fail-fast"], false);
   const driveStep = drive.steps.find((step) => step.env?.HYPERTASKS_JWT_TOKEN);
   assert.ok(driveStep && driveStep.run.includes('ht-verify-api drive "$AREA" --base-url https://app.hypertask.ai --out '));
+  assert.ok(String(driveStep.env.HYPERTASKS_JWT_TOKEN).includes("HYPERTASK_HEALTH_USER_TOKEN"));
   assert.ok(drive.steps.every((step) => !step["continue-on-error"] && !String(step.run ?? "").includes("|| true")));
   assert.ok(!drive["continue-on-error"]);
 });
