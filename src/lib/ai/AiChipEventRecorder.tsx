@@ -13,7 +13,9 @@ function postChipEvent(payload: AiChipEventPayload) {
     keepalive: true,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
-  }).catch(() => {});
+  }).catch((error: unknown) => {
+    console.warn("[ai-chip-events] record failed", error instanceof Error ? error.message : "unknown");
+  });
 }
 
 export function AiChipEventRecorder() {
