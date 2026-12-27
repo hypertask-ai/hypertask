@@ -7,6 +7,7 @@ import { AI_CHIP_EVENTS, AI_CHIP_MAX_CHIPS, AI_CHIP_SURFACES, AI_CHIP_TEXT_LIMIT
 import prisma from "@/lib/prisma";
 import { recordAiChipEvent } from "@/lib/telemetry/aiChatObservability";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
+import type { ProjectId, TaskId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,8 +38,8 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
   const actingAgentId = (await getSessionUser(request.headers))?.agentId;
-  let projectId: number | null = null;
-  let taskId: number | null = null;
+  let projectId: ProjectId | number | null = null;
+  let taskId: TaskId | number | null = null;
   if (parsed.data.taskId) {
     const task = await prisma.task.findFirst({ where: { id: parsed.data.taskId, project: getProjectWhere(viewer.id, actingAgentId) }, select: { id: true, projectId: true } });
     if (task) {

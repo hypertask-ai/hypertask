@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, TeamId, UserId } from '@/lib/ids'
 import { RefusalError } from '@/lib/api/refusal'
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import type { Prisma } from '@prisma/client'
@@ -31,12 +32,12 @@ export class AgentBoardUpdateError extends RefusalError {
 }
 
 export type AgentBoardUpdateInput = {
-  agentId: string
+  agentId: AgentId | string
   addProjectIds: number[]
   removeProjectIds: number[]
 }
 
-type Membership = { projectId: number; project: { teamId: string | null } }
+type Membership = { projectId: ProjectId | number; project: { teamId: TeamId | string | null } }
 type AgentRead = {
   findFirst(args: {
     where: Prisma.AgentWhereInput
@@ -62,29 +63,29 @@ type AgentRead = {
     }
   }): Promise<{
     id: string
-    userId: number
+    userId: UserId | number
     revokedAt: Date | null
     archivedAt: Date | null
-    credentialTeamId: string | null
+    credentialTeamId: TeamId | string | null
     credentialTeamAccessBinding: string | null
     devicePairingId: string | null
     issuedDevicePairing: { id: string } | null
-    boardHomeTeamId: string | null
-    crossTeamHomeTeamId: string | null
+    boardHomeTeamId: TeamId | string | null
+    crossTeamHomeTeamId: TeamId | string | null
     crossTeamAccessGranted: boolean
     members: Membership[]
   } | null>
 }
 type MemberWrite = {
   findMany(args: {
-    where: { agentId: string; projectId: { in: number[] }; status?: 'Accepted'; agent?: { userId: number; revokedAt: null } }
+    where: { agentId: AgentId | string; projectId: { in: number[] }; status?: 'Accepted'; agent?: { userId: UserId | number; revokedAt: null } }
     select: { projectId: true }
-  }): Promise<Array<{ projectId: number }>>
+  }): Promise<Array<{ projectId: ProjectId | number }>>
   deleteMany(args: {
-    where: { agentId: string; projectId: { in: number[] } }
+    where: { agentId: AgentId | string; projectId: { in: number[] } }
   }): Promise<{ count: number }>
   createMany(args: {
-    data: Array<{ projectId: number; userId: number; agentId: string }>
+    data: Array<{ projectId: ProjectId | number; userId: UserId | number; agentId: AgentId | string }>
     skipDuplicates: boolean
   }): Promise<{ count: number }>
 }
@@ -104,7 +105,7 @@ export type AgentBoardUpdateDatabase = {
   ): Promise<T>
 }
 
-export type AccessibleAgentBoard = { id: number; teamId: string | null }
+export type AccessibleAgentBoard = { id: number; teamId: TeamId | string | null }
 
 function projectIds(value: unknown, field: string): number[] {
   if (value === undefined) return []
@@ -164,14 +165,14 @@ function isSerializationConflict(error: unknown): boolean {
 export async function updateOwnedAgentBoards(
   database: AgentBoardUpdateDatabase,
   getAccessibleBoard: (
-    projectId: number,
-    userId: number,
+    projectId: ProjectId | number,
+    userId: UserId | number,
     database: AgentBoardUpdateTransaction,
   ) => Promise<AccessibleAgentBoard | null>,
-  userId: number,
+  userId: UserId | number,
   input: AgentBoardUpdateInput,
-  teamId?: string,
-  actingAgentId?: string,
+  teamId?: TeamId | string,
+  actingAgentId?: AgentId | string,
   selfJoin = false,
 ) {
   const scopeWhere = teamId ? agentWithinTeamWhere(teamId) : {}

@@ -1,3 +1,4 @@
+import type { UserId, AgentId, ProjectId } from '@/lib/ids';
 import { RefusalError } from '@/lib/api/refusalError';
 import type { ForwardedRefusalStatus } from '@/lib/api/refusal';
 import { savedViewBoardAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -29,10 +30,10 @@ export type CreateViewFilters = {
 };
 
 export type CreateViewInput = {
-    agentId?: string | null;
+    agentId?: AgentId | string | null;
     teamScope?: AgentTokenTeamScope | null;
-    projectId: number;
-    userId: number;
+    projectId: ProjectId | number;
+    userId: UserId | number;
     title: string;
     visibility?: ViewVisibility;
     filters?: CreateViewFilters;
@@ -66,9 +67,9 @@ function withLabelMatch(
 }
 
 async function buildLabelsFilterEntry(
-    projectId: number,
+    projectId: ProjectId | number,
     labelNames?: string[],
-    userId?: number,
+    userId?: UserId | number,
     labelMatch?: LabelMatchMode,
 ): Promise<BoardFilterEntry | undefined> {
     if (!labelNames?.length) return undefined;
@@ -93,7 +94,7 @@ async function buildLabelsFilterEntry(
 }
 
 async function buildAssigneesFilterEntry(
-    projectId: number,
+    projectId: ProjectId | number,
     assigneeIds?: Array<number | string>
 ): Promise<BoardFilterEntry | undefined> {
     if (!assigneeIds?.length) return undefined;
@@ -151,7 +152,7 @@ async function buildAssigneesFilterEntry(
     };
 }
 
-async function buildValidatedNativeBoardFilters(projectId: number, value: unknown) {
+async function buildValidatedNativeBoardFilters(projectId: ProjectId | number, value: unknown) {
     const normalized = normalizeNativeBoardFilters(value);
     const entries = normalized.addedFilters as Array<{
         type: string;
@@ -187,10 +188,10 @@ function boardFilterEntries(value: unknown): Array<{ type?: unknown; match?: unk
 }
 
 async function applyLegacyFiltersToBoardFilters(
-    projectId: number,
+    projectId: ProjectId | number,
     baseBoardFilters: unknown,
     filters: CreateViewFilters,
-    userId: number | undefined,
+    userId: UserId | number | undefined,
 ) {
     const base = baseBoardFilters && typeof baseBoardFilters === 'object' && !Array.isArray(baseBoardFilters)
         ? baseBoardFilters as { matchFilters?: unknown }
@@ -232,7 +233,7 @@ async function applyLegacyFiltersToBoardFilters(
     });
 }
 
-async function buildBoardFilters(projectId: number, filters?: CreateViewFilters, userId?: number) {
+async function buildBoardFilters(projectId: ProjectId | number, filters?: CreateViewFilters, userId?: UserId | number) {
     const addedFilters: BoardFilterEntry[] = [];
 
     const [labelsEntry, assigneesEntry] = await Promise.all([
@@ -342,8 +343,8 @@ export async function createView(input: CreateViewInput) {
 
 export type UpdateViewInput = {
     viewId: string;
-    userId: number;
-    agentId?: string | null;
+    userId: UserId | number;
+    agentId?: AgentId | string | null;
     teamScope?: AgentTokenTeamScope | null;
     title?: string;
     visibility?: ViewVisibility;
@@ -502,7 +503,7 @@ export async function updateView(input: UpdateViewInput) {
     };
 }
 
-export async function applyView(input: { viewId: string; userId: number; agentId?: string | null; teamScope?: AgentTokenTeamScope | null }) {
+export async function applyView(input: { viewId: string; userId: UserId | number; agentId?: AgentId | string | null; teamScope?: AgentTokenTeamScope | null }) {
     const { viewId, userId, agentId } = input;
 
     const view = await prisma.view.findUnique({
@@ -573,7 +574,7 @@ export async function applyView(input: { viewId: string; userId: number; agentId
     };
 }
 
-export async function deleteView(viewId: string, userId: number, agentId?: string | null, teamScope?: AgentTokenTeamScope | null) {
+export async function deleteView(viewId: string, userId: UserId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
     const view = await prisma.view.findUnique({
         where: { id: viewId },
         select: {

@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids';
 import type { NextRequest, NextResponse } from 'next/server';
 import {
   HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG,
@@ -35,7 +36,7 @@ export function mcpRateLimitBudget(relaxed: boolean): McpRateLimitBudget {
 
 const relaxedBudgetDecisions = new Map<number, { budget: McpRateLimitBudget; expiresAt: number }>()
 
-async function relaxedRateLimitBudget(userId: number): Promise<McpRateLimitBudget> {
+async function relaxedRateLimitBudget(userId: UserId | number): Promise<McpRateLimitBudget> {
   const cached = relaxedBudgetDecisions.get(userId)
   if (cached && cached.expiresAt > Date.now()) return cached.budget
   const { isFeatureEnabled } = await import('@/lib/flags')
@@ -49,13 +50,13 @@ async function relaxedRateLimitBudget(userId: number): Promise<McpRateLimitBudge
 
 const replyDecisions = new Map<number, { reply: McpRateLimitReply; expiresAt: number }>()
 
-function rememberReply(userId: number, reply: McpRateLimitReply): McpRateLimitReply {
+function rememberReply(userId: UserId | number, reply: McpRateLimitReply): McpRateLimitReply {
   if (replyDecisions.size >= MAX_LOCAL_COUNTS) replyDecisions.clear()
   replyDecisions.set(userId, { reply, expiresAt: Date.now() + BUDGET_FLAG_TTL_MS })
   return reply
 }
 
-async function rateLimitReply(userId: number): Promise<McpRateLimitReply> {
+async function rateLimitReply(userId: UserId | number): Promise<McpRateLimitReply> {
   const cached = replyDecisions.get(userId)
   if (cached && cached.expiresAt > Date.now()) return cached.reply
   try {
@@ -172,13 +173,13 @@ const countAgentCallInSharedRedis: AgentCallCounter = async (key, authenticated)
 
 const counterDecisions = new Map<number, { counter: AgentCallCounter; expiresAt: number }>()
 
-function rememberCounter(userId: number, counter: AgentCallCounter): AgentCallCounter {
+function rememberCounter(userId: UserId | number, counter: AgentCallCounter): AgentCallCounter {
   if (counterDecisions.size >= MAX_LOCAL_COUNTS) counterDecisions.clear()
   counterDecisions.set(userId, { counter, expiresAt: Date.now() + BUDGET_FLAG_TTL_MS })
   return counter
 }
 
-async function agentCallCounter(userId: number): Promise<AgentCallCounter> {
+async function agentCallCounter(userId: UserId | number): Promise<AgentCallCounter> {
   const cached = counterDecisions.get(userId)
   if (cached && cached.expiresAt > Date.now()) return cached.counter
   try {

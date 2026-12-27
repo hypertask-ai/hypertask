@@ -9,7 +9,7 @@ import { useRecoilValue } from "@/lib/state";
 import { currentUserAtom } from "@/store";
 import { PRODUCT_PERFORMANCE_READY_EVENT } from "@/lib/analytics/productPerformance";
 import { loadTicketShell, useTicketHydrated, useTicketShell } from "@/hooks/Task Detail/useTicketShell";
-import { cachedTaskDetailKey, cachedTaskDetailLocation, findCachedTaskDetail, openCachedTaskDetail, type CachedTaskDetailLocation } from "@/lib/navigation/cachedTaskDetail";
+import { cachedTaskDetailKey, cachedTaskDetailLocation, findCachedTaskDetail, holdPictureOnWayToBoard, leaveTicket, openCachedTaskDetail, shownTicketPath, showNewPicture, type CachedTaskDetailLocation } from "@/lib/navigation/cachedTaskDetail";
 
 let loadedTaskDetail: typeof import("@/components/Modals/SwipeUnread/EmbeddedTaskDetail").default | undefined;
 const loadTaskDetail = () => import("@/components/Modals/SwipeUnread/EmbeddedTaskDetail").then((module) => {
@@ -56,16 +56,24 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
   );
   previousLocation.current = location;
   useEffect(() => {
+    window.navigation?.addEventListener("navigate", holdPictureOnWayToBoard);
+    return () => window.navigation?.removeEventListener("navigate", holdPictureOnWayToBoard);
+  }, []);
+  useEffect(() => {
+    if (historyDestination?.pathname === "/project") return showNewPicture;
+  }, [historyDestination]);
+  useEffect(() => {
     if (accountId === null || currentUser?.id !== accountId) return;
     const restoreCachedTask = (event: Event) => {
-      const sourcePath = [...document.querySelectorAll<HTMLElement>("#title-input")]
-        .find((title) => title.getClientRects().length > 0)
-        ?.closest("[data-task-detail-path]")?.getAttribute("data-task-detail-path");
+      const sourcePath = shownTicketPath();
       if (window.location.pathname === "/project" &&
           /^\/detail\/project-\d+\/\d+$/.test(sourcePath ?? "")) {
         (event as CustomEvent<PopStateEvent>).detail.stopImmediatePropagation();
-        router.replace(window.location.pathname + window.location.search + window.location.hash);
-        flushSync(() => setHistoryDestination({ pathname: window.location.pathname }));
+        leaveTicket(() => {
+          router.replace(window.location.pathname + window.location.search + window.location.hash);
+          flushSync(() => setHistoryDestination({ pathname: window.location.pathname }));
+          window.dispatchEvent(new window.Event("cached-task-detail-navigation"));
+        });
         return;
       }
       if (window.location.pathname === sourcePath) return;
@@ -145,7 +153,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
   const showDetail = !!location && !!task && task.projectId === location.projectId && task.uniqueIndex === location.uniqueIndex;
   const TicketShell = useTicketShell(showDetail);
   const shell = (showDetail) && TicketShell ? <TicketShell task={task} /> : null;
-  const hydrated = useTicketHydrated((showDetail) ? `${location.accountId}:${location.taskId}` : null, loadTaskDetail);
+  const hydrated = useTicketHydrated((showDetail) ? `${location.accountId}:${location.taskId}` : null, loadTaskDetail, task || undefined);
   useEffect(() => {
     const nativeDetail = accountId !== null && currentUser?.id === accountId && pathname?.startsWith("/detail/project-");
     if ((!showDetail && !nativeDetail) || EmbeddedTaskDetail) return;

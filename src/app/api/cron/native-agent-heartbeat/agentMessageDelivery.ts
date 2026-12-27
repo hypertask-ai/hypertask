@@ -5,6 +5,7 @@ import {
   agentMessageMarker,
   encodeAgentMessage,
 } from "@/lib/nativeAgent/agentMessageEnvelope";
+import type { AgentId, UserId } from "@/lib/ids";
 
 const DELIVERY_LOCK_TTL_MS = 30_000;
 
@@ -39,8 +40,8 @@ export async function deliverAgentMessageNotification({
 }: {
   db: NotificationDb;
   assistantMessageId: string;
-  userId: number;
-  agentId: string;
+  userId: UserId | number;
+  agentId: AgentId | string;
   content: string;
   redisClient?: DeliveryRedis;
 }): Promise<"created" | "existing" | "busy"> {

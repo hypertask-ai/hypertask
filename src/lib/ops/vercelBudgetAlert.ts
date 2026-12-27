@@ -1,11 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { escapeHtml } from "@/utils/htmlEscape";
+import type { TeamId } from "@/lib/ids";
 
 export interface VercelBudgetAlert {
   budgetAmount: number;
   currentSpend: number;
   thresholdPercent: number;
-  teamId: string;
+  teamId: TeamId | string;
   budgetScope: string;
 }
 

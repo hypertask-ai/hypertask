@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids'
 import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
@@ -22,7 +23,7 @@ interface PublishDraftResponse {
   message: string
 }
 
-async function findDraftWithAccess(draftId: number, userId: number) {
+async function findDraftWithAccess(draftId: number, userId: UserId | number) {
   return prisma.drafts.findUnique({
     where: { id: draftId },
     include: {

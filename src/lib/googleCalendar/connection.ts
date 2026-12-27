@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { randomBytes } from "node:crypto";
 
 import { decryptSecret, encryptSecret } from "@/lib/crypto/byokCipher";
@@ -49,7 +50,7 @@ async function releaseLock(key: string, value: string): Promise<void> {
 }
 
 export async function withGoogleCalendarUserLock<T>(
-  userId: number,
+  userId: UserId | number,
   action: (lease: GoogleCalendarLease) => Promise<T>,
   wait = true,
 ): Promise<T | undefined> {
@@ -116,7 +117,7 @@ export async function withGoogleCalendarUserLock<T>(
 }
 
 export async function getGoogleCalendarAccessTokenUnlocked(
-  userId: number,
+  userId: UserId | number,
   nowMs = Date.now(),
   assertOwned: () => void = () => {},
 ): Promise<string | null> {
@@ -176,7 +177,7 @@ export async function getGoogleCalendarAccessTokenUnlocked(
   }
 }
 
-export function getGoogleCalendarConnection(userId: number) {
+export function getGoogleCalendarConnection(userId: UserId | number) {
   return prisma.googleCalendarConnection.findUnique({
     where: { userId },
     select: {
@@ -192,7 +193,7 @@ export function getGoogleCalendarConnection(userId: number) {
 }
 
 export async function getGoogleCalendarAccountGeneration(
-  userId: number,
+  userId: UserId | number,
 ): Promise<number | null> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -202,7 +203,7 @@ export async function getGoogleCalendarAccountGeneration(
 }
 
 export async function connectGoogleCalendarUser(
-  userId: number,
+  userId: UserId | number,
   authorization: GoogleAuthorization,
   accountGeneration: number,
 ) {
@@ -302,7 +303,7 @@ export async function connectGoogleCalendarUser(
 }
 
 export async function setGoogleCalendarSyncEnabled(
-  userId: number,
+  userId: UserId | number,
   syncEnabled: boolean,
 ): Promise<boolean> {
   const result = await withGoogleCalendarUserLock(userId, async (lease) => {
@@ -331,7 +332,7 @@ export async function setGoogleCalendarSyncEnabled(
 }
 
 export async function requestGoogleCalendarDisconnect(
-  userId: number,
+  userId: UserId | number,
 ): Promise<boolean> {
   const result = await withGoogleCalendarUserLock(userId, async (lease) => {
     lease.assertOwned();

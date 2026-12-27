@@ -3,6 +3,7 @@ import { LogType, Status } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { teamCompPlan, type TeamCompPlan } from "@/lib/teamComp";
 import { storePlanIdForTeam, type TeamPlanSource } from "@/app/api/ai/_lib/planGate";
+import type { UserId, TeamId } from "@/lib/ids";
 
 export class TeamCompLookupError extends Error {
   constructor(
@@ -35,7 +36,7 @@ export async function searchTeamsForComp(query: string) {
   });
 }
 
-export type TeamCompTarget = { teamId?: string; email?: string };
+export type TeamCompTarget = { teamId?: TeamId | string; email?: string };
 
 export async function findTeamForComp(target: TeamCompTarget) {
   if (target.teamId) {
@@ -102,7 +103,7 @@ function compLabel(plan: string | null, until: Date | null) {
 export async function setTeamComp(
   team: { id: string },
   comp: { plan: TeamCompPlan; until: Date } | null,
-  actorUserId: number,
+  actorUserId: UserId | number,
 ) {
   const compedPlan = comp?.plan ?? null;
   const compedUntil = comp?.until ?? null;

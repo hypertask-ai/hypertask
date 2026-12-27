@@ -9,13 +9,14 @@ import type { ActivationEvent } from "./activationAnalytics";
 import { AnalyticsIntentDeferred, enqueueAnalyticsIntent } from "./analyticsIntents";
 import { postHogClient } from "./signupAnalytics";
 import { captureAnalyticsOccurrence, serverAnalyticsProperties } from "./analyticsOccurrences";
+import type { UserId, AgentId, ProjectId, SectionId } from "@/lib/ids";
 
 const connectionHistory = {
   OR: [{ log: { startsWith: "cli_token_exchange" } }, { log: { startsWith: "mcp_connected" } }],
 };
 
 export async function captureActivationOccurrence(
-  userId: number,
+  userId: UserId | number,
   event: ActivationEvent,
   occurrence: string,
   props: Record<string, unknown>,
@@ -49,7 +50,7 @@ async function hasHistoricalAgentCompletion(tx: Prisma.TransactionClient, ownerI
   });
   const activities = rows.map((row) => row.activity as {
     type?: string;
-    data?: { fromAgent?: { id?: string }; newStatus?: string; toSection?: { sectionId?: number; sectionTitle?: string } };
+    data?: { fromAgent?: { id?: string }; newStatus?: string; toSection?: { sectionId?: SectionId | number; sectionTitle?: string } };
   } | null).filter((activity) => activity?.data?.fromAgent?.id);
   if (activities.some((activity) => activity?.type === "TaskArchive" && activity.data?.newStatus === "Archive")) return true;
   const sectionIds = activities.map((activity) => activity?.data?.toSection?.sectionId).filter((id): id is number => typeof id === "number");
@@ -74,11 +75,11 @@ export function activationClient(name: string | null | undefined): "claude_code"
 
 const seenConnections = new Set<string>();
 
-export type AgentConnectionPayload = { userId: number; transport: "mcp" | "cli" | "api"; clientName: string | null; connectedAt: string; fingerprint: string; connectionKey: string };
+export type AgentConnectionPayload = { userId: UserId | number; transport: "mcp" | "cli" | "api"; clientName: string | null; connectedAt: string; fingerprint: string; connectionKey: string };
 
 export async function enqueueAgentConnection(
   db: Pick<Prisma.TransactionClient, "analyticsIntent">,
-  userId: number,
+  userId: UserId | number,
   token: string,
   transport: "mcp" | "cli" | "api",
   clientName?: string | null,
@@ -131,7 +132,7 @@ export async function captureAgentConnection(payload: AgentConnectionPayload): P
   }, { occurredAt: connectedAt });
 }
 
-async function claimConnectionCountedBeforeRollout(userId: number, legacyMarker: string, marker: string): Promise<boolean> {
+async function claimConnectionCountedBeforeRollout(userId: UserId | number, legacyMarker: string, marker: string): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(7034::int, ${userId}::int)`;
     const [legacy, durable] = await Promise.all([
@@ -144,7 +145,7 @@ async function claimConnectionCountedBeforeRollout(userId: number, legacyMarker:
   });
 }
 
-export async function enqueueAuthenticatedConnection(db: Pick<Prisma.TransactionClient, "analyticsIntent">, request: Pick<Request, "headers" | "url">, userId: number, token: string, connectedAt?: Date, connectionKey?: string): Promise<string | null> {
+export async function enqueueAuthenticatedConnection(db: Pick<Prisma.TransactionClient, "analyticsIntent">, request: Pick<Request, "headers" | "url">, userId: UserId | number, token: string, connectedAt?: Date, connectionKey?: string): Promise<string | null> {
   const decoded = jwt.decode(token);
   if (decoded && typeof decoded !== "string" && isOAuthAccessTokenPayload(decoded)) return null;
   const userAgent = request.headers.get("user-agent");
@@ -152,11 +153,11 @@ export async function enqueueAuthenticatedConnection(db: Pick<Prisma.Transaction
   return enqueueAgentConnection(db, userId, token, transport, userAgent, connectedAt, connectionKey);
 }
 
-type TaskState = { id: number; projectId: number; sectionId: number | null; section: string | null; status: Status; updatedAt?: Date | null };
+type TaskState = { id: number; projectId: ProjectId | number; sectionId: SectionId | number | null; section: string | null; status: Status; updatedAt?: Date | null };
 
 export type AgentTaskCompletionPayload = { before: Omit<TaskState, "updatedAt">; after: Omit<TaskState, "updatedAt">; completedAt: string };
 
-export async function enqueueAgentTaskCompletion(db: Pick<Prisma.TransactionClient, "analyticsIntent">, before: TaskState, after: TaskState, agentId?: string | null): Promise<string | null> {
+export async function enqueueAgentTaskCompletion(db: Pick<Prisma.TransactionClient, "analyticsIntent">, before: TaskState, after: TaskState, agentId?: AgentId | string | null): Promise<string | null> {
   if (!agentId || after.status === Status.Deleted || (before.sectionId === after.sectionId && before.section === after.section && before.status === after.status)) return null;
   const state = ({ id, projectId, sectionId, section, status }: TaskState) => ({ id, projectId, sectionId, section, status });
   return enqueueAnalyticsIntent(db, { kind: "agent_task_completed", payload: { before: state(before), after: state(after), completedAt: (after.updatedAt ?? new Date()).toISOString() } });

@@ -9,6 +9,7 @@ import { parsePositiveInt } from '@/lib/parsePositiveInt'
 import { loadCurrentUser } from '@/lib/auth/currentUser'
 import { listPages } from '@/utils/controllers/pages/pageService'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
+import type { UserId } from '@/lib/ids'
 
 function parseTaskId(value: string | null): number | null {
   if (value === null || !/^\d+$/.test(value)) return null
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
   try {
     const currentUser = await loadCurrentUser(request.headers, true).catch(() => null)
 
-    let userId: number
+    let userId: UserId | number
     if (currentUser) {
       userId = currentUser.userId
     } else {

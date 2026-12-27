@@ -1,3 +1,4 @@
+import type { UserId, AgentId, ProjectId, TaskId, SectionId } from '@/lib/ids'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { persistBoardWebhookEvent } from './outbox'
 import type { WebhookDelivery, WebhookTaskStatus } from './events'
@@ -13,8 +14,8 @@ type TaskCreatedDb = Pick<Prisma.TransactionClient, "agent" | "project" | "task"
 type TaskCreatedRootDb = Pick<PrismaClient, '$transaction'>
 
 interface TaskCreatedActor {
-  userId: number | null
-  agentId: string | null
+  userId: UserId | number | null
+  agentId: AgentId | string | null
   actingUserId?: number
   actingAgentId?: string | null
 }
@@ -22,18 +23,18 @@ interface TaskCreatedActor {
 export interface WebhookTaskSnapshot {
   id: number
   ticketNumber: string | null
-  projectId: number
+  projectId: ProjectId | number
   title: string
   status: WebhookTaskStatus
   dueDate: Date | null
   startDate: Date | null
-  sectionId: number | null
+  sectionId: SectionId | number | null
   section: string
   priority: { id: string; priority_index: number; Priority_Value: string } | null
 }
 
 interface CreatedTaskResult<T> {
-  taskId: number
+  taskId: TaskId | number
   result: T
   webhookTask: WebhookTaskSnapshot
   firstTaskPointerTaskId: number | null

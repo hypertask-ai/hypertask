@@ -1,3 +1,5 @@
+import type { ProjectId } from "@/lib/ids";
+
 export const TASK_SWIPE_DURATION_MS = 180;
 export const TASK_SWIPE_START_THRESHOLD_PX = 16;
 
@@ -5,7 +7,7 @@ const RELEASE_THRESHOLD_RATIO = 0.35;
 const EDGE_RESISTANCE = 0.2;
 
 export type TaskPlaylistItem = {
-  projectId: number;
+  projectId: ProjectId | number;
   uniqueIndex: unknown;
 };
 export type TaskPlaylistBounds = {

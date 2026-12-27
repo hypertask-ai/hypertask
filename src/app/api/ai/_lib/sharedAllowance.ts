@@ -3,7 +3,7 @@ import { findSharedAiAllowanceError } from "@/app/api/ai/_lib/allowanceError";
 import { SharedAiAllowanceExceededError } from "@/app/api/ai/_lib/allowanceExceededError";
 import { assertFreeAutomaticBoardActive, systemLaneCapUsd } from "@/app/api/ai/_lib/freeAutomaticAi";
 import type { ImageModelMiddleware, LanguageModelMiddleware } from "ai";
-
+import type { UserId, TeamId } from "@/lib/ids";
 import { getRedis } from "@/lib/redis";
 import { isHaiku55Model } from "@/lib/aiModelOptions";
 import { previousModelForFailedStream } from "@/app/api/ai/chat/stream/modelFallback";
@@ -47,7 +47,7 @@ export { BILLED_ALLOWANCE_SCOPE_INDEX, billedAllowancePeriod, billedCostEnabled,
   gatewaySpendBreakdownMicroUsd, resolveBilledFunding };
 export type { BilledFunding, EffectiveAccountingSource } from "./billedAllowance";
 
-export async function recordDirectAnthropicTeamSpend(args: { teamId?: string | null; feature?: string | null; costUsd: number | null | undefined; now?: Date }): Promise<void> {
+export async function recordDirectAnthropicTeamSpend(args: { teamId?: TeamId | string | null; feature?: string | null; costUsd: number | null | undefined; now?: Date }): Promise<void> {
   if (!args.teamId || typeof args.costUsd !== "number" || !Number.isFinite(args.costUsd) || args.costUsd <= 0) return;
   const microUsd = usdToMicroUsd(args.costUsd);
   if (microUsd <= 0) return;
@@ -81,7 +81,7 @@ export type AllowanceDriftContext = {
 export type AllowanceRefusal = {
   id: string;
   time: number;
-  teamId: string | null;
+  teamId: TeamId | string | null;
   reason: "month" | "day" | "demo";
   lane: AllowanceLane;
   cap: number;
@@ -105,7 +105,7 @@ export function allowanceDriftTtl(now = new Date(), periodKey = aiAllowancePerio
 }
 
 async function observeAllowanceAttempt(args: {
-  teamId?: string;
+  teamId?: TeamId | string;
   fundingSource?: AllowanceDriftContext["fundingSource"];
   policy: { mode: "legacy" | "plan"; monthlyUsd: number; demoGlobal?: boolean };
 }): Promise<boolean> {
@@ -153,10 +153,10 @@ return 1
 }
 
 export async function teamAllowanceSnapshot(
-  teamId: string,
+  teamId: TeamId | string,
   allowanceUsd: number,
   policy?: TeamAllowancePolicy,
-  context?: { userId: number; gatewayApiKey?: string; fundingSource?: AllowanceDriftContext["fundingSource"]; billed?: boolean },
+  context?: { userId: UserId | number; gatewayApiKey?: string; fundingSource?: AllowanceDriftContext["fundingSource"]; billed?: boolean },
 ): Promise<{ allowanceUsd: number; usedUsd: number } | null> {
   try {
     const redis = await getRedis();
@@ -440,7 +440,7 @@ async function failedCallsCountInputOnly(): Promise<boolean> {
   }
 }
 
-async function allowanceFollowsRealSpend(userId: number | null): Promise<boolean> {
+async function allowanceFollowsRealSpend(userId: UserId | number | null): Promise<boolean> {
   try {
     return true;
   } catch {
@@ -478,7 +478,7 @@ function settledUsageMicroUsd(
 
 export async function gatewayHourlySpend(
   gatewayApiKey: string,
-  teamId: string,
+  teamId: TeamId | string,
   startDate: string,
   endDate: string,
   signal?: AbortSignal,
@@ -621,7 +621,7 @@ async function resyncToGatewaySpend(args: {
   month: ReturnType<typeof aiAllowancePeriod>;
   recentSettledKey: string;
   redis: Awaited<ReturnType<typeof getRedis>>;
-  teamId: string;
+  teamId: TeamId | string;
 }): Promise<boolean> {
   if (!args.gatewayApiKey) return false;
   const acquired = await args.redis.set(
@@ -674,7 +674,7 @@ async function reconcileLegacySplit(args: {
   pendingKey: string;
   redis: Awaited<ReturnType<typeof getRedis>>;
   systemCommittedKey: string;
-  teamId: string;
+  teamId: TeamId | string;
   visibleCommittedKey: string;
   signal?: AbortSignal;
 }) {
@@ -718,7 +718,7 @@ async function reconcileLegacySplit(args: {
   }
 }
 
-async function initializeTeamMonth(args: { teamId: string; gatewayApiKey?: string }, now = new Date(), tolerateReportFailure = false) {
+async function initializeTeamMonth(args: { teamId: TeamId | string; gatewayApiKey?: string }, now = new Date(), tolerateReportFailure = false) {
   const month = aiAllowancePeriod(now);
   const keyPrefix = `ai-allowance:${month.key}:${args.teamId}`;
   const visibleCommittedKey = `${keyPrefix}:committed`;
@@ -787,7 +787,7 @@ async function boundDailyOutputTokens(args: {
   maxOutputTokens?: number;
   pricing: ModelPricing;
   prompt: unknown;
-  teamId: string;
+  teamId: TeamId | string;
   lane: AllowanceLane;
   observe: boolean;
   billed: boolean;
@@ -864,9 +864,9 @@ async function reserveSharedAllowance(args: {
   maxOutputTokens?: number;
   modelSlug: string;
   prompt: unknown;
-  teamId: string;
-  userId: number | null;
-  resolvePolicy?: (teamId: string) => Promise<TeamAllowancePolicy>;
+  teamId: TeamId | string;
+  userId: UserId | number | null;
+  resolvePolicy?: (teamId: TeamId | string) => Promise<TeamAllowancePolicy>;
 }, retry = false): Promise<AllowanceReservation> {
   const policy = await args.resolvePolicy?.(args.teamId);
   const observe = await observeAllowanceAttempt({ ...args, policy: policy ?? { mode: "legacy", monthlyUsd: args.allowanceUsd } });
@@ -1062,8 +1062,8 @@ export function createSharedAllowanceMiddleware(args: {
   gatewayApiKey?: string;
   fundingSource?: AllowanceDriftContext["fundingSource"];
   modelSlug: string;
-  resolvePolicy?: (teamId: string) => Promise<TeamAllowancePolicy>;
-  freeAutomaticLimits?: (teamId: string) => Promise<boolean>;
+  resolvePolicy?: (teamId: TeamId | string) => Promise<TeamAllowancePolicy>;
+  freeAutomaticLimits?: (teamId: TeamId | string) => Promise<boolean>;
   isDirectAnthropic?: () => boolean;
 }): LanguageModelMiddleware {
   const directAnthropic = () => args.isDirectAnthropic?.() === true;
@@ -1203,7 +1203,7 @@ export function createImageAllowanceMiddleware(args: {
   gatewayApiKey: string;
   fundingSource?: AllowanceDriftContext["fundingSource"];
   modelSlug: string;
-  resolvePolicy?: (teamId: string) => Promise<TeamAllowancePolicy>;
+  resolvePolicy?: (teamId: TeamId | string) => Promise<TeamAllowancePolicy>;
 }): ImageModelMiddleware {
   return {
     specificationVersion: "v4",
@@ -1324,14 +1324,14 @@ return removed
 `;
 
 export async function reservePlanAllowance(args: {
-  teamId?: string;
+  teamId?: TeamId | string;
   policy: TeamAllowancePolicy;
   gatewayApiKey?: string;
   fundingSource?: AllowanceDriftContext["fundingSource"];
   amountUsd: number;
   amountMicroUsd?: number;
   lane?: AllowanceLane;
-  userId?: number | null;
+  userId?: UserId | number | null;
   observe?: boolean;
   billed?: boolean;
   billedCall?: BilledCall;

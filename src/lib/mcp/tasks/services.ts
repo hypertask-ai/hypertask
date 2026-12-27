@@ -1,3 +1,4 @@
+import type { UserId, AgentId, TeamId, ProjectId, TaskId, SectionId } from '@/lib/ids'
 import { forwardedRefusal, RefusalError, ServerError } from '@/lib/api/refusal'
 import { waitUntil } from '@vercel/functions';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
@@ -34,7 +35,7 @@ const agentLabelRefs = (
 export class TaskProjectScopeError extends RefusalError {
     readonly statusCode = 404;
 
-    constructor(taskId: number) {
+    constructor(taskId: TaskId | number) {
         super({ status: 404, reason: 'not_found', message: `Task ${taskId} was not found in the requested project` });
         this.name = 'TaskProjectScopeError';
     }
@@ -42,7 +43,7 @@ export class TaskProjectScopeError extends RefusalError {
 
 async function emitAgentLabelChangeWebhook(
     tx: Prisma.TransactionClient,
-    taskId: number,
+    taskId: TaskId | number,
     userObj: { id: number; displayName?: string | null },
     before: Array<{ label: { id: string; value: string | null } }>,
     after: Array<{ label: { id: string; value: string | null } }>,
@@ -60,9 +61,9 @@ async function emitAgentLabelChangeWebhook(
 }
 
 export async function validateProjectAccess(
-    projectId: number,
-    userId: number,
-    agentId?: string | null,
+    projectId: ProjectId | number,
+    userId: UserId | number,
+    agentId?: AgentId | string | null,
     teamScope?: AgentTokenTeamScope | null,
     options: { refuseArchivedBoard?: boolean } = {},
 ): Promise<{ project: any; error: null } | { project: null; error: { status: number; message: string } }> {
@@ -123,7 +124,7 @@ export async function validateProjectAccess(
 }
 
 export async function validateParentTask(
-    projectId: number,
+    projectId: ProjectId | number,
     parentTaskId?: number
 ): Promise<{ error: null } | { error: { status: number; message: string } }> {
     if (!parentTaskId) return { error: null };
@@ -141,9 +142,9 @@ export async function validateParentTask(
 }
 
 export async function getSectionForTask(
-    projectId: number,
-    sectionId?: number,
-    userId?: number
+    projectId: ProjectId | number,
+    sectionId?: SectionId | number,
+    userId?: UserId | number
 ): Promise<{ section: any; error: null } | { section: null; error: { status: number; message: string } }> {
     let section;
 
@@ -185,7 +186,7 @@ export async function getSectionForTask(
 }
 
 export async function validateProjectMemberIds(
-    projectId: number,
+    projectId: ProjectId | number,
     userIds: number[]
 ): Promise<{ invalidIds: number[]; error: null } | { invalidIds: null; error: { status: number; message: string } }> {
     const uniqueUserIds = [...new Set(userIds)];
@@ -247,7 +248,7 @@ export function matchLabelIds(
 }
 
 export async function resolveLabelIds(
-    projectId: number,
+    projectId: ProjectId | number,
     labels: (string | number)[]
 ): Promise<string[]> {
     if (labels.length === 0) return [];
@@ -267,13 +268,13 @@ export async function resolveLabelIds(
 
 async function assertTaskBelongsToProject(
     tx: Prisma.TransactionClient,
-    taskId: number,
-    projectId: number,
-    userId: number,
-    agentId?: string | null,
+    taskId: TaskId | number,
+    projectId: ProjectId | number,
+    userId: UserId | number,
+    agentId?: AgentId | string | null,
     teamScope?: AgentTokenTeamScope | null,
 ): Promise<void> {
-    const rows = await tx.$queryRaw<Array<{ projectId: number }>>`
+    const rows = await tx.$queryRaw<Array<{ projectId: ProjectId | number }>>`
         SELECT "projectId"
         FROM "Task"
         WHERE "id" = ${taskId}
@@ -286,8 +287,8 @@ async function assertTaskBelongsToProject(
 }
 
 export async function setTaskLabels(
-    taskId: number,
-    projectId: number,
+    taskId: TaskId | number,
+    projectId: ProjectId | number,
     labelIds: (string | number)[],
     userObj: { id: number; email: string; displayName?: string | null; photoURL?: string | null },
     fromAgent?: ActingAgent | null,
@@ -366,8 +367,8 @@ export async function setTaskLabels(
 }
 
 export async function mutateTaskLabels(
-    taskId: number,
-    projectId: number,
+    taskId: TaskId | number,
+    projectId: ProjectId | number,
     changes: {
         add?: (string | number)[];
         remove?: (string | number)[];
@@ -454,22 +455,22 @@ export async function mutateTaskLabels(
 }
 
 export async function createTask(data: {
-    projectId: number;
+    projectId: ProjectId | number;
     title: string;
     description: string;
-    sectionId: number;
+    sectionId: SectionId | number;
     sectionTitle: string;
-    userId: number;
+    userId: UserId | number;
     priorityIndex: number;
     estimateIndex: number;
     dueDate?: Date;
     projectUniqueIdentifier: string | null;
-    teamId: string | null;
+    teamId: TeamId | string | null;
     images?: string[];
     labels?: (string | number)[];
     parentTaskId?: number;
     assigneeIds?: number[];
-    agentId?: string | null;
+    agentId?: AgentId | string | null;
     teamScope?: AgentTokenTeamScope | null;
     agentTokenGeneration?: string | null;
     creationChannel: CreationChannel;

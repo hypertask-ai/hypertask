@@ -1,3 +1,4 @@
+import type { TeamId } from "@/lib/ids";
 import type { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/prisma";
@@ -8,7 +9,7 @@ export const PENDING_STRIPE_CANCELLATION_KEY =
 
 export type PendingStripeCancellationPlan = {
   id: string;
-  teamId: string;
+  teamId: TeamId | string;
   subscriptionId: string;
   subscriptionObject: Prisma.JsonValue | null;
 };

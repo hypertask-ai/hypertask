@@ -48,12 +48,23 @@ const WEIGHTS = { toolName: 100, contextToolName: 50, actionName: 40, actionKeyw
 const CONTEXT_START = /\b(?:to|for|of|in|on|with|from|by|at|about|into|onto|against|until|when|whenever|while|once)\b/i
 const PHRASE_INTENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bto-do/gi, 'todo'],
+  [/\b(?:remove|take|pull|drop)\s+(?:myself|me|us|him|her|them|someone|somebody|(?:(?:a|an|the|this|that|my|our)\s+)?(?:person|people|teammate|colleague|member|user|assignee|owner|agent|bot|assistant))\s+(?:from|off)\b(?=(?:\s+\w+){0,3}?\s+(?:ticket|card|task|issue)s?\b)/gi, 'assign unassign'],
+  [/\b(?:shut(?:ting)?\s+down|clos(?:e|ing)\s+down|wind(?:ing)?\s+down|retir(?:e|ing)|decommission)\b(?=(?:\s+(?!(?:ticket|card|task|issue)s?\b)\w+){0,3}?\s+(?:board|project)s?\b)/gi, 'archive'],
+  [/\b(?:shut|close|wind)((?:\s+(?!(?:ticket|card|task|issue)s?\b)\w+){0,3}?\s+(?:board|project)s?)\s+down\b/gi, 'archive$1'],
+  [/^\s*(?:(?:which|what|list|show|see|find)\b(?=.*\b(?:ticket|card|task|issue)s?\b)|what(?:['’]?s|\s+is)\b)(?!.*\bchats?\b).*\b(?:stuck|waiting)\b.*$/i, 'list tickets'],
+  [/^(?!\s*(?:which|what|who|how|why|list|show|see|find|is|are|do|does)\b)(?!.*\b(?:no longer|not blocked|isn['’]?t|unlink|remove|delete|clear)\b)(.*?)\b(?:(?:can['’]?t|cannot|can not)\s+(?:be\s+)?(?:start|begin)(?:ed)?\s+until|(?:is\s+)?blocked\s+by|depends?\s+on)\b/i, '$1link relate blocker'],
+  [/(?:\b(?:read|see|show|open|view)(?:\s+(?!chats?\b)\w+){0,3}?\s+(?:discussion|conversation|thread)s?|\bwhat\s+(?:people|everyone|they|others|the\s+team)\s+(?:said|say|wrote))\b(?!.*\bchats?\b)/gi, 'list comments'],
   [/\b(?:put|putting|tuck|file)\b(.{0,60}?)\baway\b/gi, 'archive $1'],
+  [/\barchive\b((?:\s+\w+){0,3}?)\s+(?:finished|done|completed?|closed)\b/gi, 'archive$1'],
   [/\bhand(?:ing)?\b(.{0,60}?)\b(?:over|off)\b/gi, 'assign $1'],
   [/\b(?:roll|go|change)\b(.{0,60}?)\bback\b/gi, 'restore $1'],
   [/\b(?:reply|respond)\b(?=.{0,30}\b(?:on|to)\b.{0,30}\b(?:ticket|card|task|comment)\b)/gi, 'comment reply'],
+  [/^\s*(?:answer|reply|respond)\b(?=.*\b(?:who|that)\s+(?:messaged|wrote|pinged)\b|.*\bin\s+(?:the\s+)?chat\b)(?!.*\b(?:ticket|card|task|issue|comment)s?\b).*$/i, 'reply in chat'],
+  [/\bre(?:send|deliver|try)\b/gi, 'replay'],
   [/\b(?:catch|bring|get)\s+(?:me|us)\s+up\b(?:\s+to\s+(?:speed|date)\b)?/gi, 'missed'],
 ]
+const DETACH_FROM_TICKET = /\b(?:remove|take|pull|drop)\b(?:(?!\b(?:ticket|card|task|issue)s?\b).)*?\b(?:from|off)\b(?:\s+\w+){0,3}?\s+(?:ticket|card|task|issue)s?\b/i
+const DETACH_ACTIONS = ['assign', 'update', 'unlink']
 const MAX_TYPE_DEPTH = 2
 const MAX_ENUM_VALUES = 12
 const NUMBER_CODES = /\d=[\w ]+(?:[,;] \d=[\w ]+)+/
@@ -127,7 +138,7 @@ const ACTION_KEYWORDS: Record<string, Record<string, string>> = {
   },
   hypertask_inbox: { list: 'get unread miss overnight yesterday today happened since recent lately gone', archive: 'clear dismiss', unarchive: 'restore bring back undo', move_task: 'send' },
   hypertask_decisions: { answer: 'approve reject choose respond', create: 'ask approval question' },
-  hypertask_webhooks: { configure: 'create update setup endpoint server backend api http url event subscribe subscription notify call trigger fire send app service tell' },
+  hypertask_webhooks: { configure: 'create update setup endpoint server backend api http url event subscribe subscription notify call trigger fire send app service tell', replay: 'retry redeliver failed delivery' },
   hypertask_attachments: { attach: 'create' },
   hypertask_agents: { presence: 'list active online who' },
   hypertask_user_context: {
@@ -238,6 +249,11 @@ function rankTool({ tool, name, schema, actions, whole, description }: ToolIndex
   }
 }
 
+function withoutTicketDelete(ranked: RankedTool): RankedTool {
+  if (ranked.tool.name !== 'hypertask_tasks' || !ranked.matchedActions.includes('delete')) return ranked
+  return { ...ranked, matchedActions: DETACH_ACTIONS.filter((action) => ranked.actions.has(action)) }
+}
+
 function rankTools(tools: readonly PortableTool[], query: string, limit: number): RankedTool[] {
   const words = query.trim().toLowerCase().split(/\s+/)
   const named = tools.filter((tool) => words.includes(tool.name))
@@ -254,6 +270,7 @@ function rankTools(tools: readonly PortableTool[], query: string, limit: number)
     .filter((ranked) => tokens.length === 0 || named.length > 0 || ranked.score > 0)
     .sort((a, b) => b.score - a.score || a.tool.name.localeCompare(b.tool.name))
     .slice(0, limit)
+    .map((ranked) => DETACH_FROM_TICKET.test(query) ? withoutTicketDelete(ranked) : ranked)
 }
 
 function fieldType(node: SchemaNode, depth = 0): string {

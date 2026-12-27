@@ -9,6 +9,7 @@ import {
 import { FIGMA_API_BASE_URL } from "@/lib/figma/paths";
 import { getFigmaOAuthConfig } from "@/lib/figma/oauth";
 import { getRedis } from "@/lib/redis";
+import type { UserId } from "@/lib/ids";
 
 const PREVIEW_CACHE_CONTROL = "private, max-age=900, stale-while-revalidate=3600";
 const NO_STORE_CACHE_CONTROL = "private, no-store";
@@ -307,7 +308,7 @@ const withCacheDeadline = <T>(promise: Promise<T>): Promise<T | null> =>
   });
 
 const previewCacheKey = (
-  userId: number,
+  userId: UserId | number,
   figmaUserId: string | null,
   token: string,
   figmaUrl: string,

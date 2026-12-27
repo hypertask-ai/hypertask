@@ -1,10 +1,12 @@
+import type { ProjectId } from "@/lib/ids";
+
 type TaskRelations = {
-  projectId: number;
+  projectId: ProjectId | number;
   parentTask?: {
-    projectId: number;
-    subTasks?: { projectId: number }[];
+    projectId: ProjectId | number;
+    subTasks?: { projectId: ProjectId | number }[];
   } | null;
-  subTasks?: { projectId: number }[];
+  subTasks?: { projectId: ProjectId | number }[];
 };
 
 export function stripForeignTaskRelations<T extends TaskRelations>(task: T): T {

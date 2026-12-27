@@ -212,7 +212,7 @@ function objectParams(value: unknown): Record<string, unknown> {
     : {}
 }
 
-function methodNotAllowed(): Response {
+export function methodNotAllowed(): Response {
   return new Response('Method not allowed. This MCP server is stateless.', {
     status: 405,
     headers: {

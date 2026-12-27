@@ -32,6 +32,7 @@ import {
   clearTaskSummaryStaleMarker,
   readTaskSummaryStaleMarker,
 } from "@/app/api/ai/_lib/taskSummaryFreshness";
+import type { UserId, AgentId, TeamId, ProjectId, TaskId } from "@/lib/ids";
 
 const MAX_COMMENT_SOURCES = 200;
 const SUMMARY_GENERATION_TIMEOUT_MS = 4 * 60 * 1000;
@@ -40,7 +41,7 @@ const SUMMARY_PROMPT_VERSION = "task-summary-v2-one-call-2026-08-08";
 const SUMMARY_FINGERPRINT_MARKER = "hypertask-summary-fingerprint";
 const SUMMARY_RETRY_PATH = "/api/queues/FAST/generateSummaryQueue";
 
-const summaryLockKey = (taskId: number) => `ai-summary:lock:${taskId}`;
+const summaryLockKey = (taskId: TaskId | number) => `ai-summary:lock:${taskId}`;
 
 type SummaryRedis = Awaited<ReturnType<typeof getRedis>>;
 type SummaryLease = {
@@ -60,21 +61,21 @@ export class SummaryRetryableError extends Error {
 }
 
 export class SummaryRetrySchedulingError extends SummaryRetryableError {
-  constructor(taskId: number, cause: unknown) {
+  constructor(taskId: TaskId | number, cause: unknown) {
     super(`Could not schedule a retry for busy task ${taskId} summary`, cause);
     this.name = "SummaryRetrySchedulingError";
   }
 }
 
 export class SummaryGenerationTimeoutError extends SummaryRetryableError {
-  constructor(taskId: number, cause: unknown) {
+  constructor(taskId: TaskId | number, cause: unknown) {
     super(`Task ${taskId} summary generation timed out`, cause);
     this.name = "SummaryGenerationTimeoutError";
   }
 }
 
 export class SummaryConcurrencyUnavailableError extends SummaryRetryableError {
-  constructor(taskId: number, cause: unknown) {
+  constructor(taskId: TaskId | number, cause: unknown) {
     super(`Summary concurrency guard is unavailable for task ${taskId}`, cause);
     this.name = "SummaryConcurrencyUnavailableError";
   }
@@ -97,8 +98,8 @@ type SummarySource = {
 };
 
 export async function generateAndStoreTaskSummary(
-  taskId: number,
-  options: { force?: boolean; agentId?: string | null } = {},
+  taskId: TaskId | number,
+  options: { force?: boolean; agentId?: AgentId | string | null } = {},
 ) {
   const lease = await acquireSummaryLease(taskId);
   if (lease === "busy") {
@@ -124,8 +125,8 @@ export async function generateAndStoreTaskSummary(
 }
 
 async function generateAndStoreTaskSummaryWithLease(
-  taskId: number,
-  options: { force?: boolean; agentId?: string | null },
+  taskId: TaskId | number,
+  options: { force?: boolean; agentId?: AgentId | string | null },
 ) {
   const staleMarker = await readTaskSummaryStaleMarker(taskId);
   const owner = await prisma.task.findUnique({
@@ -308,7 +309,7 @@ async function generateAndStoreTaskSummaryWithLease(
 }
 
 async function acquireSummaryLease(
-  taskId: number,
+  taskId: TaskId | number,
 ): Promise<SummaryLease | "busy"> {
   const key = summaryLockKey(taskId);
   const token = randomUUID();
@@ -333,7 +334,7 @@ async function acquireSummaryLease(
   }
 }
 
-async function scheduleSummaryRetry(taskId: number, agentId?: string | null) {
+async function scheduleSummaryRetry(taskId: TaskId | number, agentId?: AgentId | string | null) {
   const delaySeconds = 45 + Math.floor(Math.random() * 30);
   try {
     const scheduled = await scheduleJobById({
@@ -372,7 +373,7 @@ async function releaseSummaryLease(lease: SummaryLease) {
 }
 
 function createSummaryFingerprint(args: {
-  teamId: string;
+  teamId: TeamId | string;
   title: string;
   ticketNumber: string;
   description: string;
@@ -429,11 +430,11 @@ async function generateTaskSummary(args: {
   haikuByok?: Awaited<ReturnType<typeof getAiDefaultModelContext>>["byok"];
   gatewayApiKey?: string;
   gatewayTags?: AiGatewayTags;
-  userId: number;
-  teamId?: string | null;
-  projectId?: number | null;
-  taskId: number;
-  agentId?: string | null;
+  userId: UserId | number;
+  teamId?: TeamId | string | null;
+  projectId?: ProjectId | number | null;
+  taskId: TaskId | number;
+  agentId?: AgentId | string | null;
   abortSignal?: AbortSignal;
 }) {
   if (!args.description && args.sources.length === 0) {

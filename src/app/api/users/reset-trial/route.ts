@@ -3,6 +3,7 @@ import { isSubscriptionActive } from '@/lib/constants/constants';
 import prisma from '@/lib/prisma';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import type { TeamId, UserId } from '@/lib/ids';
 
 const resetTrialBodySchema = z.object({
     userId: z.number().int().positive(),
@@ -16,7 +17,7 @@ function isAdminCaller(request: NextRequest): boolean {
 }
 
 async function resetUserTrialPeriod(
-    userId: number,
+    userId: UserId | number,
     force: boolean = false
 ) {
     const now = new Date();
@@ -35,7 +36,7 @@ async function resetUserTrialPeriod(
     });
 
     const activeSubscriptions: Array<{
-        teamId: string;
+        teamId: TeamId | string;
         teamTitle: string | null;
         subscriptionId: string;
         status: string;

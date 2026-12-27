@@ -3,6 +3,7 @@ import { assertUploadAllowedForProject, isPlanLimitsEnabled } from '@/lib/planLi
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams';
 import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import { reportServerFault, wrapMcpRoute } from '@/lib/mcp/routeWrapper'
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { NextRequest, NextResponse } from 'next/server';
 import { validateMcpAuth, checkMcpRateLimit } from '@/lib/mcp/auth';
 import prisma from '@/lib/prisma';
@@ -112,7 +113,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let task;
+  let task: Awaited<ReturnType<typeof findTaskByIdentifier>>;
   try {
     task = await findTaskByIdentifier(
       user,
@@ -172,6 +173,9 @@ export async function POST(request: NextRequest) {
     descriptionId = description.id;
   }
 
+  return withIdempotentResponse(
+    { request, operation: 'attach_files', ctx, projectId: task.projectId, requestBody: body },
+    async () => {
   try {
     const planLimitContext = await isPlanLimitsEnabled(user.id) ? {
       actorUserId: user.id, agentId: ctx.agentId, entryPoint: 'mcp.tasks.attachments',
@@ -262,6 +266,8 @@ export async function POST(request: NextRequest) {
       { status: partialAttachments.length > 0 ? 200 : status }
     );
   }
+    },
+  );
 
   })(request)
 }
