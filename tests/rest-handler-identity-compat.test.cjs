@@ -3,7 +3,7 @@ const http = require("node:http");
 const test = require("node:test");
 const { apiResolver } = require("next/dist/server/api-utils/node/api-resolver");
 const { cookies } = require("next/headers");
-const { load } = require("./task-route-loader.cjs");
+const { load, loadEndpoint } = require("./task-route-loader.cjs");
 const { graph, getProjectWhere, projectRow, relationFields, visibility } = require("./legacy-task-relations-fixture.cjs");
 const projectContract = require("./htpr-6509-query-contracts.json").project;
 const taskContract = require("./legacy-task-relations-contract.json");
@@ -50,7 +50,7 @@ function fixture(options = {}) {
     "@/lib/agents/visibility": visibility,
   };
   async function invoke(route, { method = "POST", noCache = false } = {}) {
-    const handler = load(`src/pages/api/${route}.ts`, mocks).default;
+    const handler = loadEndpoint(route, mocks);
     const url = new URL(`http://127.0.0.1/api/${route}?userId=6`);
     for (const value of compat === undefined ? [] : Array.isArray(compat) ? compat : [compat]) url.searchParams.append("compat", value);
     const query = Object.fromEntries([...new Set(url.searchParams.keys())].map((name) => {

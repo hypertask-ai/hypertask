@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { load } = require("./task-route-loader.cjs");
+const { load, loadEndpoint } = require("./task-route-loader.cjs");
 const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
@@ -89,7 +89,7 @@ function harness({ failIndex = false, denied = false } = {}) {
       return { status: response.status, json: await response.json() };
     }
     let response;
-    await load("src/pages/api/tasks/create.ts", mocks).default(
+    await loadEndpoint("tasks/create", mocks)(
       { method: "POST", headers: {}, body: { ...body, ...extra } },
       {
         setHeader: () => undefined,
@@ -158,10 +158,10 @@ test("denied creation never indexes a task", async () => {
 test("all public creation paths converge on the tested creators", () => {
   const source = (file) => fs.readFileSync(path.join(root, file), "utf8");
   for (const [file, shared] of [
-    ["src/pages/api/tasks/create.ts", "create"],
+    ["src/app/api/tasks/create/route.ts", "create"],
     ["src/pages/api/tasks/createGlobally.ts", "create-global"],
   ]) {
-    assert.match(source(file), /export default taskWriteHandler\(\{/);
+    assert.match(source(file), /export (default taskWriteHandler|const \{[^}]+\} = appTaskWriteHandlers)\(\{/);
     assert.ok(source(file).includes(`POST: async () => (await import("@/lib/api/task-writes/${shared}")).POST`));
   }
   assert.match(source("src/lib/api/task-writes/create-global.ts"), /schedulePostCreateWork\(\{/);
