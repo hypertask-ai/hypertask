@@ -376,3 +376,5 @@ tasks and drafts after verification. Never use Valentin's browser or login.
 - HTPR-10416 retired the dead OFF flags in `src/components/PageComponents`; ticket detail behavior stays the same.
 
 - Retired dead OFF flag references in `src/components/Common/PersonHovercard.tsx` and `src/components/sidebars/RightSidebar/UserPreference.tsx`.
+
+- Task detail contexts: `src/lib/contexts/TaskDetail/AITaskWriterContext.tsx` and `src/lib/contexts/TaskDetail/DescriptionProvider.tsx`.

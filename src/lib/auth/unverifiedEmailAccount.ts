@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 
 export const STRAIGHT_BOARD_UID_PREFIX = "email_sb_";
@@ -13,7 +14,7 @@ export function isUnverifiedStraightBoardAccount(user: AccountVerification | nul
   return !user.emailVerified && !user.UserSetting?.isVerified;
 }
 
-export async function unverifiedEmailAccount(userId: number) {
+export async function unverifiedEmailAccount(userId: UserId | number) {
   try {
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -25,7 +26,7 @@ export async function unverifiedEmailAccount(userId: number) {
   }
 }
 
-export async function accountNotificationsBlocked(userId: number) {
+export async function accountNotificationsBlocked(userId: UserId | number) {
   try {
     const user = await prisma.user.findUnique({
       where: { id: userId },

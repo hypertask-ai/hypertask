@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
-const { load } = require("./task-route-loader.cjs");
+const { load, loadEndpoint } = require("./task-route-loader.cjs");
 
 const root = path.resolve(__dirname, "..");
 const actor = { id: 7, displayName: "Test user", email: "test@example.invalid", notificationPreference: "direct" };
@@ -57,7 +57,7 @@ function fixture(file, options = {}) {
       return options.listResult ?? { status: 200, json: [{ id: 50, title: "Task", parentTask: null, subTasks: [] }] };
     } },
   };
-  return { route: load(file, mocks), calls };
+  return { route: file === "tasks/getAll" ? loadEndpoint(file, mocks) : load(file, mocks), calls };
 }
 
 function request(method, body, query = "taskId=50") {
@@ -209,10 +209,10 @@ for (const [file, method, error] of [[versionsPath, "GET", "Internal server erro
 
 test("getAll retains POST-only status and JSON contract", async () => {
   async function invoke(options, method, body) {
-    const { route, calls } = fixture("src/pages/api/tasks/getAll.ts", options);
+    const { route, calls } = fixture("tasks/getAll", options);
     const result = {};
     const response = { status(status) { result.status = status; return this; }, json(json) { result.json = json; return this; } };
-    await route.default({ method, body, headers: {}, query: {} }, response);
+    await route({ method, body, headers: {}, query: {} }, response);
     return { result, calls };
   }
   for (const [options, method, body, expected] of [
