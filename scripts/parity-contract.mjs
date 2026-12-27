@@ -406,12 +406,15 @@ function assertTrustedEntriesRemain(baseline, surfaces) {
   }
 }
 
+const EARLY_RENEWAL_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
 function isExpiryOnlyRenewal(transition, candidateTransition) {
   if (!candidateTransition) return false;
-  if (!(new Date(`${transition.expires}T23:59:59.999Z`) < new Date())) {
-    return false;
-  }
-  if (candidateTransition.expires === transition.expires) return false;
+  const renewalOpens =
+    new Date(`${transition.expires}T23:59:59.999Z`).getTime() -
+    EARLY_RENEWAL_WINDOW_MS;
+  if (!(Date.now() >= renewalOpens)) return false;
+  if (!(candidateTransition.expires > transition.expires)) return false;
   return (
     candidateTransition.issue === transition.issue &&
     JSON.stringify(candidateTransition.entries) ===
