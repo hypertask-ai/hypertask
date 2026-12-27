@@ -69,7 +69,7 @@ const TaskDetailTitleContainer = ({ containerRef, toggleDueDate, clearDesktopNav
           <div data-task-summary-slot className={_mbl ? "h-10 w-full shrink-0" : "h-[21px] w-full shrink-0"}>
             {summary}
           </div>
-        ) : summaryPending ? <div data-task-summary-slot className={_mbl ? "h-[31px]" : "h-5"} /> : summary}
+        ) : summaryPending ? <div data-task-summary-slot className={_mbl ? "h-[39px]" : "h-5"} /> : summary}
 
         <MobileTaskDueDate
           dueDate={currentTask?.dueDate}

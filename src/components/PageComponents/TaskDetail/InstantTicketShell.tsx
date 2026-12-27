@@ -294,7 +294,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
                   readOnly
                   value={task.title ?? ""}
                   className="font-bold"
-                  style={{ ...TITLE_STYLE, fontSize: isMbl ? 16 : 24, minHeight: isMbl ? undefined : 37 }}
+                  style={{ ...TITLE_STYLE, fontSize: isMbl ? 16 : 24, minHeight: 37 }}
                 />
                 <div className={cn("shrink-0", isMbl ? "h-8 w-[72px]" : inInbox ? "h-[26px] w-[295px]" : "h-[26px] w-[262px]")} />
               </div>
