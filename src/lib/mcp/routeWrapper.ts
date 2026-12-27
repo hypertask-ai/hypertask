@@ -6,6 +6,7 @@ import jwt from 'jsonwebtoken'
 import type { NextRequest, NextResponse } from 'next/server'
 import { withProblemContentType } from '@/lib/api/problemDetails'
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
+import { attachRequestId } from '@/lib/api/requestId'
 import {
   checkMcpRateLimit,
   mcpUnauthorizedResponse,
@@ -94,23 +95,10 @@ export function reportServerFault(request: Request, error: unknown): void {
   }
 }
 
-const PRINTABLE_REQUEST_ID = /^[ -~]{1,128}$/
-
-function withRequestId<T>(result: T, request: NextRequest): T {
-  if (!(result instanceof Response) || result.headers.has('x-request-id')) return result
-  const supplied = request.headers?.get?.('x-request-id')?.trim() ?? ''
-  try {
-    result.headers.set('x-request-id', PRINTABLE_REQUEST_ID.test(supplied) ? supplied : crypto.randomUUID())
-  } catch (error) {
-    console.warn('[mcpRouteWrapper] Could not set the x-request-id header', error instanceof Error ? error.message : String(error))
-  }
-  return result
-}
-
 export function wrapMcpRoute<Args extends unknown[], Result>(
   legacy: (request: NextRequest, ...args: Args) => Promise<Result>,
 ): (request: NextRequest, ...args: Args) => Promise<Result | NextResponse> {
-  return async (request, ...args) => withRequestId(await withAgentScopeRequest(request, async () => {
+  return async (request, ...args) => attachRequestId(request, await withAgentScopeRequest(request, async () => {
     const started = performance.now()
     const operationContext = getMcpOperationContext(request)
     const unknownQuery = operationContext ? null : rejectUnknownRouteQuery(request)
@@ -159,7 +147,7 @@ export function wrapMcpRoute<Args extends unknown[], Result>(
       console.warn("[mcpRouteWrapper] Could not set the Server-Timing header", error instanceof Error ? error.message : String(error))
     }
     return result
-  }), request)
+  }))
 }
 
 export function validateMcpRouteAuth(request: NextRequest, options: ValidateMcpAuthOptions = {}) {

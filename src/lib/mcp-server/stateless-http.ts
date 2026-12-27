@@ -19,6 +19,7 @@ import { unknownToolMessage } from './nearest-tool'
 import { SEARCH_TOOLS_NAME, DESCRIBE_TOOL_NAME } from './config/tool-summaries'
 import { getMcpRequestOrigin } from './resource-url'
 import { PROBLEM_CONTENT_TYPE, problemFields } from '@/lib/api/problemDetails'
+import { attachRequestId } from '@/lib/api/requestId'
 
 export function agentChatInstructions(tools: readonly PortableTool[]): string | undefined {
   if (!tools.some((tool) => tool.name === 'hypertask_chat_inbox')) return undefined
@@ -112,8 +113,8 @@ const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers':
-    'Content-Type, Authorization, Accept, MCP-Protocol-Version, Mcp-Session-Id',
-  'Access-Control-Expose-Headers': 'MCP-Protocol-Version, WWW-Authenticate, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset',
+    'Content-Type, Authorization, Accept, MCP-Protocol-Version, Mcp-Session-Id, X-Request-Id',
+  'Access-Control-Expose-Headers': 'MCP-Protocol-Version, WWW-Authenticate, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-Request-Id',
 }
 
 export async function mcpUnauthorizedResponse(request: Request): Promise<Response> {
@@ -142,6 +143,10 @@ export async function mcpUnauthorizedResponse(request: Request): Promise<Respons
 export function mcpRateLimitedResponse(retryAfter: string): Response {
   const body = jsonRpcError(null, -32029, `Rate limit exceeded. Retry in ${retryAfter} seconds.`)
   return Response.json(body, { status: 429, headers: { ...CORS_HEADERS, 'Retry-After': retryAfter } })
+}
+
+export function mcpInternalErrorResponse(): Response {
+  return Response.json(jsonRpcError(null, -32603, 'Internal error'), { status: 500, headers: CORS_HEADERS })
 }
 
 function protocolVersionFrom(request: Request, requested?: unknown): string {
@@ -241,10 +246,10 @@ function objectParams(value: unknown): Record<string, unknown> {
 export function methodNotAllowed(request: Request): Response {
   const allow = 'POST, OPTIONS'
   const detail = `Method ${request.method} not allowed. Allowed: ${allow}`
-  return Response.json(
+  return attachRequestId(request, Response.json(
     { success: false, code: 'method_not_allowed', ...problemFields(405, detail, request), error: detail },
     { status: 405, headers: { ...CORS_HEADERS, Allow: allow, 'Content-Type': PROBLEM_CONTENT_TYPE } },
-  )
+  ))
 }
 
 function acceptsSseOnly(accept: string | null): boolean {
