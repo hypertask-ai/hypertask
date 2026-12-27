@@ -151,7 +151,7 @@ test("authorization-server metadata advertises refresh_token only when the flag 
   const METADATA_EVERYONE_FLAG = "htpr-11067-oauth-metadata-everyone";
   const grants = async (findUnique) => {
     const { GET } = loadModule("src/app/.well-known/oauth-authorization-server/route.ts", {
-      "@/lib/prisma": { default: { featureFlag: { findUnique }, user: { findUnique: async () => { userLookups += 1; return null; } } } },
+      "@/lib/prisma": { default: { featureFlag: { findUnique }, user: { findUnique: async () => { userLookups += 1; return { id: 6, email: "valentin.yeo@gmail.com" }; } } } },
     });
     return (await (await GET()).json()).grant_types_supported;
   };
