@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
 import prisma from '@/lib/prisma'
 import { broadcastInboxChange } from '@/lib/realtime/server'
+import { withTaskReminderLock } from '@/lib/taskCardActions/writeLocks'
 import {
   cancelInboxReminderJob,
   cancelInboxReminderRevisionJob,
@@ -16,8 +17,6 @@ import { nextReminderRevision } from '@/utils/controllers/reminders/revision'
 import { syncMyTasksSnoozeFromReminder } from '@/utils/controllers/tasks/myTasksSnooze'
 import { RefusalError } from '@/lib/api/refusal'
 import { inboxArchiveOperation, type InboxArchiveResponse } from '@/lib/mcp/registry/inbox'
-
-const REMINDER_LOCK_CLASS = 1_446_420_610
 
 class ReminderSelectionConflict extends RefusalError {
   constructor(message: string) {
@@ -87,8 +86,8 @@ export async function POST(request: NextRequest) {
       const reminders = await prisma.$transaction(async (tx) => {
         const candidateTaskIds = [...new Set(notifications.map((item) => item.taskId!))].sort((a, b) => a - b)
         for (const candidateTaskId of candidateTaskIds) {
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(${REMINDER_LOCK_CLASS}::int, ${candidateTaskId}::int)`
-          await lockTaskTeamScope(tx, candidateTaskId, user.id, ctx.agentId, ctx.teamScope)
+          await withTaskReminderLock(tx, candidateTaskId, () =>
+            lockTaskTeamScope(tx, candidateTaskId, user.id, ctx.agentId, ctx.teamScope))
         }
         const lockedNotifications = await tx.notification.findMany({
           where: { id: { in: notificationIds }, userId: user.id, agentId: null, type: { not: 'AgentBoardAccessRequest' }, status: 'Normal', ...(ctx.agentId || ctx.teamScope != null ? { AND: [notificationBoardAccessWhere(user.id, ctx.agentId, ctx.teamScope)] } : {}) },

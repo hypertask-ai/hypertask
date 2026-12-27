@@ -32,7 +32,6 @@ function fixture(options = {}) {
     notification: {
       updateMany: async () => { state.notificationsArchived += 1; return { count: 1 }; },
     },
-    $executeRaw: async () => 1,
   };
   const db = {
     task: { findFirst: async ({ where }) => (where.id === 42 ? { id: 42, projectId: 15 } : null) },
@@ -69,7 +68,10 @@ function fixture(options = {}) {
       }
       return { status: 200, body: { id: "f1" } };
     } },
-    "@/lib/taskCardActions/writeLocks": { withTaskStarWriteLock: async (taskId, run) => {
+    "@/lib/taskCardActions/writeLocks": { withTaskReminderLock: async (lockTx, taskId, run) => {
+      events.push({ type: "reminderLock", taskId, onTransaction: lockTx === tx });
+      return run(lockTx);
+    }, withTaskStarWriteLock: async (taskId, run) => {
       events.push({ type: "starLock", taskId });
       const star = {
         findFirst: async ({ where }) => state.stars.find((row) => row.taskId === where.taskId && row.userId === where.userId) ?? null,
@@ -158,6 +160,7 @@ test("remind replaces the unsent reminder, cancels its job and schedules the new
   assert.equal(f.state.reminders[1].status, "Archive");
   assert.deepEqual(f.events.filter((event) => ["cancelJob", "cancelRevision", "schedule"].includes(event.type)).map((event) => event.type), ["cancelJob", "cancelRevision", "schedule"]);
   assert.equal(f.events.find((event) => event.type === "schedule").reminderId, 7);
+  assert.deepEqual(f.events[0], { type: "reminderLock", taskId: 42, onTransaction: true });
   assert.equal(f.state.notificationsArchived, 1);
 });
 

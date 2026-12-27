@@ -358,6 +358,28 @@ test("the helper holds a real two-int advisory lock on the task's own key", asyn
   assert.equal(Number(lock.objid), task.id);
 });
 
+test("withTaskReminderLock takes the inbox reminder lock inside the caller's transaction", async (t) => {
+  if (state.skipReason) return t.skip(state.skipReason);
+
+  const { prisma, writeLocks } = state;
+  const { task } = await seedTask();
+
+  const held = await prisma.$transaction((tx) =>
+    writeLocks.withTaskReminderLock(tx, task.id, async (lockedTx) => {
+      assert.equal(lockedTx, tx);
+      return lockedTx.$queryRaw`
+        SELECT classid, objid, objsubid
+        FROM pg_locks
+        WHERE locktype = 'advisory' AND pid = pg_backend_pid()`;
+    }),
+  );
+
+  assert.deepEqual(
+    held.map((lock) => [Number(lock.classid), Number(lock.objid), Number(lock.objsubid)]),
+    [[writeLocks.TASK_INBOX_REMINDER_LOCK_CLASS, task.id, 2]],
+  );
+});
+
 test("canary: the SQL the helper executes still narrows both args with ::int", async (t) => {
   if (state.skipReason) return t.skip(state.skipReason);
 
