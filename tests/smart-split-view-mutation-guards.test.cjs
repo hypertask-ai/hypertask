@@ -156,6 +156,7 @@ test("private saves never select a same-title public team view", async () => {
 test("update-view returns 409 before mutating a smart split", async () => {
   let writes = 0;
   const prisma = {
+    user: { findUnique: async ({ where }) => ({ id: where.id }) },
     view: {
       findFirst: async () => ({ id: "split-1" }),
       update: async () => { writes += 1; },

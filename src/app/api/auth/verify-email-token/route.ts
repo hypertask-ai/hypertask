@@ -300,7 +300,7 @@ async function getProjects(userId: UserId | number, baseUrl: string): Promise<IP
 
 function getRedirectUrl(
   user: Pick<AuthUser, 'UserSetting'> | null | undefined,
-  prevBoard: Awaited<ReturnType<typeof resolveLoginBoard>>,
+  prevBoard: Awaited<ReturnType<typeof resolveLoginBoard>> | undefined,
   isMobile: boolean,
   abTestVariant?: string,
   view?: string,

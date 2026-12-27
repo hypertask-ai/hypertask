@@ -3,8 +3,7 @@ import prisma from "@/lib/prisma";
 
 const boardSelect = { id: true, team: { select: { id: true, title: true } } } as const;
 
-export async function resolveLoginBoard(userId: number, previousBoard?: string | null): Promise<Prisma.ProjectGetPayload<{ select: typeof boardSelect }> | null | undefined> {
-
+export async function resolveLoginBoard(userId: number, previousBoard?: string | null): Promise<Prisma.ProjectGetPayload<{ select: typeof boardSelect }> | null> {
   const previousId = previousBoard?.split("|&|")[0].match(/^project-([1-9]\d*)$/)?.[1];
   const membership = { members: { some: { userId, agentId: null } } };
   if (previousId && Number.isSafeInteger(Number(previousId))) {
