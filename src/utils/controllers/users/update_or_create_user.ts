@@ -46,6 +46,7 @@ const update_or_create_user = async (
       };
 
       exist_user = await prisma.user.create({
+        relationLoadStrategy: "join",
         data: {
           email: email,
           ...userWithPhoto,
@@ -119,6 +120,7 @@ const update_or_create_user = async (
       }
 
       const updatedUser = await prisma.user.findFirst({
+        relationLoadStrategy: "join",
         where: {
           id: exist_user.id,
         },

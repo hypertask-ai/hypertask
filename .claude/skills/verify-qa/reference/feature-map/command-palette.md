@@ -199,6 +199,7 @@ never prints a cookie, token or email address.
 
 ## Gotchas
 
+- If the task detail preload fails while New Task sends a note, the console shows `[ComposeTaskWriter] Could not preload the embedded task detail`. Task creation continues.
 - A palette label drifting from the key that actually works: the palette
   printed `CTRL :` and `CTRL SHIFT :` while the help list, the docs page and
   the Share Task tooltips printed `;` for the same physical key

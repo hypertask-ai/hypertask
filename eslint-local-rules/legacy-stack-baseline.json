@@ -83,7 +83,6 @@
     "src/pages/api/tasks/getTask.ts",
     "src/pages/api/tasks/n8nUpload.ts",
     "src/pages/api/teams/aiFeatureModels.ts",
-    "src/pages/api/teams/aiProviderSettings.ts",
     "src/pages/api/teams/byokKeys.ts",
     "src/pages/api/teams/changeTeamName.ts",
     "src/pages/api/teams/create.ts",

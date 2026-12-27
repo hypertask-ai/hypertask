@@ -76,7 +76,7 @@ const AccountsSection = () => {
       const response = await fetch(FIGMA_CONNECTION_PATH, {
         credentials: "include",
       });
-      const data = (await response.json().catch(() => null)) as {
+      const data = (await response.json().catch((error) => { console.warn("[AccountsSection] Could not parse the Figma connection response", { error }); return null; })) as {
         configured?: boolean;
         connection?: FigmaConnection | null;
       } | null;
@@ -184,7 +184,7 @@ const AccountsSection = () => {
         method: "DELETE",
         credentials: "include",
       });
-      const data = (await response.json().catch(() => null)) as {
+      const data = (await response.json().catch((error) => { console.warn("[AccountsSection] Could not parse the Figma disconnect response", { error }); return null; })) as {
         success?: boolean;
       } | null;
       if (!response.ok || data?.success !== true) {
