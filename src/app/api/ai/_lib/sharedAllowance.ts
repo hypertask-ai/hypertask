@@ -34,6 +34,7 @@ import {
   resolveBilledFunding,
   seedAllowanceScope,
   usdToMicroUsd,
+  warnAllowanceFailure,
   type BilledCall,
   type GatewaySpendBreakdown,
   type HoldReleaseReason,
@@ -84,7 +85,9 @@ export async function recordDirectAnthropicTeamSpend(args: { teamId?: TeamId | s
     await Promise.all(Object.entries({ [lane]: month.ttlSeconds, [day]: 2 * 86_400 }).flatMap(([prefix, ttl]) => ["committed", "direct-anthropic"].map(async (field) => {
       await redis.incrby(`${prefix}:${field}`, microUsd); await redis.expire(`${prefix}:${field}`, ttl);
     })));
-  } catch {}
+  } catch (error) {
+    warnAllowanceFailure("direct spend record failed", error);
+  }
 }
 
 const PRICING_CACHE_MS = 15 * 60 * 1000;
@@ -135,7 +138,8 @@ return tonumber(visible or "0") + tonumber(system or "0") + tonumber(redis.call(
       `ai-allowance:${aiAllowancePeriod().key}:${teamId}:committed`,
     );
     return { allowanceUsd, usedUsd: Number(committed ?? 0) / MICRO_USD_PER_USD };
-  } catch {
+  } catch (error) {
+    warnAllowanceFailure("team snapshot read failed", error);
     return null;
   }
 }
@@ -217,13 +221,7 @@ async function resyncToGatewaySpend(args: {
   teamId: TeamId | string;
 }): Promise<boolean> {
   if (!args.gatewayApiKey) return false;
-  const acquired = await args.redis.set(
-    args.lockKey,
-    "1",
-    "EX",
-    GATEWAY_RESYNC_INTERVAL_SECONDS,
-    "NX",
-  );
+  const acquired = await args.redis.set(args.lockKey, "1", "EX", GATEWAY_RESYNC_INTERVAL_SECONDS, "NX");
   if (!acquired) return false;
   let observedSpend: GatewaySpendBreakdown;
   try {
@@ -233,7 +231,8 @@ async function resyncToGatewaySpend(args: {
       args.month.startDate,
       args.month.endDate,
     );
-  } catch {
+  } catch (error) {
+    warnAllowanceFailure("gateway spend resync failed", error);
     return false;
   }
   const now = Date.now();
@@ -278,13 +277,7 @@ async function reconcileLegacySplit(args: {
   if (ageMs < LEGACY_RECONCILIATION_INTERVAL_SECONDS * 1000) return;
 
   const finalReconciliation = ageMs >= LEGACY_RECONCILIATION_WINDOW_MS;
-  const acquired = await args.redis.set(
-    args.lockKey,
-    "1",
-    "EX",
-    LEGACY_RECONCILIATION_INTERVAL_SECONDS,
-    "NX",
-  );
+  const acquired = await args.redis.set(args.lockKey, "1", "EX", LEGACY_RECONCILIATION_INTERVAL_SECONDS, "NX");
   if (!acquired) return;
 
   try {
@@ -307,7 +300,8 @@ async function reconcileLegacySplit(args: {
       String(args.month.ttlSeconds),
       finalReconciliation ? "1" : "0",
     );
-  } catch {
+  } catch (error) {
+    warnAllowanceFailure("legacy spend reconcile failed", error);
   }
 }
 
@@ -369,6 +363,7 @@ async function initializeTeamMonth(args: { teamId: TeamId | string; gatewayApiKe
     }
   } catch (error) {
     if (!tolerateReportFailure) throw error;
+    warnAllowanceFailure("month report failed", error);
   }
   return { redis, month, visibleCommittedKey, visibleReservationsKey, systemCommittedKey, systemReservationsKey, legacyPendingKey };
 }
@@ -621,11 +616,10 @@ async function releaseUnavailableReservation(reservation: AllowanceReservation) 
 async function settleAfterInference(reservation: AllowanceReservation, usage?: GatewayUsage, beforeOutput = false, reason: HoldReleaseReason = "finish", directAnthropic = false) {
   try {
     await settleReservation(reservation, usage, beforeOutput, reason, directAnthropic);
-  } catch {
-    try {
-      await settleReservation(reservation, undefined, false, reason, directAnthropic);
-    } catch {
-    }
+  } catch (error) {
+    warnAllowanceFailure("settlement failed, retrying", error);
+    await settleReservation(reservation, undefined, false, reason, directAnthropic)
+      .catch((retryError: unknown) => warnAllowanceFailure("settlement retry failed", retryError));
   }
 }
 
@@ -680,7 +674,7 @@ export function createSharedAllowanceMiddleware(args: {
     }),
     wrapGenerate: async ({ doGenerate, params }) => {
       const reservation = await beforeCall(params);
-      const beat = setInterval(() => { void renewLiveReservation(reservation).catch(() => undefined); }, LIVE_HOLD_RENEW_MS);
+      const beat = setInterval(() => { void renewLiveReservation(reservation).catch((error: unknown) => warnAllowanceFailure("live hold renewal failed", error)); }, LIVE_HOLD_RENEW_MS);
       (beat as { unref?: () => void }).unref?.();
       try {
         const result = await doGenerate();
@@ -700,7 +694,7 @@ export function createSharedAllowanceMiddleware(args: {
       let settled = false;
       let hasOutput = false;
       let terminal: Promise<void> | undefined;
-      const beat = setInterval(() => { if (!settled) void renewLiveReservation(reservation).catch(() => undefined); }, LIVE_HOLD_RENEW_MS);
+      const beat = setInterval(() => { if (!settled) void renewLiveReservation(reservation).catch((error: unknown) => warnAllowanceFailure("live hold renewal failed", error)); }, LIVE_HOLD_RENEW_MS);
       (beat as { unref?: () => void }).unref?.();
       const cleanup = () => { clearInterval(beat); params.abortSignal?.removeEventListener("abort", onAbort); };
       const release = (reason: HoldReleaseReason, usage?: GatewayUsage, beforeOutput = false) => {
