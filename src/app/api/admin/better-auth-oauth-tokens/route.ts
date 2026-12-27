@@ -31,8 +31,7 @@ export async function POST(request: NextRequest) {
     const input = inputSchema.safeParse(await request.json().catch(() => null))
     if (!input.success) return NextResponse.json({ error: 'invalid_request' }, { status: 400, headers })
     return NextResponse.json(await verifyOAuthTokens(prisma), { headers })
-  } catch (error) {
-    console.error('[better-auth-oauth-tokens] verification failed', error instanceof Error ? error.name : 'unknown')
+  } catch {
     return NextResponse.json({ error: 'oauth_token_verification_failed' }, { status: 500, headers })
   }
 }

@@ -78,7 +78,7 @@ const creates = [
     args: { team_id: 7, title: 'Fixture', sections: [{ title: 'To do' }] },
     changed: { title: 'Changed' },
   },
-  { name: 'hypertask_draft', endpoint: '/mcp/drafts', args: { action: 'create', task_id: 91, draft_type: 'comment', text: 'Fixture' }, changed: { text: 'Changed' } },
+  { name: 'hypertask_draft', endpoint: '/mcp/drafts', args: { action: 'create', task_id: 91, draft_type: 'comment', text: '<p>Fixture</p>' }, changed: { text: '<p>Changed</p>' } },
   { name: 'hypertask_decision_request', endpoint: '/mcp/decisions', args: { action: 'create', task_id: 91, question: 'Ship?', options: ['Yes', 'No'] }, changed: { question: 'Wait?' } },
   { name: 'hypertask_create_skill', endpoint: '/mcp/skills', args: { scope: 'user', name: 'Fixture', slug: 'fixture', body: 'Fixture' }, changed: { body: 'Changed' } },
   { name: 'hypertask_section', endpoint: '/mcp/projects/15/sections', args: { action: 'create', project_id: 15, title: 'Fixture' }, changed: { title: 'Changed' } },
