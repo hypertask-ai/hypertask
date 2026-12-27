@@ -55,7 +55,7 @@ const redis = {
     state.cache.set(key, value)
     return 'OK'
   },
-  del: async (key) => { state.cache.delete(key); return 1 },
+  eval: async (_script, _keyCount, key, claim, next) => state.cache.get(key) === claim && (next ? state.cache.set(key, next) : state.cache.delete(key)),
 }
 const load = loader({
   '@/lib/prisma': { __esModule: true, default: prisma },
