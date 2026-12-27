@@ -15,14 +15,14 @@ let running = 0
 
 const TRACK_CALLS = `(async (run) => {
   const { apply } = Reflect, { then, finally: settle } = Promise.prototype, { create, defineProperties, freeze } = Object
-  const unhandled = new Set(), pending = new Set()
+  const entries = []
   const track = (promise) => {
-    unhandled.add(promise)
-    pending.add(promise)
-    const done = () => { pending.delete(promise) }
+    const entry = { promise, handled: false, settled: false }
+    entries.push(entry)
+    const done = () => { entry.settled = true }
     apply(then, promise, [done, done])
     const chain = (onValue, onError) => {
-      unhandled.delete(promise)
+      entry.handled = true
       const next = apply(then, promise, [onValue, onError])
       return typeof onError === 'function' ? next : track(next)
     }
@@ -37,11 +37,11 @@ const TRACK_CALLS = `(async (run) => {
   const tracked = create(null, { call: { value: freeze((name, args) => track(call(name, args))), enumerable: true } })
   const output = await run(freeze(tracked))
   for (let idleTurns = 0; idleTurns < 20; idleTurns++) {
-    for (const promise of new Set([...unhandled, ...pending])) {
+    for (const entry of entries) {
+      if (entry.handled && entry.settled) continue
       idleTurns = 0
-      unhandled.delete(promise)
-      pending.delete(promise)
-      try { await apply(then, promise, []) } catch (error) {
+      entry.handled = entry.settled = true
+      try { await apply(then, entry.promise, []) } catch (error) {
         throw new Error('The script returned without awaiting a call that failed: ' + (error?.message ?? error))
       }
     }

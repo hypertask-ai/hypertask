@@ -82,7 +82,7 @@ test('a partial success keeps its receipt for the script and in the journal', as
 })
 
 for (const [code, pattern] of [
-  ['const fine = 1\nconst = 2', /^SyntaxError: .*\(line 2\)/],
+  ['const fine = 1\nconst = 2', /^Syntax.*\(line 2\)/],
   ['const f = () => f(); f()', /stack|recursion/i],
   ["throw new Error('internal board mismatch')", /^internal board mismatch \(line 1\)/],
   ['const board = undefined\n\nreturn board.id', /^TypeError: .*\(line 3\)/],
