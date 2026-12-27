@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { NextRequest } = require("next/server");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 function harness() {
   const state = {
@@ -72,7 +73,11 @@ function harness() {
     "@/lib/themeVisibilityServer": { readThemeVisibility: async () => state.visibility },
     "@/lib/prisma": { default: db },
     "@/lib/redis": { getRedis: async () => redis },
-    "@/lib/flags": { isFeatureEnabled: async () => state.enabled },
+    "@/lib/flags": stubFlags({
+      "htpr-7622-ai-settings": () => state.enabled,
+      "htpr-7769-ai-team-settings": () => state.enabled,
+      "htpr-9282-team-settings-chat": () => state.enabled,
+    }),
     "@/lib/auth/getSessionUser": { getSessionUser: async () => state.session },
     "@/lib/agentRuns/service": { browserMutationIsSameOrigin: (request) => request.headers.get("origin") === request.nextUrl.origin },
     "@/utils/controllers/users/fetch_preferences": { invalidateUserPreferenceCache: async () => {} },
