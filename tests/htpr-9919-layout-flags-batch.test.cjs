@@ -3,10 +3,6 @@ const test = require('node:test');
 const { loadModule } = require('./helpers/loadModule.cjs');
 const { definitions } = require('./helpers/flag-files.cjs');
 
-const keys = {
-  graphite2Enabled: 'htpr-8054-graphite-2',
-};
-
 function fixture() {
   let rows = [];
   let email;
@@ -41,8 +37,7 @@ function fixture() {
       calls.length = 0;
     },
     async serial(userId, isMobile) {
-      const result = {};
-      for (const [name, key] of Object.entries(keys)) result[name] = await flags.isFeatureEnabled(key, userId ?? -1);
+      const result = { graphite2Enabled: false };
       result.roundedEnabled = false;
       result.ticketShellEnabled = true;
       result.chipEventsFlag = true;
@@ -61,48 +56,25 @@ function fixture() {
 
 const identities = [[6, 'valentin.yeo@gmail.com'], [985, 'valentin@hypertask.ai'], [42, 'other@example.com'], [null, ''], [6, 'other@example.com']];
 
-test('batched flags match serial lookups for every audience, mode, device and server seed', async () => {
+test('layout flags match serial lookups for every audience, mode and device without a flag read', async () => {
   const f = fixture();
   for (const mode of ['EVERYONE', 'OFF', 'OWNER_ONLY', 'OWNER_AND_QA', 'mixed', null]) {
     for (const [userId, email] of identities) {
       f.set(mode, email);
-      const values = await f.flags.featureFlagsForUser(userId ?? -1);
-      const seed = { flags: { accountId: userId ?? -1, evaluatedAt: new Date().toISOString(), values } };
       for (const isMobile of [false, true]) {
         const expected = await f.serial(userId, isMobile);
         f.calls.length = 0;
         assert.deepEqual(await f.resolveLayoutFlags(userId, isMobile), expected);
-        assert.deepEqual(f.calls, [userId ?? -1]);
-        for (const candidates of [[seed, null, null], [null, seed, null], [null, null, seed]]) {
-          f.calls.length = 0;
-          assert.deepEqual(await f.resolveLayoutFlags(userId, isMobile, candidates), expected);
-          assert.deepEqual(f.calls, []);
-        }
+        assert.deepEqual(f.calls, []);
       }
     }
   }
 });
 
-test('wrong-account and incomplete seeds fall back to one batch, or the next complete candidate', async () => {
-  const f = fixture();
-  f.set('EVERYONE', 'valentin@hypertask.ai');
-  const values = await f.flags.featureFlagsForUser(985);
-  const complete = { flags: { accountId: 985, values } };
-  const wrong = { flags: { accountId: 6, values } };
-  const partial = { flags: { accountId: 985, values: { ...values, [keys.graphite2Enabled]: undefined } } };
-  const expected = await f.serial(985, true);
-  assert.deepEqual(await f.resolveLayoutFlags(985, true, [wrong, partial]), expected);
-  assert.deepEqual(f.calls, [985]);
-  f.calls.length = 0;
-  assert.deepEqual(await f.resolveLayoutFlags(985, true, [wrong, partial, complete]), expected);
-  assert.deepEqual(f.calls, []);
-});
-
 test('sidebar children follow their own flags and retired theme flags stay visible', async () => {
   const f = fixture();
   f.set('EVERYONE', 'valentin@hypertask.ai');
-  const values = await f.flags.featureFlagsForUser(985);
-  const result = await f.resolveLayoutFlags(985, true, [{ flags: { accountId: 985, values } }]);
+  const result = await f.resolveLayoutFlags(985, true);
   assert.equal(result.chipEventsFlag, true);
   assert.equal(result.keepAiChatClosed, true);
   assert.equal(result.manualChat, true);
@@ -145,10 +117,9 @@ test('RootLayout reads its switches in one batch', async () => {
       '@/lib/firstScreen/serverInboxDocument': { getServerInboxDocument: async () => scenario === 'inbox' ? document : null },
       '@/lib/firstScreen/serverTicketShell': { getServerTicketShell: async () => { shellReads++; return scenario === 'shell' ? shell : null; } },
       '@/lib/firstScreen/serverFlags': { getFirstVisitFlagSeed: async id => { seedReads++; assert.equal(id, 985); return shell.flags; } },
-      '@/lib/firstScreen/layoutFlags': { resolveLayoutFlags: async (id, mobile, candidates) => {
+      '@/lib/firstScreen/layoutFlags': { resolveLayoutFlags: async (id, mobile) => {
         assert.equal(id, scenario === 'anonymous' ? null : 985);
         assert.equal(mobile, true);
-        assert.equal(candidates[2], scenario === 'shell' ? shell : null);
         return { ticketShellEnabled: true, firstVisitFlagSeedFlag: id !== null, visibility: { loaded: true, restore: false } };
       } },
     });

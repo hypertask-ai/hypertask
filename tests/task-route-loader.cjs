@@ -65,17 +65,15 @@ function load(file, mocks = {}) {
   return requireSource(path.join(root, file), root);
 }
 
-
-function loadApiRoute(route, mocks = {}) {
-  const appFile = `src/app/api/${route}/route.ts`;
-  if (!fs.existsSync(path.join(root, appFile))) return load(`src/pages/api/${route}.ts`, mocks).default;
+function loadEndpoint(route, mocks = {}) {
+  const appRoute = `src/app/api/${route}/route.ts`;
+  if (!fs.existsSync(path.join(root, appRoute))) return load(`src/pages/api/${route}.ts`, mocks).default;
   const { taskWriteHandler } = load("src/lib/api/task-writes/route.ts", mocks);
   let handler;
-  load(appFile, { ...mocks, "@/lib/api/task-writes/appRoute": { appTaskWriteHandlers: (routes, options) => {
-    handler = taskWriteHandler(routes, options);
-    return {};
-  } } });
+  load(appRoute, { ...mocks, "@/lib/api/task-writes/appRoute": {
+    appTaskWriteHandlers: (routes, options) => { handler = taskWriteHandler(routes, options); return {}; },
+  } });
   return handler;
 }
 
-module.exports = { load, loadApiRoute, withStubs };
+module.exports = { load, loadEndpoint, withStubs };

@@ -7,7 +7,6 @@ This map lists every screen a design-pass ticket changes. Read the baseline once
 - Production deployment for the merge is `success`.
 - `design-check doctor` printed `doctor ok`.
 - The ticket flag reaches the QA account: Owner + QA or Everyone.
-- `htpr-8054-graphite-2` reaches the QA account, or Graphite 2 is missing from the theme list.
 - The frame name comes from `design-check frames <TICKET> <dir>`.
 
 ## Driving conventions
@@ -15,7 +14,7 @@ This map lists every screen a design-pass ticket changes. Read the baseline once
 - One `design-check run` per screen per ticket. Use the frame size as `--viewport`.
 - Board-level screens use the QA board `https://app.hypertask.ai/project?id=7049&surface=board`.
 - Overlays open with `--press`, using the user's own keyboard shortcut.
-- Themes are `porcelain` (Light), `amoled` (AMOLED) and `graphite-2` (Graphite 2).
+- Themes are `porcelain` (Light) and `amoled` (AMOLED). Pass `--themes porcelain,amoled`; Graphite 2 is retired.
 
 ## Proof and skip reporting
 

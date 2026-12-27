@@ -24,7 +24,10 @@ export async function updateTaskStatus(context: TaskUpdateFieldContext, task: Ta
             })
         })
         if (!archiveResponse.ok) {
-            const errorData = await archiveResponse.json().catch(() => null)
+            const errorData = await archiveResponse.json().catch((error: unknown) => {
+                console.warn('[mcp archive task] unreadable error response', { errorName: error instanceof Error ? error.name : 'UnknownError' })
+                return null
+            })
             const error = new Error(
                 toErrorMessage(
                     errorData,
@@ -45,6 +48,9 @@ export async function updateTaskStatus(context: TaskUpdateFieldContext, task: Ta
             }
             throw error
         }
-        await archiveResponse.json().catch(() => null)
+        await archiveResponse.json().catch((error: unknown) => {
+            console.warn('[mcp archive task] unreadable success response', { errorName: error instanceof Error ? error.name : 'UnknownError' })
+            return null
+        })
     }
 }

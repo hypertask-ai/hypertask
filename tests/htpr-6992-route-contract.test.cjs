@@ -126,3 +126,15 @@ test("the App Router adapter answers HEAD with 405 and logs desktop CLI decision
   assert.equal((await handlers.GET(new Request(url))).status, 403);
   assert.deepEqual(logged, [[session, "task-write", 403, { url: "/api/x", method: "GET" }]]);
 });
+
+test("the App Router adapter drops the body of a 204 reply instead of failing", async () => {
+  const { sectionWriteJson } = load("src/lib/api/section-writes/response.ts");
+  const { POST } = appAdapterWith(null)({ POST: async () => async () => sectionWriteJson({ id: 91, deleted: true }, 204) });
+  const response = await POST(new Request("https://example.invalid/api/section/update", { method: "POST" }));
+  assert.deepEqual([response.status, await response.text()], [204, ""]);
+});
+
+test("the App Router adapter reports a handler that returns nothing as a failure", async () => {
+  const { POST } = appAdapterWith(null)({ POST: async () => async () => undefined });
+  assert.equal((await POST(new Request("https://example.invalid/api/section/rename", { method: "POST" }))).status, 500);
+});

@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const ts = require("typescript");
 const http = require("node:http");
 const { apiResolver } = require("next/dist/server/api-utils/node/api-resolver");
-const { load, loadApiRoute } = require("./task-route-loader.cjs");
+const { load, loadEndpoint } = require("./task-route-loader.cjs");
 const { loadSource } = require("./helpers/loadModule.cjs");
 const { pins } = require("./helpers/htpr-6992-pins.cjs");
 const pin = pins("a1-slice5");
@@ -71,7 +71,7 @@ function fixture(kind, scenario) {
     return web;
   } };
   return {
-    current: loadApiRoute(`tasks/${page}`, mocks),
+    current: loadEndpoint(`tasks/${page}`, mocks),
     web, effects, loads, auth,
   };
 }

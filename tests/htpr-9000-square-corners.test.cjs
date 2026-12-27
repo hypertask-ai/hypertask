@@ -47,7 +47,7 @@ function withGlobals(globals, run) {
   }
 }
 
-function rootClassesAfterListener({ stored, squareCorners, graphite2 = true, dark = false }) {
+function rootClassesAfterListener({ stored, squareCorners, dark = false }) {
   const classes = new Set();
   const attributes = {};
   const media = (matches) => ({ matches, addEventListener() {}, removeEventListener() {} });
@@ -67,7 +67,6 @@ function rootClassesAfterListener({ stored, squareCorners, graphite2 = true, dar
     querySelector: () => null,
   };
   const flags = {
-    "htpr-8054-graphite-2": graphite2,
     [FLAG]: squareCorners,
   };
   return withGlobals({
@@ -78,8 +77,7 @@ function rootClassesAfterListener({ stored, squareCorners, graphite2 = true, dar
     const { default: listener } = loadModule("src/lib/contexts/ThemeListener.tsx", {
       react: { useEffect: (effect) => effect() },
       "@/hooks/useThemeVisibility": { useThemeVisibility: () => ({ restore: false, loaded: true }) },
-      "@/hooks/useFlag": { useFlag: (key) => flags[key] === true, useFlagLoaded: () => true },
-      "@/lib/flags/definitions/htpr-8054-graphite-2": { HTPR_8054_GRAPHITE_2_FLAG: "htpr-8054-graphite-2" },
+      "@/hooks/useFlag": { useFlag: (key) => flags[key] === true },
       "@/lib/flags/definitions/htpr-9000-square-corners": { HTPR_9000_SQUARE_CORNERS_FLAG: FLAG },
     });
     listener();
@@ -87,8 +85,8 @@ function rootClassesAfterListener({ stored, squareCorners, graphite2 = true, dar
   });
 }
 
-test("flag on marks Light, AMOLED and Graphite 2 for 4px corners, never the Rounded theme", () => {
-  for (const [stored, theme] of [["porcelain", "porcelain"], ["amoled", "amoled"], ["graphite-2", "graphite-2"]]) {
+test("flag on marks Light, AMOLED and Graphite for 4px corners, never the Rounded theme", () => {
+  for (const [stored, theme] of [["porcelain", "porcelain"], ["amoled", "amoled"], ["graphite", "graphite"]]) {
     const on = rootClassesAfterListener({ stored, squareCorners: true });
     assert.equal(on.theme, theme);
     assert.ok(on.classes.has(SQUARE_CORNERS_CLASS), `${theme} should use 4px corners`);

@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const { Prisma } = require("@prisma/client");
 const { PGlite } = require("@electric-sql/pglite");
-const { load, loadApiRoute } = require("./task-route-loader.cjs");
+const { load, loadEndpoint } = require("./task-route-loader.cjs");
 const { loadSource } = require("./helpers/loadModule.cjs");
 
 const userId = 2343;
@@ -97,14 +97,14 @@ function harness(viewerId = userId) {
   };
   const loadModule = file => load(file, mocks);
   async function request(file, query, typed = false, method = "GET") {
+    const handler = file.startsWith("src/") ? loadModule(file) : { default: loadEndpoint(file, mocks) };
     if (typed) {
-      const response = await loadModule(file).GET({ headers: new Headers(), query });
+      const response = await handler.GET({ headers: new Headers(), query });
       return { status: response.status, body: await response.json() };
     }
     const res = { statusCode: 200, setHeader() {}, status(code) { this.statusCode = code; return this; },
       json(body) { this.body = body; return this; }, send(body) { this.body = body; return this; } };
-    const handler = file.startsWith("src/") ? loadModule(file).default : loadApiRoute(file, mocks);
-    await handler({ method, headers: {}, query, body: query }, res);
+    await handler.default({ method, headers: {}, query, body: query }, res);
     return { status: res.statusCode, body: res.body };
   }
   return { loadModule, request, calls, mocks };
@@ -141,7 +141,7 @@ for (const typed of [false, true]) {
   for (const searchQuery of [undefined, "board"]) {
     test(`${typed ? "typed" : "legacy"} unscheduled discovery excludes agent-only and private boards (${searchQuery})`, async () => {
       const h = harness();
-      const response = await h.request(typed ? "src/lib/api/task-writes/unscheduled-read.ts" : "src/pages/api/tasks/getUnscheduled.ts",
+      const response = await h.request(typed ? "src/lib/api/task-writes/unscheduled-read.ts" : "tasks/getUnscheduled",
         { searchQuery }, typed);
       assert.equal(response.status, 200);
       assert.deepEqual(response.body.map(task => task.projectId), [7050, 7051]);
@@ -151,7 +151,7 @@ for (const typed of [false, true]) {
     for (const [projectId, status] of [[7049, 404], [7050, 200], [7051, 200], [7052, 404]]) {
       test(`${typed ? "typed" : "legacy"} mention search (${param}): board ${projectId} returns ${status}`, async () => {
         const h = harness();
-        const response = await h.request(typed ? "src/lib/api/task-writes/search-by-param.ts" : "tasks/searchByParam",
+        const response = await h.request(typed ? "src/lib/api/task-writes/search-by-param.ts" : "src/pages/api/tasks/searchByParam.ts",
           { param, projectId: String(projectId) }, typed);
         assert.equal(response.status, status);
         if (status === 200) {
@@ -275,8 +275,8 @@ test("remaining legacy human member predicates reject agent-only rows without ch
     "src/utils/controllers/teams/getAllSidebar.ts", "src/utils/controllers/teams/getAllSidebarOptimized.ts",
     "src/utils/controllers/tasks/calendarReadModel.ts", "src/utils/controllers/reminders/invokeReminder.ts",
     "src/utils/controllers/members/share.ts", "src/lib/serverActions/index.ts",
-    ...["src/pages/api/projects/views", "src/lib/api/project-writes/views"].flatMap(directory =>
-      ["create-view", "update-view", "unsaved-view", "reset-to-default"].map(name => `${directory}/${name}.ts`)),
+    "src/pages/api/projects/views/reset-to-default.ts",
+    ...["create-view", "update-view", "unsaved-view", "reset-to-default"].map(name => `src/lib/api/project-writes/views/${name}.ts`),
   ];
   let predicates = 0;
   for (const file of files) {
