@@ -8,6 +8,6 @@ export function useInboxLegacyWarm(pathname: string | null, mbl: boolean) {
       import("@/lib/firstScreen/comment"),
       import("@/components/Modals/RemindMe/RemindMeComponent"),
     ]);
-    void legacyImports.catch(() => {});
+    void legacyImports.catch((error) => console.warn(error));
   }, [mbl, pathname]);
 }

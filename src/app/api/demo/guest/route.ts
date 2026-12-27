@@ -155,6 +155,7 @@ async function getExistingGuest(request: NextRequest) {
   await prepareAgentScope(session.id, session.agentId);
 
   const user = await prisma.user.findUnique({
+    relationLoadStrategy: "join",
     where: { id: session.id },
     include: { UserSetting: true, userPicture: true },
   });

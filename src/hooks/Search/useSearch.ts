@@ -113,7 +113,11 @@ export function useSearch(
     const term = searchTerm.trim();
     if (term.length >= 2 && history.at(-1) !== term) {
       history.push(term);
-      try { sessionStorage.setItem("htpr-6879-search-history", JSON.stringify(history)); } catch {}
+      try {
+        sessionStorage.setItem("htpr-6879-search-history", JSON.stringify(history));
+      } catch (error) {
+        console.warn(error);
+      }
     }
     setSubmittedQuery(searchTerm.trim());
     lastSearchKey.current = currentSearchKey(searchTerm, showArchived);
