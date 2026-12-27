@@ -8,7 +8,9 @@ import { signConsentToken, verifyConsentToken } from '@/lib/oauth/consent'
 import { signSuccessRedirectToken } from '@/lib/signedRedirectToken'
 import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_10312_SIGN_OAUTH_SUCCESS_REDIRECT_FLAG } from '@/lib/flags/definitions/htpr-10312-sign-oauth-success-redirect'
+import { HTPR_11126_OAUTH_INPUT_CORS_FLAG } from '@/lib/flags/definitions/htpr-11126-oauth-input-cors'
 import { DEVICE_PAIRING_COOKIE } from '@/lib/auth/devicePairingCookie'
+import { hasNulByte } from '@/lib/net/publicFormEndpoint'
 
 
 type AuthorizationRequest = {
@@ -53,6 +55,10 @@ function invalid(description: string, error = 'invalid_request', status = 400) {
 async function validateAuthorizationRequest(
   params: AuthorizationRequest
 ): Promise<{ ok: true; request: ValidatedRequest } | { ok: false; response: NextResponse }> {
+  if (hasNulByte(Object.values(params)) && (await isFeatureEnabled(HTPR_11126_OAUTH_INPUT_CORS_FLAG, 0))) {
+    return { ok: false, response: invalid('Parameters must not contain NUL characters') }
+  }
+
   if (params.responseType !== 'code') {
     return { ok: false, response: invalid('response_type must be "code"') }
   }

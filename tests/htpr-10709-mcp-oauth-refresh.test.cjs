@@ -51,7 +51,7 @@ function harness({ redirectUri = LOOPBACK, grantTypes = ["authorization_code", "
     oAuthClient: { findUnique: async () => ({ client_id: code.client_id, client_name: "Claude Code", grant_types: grantTypes }) },
     oAuthRefreshToken: { findUnique: async ({ where }) => rows.find((row) => row.tokenHash === where.tokenHash) ?? null },
   };
-  const flags = { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG: TEAM_FLAG, ...stubFlags({ [LOCK_FLAG]: lockFlag, [TEAM_FLAG]: true, [REFRESH_FLAG]: refreshFlag }) };
+  const flags = { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG: TEAM_FLAG, ...stubFlags({ [LOCK_FLAG]: lockFlag, [TEAM_FLAG]: true, [REFRESH_FLAG]: refreshFlag, "htpr-11126-oauth-input-cors": true }) };
   const auth = loadModule("src/lib/mcp/auth/verifyJwt.ts", { "@/lib/prisma": { default: prisma }, "@/lib/flags": flags, "@/utils/controllers/logs/createLog": { default: async () => {} } });
   const { POST } = loadModule("src/app/oauth/token/route.ts", {
     "@/lib/prisma": { default: prisma }, "@/lib/flags": flags, "@/lib/mcp/auth": auth,
