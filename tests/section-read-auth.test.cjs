@@ -41,10 +41,13 @@ function harness({ userId = 42 } = {}) {
         member.userId === branch.members.some.userId && member.agentId === branch.members.some.agentId)));
   }
   async function request(route, body = {}) {
-    const handler = load(`src/pages/api/section/${route}.ts`, mocks).default;
-    const res = { setHeader() {}, status(code) { this.statusCode = code; return this; }, json(value) { this.body = value; return this; } };
-    await handler({ method: "POST", headers: {}, body }, res);
-    return res;
+    const handler = load(`src/app/api/section/${route}/route.ts`, mocks).POST;
+    const response = await handler(new Request(`http://localhost/api/section/${route}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }));
+    return { statusCode: response.status, body: await response.json() };
   }
   return { request, calls };
 }
