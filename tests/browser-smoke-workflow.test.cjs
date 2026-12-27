@@ -627,6 +627,38 @@ test("HYCI-32: a half that starts the fixture search server asks the seed for se
   assert.deepEqual(unaskedHalves(stripped), ["browser-smoke-mobile"]);
 });
 
+test("HTPR-10881: the on-demand feature run seeds search rows and stops when search is down", async () => {
+  const { steps } = require("js-yaml").load(await source(".github/workflows/visual-regression.yml")).jobs["verify-qa"];
+  const step = (name) => steps.find((candidate) => candidate.name === name);
+  assert.equal(step("Seed disposable fixtures").env.BROWSER_SMOKE_SEARCH_FIXTURES, "1");
+
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "verify-qa-search-"));
+  fs.mkdirSync(path.join(folder, "verify-qa"));
+  fs.mkdirSync(path.join(folder, "bin"));
+  const stub = (name, body) => fs.writeFileSync(path.join(folder, "bin", name), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
+  stub("npx", "sleep 5");
+  stub("node", 'case "$1" in *verify-qa-run*) echo drove ;; *) echo "Missing search fixtures"; exit 1 ;; esac');
+  const launch = (curlExit) => {
+    stub("curl", `exit ${curlExit}`);
+    return spawnSync("/bin/bash", ["-c", step("Launch, doctor, drive, and tear down").run], {
+      cwd: folder,
+      encoding: "utf8",
+      timeout: 20_000,
+      env: { PATH: `${path.join(folder, "bin")}:/usr/bin:/bin`, TURBOPUFFER_BASE_URL: "http://127.0.0.1:53101" },
+    });
+  };
+  try {
+    const down = launch(7);
+    assert.equal(down.status, 1);
+    assert.ok(!down.stdout.includes("drove"), "the journeys ran without search");
+    const up = launch(0);
+    assert.equal(up.status, 0, up.stderr);
+    assert.ok(up.stdout.includes("drove"));
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 test("HYCI-62: every page shard restores the pinned Chromium before installing it", async () => {
   const yaml = require("js-yaml");
   const workflow = yaml.load(await source(".github/workflows/ci-tests.yml"));
