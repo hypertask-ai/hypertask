@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { loadModule, root } = require("./helpers/loadModule.cjs");
+const { asPagesHandler } = require("./helpers/app-route-as-pages.cjs");
 
 function overlapProbe() {
   let release;
@@ -35,7 +36,7 @@ async function runProviderSettings(canManage) {
   const probe = overlapProbe();
   const results = [];
   const fallback = { openaiOnlyDefaultEnabled: true, hasDirectOpenAiKey: false, hasClaudeRoute: false };
-  const route = loadModule("src/pages/api/teams/aiProviderSettings.ts", {
+  const route = loadModule("src/app/api/teams/aiProviderSettings/route.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
     "@/lib/prisma": { default: { user: { findUnique: async () => ({ id: 7 }) } } },
     "@/utils/controllers/teams/getTeamAiSettingsForViewer": { getTeamAiSettingsForViewer: async () => ({ ok: true, settings: {}, canManage, ownerUserId: 99 }) },
@@ -48,7 +49,7 @@ async function runProviderSettings(canManage) {
     },
   });
   const { state, res } = responseRecorder();
-  await route.default({ method: "GET", headers: {}, query: { teamId: "team" } }, res);
+  await asPagesHandler(route)({ method: "GET", headers: {}, query: { teamId: "team" } }, res);
   return { ...state, results };
 }
 
