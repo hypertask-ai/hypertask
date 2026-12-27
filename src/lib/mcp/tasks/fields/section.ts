@@ -44,7 +44,10 @@ export async function updateTaskSection(context: TaskUpdateFieldContext, task: T
             })
         })
         if (!moveResponse.ok) {
-            const errorData = await moveResponse.json().catch(() => null)
+            const errorData = await moveResponse.json().catch((error: unknown) => {
+                console.warn('[mcp move task] unreadable error response', { errorName: error instanceof Error ? error.name : 'UnknownError' })
+                return null
+            })
             const error = new Error(
                 toErrorMessage(
                     errorData,
@@ -65,7 +68,10 @@ export async function updateTaskSection(context: TaskUpdateFieldContext, task: T
             }
             throw error
         }
-        await moveResponse.json().catch(() => null)
+        await moveResponse.json().catch((error: unknown) => {
+            console.warn('[mcp move task] unreadable success response', { errorName: error instanceof Error ? error.name : 'UnknownError' })
+            return null
+        })
     } else if (requestBody.sectionId && sectionInfo && sectionInfo.projectId !== task.projectId) {
         throw new RefusalError({
             status: 400, reason: 'invalid_field', field: 'sectionId',
