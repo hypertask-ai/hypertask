@@ -1,3 +1,4 @@
+import type { AgentId, CommentId, ProjectId, TaskId, UserId } from '@/lib/ids';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { authorizeIndexedRows } from "./authorizeIndexedRows";
@@ -16,20 +17,20 @@ export interface BoardKnowledgeSearchInput {
   query: string;
   metadataFilters?: Record<string, unknown>;
   limit: number;
-  projectId?: number;
-  defaultProjectId?: number;
+  projectId?: ProjectId | number;
+  defaultProjectId?: ProjectId | number;
 }
 
 export interface BoardKnowledgePrincipal {
-  userId: number;
-  agentId?: string | null; teamScope?: AgentTokenTeamScope | null;
+  userId: UserId | number;
+  agentId?: AgentId | string | null; teamScope?: AgentTokenTeamScope | null;
 }
 
 export type BoardKnowledgeDocument =
   | {
       type: "task";
-      taskId: number;
-      projectId: number;
+      taskId: TaskId | number;
+      projectId: ProjectId | number;
       ticketNumber: string;
       title: string;
       content: string;
@@ -38,9 +39,9 @@ export type BoardKnowledgeDocument =
     }
   | {
       type: "comment";
-      commentId: number;
-      taskId: number;
-      projectId: number;
+      commentId: CommentId | number;
+      taskId: TaskId | number;
+      projectId: ProjectId | number;
       ticketNumber: string;
       title: string;
       content: string;

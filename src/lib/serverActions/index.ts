@@ -1,4 +1,5 @@
 "use server"
+import type { TeamId, UserId } from "@/lib/ids"
 import { cookies } from "next/headers"
 
 import { taskWriterRoute } from "@/lib/constants/APIRouteConstants"
@@ -14,7 +15,7 @@ import {
 } from "./uploadAttachmentToAICustomInstruction"
 
 
-export const getTeamById = async (teamId: string) => {
+export const getTeamById = async (teamId: TeamId | string) => {
   const viewer = await actionUserIdOrNull()
   if (viewer === null) return null
   const team = await prisma.team.findFirst({
@@ -25,7 +26,7 @@ export const getTeamById = async (teamId: string) => {
   },)
   return team
 }
-export const getTeamInviteUrl = async (userId: number, teamId: string | undefined) => {
+export const getTeamInviteUrl = async (userId: UserId | number, teamId: TeamId | string | undefined) => {
   const viewer = await actionUserIdOrNull(userId)
   if (viewer === null) return null
   userId = viewer
@@ -62,7 +63,7 @@ export const getTeamInviteUrl = async (userId: number, teamId: string | undefine
 }
 
 
-export const updateUserSettingOnboarding = async (userId: number, state: boolean) => {
+export const updateUserSettingOnboarding = async (userId: UserId | number, state: boolean) => {
   const viewer = await actionUserIdOrNull(userId)
   if (viewer === null) return null
   userId = viewer
@@ -78,7 +79,7 @@ export const updateUserSettingOnboarding = async (userId: number, state: boolean
   return userSetting
 }
 
-export const updateUserSettingTutorial = async (userId: number, state: boolean) => {
+export const updateUserSettingTutorial = async (userId: UserId | number, state: boolean) => {
   const viewer = await actionUserIdOrNull(userId)
   if (viewer === null) return null
   userId = viewer
@@ -94,7 +95,7 @@ export const updateUserSettingTutorial = async (userId: number, state: boolean) 
   return userSetting
 }
 
-export const updateUserSettingTrial = async (userId: number, state: boolean) => {
+export const updateUserSettingTrial = async (userId: UserId | number, state: boolean) => {
   const viewer = await actionUserIdOrNull(userId)
   if (viewer === null) return null
   userId = viewer
@@ -112,7 +113,7 @@ export const updateUserSettingTrial = async (userId: number, state: boolean) => 
 
 
 
-export const checkIfUserIsNew = async (userId: number) => {
+export const checkIfUserIsNew = async (userId: UserId | number) => {
   const viewer = await actionUserIdOrNull(userId)
   if (viewer === null) return null
   userId = viewer

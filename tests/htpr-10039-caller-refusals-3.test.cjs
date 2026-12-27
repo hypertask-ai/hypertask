@@ -33,6 +33,7 @@ test('features and custom-field faults keep their exact 500 body and report the 
   const customFields = loadModule('src/lib/mcp/operations/custom-fields/operation.ts', {
     ...common,
     '@prisma/client': { CustomFieldType: {} },
+    '@/lib/mcp/idempotency/idempotentResponse': {},
     '@/lib/mcp/agents/readRoleGuard': { requireAgentWriteRole: async () => {} },
     '@/lib/mcp/tasks/services': { validateProjectAccess: async () => ({}) },
     '@/utils/controllers/customFields': {

@@ -24,6 +24,7 @@ import { KeyCodes, KeyValues } from "@/lib/constants/keyboard-handler";
 import { useQueryClient } from "@tanstack/react-query";
 import { useInboxEFirstPressQueue } from "@/hooks/useInboxEFirstPressQueue";
 import { IProject } from "@/models/model";
+import { useShownPath } from "@/hooks/Task Detail/useShownPath";
 import CachedTaskDetailNavigation from "@/components/PageComponents/TaskDetail/CachedTaskDetailNavigation";
 
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
@@ -336,7 +337,7 @@ export default function GlobalProvider({
   useAccountSwitchShortcut(authenticatedUserId !== null, useFlag(HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG) ? rememberSwitchConfirmation : undefined);
   const isApple = useDeviceContext();
   const mbl = useContext(MobileViewContext);
-  const pathname = usePathname();
+  const pathname = useShownPath(usePathname());
   const firstScreen = useFirstScreenSurface(authenticatedUserId);
   const routeOwnsMobileChrome = Boolean(firstScreen);
   let boardShortcutLookup = boardFromFreshList;

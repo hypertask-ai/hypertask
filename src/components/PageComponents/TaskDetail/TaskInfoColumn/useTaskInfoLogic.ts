@@ -38,9 +38,10 @@ export function useCustomFieldSelections({ taskId, openers }: { taskId: number; 
   };
 }
 
-export function useWaitingOnRail({ taskId, waitingOnUserId, waitingOnSetAt, taskPullRequests, membersAndOwner, now, updateWaitingOn }: {
+export function useWaitingOnRail({ taskId, waitingOnUserId, sentWaitingOnUser, waitingOnSetAt, taskPullRequests, membersAndOwner, now, updateWaitingOn }: {
   taskId: number;
   waitingOnUserId: number | null | undefined;
+  sentWaitingOnUser: Parameters<typeof resolveWaitingOnUser>[2];
   waitingOnSetAt: string | null | undefined;
   taskPullRequests: ITaskPullRequest[] | null | undefined;
   membersAndOwner: Parameters<typeof resolveWaitingOnUser>[0];
@@ -50,7 +51,7 @@ export function useWaitingOnRail({ taskId, waitingOnUserId, waitingOnSetAt, task
   const queryClient = useQueryClient();
   const [, setShowCommands] = useRecoilState(showCommandsAtom);
   const [pullRequests, setPullRequests] = useState<ITaskPullRequest[]>(taskPullRequests ?? []);
-  const waitingOnUser = useMemo(() => resolveWaitingOnUser(membersAndOwner, waitingOnUserId), [waitingOnUserId, membersAndOwner]);
+  const waitingOnUser = useMemo(() => resolveWaitingOnUser(membersAndOwner, waitingOnUserId, sentWaitingOnUser), [waitingOnUserId, membersAndOwner, sentWaitingOnUser]);
   useEffect(() => {
     setPullRequests(taskPullRequests ?? []);
   }, [taskId, taskPullRequests]);

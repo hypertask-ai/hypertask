@@ -3,8 +3,6 @@
 import { hasHaikuByokProviderFlags } from "@/lib/byokSelectedProviderGate";
 import { teamAiFeatureModelsQueryKey } from "@/lib/aiModelPreferences";
 
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import { useRecoilValue } from "@/lib/state";
 import { currentUserAtom } from "@/store";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
@@ -315,13 +313,10 @@ function DictationProviderDropdown({
 }
 
 const AiFeaturesSection = () => {
-  const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
   const currentUser = useRecoilValue(currentUserAtom);
   const haikuDefaultEnabled = true;
   const haiku55Enabled = true;
-  const gatedModelOptions = grokGemini4Enabled
-    ? aiModelOptions
-    : aiModelOptions.filter((option) => !isGrokGemini4ModelKey(option.modelKey));
+  const gatedModelOptions = aiModelOptions.filter((option) => !isGrokGemini4ModelKey(option.modelKey));
   const ticketModelOptions = gatedModelOptions;
   const visibleModelOptions = haikuDefaultEnabled || haiku55Enabled
     ? ticketModelOptions.filter((option) => isAiModelOptionVisible(option, true, true, true))

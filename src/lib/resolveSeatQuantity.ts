@@ -1,8 +1,9 @@
+import type { TeamId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { computeSeatQuantity } from "@/lib/seatQuantity";
 
 export async function resolveSeatQuantity(
-  teamId: string | undefined,
+  teamId: TeamId | string | undefined,
   fallbackQuantity: number,
 ): Promise<number> {
   if (!teamId) return fallbackQuantity;

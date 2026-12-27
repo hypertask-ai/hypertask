@@ -11,6 +11,8 @@ import MobileTaskDueDate from "./MobileTaskDueDate";
 import useCopyURL from "@/hooks/General/useCopyURL";
 import Tooltip from "@/components/Common/Tooltip";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_10911_PHONE_TICKET_PAGE_FLAG } from "@/lib/flags/definitions/htpr-10911-phone-ticket-page";
 
 interface TaskDetailTitleContainerProps {
   containerRef?: React.RefObject<HTMLDivElement | null>;
@@ -19,7 +21,8 @@ interface TaskDetailTitleContainerProps {
 }
 
 const TaskDetailTitleContainer = ({ containerRef, toggleDueDate, clearDesktopNavigation = false }: TaskDetailTitleContainerProps) => {
-  const { currentTask, parsedTask, cachedLayout } = useTaskContext();
+  const { currentTask, parsedTask, cachedLayout, embedded } = useTaskContext();
+  const phoneTicketPageOn = useFlag(HTPR_10911_PHONE_TICKET_PAGE_FLAG);
   const _mbl = useContext(MobileViewContext);
   const [isScrolled, setIsScrolled] = useState(false);
   const { copyTicketNumber } = useCopyURL();
@@ -50,6 +53,22 @@ const TaskDetailTitleContainer = ({ containerRef, toggleDueDate, clearDesktopNav
     )
   );
 
+  if (phoneTicketPageOn && _mbl && !embedded) {
+    return (
+      <BaseTitleContainer
+        dataAttribute="task-detail"
+        containerRef={containerRef}
+        scrollsAway
+        titleRowContent={
+          <>
+            <TaskTitle />
+            <TaskOptions />
+          </>
+        }
+      />
+    );
+  }
+
   return (
     <>
       <BaseTitleContainer
@@ -69,7 +88,7 @@ const TaskDetailTitleContainer = ({ containerRef, toggleDueDate, clearDesktopNav
           <div data-task-summary-slot className={_mbl ? "h-10 w-full shrink-0" : "h-[21px] w-full shrink-0"}>
             {summary}
           </div>
-        ) : summaryPending ? <div data-task-summary-slot className={_mbl ? "h-[31px]" : "h-5"} /> : summary}
+        ) : summaryPending ? <div data-task-summary-slot className={_mbl ? "h-[39px]" : "h-5"} /> : summary}
 
         <MobileTaskDueDate
           dueDate={currentTask?.dueDate}

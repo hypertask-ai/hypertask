@@ -85,3 +85,39 @@ export function cachedTaskDetailLocation(
   if (isBoardRevocationTombstoned(accountId, location.projectId)) return;
   return location;
 }
+
+const LONGEST_HELD_PICTURE_MS = 1000;
+let newPicture: { drawn: Promise<void>; show: () => void } | undefined;
+
+export const shownTicketPath = () => [...document.querySelectorAll<HTMLElement>("#title-input")]
+  .find((title) => title.getClientRects().length > 0)
+  ?.closest("[data-task-detail-path]")?.getAttribute("data-task-detail-path");
+
+export function holdPictureOnWayToBoard(event: NavigateEvent) {
+  if (event.navigationType !== "traverse" || !event.canIntercept || event.hasUAVisualTransition ||
+      !document.startViewTransition || new URL(event.destination.url).pathname !== "/project" ||
+      window.location.pathname === "/project" || !shownTicketPath()) return;
+  let show = () => {};
+  const drawn = new Promise<void>((resolve) => {
+    show = resolve;
+    window.setTimeout(resolve, LONGEST_HELD_PICTURE_MS);
+  });
+  newPicture = { drawn, show };
+  event.intercept({ focusReset: "manual", handler: () => drawn });
+}
+
+export function leaveTicket(leave: () => void) {
+  if (!newPicture) return leave();
+  const { drawn } = newPicture;
+  const swap = document.startViewTransition(async () => {
+    leave();
+    await drawn;
+    await new Promise((scrollRestored) => window.setTimeout(scrollRestored, 0));
+  });
+  void Promise.allSettled([swap.ready]).then(() => swap.skipTransition());
+}
+
+export function showNewPicture() {
+  newPicture?.show();
+  newPicture = undefined;
+}

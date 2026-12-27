@@ -65,18 +65,18 @@ function paletteGroups(frequent = {}, contextOptions, githubEnabled = false) {
     getHTCFrecencyScore: () => 0,
   };
   const source = ts.createSourceFile(palette, read(palette), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const names = new Set(["excludeTicketPrefixCommand", "includeTicketPrefixCommand", "isTicketPrefixCommandVisible", "hiddenBasetenCommandKey", "hiddenAlwaysUseCommandKey", "hiddenXaiCommandKeys", "hiddenGithubCommandKey"]);
+  const names = new Set(["excludeTicketPrefixCommand", "includeTicketPrefixCommand", "isTicketPrefixCommandVisible", "hiddenAlwaysUseCommandKey", "hiddenGithubCommandKey"]);
   const statements = [];
   function visit(node) {
     if ((ts.isVariableStatement(node) && node.declarationList.declarations.some((declaration) => names.has(declaration.name.getText(source)))) ||
-        (ts.isIfStatement(node) && ["!basetenByokEnabled", "!alwaysUseThisKeyEnabled", "!grokGemini4Enabled", "githubConnectEnabled"].includes(node.expression.getText(source))) ||
+        (ts.isIfStatement(node) && ["!alwaysUseThisKeyEnabled", "githubConnectEnabled"].includes(node.expression.getText(source))) ||
         (ts.isExpressionStatement(node) && node.getText(source).startsWith("isTicketPrefixCommandVisible ="))) {
       statements.push(node.getText(source));
     }
     ts.forEachChild(node, visit);
   }
   visit(source);
-  Object.assign(bindings, evaluate(`(() => { ${statements.join("\n")} return { isTicketPrefixCommandVisible, hiddenBasetenCommandKey, hiddenAlwaysUseCommandKey, hiddenXaiCommandKeys, hiddenGithubCommandKey }; })()`, {
+  Object.assign(bindings, evaluate(`(() => { ${statements.join("\n")} return { isTicketPrefixCommandVisible, hiddenAlwaysUseCommandKey, hiddenGithubCommandKey }; })()`, {
     ...bindings, useCallback: (callback) => callback,
   }));
   bindings.getCommands = registry.getAllCommands;

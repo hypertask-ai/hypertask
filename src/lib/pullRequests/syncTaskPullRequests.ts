@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
@@ -14,7 +15,7 @@ import {
 } from "./githubPullRequests";
 
 interface PullRequestWebhookUpdate {
-  boardId: number;
+  boardId: ProjectId | number;
   ticketNumber?: string | null;
   repositoryOwner: string;
   repositoryName: string;
@@ -27,7 +28,7 @@ interface PullRequestWebhookUpdate {
   headSha: string;
   sourceUpdatedAt: Date;
   action: "opened" | "reopened" | "synchronize" | "closed";
-  actorUserId: number;
+  actorUserId: UserId | number;
 }
 
 interface CheckSuiteWebhookUpdate {
@@ -54,7 +55,7 @@ function activityData(activity: unknown): Record<string, unknown> | null {
 
 async function explicitUnlink(
   transaction: Transaction,
-  taskId: number,
+  taskId: TaskId | number,
   input: Pick<PullRequestWebhookUpdate, "repositoryOwner" | "repositoryName" | "number">,
 ): Promise<boolean> {
   const latest = await transaction.comment.findFirst({
@@ -85,7 +86,7 @@ async function explicitUnlink(
 async function writePullRequestActivity(
   transaction: Transaction,
   input: {
-    taskId: number;
+    taskId: TaskId | number;
     actor?: {
       id: number;
       displayName: string | null;
@@ -126,7 +127,7 @@ export async function syncPullRequestFromWebhook(
 ): Promise<{
   linked: number;
   updated: number;
-  taskIds: number[];
+  taskIds: (TaskId | number)[];
   suppressed: boolean;
   stale?: boolean;
 }> {
@@ -147,7 +148,7 @@ export async function syncPullRequestFromWebhook(
 
     const existingIdByTaskId = new Map(existingLinks.filter((l) => l.id).map((l) => [l.taskId, l.id] as const));
     let taskIds = [...new Set(existingLinks.map((link) => link.taskId))];
-    const affectedTaskIds: number[] = [];
+    const affectedTaskIds: (TaskId | number)[] = [];
     if (taskIds.length === 0) {
       const globallyLinked = await transaction.taskPullRequest.findUnique({
         where: {
@@ -319,7 +320,7 @@ export async function syncPullRequestFromWebhook(
 
 export async function syncCheckSuiteFromWebhook(
   input: CheckSuiteWebhookUpdate,
-): Promise<{ updated: number; taskIds: number[] }> {
+): Promise<{ updated: number; taskIds: (TaskId | number)[] }> {
   return prisma.$transaction(async (transaction) => {
     const pullRequests = await transaction.taskPullRequest.findMany({
       where: {
@@ -331,7 +332,7 @@ export async function syncCheckSuiteFromWebhook(
         task: { status: { not: "Deleted" } },
       },
     });
-    const taskIds: number[] = [];
+    const taskIds: (TaskId | number)[] = [];
 
     for (const pullRequest of pullRequests) {
       await transaction.$queryRaw`

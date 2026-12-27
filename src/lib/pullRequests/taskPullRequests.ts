@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, TaskId, UserId } from '@/lib/ids';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
@@ -67,15 +68,15 @@ export interface PublicTaskPullRequest {
 }
 
 interface LinkTaskPullRequestInput {
-  taskId: number;
-  userId: number;
-  agentId?: string | null;
+  taskId: TaskId | number;
+  userId: UserId | number;
+  agentId?: AgentId | string | null;
   teamScope?: AgentTokenTeamScope | null;
   url: string;
   boardAuthorization?: (
-    projectId: number,
+    projectId: ProjectId | number,
     parsed: ParsedGithubPullRequestUrl,
-    userId: number,
+    userId: UserId | number,
   ) => Promise<string | null>;
   fetchMetadata?: (
     parsed: ParsedGithubPullRequestUrl,
@@ -85,9 +86,9 @@ interface LinkTaskPullRequestInput {
 }
 
 interface UnlinkTaskPullRequestsInput {
-  taskId: number;
-  userId: number;
-  agentId?: string | null;
+  taskId: TaskId | number;
+  userId: UserId | number;
+  agentId?: AgentId | string | null;
   teamScope?: AgentTokenTeamScope | null;
   db?: typeof prisma;
 }
@@ -302,7 +303,7 @@ export async function fetchGithubPullRequest(
 }
 
 export async function refreshTaskPullRequests(
-  taskId: number,
+  taskId: TaskId | number,
   pullRequests: RefreshableTaskPullRequest[],
   {
     db = prisma,
@@ -311,10 +312,10 @@ export async function refreshTaskPullRequests(
     projectId,
     userId,
     boardAuthorization,
-  }: Pick<LinkTaskPullRequestInput, "db" | "fetchMetadata" | "boardAuthorization"> & { now?: Date; projectId?: number; userId?: number } = {},
+  }: Pick<LinkTaskPullRequestInput, "db" | "fetchMetadata" | "boardAuthorization"> & { now?: Date; projectId?: ProjectId | number; userId?: UserId | number } = {},
 ): Promise<RefreshableTaskPullRequest[]> {
   const resolveBoardAuth = boardAuthorization ?? (projectId !== undefined && userId !== undefined
-    ? (boardId: number, parsed: ParsedGithubPullRequestUrl, reader: number) => boardPullRequestAuthorization(boardId, parsed, reader, { db })
+    ? (boardId: ProjectId | number, parsed: ParsedGithubPullRequestUrl, reader: number) => boardPullRequestAuthorization(boardId, parsed, reader, { db })
     : undefined);
   return Promise.all(pullRequests.map(async (pullRequest) => {
     if (

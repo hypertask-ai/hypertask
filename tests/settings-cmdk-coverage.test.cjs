@@ -56,13 +56,17 @@ function labelsFrom(file, name, field = "label") {
   return items.flatMap((item) => strings(property(unwrap(item), field)));
 }
 
+function visibleProviderLabels() {
+  return labelsFrom("src/lib/aiProviders.ts", "AI_PROVIDERS").filter((label) => label !== "xAI");
+}
+
 function labelValues(node, file) {
   if (ts.isJsxExpression(node)) node = node.expression;
   assert.ok(node, `${file}: empty settings label`);
   const text = node.getText().replace(/\s+/g, " ");
-  if (text === "provider.label") return labelsFrom("src/lib/aiProviders.ts", "AI_PROVIDERS");
+  if (text === "provider.label") return visibleProviderLabels();
   if (text === "row.label" && file.endsWith("ApiKeysSection.tsx")) {
-    return [...labelsFrom("src/lib/aiProviders.ts", "AI_PROVIDERS"), ...["AI_GATEWAY_BYOK_PROVIDER", "BASETEN_BYOK_PROVIDER"].flatMap((name) => strings(property(declaration("src/lib/aiProviders.ts", name), "label")))];
+    return [...visibleProviderLabels(), ...strings(property(declaration("src/lib/aiProviders.ts", "AI_GATEWAY_BYOK_PROVIDER"), "label"))];
   }
   if (text === "AI_FEATURES[feature].label") {
     const features = declaration("src/lib/systemModelLadder.ts", "AI_FEATURES");
@@ -221,6 +225,10 @@ for (const { file, section, label } of rows) {
   });
 }
 
+test("Baseten and xAI have no settings command", () => {
+  assert.deepEqual(commands.filter((command) => /baseten|xai/i.test(`${command.key} ${command.name} ${command.keywords}`)), []);
+});
+
 test("only shared settings toggles on section content are collected", () => {
   const file = `${settingsDir}/CoverageFixture.tsx`;
   const fixture = `
@@ -265,8 +273,6 @@ test("unresolved shared row labels fail rather than silently dropping a setting"
 
 const gatedCommands = [
   { keys: ["settingsApiKeysAlwaysUseThisKey"], flag: "alwaysUseThisKeyEnabled", dependency: "hiddenAlwaysUseCommandKey", file: "ApiKeysSection.tsx", uiFlag: "alwaysUseThisKey" },
-  { keys: ["settingsApiKeysBasetenApiKey"], flag: "basetenByokEnabled", dependency: "hiddenBasetenCommandKey", file: "ApiKeysSection.tsx", uiFlag: "basetenEnabled" },
-  { keys: ["settingsApiKeysXaiApiKey", "settingsAiModelsXai"], flag: "grokGemini4Enabled", dependency: "hiddenXaiCommandKeys", file: "ApiKeysSection.tsx", uiFlag: "grokGemini4Enabled" },
   { keys: ["settingsGithub"], flag: "githubConnectEnabled", dependency: "hiddenGithubCommandKey", file: "GitHubSection.tsx", uiFlag: "enabled" },
 ];
 

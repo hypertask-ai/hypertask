@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
 const ai = require("ai");
@@ -735,10 +736,7 @@ test("task writer option ids map to provider options and legacy model strings fa
     taskWriteAccessWhere: () => ({}),
   });
 
-  let grokGemini4FlagOn = false;
-  stubModule("src/lib/flags.ts", {
-    isFeatureEnabled: async (key) => grokGemini4FlagOn && key === "htpr-7939-grok-gemini4-models",
-  });
+  stubModule("src/lib/flags.ts", stubFlags({ "htpr-8049-always-use-this-key": false, "htpr-9861-internal-comp-anthropic-first": false }));
   const { selectTaskWriterModel } = loadTs("src/app/api/ai/_lib/editorAi.ts");
   const { defaultAiModelOption, preferredAiModelOption } = loadTs(
     "src/lib/aiModelOptions.ts",
@@ -818,30 +816,15 @@ test("task writer option ids map to provider options and legacy model strings fa
   assert.equal(paidTeamGemini.modelId, "google/gemini-3.8-flash");
 
   for (const modelKey of ["gemini-4-argon", "grok-4.7"]) {
-    const flagOff = await selectTaskWriterModel({
+    const replaced = await selectTaskWriterModel({
       sourceSelected: "gateway",
       modelSelected: modelKey,
       modelOptionId: modelKey,
       byokProviderFlags: [],
       teamContext: { teamId: "team_pro", settings: {} },
     });
-    assert.notEqual(flagOff.modelId, modelKey === "grok-4.7" ? "spacexai/grok-4.7" : "google/gemini-4-argon");
+    assert.notEqual(replaced.modelId, modelKey === "grok-4.7" ? "spacexai/grok-4.7" : "google/gemini-4-argon");
   }
-  grokGemini4FlagOn = true;
-  for (const [modelKey, modelId] of [
-    ["gemini-4-argon", "google/gemini-4-argon"],
-    ["grok-4.7", "spacexai/grok-4.7"],
-  ]) {
-    const paidTeam = await selectTaskWriterModel({
-      sourceSelected: "gateway",
-      modelSelected: modelKey,
-      modelOptionId: modelKey,
-      byokProviderFlags: [],
-      teamContext: { teamId: "team_pro", settings: {} },
-    });
-    assert.equal(paidTeam.modelId, modelId);
-  }
-  grokGemini4FlagOn = false;
 
   await assert.rejects(
     selectTaskWriterModel({

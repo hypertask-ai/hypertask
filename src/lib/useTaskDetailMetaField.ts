@@ -3,8 +3,9 @@ import { useAuth } from "@/hooks/General/useAuth";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { fetchTaskDetailMeta, shouldRefetchDetailOnMount } from "@/lib/taskDetailReads";
 import type { TaskDetailMeta } from "@/utils/api/global/apiHelpers/getTaskDetailMeta";
+import type { TaskId } from "@/lib/ids";
 
-export function useTaskDetailMetaField(field: keyof TaskDetailMeta, queryKey: any, taskId: number | null, queryFn: () => Promise<any>, initialData?: any) {
+export function useTaskDetailMetaField(field: keyof TaskDetailMeta, queryKey: any, taskId: TaskId | number | null, queryFn: () => Promise<any>, initialData?: any) {
   const queryClient = useQueryClient();
   const { authenticatedUserId } = useAuth();
   const dedupe = !!authenticatedUserId;

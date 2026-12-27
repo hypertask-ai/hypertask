@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 const LINK_STATE_TTL_MS = 10 * 60 * 1000;
@@ -18,7 +19,7 @@ export type SlackLinkConfirmation = {
   issuedAt: number;
   nonce: string;
   slackUserId: string;
-  userId: number;
+  userId: UserId | number;
   version: 2;
 };
 
@@ -49,7 +50,7 @@ export function createSlackLinkState(
 }
 
 export function createSlackLinkConfirmation(
-  input: { installId: string; slackUserId: string; userId: number },
+  input: { installId: string; slackUserId: string; userId: UserId | number },
   secret: string,
   nowMs = Date.now(),
   nonce = randomBytes(18).toString("base64url"),

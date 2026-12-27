@@ -1,9 +1,10 @@
 import { KEYBOARD_SHORTCUT_TUTORIAL_ENABLED } from "./keyboardShortcutTutorial";
+import type { UserId, ProjectId, TaskId, SectionId } from "@/lib/ids";
 
 export const LEARN_TUTORIAL_STORAGE_KEY = "hypertask:learn-tutorial:v1";
 export const LEARN_TUTORIAL_VERSION = 1 as const;
 
-export const getLearnTutorialStorageKey = (userId: number | string) =>
+export const getLearnTutorialStorageKey = (userId: UserId | number | string) =>
   `${LEARN_TUTORIAL_STORAGE_KEY}:user:${userId}`;
 
 export const isLearnTutorialEligiblePath = (pathname: string) =>
@@ -48,39 +49,39 @@ export type LearnTutorialMovementKey = "j" | "k";
 export type LearnTutorialInboxKey = "j" | "k" | "e";
 export type LearnTutorialBoardMoveDirection = "right" | "left" | "down" | "up";
 export type LearnTutorialBoardPosition = {
-  sectionId: number;
+  sectionId: SectionId | number;
   index: number;
 };
 export type LearnTutorialTaskMovedDetail = {
-  taskId: number;
+  taskId: TaskId | number;
   direction: LearnTutorialBoardMoveDirection;
   from: LearnTutorialBoardPosition;
   to: LearnTutorialBoardPosition;
 };
 export type LearnTutorialTaskPersistedDetail = {
-  taskId: number;
+  taskId: TaskId | number;
   direction: LearnTutorialBoardMoveDirection;
   fromSectionId: number;
   toSectionId: number;
 };
 export type LearnTutorialInboxArchivedDetail = {
   notificationId: number;
-  taskId: number;
+  taskId: TaskId | number;
   source: "inbox" | "detail";
 };
 export type LearnTutorialInboxTarget = {
   notificationId: number;
-  taskId: number;
+  taskId: TaskId | number;
 };
 export type LearnTutorialColumnCreatedDetail = {
   columnId: number;
-  projectId: number;
+  projectId: ProjectId | number;
   title: string;
 };
 export type LearnTutorialColumnMoveDetail = {
   fromSectionId: number | null;
-  projectId: number;
-  taskId: number;
+  projectId: ProjectId | number;
+  taskId: TaskId | number;
   toSectionId: number;
   title: string;
 };
@@ -311,7 +312,7 @@ export const observeLearnTutorialEscape = (
 
 export const shouldPreserveLearnTutorialInboxOnComment = (
   state: LearnTutorialState | null,
-  taskId: number | null | undefined,
+  taskId: TaskId | number | null | undefined,
 ) =>
   state?.active === true &&
   (state.scene === "comment" || state.scene === "commentSave") &&

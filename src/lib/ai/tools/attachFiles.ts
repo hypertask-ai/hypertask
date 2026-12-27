@@ -1,3 +1,4 @@
+import type { CommentId } from "@/lib/ids";
 import { verifyTaskAttachmentLinks } from "@/lib/storage/verifyTaskAttachmentLinks";
 import { assertUploadAllowedForProject, isPlanLimitsEnabled, isPlanLimitReachedError } from "@/lib/planLimits";
 import { tool } from "ai";
@@ -161,7 +162,7 @@ export function createAttachFilesTool(context: ToolContext) {
         }
 
         let descriptionId: string | null = null;
-        let commentId: number | null = null;
+        let commentId: CommentId | number | null = null;
 
         if (parsed.comment_id !== undefined) {
           const comment = await prisma.comment.findFirst({

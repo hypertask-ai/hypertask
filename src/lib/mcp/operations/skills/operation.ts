@@ -1,6 +1,7 @@
 import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { NextRequest, NextResponse } from "next/server";
 
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
@@ -97,10 +98,20 @@ export async function POST(request: NextRequest) {
         createdById: userId,
       },
     });
+    return await withIdempotentResponse(
+      { request, operation: 'create_skill', ctx, projectId: scope.projectId, requestBody: input },
+      async () => {
+    try {
     const skill = ctx.teamScope != null
       ? await withScopedProjectWrite({ userId, agentId: ctx.agentId, teamScope: ctx.teamScope }, scope.projectId!, write)
       : await write(prisma);
     return NextResponse.json({ success: true, skill }, { status: 201 });
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "P2002") return skillErrorResponse(error);
+      throw error;
+    }
+      },
+    )
   } catch (error) {
     const refusal = refusalOf(error);
     if (refusal) return refusalResponse(refusal);
