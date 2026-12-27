@@ -474,6 +474,7 @@ export async function prepareTaskWriterRun(
 
 async function loadTaskWriterBoardVocabulary(projectId: ProjectId | number, customFields?: TaskWriterCustomFieldDefinition[], boardLabels?: { id: string; value: string | null }[], principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
   const project = await prisma.project.findFirst({
+    relationLoadStrategy: "join",
     where: { id: projectId, ...(principal?.teamScope != null ? projectContentAccessWhere(principal.userId, principal.agentId, principal.teamScope) : {}) },
     select: {
       title: true,
