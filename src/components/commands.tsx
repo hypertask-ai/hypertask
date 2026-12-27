@@ -1,4 +1,3 @@
-import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
 import { renderCommandModals1 } from "./commandModalPanels1";
 import { renderCommandModals2 } from "./commandModalPanels2";
 
@@ -12,7 +11,6 @@ import { createGeneralCommandActions } from "./generalCommandActions";
 import { createCommandModalCallbacks } from "./commandModalCallbacks";
 import { createCommandDispatcher } from "./commandDispatcher";
 import { useEffect } from "react";
-import { useFlag } from "@/hooks/useFlag";
 
 
 
@@ -64,7 +62,6 @@ import "./Modals/commands/HTC/AllCommands";
 const HypertasksCommands = ({ callbackHandler, contextOptions, focusProxy }: IHTCProps) => {
   let agentSidebarChatsEnabled = false;
   agentSidebarChatsEnabled = true;
-  const graphite2Enabled = useFlag(HTPR_8054_GRAPHITE_2_FLAG);
   const newTaskWindow = true;
   const {
   queryClient, myTasksViewsEnabled,
@@ -129,7 +126,7 @@ const HypertasksCommands = ({ callbackHandler, contextOptions, focusProxy }: IHT
   });
   let switchCommandTheme = switchToTheme;
   switchCommandTheme = (theme) => switchToTheme(
-      (theme === "rounded") || (theme === "graphite-2" && !graphite2Enabled)
+      (theme === "rounded") || (theme === "graphite-2")
         ? "system"
         : theme
     );

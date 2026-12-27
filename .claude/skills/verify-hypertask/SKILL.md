@@ -300,8 +300,7 @@ identical and lower is closer. A redirect or a login page is never evidence, and
 `--allow-redirect` is only for a run whose landed URL is named in the comment.
 
 Known traps: the QA account opening board 15, My Tasks or Inbox lands on board 7049, so
-board-level screens use 7049; Graphite 2 only appears while `htpr-8054-graphite-2` reaches the
-QA account (`ht-flag get <flag-key>`); a flag at Off hides the change, so the shot shows the
+board-level screens use 7049; Graphite 2 is retired, so no account shows it; a flag at Off hides the change, so the shot shows the
 old design and must FAIL.
 
 **Visual Regression triage.** Read the failed screen and viewport in the step summary, then
