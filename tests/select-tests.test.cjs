@@ -384,7 +384,7 @@ test("shared route helpers still select their route's test hosts", async () => {
     ["src/lib/api/task-writes/route.ts", "tests/agent-actor-archive.test.cjs"],
     ["src/lib/mcp/tasks/updateTask.ts", "tests/htpr-6927-update-pipeline.test.cjs"],
     ["src/lib/slack/actions.ts", "tests/slack-app-actions.test.cjs"],
-    ["src/pages/api/comments/updateSeen.ts", "tests/htpr-6992-route-contract.test.cjs"],
+    ["src/pages/api/notifications/access.ts", "tests/htpr-6992-route-contract.test.cjs"],
     ["src/lib/mcp/operations/comments/operation.ts", "tests/htpr-8376-comment-field-validation.test.cjs"],
     ["src/lib/mcp/operations/comments/operation.ts", "tests/htpr-8377-activity-newest-first.test.cjs"],
   ];

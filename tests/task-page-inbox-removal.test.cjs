@@ -5,6 +5,7 @@ const test = require("node:test");
 const { QueryClient } = require("@tanstack/react-query");
 const { createJiti } = require("jiti");
 const { load } = require("./task-route-loader.cjs");
+const { asPagesHandler } = require("./helpers/app-route-as-pages.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
@@ -95,7 +96,7 @@ function makeFlow(t, initialTask, currentTask, playlist = [task], { flags = new 
     "./revision": { isInboxReadModelRevision: () => false },
     "./mutation": mutation,
   });
-  const route = load("src/pages/api/notifications/markAsDone.ts", {
+  const route = asPagesHandler(load("src/app/api/notifications/markAsDone/route.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6 }) },
     "@/lib/realtime/server": {
       socketIdFromHeader: () => null,
@@ -115,7 +116,7 @@ function makeFlow(t, initialTask, currentTask, playlist = [task], { flags = new 
         return row;
       },
     } } },
-  }).default;
+  }));
   const originalFetch = global.fetch;
   const originalWindow = global.window;
   const originalDocument = global.document;

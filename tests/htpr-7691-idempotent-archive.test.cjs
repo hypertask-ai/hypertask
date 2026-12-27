@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { asPagesHandler } = require("./helpers/app-route-as-pages.cjs");
 
 const stubs = {};
 function stubModule(relativePath, exports) {
@@ -68,7 +69,7 @@ async function loadMarkAsDone({ row }) {
     socketIdFromHeader: () => null,
   });
   stubModule("src/lib/prisma.ts", { default: { notification: stub.notification } });
-  const handler = loadTs("src/pages/api/notifications/markAsDone.ts");
+  const handler = asPagesHandler(loadTs("src/app/api/notifications/markAsDone/route.ts"));
   return { handler, calls: stub.calls, broadcasts };
 }
 

@@ -5,6 +5,7 @@ const path = require("node:path");
 const http = require("node:http");
 const { apiResolver } = require("next/dist/server/api-utils/node/api-resolver");
 const { load } = require("./task-route-loader.cjs");
+const { asPagesHandler } = require("./helpers/app-route-as-pages.cjs");
 const { pins } = require("./helpers/htpr-6992-pins.cjs");
 const rawPin = pins("a2-slice-10");
 const GROUPS = ["(un)archiveBulk","getByTask","markAsDone","markAsUnseen","moveTaskToInbox","sendEmailToFollower","unArchiveNotificationById","updateSeen"];
@@ -12,15 +13,16 @@ const SPECIAL = { "bulk archive success": "(un)archiveBulk", "bulk archive undo"
 const groupOf = key => SPECIAL[key] ?? key.split(/[ :]+/).find(token => GROUPS.includes(token)) ?? key;
 const pin = (key, value) => rawPin(groupOf(key), key, value);
 const root = path.resolve(__dirname, "..");
+const isApp = file => file.startsWith("src/app/");
 const notificationRoutes = {
   "(un)archiveBulk": { module: "archive-bulk", method: "POST", path: "src/pages/api/notifications/(un)archiveBulk.ts" },
-  getByTask: { module: "task-seen", method: "POST", path: "src/pages/api/notifications/getByTask.ts" },
-  markAsDone: { module: "mark-done", method: "GET", alsoMethod: "POST", path: "src/pages/api/notifications/markAsDone.ts" },
-  markAsUnseen: { module: "mark-unseen", method: "GET", path: "src/pages/api/notifications/markAsUnseen.ts" },
-  moveTaskToInbox: { module: "move-task-to-inbox", method: "POST", path: "src/pages/api/notifications/moveTaskToInbox.ts" },
+  getByTask: { module: "task-seen", method: "POST", path: "src/app/api/notifications/getByTask/route.ts" },
+  markAsDone: { module: "mark-done", method: "GET", alsoMethod: "POST", path: "src/app/api/notifications/markAsDone/route.ts" },
+  markAsUnseen: { module: "mark-unseen", method: "GET", path: "src/app/api/notifications/markAsUnseen/route.ts" },
+  moveTaskToInbox: { module: "move-task-to-inbox", method: "POST", path: "src/app/api/notifications/moveTaskToInbox/route.ts" },
   sendEmailToFollower: { module: "follower-email", method: "POST", path: "src/pages/api/notifications/sendEmailToFollower.ts" },
-  unArchiveNotificationById: { module: "unarchive-by-id", method: "POST", anyMethod: true, path: "src/pages/api/notifications/unArchiveNotificationById.ts" },
-  updateSeen: { module: "comments-seen", method: "POST", path: "src/pages/api/comments/updateSeen.ts" },
+  unArchiveNotificationById: { module: "unarchive-by-id", method: "POST", anyMethod: true, path: "src/app/api/notifications/unArchiveNotificationById/route.ts" },
+  updateSeen: { module: "comments-seen", method: "POST", path: "src/app/api/comments/updateSeen/route.ts" },
 };
 function notifications() {
   for (const entry of Object.values(notificationRoutes)) {
@@ -28,7 +30,8 @@ function notifications() {
     assert.ok(page.includes(`(await import("@/lib/api/notification-writes/${entry.module}")).${entry.method}`), `${entry.path} imports its shared route`);
     assert.ok(page.includes(entry.anyMethod ? '"*"' : `${entry.method}: async`), `${entry.path} lists ${entry.anyMethod ? "every method" : entry.method}`);
     assert.ok(fs.readFileSync(path.join(root, `src/lib/api/notification-writes/${entry.module}.ts`), "utf8").includes("taskWriteRoute"));
-    assert.ok(!fs.existsSync(path.join(root, entry.path.replace("src/pages/api/", "src/app/api/").replace(/\.ts$/, "/route.ts"))), "no URL twin");
+    const twin = isApp(entry.path) ? entry.path.replace("src/app/", "src/pages/").replace("/route.ts", ".ts") : entry.path.replace("src/pages/", "src/app/").replace(/\.ts$/, "/route.ts");
+    assert.ok(!fs.existsSync(path.join(root, twin)), "no URL twin");
   }
 }
 const clean = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
@@ -126,14 +129,18 @@ function fixture(name, scenario = {}) {
   };
   mocks["@/utils/controllers/notifications/getByTask"] = load("src/utils/controllers/notifications/getByTask.ts", mocks);
   mocks["@/lib/taskCardActions/inboxState"] = load("src/lib/taskCardActions/inboxState.ts", mocks);
-  const { module, method, path: entryPath } = notificationRoutes[name];
+  const { module, method, anyMethod, path: entryPath } = notificationRoutes[name];
   const web = load(`src/lib/api/notification-writes/${module}.ts`, mocks)[method];
   mocks[`@/lib/api/notification-writes/${module}`] = { get [method]() {
     loads.push(module);
     if (scenario.loadThrows) throw new Error("Route load unavailable");
     return web;
   } };
-  return { current: load(entryPath, mocks).default, web, effects, loads, auth, rows };
+  const app = isApp(entryPath) ? asPagesHandler(load(entryPath, mocks)) : undefined;
+  const current = app
+    ? load("src/lib/api/task-writes/route.ts", mocks).taskWriteHandler({ [anyMethod ? "*" : method]: async () => mocks[`@/lib/api/notification-writes/${module}`][method] })
+    : load(entryPath, mocks).default;
+  return { current, app, web, effects, loads, auth, rows };
 }
 function input(name, scenario = {}) {
   return {
@@ -196,10 +203,16 @@ async function parity(name, scenario = {}, key = `${name}: ${JSON.stringify(scen
   assert.deepEqual(await invoke(fx, name, scenario, "web"), expected, `${name}: web wire`);
   assert.deepEqual(fx.effects, old.effects, `${name}: web ordered effects`);
   assert.deepEqual(clean(fx.rows), clean(old.rows), `${name}: web stored notifications`);
+  const sent = input(name, scenario);
+  if (old.app && (sent.method === "GET" || sent.body !== undefined) && !Array.isArray(scenario.headers?.["x-socket-id"])) {
+    const app = fixture(name, scenario);
+    assert.deepEqual(await invoke(app, name, scenario, "app"), expected, "App Router wire");
+    assert.deepEqual(app.effects, old.effects, "App Router ordered effects");
+  }
   return { old, expected };
 }
 
-test("slice-10 structure: each Pages file is a thin adapter to its shared route and there are no App URL twins", notifications);
+test("slice-10 structure: each route file is a thin adapter to its shared route and there are no URL twins", notifications);
 const cases = [
   ["success", {}], ["unauthenticated", { noAuth: true }], ["auth before invalid body/query", { noAuth: true, body: null, query: {} }],
   ["null body", { body: null }], ["absent body", { body: undefined }], ["primitive body", { body: "unchanged" }],
