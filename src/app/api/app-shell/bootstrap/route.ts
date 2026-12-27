@@ -22,7 +22,8 @@ export async function POST() {
   try {
     const payload = await getAppShellBootstrap(session.userId);
     return NextResponse.json(payload, { headers: NO_STORE_HEADERS });
-  } catch {
+  } catch (error) {
+    console.error("[app-shell/bootstrap] failed to load", error);
     return NextResponse.json(
       { error: "Unable to load app shell" },
       { status: 500, headers: NO_STORE_HEADERS },

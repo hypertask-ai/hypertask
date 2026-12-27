@@ -35,6 +35,9 @@ stubModule("src/lib/mcp/accountTokens.ts", {
     accountCalls += 1;
   },
 });
+stubModule("src/lib/mcp/idempotency/idempotentResponse.ts", {
+  withIdempotentResponse: (_write, run) => run(),
+});
 stubModule("src/lib/mcp/connections.ts", {
   listOwnedConnections: async () => {
     accountCalls += 1;

@@ -6,14 +6,27 @@ export interface McpInvocationIdentity {
   sessionId?: string;
 }
 
+type IdempotentOperation =
+  | 'create_task'
+  | 'update_task'
+  | 'create_comment'
+  | 'create_page'
+  | 'create_report'
+  | 'create_board'
+  | 'create_draft'
+  | 'create_decision'
+  | 'create_skill'
+  | 'create_section'
+  | 'create_label'
+  | 'create_view'
+  | 'create_agent'
+  | 'create_account_token'
+  | 'start_timer'
+  | 'log_time'
+  | 'attach_files';
+
 export function idempotencyKeyForInvocation(
-  operation:
-    | 'create_task'
-    | 'update_task'
-    | 'create_comment'
-    | 'create_page'
-    | 'create_report'
-    | 'create_board',
+  operation: IdempotentOperation,
   invocation?: McpInvocationIdentity,
   requestPayload?: unknown
 ): string | undefined {
@@ -32,4 +45,13 @@ export function idempotencyKeyForInvocation(
     )
     .digest('hex');
   return `mcp-invocation-${digest}`;
+}
+
+export function idempotencyHeadersForInvocation(
+  operation: IdempotentOperation,
+  invocation?: McpInvocationIdentity,
+  requestPayload?: unknown
+): { headers?: { 'Idempotency-Key': string } } {
+  const idempotencyKey = idempotencyKeyForInvocation(operation, invocation, requestPayload);
+  return idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {};
 }

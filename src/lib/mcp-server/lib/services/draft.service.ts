@@ -1,6 +1,7 @@
 import type { IApiClient } from '../../types/index';
 import { logger } from '../../utils/logger';
 import { generateCorrelationId } from '../../utils/correlation';
+import { idempotencyHeadersForInvocation, type McpInvocationIdentity } from '../../utils/invocation-idempotency';
 import {
   CreateDraftInputSchema,
   ListDraftsInputSchema,
@@ -55,7 +56,7 @@ export interface DeleteDraftResponse {
 export class DraftService {
   constructor(private readonly apiClient: IApiClient) {}
 
-  async createDraft(params: unknown): Promise<CreateDraftResponse> {
+  async createDraft(params: unknown, invocation?: McpInvocationIdentity): Promise<CreateDraftResponse> {
     const correlationId = generateCorrelationId();
 
     try {
@@ -74,6 +75,7 @@ export class DraftService {
         {
           method: 'POST',
           body: JSON.stringify(validatedInput),
+          ...idempotencyHeadersForInvocation('create_draft', invocation, validatedInput),
         },
         correlationId
       );

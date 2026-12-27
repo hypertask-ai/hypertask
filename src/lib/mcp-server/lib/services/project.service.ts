@@ -4,6 +4,7 @@ import type { BoardColumnRole } from "@/lib/mcp/boards/columnRole";
 import type { IApiClient } from '../../types/index';
 import { logger } from '../../utils/logger';
 import { generateCorrelationId } from '../../utils/correlation';
+import { idempotencyHeadersForInvocation, type McpInvocationIdentity } from '../../utils/invocation-idempotency';
 import {
   AddProjectMembersInputSchema,
   BoardConfigInputSchema,
@@ -494,7 +495,7 @@ export class ProjectService {
     }
   }
 
-  async createLabel(params: unknown): Promise<CreateLabelResponse> {
+  async createLabel(params: unknown, invocation?: McpInvocationIdentity): Promise<CreateLabelResponse> {
     const correlationId = generateCorrelationId();
 
     try {
@@ -513,6 +514,7 @@ export class ProjectService {
         {
           method: 'POST',
           body: JSON.stringify(body),
+          ...idempotencyHeadersForInvocation('create_label', invocation, validatedInput),
         },
         correlationId
       );
