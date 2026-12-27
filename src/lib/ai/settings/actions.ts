@@ -37,6 +37,7 @@ export async function readSettingsPage(userId: UserId | number, scope: SettingsS
   if (scope.section === "members" || scope.section === "board-members") {
     if (!scope.projectId) throw new Error("Select a board first.");
     const project = await prisma.project.findFirst({
+      relationLoadStrategy: "join",
       where: {
         id: scope.projectId,
         status: { not: "Deleted" },
