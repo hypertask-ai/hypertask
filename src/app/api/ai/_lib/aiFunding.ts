@@ -437,7 +437,7 @@ async function readAnthropicSpendFromUsageTable(month: string): Promise<number |
 }
 
 function warnFundingFailure(stage: string, error: unknown): void {
-  console.warn(`[ai-funding] ${stage} failed`, { errorName: error instanceof Error ? error.name : "unknown" });
+  console.warn("[ai-funding] operation failed", { stage, errorName: error instanceof Error ? error.name : "unknown" });
 }
 
 async function readAnthropicSpendFromRedis(month: string): Promise<number | null> {
