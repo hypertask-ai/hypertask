@@ -119,12 +119,16 @@ export async function requestTaskSummaryRefreshOnView(args: {
       notBefore: Math.floor(Date.now() / 1000) + VIEW_REFRESH_DELAY_SECONDS,
     });
     if (!scheduled) {
-      await redis.eval(COMPARE_AND_DELETE_SCRIPT, 1, lockKey, token).catch(() => undefined);
+      await redis.eval(COMPARE_AND_DELETE_SCRIPT, 1, lockKey, token).catch((releaseError: unknown) => {
+        console.warn("[taskSummaries] Could not release the summary refresh lock", releaseError instanceof Error ? releaseError.name : "unknown");
+      });
       return "coalesced";
     }
     return "scheduled";
   } catch (error) {
-    await redis.eval(COMPARE_AND_DELETE_SCRIPT, 1, lockKey, token).catch(() => undefined);
+    await redis.eval(COMPARE_AND_DELETE_SCRIPT, 1, lockKey, token).catch((releaseError: unknown) => {
+      console.warn("[taskSummaries] Could not release the summary refresh lock", releaseError instanceof Error ? releaseError.name : "unknown");
+    });
     console.error("[taskSummaries] Could not refresh summary on view for task", args.taskId, error);
     return "unavailable";
   }
