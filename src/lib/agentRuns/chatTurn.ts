@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { accessibleAgentChatTurnWhere, sharedTeamAgentChatWhere } from "@/lib/agents/teamChat";
@@ -124,7 +125,7 @@ export async function stopAgentChatTurn(principal: AgentRunPrincipal, sessionId:
 }
 
 export async function sweepExpiredAgentChatTurns(now = new Date()) {
-  const sessions = await prisma.$queryRaw<Array<{ id: string; userId: number }>>`
+  const sessions = await prisma.$queryRaw<Array<{ id: string; userId: UserId | number }>>`
     SELECT s.id, s."userId" FROM "ChatSession" s
     JOIN LATERAL (SELECT m.id, m.role, m."createdAt", m."isDelivered" FROM "ChatMessage" m WHERE m."sessionId" = s.id ORDER BY m."createdAt" DESC, m.id DESC LIMIT 1) latest ON true
     WHERE s."agentId" IS NOT NULL AND latest.role = 'human' AND latest."isDelivered"

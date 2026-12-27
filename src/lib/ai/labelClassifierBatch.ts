@@ -1,3 +1,4 @@
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import {
   buildSmartLabelBatchRequest,
   chunkForBatch,
@@ -8,7 +9,7 @@ import { submitBatch } from "@/lib/ai/batch/submitBatch";
 
 export type SmartLabelBatchTask = {
   id: number;
-  projectId: number;
+  projectId: ProjectId | number;
   title: string;
   description: string;
   updatedAt: Date;
@@ -19,8 +20,8 @@ export async function submitSmartLabelBatch(args: {
   label: { id: string; prompt: string };
   model: string;
   gatewayKey: string;
-  teamId: string;
-  usageUserId: number;
+  teamId: TeamId | string;
+  usageUserId: UserId | number;
   tasks: SmartLabelBatchTask[];
 }): Promise<void> {
   const definitions = [{ labelId: args.label.id, prompt: args.label.prompt }];

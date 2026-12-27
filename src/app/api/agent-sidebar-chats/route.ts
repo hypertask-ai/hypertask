@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import { AGENT_STATUS_MAX_AGE_MS } from "@/lib/agentStatus/chip";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
@@ -60,7 +61,7 @@ export async function GET(request: NextRequest) {
       select: { id: true, userId: true, agentId: true, teamId: true },
     }),
     typeof prisma.$queryRaw === "function"
-      ? prisma.$queryRaw<{ agentId: string }[]>`
+      ? prisma.$queryRaw<{ agentId: AgentId | string }[]>`
           SELECT DISTINCT "agentId" FROM "AgentRun"
           WHERE "agentId" = ANY(${agentIds}::text[])
             AND "status" = 'ACTIVE'
@@ -101,7 +102,7 @@ export async function GET(request: NextRequest) {
   if (!before && authorized.length > 1 && typeof prisma.$queryRaw === "function") {
     const userIds = authorized.map(({ agent }) => agent.userId);
     const agentIds = authorized.map(({ agent }) => agent.id);
-    const rows = await prisma.$queryRaw<{ ownerUserId: number; agentId: string; id: string; title: string | null; updatedAt: Date; createdAt: Date }[]>`
+    const rows = await prisma.$queryRaw<{ ownerUserId: UserId | number; agentId: AgentId | string; id: string; title: string | null; updatedAt: Date; createdAt: Date }[]>`
       SELECT a."ownerUserId", a."agentId", s."id", s."title", s."updatedAt", s."createdAt"
       FROM unnest(${userIds}::int[], ${agentIds}::text[]) AS a("ownerUserId", "agentId")
       CROSS JOIN LATERAL (
