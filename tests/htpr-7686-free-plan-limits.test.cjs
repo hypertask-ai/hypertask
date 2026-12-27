@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 const root = path.resolve(__dirname, "..");
 const MiB = 1024 * 1024;
@@ -971,7 +972,7 @@ function uiAttachmentFixture(options = {}) {
   async function request(kind) {
     const routes = {
       comment: ["src/pages/api/urls/addIntoTask.ts", "POST", { commentId: 44, urlsToAdd: [url] }],
-      description: ["src/pages/api/urls/addIntoTaskDesc.ts", "PUT", { taskId: 900, urlsToAdd: [url] }],
+      description: ["src/app/api/urls/addIntoTaskDesc/route.ts", "PUT", { taskId: 900, urlsToAdd: [url] }],
       edit: ["src/pages/api/comments/updateComment.ts", "PUT", {
         commentId: 44, creatorId: 985, taskId: 900, text: "Edited text", replaceAttachments: true,
         attachments: [{ fileSource: source, fileType: "application/octet-stream", fileName: "composer.bin", fileSize: "1" }],
@@ -980,7 +981,8 @@ function uiAttachmentFixture(options = {}) {
     const [file, method, body] = routes[kind];
     let status = 200, result;
     const res = { status(value) { status = value; return this; }, json(value) { result = value; return this; } };
-    await h.load(file).default({ method, headers: {}, body }, res);
+    const route = h.load(file);
+    await (route.default ?? callAppRoute(route))({ method, headers: {}, body }, res);
     return { status, body: plain(result) };
   }
   return { ...h, key, source, saved, request, heads: () => heads, verify: h.stubs["@/lib/storage/verifyTaskAttachmentLinks"].verifyTaskAttachmentLinks };
