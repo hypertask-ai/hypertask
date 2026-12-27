@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { NextRequest } from 'next/server'
 
 function makeResponse() {
   const response = {
@@ -27,13 +28,18 @@ async function demo() {
   const [
     { default: prisma },
     { signSession },
-    { default: handler },
+    { GET },
   ] = await Promise.all([
     import('@/lib/prisma'),
     import('@/lib/auth/session'),
-    import('@/pages/api/notifications/getCount'),
+    import('@/app/api/notifications/getCount/route'),
   ])
 
+  const handler = async (request: { query: Record<string, string>; headers: Record<string, string> }, response: any) => {
+    const url = `https://example.invalid/api/notifications/getCount?${new URLSearchParams(request.query)}`
+    const result = await GET(new NextRequest(url, { headers: request.headers }))
+    return response.status(result.status).json(await result.json())
+  }
   const prismaMock = prisma as any
   const originalNotificationFindMany = prismaMock.notification.findMany
 

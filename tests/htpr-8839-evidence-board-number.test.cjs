@@ -62,6 +62,7 @@ function fixture({ rows = [report, hiddenId] } = {}) {
       intersectProjectTeamScope: (access) => access,
     },
     '@/utils/controllers/projects/findPrefixAliasTasks': { findPrefixAliasTasks: async () => [] },
+    '@/lib/mcp/idempotency/idempotentResponse': { withIdempotentResponse: (_write, run) => run(() => {}) },
     '@/lib/mcp/agents/readRoleGuard': { requireAgentWriteRole: async () => null },
     '@/lib/mcp/routeWrapper': {
       wrapMcpRoute: (run) => run,
