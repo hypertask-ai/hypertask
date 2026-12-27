@@ -1632,7 +1632,7 @@
         "@/lib/tasks/sameBoardRelations",
         "src/app/share/page.tsx",
         "src/lib/tasks/sameBoardRelations.ts",
-        "src/pages/api/share/getSharedTask.ts",
+        "src/app/api/share/getSharedTask/route.ts",
         "src/utils/controllers/tasks/getSharedTask.ts"
       ],
       "coverage": [

@@ -208,7 +208,7 @@ async function main() {
     activityRenderer,
   ] = await Promise.all([
     readFile("src/utils/controllers/tasks/getSharedTask.ts", "utf8"),
-    readFile("src/pages/api/share/getSharedTask.ts", "utf8"),
+    readFile("src/app/api/share/getSharedTask/route.ts", "utf8"),
     readFile("src/pages/api/share/createShareLink.ts", "utf8"),
     readFile(
       "src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentTaskActivity.tsx",
