@@ -324,7 +324,7 @@
       }
     }
   },
-  "src/pages/api/projects/getAll.ts": {
+  "src/app/api/projects/getAll/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -339,7 +339,7 @@
       }
     }
   },
-  "src/pages/api/projects/getAllMinimal.ts": {
+  "src/app/api/projects/getAllMinimal/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -354,7 +354,7 @@
       }
     }
   },
-  "src/pages/api/projects/getArchived.ts": {
+  "src/app/api/projects/getArchived/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -368,7 +368,7 @@
       }
     }
   },
-  "src/pages/api/projects/getFavorites.ts": {
+  "src/app/api/projects/getFavorites/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -382,7 +382,7 @@
       }
     }
   },
-  "src/pages/api/projects/getFirst.ts": {
+  "src/app/api/projects/getFirst/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -397,7 +397,7 @@
       }
     }
   },
-  "src/pages/api/projects/lastActivity.ts": {
+  "src/app/api/projects/lastActivity/route.ts": {
     "GET": {
       "status": 401,
       "body": {

@@ -1,6 +1,5 @@
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
 import { readThemeVisibility } from "@/lib/themeVisibilityServer";
 import { availableThemeOptions, normalizeThemePreference } from "@/lib/themePreferences";
 import setMemberRole from "@/utils/controllers/projects/setMemberRole";
@@ -12,10 +11,10 @@ import { applyTeamArea, readTeamArea, readTeamAreaPage } from "./teamAreas";
 
 export class SettingChangeRejectedError extends Error {}
 
-export async function readSettingsPage(userId: number, scope: SettingsScope) {
+export async function readSettingsPage(userId: UserId | number, scope: SettingsScope) {
   if (scope.section === "appearance") {
     const [graphite2, rounded, visibility] = await Promise.all([
-      isFeatureEnabled(HTPR_8054_GRAPHITE_2_FLAG, userId),
+      Promise.resolve(false),
       Promise.resolve(false),
       readThemeVisibility(userId),
     ]);
@@ -60,11 +59,11 @@ export async function readSettingsPage(userId: number, scope: SettingsScope) {
   return { manualOnly: true };
 }
 
-export async function readSettingChange(userId: number, scope: SettingsScope, change: SettingChange, destination: SettingValue = change.value) {
+export async function readSettingChange(userId: UserId | number, scope: SettingsScope, change: SettingChange, destination: SettingValue = change.value) {
   assertSettingPage(scope, change);
   if (isTeamSettingChange(change)) return readTeamSettingChange(userId, scope, change);
   if (change.kind === "theme") {
-    const [graphite2, visibility] = await Promise.all([isFeatureEnabled(HTPR_8054_GRAPHITE_2_FLAG, userId), readThemeVisibility(userId)]);
+    const [graphite2, visibility] = await Promise.all([Promise.resolve(false), readThemeVisibility(userId)]);
     if (!visibility.restore && graphite2 && (["graphite", "dia", "rounded"].includes(String(destination)) || (destination === "system" && change.value === "system"))) {
       throw new Error("Theme is not available for your account.");
     }

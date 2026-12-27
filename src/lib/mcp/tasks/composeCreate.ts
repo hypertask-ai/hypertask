@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, UserId } from '@/lib/ids';
 import { taskTitleFromBrief } from '@/lib/ai/taskWriterDuplicateGuard';
 import type { TaskWriterCustomFieldValue } from '@/lib/ai/taskWriterCustomFields';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
@@ -10,7 +11,7 @@ type ComposeDraftModule = typeof import('@/app/api/ai/_lib/taskWriterDraft');
 type ComposeDraft = Awaited<ReturnType<ComposeDraftModule['generateTaskWriterDraft']>>;
 
 export type ComposeRequest = {
-    projectId: number;
+    projectId: ProjectId | number;
     aiMode: 'AiTaskWriter';
     PROMPT: string;
     taskTitle: string;
@@ -20,16 +21,16 @@ export type ComposeRequest = {
 
 export type ComposeDraftRunner = (
     request: ComposeRequest,
-    userId: number,
-    agentId?: string | null,
+    userId: UserId | number,
+    agentId?: AgentId | string | null,
     abortSignal?: AbortSignal,
     teamScope?: AgentTokenTeamScope | null
 ) => Promise<ComposeDraft>;
 
 export type ComposeCreateInput = {
-    projectId: number;
-    userId: number;
-    agentId?: string | null;
+    projectId: ProjectId | number;
+    userId: UserId | number;
+    agentId?: AgentId | string | null;
     teamScope?: AgentTokenTeamScope | null;
     title: string;
     titleWasExplicit: boolean;

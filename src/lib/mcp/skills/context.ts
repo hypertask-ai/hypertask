@@ -1,3 +1,4 @@
+import type { ProjectId } from '@/lib/ids'
 import { parse } from 'node-html-parser'
 import { resolveSkills } from '@/app/api/ai/_lib/skills'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
@@ -6,7 +7,7 @@ import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 
 export async function getMcpSkillContext(
   ctx: McpAuthContext,
-  projectId: number,
+  projectId: ProjectId | number,
   texts: string[],
 ) {
   const context = { userId: ctx.user.id, projectId, agentId: ctx.agentId, teamScope: ctx.teamScope }

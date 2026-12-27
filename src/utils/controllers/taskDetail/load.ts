@@ -487,7 +487,7 @@ export async function fetchTaskDetail(
   const summaryRow = task.Task_Summary?.[0];
   const visibleAgent = projectVisibleTaskAgent(task.agent, userId, task.projectId);
   const waitingAgent = publicWaitingAgent(task.waitingOnAgent, userId, task.projectId);
-  const [scrubbedSummary, reactions, agentStatus] = await Promise.all([
+  const [scrubbedSummary, reactions, agentStatus, waitingOnUser] = await Promise.all([
     summaryRow?.content
       ? scrubStoredTaskSummary(summaryRow.content, task.id, userId, task.projectId)
       : Promise.resolve(null),
@@ -498,6 +498,10 @@ export async function fetchTaskDetail(
           projectId: task.projectId,
         }).then(([withAgentStatus]) => withAgentStatus.agentStatus)
       : Promise.resolve(null),
+    task.waitingOnUserId == null ? null : prisma.user.findUnique({
+      where: { id: task.waitingOnUserId },
+      select: { id: true, displayName: true, photoURL: true },
+    }),
   ]);
   if (summaryRow?.content && scrubbedSummary) summaryRow.content = scrubbedSummary;
   return {
@@ -505,6 +509,7 @@ export async function fetchTaskDetail(
     pageLinks,
     waitingOnAgentId: waitingAgent ? task.waitingOnAgentId : null,
     waitingOnAgent: waitingAgent,
+    waitingOnUser,
     agentId: visibleAgent ? task.agentId : null,
     agent: visibleAgent,
     agentStatus,

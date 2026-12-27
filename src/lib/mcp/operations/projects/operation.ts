@@ -1,3 +1,4 @@
+import type { TeamId } from "@/lib/ids";
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
@@ -42,7 +43,7 @@ export interface ProjectListItem {
   labels: ProjectLabel[]
   status: 'Normal' | 'Archive' | 'Deleted'
   createdAt: string
-  teamId?: string | null
+  teamId?: TeamId | string | null
 }
 
 export type { ListProjectsResponse }

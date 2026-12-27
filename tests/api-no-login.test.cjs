@@ -217,7 +217,7 @@ function appWriteMethods(source) {
     const pattern = new RegExp(
       'export\\s+(?:async\\s+)?function\\s+' + method + '\\b' +
       '|export\\s+(?:const|let|var)\\s+' + method + '\\b' +
-      '|export\\s*\\{[^}]*\\b' + method + '\\b',
+      '|export\\s*(?:const\\s*)?\\{[^}]*\\b' + method + '\\b',
     )
     return pattern.test(source)
   })

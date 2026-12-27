@@ -62,6 +62,12 @@ stubSourceModule("src/components/PageComponents/Kanban/TableView/TableView.tsx",
     return null;
   },
 });
+stubSourceModule("src/components/PageComponents/Calendar/MobileCalendar.tsx", {
+  AgendaRow: () => null,
+});
+stubSourceModule("src/hooks/General/useGetUserDrafts.ts", {
+  useGetUserDrafts: () => ({ draftTaskIds: new Set() }),
+});
 stubSourceModule("src/components/PageComponents/Kanban/TableView/TableColumnsPicker.tsx", {
   default: () => null,
 });

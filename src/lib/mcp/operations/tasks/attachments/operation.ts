@@ -1,3 +1,4 @@
+import type { CommentId } from '@/lib/ids';
 import { assertUploadAllowedForProject, isPlanLimitsEnabled } from '@/lib/planLimits';
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams';
 import { refusalOf, refusalResponse } from '@/lib/api/refusal';
@@ -138,7 +139,7 @@ export async function POST(request: NextRequest) {
   }
 
   let descriptionId: string | null = null;
-  let commentId: number | null = null;
+  let commentId: CommentId | number | null = null;
   let mayRewriteTargetText = true;
 
   if (parsed.comment_id !== undefined) {

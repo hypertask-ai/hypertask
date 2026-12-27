@@ -229,9 +229,9 @@ test(`AI chat ${mode} opens by button, shortcut and fullscreen exit`, { tag: [`@
   await expect(composer).toBeVisible()
   if (mode === 'floating' && !mobile) {
     const originalTheme = await page.locator('html').evaluate(html => ({ className: html.className, theme: html.getAttribute('data-theme') }))
-    for (const theme of ['porcelain', 'graphite-2', 'amoled']) {
+    for (const theme of ['porcelain', 'amoled']) {
       await page.locator('html').evaluate((html, name) => {
-        html.classList.remove('porcelain', 'graphite-2', 'amoled')
+        html.classList.remove('porcelain', 'amoled')
         html.classList.add(name)
         html.setAttribute('data-theme', name)
       }, theme)
@@ -267,7 +267,7 @@ test('multi-chat window has four 4px corners', { tag: ['@id:multi-chat-window-co
   await page.route('**/api/flags', async route => {
     const response = await route.fetch()
     const body = await response.json()
-    await route.fulfill({ response, json: { ...body, flags: { ...body.flags, 'htpr-8334-multi-chat-windows': true, 'htpr-8054-graphite-2': true } } })
+    await route.fulfill({ response, json: { ...body, flags: { ...body.flags, 'htpr-8334-multi-chat-windows': true } } })
   })
   await page.addInitScript(() => {
     const saved = JSON.parse(localStorage.getItem('recoil-persist') || '{}')
@@ -288,7 +288,7 @@ test('multi-chat window has four 4px corners', { tag: ['@id:multi-chat-window-co
   const title = frame.locator('button[aria-controls="ai-chat-session-history"]')
   const suggestions = frame.locator('button.bg-kanban-active-cardbg')
   await expect(title).toBeVisible()
-  for (const theme of ['porcelain', 'graphite-2', 'amoled']) {
+  for (const theme of ['porcelain', 'amoled']) {
     await page.evaluate((name) => {
       document.cookie = `theme=${name}; path=/`
       document.documentElement.removeAttribute('data-theme')

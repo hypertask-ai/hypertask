@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
@@ -41,7 +42,7 @@ const startQuery = <T,>(query: PromiseLike<T>): Promise<T> => {
 
 function unreadSince(
   sessionId: string,
-  userId: number,
+  userId: UserId | number,
   since: Date,
 ) {
   return prisma.chatMessage.count({

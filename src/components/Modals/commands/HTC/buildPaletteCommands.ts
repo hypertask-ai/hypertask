@@ -20,8 +20,8 @@ type PaletteCommandOptions = {
   kanbanSelectAllEnabled: boolean; selectedTasksFirst: boolean; pinCommentActions: boolean;
   pageActions: { version: number } | null; pagesEnabled: boolean; standalonePages: boolean;
   pathname: string | null; isMobile: boolean; onAgentChat: boolean; onCalendar: boolean; onMyTasks: boolean;
-  showByokApiKeys?: boolean; hiddenBasetenCommandKey?: string; hiddenAlwaysUseCommandKey?: string;
-  hiddenXaiCommandKeys: string; hiddenGithubCommandKey: string | null;
+  showByokApiKeys?: boolean; hiddenAlwaysUseCommandKey?: string;
+  hiddenGithubCommandKey: string | null;
   autoTaskDescriptionsEnabled: boolean; isTicketPrefixCommandVisible: (command: ICommandList) => boolean;
   leftSidebarName: string;
 };
@@ -30,8 +30,8 @@ export function buildPaletteCommands({
   now, boardLayout, calendarSettings, projects, currentProject, frequentlyUsed, contextOptions,
   getCommands, triageInboxEnabled, appShellRailOn, kanbanSelectAllEnabled,
   selectedTasksFirst, pinCommentActions, pageActions, pagesEnabled, standalonePages, pathname,
-  isMobile, onAgentChat, onCalendar, onMyTasks, showByokApiKeys, hiddenBasetenCommandKey,
-  hiddenAlwaysUseCommandKey, hiddenXaiCommandKeys, hiddenGithubCommandKey,
+  isMobile, onAgentChat, onCalendar, onMyTasks, showByokApiKeys,
+  hiddenAlwaysUseCommandKey, hiddenGithubCommandKey,
   autoTaskDescriptionsEnabled, isTicketPrefixCommandVisible, leftSidebarName,
 }: PaletteCommandOptions): CommandGroup[] {
   const layoutCommandName = boardLayout === "table" ? "Switch to board layout" : "Switch to table layout";
@@ -58,9 +58,7 @@ export function buildPaletteCommands({
     ...group,
     commandLists: group.commandLists.filter((command) =>
       (command.commandMode !== CommandMode.ManageTeamAIAPIKeys || showByokApiKeys) &&
-      command.key !== hiddenBasetenCommandKey &&
       command.key !== hiddenAlwaysUseCommandKey &&
-      !hiddenXaiCommandKeys.split(" ").includes(command.key) &&
       command.key !== hiddenGithubCommandKey &&
       (command.key !== "settingsTaskPageSuggestDescriptionsFromTaskTitles" || autoTaskDescriptionsEnabled) &&
       isTicketPrefixCommandVisible(command) &&
