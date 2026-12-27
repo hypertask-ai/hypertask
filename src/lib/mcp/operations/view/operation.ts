@@ -118,6 +118,7 @@ export async function GET(request: NextRequest) {
       const [count, views] = await Promise.all([
         prisma.view.count({ where: viewWhere }),
         prisma.view.findMany({
+          relationLoadStrategy: 'join',
           where: viewWhere,
           select: {
             ...viewSelect,
@@ -159,6 +160,7 @@ export async function GET(request: NextRequest) {
       }
 
       const allProjectViews = await prisma.project_View.findMany({
+        relationLoadStrategy: 'join',
         where: { projectId: { in: projectIds } },
         select: {
           id: true,
