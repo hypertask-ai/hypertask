@@ -130,20 +130,21 @@ export async function processMentionsFromCommentText(params: ProcessMentionsPara
 
   const baseUrl = getBaseUrl();
 
-  const task = await prisma.task.findUnique({
-    where: { id: taskId },
-    select: { title: true, uniqueIndex: true },
-  });
-
-  const mentionedByActor = fromAgentId
-    ? await prisma.agent.findUnique({
-        where: { id: fromAgentId },
-        select: { displayName: true },
-      })
-    : await prisma.user.findUnique({
-        where: { id: mentionedBy },
-        select: { displayName: true },
-      });
+  const [task, mentionedByActor] = await Promise.all([
+    prisma.task.findUnique({
+      where: { id: taskId },
+      select: { title: true, uniqueIndex: true },
+    }),
+    fromAgentId
+      ? prisma.agent.findUnique({
+          where: { id: fromAgentId },
+          select: { displayName: true },
+        })
+      : prisma.user.findUnique({
+          where: { id: mentionedBy },
+          select: { displayName: true },
+        }),
+  ]);
 
   for (const userId of uniqueMentionIds) {
     if (skippedUsers.has(userId)) continue;
