@@ -272,6 +272,15 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ success: true, agents: agentsWithOAuth });
 }
 
+async function readJsonBody(request: NextRequest): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch (error) {
+    console.warn("[agents] invalid JSON body", { errorName: error instanceof Error ? error.name : "unknown" });
+    return null;
+  }
+}
+
 export async function POST(request: NextRequest) {
   const user = await getCurrentUser(request);
   if (!user?.id) {
@@ -282,7 +291,7 @@ export async function POST(request: NextRequest) {
   }
   const currentUserId = user.id;
 
-  const body: unknown = await request.json().catch(() => null);
+  const body: unknown = await readJsonBody(request);
   if (body === null) {
     return NextResponse.json(
       { success: false, error: "Invalid JSON" },
