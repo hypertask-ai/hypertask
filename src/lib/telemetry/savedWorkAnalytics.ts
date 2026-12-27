@@ -6,6 +6,7 @@ import { captureAnalyticsOccurrence, serverAnalyticsProperties } from "./analyti
 import type { AccountCategory } from "./accountCategory";
 import { captureActivationCompleted } from "./activationCompleted";
 import type { BoardCreationMethod, ColumnCreationMethod, CreationChannel, SavedWorkActor } from "./savedWork";
+import type { TaskId } from "@/lib/ids";
 
 export function legacyAccountCategory(user: { id: number; uid?: string | null; email: string }): AccountCategory {
   if (isGuestUser(user)) return "guest";
@@ -139,7 +140,7 @@ export async function captureColumnRenamed(columnId: number, actor: SavedWorkAct
   await captureColumnOccurrence(board, columnId, "column_renamed", `analytics:column_renamed:${columnId}:${occurredAt.getTime()}`, actor, occurredAt, {});
 }
 
-export async function captureTaskCreated(taskId: number, actor: SavedWorkActor, channel: CreationChannel): Promise<void> {
+export async function captureTaskCreated(taskId: TaskId | number, actor: SavedWorkActor, channel: CreationChannel): Promise<void> {
   const task = await prisma.task.findUnique({ where: { id: taskId }, select: { id: true, projectId: true, createdAt: true } });
   if (!task) return;
   const board = await loadBoard(task.projectId);

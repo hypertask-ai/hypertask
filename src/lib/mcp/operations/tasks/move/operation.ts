@@ -1,3 +1,4 @@
+import type { AgentId } from '@/lib/ids';
 import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
@@ -35,7 +36,7 @@ interface MoveTaskBody {
 
 async function findTaskByIdentifier(
   user: { id: number },
-  agentId: string | null | undefined,
+  agentId: AgentId | string | null | undefined,
   options: {
     task_id?: number | null;
     ticket_number?: string | null;

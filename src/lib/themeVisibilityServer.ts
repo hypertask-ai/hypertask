@@ -1,5 +1,6 @@
+import type { UserId } from "@/lib/ids";
 
-export async function readThemeVisibility(userId: number) {
+export async function readThemeVisibility(userId: UserId | number) {
   const [system, porcelain, graphite, amoled, dia] = await Promise.all([
         Promise.resolve(true),
         Promise.resolve(true),

@@ -32,7 +32,7 @@ function harness(flag = true) {
   const mocks = {
     "@/lib/prisma": { default: db },
     "@/lib/redis": { getRedis: async () => ({ get: async (key) => state.records.get(key) ?? null, set: async (key, value) => { state.records.set(key, value); return "OK"; }, eval: async () => 1 }) },
-    "@/lib/flags": stubFlags({ "htpr-7622-ai-settings": true, "htpr-7769-ai-team-settings": false, "htpr-8054-graphite-2": false, "htpr-9282-team-settings-chat": () => state.flag }),
+    "@/lib/flags": stubFlags({ "htpr-7622-ai-settings": true, "htpr-7769-ai-team-settings": false, "htpr-9282-team-settings-chat": () => state.flag }),
     "@/lib/themeVisibilityServer": { readThemeVisibility: async () => ({ restore: false, loaded: true }) },
     "@/lib/themePreferences": { availableThemeOptions: () => [], normalizeThemePreference: (value) => value ?? "system" },
     "@/utils/controllers/projects/setMemberRole": { default: async () => ({ status: 200, json: {} }) },

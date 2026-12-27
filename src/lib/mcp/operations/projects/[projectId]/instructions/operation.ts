@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import { haiku55ModelEnabled } from "@/app/api/ai/_lib/planGate";
@@ -29,7 +30,7 @@ function parseProjectId(raw: string): number {
 
 export async function GET(
   request: NextRequest,
-  props: { params: Promise<{ projectId: string }> }
+  props: { params: Promise<{ projectId: `${ProjectId}` | string }> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const rateLimited = await checkMcpRateLimit(request);
@@ -68,7 +69,7 @@ export async function GET(
 
 export async function PUT(
   request: NextRequest,
-  props: { params: Promise<{ projectId: string }> }
+  props: { params: Promise<{ projectId: `${ProjectId}` | string }> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const rateLimited = await checkMcpRateLimit(request);

@@ -8,10 +8,11 @@ import { getRedis } from "@/lib/redis";
 import { trackActivation } from "@/lib/telemetry/activationAnalytics";
 import { onboardingEmailSkipReason } from "./eligibility";
 import { renderOnboardingEmail } from "./layout";
+import type { UserId, ProjectId } from "@/lib/ids";
 
 export { WELCOME_COHORT_START } from "./eligibility";
 
-export async function maybeSendWelcomeEmail(userId: number, opts?: { boardId?: number }) {
+export async function maybeSendWelcomeEmail(userId: UserId | number, opts?: { boardId?: ProjectId | number }) {
   try {
     const user = await prisma.user.findUnique({
       where: { id: userId },

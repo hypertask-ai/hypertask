@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, TeamId, UserId } from "@/lib/ids";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { isPaidTeam } from "@/lib/freeTier";
@@ -16,17 +17,17 @@ export {
 export const FREE_PLAN_MAX_STORAGE_BYTES = 2 * 1024 * 1024 * 1024;
 
 export type PlanLimitScope =
-  | { kind: "team"; teamId: string }
-  | { kind: "personal"; ownerId: number };
+  | { kind: "team"; teamId: TeamId | string }
+  | { kind: "personal"; ownerId: UserId | number };
 
 export type PlanLimitContext = {
-  actorUserId: number | null;
-  agentId?: string | null;
+  actorUserId: UserId | number | null;
+  agentId?: AgentId | string | null;
   entryPoint: string;
 };
 
 type PlanLimit = "boards" | "tickets" | "file_size" | "storage";
-type ProjectScopeSource = { teamId: string | null; ownerId: number };
+type ProjectScopeSource = { teamId: TeamId | string | null; ownerId: UserId | number };
 type ScopeDb = Pick<Prisma.TransactionClient, "project">;
 
 function limitMessage(limit: PlanLimit, scope: PlanLimitScope, max: number): string {
@@ -80,7 +81,7 @@ export function planLimitResponse(error: PlanLimitReachedError) {
   };
 }
 
-export async function isPlanLimitsEnabled(actorUserId: number | null): Promise<boolean> {
+export async function isPlanLimitsEnabled(actorUserId: UserId | number | null): Promise<boolean> {
   return actorUserId != null && Promise.resolve(true);
 }
 
@@ -100,7 +101,7 @@ export function scopeWhere(scope: PlanLimitScope) {
     : { teamId: null, ownerId: scope.ownerId };
 }
 
-export async function limitScopeForProject(projectId: number, db: ScopeDb = prisma): Promise<PlanLimitScope> {
+export async function limitScopeForProject(projectId: ProjectId | number, db: ScopeDb = prisma): Promise<PlanLimitScope> {
   const project = await db.project.findUniqueOrThrow({
     where: { id: projectId },
     select: { teamId: true, ownerId: true },
@@ -158,7 +159,7 @@ export async function assertTicketRoom(tx: Prisma.TransactionClient, scope: Plan
   if (count + delta > FREE_PLAN_MAX_TICKETS) refuse("tickets", FREE_PLAN_MAX_TICKETS, scope, ctx, { delta });
 }
 
-export async function assertProjectTicketRoom(tx: Prisma.TransactionClient, projectId: number, delta: number, ctx: PlanLimitContext): Promise<void> {
+export async function assertProjectTicketRoom(tx: Prisma.TransactionClient, projectId: ProjectId | number, delta: number, ctx: PlanLimitContext): Promise<void> {
   if (delta <= 0 || !await isPlanLimitsEnabled(ctx.actorUserId)) return;
   const project = await tx.project.findUniqueOrThrow({
     where: { id: projectId },
@@ -177,8 +178,8 @@ export async function assertProjectTicketRoom(tx: Prisma.TransactionClient, proj
 
 export async function assertTaskCountTransition(
   tx: Prisma.TransactionClient,
-  before: { projectId: number; status: string },
-  after: { projectId: number; status: string },
+  before: { projectId: ProjectId | number; status: string },
+  after: { projectId: ProjectId | number; status: string },
   ctx: PlanLimitContext,
 ): Promise<void> {
   if (after.status !== "Normal" ||
@@ -209,7 +210,7 @@ export async function assertTaskCountTransition(
   await assertTicketRoom(tx, scope, 1, ctx);
 }
 
-export async function assertFileSizeForProject(projectId: number, bytes: number, ctx: PlanLimitContext): Promise<void> {
+export async function assertFileSizeForProject(projectId: ProjectId | number, bytes: number, ctx: PlanLimitContext): Promise<void> {
   if (bytes <= FREE_PLAN_MAX_FILE_BYTES || !await isPlanLimitsEnabled(ctx.actorUserId)) return;
   const scope = await limitScopeForProject(projectId);
   if (await isFreeScope(scope)) refuse("file_size", FREE_PLAN_MAX_FILE_BYTES, scope, ctx, { bytes });
@@ -239,7 +240,7 @@ export async function usedStorageBytes(scope: PlanLimitScope, db: StorageDb = pr
 export type StorageAdmissionOptions = { alreadyStored?: boolean; pendingBytes?: number; tx?: StorageDb };
 
 export async function assertStorageRoomForProject(
-  projectId: number,
+  projectId: ProjectId | number,
   bytes: number,
   ctx: PlanLimitContext,
   options: Pick<StorageAdmissionOptions, "pendingBytes" | "tx"> = {},
@@ -255,7 +256,7 @@ export async function assertStorageRoomForProject(
 }
 
 export async function assertUploadAllowedForProject(
-  projectId: number,
+  projectId: ProjectId | number,
   bytes: number,
   ctx: PlanLimitContext,
   options: StorageAdmissionOptions = {},

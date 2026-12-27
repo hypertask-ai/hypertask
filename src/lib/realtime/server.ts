@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import Pusher from "pusher";
 import { waitUntil } from "@vercel/functions";
 import {
@@ -88,32 +89,32 @@ export function socketIdFromHeader(
 }
 
 export async function broadcastBoardChange(
-  projectId: number | null | undefined,
-  payload?: { originUserId?: number }
+  projectId: ProjectId | number | null | undefined,
+  payload?: { originUserId?: UserId | number }
 ): Promise<void> {
   if (projectId == null) return;
   await broadcast(boardChannel(projectId), BOARD_EVENT, payload);
 }
 
 export async function broadcastTaskChange(
-  taskId: number | null | undefined,
-  payload?: { originUserId?: number }
+  taskId: TaskId | number | null | undefined,
+  payload?: { originUserId?: UserId | number }
 ): Promise<void> {
   if (taskId == null) return;
   await broadcast(taskChannel(taskId), TASK_EVENT, payload);
 }
 
 export async function broadcastTaskComment(
-  taskId: number | null | undefined,
-  payload?: { originUserId?: number; comment?: unknown }
+  taskId: TaskId | number | null | undefined,
+  payload?: { originUserId?: UserId | number; comment?: unknown }
 ): Promise<void> {
   if (taskId == null) return;
   await broadcast(taskChannel(taskId), COMMENT_EVENT, payload as Record<string, unknown>);
 }
 
 export async function broadcastTimeChange(
-  taskId: number | null | undefined,
-  projectId?: number | null
+  taskId: TaskId | number | null | undefined,
+  projectId?: ProjectId | number | null
 ): Promise<void> {
   if (taskId == null) return;
   await broadcast(timeTaskChannel(taskId), TIME_EVENT);
@@ -121,8 +122,8 @@ export async function broadcastTimeChange(
 }
 
 export async function broadcastInboxChange(
-  userId: number | null | undefined,
-  payload?: { originUserId?: number },
+  userId: UserId | number | null | undefined,
+  payload?: { originUserId?: UserId | number },
   excludeSocketId?: string
 ): Promise<void> {
   if (userId == null) return;

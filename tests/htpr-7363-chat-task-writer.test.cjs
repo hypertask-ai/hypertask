@@ -303,7 +303,7 @@ test("CLI validation, empty-draft failure, typed permission errors and provider 
   for (const [options, status, message] of [
     [{ output: "" }, 500, properties.TASK_WRITER_EMPTY_DRAFT_MESSAGE],
     [{ featureDisabled: true }, 403, "This AI feature is turned off for your team"],
-    [{ fail: true }, 500, "Writer unavailable"],
+    [{ fail: true }, 500, "Failed to generate ticket text"],
   ]) {
     const h = harness(options);
     const response = await h.post({ project_id: 15, prompt: "Brief" });

@@ -249,6 +249,19 @@ async function doctor(base, t) {
   await initialize(base, t);
 }
 
+async function resolveFallbackBoard(base, key) {
+  const listed = await call(base, "GET", "/api/mcp/projects?limit=50");
+  const projects = Array.isArray(listed.json?.projects) ? listed.json.projects : [];
+  const existing = projects.find((project) => Number.isSafeInteger(project?.id) && !PRODUCTION_BOARDS.includes(project.id) && project.status !== "Deleted" && project.status !== "Archive");
+  if (existing) return { projectId: existing.id, createdBoard: false };
+  const made = await call(base, "POST", "/api/mcp/projects/create", { body: { title: `Idempotency sandbox ${key}` } });
+  const newId = made.json?.project?.id;
+  if (made.status === 200 && Number.isSafeInteger(newId) && !PRODUCTION_BOARDS.includes(newId)) {
+    return { projectId: newId, createdBoard: true };
+  }
+  return null;
+}
+
 const drives = {
   async "rest-tasks-boards"(base, t) {
     requireToken();
@@ -326,22 +339,35 @@ const drives = {
     }
   },
   async "write-idempotency"(base, t, { board }) {
-    const projectId = sandboxBoard(board);
+    let projectId = sandboxBoard(board);
     requireToken();
-    const key = `ht-verify-api-${randomUUID()}`;
-    const title = `Idempotency check ${key}`;
-    const request = { headers: { "idempotency-key": key }, body: { project_id: projectId, title, description: "Temporary ticket from ht-verify-api. Safe to delete." } };
+    let key = `ht-verify-api-${randomUUID()}`;
+    let title = `Idempotency check ${key}`;
+    const makeRequest = () => ({ headers: { "idempotency-key": key }, body: { project_id: projectId, title, description: "Temporary ticket from ht-verify-api. Safe to delete." } });
+    let request = makeRequest();
     const created = new Set();
-    const create = async (name) => {
-      const response = await call(base, "POST", "/api/mcp/tasks/create", request);
+    let createdBoard = false;
+    const recordCreate = (name, response) => {
       const taskId = response.json?.task?.id;
       if (Number.isSafeInteger(taskId)) created.add(taskId);
       t(name, response.status === 200 && response.json?.success === true && Number.isSafeInteger(taskId), response, { board: projectId, taskId: taskId ?? null });
       return response;
     };
     try {
-      const first = await create("first create");
-      const second = await create("repeated create");
+      let first = await call(base, "POST", "/api/mcp/tasks/create", request);
+      if (board === undefined && first.status === 403) {
+        const fallback = await resolveFallbackBoard(base, key);
+        if (fallback) {
+          projectId = fallback.projectId;
+          createdBoard = fallback.createdBoard;
+          key = `ht-verify-api-${randomUUID()}`;
+          title = `Idempotency check ${key}`;
+          request = makeRequest();
+          first = await call(base, "POST", "/api/mcp/tasks/create", request);
+        }
+      }
+      recordCreate("first create", first);
+      const second = recordCreate("repeated create", await call(base, "POST", "/api/mcp/tasks/create", request));
       t("repeat returns the same task", created.size === 1 && first.json?.task?.id === second.json?.task?.id && second.json?.idempotent_replayed === true, null, { taskIds: [...created], replayed: second.json?.idempotent_replayed === true });
       const changed = await call(base, "POST", "/api/mcp/tasks/create", { ...request, body: { ...request.body, description: "A different body for the same key." } });
       const strayId = changed.json?.task?.id;
@@ -352,6 +378,10 @@ const drives = {
       const { list, ids } = await taskIdsTitled(base, projectId, title).catch(() => ({ list: null, ids: null }));
       t("board holds one task", ids?.length === 1 && created.has(ids[0]), list, { taskIds: ids });
       for (const taskId of new Set([...created, ...(ids ?? [])])) await removeTask(base, t, taskId);
+      if (createdBoard) {
+        const archived = await call(base, "POST", "/api/mcp/projects/archive", { body: { project_id: projectId, status: "Deleted" } }).catch(() => null);
+        t("temporary board deleted", archived?.status === 200 && archived.json?.success === true, archived, { board: projectId });
+      }
     }
   },
 };

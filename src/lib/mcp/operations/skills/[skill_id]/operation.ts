@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
@@ -103,7 +104,7 @@ async function authenticate(request: NextRequest, requiresWrite = false) {
   return { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope };
 }
 
-async function loadSkill(userId: number, context: RouteContext, principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
+async function loadSkill(userId: UserId | number, context: RouteContext, principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
   const params = skillsGetOperation.restRequest.safeParse(await context.params);
   if (!params.success) throw new RefusalError({ status: 400, reason: "invalid_field", field: "skill_id", message: "Invalid skill id" });
   return getAccessibleSkill(userId, params.data.skill_id, principal);

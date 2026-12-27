@@ -1,3 +1,4 @@
+import type { TaskId } from '@/lib/ids'
 import { signSession, SESSION_COOKIE } from '@/lib/auth/session'
 import { slimUserForCookie } from '@/lib/auth/slimUserCookie'
 import type { McpAuthContext } from '@/lib/mcp/auth'
@@ -31,13 +32,16 @@ function appBaseUrl(): string {
 }
 
 async function readResult(response: Response): Promise<InternalTaskWriteResult> {
-  const data = await response.json().catch(() => null)
+  const data = await response.json().catch((error: unknown) => {
+    console.warn('[mcp internal task write] unreadable response', { errorName: error instanceof Error ? error.name : 'UnknownError' })
+    return null
+  })
   return { ok: response.ok, status: response.status, data }
 }
 
 const USER_NOT_FOUND: InternalTaskWriteResult = { ok: false, status: 404, data: { message: 'User not found' } }
 
-export async function archiveTaskAsSession(ctx: InternalTaskWriteContext, taskId: number): Promise<InternalTaskWriteResult> {
+export async function archiveTaskAsSession(ctx: InternalTaskWriteContext, taskId: TaskId | number): Promise<InternalTaskWriteResult> {
   const cookie = await sessionCookieFor(ctx)
   if (!cookie) return USER_NOT_FOUND
   const baseUrl = appBaseUrl()
@@ -50,7 +54,7 @@ export async function archiveTaskAsSession(ctx: InternalTaskWriteContext, taskId
   return readResult(response)
 }
 
-export async function trashTaskAsSession(ctx: InternalTaskWriteContext, taskId: number): Promise<InternalTaskWriteResult> {
+export async function trashTaskAsSession(ctx: InternalTaskWriteContext, taskId: TaskId | number): Promise<InternalTaskWriteResult> {
   const cookie = await sessionCookieFor(ctx)
   if (!cookie) return USER_NOT_FOUND
   const baseUrl = appBaseUrl()

@@ -1,4 +1,5 @@
 "use client";
+import type { AgentId, CommentId, TaskId, UserId } from "@/lib/ids";
 import { useContext, createContext } from "react";
 import { useTaskContext } from "./TaskProvider";
 import { useGetAllFollowers } from "@/hooks/Task Detail/useGetFollowers";
@@ -7,9 +8,9 @@ import useFollowers from "@/hooks/MultiPages/Tasks/useFollowersPost";
 interface FollowersContextProps {
   prefix: string;
   followers: any[];
-  PostFollower: (userId: number, taskId: number) => Promise<void>;
-  PostMention: (userId: number, taskId: number, commentId?: number) => void;
-  handleAgentMention: (agentId: string, taskId: number) => Promise<void>;
+  PostFollower: (userId: UserId | number, taskId: TaskId | number) => Promise<void>;
+  PostMention: (userId: UserId | number, taskId: TaskId | number, commentId?: CommentId | number) => void;
+  handleAgentMention: (agentId: AgentId | string, taskId: TaskId | number) => Promise<void>;
 }
 
 export const FollowersProvider: React.FC<any> = ({ children }) => {

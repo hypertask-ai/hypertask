@@ -166,15 +166,22 @@ test("HTPR-10849: Idempotency-Key is documented exactly where handlers read it",
       .map(([method]) => `${method} ${route}`),
   );
   assert.deepEqual(keyed, [
+    "post /api/mcp/agents/create",
     "post /api/mcp/agents/runs/{id}/activities",
+    "post /api/mcp/chat/rooms/{roomId}/messages",
+    "post /api/mcp/chat/sessions/{sessionId}/messages",
     "post /api/mcp/comments",
+    "post /api/mcp/custom-fields",
     "post /api/mcp/decisions",
     "post /api/mcp/drafts",
     "post /api/mcp/pages/create",
     "post /api/mcp/projects/{projectId}/labels",
     "post /api/mcp/projects/{projectId}/sections",
     "post /api/mcp/reports/create",
+    "post /api/mcp/skills",
+    "post /api/mcp/tasks/attachments",
     "post /api/mcp/tasks/create",
+    "post /api/mcp/tasks/escalate",
     "post /api/mcp/tasks/move",
     "post /api/mcp/tasks/update",
     "post /api/mcp/teams/{teamId}/boards",
@@ -226,4 +233,56 @@ test("HTPR-10906: 503 is documented exactly on idempotent writes", () => {
     const keyed = Boolean(operation.parameters?.some(({ $ref }) => $ref === "#/components/parameters/IdempotencyKey"));
     assert.equal(operation.responses["503"]?.$ref === "#/components/responses/ServiceUnavailable", keyed, name);
   }
+});
+
+test("HTPR-10915: every published request body is typed and bodyless writes omit it", () => {
+  const bare = operations.filter(({ operation }) => {
+    const schema = operation.requestBody?.content["application/json"].schema;
+    return schema && !schema.properties && !schema.anyOf;
+  });
+  assert.deepEqual(bare.map(({ name }) => name), []);
+  assert.equal(spec.paths["/api/mcp/token/refresh"].post.requestBody, undefined);
+  assert.deepEqual(bodyOf("post", "/api/mcp/agents/runs/{id}/stop").properties.status.enum, ["done", "stopped"]);
+  assert.deepEqual(bodyOf("post", "/api/mcp/tasks/batch").properties.updates.items.required, ["task_id"]);
+  const { minimum, maximum } = bodyOf("post", "/api/mcp/feedback").properties.status;
+  assert.deepEqual([minimum, maximum], [100, 599]);
+});
+
+test("HTPR-10915: query parameters and operations read as plain language", () => {
+  const undescribed = operations.flatMap(({ name, operation }) =>
+    (operation.parameters ?? []).filter((parameter) => parameter.in === "query" && !parameter.description?.trim()).map((parameter) => `${name} ${parameter.name}`),
+  );
+  assert.deepEqual(undescribed, []);
+  assert.deepEqual(operations.filter(({ operation }) => !operation.summary || /^(GET|POST|PUT|PATCH|DELETE) \//.test(operation.summary)).map(({ name }) => name), []);
+  assert.equal(new Set(operations.map(({ operation }) => operation.summary)).size, operations.length);
+});
+
+test("HTPR-10915: core schemas carry examples made of declared fields", () => {
+  for (const name of ["ProblemDetails", "TaskSummary", "ProjectSummary", "CommentSummary"]) {
+    const { example, properties } = spec.components.schemas[name];
+    assert.ok(example, name);
+    for (const field of Object.keys(example)) assert.ok(properties[field], `${name} ${field}`);
+  }
+});
+
+test("HTPR-10915: only the internal routes are marked internal", () => {
+  const internal = Object.entries(spec.paths).filter(([, item]) => Object.values(item).some((operation) => operation["x-internal"])).map(([route]) => route);
+  assert.deepEqual(internal, ["/api/mcp/cli-error", "/api/mcp/factory/{operation}", "/api/mcp/flags", "/api/mcp/flags/reviews", "/api/mcp/manager-leases"]);
+});
+
+test("HTPR-10999: every parameter, request body and 2xx JSON reply is documented with an example", () => {
+  const resolve = (parameter) => (parameter.$ref ? spec.components.parameters[parameter.$ref.split("/").pop()] : parameter);
+  const parameters = Object.entries(spec.paths).flatMap(([route, item]) =>
+    [item, ...Object.values(item)].flatMap((owner) => (owner.parameters ?? []).map((parameter) => ({ label: `${route} ${resolve(parameter).name}`, ...resolve(parameter) }))),
+  );
+  assert.ok(parameters.length >= 250);
+  assert.deepEqual(parameters.filter(({ description }) => !description?.trim()).map(({ label }) => label), []);
+  assert.deepEqual(parameters.filter(({ content, example }) => (content?.["application/json"].example ?? example) === undefined).map(({ label }) => label), []);
+  const json = operations.flatMap(({ name, operation }) =>
+    [["body", operation.requestBody], ...Object.entries(operation.responses).filter(([status]) => status < "300")]
+      .map(([part, holder]) => [`${name} ${part}`, holder?.content?.["application/json"]])
+      .filter(([, media]) => media),
+  );
+  assert.ok(json.length >= 250);
+  assert.deepEqual(json.filter(([, media]) => media.example === undefined).map(([label]) => label), []);
 });

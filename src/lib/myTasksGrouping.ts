@@ -1,12 +1,13 @@
 import type { ISection, ITask } from "@/models/model";
 import { endOfDay, endOfWeek, startOfDay } from "date-fns";
 import { myTasksDayBounds } from "@/lib/myTasksTimeZone";
+import type { ProjectId, TaskId } from "@/lib/ids";
 
 export type MyTasksBoardTask = {
-  id: number;
-  projectId: number;
+  id: TaskId | number;
+  projectId: ProjectId | number;
   dueDate?: Date | string | null;
-  project?: { id: number; title?: string | null };
+  project?: { id: ProjectId | number; title?: string | null };
 };
 
 export type MyTasksTimeBucket =
@@ -79,8 +80,8 @@ export function countMyTasksOverdueByBoard(
   tasks: MyTasksBoardTask[],
   now: Date = new Date(),
   timeZone?: string,
-): { total: number; byBoardId: Map<number, number> } {
-  const byBoardId = new Map<number, number>();
+): { total: number; byBoardId: Map<ProjectId | number, number> } {
+  const byBoardId = new Map<ProjectId | number, number>();
   let total = 0;
   for (const task of tasks) {
     if (!isMyTasksOverdue(task.dueDate, now, timeZone)) continue;
@@ -122,7 +123,7 @@ export function classifyMyTasksTimeBucket(
 export function splitTabOverdueCounts(
   groupBy: string,
   tasks: MyTasksBoardTask[],
-  boards: Array<{ id: number }>,
+  boards: Array<{ id: ProjectId | number }>,
   sections: Array<{ items: Array<{ dueDate?: Date | string | null }> }>,
   now: Date,
   timeZone?: string,
@@ -173,8 +174,8 @@ export function groupMyTasksByBoard(
 ): { sections: ISection[]; tabs: string[] } {
   const nowTime = now.getTime();
   const boards = new Map<
-    number,
-    { projectId: number; title: string; items: MyTasksBoardTask[] }
+    ProjectId | number,
+    { projectId: ProjectId | number; title: string; items: MyTasksBoardTask[] }
   >();
 
   for (const task of tasks) {

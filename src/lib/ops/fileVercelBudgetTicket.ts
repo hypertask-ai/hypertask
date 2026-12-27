@@ -11,6 +11,7 @@ import {
   budgetAlertTitle,
   type VercelBudgetAlert,
 } from "./vercelBudgetAlert";
+import type { TaskId } from "@/lib/ids";
 
 const BOARD_PROJECT_ID = 15;
 const BOARD_SECTION_ID = 4389;
@@ -27,7 +28,7 @@ const DUPLICATE_RECHECK_DELAY_MS = 250;
 export type BudgetAlertEmail = "not-needed" | "sent" | "already-sent" | "failed";
 
 export interface FiledVercelBudgetAlert {
-  taskId: number;
+  taskId: TaskId | number;
   created: boolean;
   email: BudgetAlertEmail;
 }
@@ -99,7 +100,7 @@ async function createTicket(alert: VercelBudgetAlert) {
   return taskId;
 }
 
-async function addComment(taskId: number, alert: VercelBudgetAlert) {
+async function addComment(taskId: TaskId | number, alert: VercelBudgetAlert) {
   await prisma.comment.create({
     data: {
       taskId,
@@ -149,7 +150,7 @@ async function waitForTicket(marker: string) {
   return null;
 }
 
-async function recordSpendOnce(taskId: number, alert: VercelBudgetAlert) {
+async function recordSpendOnce(taskId: TaskId | number, alert: VercelBudgetAlert) {
   const key = spendKey(alert);
   const claim = await reserveSpend(key);
   if (claim === "written") return;
@@ -164,7 +165,7 @@ async function recordSpendOnce(taskId: number, alert: VercelBudgetAlert) {
 }
 
 async function deliverOwnerEmail(
-  taskId: number,
+  taskId: TaskId | number,
   alert: VercelBudgetAlert,
   marker: string,
 ): Promise<BudgetAlertEmail> {

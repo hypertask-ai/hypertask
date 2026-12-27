@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids"
 import { RefusalError, ServerError, refusalOf } from '@/lib/api/refusal'
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types"
 import { authorizeIdempotencyReplay } from "./authorizeReplay"
@@ -28,9 +29,9 @@ export function normalizeIdempotencyKey(
 
 export function createIdempotencyRedisKey(
   operation: string,
-  userId: number,
+  userId: UserId | number,
   clientKey: string,
-  agentId?: string | null,
+  agentId?: AgentId | string | null,
   teamScope?: AgentTokenTeamScope | null,
 ): string {
   const basis = JSON.stringify({
@@ -131,11 +132,11 @@ function replayIfCached<T extends object>(
 
 export async function withIdempotency<T extends object>(
   operation: string,
-  userId: number,
+  userId: UserId | number,
   clientKey: string | null,
   requestBodyForHashing: unknown,
   producer: (keepClaim: KeepClaim) => Promise<T>,
-  agentId?: string | null,
+  agentId?: AgentId | string | null,
   teamScope?: AgentTokenTeamScope | null,
 ): Promise<IdempotencyResult<T>> {
   if (!clientKey) {

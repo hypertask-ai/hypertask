@@ -28,6 +28,7 @@ import {
 } from '@/lib/auth/emailCodeRateLimit'
 import { signupAttributionFromHeaders } from '@/lib/telemetry/signupAnalytics'
 import { revokeOtherUserSessions } from '@/lib/auth/sessionRevocation'
+import type { UserId } from '@/lib/ids'
 
 type AuthUser = Prisma.UserGetPayload<{ include: { UserSetting: true } }>
 
@@ -296,7 +297,7 @@ export async function POST(request: NextRequest) {
 }
 
 async function getProjects(
-  userId: number,
+  userId: UserId | number,
   baseUrl: string
 ): Promise<IProject | undefined> {
   try {

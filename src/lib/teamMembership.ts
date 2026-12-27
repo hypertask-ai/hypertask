@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/prisma";
+import type { UserId, TeamId } from "@/lib/ids";
 
 type TeamMemberWithUser = Prisma.Member_TeamGetPayload<{
   include: { user: true };
@@ -17,12 +18,12 @@ export type EnsureTeamMembershipResult = {
   member: TeamMemberWithUser;
 };
 
-const membershipWhere = (userId: number, teamId: string) => ({
+const membershipWhere = (userId: UserId | number, teamId: TeamId | string) => ({
   userId_teamId: { userId, teamId },
 });
 
 export async function ensureTeamMembership(
-  input: { googleAccountId: string; teamId: string; userId: number },
+  input: { googleAccountId: string; teamId: TeamId | string; userId: UserId | number },
   store: TeamMembershipStore = prisma.member_Team as unknown as TeamMembershipStore,
 ): Promise<EnsureTeamMembershipResult> {
   const inserted = await store.createMany({

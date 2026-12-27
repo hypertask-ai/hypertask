@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import type { Status } from "@prisma/client";
 import { PriorityConstants } from "@/lib/constants/constants";
 import { mapTaskToMcpGetResponse } from "@/lib/mcp/tasks/mappers";
@@ -7,7 +8,7 @@ import type { IUser } from "@/models/model";
 import { markdownToHtml } from "@/utils/helperFunctions/markdownToHtml";
 import { sanitizeRichHtml } from "@/utils/helperFunctions/sanitizeRichHtml";
 
-export function mapSlackTask(task: any, userId: number): SlackTaskView {
+export function mapSlackTask(task: any, userId: UserId | number): SlackTaskView {
   const mapped = mapTaskToMcpGetResponse(task, userId);
   return {
     boardTitle: mapped.boardTitle,

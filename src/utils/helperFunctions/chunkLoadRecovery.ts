@@ -82,7 +82,8 @@ export async function recoverChunkLoad(
       }
       return true;
     }
-  } catch {
+  } catch (error) {
+    console.warn("[chunkLoadRecovery] Could not recover the failed chunk load", error instanceof Error ? error.name : "unknown");
   }
   environment.releaseRecovery(environment.href);
   return false;

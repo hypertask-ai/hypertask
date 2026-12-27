@@ -1,5 +1,6 @@
 
 "use client";
+import type { CommentId } from "@/lib/ids";
 import { useContext, createContext, Dispatch, SetStateAction } from "react";
 import { IAttachment, IComment, IUser, StackedType } from "@/models/model";
 import useDescriptionAndCommentsStates from "@/hooks/Task Detail/CommentAndDescriptionHooks/useCommentAndDescriptions";
@@ -8,7 +9,7 @@ import { IUploadingDescription } from "@/models/model";
 
 
 interface IShow {
-  commentId: number;
+  commentId: CommentId | number;
   show: boolean;
 }
 

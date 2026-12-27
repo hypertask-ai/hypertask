@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId } from '@/lib/ids'
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
@@ -18,7 +19,7 @@ const MAX_LIMIT = 25
 const MAX_QUERY_LENGTH = 2000
 
 export type RelatedTasksGetInput = {
-  taskId: number | null
+  taskId: TaskId | number | null
   limit: number | null
   resolvedTaskId?: boolean
 }
@@ -30,7 +31,7 @@ export type RelatedTasksDependencies = {
 type RelatedTask = {
   ticketNumber: string
   title: string
-  projectId: number
+  projectId: ProjectId | number
   url: string
   score?: number
 }

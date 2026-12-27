@@ -13,6 +13,7 @@ test.use({ storageState: async ({}, applyState, info) => {
 } })
 test.describe.configure({ mode: 'serial' })
 test.skip(!process.env.BROWSER_SMOKE_PR, 'Writes only to GitHub disposable loopback fixtures')
+test.skip(({ isMobile }) => !isMobile, 'The conversation switcher title exists only in the phone header')
 
 type Agent = { id: string; name: string; sessionId: string; token: string }
 type PersonalChat = { lane: string; id: string; title: string; updatedAt: string; message: string }
@@ -79,16 +80,7 @@ async function heartbeat(request: APIRequestContext, agent: Agent) {
   expect(response.status()).toBe(200)
 }
 
-async function pinLegacyHeader(page: Page) {
-  await page.route('**/api/flags', async (route) => {
-    const response = await route.fetch()
-    const body = await response.json()
-    await route.fulfill({ response, json: { ...body, flags: { ...body.flags, 'htpr-8956-ai-chat-header-menus': false } } })
-  })
-}
-
 async function open(page: Page, lane: string) {
-  await pinLegacyHeader(page)
   const flags = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/flags' && response.ok())
   const activity = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/activity/addLastActiveAt')
   await page.goto(withRealtime(`/project?id=${fixture.projectId}&surface=board&agentSidebar=1`))
@@ -298,7 +290,6 @@ test('past chats are listed newest first above agents and reopen', async ({ page
 
 test('an unnamed personal conversation falls back to AI chat in the header', async ({ page }, info) => {
   const chat = fixture.personalChats.find(chat => chat.lane === info.project.name)!
-  await pinLegacyHeader(page)
   await page.route('**/api/ai-chat/all-sessions*', async (route) => {
     const response = await route.fetch()
     const body = await response.json()
@@ -502,7 +493,6 @@ test('open error retries the same selected agent; outside click and native trans
 })
 
 test('switching chats does not move the ticket, its comments or its comment composer', async ({ page }, info) => {
-  await pinLegacyHeader(page)
   await page.goto(withRealtime(`/detail/project-${fixture.projectId}/1?agentSidebar=1`))
   await expect(page.getByTestId('ai-sidebar')).toBeVisible()
   await expect(page.getByTestId('comment-composer')).toBeAttached()

@@ -1,3 +1,4 @@
+import type { TeamId } from '@/lib/ids'
 import { internalServerProblem } from '@/lib/api/problemDetails'
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { IdempotencyAccessError } from "@/lib/mcp/idempotency/idempotencyStore"
@@ -32,7 +33,7 @@ const boardRouteDependencies: BoardRouteDependencies = {
 
 export async function POST(
   request: NextRequest,
-  props: { params: Promise<{ teamId: string }> },
+  props: { params: Promise<{ teamId: TeamId | string }> },
   dependencies: BoardRouteDependencies = boardRouteDependencies
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {

@@ -5,8 +5,8 @@ import { buildSortComparator } from "@/utils/helperFunctions/helperFunctions";
 import {
   getFirstDayOfMonth,
   getLastDayOfMonth,
+  getVisibleWeekDays,
   getWeekStartIndex,
-  startOfWeek,
 } from "@/utils/helperFunctions/calendar.functions";
 import type { CalendarState, CalendarFiltersState } from "./useCalendarView";
 import { buildCalendarTaskFilterSets } from "./calendarTaskFilters";
@@ -15,6 +15,7 @@ export function useCalendarTasks({
   currentDate,
   currentView,
   calendarSettings,
+  keepTodayVisible,
   allData,
   projects,
   checkedProjects,
@@ -28,6 +29,7 @@ export function useCalendarTasks({
   "currentDate"
   | "currentView"
   | "calendarSettings"
+  | "keepTodayVisible"
   | "allData"
   | "projects"
   | "checkedProjects"
@@ -170,26 +172,13 @@ export function useCalendarTasks({
         ),
       ]);
     } else {
-      const weekStart = startOfWeek(
-        currentDate,
-        calendarSettings.weekStartsOn
+      weeksArray.push(
+        getVisibleWeekDays(currentDate, calendarSettings, keepTodayVisible)
       );
-      for (let i = 0; i < 7; i++) {
-        const date = new Date(weekStart);
-        date.setDate(date.getDate() + i);
-        if (
-          currentView !== "week" ||
-          calendarSettings.showWeekends ||
-          (date.getDay() !== 0 && date.getDay() !== 6)
-        ) {
-          daysArray.push(date);
-        }
-      }
-      weeksArray.push(daysArray);
     }
 
     return { weeks: weeksArray };
-  }, [currentDate, currentView, calendarSettings]);
+  }, [currentDate, currentView, calendarSettings, keepTodayVisible]);
 
   const { calendarViewCounts, visibleTaskCount } = useMemo(() => {
     const visibleDateKeys = new Set(

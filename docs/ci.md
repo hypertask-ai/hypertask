@@ -757,7 +757,8 @@ workflow version; ordinary app candidates use the production workflow.
 
 One free GitHub-hosted `ubuntu-latest` job installs dependencies, migrates and
 seeds loopback PostgreSQL/Redis/Soketi fixtures, builds once, launches the app
-and fixture search, checks the authenticated bootstrap identity and inbox, and
+and fixture search (stopping at once when search does not answer), checks the
+authenticated bootstrap identity and inbox, and
 runs the existing seeded inbox cycle. The doctor rejects reserved production
 identities. It never uses a Vercel preview, live customer data or repository
 secrets; checkout does not persist its read-only token. Services disappear with

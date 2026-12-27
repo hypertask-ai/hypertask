@@ -3,6 +3,8 @@
 
 import { usePathname } from "next/navigation";
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_10891_MY_TASKS_PHONE_CARDS_FLAG } from "@/lib/flags/keys";
 import { useRecoilValue } from "@/lib/state";
 import { activeBuiltinViewsAtom, currentProjectAtom } from "@/store";
 import { IProject } from "@/models/model";
@@ -140,6 +142,7 @@ const MobileHeaderStrip = ({
 }) => {
   const pathname = usePathname();
   const project = useRecoilValue(currentProjectAtom);
+  const phoneCardsOn = useFlag(HTPR_10891_MY_TASKS_PHONE_CARDS_FLAG);
 
   if (pathname === "/pages") return <Strip lead="Pages" items={[]} />;
   if (pathname?.startsWith("/inbox")) return <Strip lead="Inbox" items={[]} />;
@@ -147,6 +150,8 @@ const MobileHeaderStrip = ({
     return <Strip lead={calendarTitle ?? "Calendar"} items={[]} />;
   if (pathname?.startsWith("/search"))
     return <Strip lead="Search" items={[]} />;
+  if (phoneCardsOn && pathname?.startsWith("/my-tasks") && calendarTitle)
+    return <Strip lead={calendarTitle} items={[]} />;
   if (project) return <BoardStrip project={project} />;
   return <div className="flex-1" />;
 };

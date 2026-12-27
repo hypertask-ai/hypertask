@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { createHash } from "node:crypto";
 import { agentMessageMarker, encodeAgentMessage } from "@/lib/nativeAgent/agentMessageEnvelope";
 import prisma from "@/lib/prisma";
@@ -12,11 +13,11 @@ export async function notifyPlanLimitOwner({
   actorUserId,
   error,
 }: {
-  projectId: number;
-  taskId?: number | null;
+  projectId: ProjectId | number;
+  taskId?: TaskId | number | null;
   title: string;
   sourceKey?: string;
-  actorUserId: number;
+  actorUserId: UserId | number;
   error: PlanLimitReachedError;
 }): Promise<void> {
   try {

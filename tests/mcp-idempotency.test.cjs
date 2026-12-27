@@ -266,10 +266,10 @@ function loadOperation(file, { redis, prisma, scope = null, stubs = {} }) {
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}), projectContentAccessWhere: () => ({}), savedViewBoardAccessWhere: () => ({}) },
     ...stubs,
   });
-  return async (body, { key = "k", projectId = "15" } = {}) => {
+  return async (body, { key = "k", projectId = "15", params } = {}) => {
     const res = await POST(new Request("http://localhost/api/mcp/write", {
       method: "POST", headers: { "content-type": "application/json", ...(key ? { "Idempotency-Key": key } : {}) }, body: JSON.stringify(body),
-    }), { params: Promise.resolve({ projectId }) });
+    }), { params: Promise.resolve({ projectId, ...params }) });
     return { status: res.status, headers: res.headers, body: await res.json() };
   };
 }
@@ -346,3 +346,105 @@ test("webhook create replays sealed signing key and withIdempotentResponse passe
     }, async () => { throw refusal; }), (e) => e === refusal);
   }
 });
+
+const agentOnly = { "@/lib/mcp/agents/scopes": { requireRole: async () => null }, "@/lib/mcp/tasks/agentMutationFence": { TaskTeamScopeError: class extends refusalModule.RefusalError {} } };
+const resolvedTask = { findTaskByIdentifier: async () => ({ id: 42, projectId: 15 }), taskIdentifierErrorResponse: () => null };
+const creates = {
+  "tasks/attachments": {
+    file: "src/lib/mcp/operations/tasks/attachments/operation.ts",
+    body: { task_id: 42, files: [{ filename: "a.png", content_type: "image/png", data: "iVBORw0KGgo=" }] }, changed: { inline_images: false },
+    prisma: { description: { findUnique: async () => ({ id: "description-1" }) } },
+    stubs: (write) => ({
+      ...agentOnly, "@/lib/mcp/tasks/resolveTask": resolvedTask,
+      "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false },
+      "@/lib/mcp/auth": { checkMcpRateLimit: async () => null, validateMcpAuth: async () => ({ user: { id: 6 }, agentId: "agent-1", teamScope: null }) },
+      "@/lib/mcp/attachments/validateBody": { parseAndValidateAttachmentsBody: (body) => body },
+      "@/lib/mcp/attachments/downloadHandler": { createAttachmentDownloadHandler: () => () => null },
+      "@/lib/mcp/attachments/safeFetch": {}, "@/lib/mcp/attachments/storeBatch": { AttachmentBatchError: class extends Error {}, AttachmentInputRefusalError: class extends Error {} },
+      "@/lib/mcp/attachments/storeLockedBatch": { storeAttachmentBatchWithTargetLock: async () => [{ id: write(), fileName: "a.png" }] },
+      "@/lib/realtime/server": { broadcastTaskChange: () => {}, broadcastTaskComment: () => {} },
+    }),
+  },
+  "tasks/escalate": {
+    file: "src/app/api/mcp/tasks/escalate/route.ts", body: { task_id: 42, reason: "Need help" }, changed: { reason: "Other" },
+    prisma: { task: { findUnique: async () => ({ userId: 6, title: "Task", ticketNumber: "T-1" }) }, user: { findUnique: async () => ({ id: 6 }) } },
+    stubs: (write) => ({
+      ...agentOnly, "@/lib/mcp/tasks/resolveTask": resolvedTask, "@/lib/agents/writing": { AgentWritingError: class extends Error {} },
+      "@/utils/helperFunctions/sanitizeRichHtml": { sanitizeRichHtml: (html) => html },
+      "@/utils/controllers/comments/createCommentService": { createCommentService: async () => ({ id: write() }) },
+    }),
+  },
+  skills: {
+    file: "src/lib/mcp/operations/skills/operation.ts", body: { name: "Review", body: "Read it" }, changed: { body: "Other" },
+    prisma: (write) => ({ aI_Skill: { create: async ({ data }) => ({ id: write(), ...data }) } }),
+    stubs: () => ({
+      "@/lib/mcp/auth": {}, "@/lib/flags": {}, "@/lib/ai/builtinBoardSkills": {}, "@/app/api/ai/_lib/customInstructions": {},
+      "@/app/api/ai/_lib/skillAccess": { assertSkillScopeAccess: async () => ({ userId: 6, projectId: null }) },
+      "@/app/api/ai/_lib/skillMarkdown": { MAX_SKILL_BODY_BYTES: 65536, slugifySkill: (value) => value.toLowerCase() },
+    }),
+  },
+  "custom-fields": {
+    file: "src/lib/mcp/operations/custom-fields/operation.ts", body: { project_id: 15, name: "Size", type: "Text" }, changed: { name: "Color" },
+    stubs: (write) => ({
+      "@/lib/mcp/tasks/services": { validateProjectAccess: async () => ({ error: null }) },
+      "@/utils/controllers/customFields": { CustomFieldValidationError: class extends Error {}, createCustomField: async (_board, name) => ({ id: write(), name }) },
+      "@/lib/mcp/registry/custom-fields": { customFieldsListOperation: {}, customFieldsCreateOperation: { restRequest: { safeParse: (data) => ({ success: true, data }) } } },
+    }),
+  },
+  "agents/create": {
+    file: "src/lib/mcp/operations/agents/create/operation.ts", body: { display_name: "Helper" }, changed: { display_name: "Other" }, secret: "minted-token",
+    stubs: (write) => ({
+      "@/lib/mcp/agents/create": {
+        handleCreateAgentRequest: (request, _mode, create) => create(request, { id: 6 }),
+        createAgentForUser: async (request) => Response.json({ success: true, agent: { id: write(), ...await request.json() }, token: "minted-token" }, { status: 201 }),
+      },
+      "@/lib/webhooks/signingKeyStore": { sealWebhookSigningKey: (p) => Buffer.from(p).toString("hex"), openWebhookSigningKey: (s) => Buffer.from(s, "hex").toString() },
+    }),
+  },
+  "chat/sessions": {
+    file: "src/app/api/mcp/chat/sessions/[sessionId]/messages/route.ts", body: { text: "Hi", replyToMessageId: "m1" }, changed: { text: "Bye" }, target: "sessionId",
+    prisma: (write) => {
+      const db = {
+        chatMessage: { findFirst: async () => ({ id: "m1" }), findUnique: async () => null, create: async ({ data }) => ({ id: `m${write()}`, ...data }) },
+        chatSession: { update: async () => {} }, $transaction: async (run) => run(db),
+      };
+      return db;
+    },
+    stubs: () => ({
+      ...agentOnly, "@/lib/mcp/tasks/services": {}, "@/lib/agents/agentChatActivity": {}, "@/lib/agents/chatActivityFeed": {}, "@/lib/agents/chatContext": {}, "@/lib/agents/chatContentScope": {},
+      "@/lib/agentRuns/model": { AGENT_CHAT_SYSTEM_MESSAGES: [] }, "@/lib/agents/chatBroadcast": { broadcastChatSession: async () => {} },
+      "@/lib/agents/chatAccess": { loadAgentTokenChatSession: async ({ sessionId }) => ({ ok: true, session: { id: sessionId, userId: 6 } }) },
+    }),
+  },
+  "chat/rooms": {
+    file: "src/app/api/mcp/chat/rooms/[roomId]/messages/route.ts", body: { text: "Hi", replyToMessageId: "m1" }, changed: { text: "Bye" }, target: "roomId",
+    stubs: (write) => ({
+      "@/lib/agents/roomAccess": { loadAgentTokenRoom: async (id) => ({ id, projectId: 15 }) },
+      "@/lib/agents/roomService": { AgentRoomError: class extends Error {}, createAgentRoomReply: async () => ({ message: { id: write() } }) },
+    }),
+  },
+};
+
+for (const [name, { file, body, changed, prisma = {}, stubs, secret, target }] of Object.entries(creates)) {
+  test(`${name} create replays once, refuses a changed body and writes nothing while Redis is down`, async (context) => {
+    context.mock.method(console, "warn", () => {});
+    let writes = 0;
+    const write = () => { writes += 1; return writes; };
+    const using = (redis) => loadOperation(file, {
+      redis, prisma: typeof prisma === "function" ? prisma(write) : prisma,
+      stubs: { "@/lib/agents/crossTeam": { crossTeamProjectFence: async () => ({}) }, "@/lib/api/refusal": refusalModule, ...stubs(write) },
+    });
+    const redis = makeNxRedis();
+    if (typeof prisma === "object") Object.assign(prisma, { project: { findFirst: async () => ({ id: 15 }) }, task: { findFirst: async () => ({ id: 42 }), ...prisma.task } });
+    const send = using(redis);
+    const first = await send(body, { params: { [target]: "one" } }), retry = await send(body, { params: { [target]: "one" } });
+    assert.ok(first.status < 300, JSON.stringify(first.body));
+    assert.equal(retry.status, first.status);
+    assert.deepEqual(retry.body, { ...first.body, idempotent_replayed: true });
+    if (secret) assert.ok(retry.body.token === secret && ![...redis.values.values()].some((record) => record.includes(secret)));
+    const reuses = [send({ ...body, ...changed }, { params: { [target]: "one" } }), ...(target ? [send(body, { params: { [target]: "two" } })] : [])];
+    for (const reused of await Promise.all(reuses)) assert.deepEqual([reused.status, reused.body.code], [422, "idempotency_key_mismatch"]);
+    const outage = await using({ ...makeNxRedis(), get: async () => { throw new Error("Redis unavailable"); } })(body);
+    assert.deepEqual([outage.status, outage.body.code, writes], [503, "idempotency_store_unavailable", 1]);
+  });
+}
