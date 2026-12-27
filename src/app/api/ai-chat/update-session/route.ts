@@ -11,9 +11,9 @@ import { z } from "zod";
 export const runtime = "nodejs";
 
 const updateSessionSchema = z.object({
-  sessionId: z.string(),
+  sessionId: z.string().optional(),
   title: z.string().optional(),
-});
+}).passthrough();
 
 export async function POST(request: NextRequest) {
   try {
@@ -49,8 +49,7 @@ export async function POST(request: NextRequest) {
     });
     if (result.ok) body = result.body;
     const parsed = updateSessionSchema.safeParse(body);
-    if (!parsed.success) throw parsed.error;
-    const { sessionId, title } = parsed.data;
+    const { sessionId, title } = parsed.success ? parsed.data : {};
 
     const existingSession = await prisma.chatSession.findFirst({
       where: {
