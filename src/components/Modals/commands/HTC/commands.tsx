@@ -38,8 +38,6 @@ import { CommandGroup, ICommandList } from "./HTCTypes";
 import CommandGroups from "./CommandGroup";
 import useHTC from "@/hooks/MultiPages/HTC/useHTC";
 import type { CommandFocusProxy } from "@/components/commandTypes";
-import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG,
-} from "@/lib/flags/keys";
 import { HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG } from "@/lib/flags/definitions/htpr-7515-connect-github-per-board";
 import { ModalContainerCustom, ModalInput } from "@/components/Common/CommonModalComponents";
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
@@ -58,7 +56,6 @@ import { findCommandPosition, type CommandIdentity } from "./commandSelection";
 import { useGetAllProjectsMinimal } from "@/hooks/MultiPages/useGetAllProjectsMinimal";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { MobileBottomSheet } from "@/components/Modals/Sheets";
-import { HTPR_7732_BASETEN_BYOK_FLAG } from "@/lib/flags/definitions/htpr-7732-baseten-byok";
 import { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG } from "@/lib/flags/definitions/htpr-8049-always-use-this-key";
 import { useFlag } from "@/hooks/useFlag";
 import { buildFullScreenChatPath } from "@/lib/aiChatDisplayMode";
@@ -165,15 +162,9 @@ const Commands = (props: Props) => {
   let isTicketPrefixCommandVisible = excludeTicketPrefixCommand;
   isTicketPrefixCommandVisible = includeTicketPrefixCommand;
   const buildId = process.env.NEXT_PUBLIC_BUILD_ID?.slice(0, 7) || "dev";
-  const basetenByokEnabled = useFlag(HTPR_7732_BASETEN_BYOK_FLAG);
-  let hiddenBasetenCommandKey: string | undefined;
-  if (!basetenByokEnabled) hiddenBasetenCommandKey = "settingsApiKeysBasetenApiKey";
   const alwaysUseThisKeyEnabled = useFlag(HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG);
   let hiddenAlwaysUseCommandKey: string | undefined;
   if (!alwaysUseThisKeyEnabled) hiddenAlwaysUseCommandKey = "settingsApiKeysAlwaysUseThisKey";
-  const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
-  let hiddenXaiCommandKeys = "";
-  if (!grokGemini4Enabled) hiddenXaiCommandKeys = "settingsApiKeysXaiApiKey settingsAiModelsXai";
   const githubConnectEnabled = useFlag(HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG);
   let hiddenGithubCommandKey: string | null = "settingsGithub";
   if (githubConnectEnabled) hiddenGithubCommandKey = null;
@@ -192,8 +183,8 @@ const Commands = (props: Props) => {
       now: openedAt, boardLayout, calendarSettings, projects, currentProject, frequentlyUsed, contextOptions,
       getCommands, triageInboxEnabled, appShellRailOn, kanbanSelectAllEnabled: true,
       selectedTasksFirst, pinCommentActions, pageActions, pagesEnabled: true, standalonePages: true, pathname,
-      isMobile, onAgentChat, onCalendar, onMyTasks, showByokApiKeys, hiddenBasetenCommandKey,
-      hiddenAlwaysUseCommandKey, hiddenXaiCommandKeys, hiddenGithubCommandKey,
+      isMobile, onAgentChat, onCalendar, onMyTasks, showByokApiKeys,
+      hiddenAlwaysUseCommandKey, hiddenGithubCommandKey,
       autoTaskDescriptionsEnabled: false, isTicketPrefixCommandVisible,
       leftSidebarName: appShellRailOn && !isMobile
         ? leftSidebarCommandName(isRailHiddenOnPage()) : "",
@@ -210,9 +201,7 @@ const Commands = (props: Props) => {
     pageActions,
     pathname,
     hiddenGithubCommandKey,
-    hiddenBasetenCommandKey,
     hiddenAlwaysUseCommandKey,
-    hiddenXaiCommandKeys,
     currentProject,
     frequentlyUsed,
     isMobile,

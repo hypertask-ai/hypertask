@@ -1,3 +1,4 @@
+import type { ProjectId } from '@/lib/ids'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
@@ -15,14 +16,14 @@ function unauthorized() {
   )
 }
 
-function parseProjectId(raw: string): number | null {
+function parseProjectId(raw: string): ProjectId | number | null {
   const id = parseInt(raw, 10)
   return Number.isSafeInteger(id) && id > 0 ? id : null
 }
 
 export async function GET(
   request: NextRequest,
-  props: { params: Promise<{ projectId: string }> }
+  props: { params: Promise<Record<'projectId', string>> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const { projectId: rawId } = await props.params
@@ -63,7 +64,7 @@ export async function GET(
 
 export async function PUT(
   request: NextRequest,
-  props: { params: Promise<{ projectId: string }> }
+  props: { params: Promise<Record<'projectId', string>> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const { projectId: rawId } = await props.params

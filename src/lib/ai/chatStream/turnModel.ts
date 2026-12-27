@@ -1,4 +1,3 @@
-import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import { ensureHtpr7038ModelReset } from "@/lib/ai/htpr7038ModelReset";
 import { NextResponse } from "next/server";
 
@@ -151,12 +150,6 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       const sharedKey = process.env.AI_GATEWAY_API_KEY?.trim();
       hasEligibleByokCredential = isCustomerPaidCredential(credential, sharedKey);
     }
-    const grokGemini4Enabled = await import("@/lib/flags")
-      .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7939_GROK_GEMINI4_MODELS_FLAG, dbUser.id))
-      .catch((error: unknown) => {
-        console.warn("[ai/chat/stream] Could not check the Grok and Gemini model flag", error instanceof Error ? error.name : "unknown");
-        return false;
-      });
     const haiku55Enabled = await haiku55ModelEnabled?.(dbUser.id) ?? false;
     const defaultContext = haiku55Enabled
       ? await getAiDefaultModelContext(keyLookupContext, true, storePlanId, body.byokProviderFlags)
@@ -212,7 +205,6 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
         settings: teamProviderSettings,
         plan: storePlanId,
         ...await resolveAutoFundingContext(selectionLookupContext, storePlanId, body.byokProviderFlags),
-        grokGemini4Enabled,
         planDefault: requestDefaultModelOption,
         forcedProvider: await autoForcedProvider(selectionLookupContext),
         stepUp,
@@ -246,12 +238,12 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
     }
     if (selection.modelOption) {
       selection = selectionFromModelOption(
-        filterModelOptionForTeam(selection.modelOption, teamProviderSettings, haiku55Enabled, grokGemini4Enabled)
+        filterModelOptionForTeam(selection.modelOption, teamProviderSettings, haiku55Enabled)
       );
     }
-    if (!grokGemini4Enabled && isGrokGemini4ModelKey(selection.modelOption?.modelKey)) {
+    if (isGrokGemini4ModelKey(selection.modelOption?.modelKey)) {
       selection = selectionFromModelOption(
-        filterModelOptionForTeam(requestDefaultModelOption, teamProviderSettings, haiku55Enabled, grokGemini4Enabled),
+        filterModelOptionForTeam(requestDefaultModelOption, teamProviderSettings, haiku55Enabled),
       );
     }
     if (
@@ -262,7 +254,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       )
     ) {
       selection = selectionFromModelOption(
-        filterModelOptionForTeam(requestDefaultModelOption, teamProviderSettings, haiku55Enabled, grokGemini4Enabled),
+        filterModelOptionForTeam(requestDefaultModelOption, teamProviderSettings, haiku55Enabled),
       );
     }
     const haikuByok = defaultContext.byok?.provider === "openrouter" &&
@@ -331,9 +323,9 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       }
     }
 
-    if (!grokGemini4Enabled && isGrokGemini4ModelKey(selection.modelOption?.modelKey)) {
+    if (isGrokGemini4ModelKey(selection.modelOption?.modelKey)) {
       selection = selectionFromModelOption(
-        filterModelOptionForTeam(requestDefaultModelOption, teamProviderSettings, haiku55Enabled, false),
+        filterModelOptionForTeam(requestDefaultModelOption, teamProviderSettings, haiku55Enabled),
       );
       byokApiKey = await getSelectionApiKey(selection);
     }

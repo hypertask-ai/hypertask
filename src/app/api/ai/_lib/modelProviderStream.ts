@@ -127,7 +127,9 @@ export async function wrapAnthropicStreamWithFallback<
       item = await reader.read();
     } catch (error) {
       reportDirectError(error);
-      await reader.cancel().catch(() => undefined);
+      await reader.cancel().catch((cancelError: unknown) => {
+        console.warn("[ai/model-stream] Could not cancel the failed direct stream", cancelError instanceof Error ? cancelError.name : "unknown");
+      });
       if (isAborted() || !canFallback()) throw error;
       return startFallbackStream(error);
     }
@@ -145,7 +147,9 @@ export async function wrapAnthropicStreamWithFallback<
     const failure = streamFailureReason(item.value);
     if (failure !== undefined) {
       reportDirectError(failure);
-      await reader.cancel().catch(() => undefined);
+      await reader.cancel().catch((cancelError: unknown) => {
+        console.warn("[ai/model-stream] Could not cancel the failed direct stream", cancelError instanceof Error ? cancelError.name : "unknown");
+      });
       if (!isAborted() && canFallback()) {
         if (isFailedFinishChunk(item.value)) await recordReplacedUsage(item.value);
         return startFallbackStream(failure);

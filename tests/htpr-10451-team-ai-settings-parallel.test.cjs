@@ -3,7 +3,6 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { loadModule, root } = require("./helpers/loadModule.cjs");
-const { stubFlags } = require("./helpers/flags.cjs");
 
 function overlapProbe() {
   let release;
@@ -80,7 +79,6 @@ test("aiFeatureModels GET overlaps custom endpoint and default context lookups",
   const route = loadModule("src/pages/api/teams/aiFeatureModels.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
     "@/lib/prisma": { default: { user: { findUnique: async () => ({ id: 7, accountId: "acct" }) } } },
-    "@/lib/flags": stubFlags({ "htpr-7939-grok-gemini4-models": false }),
     "@/app/api/ai/_lib/planGate": { haiku55ModelEnabled: async () => true },
     "@/app/api/ai/_lib/byokKeys": {
       resolveTeamCustomEndpoint: async () => { results.push(await probe("endpoint")); return undefined; },

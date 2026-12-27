@@ -1,3 +1,4 @@
+import type { AgentId, TaskId, UserId } from '@/lib/ids';
 import { ApiError } from '@/lib/mcp-server/utils/errors';
 import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
@@ -91,9 +92,9 @@ function parseTreeQuery(searchParams: URLSearchParams):
 }
 
 async function findRootTaskId(
-  anchorTaskId: number,
-  userId: number,
-  agentId?: string | null,
+  anchorTaskId: TaskId | number,
+  userId: UserId | number,
+  agentId?: AgentId | string | null,
   teamScope?: AgentTokenTeamScope | null,
 ): Promise<{ rootId: number; rootTask?: TreeTaskRow } | { error: string }> {
   const visited = new Set<number>();
@@ -131,10 +132,10 @@ async function findRootTaskId(
 }
 
 async function buildTreeNode(
-  taskId: number,
-  userId: number,
+  taskId: TaskId | number,
+  userId: UserId | number,
   remainingDepth: number | undefined,
-  agentId?: string | null,
+  agentId?: AgentId | string | null,
   teamScope?: AgentTokenTeamScope | null,
   preloaded?: TreeTaskRow,
 ): Promise<TaskTreeNode> {

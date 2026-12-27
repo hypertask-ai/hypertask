@@ -1,4 +1,5 @@
 import { AI_CHAT_SIDEBAR_DEFAULT_PX, AI_CHAT_SIDEBAR_MIN_PX } from "@/lib/configs/style.config";
+import type { UserId } from "@/lib/ids";
 
 export const TICKET_SIDEBAR_BOOT_CSS = `
 html .app-shell-rail {
@@ -36,7 +37,7 @@ export function buildTicketSidebarBootScript({
   overlayTicket: boolean;
   autoOpenSwitches?: boolean;
   manualChat?: boolean;
-  userId?: number | null;
+  userId?: UserId | number | null;
 }): string {
   return `(function(){try{
     var ticket=location.pathname.startsWith('/detail');

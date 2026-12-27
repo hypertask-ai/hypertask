@@ -15,7 +15,7 @@ const CSP = [
 
 const RESIZE_SCRIPT =
   "<scr" +
-  "ipt>(function(){function h(){try{var d=document;parent.postMessage({__htHtmlBlock:1,h:Math.max(d.documentElement.scrollHeight,d.body?d.body.scrollHeight:0)},'*');}catch(e){}}window.addEventListener('load',h);window.addEventListener('resize',h);if(window.ResizeObserver){try{new ResizeObserver(h).observe(document.documentElement);if(document.body)new ResizeObserver(h).observe(document.body);}catch(e){}}var n=0,t=setInterval(function(){h();if(++n>25)clearInterval(t);},150);})();</scr" +
+  "ipt>(function(){function h(){try{var d=document;parent.postMessage({__htHtmlBlock:1,h:Math.max(d.documentElement.scrollHeight,d.body?d.body.scrollHeight:0)},'*');}catch(e){console.warn('[html-block] Could not report the canvas height',e instanceof Error?e.name:'unknown');}}window.addEventListener('load',h);window.addEventListener('resize',h);if(window.ResizeObserver){try{new ResizeObserver(h).observe(document.documentElement);if(document.body)new ResizeObserver(h).observe(document.body);}catch(e){console.warn('[html-block] Could not observe canvas resizes',e instanceof Error?e.name:'unknown');}}var n=0,t=setInterval(function(){h();if(++n>25)clearInterval(t);},150);})();</scr" +
   "ipt>";
 
 const IMAGE_CLICK_SCRIPT = `<script>
@@ -47,6 +47,7 @@ const LINK_CLICK_SCRIPT = `<script>
   var targetOf = getter(Event.prototype, 'target');
   var defaultPreventedOf = getter(Event.prototype, 'defaultPrevented');
   var parentWindow = window.parent;
+  var warn = console.warn.bind(console);
   var port = null;
   window.addEventListener('message', function(event) {
     if (!event.isTrusted || apply(sourceOf, event, []) !== parentWindow) return;
@@ -66,7 +67,7 @@ const LINK_CLICK_SCRIPT = `<script>
     if (raw.charAt(0) === '#') {
       apply(preventDefault, event, []);
       var fragment = raw.slice(1);
-      try { fragment = decodeURIComponent(fragment); } catch (e) {}
+      try { fragment = decodeURIComponent(fragment); } catch (e) { warn('[html-block] Could not decode the link fragment', e instanceof Error ? e.name : 'unknown'); }
       var target = document.getElementById(fragment) || document.getElementsByName(fragment)[0];
       if (target) target.scrollIntoView();
       return;
@@ -88,7 +89,8 @@ export function buildHtmlBlockSrcDoc(raw: string, imageGalleryEnabled = false, l
       const doc = new DOMParser().parseFromString(raw, "text/html");
       headExtra = doc.head ? doc.head.innerHTML : "";
       body = doc.body ? doc.body.innerHTML : raw;
-    } catch {
+    } catch (error) {
+      console.warn("[html-block] Could not parse the canvas document", error instanceof Error ? error.name : "unknown");
     }
   }
 

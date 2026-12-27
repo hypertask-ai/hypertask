@@ -55,7 +55,7 @@
 - `ai-thinking-opt-in` Each signed-in AI feature sends the reasoning effort from one map.
 - `chat-prompt-lean` The chat system prompt drops repeated instructions and names the tools this turn can call (flag retired; always on).
 - `auto-model` Auto is the default model and each AI job picks inside the models that team has enabled.
-- `grok-gemini4-models` With `htpr-7939-grok-gemini4-models` on, the pickers list Grok 4.7 and Gemini 4 Argon. Off hides them and saved or requested choices use the plan default.
+- `grok-gemini4-models` Grok 4.7 and Gemini 4 Argon are retired. No picker lists them, and saved or requested choices use the plan default.
 - `ai-chip-events` Suggestion chips log shown, clicked, ignored and the next typed text, with the board and chip type. The recorder mounts in `src/app/layout.tsx`, the endpoint is `src/app/api/ai/chip-events/route.ts`, and the screen does not change (flag retired; always on).
 - `chat-cleanup` The floating and sidebar composer puts the microphone left of a word Send and shows a Dictation pill, with no sparkle or purple.
 - `full-screen-chat-cleanup` `/chat` uses a title-only header, the microphone left of a text Send button, a plain placeholder, 4px corners and tighter list rows.
@@ -269,7 +269,7 @@ Open the model picker. Auto is the default, described as picking the right model
 
 ### Grok 4.7 and Gemini 4 Argon
 
-With `htpr-7939-grok-gemini4-models` on, open the model picker and the Settings model commands. Grok 4.7 and Gemini 4 Argon are listed, with the xAI provider row. Send with one of them and record that option on the chat request. Off hides both. A saved or requested choice of either model uses the plan default. They are optional paid models.
+Open the model picker and the Settings model commands. Grok 4.7, Gemini 4 Argon and the xAI provider row are absent. A saved or requested choice of either model uses the plan default.
 
 ### Chip event log
 
