@@ -68,7 +68,6 @@
     "src/pages/api/search/query.ts",
     "src/pages/api/search/values.ts",
     "src/pages/api/share/createShareLink.ts",
-    "src/pages/api/share/getSharedTask.ts",
     "src/pages/api/stripe/cancelSubscription.ts",
     "src/pages/api/stripe/event.ts",
     "src/pages/api/stripe/session/checkout.ts",
