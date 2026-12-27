@@ -148,6 +148,7 @@ test("authorization-server metadata advertises refresh_token only when the flag 
   delete process.env.REDIS_URL;
   t.after(() => { if (redisUrl !== undefined) process.env.REDIS_URL = redisUrl; });
   let userLookups = 0;
+  const METADATA_EVERYONE_FLAG = "htpr-11067-oauth-metadata-everyone";
   const grants = async (findUnique) => {
     const { GET } = loadModule("src/app/.well-known/oauth-authorization-server/route.ts", {
       "@/lib/prisma": { default: { featureFlag: { findUnique }, user: { findUnique: async () => { userLookups += 1; return null; } } } },
@@ -155,10 +156,18 @@ test("authorization-server metadata advertises refresh_token only when the flag 
     return (await (await GET()).json()).grant_types_supported;
   };
   for (const mode of ["OFF", "OWNER_ONLY", "OWNER_AND_QA"]) {
-    assert.deepEqual(await grants(async () => ({ mode })), ["authorization_code"], mode);
+    assert.deepEqual(await grants(async ({ where }) => (where.key === REFRESH_FLAG ? { mode } : null)), ["authorization_code"], mode);
   }
   assert.deepEqual(await grants(async () => null), ["authorization_code"]);
   assert.deepEqual(await grants(async ({ where }) => (where.key === REFRESH_FLAG ? { mode: "EVERYONE" } : null)), ["authorization_code", "refresh_token"]);
   assert.deepEqual(await grants(async () => { throw new Error("database unavailable"); }), ["authorization_code"]);
   assert.equal(userLookups, 0);
+  assert.deepEqual(
+    await grants(async ({ where }) => {
+      if (where.key === METADATA_EVERYONE_FLAG) return { mode: "OFF" };
+      if (where.key === REFRESH_FLAG) return { mode: "OWNER_AND_QA" };
+      return null;
+    }),
+    ["authorization_code", "refresh_token"],
+  );
 });
