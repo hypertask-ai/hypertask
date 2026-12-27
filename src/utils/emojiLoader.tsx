@@ -51,8 +51,12 @@ const persistFrequentEmojis = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ emojiFrequency: map }),
         keepalive: true,
-      }).catch(() => {});
-    } catch {}
+      }).catch((error: unknown) => {
+        console.warn('[emoji-loader] frequency sync failed', error instanceof Error ? error.message : 'unknown');
+      });
+    } catch (error) {
+      console.warn('[emoji-loader] frequency read failed', error instanceof Error ? error.name : 'unknown');
+    }
   }, 800);
 };
 

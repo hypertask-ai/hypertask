@@ -228,7 +228,8 @@ export async function withIdempotency<T extends object>(
       } else {
         await redis.del(redisKey)
       }
-    } catch {
+    } catch (settleError) {
+      console.warn("[idempotencyStore] Could not settle the claim after a failed write", settleError instanceof Error ? settleError.message : "unknown")
     }
     throw error
   }

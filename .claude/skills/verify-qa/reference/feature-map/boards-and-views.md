@@ -239,7 +239,7 @@ on the account's own board, revert it to the account's default state.
 
 ### Column limits and card age
 
-https://app.hypertask.ai/detail/project-15/7975 was controlled by `htpr-7975-column-work-limits`, retired OFF in HTPR-10430: the limit editor (`src/components/Modals/commands/manageColumn.tsx`), the count denominator and the server limit writes are gone (`wipLimit: null`), so saved limits stay stored but nothing enforces or shows them.
+https://app.hypertask.ai/detail/project-15/7975 was controlled by `htpr-7975-column-work-limits`, retired OFF in HTPR-10430: the limit editor (`src/components/Modals/commands/manageColumn.tsx`), the count denominator and the server limit writes are gone (`wipLimit: null`), so saved limits stay stored but nothing enforces or shows them. The same window's column list edits, last-column delete check and auto-assign name live in `src/components/Modals/commands/manageColumnHelpers.ts`.
 
 Open Commands, Manage board columns and confirm no **Work limit** editor appears. Settings → Board → Staleness controls the board's age display, warning
 and hot thresholds, and stale reminders. With Staleness enabled, cards

@@ -25,7 +25,10 @@ export async function POST(request: NextRequest) {
   }
 
   const parsed = autoArchiveBodySchema.safeParse(
-    await request.json().catch(() => null)
+    await request.json().catch((error: unknown) => {
+      console.warn("[projects/auto-archive] Unreadable request body", error instanceof Error ? error.name : "unknown");
+      return null;
+    })
   );
   if (!parsed.success) {
     return NextResponse.json(

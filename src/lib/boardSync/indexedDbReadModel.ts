@@ -56,7 +56,8 @@ const clearChannel = (() => {
       closeActiveDatabases();
     });
     return channel;
-  } catch {
+  } catch (error) {
+    console.warn("[boardReadModel] Could not open the control channel", error instanceof Error ? error.message : "unknown");
     return null;
   }
 })();
@@ -114,7 +115,8 @@ export const readBoardReadModel = async (
     if (startedGeneration !== operationGeneration) return null;
     if (!isBoardReadModelSnapshotV1(snapshot, accountId, projectId)) return null;
     return materializeBoardReadModelSnapshot(snapshot);
-  } catch {
+  } catch (error) {
+    console.warn("[boardReadModel] Could not read the board snapshot", error instanceof Error ? error.message : "unknown");
     return null;
   } finally {
     closeDatabase(database);
@@ -175,7 +177,8 @@ export const writeBoardReadModel = async ({
     const committed = startedGeneration === operationGeneration;
     if (committed && wroteSnapshot) setBoardReadModelMarker();
     return committed;
-  } catch {
+  } catch (error) {
+    console.warn("[boardReadModel] Could not write the board snapshot", error instanceof Error ? error.message : "unknown");
     return false;
   } finally {
     closeDatabase(database);
@@ -200,7 +203,8 @@ export const revokeBoardReadModel = async (
       .put(createBoardReadModelRevocation(accountId, projectId));
     await transactionComplete;
     return revocationGeneration === operationGeneration;
-  } catch {
+  } catch (error) {
+    console.warn("[boardReadModel] Could not revoke the board snapshot", error instanceof Error ? error.message : "unknown");
     return false;
   } finally {
     closeDatabase(database);
@@ -229,7 +233,8 @@ export const clearBoardReadModelRevocation = async (
       store.delete(key);
     };
     await transactionComplete;
-  } catch {
+  } catch (error) {
+    console.warn("[boardReadModel] Could not clear the board revocation", error instanceof Error ? error.message : "unknown");
   } finally {
     closeDatabase(database);
   }

@@ -15,7 +15,10 @@ type RestorePageBody = { version_id?: unknown }
 
 export async function POST(request: NextRequest, { params }: RouteContext) {
   try {
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null)
+    const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+      console.warn('[pages/restore] Could not load current user', error instanceof Error ? error.message : 'unknown')
+      return null
+    })
 
     let userId: UserId | number
     if (currentUser) {

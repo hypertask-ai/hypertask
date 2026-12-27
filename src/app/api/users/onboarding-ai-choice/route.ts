@@ -27,7 +27,10 @@ export async function POST(request: NextRequest) {
     }
 
     const parsed = aiChoiceBodySchema.safeParse(
-      await request.json().catch(() => null),
+      await request.json().catch((error: unknown) => {
+        console.warn("[onboarding-ai-choice] invalid JSON body", { errorName: error instanceof Error ? error.name : "unknown" });
+        return null;
+      }),
     );
     if (!parsed.success) {
       return NextResponse.json(
