@@ -19,7 +19,7 @@ test("AI history and destructive AI actions cannot target a different hidden con
   const header = read("src/components/AI_CHAT/ChatHeader.tsx");
   assert.match(header, /const aiSessionActionsAvailable = !sidebarChats \|\| sidebarChats\.target\.kind === "ai"/);
   assert.match(header, /filter\(\(session\) => !filterAgentSessions \|\| !session\.agentId\)/);
-  assert.match(header, /aiSessionActionsAvailable && <button[^]*<Trash2/);
+  assert.match(header, /aiSessionActionsAvailable && \(\s*<MenuRow\s+icon=\{Trash2\}/);
   assert.match(read("src/components/AI_CHAT/AI_Chat_Sidebar.tsx"), /writeDraft\(currentUser\.id, selected\.agent\.draftKey \?\? selected\.agent\.id/);
 });
 
