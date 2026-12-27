@@ -1183,10 +1183,9 @@ function atomicCommentHarness() {
     agentRunActivity: {
       findUnique: async ({ where }) =>
         activities.find(({ id }) => id === where.id) ?? null,
-      findUniqueOrThrow: async ({ where }) => {
-        const activity = activities.find(({ id }) => id === where.id);
-        if (!activity) throw new Error("Activity not found");
-        return activity;
+      updateManyAndReturn: async ({ where, data }) => {
+        const { count } = await tx.agentRunActivity.updateMany({ where, data });
+        return count ? [{ ...activities.find(({ id }) => id === where.id) }] : [];
       },
       create: async ({ data }) => {
         const activity = activityRow({
