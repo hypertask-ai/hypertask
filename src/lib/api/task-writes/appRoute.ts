@@ -76,7 +76,7 @@ export function appTaskWriteHandlers(
         cookies: firstCookieValues(headers.get("cookie") ?? ""),
         query: taskReadQuery({ headers, json, url: request.url }),
       }, session);
-      status = response?.status ?? 200;
+      status = response?.status ?? 500;
       if (!response) return new NextResponse(null, { status });
       return new NextResponse(status === 204 ? null : await response.text() || null, { status, headers: response.headers });
     } finally {

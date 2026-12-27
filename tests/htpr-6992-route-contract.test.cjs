@@ -133,3 +133,8 @@ test("the App Router adapter drops the body of a 204 reply instead of failing", 
   const response = await POST(new Request("https://example.invalid/api/section/update", { method: "POST" }));
   assert.deepEqual([response.status, await response.text()], [204, ""]);
 });
+
+test("the App Router adapter reports a handler that returns nothing as a failure", async () => {
+  const { POST } = appAdapterWith(null)({ POST: async () => async () => undefined });
+  assert.equal((await POST(new Request("https://example.invalid/api/section/rename", { method: "POST" }))).status, 500);
+});
