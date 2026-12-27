@@ -7,6 +7,7 @@ import {
   generateCustomerPortalLink,
   hasSubscription,
 } from "@/lib/subscription";
+import type { OwnedStripeCustomerId } from "@/lib/ids";
 import type { IUser } from "@/models/model";
 import TrialPlan from "./TrialPlan";
 import Success from "./SuccessPage";
@@ -20,12 +21,12 @@ async function findOwnedTeamWithCustomer(user: IUser) {
   if (!team || team.stripe_customer_id) return team;
 
   try {
-    await createCustomerIfNull(user.email ?? "", team.id);
+    const customerId = await createCustomerIfNull(user.email ?? "", team.id);
+    return customerId ? { ...team, stripe_customer_id: customerId as OwnedStripeCustomerId } : team;
   } catch (error) {
     console.error("trial-plan-confirmation: customer provisioning failed", error);
     return team;
   }
-  return findTeam(user);
 }
 
 async function loadOwnedTrial(user: IUser) {
