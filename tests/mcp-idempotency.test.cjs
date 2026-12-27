@@ -374,6 +374,26 @@ const creates = {
       "@/utils/controllers/comments/createCommentService": { createCommentService: async () => ({ id: write() }) },
     }),
   },
+  "tasks/evidence": {
+    file: "src/app/api/mcp/tasks/evidence/route.ts", body: { task_id: 42, type: "Link", url: "https://example.test/run" }, changed: { url: "https://example.test/other" },
+    prisma: (write) => ({
+      project: { findFirst: async () => ({ id: 15 }) },
+      taskEvidence: { create: async ({ data: { type, url } }) => ({ id: write(), type, url }) },
+    }),
+    stubs: () => ({ ...agentOnly, "@/lib/mcp/tasks/resolveTask": resolvedTask }),
+  },
+  "admin/keys": {
+    file: "src/app/api/mcp/admin/keys/route.ts", body: { name: "CI" }, changed: { scope: "usage" }, secret: "htmk_shown_once",
+    stubs: (write) => ({
+      "@/lib/mcp/auth": {
+        checkMcpRateLimit: async () => null, MANAGEMENT_KEY_PREFIX: "htmk_",
+        validateManagementOrSessionAuth: async () => ({ user: { id: 6 }, agentId: null, teamScope: null }),
+      },
+      "@/lib/auth/betterAuth": { auth: { api: { createApiKey: async ({ body }) => ({ id: write(), key: "htmk_shown_once", name: body.name, permissions: body.permissions }) } } },
+      "@/lib/flags": {}, "@/lib/mcp/managementKeyTeamScope": { TEAM_MANAGEMENT_KEY_PREFIX: "httk_" },
+      "@/lib/webhooks/signingKeyStore": { sealWebhookSigningKey: (p) => Buffer.from(p).toString("hex"), openWebhookSigningKey: (s) => Buffer.from(s, "hex").toString() },
+    }),
+  },
   skills: {
     file: "src/lib/mcp/operations/skills/operation.ts", body: { name: "Review", body: "Read it" }, changed: { body: "Other" },
     prisma: (write) => ({ aI_Skill: { create: async ({ data }) => ({ id: write(), ...data }) } }),
@@ -441,7 +461,7 @@ for (const [name, { file, body, changed, prisma = {}, stubs, secret, target }] o
     assert.ok(first.status < 300, JSON.stringify(first.body));
     assert.equal(retry.status, first.status);
     assert.deepEqual(retry.body, { ...first.body, idempotent_replayed: true });
-    if (secret) assert.ok(retry.body.token === secret && ![...redis.values.values()].some((record) => record.includes(secret)));
+    if (secret) assert.ok(Object.values(retry.body).includes(secret) && ![...redis.values.values()].some((record) => record.includes(secret)));
     const reuses = [send({ ...body, ...changed }, { params: { [target]: "one" } }), ...(target ? [send(body, { params: { [target]: "two" } })] : [])];
     for (const reused of await Promise.all(reuses)) assert.deepEqual([reused.status, reused.body.code], [422, "idempotency_key_mismatch"]);
     const outage = await using({ ...makeNxRedis(), get: async () => { throw new Error("Redis unavailable"); } })(body);

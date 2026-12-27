@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { assertProblemBody } = require("./helpers/problem-document.cjs");
 const test = require("node:test");
 const { NextRequest, NextResponse } = require("next/server");
-const { load } = require("./task-route-loader.cjs");
+const { load, loadApiRoute } = require("./task-route-loader.cjs");
 const { loadRouteWrapper } = require("./helpers/mcp-route-wrapper.cjs");
 const { access: projectAccess, matches } = require("./helpers/agent-board-scope.cjs");
 
@@ -99,7 +99,7 @@ function fixture(options = {}) {
   mocks["@/lib/mcp/routeWrapper"] = loadRouteWrapper(mocks);
   const { POST } = load("src/app/api/mcp/tasks/waiting-on/route.ts", mocks);
   const session = load("src/lib/api/task-writes/waiting-on.ts", mocks).POST;
-  const pages = load("src/pages/api/tasks/waiting-on.ts", mocks).default;
+  const pages = loadApiRoute("tasks/waiting-on", mocks);
   const request = (body, raw = false) => new NextRequest("http://mcp.test/api/mcp/tasks/waiting-on", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
