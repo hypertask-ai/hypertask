@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { createHash } = require("node:crypto");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadStore(getRedis) {
@@ -15,8 +16,7 @@ test("normalizes idempotency keys", () => {
 
   assert.equal(normalizeIdempotencyKey(null), null);
   assert.equal(normalizeIdempotencyKey(undefined), null);
-  assert.equal(normalizeIdempotencyKey(""), null);
-  assert.equal(normalizeIdempotencyKey("   "), null);
+  for (const blank of ["", "   "]) assert.throws(() => normalizeIdempotencyKey(blank), /must not be blank/);
   assert.equal(normalizeIdempotencyKey("  retry-123  "), "retry-123");
   assert.equal(normalizeIdempotencyKey("x".repeat(256)), "x".repeat(256));
   assert.throws(
@@ -54,6 +54,7 @@ test("caches a successful response for 24 hours and flags replays", async () => 
       setCalls.push({ key, value, options });
       return "OK";
     },
+    eval: async (_script, _keyCount, key, _claim, next, ttl) => redis.set(key, next, "EX", ttl),
     del: async (key) => {
       values.delete(key);
       return 1;
@@ -87,23 +88,32 @@ test("caches a successful response for 24 hours and flags replays", async () => 
     idempotent_replayed: true,
   });
   assert.equal(producerCalls, 1);
-  const publish = setCalls.find((c) => c.options.includes(86_400));
+  const publish = setCalls.find((c) => c.options.includes(86_400) && !c.options.includes("NX"));
   assert.ok(publish, "expected a 24h publish SET");
   assert.deepEqual(JSON.parse(publish.value).response, { task: { id: 42 } });
   const claim = setCalls.find((c) => c.options.includes("NX"));
-  assert.ok(claim, "expected an NX pending-claim SET");
+  assert.ok(claim?.options.includes(86_400), "expected a 24h NX pending-claim SET");
 });
 
 function makeNxRedis() {
-  const values = new Map();
+  const values = new Map(), expiries = new Map();
+  const read = (key) => {
+    if (Date.now() >= expiries.get(key)) values.delete(key);
+    return values.get(key) ?? null;
+  };
   return {
     values,
-    get: async (key) => values.get(key) ?? null,
+    get: async (key) => read(key),
     set: async (key, value, ...options) => {
       const nx = options.includes("NX");
-      if (nx && values.has(key)) return null;
+      if (nx && read(key) !== null) return null;
       values.set(key, value);
+      expiries.set(key, Date.now() + options[1] * 1000);
       return "OK";
+    },
+    async eval(_script, _keyCount, key, claim, next, ttl) {
+      if (![null, claim].includes(read(key))) return 0;
+      return next === "" ? this.del(key) : this.set(key, next, "EX", ttl);
     },
     del: async (key) => {
       values.delete(key);
@@ -250,6 +260,116 @@ for (const [name, fail, held] of failures) {
     }
   });
 }
+
+const createTask = (redis, body, producer) =>
+  loadStore(async () => redis).withIdempotency("create_task", 6, "k", body, producer);
+
+test("a retry 301 seconds after a server error is refused instead of written twice", async (context) => {
+  let now = 0;
+  context.mock.method(Date, "now", () => now);
+  const redis = makeNxRedis();
+  await assert.rejects(createTask(redis, { title: "A" }, async () => { throw new Error("socket closed"); }));
+  now += 301_000;
+  const { response, body } = await refusalFrom(async () => redis, "k", { title: "A" }, mustNotRun);
+  assert.deepEqual([response.status, body.code], [409, "idempotency_outcome_unknown"]);
+});
+
+test("a saved write whose response could not be stored is never run again", async (context) => {
+  context.mock.method(console, "warn", () => {});
+  let now = 0;
+  context.mock.method(Date, "now", () => now);
+  const redis = makeNxRedis();
+  const down = async () => { throw new Error("Redis unavailable"); };
+  const failsAfterClaim = { ...redis, eval: down, set: (...args) => (args.includes("NX") ? redis.set(...args) : down()) };
+  assert.deepEqual(await createTask(failsAfterClaim, { title: "A" }, async () => ({ task: { id: 1 } })), { task: { id: 1 } });
+  now += 901_000;
+  const { body } = await refusalFrom(async () => redis, "k", { title: "A" }, mustNotRun);
+  assert.equal(body.code, "idempotency_outcome_unknown");
+});
+
+test("a running request answers 409 with Retry-After, then outcome unknown once it is stale", async (context) => {
+  let now = 0;
+  context.mock.method(Date, "now", () => now);
+  const redis = makeNxRedis();
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const first = createTask(redis, { title: "A" }, () => gate);
+  const running = await refusalFrom(async () => redis, "k", { title: "A" }, mustNotRun);
+  assert.deepEqual([running.response.status, running.body.code], [409, "idempotency_in_progress"]);
+  assert.equal(running.response.headers.get("Retry-After"), "2");
+  now += 901_000;
+  const stale = await refusalFrom(async () => redis, "k", { title: "A" }, mustNotRun);
+  assert.equal(stale.body.code, "idempotency_outcome_unknown");
+  release({ task: { id: 1 } });
+  await first;
+});
+
+for (const [name, finish] of [
+  ["completes", (gate) => gate.then(() => ({ task: { id: 1 } }))],
+  ["is refused", (gate) => gate.then(() => { throw new PolicyError("Too long"); })],
+]) {
+  test(`an expired request that ${name} late leaves the newer claim alone`, async (context) => {
+    let now = 0;
+    context.mock.method(Date, "now", () => now);
+    const redis = makeNxRedis();
+    let release;
+    const expired = createTask(redis, { title: "A" }, () => finish(new Promise((resolve) => { release = resolve; })));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    now += 86_401_000;
+    await createTask(redis, { title: "A" }, async () => ({ task: { id: 2 } }));
+    release();
+    await expired.catch((error) => assert.ok(error instanceof PolicyError));
+    assert.deepEqual(await createTask(redis, { title: "A" }, mustNotRun), { task: { id: 2 }, idempotent_replayed: true });
+  });
+}
+
+test("a waiting request runs once its refused peer frees the key", async () => {
+  const redis = makeNxRedis();
+  let refuse;
+  const refused = createTask(redis, { title: "A" }, () => new Promise((_resolve, reject) => { refuse = reject; }));
+  const rejection = assert.rejects(refused, PolicyError);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const waiting = createTask(redis, { title: "A" }, async () => ({ task: { id: 2 } }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  refuse(new PolicyError("Too long"));
+  await rejection;
+  assert.deepEqual(await waiting, { task: { id: 2 } });
+});
+
+test("reordered JSON fields replay, reordered lists do not, and earlier records still match", async () => {
+  const redis = makeNxRedis();
+  await createTask(redis, { b: { d: 1, c: [1, 2] }, a: 1 }, async () => ({ task: { id: 1 } }));
+  const replay = { task: { id: 1 }, idempotent_replayed: true };
+  assert.deepEqual(await createTask(redis, { a: 1, b: { c: [1, 2], d: 1 } }, mustNotRun), replay);
+  const changed = await refusalFrom(async () => redis, "k", { a: 1, b: { c: [2, 1], d: 1 } }, mustNotRun);
+  assert.equal(changed.response.status, 422);
+
+  const body = { b: 1, a: 2 };
+  const bodyHash = createHash("sha256").update(JSON.stringify({ body })).digest("hex");
+  for (const key of redis.values.keys()) redis.values.set(key, JSON.stringify({ bodyHash, response: { task: { id: 1 } } }));
+  assert.deepEqual(await createTask(redis, body, mustNotRun), replay);
+});
+
+test("a blank Idempotency-Key header is refused with 400 before the write", async () => {
+  const { withIdempotentResponse } = loadModule("src/lib/mcp/idempotency/idempotentResponse.ts", {
+    "@/lib/redis": { getRedis: mustNotRun }, "@/lib/api/refusal": refusalModule,
+    "./authorizeReplay": { authorizeIdempotencyReplay: async () => {} },
+  });
+  const response = await withIdempotentResponse({
+    request: new Request("http://localhost/api/mcp/write", { headers: { "Idempotency-Key": "   " } }),
+    operation: "create_label", ctx: { user: { id: 6 }, agentId: null, teamScope: null }, projectId: 15, requestBody: {},
+  }, mustNotRun);
+  const body = await response.json();
+  assert.deepEqual([response.status, body.code, body.field], [400, "invalid_field", "Idempotency-Key"]);
+});
+
+test("an MCP call without a session derives no key, so separate chats cannot collide", () => {
+  const { idempotencyKeyForInvocation } = loadModule("src/lib/mcp-server/utils/invocation-idempotency.ts");
+  const key = (sessionId) =>
+    idempotencyKeyForInvocation("create_task", { requestId: "1", clientFingerprint: "shared-token", sessionId }, { title: "A" });
+  for (const missing of [undefined, "", "  "]) assert.equal(key(missing), undefined);
+  assert.notEqual(key("chat-a"), key("chat-b"));
+});
 
 const teamScope = { teamId: "team", accessBinding: "owner:account:1" };
 function loadOperation(file, { redis, prisma, scope = null, stubs = {} }) {

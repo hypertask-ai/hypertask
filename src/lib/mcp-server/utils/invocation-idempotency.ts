@@ -30,7 +30,7 @@ export function idempotencyKeyForInvocation(
   invocation?: McpInvocationIdentity,
   requestPayload?: unknown
 ): string | undefined {
-  if (!invocation || invocation.requestId.trim() === '') return undefined;
+  if (!invocation?.sessionId?.trim() || invocation.requestId.trim() === '') return undefined;
 
   const digest = crypto
     .createHash('sha256')
@@ -38,7 +38,7 @@ export function idempotencyKeyForInvocation(
       JSON.stringify({
         operation,
         clientFingerprint: invocation.clientFingerprint,
-        sessionId: invocation.sessionId ?? null,
+        sessionId: invocation.sessionId,
         requestId: invocation.requestId,
         requestPayload,
       })

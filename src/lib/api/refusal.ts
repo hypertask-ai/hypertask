@@ -18,7 +18,7 @@ export type Refusal =
   | { status: 402; reason: typeof REFUSAL_REASON.planLimitReached; limit: PlanLimit; max: number; message: string }
   | { status: 403; reason: typeof REFUSAL_REASON.forbidden; field?: string; message: string }
   | { status: 404; reason: typeof REFUSAL_REASON.notFound; field?: string; message: string }
-  | { status: 409; reason: string; message: string }
+  | { status: 409; reason: string; retryAfterSeconds?: number; message: string }
   | { status: 413; reason: typeof REFUSAL_REASON.payloadTooLarge; field?: string; message: string }
   | { status: 429; reason: typeof REFUSAL_REASON.rateLimited; retryAfterSeconds?: number; message: string }
   | { status: 503; reason: string; retryAfterSeconds: number; message: string }
@@ -69,7 +69,7 @@ export function refusalResponse(refusal: Refusal, request?: Request): NextRespon
     status: refusal.status,
     headers: {
       'Content-Type': PROBLEM_CONTENT_TYPE,
-      ...((refusal.status === 429 || refusal.status === 503) && refusal.retryAfterSeconds !== undefined
+      ...((refusal.status === 409 || refusal.status === 429 || refusal.status === 503) && refusal.retryAfterSeconds !== undefined
         ? { 'Retry-After': String(refusal.retryAfterSeconds) }
         : {}),
     },

@@ -133,7 +133,7 @@ test("create_task accepts inline attachments and returns their public URLs", asy
       title: "Task with evidence",
       attachments: [FILE],
     },
-    { requestId: "create-41", clientFingerprint: "token-a" }
+    { requestId: "create-41", clientFingerprint: "token-a", sessionId: "chat-a" }
   );
 
   assert.equal(result.success, true);
@@ -156,6 +156,9 @@ test("create_task accepts inline attachments and returns their public URLs", asy
     files: [FILE],
   });
   assert.equal(client.requests[1].requestOptions.timeoutMs, 660000);
+  await new TaskService(client).createTask({ project_id: 15, title: "Again" }, { requestId: "create-41", clientFingerprint: "token-a" });
+  assert.equal(client.requests.at(-1).url, "/mcp/tasks/create");
+  assert.equal(client.requests.at(-1).options.headers?.["Idempotency-Key"], undefined);
 });
 
 test("update_task permits an attachment-only update", async () => {
@@ -276,7 +279,7 @@ test("add_comment attaches files to the comment returned by the mutation", async
       text: "<p>Evidence</p>",
       attachments: [FILE],
     },
-    { requestId: "comment-73", clientFingerprint: "token-a" }
+    { requestId: "comment-73", clientFingerprint: "token-a", sessionId: "chat-a" }
   );
 
   assert.equal(result.success, true);
@@ -291,6 +294,9 @@ test("add_comment attaches files to the comment returned by the mutation", async
     comment_id: 73,
     files: [FILE],
   });
+  await new CommentService(client).addComment({ ticket_number: "HTPR-3099", text: "<p>Again</p>" }, { requestId: "comment-73", clientFingerprint: "token-a" });
+  assert.equal(client.requests.at(-1).url, "/mcp/comments");
+  assert.equal(client.requests.at(-1).options.headers?.["Idempotency-Key"], undefined);
 });
 
 test("a post-create upload failure reports partial success without inviting duplicates", async () => {
@@ -335,7 +341,7 @@ test("an attachment error response may omit the attachments array", async () => 
       title: "Updated before upload",
       attachments: [FILE],
     },
-    { requestId: "update-46", clientFingerprint: "token-a" }
+    { requestId: "update-46", clientFingerprint: "token-a", sessionId: "chat-a" }
   );
 
   assert.equal(result.success, true);
@@ -346,6 +352,9 @@ test("an attachment error response may omit the attachments array", async () => 
     client.requests[0].options.headers["Idempotency-Key"],
     /^mcp-invocation-[a-f0-9]{64}$/
   );
+  await new TaskService(client).updateTask({ ticket_number: "HTPR-46", title: "Again" }, { requestId: "update-46", clientFingerprint: "token-a" });
+  assert.equal(client.requests.at(-1).url, "/mcp/tasks/update");
+  assert.equal(client.requests.at(-1).options.headers?.["Idempotency-Key"], undefined);
 });
 
 test("the attachment endpoint accepts and forwards project_id + unique_index", () => {
@@ -1565,8 +1574,8 @@ test("oversized remote response bodies cancel their reader", async () => {
   assert.equal(cancelled, true);
 });
 
-test("stateless invocation keys are stable and scoped by token and operation", () => {
-  const invocation = { requestId: "77", clientFingerprint: "token-a" };
+test("invocation keys need a session and are scoped by token and operation", () => {
+  const invocation = { requestId: "77", clientFingerprint: "token-a", sessionId: "chat-a" };
   const payload = { title: "first", attachments: [FILE] };
   const key = idempotencyKeyForInvocation("create_task", invocation, payload);
   assert.equal(
@@ -1599,11 +1608,7 @@ test("stateless invocation keys are stable and scoped by token and operation", (
       payload
     )
   );
-  assert.equal(
-    idempotencyKeyForInvocation("create_task", {
-      requestId: "",
-      clientFingerprint: "token-a",
-    }, payload),
-    undefined
-  );
+  for (const missing of [{ requestId: "" }, { sessionId: undefined }]) {
+    assert.equal(idempotencyKeyForInvocation("create_task", { ...invocation, ...missing }, payload), undefined);
+  }
 });

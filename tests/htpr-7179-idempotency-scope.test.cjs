@@ -10,7 +10,7 @@ for (const mode of ['WATCH', 'ENFORCE', 'FLAG_ERROR']) {
     const redis = {
       get: async key => cached.get(key) ?? null,
       set: async (key, value, ...options) => { if (options.includes('NX') && cached.has(key)) return null; cached.set(key, value); return 'OK'; },
-      del: async key => cached.delete(key),
+      eval: async (_script, _keyCount, key, claim, next) => cached.get(key) === claim && (next ? cached.set(key, next) : cached.delete(key)),
     };
     f.prisma.view = f.model(f.projects.map(project => ({ id: `view-${project.id}`, project_view: { projectId: project.id, project } })), 'view');
     f.prisma.report = f.model(f.tasks.map(task => ({ id: task.id, project: task.project })), 'report');
@@ -56,7 +56,7 @@ for (const mode of ['WATCH', 'ENFORCE', 'FLAG_ERROR']) {
       assert.equal(writes, 1);
       const lookup = f.prisma.task.findFirst;
       f.prisma.task.findFirst = async () => { throw new Error('fixture lookup unavailable'); };
-      await assert.rejects(cache.withIdempotency('create_task', f.user.id, 'fixture', {}, producer, f.agent.id, teamScope), cache.IdempotencyAccessError);
+      await assert.rejects(cache.withIdempotency('create_task', f.user.id, 'fixture', {}, producer, f.agent.id, teamScope), cache.IdempotencyStoreUnavailableError);
       assert.equal(writes, 1, 'lookup errors cannot repeat a protected write');
       f.prisma.task.findFirst = lookup;
       f.tasks[0].project = f.projects[3]; f.tasks[0].projectId = 25;
