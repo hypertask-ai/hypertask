@@ -10,6 +10,7 @@ import useDebounce from "@/hooks/General/useDebounce";
 import useHandleKeydownBasic from "@/hooks/General/useHandleKeydownBasic";
 import useHandleMouseGlobal from "@/hooks/General/useHandleMouse";
 import globalConstants from "@/lib/constants";
+import { postJson } from "@/lib/httpClient";
 import { ITask } from "@/models/model";
 import React, { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
@@ -49,14 +50,10 @@ const SubtaskLinkingModal: React.FC<ISubtaskLinking> = ({
     const option = index - offset >= 0 ? filteredOptions[index - offset] : undefined;
     if (!option) return toggleCreateSubTask();
     toast.promise(
-      fetch(globalConstants.addParentTaskRoute, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          orphanId: option.id,
-          parentId: id,
-          searchQuery: keyword.length > 0 ? keyword : undefined,
-        }),
+      postJson(globalConstants.addParentTaskRoute, {
+        orphanId: option.id,
+        parentId: id,
+        searchQuery: keyword.length > 0 ? keyword : undefined,
       }),
       {
         loading: "Adding sub-task",

@@ -148,6 +148,7 @@ export default defineConfig([
     plugins: { import: nextConfigs[0].plugins["import"] },
     rules: {
       "import/no-duplicates": "error",
+      "no-duplicate-case": "error",
     },
   },
   {

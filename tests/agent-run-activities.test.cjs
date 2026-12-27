@@ -247,6 +247,7 @@ function fakeDatabase(initialRuns = [], initialActivities = []) {
         return { count: matching.length };
       },
     },
+    agent: { findUnique: async () => ({ permissions: { role: "write" } }) },
     user: {
       findUnique: async ({ where }) =>
         where.id === 6
@@ -509,7 +510,7 @@ function loadService({
     },
   });
   const servicePath = "src/lib/agentRuns/service.ts";
-  for (const p of [servicePath, "src/lib/agentRuns/chatTurn.ts"]) reloadModule(p);
+  for (const p of [servicePath, "src/lib/agentRuns/chatTurn.ts", "src/lib/agentRuns/taskResponseComment.ts", "src/lib/mcp/agents/scopes.ts"]) reloadModule(p);
   return {
     service: load(servicePath),
     db,

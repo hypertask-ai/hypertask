@@ -49,7 +49,7 @@ test("mention and assignment outbox rows share their domain transactions", () =>
   const sweep = read("src/pages/api/queues/sweep.ts");
   const labelClassifier = read("src/lib/ai/labelClassifier.ts");
   const assignLabel = read("src/pages/api/labels/assignLabel.ts");
-  const createLabel = read("src/pages/api/labels/createLabel.ts");
+  const createLabel = read("src/app/api/labels/createLabel/route.ts");
   const outbox = read("src/lib/agentWebhooks/outbox.ts");
 
   assert.match(comments, /prisma\.\$transaction\(async \(tx\) =>/);

@@ -107,7 +107,7 @@ export function actionableToolError(error: unknown, hints: ErrorHints = {}): str
   return `${safe.replace(/[.!]$/, '')}. Check the action's required parameters and permissions before retrying.`
 }
 
-function redactModelFacingMessage(raw: string): string {
+export function redactModelFacingMessage(raw: string): string {
   const message = raw.replace(/^Error:\s*/i, '').trim()
   return message.replace(/(?:Bearer\s+\S+|\b(?:htmk_|htk_)[\w-]+|\beyJ[\w.-]+)/gi, '[redacted]').slice(0, 600)
 }
@@ -154,6 +154,8 @@ export async function executeToolResult(
       ...(tool.outputSchema && structured ? { structuredContent: structured } : {}),
     }
   } catch (error) {
+    const toolResult = (error as { toolResult?: CallToolResult } | null)?.toolResult
+    if (toolResult) return toolResult
     const documentedFields = (error as { documentedFields?: string[] } | null)?.documentedFields
     return toolErrorResult(error, { ...tool.errorHints, fields: documentedFields ?? tool.documentedFields ?? Object.keys(tool.parameters.shape) })
   }
@@ -189,6 +191,21 @@ function conciseValue(value: unknown): unknown {
     result[key] = conciseValue(item)
   }
   return result
+}
+
+const CONCISE_DESCRIPTION_LENGTH = 2000
+
+function singleTaskDescription(source: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!source || !Array.isArray(source.tasks) || source.tasks.length !== 1) return null
+  if (Object.keys(source).some((key) => key !== 'success' && key !== 'tasks')) return null
+  const description: unknown = source.tasks[0]?.description
+  if (typeof description !== 'string') return null
+  return {
+    description: description.slice(0, CONCISE_DESCRIPTION_LENGTH),
+    ...(description.length > CONCISE_DESCRIPTION_LENGTH ? {
+      description_truncated: `Showing ${CONCISE_DESCRIPTION_LENGTH} of ${description.length} characters. Use response_format=detailed to read the full description.`,
+    } : {}),
+  }
 }
 
 const RESOURCE_COLLECTION_KEYS = new Set([
@@ -244,7 +261,11 @@ export function formatToolResponse(
   if (readOnly) data = bound(data)
   const projected = readOnly ? project?.(data) : null
   if (projected) data = projected.envelope
-  if (readOnly && format === 'concise') data = conciseValue(data)
+  if (readOnly && format === 'concise') {
+    data = conciseValue(data)
+    const description = serverPaginated || projected ? null : singleTaskDescription(original)
+    if (description) data = { ...(data as Record<string, unknown>), tasks: (data as { tasks: Record<string, unknown>[] }).tasks.map((task) => ({ ...task, ...description })) }
+  }
   if (projected) data = { ...(data as Record<string, unknown>), ...projected.rows }
   const nextCursor = original?.nextCursor ?? original?.next_cursor
   hasMore ||= original?.has_more === true || Boolean(nextCursor)

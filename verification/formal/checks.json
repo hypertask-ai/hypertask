@@ -120,7 +120,9 @@
         {"name": "NoRecursiveCodeMode", "expect": "holds"},
         {"name": "CallsWithinCap", "expect": "holds"},
         {"name": "CallerScopeOnly", "expect": "holds"},
-        {"name": "NoPostDeadlineDispatch", "expect": "holds"}
+        {"name": "NoPostDeadlineDispatch", "expect": "holds"},
+        {"name": "LateCallDrop", "expect": "holds"},
+        {"name": "SerializedWrites", "expect": "holds"}
       ]
     },
     "code-mode-sandbox-bug": {
@@ -128,7 +130,58 @@
       "config": "verification/formal/code-mode-sandbox/BugNoRecursionOrDeadlineGuard.cfg",
       "properties": [
         {"name": "NoRecursiveCodeMode", "expect": "violated", "witness": ["Submit", "Dispatch"]},
-        {"name": "NoPostDeadlineDispatch", "expect": "violated", "witness": ["Submit", "DeadlinePasses", "Dispatch"]}
+        {"name": "NoPostDeadlineDispatch", "expect": "violated", "witness": ["Submit", "DeadlinePasses", "Dispatch"]},
+        {"name": "LateCallDrop", "expect": "violated", "witness": ["DeadlinePasses", "LateArrive", "Dispatch"]}
+      ]
+    },
+    "code-mode-sandbox-planned-query": {
+      "spec": "verification/formal/code-mode-sandbox/CodeModeSandbox.tla",
+      "config": "verification/formal/code-mode-sandbox/PlannedQueryMode.cfg",
+      "properties": [
+        {"name": "ReadOnlyScope", "expect": "holds"},
+        {"name": "JournalComplete", "expect": "holds"},
+        {"name": "ParallelReadBound", "expect": "holds"},
+        {"name": "SerializedWrites", "expect": "holds"},
+        {"name": "LateCallDrop", "expect": "holds"},
+        {"name": "CallsWithinCap", "expect": "holds"}
+      ]
+    },
+    "code-mode-sandbox-planned-caller-cap": {
+      "spec": "verification/formal/code-mode-sandbox/CodeModeSandbox.tla",
+      "config": "verification/formal/code-mode-sandbox/PlannedCallerCap.cfg",
+      "properties": [
+        {"name": "PerCallerConcurrencyBound", "expect": "holds"},
+        {"name": "OtherCallerNotStarved", "expect": "holds"}
+      ]
+    },
+    "code-mode-sandbox-bug-write-in-query": {
+      "spec": "verification/formal/code-mode-sandbox/CodeModeSandbox.tla",
+      "config": "verification/formal/code-mode-sandbox/BugWriteInQuery.cfg",
+      "properties": [
+        {"name": "ReadOnlyScope", "expect": "violated", "witness": ["Submit", "Dispatch"]}
+      ]
+    },
+    "code-mode-sandbox-bug-missing-journal": {
+      "spec": "verification/formal/code-mode-sandbox/CodeModeSandbox.tla",
+      "config": "verification/formal/code-mode-sandbox/BugMissingJournal.cfg",
+      "properties": [
+        {"name": "JournalComplete", "expect": "violated", "witness": ["Submit", "Dispatch", "TearDown"]}
+      ]
+    },
+    "code-mode-sandbox-bug-unbounded-parallel": {
+      "spec": "verification/formal/code-mode-sandbox/CodeModeSandbox.tla",
+      "config": "verification/formal/code-mode-sandbox/BugUnboundedParallel.cfg",
+      "properties": [
+        {"name": "ParallelReadBound", "expect": "violated", "witness": ["Dispatch", "Dispatch", "Dispatch", "Dispatch", "Dispatch"]},
+        {"name": "SerializedWrites", "expect": "violated", "witness": ["Submit", "Submit", "Dispatch", "Dispatch"]}
+      ]
+    },
+    "code-mode-sandbox-bug-no-caller-cap": {
+      "spec": "verification/formal/code-mode-sandbox/CodeModeSandbox.tla",
+      "config": "verification/formal/code-mode-sandbox/BugNoCallerCap.cfg",
+      "properties": [
+        {"name": "PerCallerConcurrencyBound", "expect": "violated", "witness": ["Admit", "Admit"]},
+        {"name": "OtherCallerNotStarved", "expect": "violated", "witness": ["Admit", "Admit"]}
       ]
     }
   }

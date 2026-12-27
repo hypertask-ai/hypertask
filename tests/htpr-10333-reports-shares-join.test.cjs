@@ -106,7 +106,15 @@ test("getSharedTaskInfo joins relations and checkIfBoardMember slims selects", a
   let sharedArgs;
   const { getSharedTaskInfo } = loadSharedTask({
     taskSharing: {
-      findFirst: async (args) => { sharedArgs = args; return { id: "s1", task: { id: 1, projectId: 7, Task_Summary: [] } }; },
+      findFirst: async (args) => { sharedArgs = args; return {
+        id: "s1",
+        task: {
+          id: 1, projectId: 7, Task_Summary: [], subTasks: [], parentTask: null,
+          description_: null, priority: null, estimate: null,
+          project: { id: 7, name: "board", title: "Board" },
+          user: { displayName: "Avery", photoURL: null },
+        },
+      }; },
     },
   });
   assert.equal((await getSharedTaskInfo("s1")).id, "s1");
