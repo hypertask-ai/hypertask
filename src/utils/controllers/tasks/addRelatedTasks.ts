@@ -73,21 +73,37 @@ export const addRelatedTasks = async (relations: any, userId: number, agentId?: 
       };
     const relationAdded = [];
     if (relatedTasks && relatedTasks.length > 0) {
-      for (const related of relatedTasks) {
-        const relatedProjectId = parseInt(related.projectId);
-        if (!accessibleProjectIdSet.has(relatedProjectId)) continue;
-
-        const taskToFind = await prisma.task.findFirst({
+      const targetPairs: { projectId: number; uniqueIndex: number }[] = relatedTasks
+        .map((related: any) => ({
+          projectId: parseInt(related.projectId),
+          uniqueIndex: parseInt(related.uniqueIndex),
+        }))
+        .filter(({ projectId }: { projectId: number }) => accessibleProjectIdSet.has(projectId));
+      const targetTasksByKey = new Map<string, { id: number; title: string }>();
+      if (targetPairs.length > 0) {
+        const targetTasks = await prisma.task.findMany({
           where: {
-            uniqueIndex: parseInt(related.uniqueIndex),
-            projectId: relatedProjectId,
+            OR: targetPairs,
             ...(teamScope == null ? {} : { project: getProjectWhere(userId, agentId, teamScope) }),
           },
           select: {
             id: true,
             title: true,
+            projectId: true,
+            uniqueIndex: true,
           },
         });
+        for (const { id, title, projectId, uniqueIndex } of targetTasks) {
+          targetTasksByKey.set(`${projectId}:${uniqueIndex}`, { id, title });
+        }
+      }
+      for (const related of relatedTasks) {
+        const relatedProjectId = parseInt(related.projectId);
+        if (!accessibleProjectIdSet.has(relatedProjectId)) continue;
+
+        const taskToFind = targetTasksByKey.get(
+          `${relatedProjectId}:${parseInt(related.uniqueIndex)}`
+        ) ?? null;
         console.log("🚀 ~ addRelatedTasks ~ taskToFind:", taskToFind);
 
         if (taskToFind) {

@@ -28,6 +28,7 @@ async function loadBoard(boardId: number) {
   return prisma.project.findUnique({
     where: { id: boardId },
     select: { id: true, teamId: true, seeded: true, owner: { select: { id: true, uid: true, email: true } } },
+    relationLoadStrategy: "join",
   });
 }
 

@@ -116,6 +116,7 @@ const findDurableHeartbeatMessages = (
       sessionId: true,
       session: { select: { userId: true, agentId: true } },
     },
+    relationLoadStrategy: "join",
   });
 
 const restoreClaim = (
