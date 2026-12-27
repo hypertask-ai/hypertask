@@ -151,7 +151,7 @@ for (const typed of [false, true]) {
     for (const [projectId, status] of [[7049, 404], [7050, 200], [7051, 200], [7052, 404]]) {
       test(`${typed ? "typed" : "legacy"} mention search (${param}): board ${projectId} returns ${status}`, async () => {
         const h = harness();
-        const response = await h.request(typed ? "src/lib/api/task-writes/search-by-param.ts" : "src/pages/api/tasks/searchByParam.ts",
+        const response = await h.request(typed ? "src/lib/api/task-writes/search-by-param.ts" : "tasks/searchByParam",
           { param, projectId: String(projectId) }, typed);
         assert.equal(response.status, status);
         if (status === 200) {

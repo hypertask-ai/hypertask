@@ -128,6 +128,7 @@ export async function imageResizer  (file:File)  {
 
 
     } catch (err) {
+      console.warn("[imageResizer] Could not resize the image", err instanceof Error ? err.message : "unknown");
     }
   return undefined;
 }
