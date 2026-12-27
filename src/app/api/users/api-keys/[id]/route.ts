@@ -90,7 +90,10 @@ export async function PATCH(
       )
     }
 
-    const raw: unknown = await request.json().catch(() => null)
+    const raw: unknown = await request.json().catch((error: unknown) => {
+      console.warn('[api-keys/update] invalid JSON body', { errorName: error instanceof Error ? error.name : 'unknown' })
+      return null
+    })
     const parsed = updateApiKeySchema.safeParse(raw)
     if (!parsed.success) {
       const missingKey =

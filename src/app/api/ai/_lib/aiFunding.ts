@@ -436,6 +436,10 @@ async function readAnthropicSpendFromUsageTable(month: string): Promise<number |
   }
 }
 
+function warnFundingFailure(stage: string, error: unknown): void {
+  console.warn(`[ai-funding] ${stage} failed`, { errorName: error instanceof Error ? error.name : "unknown" });
+}
+
 async function readAnthropicSpendFromRedis(month: string): Promise<number | null> {
   try {
     const redis = await getRedis();
@@ -464,7 +468,9 @@ export async function getAnthropicMonthlySpendUsd(now = new Date()): Promise<num
       const redis = await getRedis();
       const micro = Math.ceil(dbSpend * MICRO_USD_PER_USD);
       await redis.set(anthropicSpendRedisKey(month), String(micro), "EX", MONTH_TTL_SECONDS, "NX");
-    } catch {}
+    } catch (error) {
+      warnFundingFailure("spend counter seed", error);
+    }
   }
   spendCache = {
     month,
@@ -494,7 +500,9 @@ export async function recordAnthropicMonthlySpend(
     const micro = Math.ceil(costUsd * MICRO_USD_PER_USD);
     await redis.incrby(key, micro);
     await redis.expire(key, MONTH_TTL_SECONDS);
-  } catch {}
+  } catch (error) {
+    warnFundingFailure("spend counter update", error);
+  }
 }
 
 export async function recordAnthropicCreditExhausted(now = new Date()): Promise<void> {
@@ -508,7 +516,9 @@ export async function recordAnthropicCreditExhausted(now = new Date()): Promise<
       "EX",
       ANTHROPIC_CREDIT_EXHAUSTED_COOLDOWN_SECONDS,
     );
-  } catch {}
+  } catch (error) {
+    warnFundingFailure("credit cooldown write", error);
+  }
 }
 
 async function isAnthropicCreditExhaustedCooldownActive(now: Date): Promise<boolean> {
@@ -522,7 +532,9 @@ async function isAnthropicCreditExhaustedCooldownActive(now: Date): Promise<bool
       creditExhaustedUntil.set(ANTHROPIC_CREDIT_EXHAUSTED_REDIS_KEY, until);
       return true;
     }
-  } catch {}
+  } catch (error) {
+    warnFundingFailure("credit cooldown read", error);
+  }
   return false;
 }
 
@@ -586,7 +598,9 @@ async function claimDailyIncidentSlot(
       reportedIncidentKeys.add(memoryKey);
       return false;
     }
-  } catch {}
+  } catch (error) {
+    warnFundingFailure("incident dedupe", error);
+  }
   reportedIncidentKeys.add(memoryKey);
   return true;
 }
@@ -637,7 +651,7 @@ export async function reportAiFundingIncident(args: {
       teamId: args.teamId ?? null,
       feature: args.feature ?? null,
     },
-  }).catch(() => undefined);
+  }).catch((error: unknown) => warnFundingFailure("incident report", error));
   return true;
 }
 

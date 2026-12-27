@@ -191,7 +191,9 @@ async function alertBilledFallback(key: string, reason: string, ttlSeconds: numb
     await reportError({ source: "server", minimumOccurrences: 1,
       fingerprintKey: `${key}:${reason}`, message: `AI billed allowance uses estimate accounting; scope ${key}; reason ${reason}`,
       extra: { route: "/api/ai", stage: "billed-fallback" } });
-  } catch {}
+  } catch (error) {
+    console.warn("[billed-allowance] fallback alert failed", { errorName: error instanceof Error ? error.name : "unknown" });
+  }
 }
 
 const REFRESH_BILLED_SCRIPT = `

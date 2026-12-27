@@ -39,7 +39,10 @@ export async function POST(
     }
 
     const parsed = rotateApiKeySchema.safeParse(
-      (await request.json().catch(() => ({}))) ?? {}
+      (await request.json().catch((error: unknown) => {
+        console.warn('[api-keys/rotate] unreadable JSON body, using defaults', { errorName: error instanceof Error ? error.name : 'unknown' })
+        return {}
+      })) ?? {}
     )
     if (!parsed.success) {
       return NextResponse.json(
