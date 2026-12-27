@@ -1,5 +1,6 @@
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
@@ -123,9 +124,13 @@ export async function POST(request: NextRequest) {
     const problem = identifierProblem(resolved)
     if (problem || !resolved.task) return problem ?? notFound()
 
+    const task = resolved.task
+    return await withIdempotentResponse(
+      { request, operation: 'create_task_evidence', ctx, projectId: task.projectId, requestBody: body },
+      async () => {
     const evidence = await prisma.taskEvidence.create({
       data: {
-        taskId: resolved.task.id,
+        taskId: task.id,
         type: parsed.value.type,
         title: parsed.value.title,
         url: parsed.value.url,
@@ -139,6 +144,8 @@ export async function POST(request: NextRequest) {
     })
 
     return NextResponse.json({ success: true, evidence }, { status: 201 })
+      },
+    )
   } catch (error) {
     const identifierResponse = taskIdentifierErrorResponse(error)
     if (identifierResponse) return identifierResponse

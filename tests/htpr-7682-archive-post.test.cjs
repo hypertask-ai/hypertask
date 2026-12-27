@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { asPagesHandler } = require("./helpers/app-route-as-pages.cjs");
 
 const stubs = {};
 function stubModule(relativePath, exports) {
@@ -34,7 +35,7 @@ function loadHandler({ session = { userId: 6 } } = {}) {
     updateMany: async () => ({ count: 1 }),
     update: async (args) => { updates.push(args); return { ...inboxRow, ...args.data }; },
   } } });
-  return { handler: loadTs("src/pages/api/notifications/markAsDone.ts"), updates };
+  return { handler: asPagesHandler(loadTs("src/app/api/notifications/markAsDone/route.ts")), updates };
 }
 
 const request = (method, extra) => ({ method, query: {}, body: undefined, headers: {}, ...extra });

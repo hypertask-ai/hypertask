@@ -32,7 +32,8 @@ function getEmbedTitle(url: string): string {
         urlObj.searchParams.get('si')?.split('-')[0] || url.split('/').pop();
       title = `YouTube Video: ${videoId}`;
     }
-  } catch {
+  } catch (error) {
+    console.warn("[extractUrlsFromContent] Could not read the embed title", error instanceof Error ? error.name : "unknown");
   }
 
   return title;
@@ -84,7 +85,8 @@ export function buildMcpImageUrls(images: string[], taskId: number): IUrl[] {
 
       fileType = mimeTypeMap[extension] || 'image/jpeg';
       fileName = `image-${Date.now()}.${extension}`;
-    } catch {
+    } catch (error) {
+      console.warn("[extractUrlsFromContent] Could not read the image type", error instanceof Error ? error.name : "unknown");
     }
 
     return {

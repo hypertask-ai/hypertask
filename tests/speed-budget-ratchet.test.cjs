@@ -48,6 +48,29 @@ test('measures the root shell and every client chunk of a Next build', async () 
   assert.ok(measured.totalClientChunksGzipKB >= measured.rootShellGzipKB);
 });
 
+test('excludes server-only App Router route handler stubs while keeping real page chunks', async () => {
+  const { measureNextBuild, isServerOnlyAppRouteChunk } = await budgetHelpers;
+  const root = nextBuild();
+  mkdirSync(join(root, 'static', 'chunks', 'app', 'api', 'notifications'), { recursive: true });
+  mkdirSync(join(root, 'static', 'chunks', 'app', 'mcp'), { recursive: true });
+  mkdirSync(join(root, 'static', 'chunks', 'app', 'project'), { recursive: true });
+  mkdirSync(join(root, 'static', 'chunks', 'pages'), { recursive: true });
+  const apiStub = join(root, 'static', 'chunks', 'app', 'api', 'notifications', 'route-a1b2c3.js');
+  const mcpStub = join(root, 'static', 'chunks', 'app', 'mcp', 'route-d4e5f6.js');
+  const appPage = join(root, 'static', 'chunks', 'app', 'project', 'page-111111.js');
+  const pagesRoute = join(root, 'static', 'chunks', 'pages', 'route-222222.js');
+  writeFileSync(apiStub, 'a'.repeat(512));
+  writeFileSync(mcpStub, 'b'.repeat(512));
+  writeFileSync(appPage, 'c'.repeat(2048));
+  writeFileSync(pagesRoute, 'd'.repeat(2048));
+  assert.equal(isServerOnlyAppRouteChunk(root, apiStub), true);
+  assert.equal(isServerOnlyAppRouteChunk(root, mcpStub), true);
+  assert.equal(isServerOnlyAppRouteChunk(root, appPage), false);
+  assert.equal(isServerOnlyAppRouteChunk(root, pagesRoute), false);
+  const measured = measureNextBuild(root);
+  assert.equal(measured.clientChunkCount, 6);
+});
+
 test('passes a build that sits inside every ceiling', async () => {
   const { measureNextBuild, evaluateBundleBudget } = await budgetHelpers;
   const result = evaluateBundleBudget(measureNextBuild(nextBuild()), budget());

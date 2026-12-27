@@ -274,7 +274,7 @@ function loadFinalizeRoute({ linked = false } = {}) {
     stubs[request] ?? originalLoad(request, parent, isMain);
   try {
     for (const file of [
-      "src/pages/api/tasks/uploadFinalize.ts",
+      "src/app/api/tasks/uploadFinalize/route.ts",
       "src/lib/api/task-writes/upload-finalize.ts",
     ]) {
       delete require.cache[path.join(root, file)];
@@ -289,9 +289,13 @@ function loadFinalizeRoute({ linked = false } = {}) {
         cache: false,
       },
     );
-    const route = load(
-      path.join(root, "src/pages/api/tasks/uploadFinalize.ts"),
-    );
+    const { POST } = load(path.join(root, "src/app/api/tasks/uploadFinalize/route.ts"));
+    const route = { default: async ({ method, body }, res) => {
+      const response = await POST(new Request("https://example.invalid/api/tasks/uploadFinalize", {
+        method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+      }));
+      res.status(response.status).json(await response.json());
+    } };
     return { route, deleted, linkCalls };
   } finally {
     Module._load = originalLoad;

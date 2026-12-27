@@ -9,6 +9,7 @@
 - `budget-override` `MCP_RATE_LIMIT_PER_MINUTE` and `MCP_AGENT_RATE_LIMIT_PER_MINUTE` win over both the flag and the defaults.
 - `refresh-window` `src/app/api/mcp/token/refresh/route.ts` limits token refreshes per client IP to 10 a minute. With `htpr-10150-relaxed-mcp-rate-limits` on for the caller the ceiling is 120 a minute, and `MCP_REFRESH_RATE_LIMIT_PER_MINUTE` overrides that 120. An opaque `htk_` key carries no user id, so it keeps 10 even at Everyone because `userId === 0` exits before the flag lookup. Its 429 `Retry-After` is read from the live Redis TTL.
 - `create-retry-keys` The create routes under `src/app/api` for attachments, escalations, skills, custom fields, agents, agent chat messages and room messages accept `Idempotency-Key`: a retry replays the first answer, a changed body gets 422, and a Redis outage gets 503 with nothing written.
+- `evidence-and-key-retry` `POST /api/mcp/tasks/evidence` and `POST /api/mcp/admin/keys` replay a repeated `Idempotency-Key` the same way, and the stored copy of a new management key is encrypted.
 
 ## How to get to it (user POV)
 
@@ -29,6 +30,7 @@ To verify this by API, use only one action: send `GET /api/mcp/hello` with actio
 ## Gotchas
 
 - With `htpr-10873-rate-limit-headers` on, a 429 from `/api/mcp/*` or `/api/v1/*` is `application/problem+json` with `success: false`, `error`, `message` and `code: "rate_limit_exceeded"`.
+- `PUT`, `PATCH` and `DELETE` on `/mcp` (`src/app/mcp`) answer 405 `application/problem+json` with `Allow: POST, OPTIONS` before sign-in, so they never spend the rate budget.
 - A 429 from `/mcp` carries `{"message":"Rate limit exceeded. Please slow down and try again shortly."}`. A 429 from the refresh route carries `{"error":"Too many requests. Please try again in a moment."}`.
 - With `htpr-10896-shared-agent-rate-limit` on, `htk_` tokens and agent JWTs count in shared Redis across instances. Off, after a failed sign-in, or when Redis fails, each server process keeps its own count.
 - The relaxed budget is cached per user for 30 seconds, so a flag flip shows up within half a minute, not at once.

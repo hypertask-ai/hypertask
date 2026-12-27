@@ -1,13 +1,11 @@
 import { updateSection as writeSection } from "@/lib/api/typedClient";
-import { IMember, IProject, IProjectsAll, ISection, IUser } from "@/models/model";
+import { IProject, IProjectsAll, ISection, IUser } from "@/models/model";
 import type { IAgent } from "@/models/model";
 import { currentProjectAtom, currentUserAtom, showCommandsAtom } from "@/store";
 import { ChangeEvent, useContext, useEffect, useMemo, useRef, useState } from "react";
 import AssignModal from "@/components/Modals/AssignToUser/AssignToUser";
 import { useGetAllMembersForAssign } from "@/hooks/MultiPages/useGetMembersForAssignees";
 import { ArrowLeft, Menu, Plus, Settings, Square, SquareCheck, Trash2 } from "lucide-react";
-
-
 
 import { ModalBody, ModalFooter, ModalHeader } from "reactstrap";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
@@ -36,6 +34,7 @@ import { isDoneByName } from "@/lib/doneColumns";
 import {
   applySectionAutoAssignToProject,
   hasNoSectionAutoAssign,
+  sectionAutoAssignTargetFor,
 } from "@/lib/sectionAutoAssign";
 import SettingsToggle from "@/components/Modals/Settings/SettingsToggle";
 import {
@@ -44,6 +43,30 @@ import {
   describeViewsShowingColumn,
 } from "@/utils/helperFunctions/Views/ColumnAllViewsHelper";
 import { getManageColumnRows } from "./manageColumnTaskCounts";
+import {
+  buildMembersById,
+  buildNobodyOption,
+  editProjectById,
+  editProjectColumns,
+  findCachedProject,
+  getAutoAssignName,
+  getColumnPatch,
+  getColumnsQueryKey,
+  getRenamedFields,
+  getTaskCountLabel,
+  isLastColumnRefusal,
+  isLastColumnWithCards,
+  isOnlyColumn,
+  mapCachedProjects,
+  mapProjectList,
+  patchColumn,
+  patchOpenColumn,
+  removeColumn,
+  restoreColumn,
+  toSelectedIds,
+  updateColumnList,
+  type ColumnEdits,
+} from "./manageColumnHelpers";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 
 const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void }) => {
@@ -67,18 +90,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
     currentProject?.id ?? 0,
     { members: [], owner: null }
   );
-  const membersById = useMemo(() => {
-    const boardData = (boardMembers ?? {}) as {
-      members?: IMember[];
-      owner?: IUser | null;
-    };
-    const map = new Map<number, IUser>();
-    if (boardData.owner) map.set(boardData.owner.id, boardData.owner);
-    for (const member of boardData.members ?? []) {
-      if (member.user) map.set(member.user.id, member.user);
-    }
-    return map;
-  }, [boardMembers]);
+  const membersById = useMemo(() => buildMembersById(boardMembers), [boardMembers]);
   const agentsById = useMemo(() => {
     const boardData = (boardMembers ?? {}) as { boardAgents?: IAgent[] };
     return new Map(
@@ -97,29 +109,10 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
   const onKeyChange = (e: ChangeEvent<HTMLInputElement>) =>
     setTitle(e.target.value);
 
-  const updateSection = (
-    sections: ISection[],
-    updatedSection: ISection,
-    update: "Delete" | "Others"
-  ): ISection[] => {
-    const response = sections
-      .map((section) => {
-        if (section.id === updatedSection.id) {
-          if (update === "Delete") return null;
-          else return { ...section, ...updatedSection };
-        } else return section;
-      })
-      .filter((section): section is ISection => section !== null);
-
-    return response;
-  };
+  const updateSection = updateColumnList;
 
   const updateCache = async (newData: any, saveAPI: boolean) => {
-    const queryKey = [
-      globalConstants.GetAllManageColumnsPrefixKey,
-      currentProject?.id,
-      currentUser.id,
-    ];
+    const queryKey = getColumnsQueryKey(globalConstants.GetAllManageColumnsPrefixKey, currentProject?.id, currentUser.id);
     queryClient.setQueryData(queryKey, newData);
     if (currentProject && saveAPI) {
       await setBoardColumnsViewAPI(currentProject, newData);
@@ -132,24 +125,13 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
       queryClient.cancelQueries({ queryKey: ["projectsAll"], exact: true }),
       queryClient.cancelQueries({ queryKey: ["projectsAllMinimal"] }),
     ]);
-    const updateProject = (project: IProject) =>
-      project.id === currentProject.id
-        ? applyReorderedSectionsToProject(project, reorderedSections)
-        : project;
+    const updateProject = editProjectById(currentProject.id, (project) =>
+      applyReorderedSectionsToProject(project, reorderedSections)
+    );
 
     setCurrentProject((project) => (project ? updateProject(project) : project));
-    queryClient.setQueryData<IProjectsAll>(["projectsAll"], (cached) =>
-      cached
-        ? {
-            ...cached,
-            updatedProjects: cached.updatedProjects.map(updateProject),
-          }
-        : cached
-    );
-    queryClient.setQueriesData<IProject[]>(
-      { queryKey: ["projectsAllMinimal"] },
-      (cached) => cached?.map(updateProject)
-    );
+    queryClient.setQueryData<IProjectsAll>(["projectsAll"], mapCachedProjects(updateProject));
+    queryClient.setQueriesData<IProject[]>({ queryKey: ["projectsAllMinimal"] }, mapProjectList(updateProject));
   };
 
   const onDragEndHandler = async (result: DropResult) => {
@@ -195,23 +177,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
 
   const refuseLastColumnDelete = (section: ISection, project = currentProject) => {
     if (!project) return false;
-    const sectionId = section.id ?? section.sectionId;
-    if (typeof sectionId !== "number") return false;
-    const columns = project.section ?? project.sections;
-    const matches = (candidate: ISection) =>
-      (candidate.id ?? candidate.sectionId) === sectionId;
-    if (!columns.some(matches) || columns.some((candidate) => !candidate.deleted && !matches(candidate))) {
-      return false;
-    }
-    const hasCards = (project.tasks ?? []).some((task) =>
-      (!task.status || task.status === "Normal") &&
-      (task.sectionId === sectionId || task.section === section.section_title)
-    ) || [project.section, project.sections, project.filteredSections].some((list) =>
-      list?.some((candidate) => matches(candidate) && candidate.items?.some((task) =>
-        !task.status || task.status === "Normal"
-      ))
-    );
-    if (!hasCards) return false;
+    if (!isLastColumnWithCards(section, project)) return false;
     notifyError(new Error("This is the board's last column. Move or delete its cards first."), { action: "delete-last-column", fallback: "This is the board's last column. Move or delete its cards first.", bucket: "user" });
     return true;
   };
@@ -220,7 +186,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
     section: ISection,
     saveMode?: string,
     updatedRank?: string,
-    overrides?: { section_title?: string; isDone?: boolean; wipLimit?: number | null },
+    overrides?: ColumnEdits,
     rollbackDelete?: () => void
   ) => {
     try {
@@ -228,10 +194,10 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
       if (!section || (updating && !rollbackDelete && saveMode !== "RENAME" && saveMode !== "LIMIT")) return;
       if (saveMode === "DELETE" && refuseLastColumnDelete(
         section,
-        queryClient.getQueryData<IProjectsAll>(["projectsAll"])
-          ?.updatedProjects.find((project) => project.id === currentProject?.id) ?? currentProject
+        findCachedProject(queryClient.getQueryData<IProjectsAll>(["projectsAll"]), currentProject?.id) ?? currentProject
       )) return;
       setUpdating(true);
+      const queryKey = getColumnsQueryKey(globalConstants.GetAllManageColumnsPrefixKey, currentProject?.id, currentUser.id);
       var sendUpdateSection: ISection;
 
       if (saveMode === "DELETE") {
@@ -242,11 +208,6 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
           sectionId: section.id,
           newSection: { ...sendUpdateSection },
         });
-        const queryKey = [
-          globalConstants.GetAllManageColumnsPrefixKey,
-          currentProject?.id,
-          currentUser.id,
-        ];
         queryClient.setQueryData(queryKey, updatedSections);
         return queryClient.refetchQueries({ queryKey: ["projectsAll"] });
       } else if (saveMode === "LIMIT") {
@@ -257,67 +218,27 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
           newSection: { wipLimit },
         });
       } else if (saveMode === "RENAME") {
-        const nextTitle = overrides?.section_title ?? title;
-        const nextIsDone = overrides?.isDone ?? ticketsFinished;
-        sendUpdateSection = {
-          ...section,
-          section_title: nextTitle,
-          isDone: nextIsDone,
-        };
+        const renamed = getRenamedFields(title, ticketsFinished, overrides);
+        sendUpdateSection = { ...section, ...renamed };
         await writeSection({
           userId: currentUser?.id,
           sectionId: section.id,
-          newSection: {
-            section_title: nextTitle,
-            isDone: nextIsDone,
-          },
+          newSection: renamed,
         });
       } else {
         sendUpdateSection = { ...section, visibility: !section.visibility };
       }
-      let patch: Partial<ISection> = sendUpdateSection;
-      if (saveMode === "LIMIT") patch = { wipLimit: sendUpdateSection.wipLimit };
-      else if (saveMode === "RENAME") {
-        patch = { section_title: sendUpdateSection.section_title, isDone: sendUpdateSection.isDone };
-      }
-      const latestSections: ISection[] = queryClient.getQueryData<ISection[]>([
-        globalConstants.GetAllManageColumnsPrefixKey,
-        currentProject?.id,
-        currentUser.id,
-      ]) ?? sections;
+      const patch = getColumnPatch(sendUpdateSection, saveMode);
+      const latestSections: ISection[] = queryClient.getQueryData<ISection[]>(queryKey) ?? sections;
       const latestSection = latestSections.find((candidate) => candidate.id === section.id) ?? section;
       updatedSections = updateSection(latestSections, { ...latestSection, ...patch }, "Others");
       updateCache(updatedSections, saveMode !== "RENAME" && saveMode !== "LIMIT");
       if ((saveMode === "RENAME" || saveMode === "LIMIT") && currentProject) {
-        const updateSections = (projectSections?: ISection[]) =>
-          projectSections?.map((candidate) =>
-            (candidate.id ?? candidate.sectionId) === section.id
-              ? { ...candidate, ...patch }
-              : candidate
-          );
-        const updateProject = (project: IProject) =>
-          project.id === currentProject.id
-            ? {
-                ...project,
-                section: updateSections(project.section),
-                sections: updateSections(project.sections) ?? project.sections,
-                filteredSections:
-                  updateSections(project.filteredSections) ?? project.filteredSections,
-              }
-            : project;
+        const updateProject = editProjectColumns(currentProject.id, patchColumn(section.id, patch));
 
         setCurrentProject((project) => project ? updateProject(project) : project);
-        queryClient.setQueryData<IProjectsAll>(["projectsAll"], (cached) =>
-          cached
-            ? {
-                ...cached,
-                updatedProjects: cached.updatedProjects.map(updateProject),
-              }
-            : cached
-        );
-        queryClient.setQueryData<IProject[]>(["projectsAllMinimal"], (cached) =>
-          cached?.map(updateProject)
-        );
+        queryClient.setQueryData<IProjectsAll>(["projectsAll"], mapCachedProjects(updateProject));
+        queryClient.setQueryData<IProject[]>(["projectsAllMinimal"], mapProjectList(updateProject));
         setEditSection((prev) =>
           prev && prev.id === section.id ? { ...prev, ...patch } : prev
         );
@@ -326,13 +247,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
     } catch (error) {
       console.log("🚀 ~ handleSectionUpdateVis ~ error:", error);
       rollbackDelete?.();
-      const response = (error as { response?: { status?: number; data?: { code?: string; message?: unknown } } } | null)?.response;
-      if (
-        saveMode === "DELETE" &&
-        response?.status === 400 &&
-        response.data?.code === "LAST_COLUMN_HAS_CARDS" &&
-        typeof response.data.message === "string"
-      ) {
+      if (saveMode === "DELETE" && isLastColumnRefusal(error)) {
         notifyError(error, { action: "delete-column", fallback: "Column could not be deleted" });
       } else if (saveMode === "LIMIT") {
         notifyError(error, { action: "save-column-limit", fallback: "Column limit could not be saved" });
@@ -365,24 +280,12 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
       queryClient.cancelQueries({ queryKey: ["projectsAll"], exact: true }),
       queryClient.cancelQueries({ queryKey: ["projectsAllMinimal"] }),
     ]);
-    const patch = (project: IProject) =>
-      project.id === currentProject.id
-        ? applyColumnVisibilityToProject(
-            project,
-            { ...editSection, id: sectionId },
-            visible
-          )
-        : project;
+    const patch = editProjectById(currentProject.id, (project) =>
+      applyColumnVisibilityToProject(project, { ...editSection, id: sectionId }, visible)
+    );
     setCurrentProject((project) => (project ? patch(project) : project));
-    queryClient.setQueryData<IProjectsAll>(["projectsAll"], (cached) =>
-      cached
-        ? { ...cached, updatedProjects: cached.updatedProjects.map(patch) }
-        : cached
-    );
-    queryClient.setQueriesData<IProject[]>(
-      { queryKey: ["projectsAllMinimal"] },
-      (cached) => cached?.map(patch)
-    );
+    queryClient.setQueryData<IProjectsAll>(["projectsAll"], mapCachedProjects(patch));
+    queryClient.setQueriesData<IProject[]>({ queryKey: ["projectsAllMinimal"] }, mapProjectList(patch));
     updateCache(
       updateSection(
         sections,
@@ -391,11 +294,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
       ),
       false
     );
-    setEditSection((current) =>
-      current && (current.id ?? current.sectionId) === sectionId
-        ? { ...current, visibility: visible }
-        : current
-    );
+    setEditSection(patchOpenColumn(sectionId, { visibility: visible }));
   };
 
   const onSubmit = () => {
@@ -473,17 +372,8 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
     autoAssignAgentId: string | null,
   ) => {
     queryClient.setQueryData<ISection[]>(
-      [
-        globalConstants.GetAllManageColumnsPrefixKey,
-        projectId,
-        currentUser.id,
-      ],
-      (cached) =>
-        cached?.map((section) =>
-          (section.id ?? section.sectionId) === sectionId
-            ? { ...section, autoAssignUserId, autoAssignAgentId }
-            : section,
-        ),
+      getColumnsQueryKey(globalConstants.GetAllManageColumnsPrefixKey, projectId, currentUser.id),
+      patchColumn(sectionId, { autoAssignUserId, autoAssignAgentId }),
     );
   };
 
@@ -504,18 +394,8 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
       });
 
     setCurrentProject((project) => (project ? updateProject(project) : project));
-    queryClient.setQueryData<IProjectsAll>(["projectsAll"], (cached) =>
-      cached
-        ? {
-            ...cached,
-            updatedProjects: cached.updatedProjects.map(updateProject),
-          }
-        : cached,
-    );
-    queryClient.setQueriesData<IProject[]>(
-      { queryKey: ["projectsAllMinimal"] },
-      (cached) => cached?.map(updateProject),
-    );
+    queryClient.setQueryData<IProjectsAll>(["projectsAll"], mapCachedProjects(updateProject));
+    queryClient.setQueriesData<IProject[]>({ queryKey: ["projectsAllMinimal"] }, mapProjectList(updateProject));
   };
 
   const saveAutoAssign = async (
@@ -534,18 +414,8 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
           ? { ...current, autoAssignUserId, autoAssignAgentId: null }
           : current,
       );
-      updateManageColumnsAutoAssignCache(
-        projectId,
-        sectionId,
-        autoAssignUserId,
-        null,
-      );
-      await updateProjectAutoAssignCaches(
-        projectId,
-        sectionId,
-        autoAssignUserId,
-        null,
-      );
+      updateManageColumnsAutoAssignCache(projectId, sectionId, autoAssignUserId, null);
+      await updateProjectAutoAssignCaches(projectId, sectionId, autoAssignUserId, null);
     } catch (error) {
       notifyError(error, { action: "update-column-auto-assign", fallback: "Unable to update column auto-assign" });
     }
@@ -567,73 +437,28 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
           ? { ...current, autoAssignAgentId, autoAssignUserId: null }
           : current,
       );
-      updateManageColumnsAutoAssignCache(
-        projectId,
-        sectionId,
-        null,
-        autoAssignAgentId,
-      );
-      await updateProjectAutoAssignCaches(
-        projectId,
-        sectionId,
-        null,
-        autoAssignAgentId,
-      );
+      updateManageColumnsAutoAssignCache(projectId, sectionId, null, autoAssignAgentId);
+      await updateProjectAutoAssignCaches(projectId, sectionId, null, autoAssignAgentId);
     } catch (error) {
       notifyError(error, { action: "update-column-auto-assign", fallback: "Unable to update column auto-assign" });
     }
   };
 
-  const autoAssignName = editSection?.autoAssignUserId
-    ? membersById.get(editSection.autoAssignUserId)?.displayName ||
-      membersById.get(editSection.autoAssignUserId)?.email ||
-      "Member"
-    : "Nobody";
-  const displayedAutoAssignName = editSection?.autoAssignAgentId
-    ? agentsById.get(editSection.autoAssignAgentId)?.displayName || "Agent"
-    : autoAssignName;
+  const autoAssignName = getAutoAssignName(editSection, membersById, agentsById);
 
   const confirmDelete = async () => {
     if (editSection && currentProject) {
       const projectId = currentProject.id;
-      const queryKey = [
-        globalConstants.GetAllManageColumnsPrefixKey,
-        projectId,
-        currentUser.id,
-      ];
-      const matches = (section: ISection) =>
-        (section.id ?? section.sectionId) === editSection.id;
-      const removeSection = (list?: ISection[]) =>
-        list?.every(matches)
-          ? list
-          : list?.filter((section) => !matches(section));
-      const restoreSection = (list?: ISection[], original?: ISection[]) => {
-        const index = original?.findIndex(matches) ?? -1;
-        if (!list || !original || index < 0 || list.some(matches)) return list;
-        return [...list.slice(0, index), original[index], ...list.slice(index)];
-      };
-      const editProject = (
-        project: IProject,
-        edit: (list?: ISection[], original?: ISection[]) => ISection[] | undefined,
-        original?: IProject
-      ) =>
-        project.id === projectId
-          ? {
-              ...project,
-              section: edit(project.section, original?.section),
-              sections: edit(project.sections, original?.sections) ?? project.sections,
-              filteredSections:
-                edit(project.filteredSections, original?.filteredSections) ?? project.filteredSections,
-            }
-          : project;
+      const queryKey = getColumnsQueryKey(globalConstants.GetAllManageColumnsPrefixKey, projectId, currentUser.id);
+      const removeSection = removeColumn(editSection.id);
+      const restoreSection = restoreColumn(editSection.id);
       setEditMode(false);
       setDeleteModal(false);
       await queueSave(async () => {
-        const latestProject = queryClient.getQueryData<IProjectsAll>(["projectsAll"])
-          ?.updatedProjects.find((project) => project.id === projectId) ?? currentProject;
+        const latestProject = findCachedProject(queryClient.getQueryData<IProjectsAll>(["projectsAll"]), projectId) ?? currentProject;
         if (refuseLastColumnDelete(editSection, latestProject)) return;
         if ([latestProject.section, latestProject.sections, latestProject.filteredSections, sections].some(
-          (list) => list?.some(matches) && !list.some((section: ISection) => !matches(section))
+          (list) => isOnlyColumn(editSection.id, list)
         )) {
           await handleSectionUpdateVis(editSection, "DELETE", undefined, undefined, () => {});
           return;
@@ -641,51 +466,27 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
         void queryClient.cancelQueries({ queryKey: ["projectsAll"], exact: true });
         void queryClient.cancelQueries({ queryKey: ["projectsAllMinimal"] });
         void queryClient.cancelQueries({ queryKey, exact: true });
-        const previousProject = queryClient
-          .getQueryData<IProjectsAll>(["projectsAll"])
-          ?.updatedProjects.find((project) => project.id === projectId) ?? currentProject;
+        const previousProject = findCachedProject(queryClient.getQueryData<IProjectsAll>(["projectsAll"]), projectId) ?? currentProject;
         const previousMinimal = queryClient.getQueriesData<IProject[]>({
           queryKey: ["projectsAllMinimal"],
         });
         const previousColumns = queryClient.getQueryData<ISection[]>(queryKey);
         const rollback = () => {
-          setCurrentProject((project) =>
-            project ? editProject(project, restoreSection, previousProject) : project
-          );
-          queryClient.setQueryData<IProjectsAll>(["projectsAll"], (cached) =>
-            cached
-              ? {
-                  ...cached,
-                  updatedProjects: cached.updatedProjects.map((project) =>
-                    editProject(project, restoreSection, previousProject)
-                  ),
-                }
-              : cached
-          );
+          const restoreProject = editProjectColumns(projectId, restoreSection, previousProject);
+          setCurrentProject((project) => (project ? restoreProject(project) : project));
+          queryClient.setQueryData<IProjectsAll>(["projectsAll"], mapCachedProjects(restoreProject));
           for (const [key, data] of previousMinimal) {
             const original = data?.find((project) => project.id === projectId);
-            queryClient.setQueryData<IProject[]>(key, (cached) =>
-              cached?.map((project) => editProject(project, restoreSection, original))
-            );
+            queryClient.setQueryData<IProject[]>(key, mapProjectList(editProjectColumns(projectId, restoreSection, original)));
           }
           queryClient.setQueryData<ISection[]>(queryKey, (cached) =>
             restoreSection(cached, previousColumns)
           );
         };
-        setCurrentProject((project) => (project ? editProject(project, removeSection) : project));
-        queryClient.setQueryData<IProjectsAll>(["projectsAll"], (cached) =>
-          cached
-            ? {
-                ...cached,
-                updatedProjects: cached.updatedProjects.map((project) =>
-                  editProject(project, removeSection)
-                ),
-              }
-            : cached
-        );
-        queryClient.setQueriesData<IProject[]>({ queryKey: ["projectsAllMinimal"] }, (cached) =>
-          cached?.map((project) => editProject(project, removeSection))
-        );
+        const removeFromProject = editProjectColumns(projectId, removeSection);
+        setCurrentProject((project) => (project ? removeFromProject(project) : project));
+        queryClient.setQueryData<IProjectsAll>(["projectsAll"], mapCachedProjects(removeFromProject));
+        queryClient.setQueriesData<IProject[]>({ queryKey: ["projectsAllMinimal"] }, mapProjectList(removeFromProject));
         queryClient.setQueryData<ISection[]>(queryKey, (cached) => removeSection(cached));
         await handleSectionUpdateVis(editSection, "DELETE", undefined, undefined, rollback);
       });
@@ -727,42 +528,19 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
         project={currentProject}
         title={`Auto-assign for ${editSection.section_title}`}
         includeAgents
-        selectedUserIds={
-          editSection.autoAssignUserId ? [editSection.autoAssignUserId] : []
-        }
-        selectedAgentIds={
-          editSection.autoAssignAgentId ? [editSection.autoAssignAgentId] : []
-        }
-        extraUsers={[
-          {
-            id: 0,
-            displayName: "Nobody",
-            assigned: hasNoSectionAutoAssign(editSection),
-          } as IUser,
-        ]}
+        selectedUserIds={toSelectedIds(editSection.autoAssignUserId)}
+        selectedAgentIds={toSelectedIds(editSection.autoAssignAgentId)}
+        extraUsers={[buildNobodyOption(hasNoSectionAutoAssign(editSection))]}
         assignees={[]}
         onClose={(assignee?: IUser | IAgent) => {
           setAssignOpen(false);
           if (!assignee) return;
-          if (typeof assignee.id === "string") {
-            const agentId = assignee.id;
-            void queueSave(() =>
-              saveAgentAutoAssign(
-                assignProjectId,
-                assignSectionId,
-                agentId,
-              ),
-            );
+          const { autoAssignAgentId, autoAssignUserId } = sectionAutoAssignTargetFor(assignee);
+          if (autoAssignAgentId !== null) {
+            void queueSave(() => saveAgentAutoAssign(assignProjectId, assignSectionId, autoAssignAgentId));
             return;
           }
-          const userId = assignee.id;
-          void queueSave(() =>
-            saveAutoAssign(
-              assignProjectId,
-              assignSectionId,
-              userId === 0 ? null : userId,
-            ),
-          );
+          void queueSave(() => saveAutoAssign(assignProjectId, assignSectionId, autoAssignUserId));
         }}
       />
     );
@@ -830,9 +608,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
                                   {section.section_title}
                                 </span>
                                 <span
-                                  aria-label={`${taskCount} ${
-                                    taskCount === 1 ? "task" : "tasks"
-                                  }`}
+                                  aria-label={getTaskCountLabel(taskCount)}
                                   className={`manage-column-task-count shrink-0 text-meta font-medium tabular-nums ${false ? "text-destructive" : "text-text-light-gray"}`}
                                   title={true ? undefined : `${taskCount} active tasks; limit ${section.wipLimit}${overLimit ? "; over limit" : ""}`}
                                 >
@@ -945,7 +721,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
                 Auto-assign
               </span>
               <span className="min-w-0 truncate text-dense font-medium text-text-light-gray">
-                {displayedAutoAssignName}
+                {autoAssignName}
               </span>
             </button>
 

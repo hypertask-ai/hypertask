@@ -77,7 +77,10 @@ export async function updateTaskAssignees(context: TaskUpdateFieldContext, task:
                             `${intent === 'assign' ? 'Assign' : 'Unassign'} failed: ${assignResponse.status}`;
                     throw forwardedRefusal(assignResponse.status, (errorData as { code?: string } | null)?.code ?? 'invalid_field', message, 'assignee') ?? new ServerError(message);
                 }
-                await assignResponse.json().catch(() => null);
+                await assignResponse.json().catch((error: unknown) => {
+                    console.warn('[MCP Update Task] Could not parse the assignment response', error instanceof Error ? error.name : 'unknown');
+                    return null;
+                });
             } catch (assignErr) {
                 console.warn(
                     `[MCP Update Task] Failed to ${intent} users for task ${task.id}:`,

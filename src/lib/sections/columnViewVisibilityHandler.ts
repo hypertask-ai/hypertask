@@ -33,7 +33,10 @@ export const createColumnViewVisibilityHandler =
       );
     }
 
-    const body = await request.json().catch(() => null);
+    const body = await request.json().catch((error: unknown) => {
+      console.warn("[column-view-visibility] invalid request body", error instanceof Error ? error.name : "unknown");
+      return null;
+    });
     const sectionId = Number(body?.sectionId);
     const visible = body?.visible;
 

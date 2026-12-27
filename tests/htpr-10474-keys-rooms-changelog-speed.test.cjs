@@ -17,6 +17,7 @@ test("keys GET joins keys and overlaps team scope lookup", async () => {
       validateManagementOrSessionAuth: async () => ({ user: { id: 7 }, agentId: null }),
     },
     "@/lib/auth/betterAuth": { auth: { api: {} } },
+    "@/lib/mcp/idempotency/idempotentResponse": {},
     "@/lib/flags": {
       HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG: "htpr-6542-team-scoped-management-keys",
       ...stubFlags({ "htpr-6542-team-scoped-management-keys": true }),

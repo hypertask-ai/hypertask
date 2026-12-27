@@ -15,7 +15,10 @@ const SNIPPET_LENGTH = 200
 
 export async function GET(request: NextRequest) {
   try {
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null)
+    const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+      console.warn('[pages/search] Could not load current user', error instanceof Error ? error.message : 'unknown')
+      return null
+    })
 
     let userId: UserId | number
     if (currentUser) {
