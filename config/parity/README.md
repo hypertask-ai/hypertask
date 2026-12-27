@@ -9,7 +9,7 @@ Production CLI upgrades use two small merges so an untrusted pull request cannot
 
 No transition is active now: native CLI 2.0.10 (parity binary v0.2.78) is the current version in the runner lock, the contract and both workflows, and npm latest must equal 2.0.10 or its exact next patch.
 
-The browser smoke contract, MCP client eval, and `latestCliRelease.version` pin the newest native release directly: v0.2.80.
+The browser smoke contract, MCP client eval, and `latestCliRelease.version` pin the newest native release directly: v0.2.81.
 
 Both parity jobs now execute v0.2.78, and all 19 commands v0.2.78 shipped have been promoted out of `planned` into the live inventory and report.
 

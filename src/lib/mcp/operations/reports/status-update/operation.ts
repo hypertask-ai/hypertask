@@ -27,7 +27,10 @@ export const POST = wrapMcpRoute(async (request: NextRequest) => {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
 
-    const requestBody: unknown = await request.json().catch(() => null)
+    const requestBody: unknown = await request.json().catch((error: unknown) => {
+      console.warn('[mcp/reports/status-update] Could not parse the request', error instanceof Error ? error.name : 'unknown')
+      return null
+    })
     const body = isRequestBody(requestBody) ? requestBody : {}
     const parsed = reportsStatusUpdateOperation.restRequest.safeParse({ ...body, project_id: body.project_id ?? undefined })
     if (!parsed.success) return requestFieldError(parsed.error, { project_id: body.project_id ?? undefined })

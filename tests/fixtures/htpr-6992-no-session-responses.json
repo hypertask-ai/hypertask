@@ -1,5 +1,5 @@
 {
-  "src/pages/api/comments/updateSeen.ts": {
+  "src/app/api/comments/updateSeen/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -41,7 +41,7 @@
       }
     }
   },
-  "src/pages/api/notifications/changePushNotificationStatus.ts": {
+  "src/app/api/notifications/changePushNotificationStatus/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -55,7 +55,7 @@
       }
     }
   },
-  "src/pages/api/notifications/getAll.ts": {
+  "src/app/api/notifications/getAll/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -69,7 +69,7 @@
       }
     }
   },
-  "src/pages/api/notifications/getAllInbox.ts": {
+  "src/app/api/notifications/getAllInbox/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -89,7 +89,7 @@
       }
     }
   },
-  "src/pages/api/notifications/getByTask.ts": {
+  "src/app/api/notifications/getByTask/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -103,7 +103,7 @@
       }
     }
   },
-  "src/pages/api/notifications/getCount.ts": {
+  "src/app/api/notifications/getCount/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -117,7 +117,7 @@
       }
     }
   },
-  "src/pages/api/notifications/getPushNotificationStatus.ts": {
+  "src/app/api/notifications/getPushNotificationStatus/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -131,41 +131,7 @@
       }
     }
   },
-  "src/pages/api/notifications/markAsDone.ts": {
-    "GET": {
-      "status": 401,
-      "body": {
-        "message": "Unauthorized"
-      }
-    },
-    "POST": {
-      "status": 401,
-      "body": {
-        "message": "Unauthorized"
-      }
-    },
-    "wrong:PATCH": {
-      "status": 405,
-      "body": {
-        "message": "Method not allowed"
-      }
-    }
-  },
-  "src/pages/api/notifications/markAsUnseen.ts": {
-    "GET": {
-      "status": 401,
-      "body": {
-        "message": "Unauthorized"
-      }
-    },
-    "wrong:PATCH": {
-      "status": 405,
-      "body": {
-        "message": "Method not allowed"
-      }
-    }
-  },
-  "src/pages/api/notifications/matrix.ts": {
+  "src/app/api/notifications/markAsDone/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -185,7 +151,27 @@
       }
     }
   },
-  "src/pages/api/notifications/moveTaskToInbox.ts": {
+  "src/app/api/notifications/markAsUnseen/route.ts": {
+    "GET": {
+      "status": 401,
+      "body": {
+        "message": "Unauthorized"
+      }
+    },
+    "wrong:PATCH": {
+      "status": 405,
+      "body": {
+        "message": "Method not allowed"
+      }
+    }
+  },
+  "src/app/api/notifications/matrix/route.ts": {
+    "GET": {
+      "status": 401,
+      "body": {
+        "message": "Unauthorized"
+      }
+    },
     "POST": {
       "status": 401,
       "body": {
@@ -199,7 +185,21 @@
       }
     }
   },
-  "src/pages/api/notifications/preference.ts": {
+  "src/app/api/notifications/moveTaskToInbox/route.ts": {
+    "POST": {
+      "status": 401,
+      "body": {
+        "message": "Unauthorized"
+      }
+    },
+    "wrong:PATCH": {
+      "status": 405,
+      "body": {
+        "message": "Method not allowed"
+      }
+    }
+  },
+  "src/app/api/notifications/preference/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -227,7 +227,7 @@
       }
     }
   },
-  "src/pages/api/notifications/splits.ts": {
+  "src/app/api/notifications/splits/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -247,7 +247,7 @@
       }
     }
   },
-  "src/pages/api/notifications/unArchiveNotificationById.ts": {
+  "src/app/api/notifications/unArchiveNotificationById/route.ts": {
     "GET": {
       "status": 401,
       "body": {

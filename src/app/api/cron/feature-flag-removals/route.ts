@@ -203,7 +203,9 @@ async function sweep(lease: { held: boolean }) {
           where: { key: flag.key, removalTaskId: PENDING_REMOVAL_TASK_ID },
           data: { removalTaskId: null },
         })
-        .catch(() => {});
+        .catch((releaseError: unknown) => {
+          console.warn("[feature-flags] failed to release removal claim", { error: releaseError instanceof Error ? releaseError.message : "unknown" });
+        });
       failed.push(flag.key);
       console.error("[feature-flags] removal ticket failed", { key: flag.key, error });
     }

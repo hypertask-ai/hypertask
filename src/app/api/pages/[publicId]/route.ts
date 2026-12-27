@@ -34,7 +34,10 @@ const UPDATE_MODES = ['replace', 'append', 'prepend'] as const
 
 export async function GET(request: NextRequest, { params }: RouteContext) {
   try {
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null)
+    const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+      console.warn('[pages/get] Could not load current user', error instanceof Error ? error.message : 'unknown')
+      return null
+    })
 
     let userId: UserId | number
     if (currentUser) {
@@ -81,7 +84,10 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
 
 export async function PATCH(request: NextRequest, { params }: RouteContext) {
   try {
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null)
+    const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+      console.warn('[pages/update] Could not load current user', error instanceof Error ? error.message : 'unknown')
+      return null
+    })
 
     let userId: UserId | number
     if (currentUser) {

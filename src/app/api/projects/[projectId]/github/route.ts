@@ -32,7 +32,10 @@ async function handle(request: NextRequest, context: RouteContext, mutation: boo
   let selection: z.infer<typeof repositorySelectionSchema> | undefined;
   if (mutation) {
     const parsed = repositorySelectionSchema.safeParse(
-      await request.json().catch(() => null),
+      await request.json().catch((error: unknown) => {
+        console.warn("[projects/github] Unreadable request body", error instanceof Error ? error.name : "unknown");
+        return null;
+      }),
     );
     if (!parsed.success) return noStore({ error: "invalid" }, 400);
     selection = parsed.data;
