@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { getRedis } from '@/lib/redis';
 import { createMcpToken } from '@/lib/mcp/auth';
 import prisma from "@/lib/prisma";
@@ -8,6 +9,8 @@ import { LogType, Status } from '@prisma/client';
 import { enqueueAgentConnection } from "@/lib/telemetry/activationOccurrences";
 
 export const runtime = 'nodejs';
+
+const tokenExchangeBodySchema = z.object({ code: z.string().min(1) });
 
 const RATE_KEY_PREFIX = 'cli_rl:te:';
 const RATE_MAX_PER_WINDOW = 30;
@@ -51,13 +54,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
-    const { code } = body;
-    
-    if (!code) {
+    const parsed = tokenExchangeBodySchema.safeParse(await request.json());
+
+    if (!parsed.success) {
       return NextResponse.json({ error: 'Code is required' }, { status: 400 });
     }
-    
+
+    const { code } = parsed.data;
     const redis = await getRedis();
     const redisKey = `cli_auth:${code}`;
     const rawPayload = (await redis.eval(
