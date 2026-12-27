@@ -11,7 +11,7 @@
 
 ## How to get to it (user POV)
 
-- An AI client (claude.ai connector, Claude Code, Cursor, Codex) calls `https://app.hypertask.ai/mcp` and reads the public API spec at `src/app/openapi.json` covering `src/app/api` routes with its own bearer token.
+- An AI client (claude.ai connector, Claude Code, Cursor, Codex) calls `https://app.hypertask.ai/mcp` (`src/app/mcp`) and reads the public API spec at `src/app/openapi.json` covering `src/app/api` routes with its own bearer token.
 - A CLI session runs `hypertask` commands on a host, and each command calls `/mcp` with an `htk_` token or an agent JWT.
 - Several sessions on one host share one outbound IP, so they queue behind the refresh window and the per-token window.
 - Past the budget the server answers 429, and the client retries after `Retry-After` seconds.
