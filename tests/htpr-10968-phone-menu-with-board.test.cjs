@@ -35,6 +35,7 @@ function topBar(routerPath) {
     "@/lib/state": { useRecoilValue: () => null },
     "@/store": {},
     "@/hooks/General/useHydrated": { useHydrated: () => true },
+    "@/hooks/useFlag": { useFlag: () => false },
     "./MobileTopBarActions": nothing,
     "./MobileHeaderStrip": nothing,
     "./MobileTitleSheet": nothing,

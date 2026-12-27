@@ -13,7 +13,10 @@ import {
 } from "@/models/MyTasksView";
 
 export const responseError = async (response: Response, fallback: string): Promise<Error> => {
-  const data = await response.json().catch(() => null);
+  const data = await response.json().catch((error: unknown) => {
+    console.warn("[my-tasks-views] Could not parse the error response", error instanceof Error ? error.name : "unknown");
+    return null;
+  });
   return Object.assign(new Error(typeof data?.error === "string" ? data.error : fallback), { status: response.status, response: { status: response.status, data } });
 };
 

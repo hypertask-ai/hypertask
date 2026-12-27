@@ -21,7 +21,10 @@ export async function sendFeedbackRequest(
   });
 
   if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
+    const data = await response.json().catch((error: unknown) => {
+      console.warn("[send-feedback] Could not parse the error response", error instanceof Error ? error.name : "unknown");
+      return {};
+    });
     throw Object.assign(new Error("Feedback request failed"), { status: response.status, response: { status: response.status, data } });
   }
 }

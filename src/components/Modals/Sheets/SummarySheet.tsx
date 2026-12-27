@@ -9,9 +9,11 @@ import "@/styles/task/taskSummary.scss";
 
 interface IProps {
   markdown: string;
+  trigger?: React.ReactNode;
+  triggerClassName?: string;
 }
 
-export const TaskSummaryMobile: React.FC<IProps> = ({ markdown }) => {
+export const TaskSummaryMobile: React.FC<IProps> = ({ markdown, trigger, triggerClassName }) => {
   const [isOpen, setIsOpen] = React.useState(false);
   const closeSummary = React.useCallback(() => setIsOpen(false), []);
 
@@ -124,12 +126,16 @@ export const TaskSummaryMobile: React.FC<IProps> = ({ markdown }) => {
         onClick={onTeaserClick}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
-        className="flex py-2 border-y border-light-black-border-1 text-text-light-gray gap-1 w-full justify-start items-center group cursor-pointer appearance-none bg-transparent text-left touch-manipulation select-none"
+        className={triggerClassName ?? "flex py-2 border-y border-light-black-border-1 text-text-light-gray gap-1 w-full justify-start items-center group cursor-pointer appearance-none bg-transparent text-left touch-manipulation select-none"}
       >
-        <span className="font-medium headline line-clamp-1 text-content w-fit ">
-          {summaryTeaser(markdown)}
-        </span>
-        <ChevronDown size={16} strokeWidth={1.75} className="text-content" />
+        {trigger ?? (
+          <>
+            <span className="font-medium headline line-clamp-1 text-content w-fit ">
+              {summaryTeaser(markdown)}
+            </span>
+            <ChevronDown size={16} strokeWidth={1.75} className="text-content" />
+          </>
+        )}
       </button>
       <AppSheet
         disableScrollLocking

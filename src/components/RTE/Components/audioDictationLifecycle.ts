@@ -87,7 +87,11 @@ export const discardStream = (stream: MediaStream, current: MediaStream | null, 
 
 export const stopRecorderQuietly = (recorder: MediaRecorder | null) => {
   if (!recorder) return;
-  try { recorder.stop(); } catch {}
+  try {
+    recorder.stop();
+  } catch (error) {
+    console.warn("[audio-dictation] Could not stop the recorder", error instanceof Error ? error.name : "unknown");
+  }
 };
 
 export const stopRecorderSafely = (recorder: MediaRecorder, onStop: () => void, onError: () => void) => {
@@ -101,19 +105,33 @@ export const stopRecorderSafely = (recorder: MediaRecorder, onStop: () => void, 
 };
 
 export const flushRecorder = (recorder: MediaRecorder) => {
-  try { recorder.requestData(); } catch {}
+  try {
+    recorder.requestData();
+  } catch (error) {
+    console.warn("[audio-dictation] Could not flush the recorder", error instanceof Error ? error.name : "unknown");
+  }
 };
 
 export const closeAudioContext = (context: AudioContext | null) => {
   if (context && context.state !== "closed") {
-    void context.close().catch(() => undefined);
+    void context.close().catch((error: unknown) => {
+      console.warn("[audio-dictation] Could not close the audio context", error instanceof Error ? error.name : "unknown");
+    });
   }
 };
 
 export const storeDeviceId = (deviceId: string) => {
-  try { localStorage.setItem(DEVICE_STORAGE_KEY, deviceId); } catch {}
+  try {
+    localStorage.setItem(DEVICE_STORAGE_KEY, deviceId);
+  } catch (error) {
+    console.warn("[audio-dictation] Could not save the microphone choice", error instanceof Error ? error.name : "unknown");
+  }
 };
 
 export const clearStoredDeviceId = () => {
-  try { localStorage.removeItem(DEVICE_STORAGE_KEY); } catch {}
+  try {
+    localStorage.removeItem(DEVICE_STORAGE_KEY);
+  } catch (error) {
+    console.warn("[audio-dictation] Could not clear the microphone choice", error instanceof Error ? error.name : "unknown");
+  }
 };

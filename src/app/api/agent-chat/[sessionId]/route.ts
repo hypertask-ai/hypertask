@@ -213,7 +213,7 @@ export async function GET(
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to load agent chat session",
+        error: "Failed to load agent chat session",
       },
       { status: 500 }
     );
