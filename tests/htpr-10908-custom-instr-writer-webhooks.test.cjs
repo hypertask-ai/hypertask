@@ -60,6 +60,7 @@ test("workspace webhook creation joins its project relation", async () => {
           lastDeliveredAt: null,
           lastStatus: null,
           lastError: null,
+          secret: "whsec_test",
           project: { id: 15, title: "Board", name: "board" },
           createdBy: { displayName: "Owner" },
         };
@@ -74,12 +75,12 @@ test("workspace webhook creation joins its project relation", async () => {
         $transaction: async (fn) => fn(tx),
       },
     },
-    "@/lib/agentWebhooks/url": { validateAgentWebhookUrl: async () => ({ ok: true }) },
-    "@/lib/agentWebhooks/secret": { encryptWebhookSecret: (v) => v },
-    "@/lib/db/advisoryLock": { withAdvisoryLock: async (_k, fn) => fn(tx) },
-    "@/lib/mcp/webhooks/signing": { signWebhookPayload: () => "sig" },
-    "@/lib/mcp/webhooks/url": { validateWebhookUrl: async () => ({ ok: true }) },
-    "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
+    "@/lib/webhooks/signingKeyStore": {
+      sealWebhookSigningKey: (v) => v,
+      webhookSigningKeyHint: () => "hint",
+    },
+    "./ssrfGuard": { assertSafeWebhookTarget: async () => {} },
+    "./outbox": { createBoardWebhookTestDelivery: async () => ({}), retryBoardWebhookDelivery: async () => ({}) },
   });
 
   const result = await createWorkspaceWebhook({
