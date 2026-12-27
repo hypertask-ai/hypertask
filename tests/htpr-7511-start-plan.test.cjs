@@ -106,7 +106,7 @@ async function withButton(fn, backend) {
     "@/store": { currentProjectAtom: "project" },
     "@/lib/state": { useRecoilState: () => [state.board, () => {}] },
     "@/lib/constants/APIRouteConstants": { CHECKOUT_SESSION_API_ENDPOINT: "/api/stripe/session/checkout" },
-    axios: { ...axios, get: async () => ({ status: 200, data: backend?.team ?? freeBoard().team }) },
+    "@/lib/httpClient": { getJsonWithResponse: async () => ({ status: 200, data: backend?.team ?? freeBoard().team }) },
     "next/navigation": { useRouter: () => router }, "@/lib/subscriptionPlans": plans,
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
     "lucide-react": { LogOut: () => null, Star: () => null },
