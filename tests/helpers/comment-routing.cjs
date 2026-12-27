@@ -34,6 +34,7 @@ function setup(options = {}) {
     },
     '@/utils/controllers/comments/createCommentService': {
       createCommentService: async (params) => {
+        if (options.replyHandled) throw new stubs['@/utils/controllers/comments/agentInvocationCorrelation'].AgentInvocationNotPendingError('handled')
         calls.comments.push(params)
         return { id: 42, text: params.text, kind: params.kind ?? null, createdAt: new Date('2026-10-19T12:00:00Z') }
       },
@@ -64,6 +65,7 @@ function setup(options = {}) {
       normalizeIdempotencyKey: (key) => key,
       withIdempotency: async (operation, userId, key, body, handler) => {
         calls.idempotency.push({ operation, userId, key, body })
+        if (options.inProgress) throw new stubs['@/lib/mcp/idempotency/idempotencyStore'].IdempotencyInProgressError('running')
         if (key && cache.has(key)) return { ...cache.get(key), idempotent_replayed: true }
         const result = await handler()
         if (key) cache.set(key, result)

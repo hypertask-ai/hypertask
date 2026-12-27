@@ -25,6 +25,7 @@ function load(relativePath, modules = {}) {
       if (name === './agentChatterRouting') return load('src/lib/mcp/operations/comments/agentChatterRouting.ts')
       if (name === './agentLog') return load('src/lib/mcp/operations/comments/agentLog.ts')
       if (name === './fieldRefusal') return load('src/lib/mcp/operations/comments/fieldRefusal.ts', modules)
+      if (name === './addCommentValidation') return load('src/lib/mcp/operations/comments/addCommentValidation.ts', modules)
       if (name === '@/lib/mcp/skills/context') return require('./helpers/mcp-skill-context.cjs')
       if (name in modules) return modules[name]
       if (name === "@/lib/planLimits") return { isPlanLimitReachedError: () => false }

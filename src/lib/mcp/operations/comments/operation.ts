@@ -8,7 +8,6 @@ import { IdempotencyAccessError ,
   withIdempotency,
 } from "@/lib/mcp/idempotency/idempotencyStore"
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
-import type { AttachmentFileInput } from "@/lib/mcp-server/validations/attachment.validation";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, mcpRouteUnauthorizedResponse as mcpUnauthorizedResponse, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
@@ -30,7 +29,6 @@ import {
   persistUrlsForComment,
 } from '@/utils/controllers/urls/extractUrlsFromContent'
 import { convertPlainTextMentionsToHtml, resolveTextMentions } from '@/utils/controllers/comments/processMentions'
-import type { RawMentionInput } from '@/utils/controllers/comments/resolveMentionInputs'
 import { createCommentService } from '@/utils/controllers/comments/createCommentService'
 import { AgentInvocationNotPendingError } from '@/utils/controllers/comments/agentInvocationCorrelation'
 import { findTaskByIdentifier, taskIdentifierErrorResponse, validateTaskIdentifier } from '@/lib/mcp/tasks/resolveTask'
@@ -41,7 +39,6 @@ import { extractTipTapContent } from '@/utils/helperFunctions/multiPages'
 import { normalizeBlockHtml } from '@/lib/mcp/normalizeBlockHtml'
 import { formatRichTextInput } from '@/utils/helperFunctions/markdownToHtml'
 import { buildFieldError } from '@/lib/mcp/fieldError'
-import { CONTENT_TYPE_ALLOWED_VALUES } from '@/lib/mcp/tasks/validators'
 import { withActivityMetadata } from '@/lib/mcp/comments/activityMetadata'
 import { hasVisibleContent } from '@/lib/mcp/comments/contentPresence'
 import type { TaskAgentLogEntry } from '@/lib/agentRuns/taskAgentLog'
@@ -59,7 +56,9 @@ import {
 import { loadVisibleReactionAgents } from '@/lib/mcp/comments/visibleReactionAgents'
 import { overlayDurableAgentDisplayName } from '@/lib/agents/publicAgent'
 import { COMMENT_KINDS, parseCommentKind, routeComment, type CommentKind } from './agentChatterRouting'
-import { refuseField, refuseListQuery, refuseNonMembers } from './fieldRefusal'
+import type { AddCommentRequest, AddCommentResponse, McpMentionInput } from './addCommentContract'
+import { refuseCommentFields, refuseReplyTarget } from './addCommentValidation'
+import { errorReply, refuseField, refuseListQuery, refuseNonMembers } from './fieldRefusal'
 import { AGENT_LOG_NOTE, AGENT_LOG_NO_FILES, prepareAgentLogEntry, writeAgentLogEntry, type AgentLogPrincipal } from './agentLog'
 import {
   assertKnownProjectionFields,
@@ -111,70 +110,7 @@ export interface ListCommentsResponse {
   agent_activity?: TaskAgentLogEntry[]
 }
 
-export interface McpMentionInput {
-  user_id?: number
-  agent_id?: string
-  display_name: string
-}
-
-export interface AddCommentRequest {
-  dry_run?: boolean
-  kind?: CommentKind
-  task_id?: number
-  ticket_number?: string
-  unique_index?: number
-  text: string
-  attachments?: AttachmentFileInput[]
-  inline_images?: boolean
-  content_type?: 'html' | 'markdown'
-  project_id?: number
-  images?: string[]
-  has_attachments?: boolean
-  mentions?: RawMentionInput[]
-  reply_to_comment_id?: number
-  reply_to_invocation_id?: number
-}
-
-export type AddCommentResponse = {
-  success: boolean
-  routedTo: 'comments'
-  visibleToPeople: true
-  url: string
-  idempotent_replayed?: true
-  agent?: McpAgentSummary
-  comment: {
-    kind: string | null
-    id: number
-    text: string
-    createdAt: string
-    editedAt: string | null
-    editedBy: { userId: UserId | number; agentId: AgentId | string | null; isAgent?: true } | null
-    creatorId?: number
-    agent?: McpAgentSummary
-    agent_display_name?: string
-    attachments?: Array<{
-      id: number
-      fileName: string
-      fileType: string
-      fileSize: string
-      fileSource?: string
-    }>
-  }
-} | {
-  success: boolean
-  routedTo: 'log'
-  visibleToPeople: false
-  notice: string
-  url: string
-  idempotent_replayed?: true
-  activity: {
-    id: string
-    runId: string
-    type: string
-    text: string
-    createdAt: string
-  }
-}
+export type { AddCommentRequest, AddCommentResponse, McpMentionInput } from './addCommentContract'
 
 type AgentLogEntry = { principal: AgentLogPrincipal; text: string }
 
@@ -322,7 +258,7 @@ export async function GET(request: NextRequest) {
     const listQuery = parsedListQuery.listQuery
 
     const validation = validateTaskIdentifier({ task_id: taskId, ticket_number: ticketNumber, unique_index: uniqueIndex, project_id: projectId })
-    if (!validation.valid) return NextResponse.json({ success: false, error: validation.error }, { status: 400 })
+    if (!validation.valid) return errorReply(400, validation.error)
 
     const task = await findTaskByIdentifier(
       user,
@@ -336,13 +272,7 @@ export async function GET(request: NextRequest) {
     )
 
     if (!task) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Task not found or access denied'
-        },
-        { status: 404 }
-      )
+      return errorReply(404, 'Task not found or access denied')
     }
 
     const commentWhere: Prisma.CommentWhereInput = includeActivity
@@ -463,13 +393,7 @@ export async function GET(request: NextRequest) {
     const identifierResponse = taskIdentifierErrorResponse(error)
     if (identifierResponse) return identifierResponse
     reportMcpOperationCrash(request, error)
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Internal server error'
-      },
-      { status: 500 }
-    )
+    return errorReply(500, 'Internal server error')
   }
 
   })(request)
@@ -505,7 +429,7 @@ export async function POST(request: NextRequest) {
       const { isBrowserRenderableImage } = await import("@/lib/media/browserRenderableImage");
       hasImageAttachments = attachmentInput.data?.some((file) => isBrowserRenderableImage(file.content_type, file.filename)) ?? false;
     }
-    const { dry_run, task_id, ticket_number, unique_index, text, content_type, project_id, images, has_attachments, mentions: mentionInputs, reply_to_comment_id, reply_to_invocation_id } = body
+    const { dry_run, text, content_type, images, has_attachments, mentions: mentionInputs, reply_to_comment_id, reply_to_invocation_id } = body
     let mentions: McpMentionInput[] | undefined
     if (dry_run !== undefined && typeof dry_run !== 'boolean') {
       return refuseField(false, 400, ['invalid_field', 'dry_run', 'dry_run must be a boolean'])
@@ -522,45 +446,8 @@ export async function POST(request: NextRequest) {
     }
     const { dry_run: _dryRun, ...idempotencyBody } = body
 
-    if (
-      reply_to_comment_id !== undefined &&
-      (!Number.isSafeInteger(reply_to_comment_id) || reply_to_comment_id <= 0)
-    ) {
-      return refuseField(false, 400, ['invalid_field', 'reply_to_comment_id', 'reply_to_comment_id must be a positive integer'])
-    }
-    if (reply_to_comment_id !== undefined && !ctx.agentId) {
-      return NextResponse.json(
-        buildFieldError(
-          'invalid_field',
-          'reply_to_comment_id',
-          'reply_to_comment_id is only supported for authenticated agent replies'
-        ),
-        { status: 400 }
-      )
-    }
-
-    if (
-      reply_to_invocation_id !== undefined &&
-      (!Number.isSafeInteger(reply_to_invocation_id) || reply_to_invocation_id <= 0)
-    ) {
-      return refuseField(false, 400, ['invalid_field', 'reply_to_invocation_id', 'reply_to_invocation_id must be a positive integer'])
-    }
-    if (reply_to_invocation_id !== undefined && !ctx.agentId) {
-      return NextResponse.json(
-        buildFieldError(
-          'invalid_field',
-          'reply_to_invocation_id',
-          'reply_to_invocation_id is only supported for authenticated agent replies'
-        ),
-        { status: 400 }
-      )
-    }
-    if (
-      reply_to_invocation_id !== undefined &&
-      reply_to_comment_id !== undefined
-    ) {
-      return refuseField(false, 400, ['invalid_field', 'reply_to_invocation_id', 'Provide either reply_to_comment_id or reply_to_invocation_id, not both'])
-    }
+    const replyRefusal = refuseReplyTarget(body, ctx.agentId)
+    if (replyRefusal) return replyRefusal
 
     let clientIdempotencyKey: string | null
     try {
@@ -571,47 +458,8 @@ export async function POST(request: NextRequest) {
       return refuseField(dryRun, 400, ['invalid_field', 'Idempotency-Key', error instanceof Error ? error.message : 'Invalid Idempotency-Key header'])
     }
 
-    if (!text || typeof text !== 'string' || text.trim().length === 0) {
-      return refuseField(dryRun, 400, ['missing_field', 'text', 'Comment text is required'])
-    }
-
-    if (text.length > 5000) {
-      return refuseField(dryRun, 400, ['invalid_field', 'text', 'Comment text must be 5000 characters or less'])
-    }
-
-    if (content_type !== undefined && content_type !== 'html' && content_type !== 'markdown') {
-      return refuseField(dryRun, 400, ['invalid_field', 'content_type', 'Invalid content_type. Must be one of: html, markdown', CONTENT_TYPE_ALLOWED_VALUES])
-    }
-
-    const validation = validateTaskIdentifier({ task_id, ticket_number, unique_index, project_id })
-    if (!validation.valid) {
-      return refuseField(dryRun, 400, [validation.code, validation.field, validation.error])
-    }
-
-    if (ticket_number && !/^[a-zA-Z0-9_-]+$/.test(ticket_number)) {
-      return refuseField(dryRun, 400, ['invalid_field', 'ticket_number', 'Invalid ticket_number format'])
-    }
-
-    if (images !== undefined) {
-      if (!Array.isArray(images)) {
-        return refuseField(dryRun, 400, ['invalid_field', 'images', 'images must be an array of strings'])
-      }
-
-      for (let i = 0; i < images.length; i++) {
-        const imageUrl = images[i]
-        if (typeof imageUrl !== 'string' || imageUrl.trim().length === 0) {
-          return refuseField(dryRun, 400, ['invalid_field', `images[${i}]`, `images[${i}] must be a non-empty string URL`])
-        }
-
-        if (!imageUrl.startsWith('http://') && !imageUrl.startsWith('https://')) {
-          return refuseField(dryRun, 400, ['invalid_field', `images[${i}]`, `images[${i}] must be a valid HTTP/HTTPS URL`])
-        }
-      }
-    }
-
-    if (mentionInputs !== undefined && !Array.isArray(mentionInputs)) {
-      return refuseField(dryRun, 400, ['invalid_field', 'mentions', 'mentions must be an array'])
-    }
+    const commentRefusal = refuseCommentFields(body, dryRun)
+    if (commentRefusal) return commentRefusal
 
     const parsed = commentsCreateOperation.restRequest.safeParse(body)
     if (!parsed.success) {
@@ -919,18 +767,7 @@ export async function POST(request: NextRequest) {
     if (error instanceof IdempotencyAccessError) return NextResponse.json({ error: error.message }, { status: 404 })
     const identifierResponse = taskIdentifierErrorResponse(error)
     if (identifierResponse) return identifierResponse
-    if (error instanceof AgentInvocationNotPendingError) {
-      return NextResponse.json(
-        { success: false, error: error.message },
-        { status: 409 }
-      )
-    }
-    if (error instanceof IdempotencyInProgressError) {
-      return NextResponse.json(
-        { success: false, error: error.message },
-        { status: 409 }
-      )
-    }
+    if (error instanceof AgentInvocationNotPendingError || error instanceof IdempotencyInProgressError) return errorReply(409, error.message)
     throw error
   }
 
