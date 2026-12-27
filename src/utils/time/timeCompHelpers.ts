@@ -1,10 +1,13 @@
 import {
   type buildRanges,
   defaultCustomRange,
+  isRunningParam,
   type listTeams,
   memberLabel,
   type MinimalBoard,
+  parseGroupMode,
   type RangeMode,
+  splitParamValues,
   type TeamMember,
   timeFormatter,
   validBoardIds,
@@ -92,4 +95,66 @@ export function keepVisibleIds(previous: Set<number>, entries: TimeReportEntry[]
   const visibleIds = new Set(entries.map((entry) => entry.id));
   const next = new Set([...previous].filter((id) => visibleIds.has(id)));
   return next.size === previous.size ? previous : next;
+}
+
+export function resolveCurrentUserId(id: unknown) {
+  return Number.isInteger(Number(id)) ? Number(id) : null;
+}
+
+export function parseReportParams(
+  params: Pick<URLSearchParams, "get" | "getAll"> | null | undefined
+) {
+  return {
+    boardValues: splitParamValues(params?.getAll("board")),
+    task: params?.get("task") || undefined,
+    userValues: splitParamValues(params?.getAll("user")),
+    from: params?.get("from") || undefined,
+    to: params?.get("to") || undefined,
+    running: isRunningParam(params?.get("running")),
+    group: parseGroupMode(params?.get("group")),
+  };
+}
+
+export function userFilterUpdate(values: string[]): ParamUpdates {
+  return { user: values.length ? values.join(",") : null };
+}
+
+export function runningFilterUpdate(value: string): ParamUpdates {
+  return { running: value === "running" ? "1" : null };
+}
+
+export function hasActiveTimer(entries: TimeReportEntry[]) {
+  return entries.some((entry) => !entry.endedAt && !entry.pausedAt);
+}
+
+export function hasUnmanagedEntries(entries: TimeReportEntry[], currentUserId: number | null) {
+  return entries.some((entry) => entry.userId !== currentUserId && !entry.canManage);
+}
+
+export function allEntriesSelected(entries: TimeReportEntry[], selectedIds: Set<number>) {
+  return entries.every((entry) => selectedIds.has(entry.id));
+}
+
+export function entryRefs(entries: TimeReportEntry[]) {
+  return entries.map((entry) => ({ entryId: entry.id, taskId: entry.taskId }));
+}
+
+export function newEntryPayload(taskId: number, date: string, minutes: number) {
+  return {
+    taskId,
+    date,
+    minutes,
+    timezoneOffsetMinutes: new Date(`${date}T12:00:00`).getTimezoneOffset(),
+  };
+}
+
+export function entryBoardHint(selectedBoardCount: number) {
+  return selectedBoardCount > 1
+    ? "Pick one board above to add an entry."
+    : "Pick a board above to add an entry.";
+}
+
+export function handleEntryKey(key: string, submit: () => Promise<void>, cancel?: () => void) {
+  if (key === "Enter") void submit();
+  if (key === "Escape") cancel?.();
 }
