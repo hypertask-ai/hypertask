@@ -27,7 +27,7 @@ import {
   getEmailCodeClientIp,
 } from '@/lib/auth/emailCodeRateLimit'
 import { signupAttributionFromHeaders } from '@/lib/telemetry/signupAnalytics'
-import { revokeOtherUserSessions } from '@/lib/auth/sessionRevocation'
+import { endAllSessionsForUser } from '@/lib/auth/sessionRevocation'
 import type { UserId } from '@/lib/ids'
 
 type AuthUser = Prisma.UserGetPayload<{ include: { UserSetting: true } }>
@@ -173,7 +173,7 @@ export async function POST(request: NextRequest) {
         existingUser &&
         !existingUser.emailVerified &&
         !existingUser.UserSetting?.isVerified &&
-        !(await revokeOtherUserSessions(userData.id))
+        !(await endAllSessionsForUser(userData.id))
       ) {
         console.error('Email verification could not end the earlier sessions for user', userData.id)
       }

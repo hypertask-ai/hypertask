@@ -53,7 +53,7 @@ function makeRedis() {
 }
 
 function makeHarness(redis = makeRedis()) {
-  const calls = { updates: [], verifications: [], emails: [] }
+  const calls = { updates: [], verifications: [], emails: [], endedSessions: [] }
   const user = {
     id: 100, uid: 'email-test-user', email: 'owner@example.test', displayName: 'Owner',
     UserSetting: { id: 101, isVerified: false, onboardingTourStatus: true },
@@ -98,7 +98,7 @@ function makeHarness(redis = makeRedis()) {
     '@/lib/flags/definitions/htpr-7294-daily-funnel-probe': { HTPR_7294_DAILY_FUNNEL_PROBE_FLAG: 'htpr-7294-daily-funnel-probe' },
     '@/lib/funnelProbe/inbox': { isProbeRecipientEmail: () => false, storeProbeVerificationLink: async () => {} },
     '@/lib/funnelProbe/signupGuard': { gateProbeInstantSignup: async () => ({ ok: true }) },
-    '@/lib/auth/sessionRevocation': { revokeOtherUserSessions: async () => true },
+    '@/lib/auth/sessionRevocation': { endAllSessionsForUser: async (userId) => { calls.endedSessions.push([userId, calls.verifications.length]); return true } },
   }
   if (fs.existsSync(path.join(root, 'src/lib/auth/emailLinkToken.ts'))) {
     aliases['@/lib/auth/emailLinkToken'] = loadTs('src/lib/auth/emailLinkToken.ts', {
@@ -136,7 +136,7 @@ function makeHarness(redis = makeRedis()) {
       prisma.user.findFirst = originalFindFirst
     }
   }
-  return { redis, calls, aliases, route, redeem, issue }
+  return { redis, calls, user, aliases, route, redeem, issue }
 }
 
 async function withQuietSideEffects(fn) {
@@ -187,6 +187,21 @@ for (const type of ['login', 'signup-existing', 'signup-new']) {
     assert.deepEqual(responses.map((response) => response.status).sort(), [200, 400])
     assert.equal(responses.filter((response) => response.cookies.get('ht_session')).length, 1)
     assert.equal(harness.calls.updates.length, 1)
+  }))
+}
+
+for (const type of ['login', 'signup-existing']) {
+  test(`${type}: proving an unverified address ends the earlier sessions before anything is marked verified`, () => withQuietSideEffects(async () => {
+    const harness = makeHarness()
+    assertSession(await harness.redeem(await harness.issue(type)))
+    assert.deepEqual(harness.calls.endedSessions, [[100, 0]])
+  }))
+
+  test(`${type}: an already verified account keeps its other sessions`, () => withQuietSideEffects(async () => {
+    const harness = makeHarness()
+    harness.user.UserSetting.isVerified = true
+    assertSession(await harness.redeem(await harness.issue(type)))
+    assert.deepEqual(harness.calls.endedSessions, [])
   }))
 }
 

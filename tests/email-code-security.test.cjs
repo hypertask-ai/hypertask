@@ -509,7 +509,7 @@ test('verify-code requires email, reserves capacity, and verifies the bound pair
     '@/lib/telemetry/signupAnalytics': {
       signupAttributionFromHeaders: () => ({ signupMethod: 'email' }),
     },
-    '@/lib/auth/sessionRevocation': { revokeOtherUserSessions: async () => true },
+    '@/lib/auth/sessionRevocation': { endAllSessionsForUser: async () => true },
   }
   const { POST } = loadTypescriptModule(
     'src/app/api/auth/verify-code/route.ts',
@@ -649,7 +649,7 @@ function loadVerifyCodeRoute(flagEnabled, getStats) {
         claimEmailCodeAttempt: async () => ({ allowed: false }),
       },
       '@/lib/telemetry/signupAnalytics': { signupAttributionFromHeaders: () => ({}) },
-      '@/lib/auth/sessionRevocation': { revokeOtherUserSessions: async () => true },
+      '@/lib/auth/sessionRevocation': { endAllSessionsForUser: async () => true },
       '@vercel/functions': { waitUntil: () => {} },
     }
   )

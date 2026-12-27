@@ -5,6 +5,7 @@ import { setSessionCookie } from 'better-auth/cookies'
 
 import { SESSION_COOKIE, verifySession } from '@/lib/auth/session'
 import { isSessionTokenRevoked } from '@/lib/auth/sessionRevocation'
+import { unverifiedEmailAccount } from '@/lib/auth/unverifiedEmailAccount'
 import { getAppShellBootstrap } from '@/lib/appShellBootstrap/server'
 
 export function bridgeSessionPlugin() {
@@ -31,6 +32,13 @@ export function bridgeSessionPlugin() {
             throw APIError.fromStatus('FORBIDDEN', {
               message: 'Agent cookies cannot create human sessions',
               code: 'AGENT_COOKIE_ROUTE',
+            })
+          }
+
+          if ((await unverifiedEmailAccount(legacySession.id)) !== 'allowed') {
+            throw APIError.fromStatus('FORBIDDEN', {
+              message: 'Please confirm your email first',
+              code: 'EMAIL_UNVERIFIED',
             })
           }
 

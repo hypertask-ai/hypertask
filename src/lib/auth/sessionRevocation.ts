@@ -76,7 +76,7 @@ export async function revokeSessionToken(token: string | undefined): Promise<voi
   }
 }
 
-export async function revokeOtherUserSessions(userId: UserId | number): Promise<boolean> {
+async function endLegacySessions(userId: UserId | number): Promise<boolean> {
   const revokedBefore = Math.floor(Date.now() / 1000)
 
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -87,11 +87,33 @@ export async function revokeOtherUserSessions(userId: UserId | number): Promise<
       }, WRITE_DEADLINE_MS)
       return true
     } catch {
-      if (attempt === 1) console.error('Ending other sessions failed after retry')
+      if (attempt === 1) console.error('Ending legacy sessions failed after retry')
     }
   }
 
   return false
+}
+
+async function deleteBetterAuthSessions(userId: UserId | number, exceptToken: string | undefined): Promise<boolean> {
+  try {
+    const { default: prisma } = await import('@/lib/prisma')
+    await prisma.betterAuthSession.deleteMany({
+      where: { userId, ...(exceptToken ? { token: { not: exceptToken } } : {}) },
+    })
+    return true
+  } catch (error) {
+    console.error('Deleting Better Auth sessions failed:', error)
+    return false
+  }
+}
+
+export async function endAllSessionsForUser(
+  userId: UserId | number,
+  { exceptBetterAuthToken }: { exceptBetterAuthToken?: string } = {},
+): Promise<boolean> {
+  const legacyEnded = await endLegacySessions(userId)
+  const betterAuthEnded = await deleteBetterAuthSessions(userId, exceptBetterAuthToken)
+  return legacyEnded && betterAuthEnded
 }
 
 export async function isSessionTokenRevoked(

@@ -16,7 +16,8 @@ import {
   sessionCookieOptions,
   signSession,
 } from '@/lib/auth/session'
-import { revokeSessionToken } from '@/lib/auth/sessionRevocation'
+import { endAllSessionsForUser, revokeSessionToken } from '@/lib/auth/sessionRevocation'
+import { unverifiedEmailAccount } from '@/lib/auth/unverifiedEmailAccount'
 import { slimUserForCookie } from '@/lib/auth/slimUserCookie'
 import { getThemeCookieOptions } from '@/lib/auth/themeCookie'
 import authConfig from '@/lib/configs/auth.config'
@@ -30,6 +31,7 @@ import type { IUser } from '@/models/model'
 import type { UserId } from '@/lib/ids'
 
 export const newGoogleSignupRequests = new WeakMap<Request, number>()
+export const newlyProvenEmailRequests = new WeakSet<Request>()
 
 type LegacyCookieCtx = {
   setCookie: (name: string, value: string, options: Record<string, unknown>) => void
@@ -148,6 +150,13 @@ export function legacyCookiePlugin() {
             })
           }
 
+          if ((await unverifiedEmailAccount(userId)) !== 'allowed') {
+            throw APIError.fromStatus('FORBIDDEN', {
+              message: 'Please confirm your email first',
+              code: 'EMAIL_UNVERIFIED',
+            })
+          }
+
           const userData = await setLegacyCookiesForUser(ctx, userId)
           if (!userData) {
             throw APIError.fromStatus('UNAUTHORIZED', {
@@ -178,6 +187,11 @@ export function legacyCookiePlugin() {
 
             const userId = Number(newSession.user.id)
             if (!Number.isFinite(userId)) return
+
+            if (ctx.request && newlyProvenEmailRequests.delete(ctx.request)) {
+              const ended = await endAllSessionsForUser(userId, { exceptBetterAuthToken: newSession.session.token })
+              if (!ended) console.error('Email sign-in could not end the earlier sessions for user', userId)
+            }
 
             if (ctx.path === '/callback/google' && ctx.request && newGoogleSignupRequests.get(ctx.request) === userId) {
               newGoogleSignupRequests.delete(ctx.request)

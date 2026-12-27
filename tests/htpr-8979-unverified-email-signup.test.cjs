@@ -124,6 +124,34 @@ function memoryRedis() {
   }
 }
 
+function sessionStore(rows) {
+  return {
+    rows,
+    betterAuthSession: {
+      async deleteMany({ where }) {
+        const kept = rows.filter((row) => row.userId !== where.userId || row.token === where.token?.not)
+        const count = rows.length - kept.length
+        rows.splice(0, rows.length, ...kept)
+        return { count }
+      },
+    },
+  }
+}
+
+const sessionRows = () => [
+  { userId: 6, token: 'earlier' },
+  { userId: 6, token: 'current' },
+  { userId: 7, token: 'teammate' },
+]
+
+function revocationWith(redis, prisma) {
+  return load('src/lib/auth/sessionRevocation.ts', {
+    '@/lib/redis': { getRedis: async () => redis },
+    '@/lib/prisma': prisma,
+    react: require('react'),
+  })
+}
+
 async function atOffset(offsetSeconds, run) {
   const realNow = Date.now
   const realClock = realNow()
@@ -140,13 +168,14 @@ test('confirming the address ends the earlier sign-in and keeps a later one', as
   const session = load('src/lib/auth/session.ts')
   const revocation = load('src/lib/auth/sessionRevocation.ts', {
     '@/lib/redis': { getRedis: async () => redis },
+    '@/lib/prisma': sessionStore([]),
     react: require('react'),
   })
 
   const earlierSignIn = await atOffset(-600, async () => session.signSession({ id: 6, email: 'signup@example.com' }))
 
   assert.equal(await revocation.isSessionTokenRevoked(earlierSignIn, { failClosed: true }), false)
-  assert.equal(await revocation.revokeOtherUserSessions(6), true)
+  assert.equal(await revocation.endAllSessionsForUser(6), true)
   assert.equal(await revocation.isSessionTokenRevoked(earlierSignIn, { failClosed: true }), true)
 
   const laterSignIn = await atOffset(120, async () => session.signSession({ id: 6, email: 'signup@example.com' }))
@@ -158,11 +187,12 @@ test('another account keeps its sign-in when one account confirms', async () => 
   const session = load('src/lib/auth/session.ts')
   const revocation = load('src/lib/auth/sessionRevocation.ts', {
     '@/lib/redis': { getRedis: async () => redis },
+    '@/lib/prisma': sessionStore([]),
     react: require('react'),
   })
 
   const otherAccount = await atOffset(-600, async () => session.signSession({ id: 7, email: 'teammate@example.com' }))
-  assert.equal(await revocation.revokeOtherUserSessions(6), true)
+  assert.equal(await revocation.endAllSessionsForUser(6), true)
 
   assert.equal(await revocation.isSessionTokenRevoked(otherAccount, { failClosed: true }), false)
 })
@@ -182,8 +212,133 @@ test('ending the earlier sessions reports failure when the store refuses', async
         },
       }),
     },
+    '@/lib/prisma': sessionStore([]),
     react: require('react'),
   })
 
-  assert.equal(await revocation.revokeOtherUserSessions(6), false)
+  assert.equal(await revocation.endAllSessionsForUser(6), false)
+})
+
+test('confirming the address deletes every earlier Better Auth session of that account only', async () => {
+  const store = sessionStore(sessionRows())
+
+  assert.equal(await revocationWith(memoryRedis(), store).endAllSessionsForUser(6), true)
+  assert.deepEqual(store.rows, [{ userId: 7, token: 'teammate' }])
+})
+
+test('the sign-in that proved the address keeps its own Better Auth session', async () => {
+  const store = sessionStore(sessionRows())
+
+  assert.equal(await revocationWith(memoryRedis(), store).endAllSessionsForUser(6, { exceptBetterAuthToken: 'current' }), true)
+  assert.deepEqual(store.rows, [{ userId: 6, token: 'current' }, { userId: 7, token: 'teammate' }])
+})
+
+test('a Redis outage still deletes the Better Auth sessions and reports failure', async () => {
+  const store = sessionStore(sessionRows())
+  const brokenRedis = { async set() { throw new Error('redis unavailable') } }
+
+  assert.equal(await revocationWith(brokenRedis, store).endAllSessionsForUser(6), false)
+  assert.deepEqual(store.rows, [{ userId: 7, token: 'teammate' }])
+})
+
+test('a database outage still writes the cutoff and reports failure', async () => {
+  const redis = memoryRedis()
+  const brokenStore = { betterAuthSession: { async deleteMany() { throw new Error('database unavailable') } } }
+
+  assert.equal(await revocationWith(redis, brokenStore).endAllSessionsForUser(6), false)
+  assert.equal(redis.values.has('ht_session:user-revoked-before:6'), true)
+})
+
+function pluginFixture(user) {
+  const minted = []
+  const ended = []
+  const session = load('src/lib/auth/session.ts')
+  const prisma = {
+    user: { findUnique: async () => user && { id: 6, email: 'signup@example.com', ...user } },
+    project: { findFirst: async () => null },
+  }
+  const mocks = {
+    '@/lib/prisma': prisma,
+    '@/lib/auth/session': session,
+    '@/lib/auth/sessionRevocation': {
+      isSessionTokenRevoked: async () => false,
+      revokeSessionToken: async () => {},
+      endAllSessionsForUser: async (...args) => { ended.push({ args, mintedBefore: minted.length }); return true },
+    },
+    '@/lib/auth/unverifiedEmailAccount': load('src/lib/auth/unverifiedEmailAccount.ts', { '@/lib/prisma': prisma }),
+    '@/lib/appShellBootstrap/server': { getAppShellBootstrap: async () => ({}) },
+    '@/lib/auth/slimUserCookie': { slimUserForCookie: () => ({}) },
+    '@/lib/auth/themeCookie': { getThemeCookieOptions: () => ({}) },
+    '@/lib/themePreferences': { themeCookieSeedValue: () => undefined },
+    '@/lib/configs/auth.config': { cookies: { theme: 'theme' } },
+    '@/lib/constants/constants': {},
+    '@/lib/onboarding/emails/welcome': { maybeSendWelcomeEmail: async () => {} },
+    '@/lib/onboarding/emails/agentNudge': { maybeScheduleAgentNudge: async () => {} },
+    '@/utils/controllers/demo/adoptGuestBoards': { adoptGuestBoards: async () => {} },
+    '@/utils/controllers/demo/resolveLoginBoard': { resolveLoginBoard: async () => undefined },
+    '@/utils/controllers/users/provisionFirstWorkspace': {},
+    '@vercel/functions': { waitUntil: () => {} },
+    'better-auth/api': {
+      APIError: { fromStatus: (status, body) => Object.assign(new Error(body.message), { status, body }) },
+      createAuthEndpoint: (_path, _options, handler) => handler,
+      createAuthMiddleware: (handler) => handler,
+      getSessionFromCtx: async () => null,
+    },
+    'better-auth/cookies': { setSessionCookie: async () => { minted.push('better-auth') } },
+  }
+  const ctx = {
+    getCookie: (name) => name === session.SESSION_COOKIE ? session.signSession({ id: 6, email: 'signup@example.com' }) : undefined,
+    setCookie: (name) => { minted.push(name) },
+    setHeader: () => {},
+    json: (body) => body,
+    context: { internalAdapter: {
+      findUserById: async () => ({ id: '6' }),
+      createSession: async () => { minted.push('row'); return { token: 'fresh' } },
+    } },
+  }
+  return { mocks, ctx, minted, ended }
+}
+
+function bridges(fixture) {
+  const { bridgeSessionPlugin } = load('src/lib/auth/bridgePlugin.ts', fixture.mocks)
+  const { legacyCookiePlugin } = load('src/lib/auth/legacyCookiePlugin.ts', {
+    ...fixture.mocks,
+    'better-auth/api': { ...fixture.mocks['better-auth/api'], getSessionFromCtx: async () => ({ user: { id: '6' } }) },
+  })
+  return {
+    'bridge-session': bridgeSessionPlugin().endpoints.bridgeSession,
+    'bridge-legacy-session': legacyCookiePlugin().endpoints.bridgeLegacySession,
+  }
+}
+
+for (const bridge of ['bridge-session', 'bridge-legacy-session']) {
+  test(`${bridge} refuses an unverified straight-board account and mints nothing`, async () => {
+    const fixture = pluginFixture(STRAIGHT_BOARD_UNVERIFIED)
+
+    await assert.rejects(bridges(fixture)[bridge](fixture.ctx), { status: 'FORBIDDEN', body: { message: 'Please confirm your email first', code: 'EMAIL_UNVERIFIED' } })
+    assert.deepEqual(fixture.minted, [])
+  })
+
+  test(`${bridge} still works for a confirmed straight-board account and for a normal one`, async () => {
+    for (const user of [STRAIGHT_BOARD_VERIFIED, KNOWN_EMAIL_UNVERIFIED]) {
+      const fixture = pluginFixture(user)
+
+      assert.equal((await bridges(fixture)[bridge](fixture.ctx)).ok, true)
+      assert.notEqual(fixture.minted.length, 0)
+    }
+  })
+}
+
+test('a Better Auth email sign-in that proves the address ends earlier sessions once, before new cookies', async () => {
+  const fixture = pluginFixture(STRAIGHT_BOARD_VERIFIED)
+  const { legacyCookiePlugin, newlyProvenEmailRequests } = load('src/lib/auth/legacyCookiePlugin.ts', fixture.mocks)
+  const request = new Request('https://app.hypertask.ai/api/auth/magic-link/verify')
+  const ctx = { ...fixture.ctx, path: '/magic-link/verify', request, context: { newSession: { user: { id: '6' }, session: { token: 'current' } } } }
+  const afterSignIn = legacyCookiePlugin().hooks.after[0].handler
+
+  newlyProvenEmailRequests.add(request)
+  await afterSignIn(ctx)
+  await afterSignIn(ctx)
+
+  assert.deepEqual(fixture.ended, [{ args: [6, { exceptBetterAuthToken: 'current' }], mintedBefore: 0 }])
 })

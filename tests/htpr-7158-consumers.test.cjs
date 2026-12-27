@@ -58,6 +58,7 @@ test('bridge-session rejects revoked and outage cookies before any DB access, bo
         getSessionFromCtx: async () => null,
       },
       'better-auth/cookies': { setSessionCookie: async () => h.events.push('cookie') },
+      '@/lib/auth/unverifiedEmailAccount': { unverifiedEmailAccount: async () => 'allowed' },
       '@/lib/appShellBootstrap/server': { getAppShellBootstrap: async () => { h.events.push('bootstrap'); return {} } },
     })
     const ctx = {
