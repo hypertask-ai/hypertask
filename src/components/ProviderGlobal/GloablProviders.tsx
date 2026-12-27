@@ -56,67 +56,15 @@ import {
 } from "@/store";
 import { adjacentTeamForSwitcher } from "@/lib/teamSwitcherOrder";
 import { getLastBoardTeam, setLastBoardTeam } from "@/lib/lastBoardTeam";
+import { isAiChatToggleShortcut, preventEscapeOnCommandModes, type StartupAccountKey } from "@/lib/providers/globalProviderHelpers";
+import { SwitchAccountModal, RightSidebar, LeftSidebar, KeyboardShortcuts, GuestLoginModal, AnnouncementSlideModal, AnnouncementBanner, MobileBlockingOverlay, MobileTabBar, MobileCreateTaskButton, MobilePullDownCommand, HypertasksCommands, BottomSettingsQuickTips, CookieConsentBanner, CreateTaskGlobally, ScrollSettings, McpTokenModal, Announcements, ReactQueryDevtools } from "@/lib/providers/globalProviderIslands";
 
-const SwitchAccountModal = dynamic(
-  () => import("@/components/Modals/commands/SwitchAccount/SwitchAccountModal"),
-  { ssr: false },
-);
-const RightSidebar = dynamic(
-  () => import("@/components/sidebars/RightSidebar"),
-  {
-    ssr: false,
-  },
-);
-const LeftSidebar = dynamic(() => import("@/components/sidebars/leftSidebar"), {
-  ssr: false,
-});
-const KeyboardShortcuts = dynamic(
-  () => import("@/components/sidebars/keyboardShortcuts"),
-  { ssr: false },
-);
-const GuestLoginModal = dynamic(
-  () => import("@/components/Modals/GuestLoginModal"),
-  { ssr: false },
-);
 const GuestAuthLinks = dynamic(
   () => import("../PageComponents/Kanban/HeaderComponents/GuestAuthLinks"),
   { ssr: false },
 );
-const AnnouncementSlideModal = dynamic(
-  () => import("../Modals/AnnouncementSlide/AnnouncementSlide"),
-  { ssr: false },
-);
-const AnnouncementBanner = dynamic(
-  () => import("../Modals/AnnouncementBanner/AnnouncementBanner"),
-  { ssr: false },
-);
-const MobileBlockingOverlay = dynamic(
-  () =>
-    import("../Modals/MobileBlockingOverlay/MobileBlockingOverlay").then(
-      (module) => module.MobileBlockingOverlay,
-    ),
-  { ssr: false },
-);
 const EmailVerificationModal = dynamic(
   () => import("../Modals/EmailVerificationModal"),
-  { ssr: false },
-);
-const MobileTabBar = dynamic(() => import("../Global/MobileTabBar"));
-const MobileCreateTaskButton = dynamic(
-  () => import("../Global/MobileCreateTaskButton"),
-);
-const MobilePullDownCommand = dynamic(
-  () => import("../Global/MobilePullDownCommand"),
-  { ssr: false },
-);
-const HypertasksCommands = dynamic(() => import("../commands"), {
-  ssr: false,
-});
-const BottomSettingsQuickTips = dynamic(
-  () => import("../Global/BottomSettings_QuickTips"),
-);
-const CookieConsentBanner = dynamic(
-  () => import("../Global/CookieConsentBanner"),
   { ssr: false },
 );
 import { useGetAllTeamsMinimal } from "@/hooks/MultiPages/useGetAllTeamsMinimal";
@@ -139,35 +87,6 @@ import {
   LEARN_TUTORIAL_STORAGE_KEY,
 } from "@/lib/tutorial/learnTutorialState";
 
-const CreateTaskGlobally = dynamic(
-  () => import("../Modals/CreateTaskGloballyModal"),
-  {
-    ssr: false,
-  },
-);
-const ScrollSettings = dynamic(
-  () => import("../Modals/ScrollSettings/ScrollSettings"),
-  {
-    ssr: false,
-  },
-);
-const McpTokenModal = dynamic(
-  () => import("../Modals/McpToken/McpTokenModal"),
-  { ssr: false },
-);
-const Announcements = dynamic(() => import("../sidebars/Announcements"), {
-  ssr: false,
-});
-const ReactQueryDevtools =
-  process.env.NODE_ENV === "development"
-    ? dynamic<{ initialIsOpen?: boolean }>(
-        () =>
-          import("@tanstack/react-query-devtools").then(
-            (mod) => mod.ReactQueryDevtools,
-          ),
-        { ssr: false },
-      )
-    : null;
 import useGlobalPathCheck from "@/hooks/General/useGlobalPathCheck";
 import { useGetAllProjectsMinimal } from "@/hooks/MultiPages/useGetAllProjectsMinimal";
 import { isEditableElement } from "@/utils/aiChat/focusRequestWindow";
@@ -191,6 +110,7 @@ import {
   writeChatOpenForSession,
 } from "@/lib/aiChat/chatOpenSession";
 import {
+  armGPrefix,
   consumeGPrefix,
   createGlobalGShortcutCapture,
   isGShortcutFocusBlocked,
@@ -238,7 +158,6 @@ const ChatRuntime = lazy(loadChatRuntime);
 import { useGetAnnouncements } from "@/hooks/MultiPages/Sidebar/useGetAnnouncements";
 import useClickOutside from "@/hooks/MultiPages/useClickOutside";
 import { getAnnouncementSlides } from "@/models/Announcements/model";
-import { CommandMode } from "@/models/enums";
 import useGlobalProvider from "./useGlobalProvider";
 import { useAnnouncementInterruptions } from "./useAnnouncementInterruptions";
 import { useGetHyperAI } from "@/hooks/MultiPages/useGetHyperAI";
@@ -288,10 +207,6 @@ function StraightBoardConfirmStrip({
     </div>
   );
 }
-
-const preventEscapeOnCommandModes: CommandMode[] = [
-  CommandMode.AICustomInstruction,
-];
 
 const NO_INTERRUPTION_ROUTES = [
   "/login",
@@ -345,15 +260,9 @@ export default function GlobalProvider({
   const startupUserMatchesSession =
     authenticatedUserId !== null && startupUser?.id === authenticatedUserId;
   const startupAccountKey = authenticatedUserId ?? "anonymous";
-  const [releasedStartupAccountKey, setReleasedStartupAccountKey] = useState<
-    number | "anonymous" | null
-  >(null);
-  const [usableStartupAccountKey, setUsableStartupAccountKey] = useState<
-    number | "anonymous" | null
-  >(null);
-  const [recoveredStartupAccountKey, setRecoveredStartupAccountKey] = useState<
-    number | "anonymous" | null
-  >(null);
+  const [releasedStartupAccountKey, setReleasedStartupAccountKey] = useState<StartupAccountKey | null>(null);
+  const [usableStartupAccountKey, setUsableStartupAccountKey] = useState<StartupAccountKey | null>(null);
+  const [recoveredStartupAccountKey, setRecoveredStartupAccountKey] = useState<StartupAccountKey | null>(null);
   const secondaryStartupEnabled = shouldEnableSecondaryStartup({
     hasAuthenticatedUser: startupUserMatchesSession,
     projectRoute,
@@ -744,11 +653,7 @@ export default function GlobalProvider({
     }
 
     if (e.keyCode === KeyCodes.G) {
-      const now = new Date().getTime();
-      lastgClick.current = now;
-      setTimeout(() => {
-        lastgClick.current = null;
-      }, globalConstants.gThenKeyDelay);
+      armGPrefix(lastgClick, globalConstants.gThenKeyDelay);
     }
 
     const pageShortcut = resolveGlobalPageShortcut(e, cmdControl);
@@ -838,15 +743,7 @@ export default function GlobalProvider({
       openSettings();
     }
 
-    if (
-      (e.keyCode === KeyCodes.FORWARD_SLASH ||
-        ((e.keyCode === KeyCodes.J || e.keyCode === KeyCodes.O) &&
-          !showAiChatInterface)) &&
-      !pathname?.startsWith("/calendar") &&
-      !pathname?.startsWith("/login") &&
-      e.shiftKey &&
-      cmdControl
-    ) {
+    if (isAiChatToggleShortcut(e, cmdControl, showAiChatInterface, pathname)) {
       e.preventDefault();
       toggleAIChatInterface();
     }
