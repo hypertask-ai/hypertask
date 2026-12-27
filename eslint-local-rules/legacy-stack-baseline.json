@@ -1,6 +1,5 @@
 {
   "pagesApi": [
-    "src/pages/api/activity/addLastActiveAt.ts",
     "src/pages/api/admin/announcements/getAnnouncements.ts",
     "src/pages/api/admin/announcements/updateAnnouncement.ts",
     "src/pages/api/admin/postAnnouncement.ts",
@@ -29,10 +28,8 @@
     "src/pages/api/labels/getByProject.ts",
     "src/pages/api/labels/getByTask.ts",
     "src/pages/api/labels/updateLabel.ts",
-    "src/pages/api/members/addAgent.ts",
     "src/pages/api/members/getAll.ts",
     "src/pages/api/members/getAllForAssignees.ts",
-    "src/pages/api/members/getAllTeamMembers.ts",
     "src/pages/api/members/personHovercard.ts",
     "src/pages/api/notifications/(un)archiveBulk.ts",
     "src/pages/api/notifications/access.ts",

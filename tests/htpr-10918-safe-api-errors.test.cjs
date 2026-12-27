@@ -83,7 +83,7 @@ test("fixed routes never put a raw caught error in a reply", () => {
     "src/app/api/users/completeOnboardingStep1/route.ts",
     "src/app/api/users/reset-trial/route.ts",
     "src/app/api/users/search/route.ts",
-    "src/pages/api/activity/addLastActiveAt.ts",
+    "src/app/api/activity/addLastActiveAt/route.ts",
     "src/pages/api/admin/announcements/updateAnnouncement.ts",
     "src/pages/api/admin/postAnnouncement.ts",
     "src/pages/api/urls/addIntoTask.ts",

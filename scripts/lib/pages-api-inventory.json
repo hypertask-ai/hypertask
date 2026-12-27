@@ -9,7 +9,6 @@
     "src/pages/api/queues/inboxQueue.ts": "Same URL, now served by the App Router; no provider change."
   },
   "routes": {
-    "src/pages/api/activity/addLastActiveAt.ts": "active-internal",
     "src/pages/api/admin/announcements/getAnnouncements.ts": "unreferenced-candidate",
     "src/pages/api/admin/announcements/updateAnnouncement.ts": "unreferenced-candidate",
     "src/pages/api/admin/postAnnouncement.ts": "unreferenced-candidate",
@@ -38,10 +37,8 @@
     "src/pages/api/labels/getByProject.ts": "active-internal",
     "src/pages/api/labels/getByTask.ts": "active-internal",
     "src/pages/api/labels/updateLabel.ts": "active-internal",
-    "src/pages/api/members/addAgent.ts": "active-internal",
     "src/pages/api/members/getAll.ts": "active-internal",
     "src/pages/api/members/getAllForAssignees.ts": "active-internal",
-    "src/pages/api/members/getAllTeamMembers.ts": "active-internal",
     "src/pages/api/members/personHovercard.ts": "active-internal",
     "src/pages/api/notifications/(un)archiveBulk.ts": "active-internal",
     "src/pages/api/notifications/access.ts": "active-internal",
