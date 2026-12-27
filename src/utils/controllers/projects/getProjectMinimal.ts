@@ -13,6 +13,7 @@ const getFirst = async (projectName:string) => {
                 })
             }
             const currentProject = await prisma.project.findFirst({
+                relationLoadStrategy: "join",
                 where:{
                     name:projectName,
                     status:"Normal"

@@ -349,7 +349,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     const assigneesAtFetchStart = taskContextRef.current?.currentTask?.assignees;
     let traceScope: TaskCreateTraceScope | null = null;
     try {
-      void import("@/components/Modals/SwipeUnread/EmbeddedTaskDetail").catch(() => undefined);
+      void import("@/components/Modals/SwipeUnread/EmbeddedTaskDetail").catch((error) => { console.warn("[ComposeTaskWriter] Could not preload the embedded task detail", { error }); });
       let existingTaskId: number | undefined;
       const detail = window.location.pathname.match(/^\/detail\/project-(\d+)\/(\d+)$/);
       if (newTaskWindow && !destinationProject && detail && inView?.taskId &&

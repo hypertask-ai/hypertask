@@ -39,6 +39,7 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
             }
 
             const project = await prisma.project.findFirst({
+                relationLoadStrategy: "join",
                 where: {
                     id: projectId,
                     status:"Normal"
@@ -64,6 +65,7 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
             if(project.ownerId === userId ) return({status:400, json:{ message:"Cannot invite project owner"}})
             let trialStatus: boolean = false;
             let member = await prisma.member.findFirst({
+                relationLoadStrategy: "join",
                 where: {
                     userId: userId,
                     projectId: projectId,
@@ -79,6 +81,7 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
             console.log("🚀 ~ membersInvite ~ inviteKey:", inviteKey)
             if (inviteKey){
                 const fetchedInvite = await prisma.invite.findFirst({
+                    relationLoadStrategy: "join",
                     where:{
                         id:inviteKey,
                         expired:false
@@ -116,6 +119,7 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                     }
                 })
                 const ownsTheTeam = await prisma.team.findUnique({
+                    relationLoadStrategy: "join",
                     where:{
                         id:project.team?.id,
                     },

@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const ai = require("ai");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { asPagesHandler } = require("./helpers/app-route-as-pages.cjs");
 const { createAiFundingStub } = require("./helpers/ai-funding-stub.cjs");
 const { withModelProviderModules } = require("./helpers/model-provider-modules.cjs");
 const root = path.resolve(__dirname, "..");
@@ -25,6 +26,7 @@ const output = "<p>Draft</p>";
 function moduleWithStubs(file, stubs) {
   stubs = { "@/app/api/ai/_lib/skillAccess": { AccountSkillAccessError: class extends Error {} }, "@/utils/controllers/teams/aiProviderSettingsView": load(path.join(root, "src/utils/controllers/teams/aiProviderSettingsView.ts")), "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, "@/lib/ai/forcedTeamKey": load(path.join(root, "src/lib/ai/forcedTeamKey.ts")), ...stubs };
   if (!stubs["@/app/api/ai/_lib/aiFunding"]) stubs["@/app/api/ai/_lib/aiFunding"] = createAiFundingStub(stubs);
+  stubs["@/lib/api/task-writes/appRoute"] ??= loadModule("src/lib/api/task-writes/appRoute.ts", { "@/lib/auth/getSessionUser": stubs["@/lib/auth/getSessionUser"] ?? {} });
   const processStub = { env: { AI_GATEWAY_API_KEY: sharedKey } };
   const requireModule = withModelProviderModules((id) => stubs[id] ?? (id.startsWith("@/") || id.startsWith("./") ? {} : require(id)), { process: processStub });
   return loadModule(file, new Proxy({}, { has: () => true, get: (_target, id) => requireModule(id) }), {
@@ -611,7 +613,7 @@ test("conversation titles never apply the OpenAI-only default, so a supplied gat
 
 test("provider settings stays available with a failing key read", async () => {
   for (const context of [async () => { throw new Error("Fixture corrupt stored key"); }]) {
-    const route = moduleWithStubs("src/pages/api/teams/aiProviderSettings.ts", {
+    const route = moduleWithStubs("src/app/api/teams/aiProviderSettings/route.ts", {
       "@/lib/aiProviders": providers,
       "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId }) },
       "@/lib/prisma": { __esModule: true, default: { user: { findUnique: async () => ({ id: userId }) } } },
@@ -620,7 +622,7 @@ test("provider settings stays available with a failing key read", async () => {
     });
     let status, body;
     const res = { status(value) { status = value; return res; }, json(value) { body = value; return res; } };
-    await route.default({ method: "GET", headers: {}, query: { teamId } }, res);
+    await asPagesHandler(route)({ method: "GET", headers: {}, query: { teamId } }, res);
     assert.equal(status, 200);
     assert.deepEqual({ ...body.defaultModelContext }, { openaiOnlyDefaultEnabled: false, hasDirectOpenAiKey: false, hasClaudeRoute: false });
   }
@@ -639,7 +641,7 @@ test("picker hook consumes only the scoped server classification", () => {
 });
 
 test("provider settings exposes route booleans but never sends credentials to the picker", async () => {
-  const route = moduleWithStubs("src/pages/api/teams/aiProviderSettings.ts", {
+  const route = moduleWithStubs("src/app/api/teams/aiProviderSettings/route.ts", {
     "@/lib/aiProviders": providers,
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId }) },
     "@/lib/prisma": { __esModule: true, default: { user: { findUnique: async () => ({ id: userId }) } } },
@@ -652,7 +654,7 @@ test("provider settings exposes route booleans but never sends credentials to th
   });
   let status, body;
   const res = { status(value) { status = value; return res; }, json(value) { body = value; return res; } };
-  await route.default({ method: "GET", headers: {}, query: { teamId } }, res);
+  await asPagesHandler(route)({ method: "GET", headers: {}, query: { teamId } }, res);
   assert.equal(status, 200);
   assert.equal(body.defaultModelContext.openaiOnlyDefaultEnabled, true);
   assert.equal(body.defaultModelContext.hasDirectOpenAiKey, true);

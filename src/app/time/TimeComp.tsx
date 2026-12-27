@@ -43,14 +43,12 @@ import {
   buildRanges,
   buildTimeReportCsv,
   changedEntryDate,
-  defaultCustomRange,
   entrySeconds,
   groupEntries,
   isRunningParam,
   isValidEntryMinutes,
   listTeams,
   localDayKey,
-  memberLabel,
   type MinimalBoard,
   parseGroupMode,
   rangeFromUpdate,
@@ -68,8 +66,18 @@ import {
   timeReportFilename,
   toTimeLogTask,
   uniqueMembers,
-  validBoardIds,
 } from "./timeReportHelpers";
+import {
+  boardOption,
+  defaultScopeUpdate,
+  entryEndLabel,
+  keepVisibleIds,
+  memberOption,
+  rangeModeUpdate,
+  rangeOptions,
+  resolveReportScope,
+  resolveUserValues,
+} from "@/utils/time/timeCompHelpers";
 
 
 const selectClassName =
@@ -186,11 +194,7 @@ function TimeEntryRow({
         <span className="min-w-28 truncate text-text-light-gray">{entry.userName}</span>
       )}
       <span className="shrink-0 tabular-nums text-text-light-gray">
-        {timeFormatter.format(new Date(entry.startedAt))} – {entry.endedAt
-          ? timeFormatter.format(new Date(entry.endedAt))
-          : entry.pausedAt
-            ? "Paused"
-            : "Now"}
+        {timeFormatter.format(new Date(entry.startedAt))} – {entryEndLabel(entry)}
       </span>
       {isEditing ? (
         <div className="flex items-center gap-2">
@@ -370,23 +374,8 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
 
   const teams = useMemo(() => listTeams(boards, currentProject), [boards, currentProject]);
 
-  const boardFromUrl = boards.find((candidate) =>
-    boardValues.includes(String(candidate.id))
-  );
-  const teamFromUrl = searchParams?.get("team") ?? undefined;
-  const selectedTeamId =
-    teams.find((teamOption) => teamOption.teamId === teamFromUrl)?.teamId ??
-    boardFromUrl?.teamId ??
-    teams.find((teamOption) => teamOption.teamId === currentProject?.teamId)?.teamId ??
-    teams[0]?.teamId ??
-    "";
-  const boardsForTeam = boards.filter((candidate) => candidate.teamId === selectedTeamId);
-  const selectedBoardIds = validBoardIds(boardValues);
-  const selectedBoard =
-    selectedBoardIds.length === 1
-      ? boards.find((candidate) => String(candidate.id) === selectedBoardIds[0])
-      : undefined;
-  const entryBoard = selectedBoardIds.length === 1 ? selectedBoardIds[0] : undefined;
+  const { selectedTeamId, boardsForTeam, selectedBoardIds, selectedBoard, entryBoard } =
+    resolveReportScope(boards, teams, boardValues, searchParams?.get("team"), currentProject);
   const teamMembersQuery = useGetAllTeamMembers(
     ["team-members", selectedTeamId],
     selectedTeamId,
@@ -418,14 +407,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
 
   useEffect(() => {
     if (searchParams?.toString() || !selectedTeamId) return;
-    replaceParams({
-      team: selectedTeamId,
-      board: null,
-      user: null,
-      from: ranges.week.from,
-      to: ranges.week.to,
-      group: "day",
-    });
+    replaceParams(defaultScopeUpdate(selectedTeamId, ranges.week.from, ranges.week.to));
   }, [ranges.week.from, ranges.week.to, replaceParams, searchParams, selectedTeamId]);
 
   useEffect(() => {
@@ -465,9 +447,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   };
 
   const activeRange = resolveActiveRange(ranges, searchParams?.get("range"), from, to);
-  const selectedUserValues = userValues.map((value) =>
-    value === "me" && currentUserId ? String(currentUserId) : value
-  );
+  const selectedUserValues = resolveUserValues(userValues, currentUserId);
   const truncated = entries.length >= 1000;
 
   const [addEntryOpen, setAddEntryOpen] = useState(false);
@@ -533,11 +513,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   }, [quickAdd, quickAddRequestKey, task, taskSearch.data]);
 
   useEffect(() => {
-    const visibleIds = new Set(entries.map((entry) => entry.id));
-    setSelectedEntryIds((previous) => {
-      const next = new Set([...previous].filter((id) => visibleIds.has(id)));
-      return next.size === previous.size ? previous : next;
-    });
+    setSelectedEntryIds((previous) => keepVisibleIds(previous, entries));
   }, [entries]);
 
   useEffect(() => {
@@ -724,13 +700,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
               <ScopeField label="Board" containerOnly>
                 <MultiSelectDropdown
                   ariaLabel="Filter by board"
-                  options={boardsForTeam.map((boardOption) => ({
-                    value: String(boardOption.id),
-                    label:
-                      boardOption.title ??
-                      boardOption.name ??
-                      `Board ${boardOption.id}`,
-                  }))}
+                  options={boardsForTeam.map(boardOption)}
                   selected={selectedBoardIds}
                   onChange={(values) =>
                     replaceParams({
@@ -745,10 +715,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                 <ScopeField label="User" containerOnly>
                   <MultiSelectDropdown
                     ariaLabel="Filter by user"
-                    options={members.map((member) => ({
-                      value: String(member.id),
-                      label: memberLabel(member),
-                    }))}
+                    options={members.map(memberOption)}
                     selected={selectedUserValues}
                     onChange={(values) =>
                       replaceParams({
@@ -762,31 +729,13 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                 <select
                   className={selectClassName}
                   value={activeRange}
-                  onChange={(event) => {
-                    const value = event.target.value as RangeMode;
-                    if (value === "all") {
-                      replaceParams({ from: null, to: null, range: null });
-                      return;
-                    }
-                    if (value === "custom") {
-                      replaceParams(defaultCustomRange(todayKey));
-                      return;
-                    }
-                    replaceParams({
-                      from: ranges[value].from,
-                      to: ranges[value].to,
-                      range: null,
-                    });
-                  }}
+                  onChange={(event) =>
+                    replaceParams(rangeModeUpdate(event.target.value as RangeMode, ranges, todayKey))
+                  }
                 >
-                  <option value="today">Today</option>
-                  <option value="yesterday">Yesterday</option>
-                  <option value="week">This week</option>
-                  <option value="lastWeek">Last week</option>
-                  <option value="month">This month</option>
-                  <option value="lastMonth">Last month</option>
-                  <option value="all">All</option>
-                  <option value="custom">Custom range</option>
+                  {rangeOptions.map(({ value, label }) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
                 </select>
               </ScopeField>
               {activeRange === "custom" && (

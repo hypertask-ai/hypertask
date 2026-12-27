@@ -1,4 +1,7 @@
-import type { NextApiHandler, NextApiRequest, NextApiResponse } from "next";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { appTaskWriteHandlers } from "@/lib/api/task-writes/appRoute";
+import type { TaskWriteRoute } from "@/lib/api/task-writes/route";
 import {
   enabledProvidersForTeam,
   getAiProviderInfo,
@@ -20,27 +23,32 @@ import { getOpenAiOnlyDefaultContext } from "@/app/api/ai/_lib/byokKeys";
 import { isOwnKeyOnlySettings } from "@/lib/ai/forcedTeamKey";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 
+export const runtime = "nodejs";
+
+const querySchema = z.object({ teamId: z.string().trim().min(1) });
+const bodySchema = z.object({
+  teamId: z.string().min(1),
+  provider: z.unknown().optional(),
+  enabled: z.unknown().optional(),
+  gdprSafeMode: z.unknown().optional(),
+});
+
 class ProviderSettingsError extends Error {}
 
-const handler: NextApiHandler = async (
-  req: NextApiRequest,
-  res: NextApiResponse,
-) => {
-  const session = await getSessionUser(
-    new Headers(req.headers as Record<string, string>)
-  );
-  if (!session) return res.status(401).json({ message: "Unauthorized" });
+const handler: TaskWriteRoute = async (req, authenticatedSession) => {
+  const session = authenticatedSession ?? (await getSessionUser(req.headers));
+  if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   const row = await prisma.user.findUnique({
     where: { id: session.userId },
     select: { id: true, accountId: true },
   });
-  if (!row) return res.status(401).json({ message: "Unauthorized" });
+  if (!row) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   const user = { id: row.id, accountId: row.accountId ?? undefined };
 
   if (req.method === "GET") {
-    const teamId =
-      typeof req.query.teamId === "string" ? req.query.teamId.trim() : "";
-    if (!teamId) return res.status(400).json({ message: "teamId required" });
+    const query = querySchema.safeParse(req.query);
+    if (!query.success) return NextResponse.json({ message: "teamId required" }, { status: 400 });
+    const { teamId } = query.data;
 
     const lookup = await getTeamAiSettingsForViewer(
       user.id,
@@ -48,7 +56,7 @@ const handler: NextApiHandler = async (
       teamId,
     );
     if (!lookup.ok) {
-      return res.status(lookup.status).json({ message: lookup.message });
+      return NextResponse.json({ message: lookup.message }, { status: lookup.status });
     }
 
     const [defaultModelContext, ownerName] = await Promise.all([
@@ -56,7 +64,7 @@ const handler: NextApiHandler = async (
       lookup.canManage ? Promise.resolve(null) : teamOwnerName(lookup.ownerUserId),
     ]);
     const { openaiOnlyDefaultEnabled, hasDirectOpenAiKey, hasClaudeRoute } = defaultModelContext;
-    return res.status(200).json({
+    return NextResponse.json({
       canManage: lookup.canManage,
       defaultModelContext: { openaiOnlyDefaultEnabled, hasDirectOpenAiKey, hasClaudeRoute },
       gdprSafeMode: isGdprSafeModeEnabled(lookup.settings),
@@ -67,23 +75,20 @@ const handler: NextApiHandler = async (
   }
 
   if (req.method === "POST") {
-    const { teamId, provider, enabled, gdprSafeMode } = req.body as {
-      teamId?: string;
-      provider?: unknown;
-      enabled?: unknown;
-      gdprSafeMode?: unknown;
-    };
-
-    if (!teamId || typeof teamId !== "string") {
-      return res.status(400).json({ message: "teamId required" });
+    const rawBody: unknown = await req.json();
+    if (rawBody === null) throw new TypeError("Request body is null");
+    const body = bodySchema.safeParse(rawBody);
+    if (!body.success) {
+      return NextResponse.json({ message: "teamId required" }, { status: 400 });
     }
+    const { teamId, provider, enabled, gdprSafeMode } = body.data;
     const updatingSafeMode = typeof gdprSafeMode === "boolean";
     if (!updatingSafeMode) {
       if (!isAiProviderKey(provider)) {
-        return res.status(400).json({ message: "Invalid provider" });
+        return NextResponse.json({ message: "Invalid provider" }, { status: 400 });
       }
       if (typeof enabled !== "boolean") {
-        return res.status(400).json({ message: "enabled boolean required" });
+        return NextResponse.json({ message: "enabled boolean required" }, { status: 400 });
       }
     }
 
@@ -93,7 +98,7 @@ const handler: NextApiHandler = async (
       teamId,
     );
     if (!gate.ok) {
-      return res.status(gate.status).json({ message: gate.message });
+      return NextResponse.json({ message: gate.message }, { status: gate.status });
     }
 
     let nextSettings: Record<string, unknown> | null;
@@ -145,16 +150,16 @@ const handler: NextApiHandler = async (
       );
     } catch (error) {
       if (error instanceof ProviderSettingsError) {
-        return res.status(400).json({ message: error.message });
+        return NextResponse.json({ message: error.message }, { status: 400 });
       }
       throw error;
     }
     if (!nextSettings) {
-      return res.status(404).json({ message: "Team not found" });
+      return NextResponse.json({ message: "Team not found" }, { status: 404 });
     }
 
     const { openaiOnlyDefaultEnabled, hasDirectOpenAiKey, hasClaudeRoute } = await getOpenAiOnlyDefaultContext({ trustedTeamId: teamId, userId: user.id }).catch(() => ({ openaiOnlyDefaultEnabled: false, hasDirectOpenAiKey: false, hasClaudeRoute: false }));
-    return res.status(200).json({
+    return NextResponse.json({
       canManage: true,
       defaultModelContext: { openaiOnlyDefaultEnabled, hasDirectOpenAiKey, hasClaudeRoute },
       gdprSafeMode: isGdprSafeModeEnabled(nextSettings),
@@ -163,8 +168,12 @@ const handler: NextApiHandler = async (
     });
   }
 
-  res.setHeader("Allow", "GET, POST");
-  return res.status(405).json({ message: "Method not allowed" });
+  return NextResponse.json(
+    { message: "Method not allowed" },
+    { status: 405, headers: { Allow: "GET, POST" } },
+  );
 };
 
-export default handler;
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = appTaskWriteHandlers({
+  "*": async () => handler,
+}, { authorizationEndpoint: "shared-session" });

@@ -59,6 +59,7 @@ export async function storePlanIdForProject(
   const team = projectId
     ? (
         await prisma.project.findUnique({
+          relationLoadStrategy: "join",
           where: { id: projectId },
           select: {
             team: {
@@ -80,6 +81,7 @@ export async function storePlanIdForProject(
         })
       )?.team
     : await prisma.team.findUnique({
+        relationLoadStrategy: "join",
         where: { id: teamId! },
         select: {
           id: true,

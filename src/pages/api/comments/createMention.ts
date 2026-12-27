@@ -113,6 +113,7 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
             try {
                 const [comment, mentionedUser, recipientUser, commentAgent] = await Promise.all([
                     prisma.comment.findFirst({
+                        relationLoadStrategy: "join",
                         where: {
                             id: commentId,
                             taskId,

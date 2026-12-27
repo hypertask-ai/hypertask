@@ -121,7 +121,7 @@ async function updateFlag(input: FlagUpdate) {
   }).catch(() => {
     throw new Error("Could not update feature flag");
   });
-  const body = (await response.json().catch(() => null)) as {
+  const body = (await response.json().catch((error) => { console.warn("[ui] handled error", { error: error }); return null; })) as {
     flag?: FeatureFlagRow;
     error?: string;
   } | null;

@@ -73,6 +73,7 @@ async function readTeamSettings(scope: TeamProviderScope): Promise<TeamSettingsL
     return team ? { found: true, settings: team.aiProviderSettings } : { found: false };
   }
   const project = await prisma.project.findUnique({
+    relationLoadStrategy: "join",
     where: { id: scope.projectId! },
     select: { team: { select: { aiProviderSettings: true } } },
   });

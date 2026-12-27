@@ -9,8 +9,7 @@ export const STATIC_DATA = new Set(["src/lib/constants/emojiData.ts"]);
 export const LEGACY_MAX_LINES = {
   "src/app/api/ai/_lib/byokKeys.ts": 1050,
   "src/app/api/ai/_lib/sharedAllowance.ts": 1355,
-  "src/app/time/TimeComp.tsx": 1125,
-  "src/components/ProviderGlobal/GloablProviders.tsx": 1086,
+  "src/app/time/TimeComp.tsx": 1074,
   "src/components/RTE/Components/InlineDraftAiFloat.tsx": 1474,
   "src/components/RTE/TiptapCreateTaskModal.tsx": 1282,
   "src/components/commandDispatcher.ts": 1050,

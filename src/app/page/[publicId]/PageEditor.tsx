@@ -189,7 +189,8 @@ const PageEditor = ({ _page, _user }: PageEditorProps) => {
         history: window.history,
         runtime: window,
       });
-    } catch {
+    } catch (error) {
+      console.warn("[ui] handled error", { error: error });
     }
   }, [taskHref]);
 
@@ -225,7 +226,7 @@ const PageEditor = ({ _page, _user }: PageEditorProps) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    const responseBody = await response.json().catch(() => null);
+    const responseBody = await response.json().catch((error) => { console.warn("[ui] handled error", { error: error }); return null; });
 
     if (response.status === 409 && responseBody?.error === "version_conflict") {
       notifyError(new Error("This page changed elsewhere"), { action: "save-page-conflict", fallback: "This page changed elsewhere", status: response.status });
@@ -394,7 +395,7 @@ const PageEditor = ({ _page, _user }: PageEditorProps) => {
       const response = await fetch(`/api/pages/${page.publicId}/archive`, {
         method: "POST",
       });
-      const responseBody = await response.json().catch(() => null);
+      const responseBody = await response.json().catch((error) => { console.warn("[ui] handled error", { error: error }); return null; });
 
       if (!response.ok) {
         throw Object.assign(new Error(responseBody?.error ?? "Unable to delete page"), { status: response.status, response: { status: response.status, data: responseBody } });
