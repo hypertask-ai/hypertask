@@ -2,6 +2,7 @@ import { PostHog } from "posthog-node";
 
 import type { ProviderErrorDetails } from "@/app/api/ai/_lib/providerErrorDetails";
 import { redactErrorText } from "@/lib/telemetry/errorSanitization";
+import type { UserId, AgentId, TeamId, ProjectId, TaskId } from "@/lib/ids";
 
 export type AiChatTurnOutcome = "ok" | "failed" | "cancelled";
 
@@ -45,17 +46,17 @@ export function redactAiCaptureProperties(
 
 export type AiChatTurnRecord = {
   event?: "$ai_generation" | "ai_chat_turn";
-  userId: number | null;
+  userId: UserId | number | null;
   feature?: string;
   costUsd?: number | null;
   promptId?: string;
   promptVersion?: string;
-  projectId?: number | null;
-  teamId?: string | null;
+  projectId?: ProjectId | number | null;
+  teamId?: TeamId | string | null;
   teamAllowanceUsd?: number | null;
   teamAllowanceUsedUsd?: number | null;
-  taskId?: number | null;
-  agentId?: string | null;
+  taskId?: TaskId | number | null;
+  agentId?: AgentId | string | null;
   model: string;
   provider: string;
   traceId: string;
@@ -145,7 +146,7 @@ export async function recordAiChatTurn(turn: AiChatTurnRecord): Promise<void> {
 }
 
 export type AiChipRecord = {
-  userId: number;
+  userId: UserId | number;
   event: "shown" | "clicked" | "ignored" | "next_typed";
   surface: string;
   chipType: string;
@@ -154,8 +155,8 @@ export type AiChipRecord = {
   chipText?: string;
   typedText?: string;
   typedLength?: number;
-  projectId: number | null;
-  taskId: number | null;
+  projectId: ProjectId | number | null;
+  taskId: TaskId | number | null;
 };
 
 export function buildAiChipCapture(chip: AiChipRecord, environment: string) {

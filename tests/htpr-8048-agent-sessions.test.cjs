@@ -370,7 +370,7 @@ test("Enter selects the active agent mention before send; ordinary Enter still s
 
 
 for (const mobile of [false, true]) {
-  test(`${mobile ? "phone" : "desktop"} title toggles the existing conversation list next to agent sessions`, () => {
+  test(`${mobile ? "phone" : "desktop"} title toggles its conversation list`, () => {
     const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
     const view = mount();
     const noop = () => {};
@@ -379,7 +379,7 @@ for (const mobile of [false, true]) {
       "@/hooks/useFlag": { useFlag: () => false },
       "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) },
       "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({
-        sessions: [], currentSession: { id: "saved", title: "Existing chat" }, runningSessionIds: [],
+        sessions: [], currentSession: { id: "saved", title: "Existing chat" }, runningSessionIds: [], refreshHistorySessions: noop,
       }) },
       "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(mobile) },
       "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
@@ -397,17 +397,21 @@ for (const mobile of [false, true]) {
     const Header = source("src/components/AI_CHAT/ChatHeader.tsx").ChatHeader;
     try {
       view.render(React.createElement(Header, { sidebarChats: { projectId: 15, target: { kind: "ai" }, agents: [], onSelect: noop } }));
-      const title = view.container.querySelector('[aria-label="Switch conversation"]');
+      const title = view.container.querySelector(`[aria-label="${mobile ? "Switch conversation" : "Chat history"}"]`);
+      const list = () => view.container.querySelector(mobile ? '[data-testid="conversations"]' : "#ai-chat-session-history");
       const agents = view.container.querySelector('[aria-label="Agent sessions"]');
-      React.act(() => agents.click());
-      assert.equal(view.container.querySelector('[data-testid="agents"]').parentElement, title.parentElement);
+      assert.equal(agents !== null, mobile);
+      if (mobile) {
+        React.act(() => agents.click());
+        assert.equal(view.container.querySelector('[data-testid="agents"]').parentElement, title.parentElement);
+      }
       React.act(() => title.click());
       assert.equal(title.getAttribute("aria-expanded"), "true");
-      assert.equal(view.container.querySelector('[data-testid="conversations"]').parentElement, title.parentElement);
+      assert.equal(list().parentElement, title.parentElement);
       assert.equal(view.container.querySelector('[data-testid="agents"]'), null);
       React.act(() => title.click());
       assert.equal(title.getAttribute("aria-expanded"), "false");
-      assert.equal(view.container.querySelector('[data-testid="conversations"]'), null);
+      assert.equal(list(), null);
     } finally { view.close(); }
   });
 }

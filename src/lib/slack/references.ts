@@ -1,9 +1,11 @@
+import type { TeamId, ProjectId } from "@/lib/ids";
+
 const TICKET_REF_PATTERN = /\b[A-Z][A-Z0-9]{1,9}-\d+\b/g;
 const TASK_URL_PATTERN =
   /\b(?:https?:\/\/)?app\.hypertask\.ai\/detail\/project-(\d+)\/(\d+)\b/g;
 
 export type SlackTaskUrlReference = {
-  projectId: number;
+  projectId: ProjectId | number;
   uniqueIndex: number;
 };
 
@@ -33,8 +35,8 @@ export function hasSlackTaskReferences(refs: SlackTaskReferences): boolean {
 }
 
 export function filterSlackTaskIdsForTeam(
-  tasks: Array<{ id: number; project: { teamId: string | null } }>,
-  teamId: string,
+  tasks: Array<{ id: number; project: { teamId: TeamId | string | null } }>,
+  teamId: TeamId | string,
 ): number[] {
   return tasks
     .filter((task) => task.project.teamId === teamId)
