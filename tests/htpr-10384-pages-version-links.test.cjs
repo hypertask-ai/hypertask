@@ -22,11 +22,11 @@ test('PATCH title and content with stale if_version leaves title untouched and s
   const tx = {
     $queryRaw: async (strings, ...values) => { locks.push({ sql: strings.join('?'), values }); return [{ id: 1 }]; },
     page: { findUnique: async () => ({ ...current }),
-      updateMany: async ({ where, data }) => {
-        if (where.version !== undefined && where.version !== current.version) return { count: 0 };
+      updateManyAndReturn: async ({ where, data }) => {
+        if (where.version !== undefined && where.version !== current.version) return [];
         for (const key of ['title', 'contentHtml', 'contentText']) if (data[key] !== undefined) current[key] = data[key];
         if (data.version?.increment) current.version += data.version.increment;
-        current.updatedAt = data.updatedAt; return { count: 1 }; },
+        current.updatedAt = data.updatedAt; return [{ ...current }]; },
       update: async () => fail('standalone page update must not run'), },
     docVersion: { create: async ({ data }) => { snapshots.push(data); return data; } },
   };
@@ -64,7 +64,7 @@ test('updatePage, restorePageVersion and PATCH reject archived pages without wri
   const tx = {
     $queryRaw: async () => [{ id: 3 }],
     page: { findUnique: async () => ({ ...current }),
-      updateMany: async () => { writes.push('updateMany'); return { count: 1 }; },
+      updateManyAndReturn: async () => { writes.push('updateManyAndReturn'); return [{ ...current }]; },
       update: async () => { writes.push('update'); return { ...current }; }, },
     docVersion: {
       findFirst: async () => ({ id: 9, version: 1, title: 'Old', contentHtml: '<p>old</p>', contentText: 'old' }),

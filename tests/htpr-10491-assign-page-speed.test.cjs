@@ -176,9 +176,9 @@ test("HTPR-10491: updatePage overlaps the snapshot write and page update inside 
     page: {
       findUnique: async () => {
         findUniqueCalls += 1;
-        return findUniqueCalls === 1 ? current : updated;
+        return current;
       },
-      updateMany: async () => {
+      updateManyAndReturn: async () => {
         started.push("update");
         return gates.update.promise;
       },
@@ -214,8 +214,9 @@ test("HTPR-10491: updatePage overlaps the snapshot write and page update inside 
   await waitFor(() => started.length, 2);
   assert.deepEqual([...started].sort(), ["snapshot", "update"]);
   gates.snapshot.resolve({ id: 1 });
-  gates.update.resolve({ count: 1 });
+  gates.update.resolve([updated]);
   const result = await pending;
+  assert.equal(findUniqueCalls, 1);
   assert.equal(result.title, "New");
   assert.equal(result.version, 4);
 });

@@ -43,11 +43,11 @@ function statefulDecisionTable(rows, { race = false } = {}) {
       }
       return { ...row };
     },
-    updateMany: async ({ where, data }) => {
+    updateManyAndReturn: async ({ where, data }) => {
       const row = byId.get(where.id);
-      if (!row || row.status !== where.status) return { count: 0 };
+      if (!row || row.status !== where.status) return [];
       Object.assign(row, data);
-      return { count: 1 };
+      return [{ ...row }];
     },
     update: async ({ where, data }) => {
       const row = byId.get(where.id);
