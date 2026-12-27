@@ -17,6 +17,8 @@ import {
 } from '@/lib/flags'
 import { HTPR_10376_LOCK_AGENT_OAUTH_SCOPE_FLAG } from '@/lib/flags/definitions/htpr-10376-lock-agent-oauth-scope'
 import { HTPR_10709_MCP_OAUTH_REFRESH_FLAG } from '@/lib/flags/definitions/htpr-10709-mcp-oauth-refresh'
+import { HTPR_11126_OAUTH_INPUT_CORS_FLAG } from '@/lib/flags/definitions/htpr-11126-oauth-input-cors'
+import { hasNulByte, invalidRequest, openCorsPreflight, readFormBody, withOpenCors } from '@/lib/net/publicFormEndpoint'
 import {
   agentWithinTeamWhere,
   getManagementKeyTeam,
@@ -322,9 +324,31 @@ async function exchangeRefreshToken(formData: FormData) {
   )
 }
 
+export async function OPTIONS() {
+  if (await isFeatureEnabled(HTPR_11126_OAUTH_INPUT_CORS_FLAG, 0)) return openCorsPreflight()
+  return new Response(null, { status: 204, headers: { Allow: 'OPTIONS, POST' } })
+}
+
 export async function POST(request: NextRequest) {
+  const strictInput = await isFeatureEnabled(HTPR_11126_OAUTH_INPUT_CORS_FLAG, 0)
+  const response = await exchangeToken(request, strictInput)
+  if (strictInput) return withOpenCors(response)
+  return response
+}
+
+async function exchangeToken(request: NextRequest, strictInput: boolean) {
   try {
-    const formData = await request.formData()
+    const formData = await readFormBody(request)
+    if (!formData) {
+      if (strictInput) return invalidRequest('Request body must be form-encoded')
+      throw new TypeError('Unreadable OAuth token request body')
+    }
+    if (strictInput && Array.from(formData.values()).some((value) => typeof value !== 'string')) {
+      return invalidRequest('Parameters must be text')
+    }
+    if (strictInput && hasNulByte(formData.values())) {
+      return invalidRequest('Parameters must not contain NUL characters')
+    }
     const grantType = formData.get('grant_type')
     const code = formData.get('code')
     const redirectUri = formData.get('redirect_uri')
