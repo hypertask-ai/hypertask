@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import ServerDrawnBoundary from "@/components/Common/ServerDrawnBoundary";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import { savedCardParts } from "@/lib/kanban/savedCardParts";
 import { effectiveMyTasksScopes } from "@/lib/myTasksScopes";
 import { IUser } from "@/models/model";
 import {
@@ -57,10 +58,13 @@ export default async function Page({
   );
   const scopes = effectiveMyTasksScopes(activeViewConfig.scopes);
   const showSnoozed = activeViewConfig.filters.showSnoozed === true;
-  const myTasks = await getMyTasks(sessionUser.userId, true, scopes, {
-    snoozeEnabled: true,
-    showSnoozed,
-  });
+  const [myTasks, cardParts] = await Promise.all([
+    getMyTasks(sessionUser.userId, true, scopes, {
+      snoozeEnabled: true,
+      showSnoozed,
+    }),
+    savedCardParts(sessionUser.userId),
+  ]);
 
   const accessibleProjectIds = myTasks.boards.map((board) => board.id);
 
@@ -81,6 +85,7 @@ export default async function Page({
         currentUser={userObj}
         initialViews={views}
         initialViewId={initialViewId}
+        cardParts={cardParts}
       />
     </ServerDrawnBoundary>
   );

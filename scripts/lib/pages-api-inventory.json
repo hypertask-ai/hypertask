@@ -139,9 +139,6 @@
     "src/pages/api/teams/byokKeys.ts": "active-internal",
     "src/pages/api/teams/changeTeamName.ts": "active-internal",
     "src/pages/api/teams/create.ts": "active-internal",
-    "src/pages/api/teams/getAll.ts": "unreferenced-candidate",
-    "src/pages/api/teams/getAllMinimal.ts": "active-internal",
-    "src/pages/api/teams/getAllSidebar.ts": "active-internal",
     "src/pages/api/teams/getByUserId.ts": "active-internal",
     "src/pages/api/teams/getTeam.ts": "active-internal",
     "src/pages/api/teams/updateAllowedDomains.ts": "active-internal",
@@ -153,11 +150,8 @@
     "src/pages/api/users/changeStatus.ts": "active-internal",
     "src/pages/api/users/completeOnboardingStep1.ts": "active-internal",
     "src/pages/api/users/getByEmails.ts": "active-internal",
-    "src/pages/api/users/getById.ts": "active-internal",
-    "src/pages/api/users/getHyper.ts": "active-internal",
     "src/pages/api/users/onboardingStatus/update.ts": "active-internal",
     "src/pages/api/users/scrollSettings/changeScrollSetting.ts": "active-internal",
-    "src/pages/api/users/scrollSettings/getScrollSetting.ts": "active-internal",
     "src/pages/api/users/update.ts": "active-internal",
     "src/pages/api/users/updateProfilePicture.ts": "active-internal"
   }

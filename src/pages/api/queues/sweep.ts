@@ -43,7 +43,8 @@ async function releaseSweepLease(
     try {
       await redis.eval(RELEASE_SWEEP_LEASE, 1, SWEEP_LEASE_KEY, leaseToken);
       return;
-    } catch {
+    } catch (error) {
+      console.warn("[sweep] Could not release the lease atomically, falling back", error instanceof Error ? error.name : "unknown");
     }
   }
   if (typeof redis.get === "function" && (await redis.get(SWEEP_LEASE_KEY)) === leaseToken) {
