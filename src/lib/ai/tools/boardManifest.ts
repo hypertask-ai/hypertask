@@ -20,6 +20,7 @@ export function createBoardManifestTool(context: ToolContext) {
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_board_manifest");
         const project = await prisma.project.findFirst({
+          relationLoadStrategy: "join",
           where: {
             id: input.project_id,
             status: "Normal",
