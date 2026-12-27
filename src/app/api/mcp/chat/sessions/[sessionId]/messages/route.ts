@@ -209,21 +209,23 @@ export async function POST(
     return await withIdempotentResponse(
       { request, operation: 'reply_chat_message', ctx, projectId: parsedProposal.proposal?.targetProjectId ?? null, requestBody: { sessionId, ...parsed.data } },
       async (keepClaim) => {
-    const target = await prisma.chatMessage.findFirst({
-      where: { id: replyToMessageId, sessionId: session.id, role: 'human' },
-      select: { id: true },
-    })
+    const [target, existing] = await Promise.all([
+      prisma.chatMessage.findFirst({
+        where: { id: replyToMessageId, sessionId: session.id, role: 'human' },
+        select: { id: true },
+      }),
+      prisma.chatMessage.findUnique({
+        relationLoadStrategy: 'join',
+        where: { replyToMessageId },
+        include: { ticketProposal: { select: chatTicketProposalSelect } },
+      }),
+    ])
     if (!target) {
       return NextResponse.json(
         { success: false, error: 'replyToMessageId is not a user message in this session' },
         { status: 400 }
       )
     }
-    const existing = await prisma.chatMessage.findUnique({
-      relationLoadStrategy: 'join',
-      where: { replyToMessageId },
-      include: { ticketProposal: { select: chatTicketProposalSelect } },
-    })
     if (existing) {
       if (existing.sessionId !== session.id) {
         return NextResponse.json(

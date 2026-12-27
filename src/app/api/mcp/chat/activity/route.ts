@@ -80,11 +80,12 @@ export async function POST(request: NextRequest) {
       select: { id: true },
     });
     if (!session) {
-      await prisma.chatSession.createMany({
+      const [created] = await prisma.chatSession.createManyAndReturn({
         data: [{ userId: agent.userId, agentId: agent.id }],
         skipDuplicates: true,
+        select: { id: true },
       });
-      session = await prisma.chatSession.findFirst({
+      session = created ?? await prisma.chatSession.findFirst({
         where: { userId: agent.userId, agentId: agent.id, ...contentScope },
         select: { id: true },
       });
