@@ -40,7 +40,6 @@
     "src/pages/api/invite/generatePublicInvite.ts": "active-internal",
     "src/pages/api/invite/reSendInvite.ts": "active-internal",
     "src/pages/api/labels/assignLabel.ts": "active-internal",
-    "src/pages/api/labels/createLabel.ts": "active-internal",
     "src/pages/api/labels/getByProject.ts": "active-internal",
     "src/pages/api/labels/getByTask.ts": "active-internal",
     "src/pages/api/labels/updateLabel.ts": "active-internal",
