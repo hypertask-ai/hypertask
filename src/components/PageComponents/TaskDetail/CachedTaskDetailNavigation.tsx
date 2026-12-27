@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { ITask } from "@/models/model";
 import { useRecoilValue } from "@/lib/state";
@@ -59,7 +59,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
     window.navigation?.addEventListener("navigate", holdPictureOnWayToBoard);
     return () => window.navigation?.removeEventListener("navigate", holdPictureOnWayToBoard);
   }, []);
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (historyDestination?.pathname === "/project") return showNewPicture;
   }, [historyDestination]);
   useEffect(() => {
