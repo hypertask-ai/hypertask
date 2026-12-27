@@ -51,11 +51,15 @@ function relationDb() {
   let existing = null;
   const db = {
     project: { findMany: async () => [{ id: 15 }] },
-    task: { findFirst: async (args) => {
-      calls.current.push(args);
-      if (args.where.id !== undefined) return { id: args.where.id, parentTaskId: null, subTasks: [] };
-      return { id: args.where.uniqueIndex, title: `Task ${args.where.uniqueIndex}` };
-    } },
+    task: {
+      findFirst: async (args) => {
+        calls.current.push(args);
+        return { id: args.where.id, parentTaskId: null, subTasks: [] };
+      },
+      findMany: async ({ where }) => where.OR.map(({ projectId, uniqueIndex }) => ({
+        id: uniqueIndex, title: `Task ${uniqueIndex}`, projectId, uniqueIndex,
+      })),
+    },
     taskRelations: {
       findFirst: async (args) => { calls.existing.push(args); return existing; },
       create: async (args) => { calls.create.push(args); return { id: 9, ...args.data }; },

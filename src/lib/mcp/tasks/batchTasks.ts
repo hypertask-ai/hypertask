@@ -154,6 +154,7 @@ async function handleBatchGet(
       project: getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope),
     },
     include: taskMcpGetInclude(ctx.user.id, ctx.agentId, ctx.teamScope),
+    relationLoadStrategy: 'join',
   })
 
   const named = await nameMovedTicketKeys(
