@@ -13,6 +13,7 @@ import { useHydrated } from "@/hooks/General/useHydrated";
 import MobileTopBarActions from "./MobileTopBarActions";
 import PhoneTicketTopBar from "./PhoneTicketTopBar";
 import { useFlag } from "@/hooks/useFlag";
+import { useOpenTicketPath } from "@/hooks/Task Detail/useOpenTicketPath";
 import { HTPR_10911_PHONE_TICKET_PAGE_FLAG } from "@/lib/flags/definitions/htpr-10911-phone-ticket-page";
 
 const MobileTitleSheet = lazy(() => import("./MobileTitleSheet"));
@@ -36,6 +37,7 @@ const MobileTopBar = ({
   const phoneTicketPageOn = useFlag(HTPR_10911_PHONE_TICKET_PAGE_FLAG);
   const hydrated = useHydrated();
   const pathname = usePathname();
+  const pathOnScreen = useOpenTicketPath() ?? pathname;
   const calendarTitle = useRecoilValue(mobileTopBarTitleAtom);
   const [showBoards, setShowBoards] = useState(false);
 
@@ -58,7 +60,7 @@ const MobileTopBar = ({
     fallbackTitle = "Search";
   }
 
-  if (phoneTicketPageOn && onDetail) {
+  if (phoneTicketPageOn && pathOnScreen?.startsWith("/detail")) {
     return (
       <PhoneTicketTopBar>
         <MobileTopBarActions currentUser={currentUser} onCalendar={false} hideAccount />
