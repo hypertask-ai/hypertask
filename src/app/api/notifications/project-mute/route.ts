@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import type { ProjectId, UserId } from "@/lib/ids";
 
 const projectMuteBodySchema = z.object({
   projectId: z.union([z.number(), z.string()]).refine((value) => {
@@ -17,7 +18,7 @@ const parseProjectId = (value: unknown): number | null => {
   return Number.isInteger(projectId) && projectId > 0 ? projectId : null;
 };
 
-async function accessibleProject(userId: number, projectId: number) {
+async function accessibleProject(userId: UserId | number, projectId: ProjectId | number) {
   return prisma.project.findFirst({
     where: { id: projectId, ...projectContentAccessWhere(userId) },
     select: { id: true },

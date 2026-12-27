@@ -25,9 +25,11 @@ function threadPage(mobile) {
   };
   const Thread = loadModule(`${FOLDER}/index.tsx`, {
     ...nothingBy("./DescriptionContainer/TopRow/DescriptionTopRow", "./UploadingDescription/UploadingDescriptionContainer", "./DescriptionContainer/DescriptionSubTasks/DescriptionSubTasks",
-      "./DescriptionContainer/DescriptionSubTasks/DescriptionPages", "@/components/Common/AttachmentsView", "./UploadingComment/UploadingCommentContainer", "./DescriptionContainer/DescriptonBody",
+      "@/components/Common/AttachmentsView", "./UploadingComment/UploadingCommentContainer", "./DescriptionContainer/DescriptonBody",
       "../TaskInfoColumn/TaskInfo", "@/components/Common/RichTextPersonHovercards", "./AgentRunActivityRow", "./CommentCreatedBy", "./CommentTaskActivity", "./CommentOptions/ReplyToComment", "./CommentReactions"),
     "next/dynamic": { default: () => nothing },
+    "./DescriptionContainer/DescriptionSubTasks/DescriptionPages": { default: nothing, LinkedPageList: nothing },
+    "./DescriptionContainer/BottomRow/DescriptionReactions": { default: () => React.createElement("button", null, "Add reaction") },
     "@/hooks/useFlag": { useFlag: () => true },
     "@/hooks/Task Detail/useThreadSettled": { useThreadSettled: () => ({ settled: false, slotRef() {} }) },
     "@/hooks/Task Detail/useTicketViewer": { useTicketViewer: () => ({ id: 7 }) },
@@ -79,6 +81,7 @@ for (const mobile of [false, true]) {
     assert.deepEqual(inPlace, COMMENTS.map(({ text }) => text));
     for (const { id, text } of COMMENTS) assert.equal(document.querySelector(`[data-ticket-comment="${id}"] [data-comment-text]`)?.textContent, text, "a link can find its comment");
     assert.equal(document.querySelectorAll("[hidden] [data-comment-text]").length, 0);
+    assert.equal(document.querySelector("[data-task-reactions-slot]")?.textContent, "Add reaction", "the reaction button waits for its own script");
     if (!mobile) {
       const box = document.querySelector("section form#comment");
       assert.ok(box, "the comment box waits outside the page");
@@ -138,32 +141,83 @@ test("a comment keeps its text on screen while its editor loads", async (t) => {
   assert.equal(visibleText(), COMMENTS[0].text);
 });
 
-test("the phone keeps its comment field on screen while the editor loads", async (t) => {
-  const { show, visibleText } = browser(t);
-  const task = { parsedTask: JSON.stringify({ id: 42 }), currentTask: { id: 42 }, currentId: "", draftsFromTQ: [], setCurrentId() {}, forceOpenEdit() {}, setLoading() {} };
-  const NewComment = loadModule(`${FOLDER}/CommentContainer/NewCommentComponent.tsx`, {
-    ...nothingBy("@/components/Global/MobileCreateTaskButton", "../../TaskOptions/RemindMeTaskDetail"),
+function commentField(task, route = { pathname: "/detail/project-7049/42", dock: false }, thumbButtons = false, aiChatOpen = false) {
+  return loadModule(`${FOLDER}/CommentContainer/NewCommentComponent.tsx`, {
+    ...nothingBy("@/components/Global/MobileCreateTaskButton", "../../PhoneTicket/PhoneTicketActions", "../../TaskOptions/RemindMeTaskDetail"),
     "next/dynamic": loadingEditor(),
     "@/models/model": {},
-    "@/lib/state": { useRecoilState: () => React.useState(false) },
-    "@/store": {},
+    "@/lib/state": { useRecoilState: (atom) => React.useState(atom === "ai-chat" && aiChatOpen) },
+    "@/store": { showAIChatInterfaceAtom: "ai-chat" },
     "@/hooks/Task Detail/CommentAndDescriptionHooks/useSaveContent": { default: () => ({}) },
     "@/hooks/Task Detail/useArchiveAndNavigate": { default: () => ({}) },
-    "@/hooks/useFlag": { useFlag: () => true },
+    "@/hooks/useFlag": { useFlag: (flag) => flag !== "htpr-10923-thumb-buttons" || thumbButtons },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(true) },
     "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => task },
     "@/lib/contexts/TaskDetail/DescriptionProvider": { useDescriptionAndCommentsContext: () => ({}) },
     "lucide-react": { Check: nothing },
     "@/lib/IconsLocal": { ArchiveNotificationIcon: nothing },
     "@/lib/snippets": { getTiptapEditorForMode: () => null, subscribeTiptapEditorReady: () => () => {}, OPEN_COMMENT_SNIPPET_EVENT: "open-snippet" },
-    "@/lib/mobileCommentViewport": {},
-    "@/components/Global/mobileShellVisibility": { shouldShowMobileDock: () => false },
-    "next/navigation": { usePathname: () => "/detail/project-7049/42" },
+    "@/lib/mobileCommentViewport": loadModule("src/lib/mobileCommentViewport.ts"),
+    "@/components/Global/mobileShellVisibility": { shouldShowMobileDock: () => route.dock },
+    "next/navigation": { usePathname: () => route.pathname },
     "@/components/RTE/draftSync": { getTaskDraftContent: () => "" },
     "@/components/RTE/Components/AudioButton": { AudioButton: nothing },
   }).default;
+}
+
+const phoneTask = (inboxItems = 0) => ({ parsedTask: JSON.stringify({ id: 42 }), currentTask: { id: 42, _count: { notifications: inboxItems } }, currentId: "", draftsFromTQ: [], setCurrentId() {}, forceOpenEdit() {}, setLoading() {} });
+
+test("the phone leaves room for the inbox buttons above the comment field from the first picture", async (t) => {
+  const { show } = browser(t);
+  const roomFor = async (inboxItems) => {
+    await show(React.createElement(commentField(phoneTask(inboxItems)), { key: inboxItems }));
+    return Number.parseFloat(document.querySelector('#bottom + [aria-hidden="true"]').style.height);
+  };
+  const plain = await roomFor(0);
+  assert.equal(document.body.textContent.includes("Remove notification"), false);
+  const withButtons = await roomFor(1);
+  assert.equal(document.body.textContent.includes("Remove notification"), true);
+  assert.deepEqual([plain, withButtons], [74, 106]);
+});
+
+test("Ask AI and New task get the same room with or without an inbox item", async (t) => {
+  const { show } = browser(t);
+  const roomFor = async (inboxItems) => {
+    await show(React.createElement(commentField(phoneTask(inboxItems), undefined, true), { key: inboxItems }));
+    return document.querySelector('#bottom + [aria-hidden="true"]').style.height;
+  };
+  assert.deepEqual([await roomFor(0), await roomFor(1)], ["126px", "126px"]);
+});
+
+test("the phone comment field moves behind the AI chat while the chat is open", async (t) => {
+  const { show } = browser(t);
+  const layer = async (aiChatOpen) => {
+    await show(React.createElement(commentField(phoneTask(), undefined, false, aiChatOpen), { key: String(aiChatOpen) }));
+    return document.querySelector("#comment").style.zIndex;
+  };
+  assert.deepEqual([await layer(false), await layer(true)], ["101", "var(--z-popup)"]);
+});
+
+test("the phone comment field of a ticket opened from the inbox sits at the bottom from the first picture", async (t) => {
+  const { show } = browser(t);
+  window.requestAnimationFrame = (draw) => { draw(); return 1; };
+  document.documentElement.style.setProperty("--mobile-dock-h", "65px");
+  const distanceFromBottom = async (opened) => {
+    const field = commentField({ ...phoneTask(), ...opened }, { pathname: "/inbox", dock: true });
+    await show(React.createElement(field, { key: JSON.stringify(opened) }));
+    return [...document.querySelectorAll("[style]")].map((element) => element.style.bottom).find(Boolean);
+  };
+  assert.equal(await distanceFromBottom({}), "65px");
+  assert.equal(await distanceFromBottom({ cachedEditorAfterPaint: true }), "0px");
+});
+
+test("the phone keeps its comment field on screen while the editor loads", async (t) => {
+  const { show, visibleText } = browser(t);
+  const task = phoneTask();
+  const NewComment = commentField(task);
   await show(React.createElement(NewComment, { key: "field" }));
   assert.match(visibleText(), /Add a comment…/);
+  assert.match(document.body.style.getPropertyValue("--ticket-composer-h"), /^\d+px$/, "the buttons above the field know its height");
   task.currentId = "comment-input";
   await show(React.createElement(NewComment, { key: "field" }));
   assert.match(visibleText(), /Add a comment…/);

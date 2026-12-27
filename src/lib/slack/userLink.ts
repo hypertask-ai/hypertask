@@ -113,7 +113,10 @@ export async function resolveSlackActor(
     const [slackResult, teamMembers] = await Promise.all([
       callSlackApi<SlackUserInfoResponse>("users.info", botToken, {
         user: slackUserId,
-      }).catch(() => null),
+      }).catch((error: unknown) => {
+        console.warn("[slackUserLink] Could not load the Slack user", error instanceof Error ? error.name : "unknown");
+        return null;
+      }),
       listSlackInstallTeamMembers(install.teamId),
     ]);
     const match = selectConfirmedUniqueTeamMember(slackResult?.user, teamMembers);

@@ -16,10 +16,8 @@ import {
 import { broadcastChatSession } from "@/lib/agents/chatBroadcast";
 import { buildAgentChatBrief } from "@/lib/agents/chatBrief";
 import type { AgentWebhookChatBrief } from "@/lib/agentWebhooks/events";
-import { isFeatureEnabled } from "@/lib/flags";
 import { AGENT_CHAT_ADHD_REPLY_GUIDANCE } from "@/lib/flags/keys";
 import { agentChatDeliveryMode, retainUndeliveredAgentChat } from "@/lib/agents/chatAvailability";
-import { HTPR_7742_AGENT_CHAT_ALL_FLAG } from "@/lib/flags/definitions/htpr-7742-agent-chat-all";
 import { defaultContextSchema } from "@/lib/ai/chatStream/request";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 
@@ -141,7 +139,6 @@ export async function POST(
       console.error("Failed to enrich Agent Chat with work context", error);
     }
 
-    const pollingFallbackEnabled = await isFeatureEnabled(HTPR_7742_AGENT_CHAT_ALL_FLAG, userId);
     const { message, deliveryIds, pollingChatEnabled } =
       await prisma.$transaction(async (tx) => {
       const [agent] = await tx.$queryRaw<Array<{ heartbeatAt: Date | null }>>`
@@ -156,11 +153,7 @@ export async function POST(
         where: { agentId },
         select: { active: true, events: true },
       });
-      const mode = agentChatDeliveryMode(
-        { heartbeatAt: agent.heartbeatAt, subscription },
-        new Date(),
-        pollingFallbackEnabled,
-      );
+      const mode = agentChatDeliveryMode({ heartbeatAt: agent.heartbeatAt, subscription });
       const pollingChatEnabled = mode === "polling";
 
       await tx.chatSession.update({ where: { id: session.id }, data: { updatedAt: new Date() } });
@@ -203,7 +196,6 @@ export async function POST(
       if (retainUndeliveredAgentChat({
         webhookDeliveryCount: deliveryIds.length,
         mode,
-        pollingFallbackEnabled,
         subscriptionActive: Boolean(subscription?.active),
         subscriptionHasChat: Boolean(subscription?.events?.includes("chat.message")),
       })) {

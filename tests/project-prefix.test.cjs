@@ -830,18 +830,19 @@ test("review: bulk reindex schedules tasks and comments only after successful co
 });
 
 test("round 2: shared detail loader resolves ticket identifiers but preserves numeric lookup", async () => {
+  const withoutPagesSwitch = ({ flagCalls }) => flagCalls.filter(([key]) => key !== "htpr-10932-pages-with-ticket");
   for (const identifier of ["OLD-123", "old-123", "OlD-123", "NEW-123"]) {
     const f = lookups();
     f.tasks[0].pullRequests = [];
     const task = await f.detail.fetchTaskDetail("project-15", identifier, 6);
     assert.equal(task?.id ?? null, 101);
-    assert.deepEqual(f.flagCalls, []);
+    assert.deepEqual(withoutPagesSwitch(f), []);
   }
   for (const identifier of [123, "123"]) {
     const f = lookups();
     f.tasks[0].pullRequests = [];
     assert.equal((await f.detail.fetchTaskDetail("project-15", identifier, 6)).id, 101);
-    assert.deepEqual(f.flagCalls, []);
+    assert.deepEqual(withoutPagesSwitch(f), []);
     assert.equal(f.taskQueries.length, 1);
     assert.equal(f.aliasQueries(), 0);
   }

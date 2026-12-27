@@ -1,5 +1,7 @@
+import type { User } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { buildCalendar, IcsTask } from "@/lib/calendar/ics";
@@ -19,7 +21,7 @@ export async function GET(request: NextRequest) {
     return new NextResponse("Missing token", { status: 401 });
   }
 
-  let userId: number;
+  let userId: UserId | User["id"];
   try {
     const payload = jwt.verify(token, JWT_SECRET, {
       issuer: JWT_ISSUER,

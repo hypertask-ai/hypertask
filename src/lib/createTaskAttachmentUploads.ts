@@ -1,3 +1,4 @@
+import type { TaskId } from "@/lib/ids";
 import {
   uploadSingleTaskAttachment,
   type TaskAttachmentUploadReceipt,
@@ -16,7 +17,7 @@ export type CreateTaskUploadStatus =
 
 export type CreateTaskUploadSnapshot = {
   id: string;
-  taskId?: number;
+  taskId?: TaskId | number;
   file: File;
   progress: number;
   status: CreateTaskUploadStatus;
@@ -29,7 +30,7 @@ type Upload = (
   onProgress: (progress: number) => void,
 ) => Promise<TaskAttachmentUploadReceipt>;
 type Link = (
-  taskId: number,
+  taskId: TaskId | number,
   receipt: string,
 ) => Promise<IAttachment>;
 type Discard = (receipt: string) => Promise<void>;
@@ -82,7 +83,7 @@ function patch(job: UploadJob, update: Partial<UploadJob>) {
 }
 
 async function defaultLink(
-  taskId: number,
+  taskId: TaskId | number,
   receipt: string,
 ): Promise<IAttachment> {
   const response = await fetch("/api/tasks/uploadFinalize", {
@@ -329,7 +330,7 @@ export function createTaskUploadCount(attachments: unknown[]): number {
 }
 
 export function bindCreateTaskUploads(
-  taskId: number,
+  taskId: TaskId | number,
   attachments: unknown[],
 ): number {
   const bound = new Set<string>();
@@ -399,7 +400,7 @@ export function createTaskUploadById(
 }
 
 export function createTaskUploadsForTask(
-  taskId: number,
+  taskId: TaskId | number,
 ): CreateTaskUploadSnapshot[] {
   return [...jobs.values()]
     .filter((job) => job.taskId === taskId)

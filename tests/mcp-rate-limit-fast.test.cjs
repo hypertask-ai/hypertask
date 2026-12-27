@@ -3,16 +3,11 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { NextRequest, NextResponse } = require('next/server')
-const { loadModule, loadSource } = require('./helpers/loadModule.cjs')
+const { loadModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
-function load(file, stubs, extras = {}, append = '') {
-  if (!append) return loadModule(file, stubs, { cache: new Map(), globals: extras })
-  const sourcePath = file === 'src/lib/mcp/auth/rateLimit.ts' && process.env.MCP_RATE_LIMIT_TEST_SOURCE
-    ? process.env.MCP_RATE_LIMIT_TEST_SOURCE : path.join(root, file)
-  return loadSource(`${fs.readFileSync(sourcePath, 'utf8')}\n${append}`, stubs, { globals: extras })
-}
+const load = (file, stubs, extras = {}) => loadModule(file, stubs, { cache: new Map(), globals: extras })
 
 const decision = load('src/lib/mcp/rateLimitDecision.ts', {})
 
@@ -67,8 +62,7 @@ function harness({ initial = 0, env = {}, agent = true, store = new Map() } = {}
       validateMcpAuth: async () => { authCalls++; return { agentId: agent ? 'fixture-agent' : null } },
     },
     '../operationContext': { getMcpOperationContext: () => checked ? { rateLimitChecked: true } : undefined },
-  }, { Date: Clock, process: { env }, console: { warn: (...args) => warnings.push(args) } },
-  'module.exports.__counts = typeof localCounts === \'undefined\' ? undefined : localCounts;')
+  }, { Date: Clock, process: { env }, console: { warn: (...args) => warnings.push(args) } })
   const request = (token = 'fixture-token') => new NextRequest('http://fixture.test/api/mcp/tasks', {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   })
@@ -143,7 +137,7 @@ test('shared jump to 699 blocks every later call synchronously with unchanged 42
   }
 })
 
-test('two instances sharing Redis admit at most 120 of 130 interleaved anonymous calls, never overshooting', async () => {
+test('two instances sharing Redis admit exactly 120 of 130 interleaved anonymous calls, never overshooting', async () => {
   const store = new Map()
   const instances = [harness({ store, agent: false }), harness({ store, agent: false })]
   let admitted = 0
@@ -156,10 +150,8 @@ test('two instances sharing Redis admit at most 120 of 130 interleaved anonymous
     assert.ok(h.count() >= admitted, `shared count covers ${admitted} admitted calls`)
     assert.ok(admitted <= 120)
   }
-  assert.ok(admitted >= 120 - 2 * 9, 'only unused prepaid slots may block early')
-  assert.ok(blocked >= 10)
-  assert.equal(admitted + blocked, 130)
-  assert.notEqual(instances[0].rate.__counts, instances[1].rate.__counts)
+  assert.equal(admitted, 120)
+  assert.equal(blocked, 10)
 })
 
 test('new window starts a fresh key and sets expiry on its first plain INCR', async () => {
@@ -177,7 +169,7 @@ test('new window starts a fresh key and sets expiry on its first plain INCR', as
   assert.equal(h.expires.length, 2)
 })
 
-test('awaited Redis and first-write expiry errors clear entries and fail open', async () => {
+test('awaited Redis and first-write expiry errors fail open', async () => {
   const h = harness()
   await h.call()
   h.hold()
@@ -185,7 +177,6 @@ test('awaited Redis and first-write expiry errors clear entries and fail open', 
   h.reject()
   assert.equal(await awaiting.result, null)
   assert.equal(h.warnings.length, 1)
-  assert.equal(h.rate.__counts.size, 0)
   const next = await observe(h.call())
   assert.equal(next.settled, false)
   assert.equal(h.increments.at(-1).method, 'incr')
@@ -195,15 +186,13 @@ test('awaited Redis and first-write expiry errors clear entries and fail open', 
   expiry.failExpiry()
   assert.equal(await expiry.call(), null)
   assert.equal(expiry.warnings.length, 1)
-  assert.equal(expiry.rate.__counts.size, 0)
 })
 
-test('connection errors clear known entries and fail open', async () => {
+test('connection errors fail open', async () => {
   const h = harness({ initial: 50 })
   await h.call()
   h.failConnection()
   assert.equal(await h.call(), null)
-  assert.equal(h.rate.__counts.size, 0)
   assert.equal(h.warnings.length, 1)
 })
 

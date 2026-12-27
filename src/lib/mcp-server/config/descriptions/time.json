@@ -1,9 +1,9 @@
 {
   "name": "hypertask_time",
-  "does": "Start, stop, pause or resume ticket timers, log minutes, inspect running timers and report time entries.",
-  "use_when": "Use when the user asks to track work or summarize recorded time in a date range.",
-  "do_not_use_when": "Do not use for estimates or due dates; use hypertask_tasks update instead.",
-  "parameters_and_caveats": "task_identifier accepts a numeric task id or ticket number; user_id accepts a numeric user id or me. log requires minutes; from/to select dates and timezone_offset_minutes controls date interpretation.",
+  "does": "Start, stop, pause or resume ticket timers, log minutes, and report time entries.",
+  "use_when": "Tracking work or summarizing recorded time.",
+  "do_not_use_when": "Estimates or due dates; use hypertask_tasks update.",
+  "parameters_and_caveats": "log requires minutes; from and to select report dates.",
   "actions": {
     "start": {
       "tool": "hypertask_time",

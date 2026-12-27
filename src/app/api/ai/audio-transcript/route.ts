@@ -29,6 +29,7 @@ import {
   transcribeAudioFile,
 } from "@/lib/services/dictation/transcriptionProviders";
 import { warnIfAllowanceRefused } from "@/app/api/ai/_lib/allowanceRefusal";
+import type { UserId, TeamId, ProjectId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,7 +53,7 @@ function parseAudioDataUrl(audioFile: string) {
 
 async function transcribeAudio(
   audioFile: string,
-  context: { settings: unknown; teamId: string | null; userId: number; projectId: number },
+  context: { settings: unknown; teamId: TeamId | string | null; userId: UserId | number; projectId: ProjectId | number },
 ) {
   const { mediaType, base64 } = parseAudioDataUrl(audioFile);
   const bytes = Buffer.from(base64, "base64");
@@ -67,7 +68,10 @@ async function transcribeAudio(
     ? await prisma.userSetting.findUnique({
         where: { userId: context.userId },
         select: { dictationLanguage: true },
-      }).catch(() => null)
+      }).catch((error: unknown) => {
+        console.warn("[ai/audio-transcript] dictation language lookup failed", error instanceof Error ? error.name : "unknown");
+        return null;
+      })
     : null;
   const language = resolveDictationLanguage(prefs?.dictationLanguage);
 
@@ -80,9 +84,9 @@ async function transcribeAudio(
 async function improveTranscript(
   transcript: string,
   lookup?: {
-    projectId?: number | null;
-    userId?: number;
-    teamContext?: { teamId: string | null; settings: unknown };
+    projectId?: ProjectId | number | null;
+    userId?: UserId | number;
+    teamContext?: { teamId: TeamId | string | null; settings: unknown };
   }
 ) {
   const selected = await selectTiptapModel(lookup);
@@ -116,7 +120,8 @@ export async function POST(request: NextRequest) {
   let json: unknown;
   try {
     json = await request.json();
-  } catch {
+  } catch (error) {
+    console.warn("[ai/audio-transcript] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
     json = null;
   }
 

@@ -1,9 +1,10 @@
 import type { PrismaClient } from "@prisma/client";
+import type { AgentId, UserId } from "@/lib/ids";
 
 export async function refreshAgentChatHeartbeat(
   db: Pick<PrismaClient, "agent">,
-  agentId: string,
-  userId: number,
+  agentId: AgentId | string,
+  userId: UserId | number,
   now = new Date(),
 ): Promise<Date | null> {
   const where = { id: agentId, userId, revokedAt: null };

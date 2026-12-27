@@ -4,6 +4,7 @@
 
 - `activation-analytics` Activation analytics.
 - `daily-funnel-probe` With `htpr-7294-daily-funnel-probe` on, the daily workflow passes `GET /api/cron/funnel-probe-signup` and signs up a fresh mailbox at `funnel-probe.hypertask.app`. Flag off, that gate returns 404 and the workflow stops before signup. Customers have no control for this. Probe mail stays out of customer analytics.
+- `session-replay-loading` `src/components/Analytics/PostHogAnalytics.tsx` starts PostHog without the session replay code unless the visitor is a guest whose tracking is not memory-only. `src/app/layout.tsx` passes memory-only tracking, so a normal page load must not start a recording.
 
 ## How to get to it (user POV)
 

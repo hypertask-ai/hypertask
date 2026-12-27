@@ -11,7 +11,8 @@ const stub = (file, exports) => {
 }
 let userId = 985, authorized = true, files = [], pending = [], clientNames = new Map(), quotaCount = 0, attemptCount = 0, comments = []
 let registeredTools = [], coreBlock, coreThrow = false, catalogEnabled = false, lockBlock, transactionError, onLockAttempt
-const auth = () => authorized ? { user: { id: userId, displayName: 'QA', email: 'private@example.test' }, agentId: 'board-agent' } : null
+let agentId = 'board-agent'
+const auth = () => authorized ? { user: { id: userId, displayName: 'QA', email: 'private@example.test' }, agentId } : null
 stub('src/lib/prisma.ts', { default: {
   $transaction: async (callback, options) => {
     assert.equal(options.timeout, 30000)
@@ -69,7 +70,7 @@ const restRequest = (body) => new NextRequest('https://app.hypertask.ai/api/mcp/
 const rpcRequest = (method, params) => new Request('https://mcp.hypertask.ai/mcp', { method: 'POST', headers: { Authorization: 'Bearer fixture', 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })
 async function drain() { while (pending.length) { const batch = pending.splice(0); await Promise.all(batch) } }
 
-test.beforeEach(() => { userId = 985; authorized = true; files = []; pending = []; clientNames = new Map(); quotaCount = 0; attemptCount = 0; comments = []; registeredTools.splice(0, registeredTools.length, reportFeedbackTool); coreBlock = undefined; coreThrow = false; catalogEnabled = false; lockBlock = undefined; transactionError = undefined; onLockAttempt = undefined; delete process.env.AI_FEEDBACK_AGENT_USER_ID })
+test.beforeEach(() => { userId = 985; agentId = 'board-agent'; authorized = true; files = []; pending = []; clientNames = new Map(); quotaCount = 0; attemptCount = 0; comments = []; registeredTools.splice(0, registeredTools.length, reportFeedbackTool); coreBlock = undefined; coreThrow = false; catalogEnabled = false; lockBlock = undefined; transactionError = undefined; onLockAttempt = undefined; delete process.env.AI_FEEDBACK_AGENT_USER_ID })
 test.afterEach(drain)
 
 test('REST accepts legitimate agent caller and returns the exact contract without private account fields', async () => {
@@ -166,7 +167,7 @@ test('MCP empty list reports and unauthenticated 401 reports use the dedicated a
 })
 
 test('REST shared wrapper reports 5xx and thrown errors, normalizes registered dynamic routes, and never reports 4xx or feedback itself', async () => {
-  const request = new NextRequest('https://app.hypertask.ai/api/mcp/projects/private-board-id/members?title=Secret', { headers: { Authorization: 'Bearer fixture', 'User-Agent': 'hypertask-cli/0.2.0' } })
+  const request = new NextRequest('https://app.hypertask.ai/api/mcp/projects/private-board-id/labels?query=Secret', { headers: { Authorization: 'Bearer fixture', 'User-Agent': 'hypertask-cli/0.2.0' } })
   const response = Response.json({ private: 'content' }, { status: 503 })
   const wrapped = await wrapMcpRoute(async () => response)(request)
   assert.equal(wrapped.status, 503)
@@ -175,7 +176,7 @@ test('REST shared wrapper reports 5xx and thrown errors, normalizes registered d
   assert.match(files[0].description, /CLI call failed on the server/)
   assert.equal(files[0].description.includes('private-board-id'), false)
   assert.match(comments.at(-1).text, /<p>Surface: cli<\/p>/)
-  assert.match(comments.at(-1).text, /<p>Tool: \/api\/mcp\/projects\/:projectId\/members<\/p>/)
+  assert.match(comments.at(-1).text, /<p>Tool: \/api\/mcp\/projects\/:projectId\/labels<\/p>/)
   const failure = new Error('private exception')
   await assert.rejects(wrapMcpRoute(async () => { throw failure })(request), (error) => error === failure)
   await drain(); assert.equal(files.length, 2)
@@ -298,6 +299,7 @@ test('schema rejections thrown inside a tool file are a refused call that files 
 
 test('an empty real MCP catalog reports even when deferred discovery helpers prevent a literally empty wire list', async () => {
   registeredTools.length = 0
+  agentId = null
   const response = await (await mcpHandler(rpcRequest('tools/list'))).json()
   assert.deepEqual(response.result.tools.map((tool) => tool.name).sort(), ['hypertask_describe_tool', 'hypertask_search_tools'])
   await drain()

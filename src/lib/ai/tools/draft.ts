@@ -61,6 +61,7 @@ export function createDraftTool(context: ToolContext) {
 
           if (input.action === "list") {
             const drafts = await prisma.drafts.findMany({
+              relationLoadStrategy: "join",
               where: { taskId: task.id, userId: user.id, content: { not: "<p></p>" } },
               include: {
                 task: { select: { ticketNumber: true } },
@@ -108,6 +109,7 @@ export function createDraftTool(context: ToolContext) {
 
           const draft = existing
             ? await prisma.drafts.update({
+              relationLoadStrategy: "join",
               where: { id: existing.id },
               data: { content: text },
               include: {
@@ -116,6 +118,7 @@ export function createDraftTool(context: ToolContext) {
               },
             })
             : await prisma.drafts.create({
+              relationLoadStrategy: "join",
               data: {
                 taskId: task.id,
                 projectId: task.projectId,
@@ -188,6 +191,7 @@ export function createDraftTool(context: ToolContext) {
             }
           }
           const updatedDraft = await prisma.drafts.update({
+            relationLoadStrategy: "join",
             where: { id: input.draft_id },
             data: {
               content: text,

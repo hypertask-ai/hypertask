@@ -9,7 +9,14 @@ Production CLI upgrades use two small merges so an untrusted pull request cannot
 
 No transition is active now: native CLI 2.0.10 (release v0.2.15) is the current version in the runner lock, the contract and both workflows, and npm latest must equal it or its exact next patch.
 
-The browser smoke contract and the MCP client eval run commands instead of comparing catalogs, so they pin a newer release on their own: v0.2.76. The two parity jobs move to it after its added commands are mapped in `contract.json`. Until then `feedback`, `chat listen` and `chat reply` stay `planned` there, although the current native CLI already ships them.
+The browser smoke contract and the MCP client eval run commands instead of comparing catalogs, so they pin a newer release on their own: v0.2.78.
+
+The two parity jobs still execute v0.2.15. All 19 commands v0.2.78 adds are now mapped in `contract.json` as `planned`, so the jobs can move in two merges, back to back and before 2027-01-04:
+
+1. Change only the binary version and SHA-256 in both parity jobs. The parity jobs are red from this merge until the next one, because the planned commands then exist.
+2. Remove every `planned` entry v0.2.78 ships, then regenerate the inventory and report from its capabilities. This includes `feedback`, `chat listen`, `chat reply`, `task waiting-on` and `project github`.
+
+`labels update`, `project label update`, `task follow` and the `hypertask_update_label` tool are not shipped yet. They expire on 2027-01-04, and the trusted check accepts a renewal only after that date.
 
 The next-patch allowance only compares version numbers. The contract, the runner lock and the downloaded binary must still match the reviewed pin exactly, and `parity-contract-trusted` accepts no next version.
 

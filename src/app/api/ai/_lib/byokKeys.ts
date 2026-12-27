@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, TeamId, UserId } from "@/lib/ids";
 import { wrapLanguageModel, type LanguageModel } from "ai";
 import prisma from "@/lib/prisma";
 import { HTPR_7732_BASETEN_BYOK_FLAG } from "@/lib/flags/definitions/htpr-7732-baseten-byok";
@@ -69,9 +70,9 @@ export type ByokProviderFlag = {
 export type ByokLookupContext = {
   teamId?: unknown;
   trustedTeamId?: unknown;
-  projectId?: number | null;
-  userId?: number | null;
-  agentId?: string | null;
+  projectId?: ProjectId | number | null;
+  userId?: UserId | number | null;
+  agentId?: AgentId | string | null;
   teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null;
 };
 
@@ -87,7 +88,7 @@ function normalizeTeamId(value: unknown): string | null {
 }
 
 async function resolveLookupTeamId(lookup?: ByokLookupContext) {
-  let teamId: string | null = null;
+  let teamId: TeamId | string | null = null;
   const projectId = lookup?.projectId;
 
   if (projectId != null) {
@@ -209,7 +210,7 @@ async function resolveLookupPlan(lookup?: ByokLookupContext) {
   return storePlanIdForProject(null, teamId);
 }
 
-async function compedProTeam(teamId: string | null | undefined) {
+async function compedProTeam(teamId: TeamId | string | null | undefined) {
   if (!teamId) return false;
   try {
     const team = await prisma.team.findUnique({
@@ -264,7 +265,7 @@ export class ForcedTeamKeyError extends Error {
 
 export type ForcedTeamKey = { provider: TByokProviderKey; apiKey: string };
 
-async function alwaysUseThisKeyEnabled(userId: number | null | undefined) {
+async function alwaysUseThisKeyEnabled(userId: UserId | number | null | undefined) {
   try {
     const { isFeatureEnabled } = await import("@/lib/flags");
     return await isFeatureEnabled(HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG, userId ?? 0);
@@ -478,7 +479,7 @@ function withProvenance(
 }
 
 async function retireLegacyDuplicates(
-  teamId: string | null | undefined,
+  teamId: TeamId | string | null | undefined,
   duplicates: Array<{ id: string; ciphertext: string }>,
 ) {
   if (!teamId || duplicates.length === 0) return;

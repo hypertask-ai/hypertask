@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import type { IProject, IProjectsAll, IUser } from "@/models/model";
 import type { FirstScreenInitialModel, FirstScreenWireValue } from "./contract";
 import type { BoardTasksPayload } from "./boardPayload";
@@ -10,11 +11,11 @@ export type BoardDocument = FirstScreenInitialModel<FirstScreenWireValue> & {
     user: IUser;
     payload: BoardTasksPayload;
     projects: IProjectsAll;
-    projectId: number;
+    projectId: ProjectId | number;
   };
 };
 
-export function getBoardDocument(snapshot: FirstScreenInitialModel<FirstScreenWireValue> | null, accountId: number, projectId?: number | null): BoardDocument | null {
+export function getBoardDocument(snapshot: FirstScreenInitialModel<FirstScreenWireValue> | null, accountId: UserId | number, projectId?: ProjectId | number | null): BoardDocument | null {
   if (!snapshot || snapshot.schemaVersion !== 1 || snapshot.scope.accountId !== accountId || snapshot.scope.route !== "/project" ||
       snapshot.authorization.outcome !== "authorized" || snapshot.flags.accountId !== accountId ||
       !Number.isFinite(Date.parse(snapshot.fetchedAt)) || snapshot.completeness !== "complete") return null;

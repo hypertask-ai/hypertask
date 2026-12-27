@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { taskBaseUri } from "@/utils";
 
 export const searchConfig = {
@@ -27,7 +28,7 @@ export const searchConfig = {
   },
 
   urls: {
-    taskDetail: (projectId: number, uniqueIndex: number) =>
+    taskDetail: (projectId: ProjectId | number, uniqueIndex: number) =>
       `${taskBaseUri}project-${projectId}/${uniqueIndex}`,
   },
 
@@ -51,7 +52,7 @@ export const searchConfig = {
     },
   },
   functions: {
-    mention: (searchQuery: string, projectIds: number[]) => {
+    mention: (searchQuery: string, projectIds: (ProjectId | number)[]) => {
       return {
         q: searchQuery,
         query_by: "ticketNumber, title",
@@ -90,7 +91,7 @@ export const searchConfig = {
         filter_by: filters,
         per_page: perPage,
       }),
-      comment: (searchQuery: string, projectIds: number[]) => {
+      comment: (searchQuery: string, projectIds: (ProjectId | number)[]) => {
         return {
           q: searchQuery,
           query_by: "commentText",

@@ -24,9 +24,8 @@ import { cn } from "@/utils/undoActions/helperFuncs";
 import { useTaskPages } from "./TaskPagesContext";
 
 const DescriptionPages = () => {
-  const router = useRouter();
   const { editMode, currentTask } = useTaskContext();
-  const { pages, loading, hasPages, createAndOpenPage, refetch } = useTaskPages();
+  const { pages, loading, createAndOpenPage, refetch } = useTaskPages();
   const [pageOptions, setPageOptions] = useState<BrowserPage[] | null>(null);
   const mounted = useRef(true);
   const pendingRun = useRef(0);
@@ -89,6 +88,27 @@ const DescriptionPages = () => {
     }
   };
 
+  const linkPicker = (pageOptions) && <OptionPickerModal header="Link page to ticket"
+        options={pageOptions.filter((page) => !pages.some((linked) => linked.id === page.id)).map((page) => ({ id: page.publicId, label: page.title || "Untitled", hint: page.project.title }))}
+        onClose={() => setPageOptions(null)}
+        onSelect={(option) => { if (typeof option.id === "string") void linkPage(option.id); }} />;
+
+  if (
+    loading ||
+    editMode === "description" ||
+    editMode === "description-ai"
+  ) {
+    return null;
+  }
+
+  return <>{linkPicker}<LinkedPageList onLinkPage={() => void openLinkPicker()} /></>;
+};
+
+export const LinkedPageList = ({ onLinkPage }: { onLinkPage: () => void }) => {
+  const router = useRouter();
+  const { currentTask } = useTaskContext();
+  const { pages, hasPages, createAndOpenPage } = useTaskPages();
+
   const openPage = (event: MouseEvent<HTMLAnchorElement>, publicId: string) => {
     if (
       event.button !== 0 ||
@@ -115,20 +135,7 @@ const DescriptionPages = () => {
     router.push(pageHref);
   };
 
-  const linkPicker = (pageOptions) && <OptionPickerModal header="Link page to ticket"
-        options={pageOptions.filter((page) => !pages.some((linked) => linked.id === page.id)).map((page) => ({ id: page.publicId, label: page.title || "Untitled", hint: page.project.title }))}
-        onClose={() => setPageOptions(null)}
-        onSelect={(option) => { if (typeof option.id === "string") void linkPage(option.id); }} />;
-
-  if (
-    loading ||
-    editMode === "description" ||
-    editMode === "description-ai"
-  ) {
-    return null;
-  }
-
-  if (!hasPages) return linkPicker;
+  if (!hasPages) return null;
 
   return (
     <div
@@ -137,7 +144,6 @@ const DescriptionPages = () => {
         taskDetailSpacing.mobile.descriptionContainer
       )}
     >
-      {linkPicker}
       <span className="text-[#8E9093] text-meta font-normal mt-3">
         Pages ({pages.length})
       </span>
@@ -162,7 +168,7 @@ const DescriptionPages = () => {
               {page.title}
             </span>
             {page.updatedAt && (
-              <span className="w-fit text-nowrap font-normal">
+              <span suppressHydrationWarning className="w-fit text-nowrap font-normal">
                 &nbsp;· edited {formatDistanceToNow(new Date(page.updatedAt))} ago
               </span>
             )}
@@ -178,7 +184,7 @@ const DescriptionPages = () => {
           <Plus size={8} className="mr-1" strokeWidth={1.75} />
           New page
         </span>
-        {<button type="button" onClick={() => void openLinkPicker()}
+        {<button type="button" onClick={onLinkPage}
           className="min-h-11 text-meta hover:text-white-black">+ Link page</button>}
       </div>
     </div>

@@ -44,7 +44,8 @@ export function describeInteractiveTarget(target: unknown): string | null {
       }
       target = element.parentElement;
     }
-  } catch {
+  } catch (error) {
+    console.warn("[telemetry/errorBreadcrumbs] Could not describe the interactive target", error instanceof Error ? error.message : String(error));
   }
   return null;
 }

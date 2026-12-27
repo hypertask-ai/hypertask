@@ -1,11 +1,10 @@
+import EmptyDescriptionHint from "./EmptyDescriptionHint";
 import { useTiptapGlobalContext } from "@/lib/contexts/TaskDetail/TiptapProvider";
 import React, { useContext } from "react";
 import styles from "@/styles/tiptap.module.scss";
 import { EditorContent } from "@tiptap/react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import dynamic from "next/dynamic";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG } from "@/lib/flags/keys";
 
 const DragHandleTiptap = dynamic(() => import("./DragHandleTiptap"), { ssr: false });
 
@@ -21,7 +20,6 @@ const TiptapEditor = () => {
     isEditable,
   } = useTiptapGlobalContext();
   const isMbl = useContext(MobileViewContext);
-  const deferStartupExtras = useFlag(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG);
   const passTapsUp = mode === "read-edit-description" && !isEditable;
 
   const addImage = (data: DataTransfer) => {
@@ -82,12 +80,7 @@ const TiptapEditor = () => {
         onKeyDown={(e) => toggleHighlightHandler(false)}
         tabIndex={stack ? 0 : -1}
       >
-        {mode === "read-edit-description" && !isEditable && editor?.isEmpty && (
-          <div className="pointer-events-none absolute inset-0 z-10 text-[#AEB4BC]">
-            <h2 className="text-subheading font-bold">Add Description</h2>
-            <p>Tip: Double tap to edit</p>
-          </div>
-        )}
+        {mode === "read-edit-description" && !isEditable && editor?.isEmpty && <EmptyDescriptionHint isMbl />}
         {editor ? (
           <EditorContent
             onClick={(e) => !passTapsUp && !editor?.isFocused && e.stopPropagation()}
@@ -136,17 +129,10 @@ const TiptapEditor = () => {
         onKeyDown={(e) => toggleHighlightHandler(false)}
         tabIndex={stack ? 0 : -1}
       >
-        {mode === "read-edit-description" && !isEditable && editor?.isEmpty && (
-          <div className="pointer-events-none absolute inset-0 z-10 text-[#AEB4BC]">
-            <h2>Add Description</h2>
-            <p>Tip: Hit ENTER to edit mode or CTRL+D to jump here</p>
-          </div>
-        )}
+        {mode === "read-edit-description" && !isEditable && editor?.isEmpty && <EmptyDescriptionHint isMbl={false} />}
         {editor ? (
           <>
-            {deferStartupExtras
-              ? isEditable && !isMbl && <DragHandleTiptap editor={editor} />
-              : isEditable && <DragHandleTiptap editor={editor} />}
+            {isEditable && !isMbl && <DragHandleTiptap editor={editor} />}
             <EditorContent
               onDrop={isEditable ? onDropHandler : undefined}
               className=""

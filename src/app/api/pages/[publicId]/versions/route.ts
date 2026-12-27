@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isValidUser } from '@/utils/edgeHelpers'
 import { loadCurrentUser } from '@/lib/auth/currentUser'
 import { getPage, listPageVersions } from '@/utils/controllers/pages/pageService'
+import type { UserId } from '@/lib/ids'
 
 type RouteContext = { params: Promise<{ publicId: string }> }
 
@@ -13,7 +14,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
   try {
     const currentUser = await loadCurrentUser(request.headers, true).catch(() => null)
 
-    let userId: number
+    let userId: UserId | number
     if (currentUser) {
       userId = currentUser.userId
     } else {

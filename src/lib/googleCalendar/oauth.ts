@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import {
   createHash,
   createHmac,
@@ -45,7 +46,7 @@ type OAuthAttempt = {
   nonce: string;
   returnTo: string;
   state: string;
-  userId: number;
+  userId: UserId | number;
   version: 1;
 };
 
@@ -119,7 +120,7 @@ function sameValue(left: string, right: string): boolean {
 }
 
 export function createGoogleCalendarOAuthAttempt(
-  userId: number,
+  userId: UserId | number,
   returnTo: string | null | undefined,
   secret: string,
   accountGeneration: number,

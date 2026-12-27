@@ -8,7 +8,7 @@
 An agent whose create request timed out sends it again with the same `Idempotency-Key` and gets the original ticket, not a second one.
 
 ## Driving it with ht-verify-api
-`ht-verify-api drive write-idempotency --base-url <url> --out .evidence/HTPR-N [--board <sandbox id>]` sends two creates, counts the tasks with that title on the board, then deletes every task it made.
+`ht-verify-api drive write-idempotency --base-url <url> --out .evidence/HTPR-N [--board <sandbox id>]` sends two creates, sends a third with the same key and another description, checks its 422, code and `application/problem+json` type, counts the tasks with that title on the board, then deletes every task it made.
 
 ## Gotchas
 - The default board is QA Sandbox 7049. Boards 15 and 4060 exit 2 before any request. Your agent must be a member of the board.

@@ -29,7 +29,7 @@ async function callSkills(file, method, { query = "", body, stubs, skillId } = {
       skillErrorResponse: (error) => Response.json({ error: error.message }, { status: 400 }),
     },
     "@/app/api/ai/_lib/skillImport": { importSkillsFromGitHub: async () => [{ slug: "review" }] },
-    "@/lib/ai/builtinBoardSkills": { builtInBoardSkillsEnabled: async () => false, visibleBuiltInBoardSkills: () => [] },
+    "@/lib/ai/builtinBoardSkills": { visibleBuiltInBoardSkills: () => [] },
     ...stubs,
   });
   const request = new NextRequest(`http://localhost/api/mcp/skills?${query}`, { method, body: body && JSON.stringify(body) });

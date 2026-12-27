@@ -49,6 +49,7 @@ const CommentReactions = () => {
       }, 200);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [isHovered]);
 
   const [pickerPosition, setPickerPosition] = useState({ top: 0, left: 0 });

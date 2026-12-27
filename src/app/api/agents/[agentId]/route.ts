@@ -36,12 +36,14 @@ import {
 import { buildAgentBoardAccess } from "@/lib/agents/boardAccess";
 import { crossTeamAgentsEnabled, ownerTeamWhere } from "@/lib/agents/crossTeam";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import { isManagerClassAgentName, MANAGER_NAME_LOCKED_ERROR } from "@/lib/flags/managerLease";
 import {
   isVisibilityOnlyBody,
   setOwnedAgentVisibility,
 } from "@/lib/agents/visibility";
+import type { AgentId, UserId } from "@/lib/ids";
 
-async function resolveAgent(userId: number, ref: string) {
+async function resolveAgent(userId: UserId | number, ref: string) {
   return resolveOwnedAgent(userId, ref);
 }
 
@@ -52,14 +54,14 @@ async function getCurrentUser(request: NextRequest) {
 
 export async function GET(
   request: NextRequest,
-  props: { params: Promise<{ agentId: string }> },
+  props: { params: Promise<{ agentId: AgentId | string }> },
 ) {
   return withAgentScopeRequest(request, () => getAgentDetails(request, props));
 }
 
 async function getAgentDetails(
   request: NextRequest,
-  props: { params: Promise<{ agentId: string }> },
+  props: { params: Promise<{ agentId: AgentId | string }> },
 ) {
   const params = await props.params;
   const user = await getCurrentUser(request);
@@ -361,14 +363,14 @@ async function getAgentDetails(
 
 export async function PATCH(
   request: NextRequest,
-  props: { params: Promise<{ agentId: string }> },
+  props: { params: Promise<{ agentId: AgentId | string }> },
 ) {
   return withAgentScopeRequest(request, () => patchAgent(request, props));
 }
 
 async function patchAgent(
   request: NextRequest,
-  props: { params: Promise<{ agentId: string }> },
+  props: { params: Promise<{ agentId: AgentId | string }> },
 ) {
   const params = await props.params;
   const user = await getCurrentUser(request);
@@ -627,6 +629,12 @@ async function patchAgent(
         { status: 400 },
       );
     }
+    if (user.agentId && [d, existing.displayName].some(isManagerClassAgentName)) {
+      return NextResponse.json(
+        { success: false, error: MANAGER_NAME_LOCKED_ERROR },
+        { status: 403 },
+      );
+    }
     data.displayName = d;
   }
   if (body.photoURL === null) {
@@ -748,7 +756,7 @@ async function patchAgent(
 
 export async function DELETE(
   request: NextRequest,
-  props: { params: Promise<{ agentId: string }> },
+  props: { params: Promise<{ agentId: AgentId | string }> },
 ) {
   const params = await props.params;
   const user = await getCurrentUser(request);

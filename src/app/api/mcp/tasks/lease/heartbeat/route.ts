@@ -11,11 +11,12 @@ import {
   isValidLeaseToken,
   isValidTaskId,
 } from '@/lib/mcp/tasks/lease';
+import type { AgentId, TaskId } from '@/lib/ids';
 
 type LeaseRow = {
-  taskId: number;
+  taskId: TaskId | number;
   holder: number;
-  agentId: string | null;
+  agentId: AgentId | string | null;
   token: string | null;
   expiresAt: Date;
   heartbeatAt: Date;

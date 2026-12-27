@@ -9,11 +9,12 @@ import {
   taskTemplateDeleteSchema, taskTemplateSaveSchema,
 } from "@/lib/api/bodySchemas";
 import { NextRequest, NextResponse } from "next/server";
+import type { ProjectId, UserId } from "@/lib/ids";
 
 
 const TEMPLATE_NAME_MAX = 200;
 
-async function accessibleProject(userId: number, projectId: number) {
+async function accessibleProject(userId: UserId | number, projectId: ProjectId | number) {
   return prisma.project.findFirst({
     where: { id: projectId, ...getProjectWhere(userId) },
     select: { id: true, uniqueIdentifier: true },

@@ -292,7 +292,7 @@ test("archive query parsing, full actor preparation and scoped metadata filters 
   assert.deepEqual(detail.body.followers.map(row => row.id), [1, 2]);
   assert.equal(meta.effects.length, 1);
   assert.deepEqual(meta.effects[0][1].where, { id: 42, project: { ownerId: 985 } });
-  assert.deepEqual(meta.effects[0][1].select.taskLabels, { include: { label: true } });
+  assert.deepEqual(meta.effects[0][1].select.taskLabels, { include: { label: true }, orderBy: { id: "asc" } });
 });
 
 test("search adapters never reorder or narrow ranked fixtures, and normalize scope exactly", async () => {

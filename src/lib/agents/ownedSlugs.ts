@@ -1,11 +1,12 @@
 import prisma from "@/lib/prisma";
+import type { UserId } from "@/lib/ids";
 import {
   assignAgentSlugs,
   looksLikeAgentId,
   resolveAgentRef,
 } from "@/lib/agents/slug";
 
-async function ownedAgentNames(userId: number) {
+async function ownedAgentNames(userId: UserId | number) {
   return prisma.agent.findMany({
     where: { userId },
     select: { id: true, displayName: true, createdAt: true },
@@ -13,13 +14,13 @@ async function ownedAgentNames(userId: number) {
 }
 
 export async function ownedAgentSlugs(
-  userId: number,
+  userId: UserId | number,
 ): Promise<Map<string, string>> {
   return assignAgentSlugs(await ownedAgentNames(userId));
 }
 
 export async function resolveOwnedAgent(
-  userId: number,
+  userId: UserId | number,
   ref: string,
 ): Promise<{ id: string; slug: string } | null> {
   const owned = await ownedAgentNames(userId);

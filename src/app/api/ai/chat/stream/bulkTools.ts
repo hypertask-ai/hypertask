@@ -1,8 +1,10 @@
+import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
+
 export type ToolTaskIdentifierInput = {
-  task_id?: number;
+  task_id?: TaskId | number;
   ticket_number?: string;
   unique_index?: number;
-  project_id?: number;
+  project_id?: ProjectId | number;
 };
 
 export type BulkTaskIdentifierInput = ToolTaskIdentifierInput & {
@@ -13,7 +15,7 @@ export type BulkTaskIdentifierInput = ToolTaskIdentifierInput & {
 export type BulkOperationSubject =
   | {
       identifier: ToolTaskIdentifierInput;
-      resolvedTaskId: number | null;
+      resolvedTaskId: TaskId | number | null;
     }
   | { key: string };
 
@@ -59,12 +61,12 @@ export function buildBulkOperationKey(
   ]);
 }
 
-export type TaskIdentifierMatch = { id: number; projectId: number };
+export type TaskIdentifierMatch = { id: TaskId | number; projectId: ProjectId | number };
 
 export function decideTaskIdentifierMatch(options: {
-  taskId?: number;
+  taskId?: TaskId | number;
   ticketNumber?: string;
-  projectId?: number;
+  projectId?: ProjectId | number;
   taskMatch: TaskIdentifierMatch | null;
   ticketMatch: TaskIdentifierMatch | null;
   unscopedTaskMatch?: TaskIdentifierMatch | null;
@@ -200,12 +202,12 @@ export function updateTasksNeedConfirmation<T extends object>(input: {
 
 export type UserReference = number | string;
 export type ProjectMemberIdentity = {
-  id: number;
+  id: UserId | number;
   displayName?: string | null;
   email?: string | null;
 };
 export type ProjectAgentIdentity = {
-  id: string;
+  id: AgentId | string;
   displayName?: string | null;
 };
 export type ProjectAssigneeIdentity =
@@ -214,7 +216,7 @@ export type ProjectAssigneeIdentity =
 
 export function resolveUserIds(
   input: { user_ids?: number[]; users?: UserReference[] },
-  currentUserId: number,
+  currentUserId: UserId | number,
   members: ProjectAssigneeIdentity[]
 ) {
   const userIds: number[] = [];
@@ -230,8 +232,8 @@ export function resolveUserIds(
   );
 
   for (const reference of [...(input.user_ids ?? []), ...(input.users ?? [])]) {
-    let userId: number | undefined;
-    let agentId: string | undefined;
+    let userId: UserId | number | undefined;
+    let agentId: AgentId | string | undefined;
     if (typeof reference === "number") {
       userId = reference;
     } else {
@@ -347,7 +349,7 @@ function successfulTaskCount(result: Record<string, unknown>) {
 function formatWriteSummary(
   name: string,
   executions: ToolExecutionSummaryInput[],
-  currentUserId?: number
+  currentUserId?: UserId | number
 ) {
   const results = executions
     .map((execution) => resultObject(execution.result))
@@ -499,7 +501,7 @@ export function buildEmptyCompletionSummary(options: {
   writeToolNames: ReadonlySet<string>;
   reachedStepLimit: boolean;
   maxToolSteps: number;
-  currentUserId?: number;
+  currentUserId?: UserId | number;
 }) {
   const writes = options.toolExecutions.filter((execution) =>
     options.writeToolNames.has(execution.name)

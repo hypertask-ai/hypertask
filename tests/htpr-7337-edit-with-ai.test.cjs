@@ -60,7 +60,6 @@ function welcome(editTaskId = 123) {
     "./GuestBoardSpotlight": { GuestBoardSpotlight: () => null },
     "@/utils/generateTime": { default: () => "now" },
     "./taskSummaryAction": { taskSummaryActionFor: () => ({ label: "Summarize the current task", prompt: "summary" }) },
-    "@/lib/flags/definitions/htpr-9031-chip-starters": { HTPR_9031_CHIP_STARTERS_FLAG: "htpr-9031-chip-starters" },
     "@/lib/flags/definitions/htpr-10417-sidebar-onboarding": { HTPR_10417_SIDEBAR_ONBOARDING_FLAG: "htpr-10417-sidebar-onboarding" },
     "./OnboardingSidebarGuide": { OnboardingSidebarGuide: () => null },
   });
@@ -77,7 +76,7 @@ test("edit welcome uses exactly the five approved chips and sends in-place editi
   const chips = buttons(element);
   assert.deepEqual(chips.map((button) => button.props.children), labels);
   for (const chip of chips) {
-    assert.equal(chip.props.className, "bg-kanban-active-cardbg hover:bg-hover-active rounded p-2 text-xs text-left w-full");
+    assert.equal(chip.props.className, "bg-kanban-active-cardbg hover:bg-hover-active rounded-[4px] text-white-black p-2 text-content font-normal text-left w-fit max-w-full");
     chip.props.onClick();
   }
   assert.equal(sent.length, labels.length);
@@ -113,7 +112,6 @@ test("opening edit mode opens the existing sidebar and starts a fresh session be
   const { useCommentToAiChat } = load("src/hooks/MultiPages/AIChat/useCommentToAiChat.ts", {
     react: hookReact,
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-7612-comment-slash-sidebar": { HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG: "htpr-7612-comment-slash-sidebar" },
     "@/models/model": {},
     "@/lib/state": {
       useRecoilState: (atom) => [false, (value) => calls.push([atom, value])],
@@ -202,7 +200,6 @@ test("edit action waits for a lazy chat runtime and ignores close/navigation dur
   const values = { open: false, edit: null };
   const { useCommentToAiChat } = load("src/hooks/MultiPages/AIChat/useCommentToAiChat.ts", {
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-7612-comment-slash-sidebar": { HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG: "htpr-7612-comment-slash-sidebar" },
     "@/models/model": {},
     "@/lib/state": {
       useRecoilState: (atom) => [values[atom], (value) => { values[atom] = value; }],

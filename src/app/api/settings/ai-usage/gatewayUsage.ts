@@ -3,6 +3,7 @@ import {
   INCLUDED_WITH_HYPERTASK_GATEWAY_TAG,
   SYSTEM_AI_FEATURES,
 } from "@/lib/aiUsageClassification";
+import type { TeamId, UserId } from "@/lib/ids";
 
 export type GatewayTeamUsage = {
   cachedInputTokens: number;
@@ -20,13 +21,13 @@ export type GatewayModelUsage = {
 
 export type GatewayUserTagUsage = {
   totalCost: number;
-  userId: number;
+  userId: UserId | number;
 };
 
 export type GatewayMemberUsage = {
   displayName: string;
   sharePct: number;
-  userId: number | null;
+  userId: UserId | number | null;
 };
 
 export type PersonalTeamUsage = {
@@ -254,7 +255,7 @@ export const reconcileLegacySystemUserSpend = (
 };
 
 export const buildGatewayMemberSpendRows = (
-  members: Array<{ displayName: string; userId: number }>,
+  members: Array<{ displayName: string; userId: UserId | number }>,
   tagPayload: unknown,
   teamSpendUsd: number,
 ): Array<{ label: string; value: number }> => {
@@ -276,7 +277,7 @@ export const buildGatewayMemberSpendRows = (
 };
 
 export const buildGatewayMemberUsage = (
-  members: Array<{ displayName: string; userId: number }>,
+  members: Array<{ displayName: string; userId: UserId | number }>,
   userTagUsage: GatewayUserTagUsage[],
   teamSpendUsd: number,
   shareUsd: number,
@@ -291,7 +292,7 @@ export const buildGatewayMemberUsage = (
   const usage: Array<{
     displayName: string;
     spendUsd: number;
-    userId: number | null;
+    userId: UserId | number | null;
   }> = members.map((member) => ({
     displayName: member.displayName,
     spendUsd: spendByUserId.get(member.userId) ?? 0,
@@ -445,9 +446,9 @@ export const computePersonalTeamSharePct = async ({
   gatewayKey: string | null;
   includeSystemUsage?: boolean;
   memberIds: number[];
-  members?: Array<{ displayName: string; userId: number }>;
-  teamId: string;
-  userId: number;
+  members?: Array<{ displayName: string; userId: UserId | number }>;
+  teamId: TeamId | string;
+  userId: UserId | number;
 }): Promise<PersonalTeamUsage> => {
   const memberCount = Math.max(new Set(memberIds).size, 1);
   const shareUsd = allowanceUsd / memberCount;
