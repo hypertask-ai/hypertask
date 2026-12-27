@@ -20,7 +20,8 @@ export const markTaskDetailPhase = (name: string): void => {
   if (typeof performance === "undefined") return;
   try {
     performance.mark(name);
-  } catch {
+  } catch (error) {
+    console.warn("[taskDetailPhaseTimings] Could not record the phase mark", error instanceof Error ? error.message : "unknown");
   }
 };
 
@@ -46,7 +47,8 @@ const readRawMarkStart = (name: string): number | null => {
     const entries = performance.getEntriesByName(name, "mark");
     const entry = entries[entries.length - 1];
     return entry ? entry.startTime : null;
-  } catch {
+  } catch (error) {
+    console.warn("[taskDetailPhaseTimings] Could not read the phase mark", error instanceof Error ? error.message : "unknown");
     return null;
   }
 };
@@ -80,7 +82,8 @@ export const readTaskDetailPhaseTimings = (): TaskDetailPhaseTimings => {
       if (ms !== null) resolved.push({ name, ms });
     }
     dynamicImports = resolved.length ? JSON.stringify(resolved) : null;
-  } catch {
+  } catch (error) {
+    console.warn("[taskDetailPhaseTimings] Could not collect the dynamic import timings", error instanceof Error ? error.message : "unknown");
     dynamicImports = null;
   }
 

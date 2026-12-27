@@ -288,6 +288,7 @@ const useDescriptionAndCommentsStates = () => {
         setStacked(initialMap);
       }
     } catch (error) {
+      console.warn("[useCommentAndDescriptions] Could not update the comment stack from the sidebar", error instanceof Error ? error.message : "unknown");
     }
   };
 

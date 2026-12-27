@@ -3,8 +3,8 @@ import type { Box } from './layout-lock'
 export type Anchor = { selector: string; box: Box; contentHeight?: boolean; flowY?: boolean }
 export type Anchors = Record<string, Anchor>
 export type MatrixState = { ai: 'open' | 'closed'; rail: 'expanded' | 'collapsed' }
-export type MatrixFlagChange = { flag: string; ticket: string; page: string; anchors: string[]; reason: string; approvedIn: string }
-export type MatrixFlagChanges = { entries: readonly MatrixFlagChange[]; registry: readonly string[]; flags: Record<string, boolean> }
+export type MatrixFlagChange = { flag: string; ticket: string; page: string; widths?: readonly number[]; anchors: string[]; reason: string; approvedIn: string }
+export type MatrixFlagChanges = { entries: readonly MatrixFlagChange[]; registry: readonly string[]; flags: Record<string, boolean>; width?: number }
 
 export const MATRIX_WIDTHS = [1920, 1440, 1280, 1100, 950, 768, 390] as const
 export const MATRIX_STATES: MatrixState[] = [
@@ -54,6 +54,12 @@ export function anchorBoxes(anchors: Anchors): Record<string, Box> {
   return Object.fromEntries(Object.entries(anchors).map(([name, anchor]) => [name, anchor.box]))
 }
 
+const matrixFlagApplies = (entry: MatrixFlagChange, page: string, flagChanges: MatrixFlagChanges) =>
+  entry.page === page
+  && flagChanges.registry.includes(entry.flag)
+  && flagChanges.flags[entry.flag] === true
+  && (!entry.widths || (flagChanges.width !== undefined && entry.widths.includes(flagChanges.width)))
+
 export function matrixDifferences(
   label: string,
   page: string,
@@ -63,7 +69,7 @@ export function matrixDifferences(
 ): string[] {
   const failures: string[] = []
   const report = (name: string, reason: string) => {
-    if (flagChanges?.entries.some(entry => entry.page === page && entry.anchors.includes(name) && flagChanges.registry.includes(entry.flag) && flagChanges.flags[entry.flag] === true)) return
+    if (flagChanges?.entries.some(entry => matrixFlagApplies(entry, page, flagChanges) && entry.anchors.includes(name))) return
     failures.push(`${label}: ${name} ${reason}`)
   }
   const present: Record<string, Box> = {}
@@ -115,11 +121,29 @@ export function validateMatrixFlagChanges(entries: readonly MatrixFlagChange[], 
     if (!pages.includes(entry.page) || !Array.isArray(entry.anchors) || !entry.anchors.length || new Set(entry.anchors).size !== entry.anchors.length) {
       failures.push(`${entry.page}: ${entry.flag}: list a known page and unique anchor names.`)
     }
+    if (entry.widths !== undefined && (!Array.isArray(entry.widths) || !entry.widths.length || entry.widths.some(w => !(MATRIX_WIDTHS as readonly number[]).includes(w)) || new Set(entry.widths).size !== entry.widths.length)) {
+      failures.push(`${entry.page}: ${entry.flag}: widths must list unique known matrix widths.`)
+    }
     const key = `${entry.flag}/${entry.page}`
     if (seen.has(key)) failures.push(`${entry.page}: ${entry.flag}: duplicate flag change entry.`)
     seen.add(key)
   }
   return failures
+}
+
+export function requiredMatrixAnchors(
+  page: string,
+  width: number,
+  expected: Anchors | undefined,
+  flagChanges?: MatrixFlagChanges,
+): string[] {
+  const scoped = flagChanges ? { ...flagChanges, width: flagChanges.width ?? width } : undefined
+  const allowed = new Set(
+    scoped?.entries
+      .filter(entry => matrixFlagApplies(entry, page, scoped))
+      .flatMap(entry => entry.anchors) ?? [],
+  )
+  return Object.keys(expected ?? {}).filter(name => (width >= 768 || name !== 'ai-sidebar') && !allowed.has(name))
 }
 
 export function composerFollowsThread(label: string, composerTop: number | null, lastCommentBottom: number | null, descriptionBottom: number | null): string[] {

@@ -144,7 +144,9 @@ function notifyTimeChange(taskId: TaskId | number, projectId?: ProjectId | numbe
         })
       )?.projectId;
     await broadcastTimeChange(taskId, project);
-  })().catch(() => {});
+  })().catch((error: unknown) => {
+    console.warn("[timeTracking] Could not broadcast the time change", error instanceof Error ? error.message : "unknown");
+  });
 }
 
 const timeWriteClient: TimeWriteClient = {
