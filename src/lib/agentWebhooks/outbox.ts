@@ -45,6 +45,7 @@ async function findEligibleAgentWebhookSubscription(
   projectId: ProjectId | number | null,
 ): Promise<EligibleAgentWebhookSubscription | null> {
   const subscription = await tx.agentWebhookSubscription.findUnique({
+    relationLoadStrategy: "join",
     where: { agentId },
     select: {
       id: true,
@@ -458,6 +459,7 @@ export async function persistAgentTaskRunPromptWebhooks(
 ): Promise<string[]> {
   const excluded = new Set(input.excludeAgentIds ?? []);
   const runs = await tx.agentRun.findMany({
+    relationLoadStrategy: "join",
     where: {
       taskId: input.taskId,
       status: { in: NONTERMINAL_AGENT_RUN_STATUSES },
@@ -652,6 +654,7 @@ export async function persistAgentTaskCreatedWebhook(
   if (claimed.length === 0) return [];
 
   const task = await tx.task.findUnique({
+    relationLoadStrategy: "join",
     where: { id: input.taskId },
     select: {
       id: true,
@@ -674,12 +677,14 @@ export async function persistAgentTaskCreatedWebhook(
     userId: task.userId,
     agentId: task.agentId,
   };
-  const actor = await resolveAgentWebhookActor(tx, actorInput);
-  const labels = await filterTaskLabelsForProject(
-    tx,
-    task.projectId,
-    task.taskLabels.map(({ label }) => label),
-  );
+  const [actor, labels] = await Promise.all([
+    resolveAgentWebhookActor(tx, actorInput),
+    filterTaskLabelsForProject(
+      tx,
+      task.projectId,
+      task.taskLabels.map(({ label }) => label),
+    ),
+  ]);
   const deliveryIds = await persistAgentWebhookEvents(tx, {
     event: "task.created",
     taskId: task.id,
