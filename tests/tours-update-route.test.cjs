@@ -94,10 +94,10 @@ test("invalid JSON returns a clean error without touching Prisma", async () => {
   assertLogged(h, 400);
 });
 
-test("database errors preserve the tours error response and CLI refusal logging", async () => {
+test("database errors return a fixed tours error response and CLI refusal logging", async () => {
   const h = harness({ failure: true });
   assert.deepEqual(await h.post({ tourId: "project" }), {
-    status: 500, body: { message: "Internal server error", error: "synthetic database failure" },
+    status: 500, body: { message: "Internal server error", error: "Failed to update tour status" },
   });
   assertLogged(h, 500);
 });

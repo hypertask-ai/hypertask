@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { MANAGED_TEAM_GATEWAY_PROVIDER } from "@/app/api/ai/_lib/managedGatewayKeys";
+import { internalServerProblem } from "@/lib/api/problemDetails";
 import { decryptByokSecret, encryptByokSecret } from "@/lib/crypto/byokCipher";
 import {
   checkMcpRateLimit,
@@ -15,6 +16,8 @@ import prisma from "@/lib/prisma";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+class ProvisioningTargetError extends Error {}
 
 const targetSchema = z
   .object({
@@ -67,7 +70,7 @@ async function resolveTarget(
     : undefined;
 
   if (ownerIds && ownerIds.length === 0) {
-    throw new Error(`No user found for owner ${ownerEmail}`);
+    throw new ProvisioningTargetError(`No user found for owner ${ownerEmail}`);
   }
 
   const ownerWhere = ownerIds
@@ -96,7 +99,7 @@ async function resolveTarget(
       });
 
   if (teams.length !== 1) {
-    throw new Error(
+    throw new ProvisioningTargetError(
       `Expected exactly one team for ${target.teamId ?? target.teamIdPrefix}, found ${teams.length}`
     );
   }
@@ -106,7 +109,7 @@ async function resolveTarget(
     select: { email: true },
   });
   if (!owner) {
-    throw new Error(`Owner not found for team ${teams[0].id}`);
+    throw new ProvisioningTargetError(`Owner not found for team ${teams[0].id}`);
   }
 
   return {
@@ -293,13 +296,13 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    return NextResponse.json(
-      {
-        success: false,
-        error: error instanceof Error ? error.message : "Provisioning failed",
-      },
-      { status: 400 }
-    );
+    if (error instanceof SyntaxError) {
+      return NextResponse.json({ success: false, error: "Request body is not valid JSON" }, { status: 400 });
+    }
+    if (error instanceof ProvisioningTargetError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+    }
+    return internalServerProblem(error, request, "Provisioning failed");
   }
 
   })(request)
