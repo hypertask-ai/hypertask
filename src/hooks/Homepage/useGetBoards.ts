@@ -48,7 +48,7 @@ export const recoverAbortedProjectsAll = (
     }
     void queryClient
       .invalidateQueries({ queryKey: PROJECTS_ALL_QUERY_KEY, exact: true, refetchType: "active" })
-      .catch(() => undefined);
+      .catch((error) => console.warn(error));
   };
   schedule(() => {
     lastUpdate = queryClient.getQueryState(PROJECTS_ALL_QUERY_KEY)?.dataUpdatedAt ?? 0;
@@ -112,7 +112,7 @@ const purgeRevokedBoardFromSwitcher = (
         refetchType: "active",
       }),
     )
-    .catch(() => undefined);
+    .catch((error) => console.warn(error));
 };
 
 export const isRevocationStillActiveBoard = ({
@@ -561,7 +561,7 @@ export const useGetAllBoards = (
     }
 
     if (document && projectAuthorizationScopeRef.current?.scopeKey === currentScopeKey) {
-      void query.refetch().catch(() => undefined);
+      void query.refetch().catch((error) => console.warn(error));
       return;
     }
     let cancelled = false;
@@ -580,7 +580,7 @@ export const useGetAllBoards = (
         if (cancelled || latestScopeKey !== currentScopeKey) return;
         return query.refetch({ cancelRefetch: true });
       })
-      .catch(() => undefined);
+      .catch((error) => console.warn(error));
 
     return () => {
       cancelled = true;
@@ -653,6 +653,6 @@ export const useWarmProjectsAllQuery = ({
           fetchBoardTasks(Number(projectId), user.id, signal, getBoardDetail),
         staleTime: BOARD_TASKS_STALE_TIME_MS,
       })
-      .catch(() => undefined);
+      .catch((error) => console.warn(error));
   }, [enabled, projectId, queryClient, user]);
 };
