@@ -5,6 +5,7 @@ const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const test = require("node:test");
 const { buildMarker, sha256 } = require("../scripts/lib/pstack-compare.cjs");
+const { ciReply, requiredCi } = require("./helpers/required-ci.cjs");
 
 const load = () => import("../scripts/pstack-verifier.mjs");
 const recheck = () => import("../.github/scripts/pstack-verifier-recheck.mjs");
@@ -200,7 +201,7 @@ test("a verdict comment carries the marker reuse and base drift read", async () 
   const { buildMarker } = require("../scripts/lib/pstack-compare.cjs");
   const marker = buildMarker({ run: 10, attempt: 1, head: "d".repeat(40), tree: TREE, base: BASE });
   const posted = [];
-  const { postCommand } = await load();
+  const { postCommand, REQUIRED_CI_CONTEXTS } = await load();
   const head = "d".repeat(40);
   const work = mkdtempSync(join(tmpdir(), "pv-marker-"));
   mkdirSync(join(work, "verdict"));
@@ -214,6 +215,8 @@ test("a verdict comment carries the marker reuse and base drift read", async () 
         const url = String(args[1] ?? "");
         if (url === `repos/${REPO}/pulls/5`) return JSON.stringify(pull);
         if (url === `repos/${REPO}/commits/${head}/statuses`) return JSON.stringify([{ context: "pstack-verifier", creator: { login: "hypertask-runners[bot]" }, state: "pending", target_url: `https://github.com/${REPO}/actions/runs/10/attempts/1` }]);
+        const ci = ciReply(url, `repos/${REPO}/commits/${head}`, requiredCi(REQUIRED_CI_CONTEXTS));
+        if (ci) return ci;
         throw new Error(url);
       },
       token: "app-token",

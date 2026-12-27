@@ -2453,14 +2453,18 @@ export async function postCommand(io = {}) {
     console.log("the base or the head moved during the run; the recheck will drive it again");
     return;
   }
-  let state = saved.verdict === "PASS" || saved.verdict === "PASS+NOTES" ? "success" : saved.verdict === "UNEVALUATED" ? "error" : "failure";
+  const passed = compareLib.isPass(saved.verdict);
+  let state = passed ? "success" : saved.verdict === "UNEVALUATED" ? "error" : "failure";
   let description = statusDescription(saved);
-  if (saved.verdict === "PENDING") {
+  if (passed || saved.verdict === "PENDING") {
     const runs = await collectCheckRuns(async (page) => JSON.parse(call(["api", `repos/${repo}/commits/${binding.sha}/check-runs?per_page=100&page=${page}`])));
-    const settled = settleWaiting({ runs, statuses, authorFamilies: saved.authorFamilies, verifierModel: saved.verifierModel, now: io.now });
-    saved = { ...saved, verdict: settled.verdict, notes: settled.notes };
-    state = settled.state;
-    description = settled.description;
+    const latestPerContext = JSON.parse(call(["api", `repos/${repo}/commits/${binding.sha}/status`])).statuses;
+    const settled = settleWaiting({ runs, statuses: [...latestPerContext, ...statuses], authorFamilies: saved.authorFamilies, verifierModel: saved.verifierModel, now: io.now });
+    if (!passed || settled.state !== "success") {
+      saved = { ...saved, verdict: settled.verdict, notes: settled.notes };
+      state = settled.state;
+      description = settled.description;
+    }
   }
   await postStatus({ repo, ...binding, state, description, fetchImpl: io.fetch, token: io.token });
   if (saved.verdict === "PENDING" || saved.verdict === "UNEVALUATED") return;

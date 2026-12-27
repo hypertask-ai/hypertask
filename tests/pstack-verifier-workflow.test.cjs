@@ -6,6 +6,7 @@ const { tmpdir } = require("node:os");
 const { dirname, join } = require("node:path");
 const test = require("node:test");
 const yaml = require("js-yaml");
+const { ciReply, requiredCi } = require("./helpers/required-ci.cjs");
 
 const root = join(__dirname, "..");
 
@@ -20,7 +21,7 @@ const expected = {
   "drive-base": { contents: "read", packages: "read" },
   judge: { contents: "read", packages: "read", checks: "read", statuses: "read", actions: "read" },
   mark: { contents: "read", statuses: "read" },
-  post: { actions: "read", contents: "read", "pull-requests": "write", statuses: "read" },
+  post: { actions: "read", checks: "read", contents: "read", "pull-requests": "write", statuses: "read" },
   cancel: { contents: "read", statuses: "read" },
 };
 
@@ -108,7 +109,7 @@ for (const scenario of [
   ...["2026-01-01T00:01:00Z", "2026-01-01T00:02:00Z", "invalid"].map((completedAt) => ({ name: `judge completed ${completedAt}`, completedAt, artifacts: { 3: {} }, downloads: [] })),
   ...[{ startedAt: "" }, { jobsError: true }, { conclusion: "failure" }].map((bad) => ({ name: JSON.stringify(bad), ...bad, artifacts: { 3: {} }, downloads: [] })),
 ]) test(`post rerun handles ${scenario.name} with the HEAD_SHA binding`, async (t) => {
-  const { postCommand } = await import("../scripts/pstack-verifier.mjs"), { buildMarker } = require("../scripts/lib/pstack-compare.cjs");
+  const { postCommand, REQUIRED_CI_CONTEXTS } = await import("../scripts/pstack-verifier.mjs"), { buildMarker } = require("../scripts/lib/pstack-compare.cjs");
   const work = mkdtempSync(join(tmpdir(), "pstack-post-rerun-"));
   const env = { GH_TOKEN: "actions-token", GITHUB_REPOSITORY: "acme/app", HEAD_SHA: "a".repeat(40), GITHUB_RUN_ID: "42", GITHUB_RUN_ATTEMPT: "4", PR: "5", WORK: work, JUDGE_RESULT: scenario.judgeResult ?? "success", RUN_STARTED_AT: scenario.startedAt ?? "2026-01-01T00:01:00Z" };
   const previous = Object.keys(env).map((key) => [key, process.env[key]]); Object.assign(process.env, env);
@@ -135,6 +136,8 @@ for (const scenario of [
       return JSON.stringify([{ jobs: [] }, { jobs: [{ name: "judge", conclusion: scenario.conclusion ?? "success", run_attempt: 4, completed_at: scenario.completedAt ?? "2026-01-01T00:00:00Z" }] }]);
     }
     if (args[1] === "repos/acme/app/pulls/5") return JSON.stringify({ state: "open", draft: false, base: { ref: "production", sha: "b".repeat(40) }, head: { sha: env.HEAD_SHA, repo: { full_name: "acme/app" } } });
+    const ci = ciReply(args[1], `repos/acme/app/commits/${env.HEAD_SHA}`, requiredCi(REQUIRED_CI_CONTEXTS));
+    if (ci) return ci;
     if (args[1] === `repos/acme/app/commits/${env.HEAD_SHA}/statuses`) return JSON.stringify([{ context: "pstack-verifier", creator: { login: "hypertask-runners[bot]" }, target_url: "https://github.com/acme/app/actions/runs/42/attempts/4" }]);
     throw new Error(`unexpected gh call: ${args}`);
   }, token: "app-token",
