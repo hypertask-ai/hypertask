@@ -1,6 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const React = require("react");
+const { renderToString } = require("react-dom/server");
+const { JSDOM } = require("jsdom");
 const { drawFirstPicture } = require("./helpers/firstPicture.cjs");
 const { mount } = require("./helpers/htpr-7260-ui.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
@@ -17,6 +19,24 @@ for (const onPhone of [true, false]) {
     assert.match(title.getAttribute("style"), /min-height:\s*37px/);
   });
 }
+
+test("phone: the space kept for a summary that is still loading is as tall as the summary's row", () => {
+  const phone = React.createContext(true);
+  const nothing = { default: () => null };
+  const TitleBar = loadModule("src/components/PageComponents/TaskDetail/TopRow/TaskDetailTitleContainer.tsx", {
+    "@/lib/contexts/mobileContext": { MobileViewContext: phone },
+    "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => ({ currentTask: ticket, parsedTask: "{}", cachedLayout: false }) },
+    "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
+    "@/hooks/General/useCopyURL": { default: () => ({}) },
+    "@/components/Common/Tooltip": nothing,
+    "@/components/Modals/Sheets/SummarySheet": { TaskSummaryMobile: () => null },
+    "../TaskOptions/TaskOptions": nothing, "./TaskTitle": nothing, "./SubtaskLink": nothing, "./MobileTaskDueDate": nothing, "./TaskSummary": nothing,
+  }).default;
+  const page = new JSDOM(renderToString(React.createElement(TitleBar, { toggleDueDate() {} }))).window.document;
+  const lineOfText = 21;
+  const paddingAndBorders = 18;
+  assert.equal(page.querySelector("[data-task-summary-slot]").className, `h-[${lineOfText + paddingAndBorders}px]`);
+});
 
 function shortcutBar(routePath) {
   const first = { aiChatSidebar: false, xScroll: false, aiChat: false, commands: { show: false }, quickTips: true, rail: true, user: { id: 7 } };
