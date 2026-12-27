@@ -1,9 +1,12 @@
 import type { UserId } from "@/lib/ids";
 import "server-only";
+import type { FirstScreenFlags } from "./contract";
+
 
 export async function resolveLayoutFlags(
   userId: UserId | number | null,
   isMobile: boolean,
+  candidates: readonly ({ flags: FirstScreenFlags } | null)[] = [],
 ) {
   const sidebarFirstPaint = userId !== null;
 

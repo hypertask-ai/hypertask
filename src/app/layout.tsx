@@ -78,7 +78,7 @@ export default async function RootLayout(
   ]);
   const [device, boardDocument, inboxDocument, ticketShellCandidate] = await firstScreenPromise;
   const batched = batchLayoutFlags
-    ? await resolveLayoutFlags(analyticsSession?.id ?? null, device.isMobile)
+    ? await resolveLayoutFlags(analyticsSession?.id ?? null, device.isMobile, [boardDocument, inboxDocument, ticketShellCandidate])
     : null;
   const phoneZoom = batched ? batched.phoneZoom : device.isMobile;
   const ticketShellEnabled = batched ? batched.ticketShellEnabled : true;
