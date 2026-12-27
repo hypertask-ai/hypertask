@@ -33,7 +33,8 @@ function runRead<Schema extends QuerySchema>(
   ctx: McpAuthContext,
 ): Promise<object> | Response {
   if (operation.query === undefined) return operation.read({ request, ctx, query: undefined })
-  const input = readQueryParams(operation.query.schema, request.nextUrl.searchParams)
+  const extractQuery = readQueryParams
+  const input = extractQuery(operation.query.schema, request.nextUrl.searchParams)
   const parsed = operation.query.schema.safeParse(input)
   if (!parsed.success) return operation.query.refuse(parsed.error, input)
   return operation.read({ request, ctx, query: parsed.data })
