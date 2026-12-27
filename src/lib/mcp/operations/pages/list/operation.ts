@@ -13,6 +13,7 @@ import {
 } from '@/lib/mcp/tasks/resolveTask'
 import { listPages } from '@/utils/controllers/pages/pageService'
 import { canAccessProject } from '@/lib/mcp/operations/pages/helpers'
+import { parsePositiveInt32 } from '@/lib/mcp/parseInt32Id'
 import { readQueryParams } from '@/lib/mcp/registry/list-fields'
 import { pageFieldError, pagesListOperation } from '@/lib/mcp/registry/pages'
 
@@ -65,6 +66,13 @@ export async function GET(request: NextRequest) {
     const input = pagesListOperation.restRequest.safeParse(query)
     if (!input.success) {
       return NextResponse.json(pageFieldError(input.error, query), { status: 400 })
+    }
+    const parsedProjectId = parsePositiveInt32(rawProjectId)
+    if (!parsedProjectId.ok) {
+      return NextResponse.json(
+        buildFieldError('invalid_field', 'project_id', parsedProjectId.message),
+        { status: 400 }
+      )
     }
     const identifier = input.data
     const { project_id: projectId } = identifier

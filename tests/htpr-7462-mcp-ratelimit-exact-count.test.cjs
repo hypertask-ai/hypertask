@@ -98,12 +98,14 @@ test('agent tier is still allowed 600 requests and request 601 is refused', asyn
   assert.ok(h.writes.every(({ method }) => method === 'incr'))
 })
 
-test('Redis increment failure still fails open', async () => {
+test('Redis increment failure still allows exactly 120 user requests in one process', async () => {
   const h = harness({ redisFails: true })
-  assert.equal(await h.call(), null)
-  assert.deepEqual(h.writes.map(({ method }) => method), ['incr'])
-  assert.equal(h.warnings.length, 1)
-  assert.match(h.warnings[0][0], /failing open/)
+  for (let request = 0; request < 120; request++) assert.equal(await h.call(), null)
+  await assertRefused(await h.call())
+  assert.equal(h.store.size, 0)
+  assert.equal(h.writes.length, 121)
+  assert.equal(h.warnings.length, 121)
+  assert.match(h.warnings[0][0], /counting in this process/)
 })
 
 test('missing tokens and rateLimitChecked still skip all counting', async () => {

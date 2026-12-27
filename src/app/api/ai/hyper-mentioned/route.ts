@@ -310,7 +310,8 @@ async function hyperMention(request: NextRequest) {
     const accessibleProjectIds = accessibleProjects.map(
       (project) => project.id
     );
-    const [currentTaskContext, currentTaskImages, relatedContext] =
+    const botUserId = parseInt(process.env.NEXT_PUBLIC_HYPERAI_ID || "332", 10);
+    const [currentTaskContext, currentTaskImages, relatedContext, requester, botUser] =
       await Promise.all([
         loadCurrentTaskContext([usageTaskId], requestUser.id, undefined, {
           projectId: body.projectId,
@@ -325,6 +326,13 @@ async function hyperMention(request: NextRequest) {
           prompt: promptText,
           taskIds: [body.taskId],
         }),
+        sessionBackedUser?.id === requestUser.id
+          ? sessionBackedUser
+          : prisma.user.findUnique({
+              where: { id: requestUser.id },
+              select: { email: true },
+            }),
+        prisma.user.findUnique({ where: { id: botUserId } }),
       ]);
     const context = [
       currentTaskContext,
@@ -334,10 +342,6 @@ async function hyperMention(request: NextRequest) {
       .filter(Boolean)
       .join("\n\n");
 
-    const requester = await prisma.user.findUnique({
-      where: { id: requestUser.id },
-      select: { email: true },
-    });
     if (!requester) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -402,8 +406,6 @@ async function hyperMention(request: NextRequest) {
       });
     }
 
-    const botUserId = parseInt(process.env.NEXT_PUBLIC_HYPERAI_ID || "332", 10);
-    const botUser = await prisma.user.findUnique({ where: { id: botUserId } });
     if (!botUser) {
       throw new Error("HyperAI user not found");
     }

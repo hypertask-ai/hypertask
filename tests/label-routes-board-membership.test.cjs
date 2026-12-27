@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { pagesHandlerForAppRoute } = require("./helpers/app-route-pages.cjs");
 
 const OUTSIDER = 7;
 const MEMBER = 8;
@@ -42,6 +43,10 @@ const loadRoute = (relativePath, writes, userId) => {
         $transaction: async (operation) => operation(tx),
       },
     },
+    "@/lib/auth/agentScope": {
+      withAgentScopeRequest: (_request, run) => run(),
+      prepareAgentScope: async () => {},
+    },
     "@/lib/auth/getSessionUser": {
       getSessionUser: async () => ({ userId, source: "better-auth" }),
     },
@@ -64,6 +69,7 @@ const loadRoute = (relativePath, writes, userId) => {
       publishAgentWebhookDeliveries: async () => {},
     },
   };
+  if (relativePath === createRoute) return pagesHandlerForAppRoute(loadModule, relativePath, stubs);
   return loadModule(relativePath, stubs, { cache: new Map() }).default;
 };
 
@@ -82,7 +88,7 @@ const call = async (route, userId, body) => {
   return { ...result, writes };
 };
 
-const createRoute = "src/pages/api/labels/createLabel.ts";
+const createRoute = "src/app/api/labels/createLabel/route.ts";
 const assignRoute = "src/pages/api/labels/assignLabel.ts";
 
 test("createLabel refuses an outsider without ai_prompt (board only)", async () => {

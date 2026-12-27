@@ -103,7 +103,7 @@ test("PATCH /api/mcp/agents/:agentId preserves team scope and returns 403 when s
   const minted = [];
   let teamGrantValid = true;
   let savedRow = { id: AGENT_ID, displayName: "Bot", photoURL: null, revokedAt: new Date("2026-08-01T00:00:00Z"), archivedAt: null, runtimeType: "EXTERNAL", mcpTokenHash: null, mcpTokenJti: null, credentialTeamId: "team-a", credentialTeamAccessBinding: "owner:acct-a:3" };
-  const prisma = { agent: { findFirst: async () => ({ ...savedRow }), updateMany: async ({ data }) => { savedRow = { ...savedRow, ...data }; return { count: 1 }; } }, user: { findUnique: async () => ({ email: "owner@example.test" }) } };
+  const prisma = { agent: { findFirst: async () => ({ ...savedRow }), updateManyAndReturn: async ({ data }) => { savedRow = { ...savedRow, ...data }; return [{ ...savedRow }]; } }, user: { findUnique: async () => ({ email: "owner@example.test" }) } };
   const { handlePatchAgentRequest } = loadModule("src/lib/mcp/agents/lifecycleRequests.ts", {
     "@/lib/prisma": { default: prisma },
     "@/lib/auth/agentTeamScope": { resolveAgentTeamScope: async (_u, agent) => { if (!teamGrantValid) throw new Error("invalid"); return { teamId: agent.credentialTeamId, accessBinding: agent.credentialTeamAccessBinding }; } },

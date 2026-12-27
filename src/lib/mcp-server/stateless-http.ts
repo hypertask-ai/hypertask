@@ -29,10 +29,21 @@ const SERVER_INSTRUCTIONS = 'Hypertask is a project board. Boards are projects: 
 
 const CODE_MODE_INSTRUCTIONS = 'Code Mode: call hypertask_code_search with plain words such as "create a task" to get the tool, action and input fields. Then call hypertask_code_execute once with a script that awaits hypertask.call(name, { action, input }) and returns only what you need. Reach every other hypertask_ tool the same way. Finished writes are not undone when a script fails, so check before retrying.'
 
-export function serverInstructions(tools: readonly PortableTool[]): string {
+const META_MODE_INSTRUCTIONS = `Only two tools are listed on this connection. Call ${SEARCH_TOOLS_NAME} with plain words such as "create a task" to find the right tool, then call ${DESCRIBE_TOOL_NAME} with its exact name to get the input fields. Then call that tool by name.`
+
+function metaToolsFor(request: Request, tools: readonly PortableTool[]) {
+  return new URL(request.url).searchParams.get('tools') === 'meta' ? listMetaTools(tools) : []
+}
+
+function discoveryInstructions(tools: readonly PortableTool[], metaOnly: boolean): string | undefined {
+  if (metaOnly) return META_MODE_INSTRUCTIONS
+  return tools.some((tool) => tool.name === 'hypertask_code_search') ? CODE_MODE_INSTRUCTIONS : undefined
+}
+
+export function serverInstructions(tools: readonly PortableTool[], metaOnly = false): string {
   return [
     SERVER_INSTRUCTIONS,
-    tools.some((tool) => tool.name === 'hypertask_code_search') ? CODE_MODE_INSTRUCTIONS : undefined,
+    discoveryInstructions(tools, metaOnly),
     agentChatInstructions(tools),
   ].filter((part) => part !== undefined).join('\n\n')
 }
@@ -312,14 +323,14 @@ async function dispatchMethod(
           tools: { listChanged: false },
         },
         serverInfo: MCP_SERVER_INFO,
-        instructions: serverInstructions(tools),
+        instructions: serverInstructions(tools, metaToolsFor(request, tools).length > 0),
       })
     }
     case 'ping':
       return jsonRpcResult(id, {})
     case 'tools/list': {
       if (!tools.some((tool) => !tool.hidden && tool.name !== SEARCH_TOOLS_NAME && tool.name !== DESCRIBE_TOOL_NAME)) queueAiFeedback({ surface: 'mcp', tool: 'tools/list', errorCode: 'empty-tools-list' }, Number(auth.clientId))
-      const metaTools = new URL(request.url).searchParams.get('tools') === 'meta' ? listMetaTools(tools) : []
+      const metaTools = metaToolsFor(request, tools)
       const listedTools = metaTools.length ? metaTools : deferred
         ? listToolsDeferred(tools)
         : tools.filter((tool) => !tool.hidden).map((tool) => ({

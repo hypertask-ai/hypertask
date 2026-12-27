@@ -3,6 +3,9 @@ on:
   schedule:
     - cron: '41 4 * * *'
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Prod Health Check + Auto-Rollback"]
+    types: [completed]
 permissions:
   contents: read
 concurrency:
@@ -11,7 +14,10 @@ concurrency:
 jobs:
   drive:
     name: mcp-api-live-verify (${{ matrix.area }})
-    if: github.ref == 'refs/heads/production'
+    if: >-
+      github.ref == 'refs/heads/production' &&
+      (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'cancelled'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -24,6 +30,7 @@ jobs:
           - code-mode
           - rate-limit-headers
           - write-idempotency
+        exclude: ${{ fromJSON(github.event_name == 'workflow_run' && '[{"area":"write-idempotency"}]' || '[]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

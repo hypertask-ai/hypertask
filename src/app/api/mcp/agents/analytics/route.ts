@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Prisma, type Agent } from '@prisma/client'
 
 import prisma from '@/lib/prisma'
+import { parsePositiveInt32 } from '@/lib/mcp/parseInt32Id'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { doneColumnTitles, isDoneColumn } from '@/lib/doneColumns'
 import type { AgentId } from '@/lib/ids'
@@ -31,8 +32,10 @@ export async function GET(request: NextRequest) {
     }
 
     const sp = request.nextUrl.searchParams
-    const projectId = Number(sp.get('project_id'))
-    if (!Number.isSafeInteger(projectId) || projectId <= 0) {
+    const parsedProjectId = parsePositiveInt32(sp.get('project_id'))
+    if (!parsedProjectId.ok) return validationError(parsedProjectId.message, 'project_id')
+    const projectId = parsedProjectId.value
+    if (projectId === null) {
       return validationError('project_id is required', 'project_id')
     }
     let since: Date | undefined

@@ -8,7 +8,6 @@ export interface McpInvocationIdentity {
 
 type IdempotentOperation =
   | 'create_task'
-  | 'update_task'
   | 'create_comment'
   | 'create_page'
   | 'create_report'

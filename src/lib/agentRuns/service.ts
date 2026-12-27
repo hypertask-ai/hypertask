@@ -45,6 +45,7 @@ import {
   type AgentRunActivityPersistenceInput,
   type AgentRunSelectionPersistenceInput,
 } from "./persistence";
+import { postTaskResponseComment } from "./taskResponseComment";
 import { toStoredHtml } from "@/utils/helperFunctions/toStoredHtml";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import {
@@ -353,7 +354,7 @@ export async function stopAgentRun(
   return result?.run ?? null;
 }
 
-type ActivityRunWithContext = AgentRun & {
+export type ActivityRunWithContext = AgentRun & {
   agent: {
     user: {
       id: number;
@@ -439,18 +440,7 @@ async function replayCreatedActivity(
     if (reply?.sessionId !== run.chatSession.id || reply.content !== input.text || !reply.isDelivered || reply.createdAt.getTime() !== activity.createdAt.getTime()) throw new AgentRunActivityConflictError("Idempotency-Key was already used for another chat turn");
   }
   if (input.type === "RESPONSE" && run.task && activity.responseCommentId) {
-    const { createCommentService } = await import(
-      "@/utils/controllers/comments/createCommentService",
-    );
-    await createCommentService({
-      text: toStoredHtml(activity.text),
-      creatorId: run.agent.user.id,
-      taskId: run.task.id,
-      ownerId: run.task.userId,
-      currentUser: run.agent.user,
-      agentId: run.agentId,
-      accessUserId: principal.userId,
-      teamScope: principal.teamScope,
+    await postTaskResponseComment(principal, run, run.task, activity.text, {
       agentRunReplayComment: {
         id: activity.responseCommentId,
         activityId: activity.id,
@@ -572,18 +562,7 @@ export async function createAgentRunActivity(
   let activity: AgentRunActivity | null = null;
   try {
     if (input.type === "RESPONSE" && run.task) {
-      const { createCommentService } = await import(
-        "@/utils/controllers/comments/createCommentService",
-      );
-      await createCommentService({
-        text: toStoredHtml(input.text),
-        creatorId: run.agent.user.id,
-        taskId: run.task.id,
-        ownerId: run.task.userId,
-        currentUser: run.agent.user,
-        agentId: run.agentId,
-        accessUserId: principal.userId,
-        teamScope: principal.teamScope,
+      await postTaskResponseComment(principal, run, run.task, input.text, {
         agentRunActivity: persistenceInput,
       });
     } else if (input.type === "RESPONSE" && run.chatSession) {

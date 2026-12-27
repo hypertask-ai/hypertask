@@ -69,6 +69,7 @@ const EXISTING_GUARD_IN_IMPORTED_MODULE = {
   [`PATCH ${OPS}/agents/[agentId]/operation.ts`]: "src/lib/mcp/agents/delegatedAccess.ts",
   [`POST ${OPS}/tasks/archive/operation.ts`]: "src/lib/mcp/tasks/putAwayTask.ts",
   [`POST ${OPS}/tasks/delete/operation.ts`]: "src/lib/mcp/tasks/putAwayTask.ts",
+  [`POST ${API}/agents/runs/[id]/activities/route.ts`]: "src/lib/agentRuns/taskResponseComment.ts",
   [`POST ${OPS}/comments/[comment_id]/star/operation.ts`]: `${OPS}/comments/[comment_id]/pin/operation.ts`,
 };
 
@@ -82,7 +83,6 @@ const ALLOWED_FOR_READ_AGENTS = {
   [`POST ${API}/ai/improve/route.ts`]: "returns generated html only; saves nothing besides usage accounting",
   [`POST ${API}/ai/task-writer/route.ts`]: "returns a draft only; saves nothing besides usage accounting",
   [`POST ${OPS}/agents/[agentId]/operation.ts`]: "only the id runs is accepted: the agent opens its own run record",
-  [`POST ${API}/agents/runs/[id]/activities/route.ts`]: "writes activity onto the agent's own run",
   [`POST ${API}/agents/runs/[id]/stop/route.ts`]: "stops the agent's own run",
   [`POST ${API}/agents/runtime-heartbeat/route.ts`]: "the agent's own runtime heartbeat",
   [`POST ${API}/chat/activity/route.ts`]: "activity lines in the agent's own chat thread",

@@ -24,6 +24,7 @@ function makeDb() {
     relations,
     project: { findMany: async () => [{ id: 15 }] },
     task: {
+      findMany: async ({ where }) => tasks.filter((task) => matches(task, where)),
       findFirst: async ({ where }) => {
         if (where.id !== undefined) {
           return tasks.some((task) => task.id === where.id)

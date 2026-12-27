@@ -35,13 +35,12 @@ function harness({ authenticated = true, limited = false, accessible = true, ena
         stored = { id: 17, note: null, pausedAt: null, ...data };
         return stored;
       },
-      findFirst: async () => accessible ? { ...stored, task: { projectId: 15 } } : null,
-      updateMany: async ({ data }) => {
+      findFirst: async () => accessible ? { ...stored, task: { projectId: 15 }, user: { displayName: "Tester" } } : null,
+      updateManyAndReturn: async ({ data }) => {
         writes.push(data);
         stored = { ...stored, ...data };
-        return { count: 1 };
+        return [{ ...stored }];
       },
-      findUnique: async () => ({ ...stored, user: { displayName: "Tester" } }),
     },
     $transaction: async (operation) => operation(prisma),
   };

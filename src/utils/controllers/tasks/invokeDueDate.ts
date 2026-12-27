@@ -30,12 +30,14 @@ export const createDueDateOverdueNotifications = async (
   projectId: number,
   taskCreatorId: number
 ) => {
-  const userIds = await getUserIdsForNotification(taskId, taskCreatorId);
-  const lastDueDate = await prisma.notification.findFirst({
-    where: { taskId, type: "TaskDueDate" },
-    orderBy: { createdAt: "desc" },
-    select: { fromUserId: true, fromAgentId: true },
-  });
+  const [userIds, lastDueDate] = await Promise.all([
+    getUserIdsForNotification(taskId, taskCreatorId),
+    prisma.notification.findFirst({
+      where: { taskId, type: "TaskDueDate" },
+      orderBy: { createdAt: "desc" },
+      select: { fromUserId: true, fromAgentId: true },
+    }),
+  ]);
   const fromUserId = lastDueDate?.fromUserId ?? taskCreatorId;
   const fromAgentId = lastDueDate?.fromAgentId ?? null;
 
@@ -88,10 +90,10 @@ export const createTaskNotifications = async ({
   userIds: number[];
 }) => {
   const allowedUserIds = await filterProjectMutedUserIds(userIds, projectId);
-  for (const userId of allowedUserIds) {
-    await prisma.notification.create({
-      data: {
-        status: "Normal",
+  if (allowedUserIds.length > 0) {
+    await prisma.notification.createMany({
+      data: allowedUserIds.map((userId) => ({
+        status: "Normal" as const,
         seen: false,
         userId,
         fromUserId,
@@ -99,7 +101,7 @@ export const createTaskNotifications = async ({
         taskId,
         projectId,
         type,
-      },
+      })),
     });
   }
 

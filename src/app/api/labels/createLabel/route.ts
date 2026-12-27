@@ -1,5 +1,7 @@
-
-import type { NextApiRequest, NextApiResponse } from 'next'
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { appTaskWriteHandlers } from "@/lib/api/task-writes/appRoute";
+import type { TaskWriteRoute } from "@/lib/api/task-writes/route";
 import prisma from "@/lib/prisma";
 import createLabelActivity from '@/utils/controllers/activities/createLabelActivity';
 import { broadcastBoardChange } from '@/lib/realtime/server';
@@ -10,81 +12,82 @@ import {
   publishAgentWebhookDeliveries,
 } from '@/lib/agentWebhooks/outbox';
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import type { ProjectId, TaskId } from "@/lib/ids";
 import type { IUser } from "@/models/model";
+
+export const runtime = "nodejs";
 
 const MAX_AI_PROMPT_LENGTH = 1000;
 
-export default  async function handler(
-  req: NextApiRequest,
-  res: NextApiResponse
-) {
+const bodySchema = z.preprocess(
+  (body) => (body === null ? body : { ...Object(body) }),
+  z.object({
+    taskId: z.unknown().optional(),
+    projectId: z.unknown().optional(),
+    value: z.unknown().optional(),
+    ai_prompt: z.unknown().optional(),
+    CreateLabelAndReturn: z.unknown().optional(),
+  }),
+);
+const labelIdentitySchema = z.object({ projectId: z.number(), value: z.string() });
+const taskIdSchema = z.number();
 
+const createLabel: TaskWriteRoute = async (request) => {
   try {
-    const session = await getSessionUser(
-      new Headers(req.headers as Record<string, string>)
-    );
+    const session = await getSessionUser(request.headers);
     if (!session) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
-    const {taskId, projectId, value, ai_prompt, CreateLabelAndReturn} = req.body;
-    const hasLabelIdentity = Boolean(projectId && value);
+    const body = bodySchema.parse(await request.json());
+    const { ai_prompt, CreateLabelAndReturn } = body;
+    const identity = body.projectId && body.value ? labelIdentitySchema.parse(body) : null;
     const [userRow, memberCheck, check] = await Promise.all([
       prisma.user.findUnique({
         where: { id: session.userId },
         select: { id: true, displayName: true },
       }),
-      hasLabelIdentity ? validateProjectMemberIds(projectId, [session.userId]) : Promise.resolve(null),
-      hasLabelIdentity
+      identity ? validateProjectMemberIds(identity.projectId, [session.userId]) : Promise.resolve(null),
+      identity
         ? prisma.label.findFirst({
-            where: {
-              AND: [
-                { projectId: projectId },
-                { value: value },
-              ],
-            },
+            where: { AND: [{ projectId: identity.projectId }, { value: identity.value }] },
           })
         : Promise.resolve(null),
     ]);
     if (!userRow) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     const userObj = {
       id: userRow.id,
       displayName: userRow.displayName ?? undefined,
     } as IUser;
-    if (!projectId || !value) return res.status(400).json({message:"Missing Required Information"})
+    if (!identity) return NextResponse.json({message:"Missing Required Information"}, { status: 400 })
+    const { projectId, value } = identity;
     if (typeof ai_prompt === "string" && ai_prompt.length > MAX_AI_PROMPT_LENGTH) {
-      return res.status(400).json({ message: "ai_prompt is too long" });
+      return NextResponse.json({ message: "ai_prompt is too long" }, { status: 400 });
     }
     const aiPrompt = typeof ai_prompt === "string" && ai_prompt.trim()
       ? ai_prompt.trim()
       : null;
     if (memberCheck?.error || memberCheck?.invalidIds?.length) {
-      return res.status(403).json({ message: "Forbidden" });
+      return NextResponse.json({ message: "Forbidden" }, { status: 403 });
     }
-    if (check) return res.status(400).json({message:"Duplicate found"})
-    
+    if (check) return NextResponse.json({message:"Duplicate found"}, { status: 400 })
 
     if (CreateLabelAndReturn){
         const createdLabel= await prisma.label.create({
-            data:{
-                value:value,
-                projectId:projectId,
-                ai_prompt: aiPrompt,
-            }
+            data: { value, projectId, ai_prompt: aiPrompt },
         })
         if (aiPrompt) scheduleBackfillAiLabel(createdLabel.id, userRow.id)
         void broadcastBoardChange(projectId, { originUserId: userObj.id })
-        return res.status(200).json(createdLabel)
+        return NextResponse.json(createdLabel)
     }
-    if (taskId == null) {
-      return res.status(400).json({ message: "taskId is required" });
+    if (body.taskId == null) {
+      return NextResponse.json({ message: "taskId is required" }, { status: 400 });
     }
+    const taskId = taskIdSchema.parse(body.taskId);
     const { createdLabel, taskLabels, agentWebhookDeliveryIds } =
       await prisma.$transaction(async (tx) => {
-        const lockedTasks = await tx.$queryRaw<
-          Array<{ id: number; projectId: number }>
-        >`
+        const lockedTasks = await tx.$queryRaw<Array<{ id: TaskId | number; projectId: ProjectId | number }>>`
           SELECT "id", "projectId"
           FROM "Task"
           WHERE "id" = ${taskId}
@@ -105,24 +108,15 @@ export default  async function handler(
         });
         const createdLabel = await tx.label.create({
           data: {
-            value: value,
-            projectId: projectId,
+            value,
+            projectId,
             ai_prompt: aiPrompt,
-            task: {
-              create: {
-                taskId: taskId,
-              },
-            },
+            task: { create: { taskId } },
           },
         });
         const labelToCheck = await tx.taskLabel.findFirst({
-          where: {
-            taskId: taskId,
-            labelId: createdLabel.id,
-          },
-          include: {
-            label: true,
-          },
+          where: { taskId, labelId: createdLabel.id },
+          include: { label: true },
         });
         const taskLabels = await tx.taskLabel.findMany({
           where: { taskId },
@@ -141,10 +135,7 @@ export default  async function handler(
         });
         const agentWebhookDeliveryIds = await persistAgentTaskUpdatedWebhook(tx, {
           taskId,
-          actor: {
-            userId: userObj.id,
-            displayName: userObj.displayName,
-          },
+          actor: { userId: userObj.id, displayName: userObj.displayName },
           changes: {
             labels: {
               from: labelsBefore.map(({ label }) => ({ id: label.id, value: label.value })),
@@ -165,17 +156,22 @@ export default  async function handler(
         error,
       });
     }
-    
+
     void broadcastBoardChange(projectId, { originUserId: userObj.id })
-    return res.status(200).json(taskLabels)
+    return NextResponse.json(taskLabels)
   } catch (error) {
       console.error("[labels/createLabel] request failed")
       if (error instanceof Error && error.message === "Task not found") {
-        return res.status(404).json({ message: error.message });
+        return NextResponse.json({ message: error.message }, { status: 404 });
       }
       if (error instanceof Error && error.message === "Task does not belong to the label project") {
-        return res.status(400).json({ message: error.message });
+        return NextResponse.json({ message: error.message }, { status: 400 });
       }
-      return res.status(500).json({ message: "Internal server error" })
+      return NextResponse.json({ message: "Internal server error" }, { status: 500 })
   }
-}
+};
+
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = appTaskWriteHandlers(
+  { "*": async () => createLabel },
+  { authenticate: async () => null },
+);

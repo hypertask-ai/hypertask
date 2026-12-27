@@ -425,6 +425,7 @@ function mutableEntryClient({
       note: null,
       createdAt: new Date("2026-08-22T09:00:00.000Z"),
       task: { projectId: 15 },
+      user: { displayName: "Owner" },
     },
   };
   const activeAtMutation = () => {
@@ -458,19 +459,16 @@ function mutableEntryClient({
           ? state.entry
           : null;
       },
-      updateMany: async ({ data, where }) => {
+      updateManyAndReturn: async ({ data, where }) => {
         assert.equal(where.id, 9);
         assert.equal(where.task.project.status, "Normal");
         assert.equal(where.task.project.timeTrackingEnabled, undefined);
         activeAtMutation();
-        if (!matchesProject(where.task.project)) return { count: 0 };
+        if (!matchesProject(where.task.project)) return [];
         state.entry = { ...state.entry, ...data };
-        return { count: 1 };
+        const { task: _task, user: _user, ...row } = state.entry;
+        return [row];
       },
-      findUnique: async () =>
-        state.deleted
-          ? null
-          : { ...state.entry, user: { displayName: "Owner" } },
       deleteMany: async ({ where }) => {
         assert.equal(where.id, 9);
         assert.equal(where.task.project.status, "Normal");

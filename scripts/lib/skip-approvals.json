@@ -16,6 +16,16 @@
       "expires": "2027-06-03"
     }
   },
+  "eslint-local-rules/ai-funding-provider-clients-baseline.json": {
+    "src/app/api/ai/_lib/aiFundingHelpers.ts": { "rule": "ai-funding/no-direct-provider-clients", "owner": "@valentinyeo", "expires": "2027-06-03" },
+    "src/app/api/ai/_lib/billedAllowance.ts": { "rule": "ai-funding/no-direct-provider-clients", "owner": "@valentinyeo", "expires": "2027-06-03" },
+    "src/app/api/settings/ai-usage/gatewayUsage.ts": { "rule": "ai-funding/no-direct-provider-clients", "owner": "@valentinyeo", "expires": "2027-06-03" },
+    "src/app/api/settings/ai-usage/route.ts": { "rule": "ai-funding/no-direct-provider-clients", "owner": "@valentinyeo", "expires": "2027-06-03" },
+    "src/app/api/settings/byok-test/providerTest.ts": { "rule": "ai-funding/no-direct-provider-clients", "owner": "@valentinyeo", "expires": "2027-06-03" },
+    "src/lib/ai/jevAutoModelShadow.ts": { "rule": "ai-funding/no-direct-provider-clients", "owner": "@valentinyeo", "expires": "2027-06-03" },
+    "src/lib/ai/jevInboxTriageRun.ts": { "rule": "ai-funding/no-direct-provider-clients", "owner": "@valentinyeo", "expires": "2027-06-03" },
+    "src/utils/controllers/turbopuffer/turbopufferHelper.ts": { "rule": "ai-funding/no-direct-provider-clients", "owner": "@valentinyeo", "expires": "2027-06-03" }
+  },
   "eslint-local-rules/api-boundary-schema-baseline.json": {
     "src/app/api/auth/instant-signup/route.ts": {
       "rule": "api-boundary-schema/require-parsed-json",

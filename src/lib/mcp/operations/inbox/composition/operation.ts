@@ -6,6 +6,7 @@ import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRat
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
+import { parsePositiveInt32 } from '@/lib/mcp/parseInt32Id'
 import { inboxConfig, agentSplitName, staleSplitName } from '@/lib/configs/inbox.config'
 import { generalConfig } from '@/lib/configs/general.config'
 import {
@@ -48,11 +49,15 @@ export async function GET(request: NextRequest) {
             )
         }
 
-        const projectId = parseInt(
-            request.nextUrl.searchParams.get('project_id') ?? '',
-            10
-        )
-        if (!Number.isFinite(projectId)) {
+        const parsedProjectId = parsePositiveInt32(request.nextUrl.searchParams.get('project_id'))
+        if (!parsedProjectId.ok) {
+            return NextResponse.json(
+                { success: false, error: parsedProjectId.message },
+                { status: 400 }
+            )
+        }
+        const projectId = parsedProjectId.value
+        if (projectId === null) {
             return NextResponse.json(
                 { success: false, error: 'project_id is required' },
                 { status: 400 }

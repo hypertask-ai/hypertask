@@ -46,11 +46,11 @@ export async function UndoInboxArchive(data:any){
         if (httpFailure?.status === 'fulfilled') throw new Error(`Undo restore failed with status ${(httpFailure.value as Response).status}`);
         return results.at(-1)?.status === 'fulfilled' ? restores.at(-1) : undefined;
     } else {
-      await fetch("/api/notifications/markAsDone", {
-        method: "POST",
-        headers: { ...realtimeEchoHeaders(), "Content-Type": "application/json" },
-        body: JSON.stringify({ id: data.notification.id, taskId: data.notification.taskId, userId: data.currentUser.id, type: data.notification.type }),
-      })
+      await postJsonWithResponse(
+        "/api/notifications/markAsDone",
+        { id: data.notification.id, taskId: data.notification.taskId, userId: data.currentUser.id, type: data.notification.type },
+        { headers: realtimeEchoHeaders() },
+      );
 
     }
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { waitUntil } from "@vercel/functions";
 
+import type { TeamId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import {
   isCreateTaskMention,
@@ -14,6 +15,7 @@ import {
   extractSlackTaskReferences,
   filterSlackTaskIdsForTeam,
   hasSlackTaskReferences,
+  type SlackTaskReferences,
 } from "@/lib/slack/references";
 import { latestSlackTs } from "@/lib/slack/idle";
 import { claimSlackActionCapacity } from "@/lib/slack/rateLimit";
@@ -162,32 +164,13 @@ export async function POST(request: NextRequest) {
       threadTs,
     },
   };
-  const existing = await prisma.slackWatchedThread.findUnique({ where: key });
   const refs = extractSlackTaskReferences(event.text ?? "");
-
-  let matchedTaskIds: number[] = [];
-  if (hasSlackTaskReferences(refs)) {
-    const or: Prisma.TaskWhereInput[] = [];
-    if (refs.ticketNumbers.length) {
-      or.push({ ticketNumber: { in: refs.ticketNumbers } });
-    }
-    or.push(
-      ...refs.taskUrls.map(({ projectId, uniqueIndex }) => ({
-        projectId,
-        uniqueIndex,
-      })),
-    );
-    const matches = await prisma.task.findMany({
-      where: {
-        OR: or,
-        status: { not: "Deleted" },
-        project: { teamId: install.teamId },
-      },
-      select: { id: true, project: { select: { teamId: true } } },
-      relationLoadStrategy: "join",
-    });
-    matchedTaskIds = filterSlackTaskIdsForTeam(matches, install.teamId);
-  }
+  const [existing, matchedTaskIds] = await Promise.all([
+    prisma.slackWatchedThread.findUnique({ where: key }),
+    hasSlackTaskReferences(refs)
+      ? findReferencedTaskIds(refs, install.teamId)
+      : [],
+  ]);
 
   if (!existing && matchedTaskIds.length === 0) {
     return NextResponse.json({ ok: true });
@@ -220,6 +203,32 @@ export async function POST(request: NextRequest) {
   await mergeWatchedThread(existing.id, matchedTaskIds, messageTs);
 
   return NextResponse.json({ ok: true });
+}
+
+async function findReferencedTaskIds(
+  refs: SlackTaskReferences,
+  teamId: TeamId | string,
+): Promise<number[]> {
+  const or: Prisma.TaskWhereInput[] = [];
+  if (refs.ticketNumbers.length) {
+    or.push({ ticketNumber: { in: refs.ticketNumbers } });
+  }
+  or.push(
+    ...refs.taskUrls.map(({ projectId, uniqueIndex }) => ({
+      projectId,
+      uniqueIndex,
+    })),
+  );
+  const matches = await prisma.task.findMany({
+    where: {
+      OR: or,
+      status: { not: "Deleted" },
+      project: { teamId },
+    },
+    select: { id: true, project: { select: { teamId: true } } },
+    relationLoadStrategy: "join",
+  });
+  return filterSlackTaskIdsForTeam(matches, teamId);
 }
 
 async function mergeWatchedThread(

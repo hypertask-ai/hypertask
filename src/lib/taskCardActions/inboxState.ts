@@ -79,20 +79,19 @@ export async function setTaskMovedToInboxState(
         where: { ...recipient, status: 'Normal' },
         select: { id: true },
       })
-      if (!existing) {
-        await checkReminderAndCreateNotification(
-          input.userId,
-          input.projectId,
-          input.taskId,
-          {
-            ...recipient,
-            fromUserId: input.fromUserId ?? input.userId,
-            fromAgentId: input.fromAgentId ?? input.agentId ?? null,
-          },
-          true,
-          tx,
-        )
-      }
+      if (existing) return true
+      await checkReminderAndCreateNotification(
+        input.userId,
+        input.projectId,
+        input.taskId,
+        {
+          ...recipient,
+          fromUserId: input.fromUserId ?? input.userId,
+          fromAgentId: input.fromAgentId ?? input.agentId ?? null,
+        },
+        true,
+        tx,
+      )
     } else {
       const archivedAt = new Date()
       await tx.notification.updateMany({
@@ -118,6 +117,7 @@ export async function setTaskMovedToInboxState(
           })
         }
       }
+      return false
     }
     return (await tx.notification.findFirst({
       where: { ...recipient, status: 'Normal' },

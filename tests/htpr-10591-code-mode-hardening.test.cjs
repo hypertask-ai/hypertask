@@ -5,7 +5,7 @@ const quickjs = require('quickjs-emscripten-core')
 const { loadModule } = require('./helpers/loadModule.cjs')
 const { stubFlags } = require('./helpers/flags.cjs')
 
-const SEARCH = 'hypertask_code_search', EXECUTE = 'hypertask_code_execute'
+const SEARCH = 'hypertask_code_search', EXECUTE = 'hypertask_code_execute', QUERY = 'hypertask_code_query'
 const state = { enabled: true, loads: 0, failNextLoad: false, calls: [] }
 const loadSandbox = () => loadModule('src/lib/mcp-server/code-sandbox.ts', {
   'quickjs-emscripten-core': {
@@ -35,16 +35,16 @@ const refuses = (code, pattern) => assert.rejects(run(code), pattern)
 
 test.beforeEach(() => { state.enabled = true; state.calls.length = 0 })
 
-test('lean mode lists only the two Code Mode tools while keeping the caller catalog callable', async () => {
+test('lean mode lists only the three Code Mode tools while keeping the caller catalog callable', async () => {
   const lean = await appendCodeModeTools(tools, 1, { lean: true })
-  assert.deepEqual(lean.map(({ name }) => name), [SEARCH, EXECUTE])
+  assert.deepEqual(lean.map(({ name }) => name), [SEARCH, EXECUTE, QUERY])
   const found = JSON.parse(await lean[0].execute({ query: 'echo' })).tools.map(({ name }) => name)
   assert.ok(found.includes('hypertask_echo'))
   assert.equal(JSON.stringify(JSON.parse(await lean[0].execute({ query: 'secret' }))).includes('hypertask_secret'), false)
   assert.deepEqual(await run("return hypertask.call('hypertask_echo', { value: 'hi' })"), { tool: 'hypertask_echo', value: 'hi' })
   assert.deepEqual(state.calls, [['hypertask_echo', { value: 'hi' }]])
   const full = await appendCodeModeTools(tools, 1)
-  assert.deepEqual(full.map(({ name }) => name), [...tools.map(({ name }) => name), SEARCH, EXECUTE])
+  assert.deepEqual(full.map(({ name }) => name), [...tools.map(({ name }) => name), SEARCH, EXECUTE, QUERY])
 })
 
 test('lean mode falls back to the unchanged tool list when the flag is off or unreadable', async () => {
@@ -120,14 +120,14 @@ test('the MCP handler serves the lean list for ?mode=code and X-MCP-Mode, and th
     './mcp-http': { handleMcpHttp: async (_request, { tools: served }) => Response.json(served.filter((entry) => !entry.hidden).map(({ name }) => name)) },
   })('src/lib/mcp-server/handler.ts')
   const names = async (url, headers = {}) => (await mcpHandler(new Request(url, { method: 'POST', body: '{}', headers: { Authorization: 'Bearer fixture', ...headers } }))).json()
-  assert.deepEqual(await names('https://x.invalid/mcp?mode=code'), [SEARCH, EXECUTE])
-  assert.deepEqual(await names('https://x.invalid/mcp', { 'X-MCP-Mode': 'code' }), [SEARCH, EXECUTE])
+  assert.deepEqual(await names('https://x.invalid/mcp?mode=code'), [SEARCH, EXECUTE, QUERY])
+  assert.deepEqual(await names('https://x.invalid/mcp', { 'X-MCP-Mode': 'code' }), [SEARCH, EXECUTE, QUERY])
   const full = await names('https://x.invalid/mcp')
   assert.ok(full.length > 2 && full.includes('hypertask_tasks'))
-  assert.deepEqual(full.slice(-2), [SEARCH, EXECUTE])
+  assert.deepEqual(full.slice(-3), [SEARCH, EXECUTE, QUERY])
 })
 
-test('the real MCP HTTP handler lists exactly the two Code Mode tools with full input schemas for ?mode=code', async () => {
+test('the real MCP HTTP handler lists exactly the three Code Mode tools with full input schemas for ?mode=code', async () => {
   const { handleMcpHttp } = loadModule('src/lib/mcp-server/mcp-http.ts', { 'server-only': {}, '@/lib/mcp/auth': { extractBearerToken: () => 'fixture' } })
   const lean = await appendCodeModeTools(tools, 1, { lean: true })
   const response = await handleMcpHttp(new Request('https://x.invalid/mcp?mode=code', {
@@ -136,7 +136,7 @@ test('the real MCP HTTP handler lists exactly the two Code Mode tools with full 
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
   }), { authenticate: async () => ({ token: 'fixture', clientId: '7', scopes: [] }), tools: lean })
   const { result } = await response.json()
-  assert.deepEqual(result.tools.map((entry) => entry.name), [SEARCH, EXECUTE])
+  assert.deepEqual(result.tools.map((entry) => entry.name), [SEARCH, EXECUTE, QUERY])
   const [search, execute] = result.tools
   for (const key of ['query', 'category', 'limit']) assert.ok(key in search.inputSchema.properties, key)
   assert.ok('code' in execute.inputSchema.properties)
