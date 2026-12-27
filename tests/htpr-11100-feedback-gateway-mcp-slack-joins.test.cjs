@@ -204,6 +204,7 @@ test("reacting to a comment joins the ticket it belongs to", async () => {
 
 test("releasing a flag on a QA pass joins the comment with its ticket", async () => {
   const key = "htpr-9914-release-test";
+  const definition = { key, shippedOn: "2026-12-01", releaseRisk: { risk: "small", reason: "Small change" } };
   const evidence = recordingRead({
     id: 123, taskId: 900, text: "QA pass: verified live", commentText: null, creatorId: 6, agentId: "runner", agentDisplayName: null,
     createdAt: new Date("2026-12-03T10:00:00Z"), editedAt: null, editedByUserId: null, editedByAgentId: null,
@@ -225,7 +226,7 @@ test("releasing a flag on a QA pass joins the comment with its ticket", async ()
       FeatureFlagInputError: class extends Error {}, FeatureFlagApprovalError: class extends Error {}, defaultFeatureFlagMode: () => "OWNER_AND_QA",
       setFeatureFlagMode: async (flagKey, mode, _actor, verify) => { await verify(tx); return { key: flagKey, mode, lastChange: { oldMode: "OWNER_AND_QA" } }; },
     },
-    "@/lib/flags/definitions": { FEATURE_FLAG_DEFINITIONS: [{ key, shippedOn: "2026-12-01", releaseRisk: { risk: "small", reason: "Small change" } }] },
+    "@/lib/flags/definitions": { FEATURE_FLAG_DEFINITIONS: [definition] },
     "@/lib/flags/managerLease": { MANAGER_GRANT_HEADER: "x-manager-grant", isManagerClassAgentName: () => false, requireCurrentManagerGrant: unexpectedCall },
     "@/lib/flags/agentOffUndo": { undoesAgentOff: unexpectedCall },
     "@/lib/flags/agentAuthorization": { authorize: async () => ({ user: { id: 6 }, agentId: "runner" }) },
