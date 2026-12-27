@@ -40,8 +40,7 @@ let completedUpdates = new Map()
 function stub(file, exports) {
   stubModule({ after() {} }, path.join(root, file), exports)
 }
-stub('src/lib/flags.ts', stubFlags({ 'htpr-9816-mcp-code-mode': false,
-  'htpr-10657-mcp-abuse-limits': false }))
+stub('src/lib/flags.ts', stubFlags({ 'htpr-9816-mcp-code-mode': false }))
 stub('src/lib/prisma.ts', { default: {} })
 stub('src/lib/auth/agentScope.ts', { prepareAgentScope: async () => {}, withAgentScopeRequest: (req, fn) => fn() })
 stub('src/lib/mcp/auth.ts', { validateMcpAuth: async () => auth, checkMcpRateLimit: async () => null })

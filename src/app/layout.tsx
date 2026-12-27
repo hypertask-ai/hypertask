@@ -1,5 +1,4 @@
 import { readThemeVisibility } from "@/lib/themeVisibilityServer";
-import { HTPR_9000_SQUARE_CORNERS_FLAG } from "@/lib/flags/definitions/htpr-9000-square-corners";
 import "@/styles/globals.scss";
 import "@/styles/tailwindThemes/rounded.css";
 import "@/styles/tailwindThemes/graphite-2.css";
@@ -21,7 +20,6 @@ import authConfig from "@/lib/configs/auth.config";
 import { DIV_ID_CONSTANTS } from "@/lib/configs/general.config";
 import { inter } from "@/lib/fonts/inter";
 import { newsreader } from "@/lib/fonts/newsreader";
-import { isFeatureEnabled } from "@/lib/flags";
 import { ibmPlexSans } from "@/lib/fonts/ibmPlexSans";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
 import {
@@ -74,7 +72,7 @@ export default async function RootLayout(
   const identifyEventIds = Boolean(analyticsSession);
   const [batchLayoutFlags, squareCorners] = await Promise.all([
     Promise.resolve(true),
-    isFeatureEnabled(HTPR_9000_SQUARE_CORNERS_FLAG, analyticsSession?.id ?? -1),
+    Promise.resolve(true),
   ]);
   const [device, boardDocument, inboxDocument, ticketShellCandidate] = await firstScreenPromise;
   const batched = batchLayoutFlags

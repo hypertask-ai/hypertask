@@ -36,6 +36,11 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-10657-mcp-abuse-limits",
+  "htpr-10662-finished-first-cards",
+  "htpr-10932-pages-with-ticket",
+  "htpr-9000-square-corners",
+  "htpr-9277-boat-dev-model",
   "htpr-7732-baseten-byok",
   "htpr-7939-grok-gemini4-models",
   "htpr-8032-phone-chat-fullscreen",

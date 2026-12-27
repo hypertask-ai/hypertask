@@ -4,7 +4,6 @@ const path = require("node:path");
 const test = require("node:test");
 const { loadModule, root } = require("./helpers/loadModule.cjs");
 
-const FLAG = "htpr-9000-square-corners";
 const SQUARE_CORNERS_CLASS = "ht-square-corners";
 const SQUARE = "[.ht-square-corners_&]:rounded-[";
 const ROUND_TOKEN = /(?<![\w!\-[:])rounded-(?:full|lg|xl|\[(?:[5-9]|[1-9]\d)px\])(?![\w\-[])/g;
@@ -47,7 +46,7 @@ function withGlobals(globals, run) {
   }
 }
 
-function rootClassesAfterListener({ stored, squareCorners, dark = false }) {
+function rootClassesAfterListener({ stored, dark = false }) {
   const classes = new Set();
   const attributes = {};
   const media = (matches) => ({ matches, addEventListener() {}, removeEventListener() {} });
@@ -66,9 +65,6 @@ function rootClassesAfterListener({ stored, squareCorners, dark = false }) {
     },
     querySelector: () => null,
   };
-  const flags = {
-    [FLAG]: squareCorners,
-  };
   return withGlobals({
     document,
     window: { matchMedia: (query) => media(query === "(min-width: 768px)" ? true : dark) },
@@ -77,25 +73,21 @@ function rootClassesAfterListener({ stored, squareCorners, dark = false }) {
     const { default: listener } = loadModule("src/lib/contexts/ThemeListener.tsx", {
       react: { useEffect: (effect) => effect() },
       "@/hooks/useThemeVisibility": { useThemeVisibility: () => ({ restore: false, loaded: true }) },
-      "@/hooks/useFlag": { useFlag: (key) => flags[key] === true },
-      "@/lib/flags/definitions/htpr-9000-square-corners": { HTPR_9000_SQUARE_CORNERS_FLAG: FLAG },
     });
     listener();
     return { classes, theme: attributes["data-theme"] };
   });
 }
 
-test("flag on marks Light, AMOLED and Graphite for 4px corners, never the Rounded theme", () => {
+test("Light, AMOLED and Graphite use 4px corners", () => {
   for (const [stored, theme] of [["porcelain", "porcelain"], ["amoled", "amoled"], ["graphite", "graphite"]]) {
-    const on = rootClassesAfterListener({ stored, squareCorners: true });
+    const on = rootClassesAfterListener({ stored });
     assert.equal(on.theme, theme);
     assert.ok(on.classes.has(SQUARE_CORNERS_CLASS), `${theme} should use 4px corners`);
-    const off = rootClassesAfterListener({ stored, squareCorners: false });
-    assert.equal(off.classes.has(SQUARE_CORNERS_CLASS), false, `${theme} keeps round corners with the flag off`);
   }
 });
 
-test("every round button, chip, badge, toggle and remove button switches to 4px under the flag", () => {
+test("every round button, chip, badge, toggle and remove button switches to 4px", () => {
   for (const file of controls) {
     const source = fs.readFileSync(path.join(root, file), "utf8");
     const round = [...source.matchAll(ROUND_TOKEN)];

@@ -15,5 +15,4 @@ An MCP client lists tools on `/mcp`. Both tools appear only when the `htpr-9816-
 - If the flag is off for the caller, the drive fails with `exposed: false, executed: false`, because nothing was proven.
 - The multi-step read needs at least one board the token can see.
 - Execute is not a transaction. Never prove a write through it on a customer board.
-- The CPU error needs `htpr-10657-mcp-abuse-limits` on for the caller. With it off, the loop runs until the 5 second timeout and the check fails.
 - Recursive Code Mode calls are refused by design.

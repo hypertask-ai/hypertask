@@ -43,7 +43,7 @@ test('the server build ships the worker with the MCP transports only', () => {
   assert.ok(files.includes('./src/lib/mcp-server/code-sandbox-worker.ts'))
 })
 
-function transport(t, { on = true, redisDown = false } = {}) {
+function transport(t, { redisDown = false } = {}) {
   t.mock.timers.enable({ apis: ['Date'], now: 90_000 })
   const previous = process.env.MCP_RATE_LIMIT_PER_MINUTE
   process.env.MCP_RATE_LIMIT_PER_MINUTE = '3'
@@ -52,7 +52,7 @@ function transport(t, { on = true, redisDown = false } = {}) {
   const incr = async (key) => counts.set(key, (counts.get(key) ?? 0) + 1).get(key)
   const extractBearerToken = (header) => header?.replace(/^Bearer ?/, '') || null
   const shared = {
-    '@/lib/flags': stubFlags({ 'htpr-10657-mcp-abuse-limits': on, 'htpr-10150-relaxed-mcp-rate-limits': false, 'htpr-10873-rate-limit-headers': false, 'htpr-9816-mcp-code-mode': false }),
+    '@/lib/flags': stubFlags({ 'htpr-10150-relaxed-mcp-rate-limits': false, 'htpr-10873-rate-limit-headers': false, 'htpr-9816-mcp-code-mode': false }),
     '@/lib/redis': { getRedis: async () => { if (redisDown) throw new Error('redis down'); return { incr, expire: async () => 1 } } },
   }
   const { checkMcpRateLimit } = loadModule('src/lib/mcp/auth/rateLimit.ts', { ...shared, './session': { extractBearerToken } })
@@ -87,8 +87,4 @@ test('/mcp returns 429 with Retry-After per user across tokens, or per IP withou
 
 test('the per IP limit holds while Redis is down', async (t) => {
   assert.deepEqual(await transport(t, { redisDown: true }).statuses('', '', '', ''), [401, 401, 401, 429])
-})
-
-test('flag off leaves the MCP transport unlimited', async (t) => {
-  assert.deepEqual(await transport(t, { on: false }).statuses('', '', '', '', 'bob', 'bob', 'bob', 'bob'), [401, 401, 401, 401, 200, 200, 200, 200])
 })
