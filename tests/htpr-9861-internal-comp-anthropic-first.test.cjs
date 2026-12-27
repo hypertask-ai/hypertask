@@ -140,3 +140,9 @@ test("internal comped team with the flag on still honours an Always use key", as
   assert.equal(await h.claudeKey(), CLAUDE_KEY);
   assert.equal(await h.haikuKey(), CLAUDE_KEY);
 });
+
+test("customer team with only a saved gateway key runs Claude on that key", async (t) => {
+  const h = harness(t, { teamId: CUSTOMER_TEAM, flagOn: true, byokRows: { gateway: CUSTOMER_GATEWAY_KEY } });
+  assert.equal(await h.claudeKey(), CUSTOMER_GATEWAY_KEY);
+  assert.equal(await h.haikuKey(), CUSTOMER_GATEWAY_KEY);
+});
