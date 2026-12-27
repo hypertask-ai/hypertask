@@ -9,6 +9,9 @@ import { useRecoilValue } from "@/lib/state";
 import { appShellRailAtom, currentUserAtom, showTaskHistoryAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_10923_THUMB_BUTTONS_FLAG } from "@/lib/flags/definitions/htpr-10923-thumb-buttons";
+import { HTPR_10911_PHONE_TICKET_PAGE_FLAG } from "@/lib/flags/definitions/htpr-10911-phone-ticket-page";
+import PhoneTicketFields from "./PhoneTicket/PhoneTicketFields";
+import { BELOW_PHONE_BAR_HEIGHT } from "./TaskDetailMainContainer";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
 import { linkedCommentHtml } from "@/lib/taskDetail/commentHtml";
 import { startTicketInPlace } from "@/lib/taskDetail/holdTicketStart";
@@ -225,6 +228,8 @@ function useLoadedData<T>(queryKey: QueryKey) {
 export default function InstantTicketShell({ task }: { task: ITask }) {
   const isMbl = !!useContext(MobileViewContext);
   const thumbButtonsOn = useFlag(HTPR_10923_THUMB_BUTTONS_FLAG);
+  const phoneTicketOn = useFlag(HTPR_10911_PHONE_TICKET_PAGE_FLAG);
+  const phonePage = phoneTicketOn && isMbl;
   const railShown = useRecoilValue(appShellRailAtom) && !isMbl;
   const [menu] = useState(() => globalThis.document?.querySelector(".app-shell-rail")?.outerHTML);
   const content = task.description_?.content ?? "";
@@ -279,14 +284,14 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
     <div className={railShown ? "md:pl-[var(--app-shell-rail-w,48px)]" : undefined}>
       {railShown && (menu ? <div inert dangerouslySetInnerHTML={{ __html: menu }} /> : <div className="fixed left-0 top-0 h-[100svh] w-[var(--app-shell-rail-w,48px)] border-r-[1.3px] border-light-black-border-1 bg-containerBackground max-md:hidden" />)}
       <div data-task-detail-path={`/detail/project-${task.projectId}/${task.uniqueIndex}`} data-instant-ticket-shell data-ticket-page className="contents">
-        <div className="@container flex min-h-screen w-full min-w-0 flex-col items-center bg-taskDetailPage">
+        <div className={cn("@container flex w-full min-w-0 flex-col items-center bg-taskDetailPage", phonePage ? BELOW_PHONE_BAR_HEIGHT : "min-h-screen")}>
           <div className={isMbl
-            ? "flex min-h-screen w-full flex-col bg-taskDetal-container"
+            ? cn("flex w-full flex-col bg-taskDetal-container", phonePage ? BELOW_PHONE_BAR_HEIGHT : "min-h-screen")
             : "mx-auto flex min-h-screen w-full min-w-0 max-w-[71rem] flex-col items-start space-y-4 bg-taskDetal-container"}>
-            <div data-title-container="stand-in" className={cn("sticky z-sticky w-full bg-inherit text-white-black", isMbl
+            <div data-title-container="stand-in" className={cn("w-full bg-inherit text-white-black", !phonePage && "sticky z-sticky", phonePage ? cn("leading-5", taskDetailClasses.titleGutter) : isMbl
               ? cn("top-[env(safe-area-inset-top)] border-b border-border-light-gray-thin pt-2", taskDetailClasses.titleGutter)
               : "top-0 pb-[8px] pt-9 @xs:pl-[5.125rem] @xs:pr-[18px] @sm:pr-16", startsBelowTop && !isMbl && "shadow-[0_1px_0_0_var(--border-light-gray-thin)]")}>
-              <div className="flex w-full items-center gap-2 xs:pb-2">
+              <div className={cn("flex w-full items-center gap-2", !phonePage && "xs:pb-2")}>
                 <textarea
                   id="title-input"
                   data-testid="task-detail-title"
@@ -296,12 +301,12 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
                   className="font-bold"
                   style={{ ...TITLE_STYLE, fontSize: isMbl ? 16 : 24, minHeight: 37 }}
                 />
-                <div className={cn("shrink-0", isMbl ? "h-8 w-[72px]" : inInbox ? "h-[26px] w-[295px]" : "h-[26px] w-[262px]")} />
+                {!phonePage && <div className={cn("shrink-0", isMbl ? "h-8 w-[72px]" : inInbox ? "h-[26px] w-[295px]" : "h-[26px] w-[262px]")} />}
               </div>
-              {task.Task_Summary?.length !== 0 && <div className={isMbl ? "border-y border-light-black-border-1 py-2 text-content" : "text-dense"}>&nbsp;</div>}
+              {!phonePage && task.Task_Summary?.length !== 0 && <div className={isMbl ? "border-y border-light-black-border-1 py-2 text-content" : "text-dense"}>&nbsp;</div>}
             </div>
             <div className={isMbl ? "flex w-full flex-col px-[10px] pb-[50px] pt-2" : cn("mt-0 flex w-full flex-1 pl-1", taskDetailClasses.gutter)}>
-              {isMbl && details}
+              {phoneTicketOn && isMbl ? <PhoneTicketFields task={task} priorityIndex={task.priority?.priority_index} /> : isMbl && details}
               <div className={isMbl ? "w-full" : "flex min-w-[500px] max-w-[680px] flex-1 flex-col pb-[40px]"}>
                 <div data-ticket-start={ticketStart}>
                 <div className={cn(taskDetailClasses.descriptionCard, "w-full rounded-[4px] bg-comment-description text-emphasis shadow-md", isMbl ? "my-3 py-2" : "border-l-4 border-l-transparent px-[16px] pb-1 pt-[20px]")}>
