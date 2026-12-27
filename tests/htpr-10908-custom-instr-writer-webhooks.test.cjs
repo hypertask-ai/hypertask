@@ -42,8 +42,10 @@ test("agent webhook read joins recent deliveries", async () => {
 test("workspace webhook creation joins its project relation", async () => {
   const calls = [];
   const tx = {
+    $executeRaw: async () => 1,
     project: { findFirst: async () => ({ id: 15, teamId: "team-1" }) },
     webhookSubscription: {
+      count: async () => 0,
       create: async (args) => {
         calls.push(args);
         return {
@@ -55,12 +57,17 @@ test("workspace webhook creation joins its project relation", async () => {
           active: true,
           createdAt: new Date("2026-01-01T00:00:00Z"),
           updatedAt: new Date("2026-01-01T00:00:00Z"),
-          project: { id: 15, title: "Board" },
+          lastDeliveredAt: null,
+          lastStatus: null,
+          lastError: null,
+          project: { id: 15, title: "Board", name: "board" },
+          createdBy: { displayName: "Owner" },
         };
       },
     },
   };
   const { createWorkspaceWebhook } = loadModule("src/lib/mcp/webhooks/workspaceManagement.ts", {
+    "@prisma/client": { Prisma: { sql: (parts, ...vals) => ({ parts, vals }) } },
     "@/lib/prisma": {
       default: {
         team: { findFirst: async () => ({ id: "team-1", googleAccount: { userId: 6 }, members: [] }) },
@@ -82,7 +89,7 @@ test("workspace webhook creation joins its project relation", async () => {
     url: "https://example.com/hook",
     events: ["task.created"],
   });
-  assert.equal(result.webhook.id, "wh-1");
+  assert.equal(result.endpoint.id, "wh-1");
   assert.equal(calls.length, 1);
   assert.equal(calls[0].relationLoadStrategy, "join");
 });
