@@ -6,7 +6,8 @@ export function describeTaskWriterStreamFailure(text: string): string | null {
         if (error.code === "PLAN_LIMIT_REACHED" && typeof error.message === "string" && error.message.trim()) return error.message;
         if (typeof error.content === "string") return error.content;
       }
-    } catch {
+    } catch (error) {
+      console.warn("[describeTaskWriterFailure] Could not parse the stream error event", error instanceof Error ? error.name : "unknown");
     }
   }
   return null;
@@ -22,7 +23,8 @@ export async function describeTaskWriterFailure(
     const body = await response.json();
     if (body?.code === "PLAN_LIMIT_REACHED" && typeof body.message === "string" && body.message.trim()) return body.message;
     if (typeof body?.error === "string" && body.error.trim()) return body.error;
-  } catch {
+  } catch (error) {
+    console.warn("[describeTaskWriterFailure] Could not parse the error response", error instanceof Error ? error.name : "unknown");
   }
   return `The AI request failed (${response.status}). Please try again.`;
 }

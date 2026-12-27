@@ -1,3 +1,4 @@
+import type { TeamId } from "@/lib/ids";
 import Stripe from "stripe";
 import prisma from "@/lib/prisma";
 import { VISIBLE_ROW_STATUS } from "@/lib/db/softDeleteReads";
@@ -258,7 +259,7 @@ export async function findTeam(user: IUser) {
 
 export async function createCustomerIfNull(
   _userEmail: string,
-  teamId: string
+  teamId: TeamId | string
 ): Promise<string | undefined> {
   if (!teamId) return undefined;
 
@@ -350,7 +351,7 @@ export async function createInvoiceAndPay(
   return "Error";
 }
 
-const expireTeamWithoutStripeSubscription = (teamId: string, customerId: string, deps: HasSubscriptionDeps) =>
+const expireTeamWithoutStripeSubscription = (teamId: TeamId | string, customerId: string, deps: HasSubscriptionDeps) =>
   deps.withTeamSeatBillingLock(teamId, async (assertHeld) => {
     assertHeld();
     const team = await deps.prisma.team.findFirst({ where: { id: teamId }, select: { stripe_customer_id: true } });

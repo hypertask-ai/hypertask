@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const http = require("node:http");
 const { apiResolver } = require("next/dist/server/api-utils/node/api-resolver");
-const { load } = require("./task-route-loader.cjs");
+const { load, loadEndpoint } = require("./task-route-loader.cjs");
 const { graph, getProjectWhere, projectRow, relationFields, visibility } = require("./legacy-task-relations-fixture.cjs");
 const { pins } = require("./helpers/htpr-6992-pins.cjs");
 const pin = pins("a1-slice5c");
@@ -64,7 +64,7 @@ function fixture(scenario = {}) {
     if (scenario.loadThrows) throw new Error("Route load unavailable");
     return web;
   } };
-  return { current: load("src/pages/api/tasks/getAll.ts", mocks).default, web, effects, auth, loads, inbox, realtime, headers };
+  return { current: loadEndpoint("tasks/getAll", mocks), web, effects, auth, loads, inbox, realtime, headers };
 }
 function input(fx, scenario = {}) {
   return {
@@ -148,11 +148,11 @@ async function parity(scenario, kind, label) {
   return recorded.response;
 }
 
-test("getAll Pages URL stays an adapter over the shared POST route with no URL twin", () => {
-  const page = fs.readFileSync("src/pages/api/tasks/getAll.ts", "utf8");
+test("getAll App Router URL stays an adapter over the shared POST route with no URL twin", () => {
+  const page = fs.readFileSync("src/app/api/tasks/getAll/route.ts", "utf8");
   assert.ok(page.includes('POST: async () => (await import("@/lib/api/task-writes/getAll")).POST'));
   assert.ok(fs.readFileSync("src/lib/api/task-writes/getAll.ts", "utf8").includes("taskWriteRoute"));
-  assert.ok(!fs.existsSync("src/app/api/tasks/getAll/route.ts"), "no URL twin");
+  assert.ok(!fs.existsSync("src/pages/api/tasks/getAll.ts"), "no URL twin");
 });
 const queries = [
   ["absent", {}], ["exact scalar", { compat: "htpr-6924" }], ["wrong scalar", { compat: "other" }],

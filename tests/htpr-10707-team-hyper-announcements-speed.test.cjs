@@ -112,7 +112,7 @@ test("getHyper overlaps the session and HyperAI reads", async () => {
   const session = deferred();
   const hyper = deferred();
   const started = [];
-  const { default: handler } = loadModule("src/pages/api/users/getHyper.ts", {
+  const { GET } = loadModule("src/app/api/users/getHyper/route.ts", {
     "@/lib/auth/getSessionUser": {
       getSessionUser: () => { started.push(["session"]); return session.promise; },
     },
@@ -120,16 +120,15 @@ test("getHyper overlaps the session and HyperAI reads", async () => {
       getHyperUser: (...args) => { started.push(["hyper", ...args]); return hyper.promise; },
     },
   });
-  const { response, result } = responseRecorder();
-  const done = handler({ method: "GET", headers: {} }, response);
+  const done = GET(new Request("https://example.invalid/api/users/getHyper"));
   await flush();
   assert.deepEqual(started, [["session"], ["hyper", true]]);
   session.resolve({ userId: 7 });
   hyper.resolve({ id: 332 });
-  await done;
-  assert.equal(result.status, 200);
-  assert.deepEqual(result.body, { id: 332 });
-  assert.equal(result.headers["Cache-Control"], "private, max-age=300");
+  const response = await done;
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { id: 332 });
+  assert.equal(response.headers.get("cache-control"), "private, max-age=300");
 });
 
 function loadAnnouncements({ user = async () => ({ id: 9 }), missing = async () => [], reads = [[]] } = {}) {

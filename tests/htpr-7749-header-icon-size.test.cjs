@@ -36,6 +36,7 @@ function header({ mobile = false, notifications = 1, status = "Normal" } = {}) {
     "@/models/enums": { CommandMode: { Command: "Command" } },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/Task Detail/useArchiveAndNavigate": () => ({ markAsDone: noop, navigateToNextTask: noop }),
+    "../PhoneTicket/PhoneTicketBar": "PhoneTicketBar",
     "./ShareTaskButton": "Share",
   };
   const components = {};

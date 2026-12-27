@@ -29,6 +29,7 @@ function firstPicture({ task, onPhone, loadedComments, loadedTicket, viewerId = 
     "@/store": { appShellRailAtom: "appShellRailAtom", currentUserAtom: "currentUserAtom", showTaskHistoryAtom: "showTaskHistoryAtom" },
     "@/hooks/useFlag": { useFlag: (flag) => flag === "htpr-10923-thumb-buttons" && thumbButtons },
     "@/hooks/General/useGetUserPreferences": { useGetUserPreferences: () => ({ data: { scrollSetting, commentsStacked: true } }) },
+    "./PhoneTicket/PhoneTicketFields": { default: () => null },
     "@/styles/tiptap.module.scss": classNames,
     "@/styles/FileDragAndDrop.module.scss": classNames,
     "@/utils/helperFunctions/sanitizeHtml": { sanitizeDescriptionHtml: same, sanitizeAiHtml: same },

@@ -1,3 +1,4 @@
+import type { TaskId } from '@/lib/ids'
 import type { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 
@@ -6,7 +7,7 @@ export const TASK_INBOX_REMINDER_LOCK_CLASS = 1_446_420_610
 
 async function withTaskWriteLock<T>(
   lockClass: number,
-  taskId: number,
+  taskId: TaskId | number,
   operation: (tx: Prisma.TransactionClient) => Promise<T>,
 ) {
   return prisma.$transaction(async (tx) => {
@@ -16,14 +17,14 @@ async function withTaskWriteLock<T>(
 }
 
 export function withTaskStarWriteLock<T>(
-  taskId: number,
+  taskId: TaskId | number,
   operation: (tx: Prisma.TransactionClient) => Promise<T>,
 ) {
   return withTaskWriteLock(TASK_STAR_LOCK_CLASS, taskId, operation)
 }
 
 export function withTaskInboxWriteLock<T>(
-  taskId: number,
+  taskId: TaskId | number,
   operation: (tx: Prisma.TransactionClient) => Promise<T>,
 ) {
   return withTaskWriteLock(TASK_INBOX_REMINDER_LOCK_CLASS, taskId, operation)

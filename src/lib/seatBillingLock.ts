@@ -1,3 +1,4 @@
+import type { TeamId } from "@/lib/ids";
 import { createHash, randomUUID } from "node:crypto";
 
 import { getRedis } from "@/lib/redis";
@@ -40,9 +41,9 @@ export type PendingSeatBillingWrite = {
 export type SeatBillingLedgerScope = "locked" | "unlocked";
 
 export type SeatBillingWriteLedger = {
-  load: (teamId: string) => Promise<PendingSeatBillingWrite | null>;
-  begin: (teamId: string, write: PendingSeatBillingWrite) => Promise<boolean>;
-  clear: (teamId: string, write: PendingSeatBillingWrite) => Promise<void>;
+  load: (teamId: TeamId | string) => Promise<PendingSeatBillingWrite | null>;
+  begin: (teamId: TeamId | string, write: PendingSeatBillingWrite) => Promise<boolean>;
+  clear: (teamId: TeamId | string, write: PendingSeatBillingWrite) => Promise<void>;
 };
 
 export class SeatBillingLockLostError extends Error {
@@ -63,8 +64,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const prorations = new Set(["none", "always_invoice", "create_prorations"]);
 const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
-const lockKey = (teamId: string) => `stripe:seat-billing:lock:${digest(teamId)}`;
-const pendingKey = (teamId: string) =>
+const lockKey = (teamId: TeamId | string) => `stripe:seat-billing:lock:${digest(teamId)}`;
+const pendingKey = (teamId: TeamId | string) =>
   `stripe:seat-billing:pending:${digest(teamId)}`;
 
 function parsePendingSeatBillingWrite(raw: string | null): PendingSeatBillingWrite | null {
@@ -112,7 +113,7 @@ export function createMemorySeatBillingWrites(): SeatBillingWriteLedger {
 }
 
 export async function withTeamSeatBillingLock<T>(
-  teamId: string,
+  teamId: TeamId | string,
   run: (assertHeld: () => void, ledgerScope: "locked") => Promise<T>,
   redisClient?: RedisClient,
 ): Promise<T> {

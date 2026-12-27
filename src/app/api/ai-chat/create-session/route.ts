@@ -110,7 +110,7 @@ async function createSession(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to create chat session",
+        error: "Failed to create chat session",
       },
       { status: 500 }
     );

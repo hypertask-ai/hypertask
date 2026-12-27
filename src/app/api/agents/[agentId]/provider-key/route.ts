@@ -95,6 +95,15 @@ export async function GET(
   return NextResponse.json({ success: true, keys });
 }
 
+async function readJsonBody(request: NextRequest): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch (error) {
+    console.warn("[agent provider-key] invalid JSON body", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    return null;
+  }
+}
+
 export async function PUT(
   request: NextRequest,
   props: { params: Promise<{ agentId: AgentId | string }> },
@@ -108,7 +117,7 @@ export async function PUT(
     );
   }
 
-  const body: unknown = await request.json().catch(() => null);
+  const body: unknown = await readJsonBody(request);
   if (body === null) {
     return NextResponse.json(
       { success: false, error: "Invalid JSON body" },

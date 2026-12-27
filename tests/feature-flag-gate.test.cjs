@@ -4127,7 +4127,7 @@ async function foldDeadPanel(n, key, off) {
   return folded;
 }
 
-async function deadFlagRetirement(t, flags, { serverKeys, direction, importer = false } = {}) {
+async function deadFlagRetirement(t, flags, { serverKeys, direction, importer = false, before = {}, after = {} } = {}) {
   const { dir, git } = makeRepo(t);
   perFlagLayout(dir);
   writeFile(dir, "src/lib/flags.ts", offRetiredFlagsSource([], []));
@@ -4141,6 +4141,7 @@ async function deadFlagRetirement(t, flags, { serverKeys, direction, importer = 
     modes[key] = mode;
   });
   if (importer) writeFile(dir, "src/components/Other.tsx", 'import { NewPanel0 } from "./NewPanel0";\nexport const Other = () => <NewPanel0 />;\n');
+  for (const [file, content] of Object.entries(before)) writeFile(dir, file, content);
   const modesJson = () => `${JSON.stringify({ capturedAt: "2026-11-16T00:00:00.000Z", modes }, null, 2)}\n`;
   writeFile(dir, "e2e/smoke/production-flag-modes.json", modesJson());
   const base = commit(git, "base");
@@ -4157,6 +4158,10 @@ async function deadFlagRetirement(t, flags, { serverKeys, direction, importer = 
   writeFile(dir, "src/lib/flags.ts", offRetiredFlagsSource(keys, serverKeys ?? flags.filter(({ mode }) => mode === "OFF").map(({ key }) => key)));
   writeFile(dir, "e2e/smoke/production-flag-modes.json", modesJson());
   writeFile(dir, "src/prisma/migrations/20261216120000_drop_dead_panels/migration.sql", keys.map((key) => `DELETE FROM "FeatureFlag" WHERE "key" = '${key}';\n`).join(""));
+  for (const [file, content] of Object.entries(after)) {
+    if (content === null) fs.unlinkSync(path.join(dir, file));
+    else writeFile(dir, file, content);
+  }
   const head = commit(git, "retire dead panels");
   return evaluate("HTPR-2 [FEATURE] retire dead panels", base, head, dir);
 }
@@ -4176,7 +4181,46 @@ test("a bulk dead OFF flag retirement passes", async (t) => {
   assert.equal(result.reason, `This pull request only removes dead OFF feature flag ${DEAD_A}, ${DEAD_B}.`);
 });
 
+const lastFlagInListBase = `import { DEAD_0_FLAG } from "@/lib/flags/keys";
+const layoutKeys = {
+  dead: DEAD_0_FLAG,
+};
+export function resolveLayout(values: Record<string, boolean>) {
+  const enabled = (key: string) => values[key] === true;
+  return { dead: enabled(layoutKeys.dead) };
+}
+`;
+const lastFlagInListHead = `export function resolveLayout(values: Record<string, boolean>) {
+  return { dead: false };
+}
+`;
+const themeLayout = (theme, flagged) => `${flagged ? 'import { useFlag } from "@/hooks/useFlag";\nimport { DEAD_0_FLAG } from "@/lib/flags/keys";\n' : ""}${theme ? `import "@/styles/tailwindThemes/${theme}.css";\n` : ""}export function Layout() {
+  return <div>{${flagged ? 'useFlag(DEAD_0_FLAG) ? "dead" : "live"' : '"live"'}}</div>;
+}
+`;
+const themeDeletion = (theme, extra = {}) => ({
+  before: { [`src/styles/tailwindThemes/${theme}.css`]: `.${theme} { color: red; }\n`, "src/components/Layout.tsx": themeLayout(theme, true), ...extra },
+  after: { [`src/styles/tailwindThemes/${theme}.css`]: null, "src/components/Layout.tsx": themeLayout(null, false) },
+});
+
+test("a dead OFF flag retirement may empty a flag list", async (t) => {
+  const result = await deadFlagRetirement(t, [{ key: DEAD_A, mode: "OFF" }], {
+    before: { "src/lib/layoutKeys.ts": lastFlagInListBase },
+    after: { "src/lib/layoutKeys.ts": lastFlagInListHead },
+  });
+  assert.equal(result.pass, true, result.reason);
+  assert.match(result.reason, /only removes dead OFF feature flag/);
+});
+
+test("a dead OFF theme flag retirement may delete the stylesheet named after it", async (t) => {
+  const result = await deadFlagRetirement(t, [{ key: DEAD_A, mode: "OFF" }], themeDeletion("dead-alpha"));
+  assert.equal(result.pass, true, result.reason);
+  assert.match(result.reason, /only removes dead OFF feature flag/);
+});
+
 const refusedRetirements = {
+  "deleting another theme's stylesheet": [[{ key: DEAD_A, mode: "OFF" }], themeDeletion("amoled")],
+  "deleting a theme stylesheet that is still imported": [[{ key: DEAD_A, mode: "OFF" }], themeDeletion("dead-alpha", { "src/styles/globals.scss": '@import "./tailwindThemes/dead-alpha.css";\n' })],
   "mixing EVERYONE and OFF flags": [[{ key: DEAD_A, mode: "EVERYONE" }, { key: DEAD_B, mode: "OFF" }]],
   "a bulk OFF retirement with a high-risk flag": [[{ key: DEAD_A, mode: "OFF", highRisk: true }, { key: DEAD_B, mode: "OFF" }]],
   "an OFF retirement missing RETIRED_SERVER_ONLY_OR_OFF_KEYS": [[{ key: DEAD_A, mode: "OFF" }], { serverKeys: [] }],

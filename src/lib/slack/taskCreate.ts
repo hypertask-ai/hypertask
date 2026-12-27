@@ -1,3 +1,4 @@
+import type { TeamId, ProjectId } from "@/lib/ids";
 import { isPlanLimitReachedError } from "@/lib/planLimits";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import {
@@ -213,8 +214,8 @@ async function writeSlackTaskDraft(input: {
   actorUserId: number;
   aiProviderSettings: unknown;
   permalink: string;
-  projectId: number;
-  teamId: string;
+  projectId: ProjectId | number;
+  teamId: TeamId | string;
   transcript: string;
 }): Promise<{ description: string; title: string }> {
   const defaultContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ trustedTeamId: input.teamId, userId: input.actorUserId }) : { haiku55Enabled: false, byok: undefined };

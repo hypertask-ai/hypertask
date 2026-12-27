@@ -128,13 +128,15 @@ export const placeBelowTitle = (measuredTitleHeight: number) => {
 
 export function resolveWaitingOnUser(
   membersAndOwner: { owner?: IUser | null; members?: { user: IUser }[] | null } | null | undefined,
-  waitingOnUserId: number | null | undefined
+  waitingOnUserId: number | null | undefined,
+  sentWithTask?: ITask["waitingOnUser"]
 ) {
   const users: IUser[] = [
     ...(membersAndOwner?.owner ? [membersAndOwner.owner] : []),
     ...(membersAndOwner?.members ?? []).map((member) => member.user),
   ];
-  return users.find((user) => user.id === waitingOnUserId);
+  return users.find((user) => user.id === waitingOnUserId)
+    ?? (sentWithTask?.id === waitingOnUserId ? sentWithTask : undefined);
 }
 
 export function deriveStaleness(currentTask: TaskInfoCurrentTask, now: number) {

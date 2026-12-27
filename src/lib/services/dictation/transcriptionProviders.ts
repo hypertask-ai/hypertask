@@ -1,3 +1,4 @@
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import { logAiUsage } from "@/app/api/ai/_lib/aiUsage";
 import { dictationConfig } from "@/lib/configs/dictation.config";
 import { MAX_DICTATION_AUDIO_BYTES } from "@/lib/dictationLimits";
@@ -8,7 +9,7 @@ export { MAX_DICTATION_AUDIO_BYTES } from "@/lib/dictationLimits";
 export type TranscribeOptions = {
   language?: string;
   tags?: string[];
-  usage?: { userId: number; teamId: string | null; projectId: number };
+  usage?: { userId: UserId | number; teamId: TeamId | string | null; projectId: ProjectId | number };
 };
 
 export class DictationAudioTooLargeError extends Error {

@@ -1,3 +1,4 @@
+import type { TaskId } from "@/lib/ids";
 import crypto from "crypto";
 import { Status, type Prisma } from "@prisma/client";
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
@@ -14,7 +15,7 @@ export type RecordAgentLogThoughtResult = { status: "unreachable" } | { status: 
 
 export async function recordAgentLogThought(
   principal: AgentRunPrincipal,
-  taskId: number,
+  taskId: TaskId | number,
   input: AgentRunActivityInput,
   idempotencyKey: string | null,
   now = new Date(),

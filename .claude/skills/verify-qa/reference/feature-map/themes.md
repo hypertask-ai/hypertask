@@ -19,28 +19,27 @@
 
 ## Driving it with agent-browser
 
-**Preview check (plain account / isolated preview):** `htpr-8054-graphite-2` is `OWNER_AND_QA` (`e2e/smoke/flag-modes/htpr-8054-graphite-2.json`), so isolated previews and plain accounts hide `Graphite 2`. On `/settings/appearance`, click an always-on theme (`Dark · Graphite`, `Light · Porcelain`, `OLED black · AMOLED`, or `Paper · Dia`) and verify `html[data-theme]` survives reload; never click `Graphite 2` in isolated preview.
+**Preview check (plain account / isolated preview):** Graphite 2 is retired and no account sees it. On `/settings/appearance`, click an always-on theme (`Dark · Graphite`, `Light · Porcelain`, `OLED black · AMOLED`, or `Paper · Dia`) and verify `html[data-theme]` survives reload.
 
-1. Pick an always-on theme (`Dark · Graphite`, `Light · Porcelain`, `OLED black · AMOLED`, or `Paper · Dia`) in Appearance, then reload. Confirm the `theme` cookie and `html[data-theme]` retain the chosen value (for example `graphite`). On QA 985 / owner accounts where `htpr-8054-graphite-2` is on, also pick `Graphite 2` and confirm `graphite-2`.
-2. Switch themes using Ctrl+K (for example `Dark · Graphite` or `Light · Porcelain`; plus `Graphite 2` on Owner + QA). Check both routes select the same saved preference.
-3. Inspect Inbox, Kanban and Task at 1440×900 and 390×844. Graphite 2 has page/sidebar/panels `#17181b`, cards/property rail `#1f2125`, hover `#26282d`, borders `#2a2c31`, text `#ececed`, secondary `#9a9ca1`, quiet labels `#6c6f74`.
-4. Task title is 24px/600; description headings are the standard 16px. Property labels are weight 400 and rows have 16px gaps. IBM Plex Sans stays the font. Tags are unfilled and grey.
-5. Expand and collapse the desktop rail. Every visible rail glyph is Iconoir; other themes retain their original icons.
-6. Repeat the four existing themes, desktop and phone. Compare palette and typography against before-change captures. Nothing is removed, hidden or moved by the new theme.
-7. With `htpr-8054-graphite-2` off, both pickers hide Graphite 2. A saved Graphite 2 cookie resolves to the system theme without being overwritten. Do not switch production flags for this test; cover the off path in the focused theme tests and record the live mode.
-8. On `/settings`, confirm the page title is Settings and the open section is General. Choose Appearance. On desktop, Material (follows device) is absent from the list and from Ctrl+K. A saved Material theme (`src/hooks/MultiPages/HTC/useDarkMode.tsx`, `src/app/layout.tsx`) resolves to the system theme on load.
-9. Desktop Appearance shows the word Appearance once at the top; at 390x844 the card above the list still says Appearance (`htpr-7870-appearance-heading-once` retired; always on).
-10. In AMOLED, turn on an existing settings switch only if one is already on, or read a switch that is already on. The on track is the inner span of the switch: `[role=switch][aria-checked=true] > span`. The on track uses hsl(222 9% 46%), which computes to `rgb(107, 113, 128)`. The custom fields switch in `src/components/Modals/CustomField/ManageCustomFieldsModal.tsx` uses the same on track colour. Porcelain, Graphite, and Dia keep the green on track. Restore the theme cookie when finished.
-11. Probe an inbox split count and a task row time for `font-variant-numeric: tabular-nums`. On a slow network at 390x844, load `/chat`, `/archived` and a ticket with reactions: the composer, the archive tabs and the sub-task row do not move once painted.
+1. Pick an always-on theme (`Dark · Graphite`, `Light · Porcelain`, `OLED black · AMOLED`, or `Paper · Dia`) in Appearance, then reload. Confirm the `theme` cookie and `html[data-theme]` retain the chosen value (for example `graphite`).
+2. Switch themes using Ctrl+K (for example `Dark · Graphite` or `Light · Porcelain`). Check both routes select the same saved preference.
+3. Inspect Inbox, Kanban and Task at 1440×900 and 390×844.
+4. Expand and collapse the desktop rail. Every theme shows the original icons.
+5. Repeat the four existing themes, desktop and phone. Compare palette and typography against before-change captures.
+6. Both pickers hide Graphite 2. A saved Graphite 2 cookie resolves to the system theme without being overwritten.
+7. On `/settings`, confirm the page title is Settings and the open section is General. Choose Appearance. On desktop, Material (follows device) is absent from the list and from Ctrl+K. A saved Material theme (`src/hooks/MultiPages/HTC/useDarkMode.tsx`, `src/app/layout.tsx`) resolves to the system theme on load.
+8. Desktop Appearance shows the word Appearance once at the top; at 390x844 the card above the list still says Appearance (`htpr-7870-appearance-heading-once` retired; always on).
+9. In AMOLED, turn on an existing settings switch only if one is already on, or read a switch that is already on. The on track is the inner span of the switch: `[role=switch][aria-checked=true] > span`. The on track uses hsl(222 9% 46%), which computes to `rgb(107, 113, 128)`. The custom fields switch in `src/components/Modals/CustomField/ManageCustomFieldsModal.tsx` uses the same on track colour. Porcelain, Graphite, and Dia keep the green on track. Restore the theme cookie when finished.
+10. Probe an inbox split count and a task row time for `font-variant-numeric: tabular-nums`. On a slow network at 390x844, load `/chat`, `/archived` and a ticket with reactions: the composer, the archive tabs and the sub-task row do not move once painted.
 
-Live modes: `htpr-8054-graphite-2` defines `defaultMode: "EVERYONE"` in code while `e2e/smoke/flag-modes/htpr-8054-graphite-2.json` pins it to `OWNER_AND_QA` in isolated preview,
+Live modes: Graphite 2 retired (always off),
 `htpr-7870-appearance-heading-once` retired (always on),
 `htpr-7328-rounded-theme` retired (Material removed).
 
 ```bash
 ht-verify open /settings/appearance --wait body
 # title Settings; sidebar Profile > Appearance; always-on list: Follow system, Light · Porcelain,
-# Dark · Graphite, OLED black · AMOLED, Paper · Dia. Graphite 2 appears only for Owner + QA; Material is retired.
+# Dark · Graphite, OLED black · AMOLED, Paper · Dia. Graphite 2 and Material are retired.
 ht-verify click 'text="Dark · Graphite"'
 ht-verify probe html --attr data-theme          # graphite
 ht-verify probe --cookie theme                   # graphite (read after a reload; see gotcha)
@@ -83,7 +82,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - Reading the on-track colour from the switch button returns `rgba(0, 0, 0, 0)`: the visible track is the button's inner span.
 - `ht-verify probe --cookie theme` straight after a pick has reported the cookie absent while `html[data-theme]` already changed; reload the page and probe again before calling the cookie wrong.
 - Desktop Appearance still shows Appearance on the card above the theme list (`htpr-7870-appearance-heading-once` retired; always on).
-- Clicking `Graphite 2` in isolated preview or on a plain account fails because `htpr-8054-graphite-2` is `OWNER_AND_QA` and hides that option.
+- Clicking `Graphite 2` fails because the theme is retired and no picker offers it.
 - An AMOLED settings switch or the custom fields switch that is on does not take the AMOLED primary.
 - A count or time still changes width, or the archive tabs, phone chat composer or ticket sub-task row jump while loading.
 

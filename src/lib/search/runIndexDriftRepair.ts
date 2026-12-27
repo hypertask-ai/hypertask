@@ -1,3 +1,4 @@
+import type { TaskId } from "@/lib/ids";
 import { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/prisma";
@@ -42,8 +43,8 @@ type CommentDrift = (task: DriftTask, indexed: IndexedCommentCopy | null) => boo
 
 type DriftDeps = {
   loadPage: (afterId: number, take: number) => Promise<Page>;
-  reindexTask: (taskId: number) => Promise<unknown>;
-  reindexComments: (taskId: number) => Promise<unknown>;
+  reindexTask: (taskId: TaskId | number) => Promise<unknown>;
+  reindexComments: (taskId: TaskId | number) => Promise<unknown>;
   today: () => string;
   now?: () => number;
   commentDrift?: CommentDrift;

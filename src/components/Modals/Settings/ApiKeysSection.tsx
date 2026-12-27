@@ -1,9 +1,7 @@
 "use client";
 
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7732_BASETEN_BYOK_FLAG } from "@/lib/flags/definitions/htpr-7732-baseten-byok";
 import { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG } from "@/lib/flags/definitions/htpr-8049-always-use-this-key";
-import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 
 import type { CSSProperties } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,7 +15,6 @@ import {
 } from "@/lib/aiProviders";
 import {
   SAVE_DEBOUNCE_MS,
-  basetenRow,
   gatewayRow,
   providerRows,
   type ByokKeyRow,
@@ -727,18 +724,16 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
 };
 
 const ApiKeysSection = () => {
-  const basetenEnabled = useFlag(HTPR_7732_BASETEN_BYOK_FLAG);
-  const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
   const haikuDefaultEnabled = true;
   const haiku55Enabled = true;
-  const flagProviderRows = grokGemini4Enabled ? providerRows : providerRows.filter((row) => row.source !== "xai");
+  const flagProviderRows = providerRows.filter((row) => row.source !== "xai");
   const visibleProviderRows = haikuDefaultEnabled || haiku55Enabled
-    ? flagProviderRows.map((row) => ({ ...row, modelLabels: row.modelLabels.filter((label) => label !== "Haiku 4.5" && (grokGemini4Enabled || label !== "Gemini 4 Argon")) }))
-    : flagProviderRows.map((row) => ({ ...row, modelLabels: row.modelLabels.filter((label) => grokGemini4Enabled || label !== "Gemini 4 Argon") }));
+    ? flagProviderRows.map((row) => ({ ...row, modelLabels: row.modelLabels.filter((label) => label !== "Haiku 4.5" && label !== "Gemini 4 Argon") }))
+    : flagProviderRows.map((row) => ({ ...row, modelLabels: row.modelLabels.filter((label) => label !== "Gemini 4 Argon") }));
 
   const { billing } = useSettingsTeam();
   if (!billing || billing.storePlanId === "Free") return null;
-  return <ApiKeysSectionContent visibleProviderRows={basetenEnabled ? [...visibleProviderRows, basetenRow] : visibleProviderRows} />;
+  return <ApiKeysSectionContent visibleProviderRows={visibleProviderRows} />;
 };
 
 export default ApiKeysSection;

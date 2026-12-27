@@ -52,6 +52,8 @@ function topBar({ pathname, hydrated = false, currentUser = null, boardUsable = 
     "@/lib/configs/general.config": General,
     "@/hooks/General/useHydrated": { useHydrated: () => hydrated },
     "./MobileTopBarActions": Actions,
+    "./PhoneTicketTopBar": { default: () => null },
+    "@/hooks/useFlag": { useFlag: () => false },
     "./MobileHeaderStrip": { default: () => null },
     "./MobileTitleSheet": { default: () => null },
   }).default;

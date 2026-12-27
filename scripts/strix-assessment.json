@@ -13,7 +13,7 @@
   },
   "regular-api": {
     "repository": "app",
-    "files": ["src/proxy.ts", "src/lib/auth/getSessionUser.ts", "src/lib/auth/serverUser.ts", "src/pages/api/users/getById.ts"]
+    "files": ["src/proxy.ts", "src/lib/auth/getSessionUser.ts", "src/lib/auth/serverUser.ts", "src/app/api/users/getById/route.ts"]
   },
   "native-cli": {
     "repository": "cli",
