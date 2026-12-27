@@ -132,6 +132,22 @@ test('oversized legacy requests are still counted and preserve the rejection', a
   }
 })
 
+test('PUT, PATCH and DELETE on /mcp return JSON Problem Details with Allow and CORS headers', async () => {
+  for (const method of ['PUT', 'PATCH', 'DELETE']) {
+    const result = await call('/mcp', method)
+    const detail = `Method ${method} not allowed. Allowed: POST, OPTIONS`
+    assert.equal(result.status, 405)
+    assert.equal(result.headers.get('content-type'), 'application/problem+json')
+    assert.equal(result.headers.get('allow'), 'POST, OPTIONS')
+    assert.equal(result.headers.get('access-control-allow-origin'), '*')
+    assert.equal(result.headers.get('access-control-allow-methods'), 'POST, OPTIONS')
+    assert.deepEqual(await result.json(), {
+      success: false, code: 'method_not_allowed', type: 'about:blank', title: 'Method Not Allowed',
+      status: 405, detail, instance: '/mcp', error: detail,
+    })
+  }
+})
+
 test('the current /mcp transport does not contribute to the legacy counter', async () => {
   assert.equal((await call('/mcp')).status, 405)
   assert.equal(captures.length, 0)
