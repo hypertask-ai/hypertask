@@ -150,18 +150,15 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const wasUnverified = !existingUser?.emailVerified && !existingUser?.UserSetting?.isVerified
-    const endsEverySession = wasUnverified && existingUser !== null &&
-      (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userData.id))
-    if (endsEverySession && !(await endAllSessionsForUser(userData.id))) {
-      console.error('Email sign-in could not end the earlier sessions for user', userData.id)
+    if (existingUser && !existingUser.emailVerified && !existingUser.UserSetting?.isVerified) {
+      const ended = (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userData.id))
+        ? await endAllSessionsForUser(userData.id)
+        : !isVerificationToken || await revokeOtherUserSessions(userData.id)
+      if (!ended) console.error('Email verification could not end the earlier sessions for user', userData.id)
     }
 
     if (isVerificationToken && userData.UserSetting) {
       console.log('📧 Email verification token - setting isVerified to true')
-      if (wasUnverified && !endsEverySession && !(await revokeOtherUserSessions(userData.id))) {
-        console.error('Email verification could not end the earlier sessions for user', userData.id)
-      }
       await prisma.userSetting.update({
         where: { id: userData.UserSetting.id },
         data: { isVerified: true },

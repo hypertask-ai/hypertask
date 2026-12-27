@@ -128,6 +128,13 @@ async function setLegacyCookiesForUser(ctx: LegacyCookieCtx, userId: UserId | nu
   return userData
 }
 
+export async function endSessionsBeforeEmailProof(userId: UserId | number, currentToken: string): Promise<void> {
+  if (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userId)) {
+    const ended = await endAllSessionsForUser(userId, { exceptBetterAuthToken: currentToken })
+    if (!ended) console.error('Email sign-in could not end the earlier sessions for user', userId)
+  }
+}
+
 export function legacyCookiePlugin() {
   return {
     id: 'legacy-cookie-bridge',
@@ -210,13 +217,8 @@ export function legacyCookiePlugin() {
             const userId = Number(newSession.user.id)
             if (!Number.isFinite(userId)) return
 
-            if (
-              ctx.request &&
-              newlyProvenEmailRequests.delete(ctx.request) &&
-              (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userId))
-            ) {
-              const ended = await endAllSessionsForUser(userId, { exceptBetterAuthToken: newSession.session.token })
-              if (!ended) console.error('Email sign-in could not end the earlier sessions for user', userId)
+            if (ctx.request && newlyProvenEmailRequests.delete(ctx.request)) {
+              await endSessionsBeforeEmailProof(userId, newSession.session.token)
             }
 
             if (ctx.path === '/callback/google' && ctx.request && newGoogleSignupRequests.get(ctx.request) === userId) {
