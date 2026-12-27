@@ -3,6 +3,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { NextRequest } = require('next/server');
 const { loadModule } = require('./helpers/loadModule.cjs');
+const { stubFlags } = require('./helpers/flags.cjs');
 const root = path.resolve(__dirname, '..');
 const jiti = require('jiti')(__filename, { interopDefault: true, alias: { '@': path.join(root, 'src') }, cache: false });
 const { createCommentSaveHandler } = jiti(path.join(root, 'src/lib/mcp/comments/commentSaveHandler.ts'));
@@ -143,6 +144,7 @@ test('the person starred list shows only person markers', async () => {
         project: { findMany: async () => [{ id: 15 }] },
       },
     },
+    '@/lib/flags': stubFlags({ 'htpr-11146-hide-trashed-nested': true }),
     '@/utils/controllers/projects/getAllIncludes': { projectContentAccessWhere: () => ({}) },
   });
   assert.equal((await getAllStarred(6)).status, 200);

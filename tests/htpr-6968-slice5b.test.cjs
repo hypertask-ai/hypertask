@@ -348,7 +348,7 @@ test("real orphan query preserves createdAt ranking, full subtasks and the neste
     const result = await invoke(fx, "searchOrphans", {}, target);
     assert.equal(JSON.stringify(result.body), JSON.stringify({ status: 200, json: orphanRows }));
     assert.deepEqual(queries.at(-1).orderBy, { createdAt: "desc" });
-    assert.equal(queries.at(-1).select.subTasks, true);
+    assert.deepEqual(queries.at(-1).select.subTasks, { where: { status: { not: "Deleted" } } });
   }
   assert.deepEqual(queries[0], queries[1]);
 });

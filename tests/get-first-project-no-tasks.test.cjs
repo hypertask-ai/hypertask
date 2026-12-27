@@ -35,8 +35,8 @@ test("YPER4-388: getFirst returns the first board without loading its tasks", as
   }
 });
 
-test("YPER4-388: board archive, delete and leave keep the task list they always returned", async () => {
+test("YPER4-388: board archive, delete and leave keep their live task list", async () => {
   await getFirst(6, { withTasks: true });
   assert.ok(reads.length >= 1);
-  for (const args of reads) assert.equal(args.include.tasks, true);
+  for (const args of reads) assert.deepEqual(args.include.tasks, { where: { status: { not: "Deleted" } } });
 });
