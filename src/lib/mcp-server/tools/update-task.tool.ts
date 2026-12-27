@@ -10,11 +10,7 @@ export const updateTaskTool = {
   name: TOOL_METADATA.UPDATE_TASK.name,
   description: TOOL_METADATA.UPDATE_TASK.description,
   parameters: UpdateTaskBaseSchema,
-  execute: async (
-    args: unknown,
-    context: any,
-    invocation?: { requestId: string; clientFingerprint: string }
-  ) => {
+  execute: async (args: unknown, context: any) => {
     const normalizedArgs = normalizeTaskInput(args as Record<string, any>);
     
     const validatedInput = normalizedArgs;
@@ -22,7 +18,7 @@ export const updateTaskTool = {
     return executeWithService(
       context,
       TaskService,
-      (service) => service.updateTask(validatedInput, invocation),
+      (service) => service.updateTask(validatedInput),
       validatedInput
     );
   },
