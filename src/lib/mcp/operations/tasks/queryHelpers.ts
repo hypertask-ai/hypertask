@@ -1,8 +1,10 @@
 import type { Prisma } from '@prisma/client'
 import { NextResponse } from 'next/server'
 
+import { PROBLEM_CONTENT_TYPE, problemFields } from '@/lib/api/problemDetails'
 import type { TaskId } from '@/lib/ids'
-import { parseUpdatedSince } from '@/lib/mcp/listQuery'
+import { buildFieldError } from '@/lib/mcp/fieldError'
+import { parseUpdatedSince, projectRows, unknownProjectionFields } from '@/lib/mcp/listQuery'
 
 function attachmentDownloadHint(taskId: TaskId, attachmentId: number) {
   return `GET /api/mcp/tasks/attachments?task_id=${taskId}&attachment_id=${attachmentId} with the same bearer token. fileSource is not an agent download.`
@@ -54,6 +56,27 @@ function validationError(message: string) {
     },
     { status: 400 }
   )
+}
+
+function rejectUnknownTaskFields(
+  fields: string[],
+  knownFields: readonly string[],
+  request: Request,
+): NextResponse | null {
+  if (fields.length === 0) return null
+  const allowed = ['ticket', ...knownFields]
+  const unknown = unknownProjectionFields(fields, allowed)
+  if (unknown.length === 0) return null
+  const message = `fields must be a comma-separated subset of: ${allowed.join(', ')} (not known: ${unknown.join(', ')})`
+  return NextResponse.json(
+    { ...buildFieldError('invalid_field', 'fields', message, allowed), ...problemFields(400, message, request) },
+    { status: 400, headers: { 'Content-Type': PROBLEM_CONTENT_TYPE } },
+  )
+}
+
+function projectTaskRows<T extends { ticketNumber?: unknown }>(rows: T[], fields: string[]): T[] {
+  if (fields.length === 0) return rows
+  return projectRows(rows.map((row) => ({ ...row, ticket: row.ticketNumber })), fields)
 }
 
 function parsePositiveIntegerParam(searchParams: URLSearchParams, name: string, aliases: readonly string[] = []): { ok: true; value: number | null } | { ok: false; response: NextResponse } {
@@ -146,6 +169,8 @@ export {
   findInvalidDateParam,
   parseNonNegativeIntegerParam,
   parsePositiveIntegerParam,
+  projectTaskRows,
+  rejectUnknownTaskFields,
   validationError,
   withAttachmentDownloadHints,
 }

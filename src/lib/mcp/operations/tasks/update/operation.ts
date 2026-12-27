@@ -105,7 +105,7 @@ export async function POST(request: NextRequest) {
               clientIdempotencyKey,
               requestBodyForHashing,
               persistTaskUpdates,
-              ctx.teamScope != null ? ctx.agentId : undefined, ctx.teamScope
+              ctx.agentId, ctx.teamScope
             ) as Promise<UpdateTaskResponse>,
         })
     )

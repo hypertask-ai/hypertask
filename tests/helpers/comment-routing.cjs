@@ -3,7 +3,7 @@ const { load } = require('../task-route-loader.cjs')
 function setup(options = {}) {
   const calls = { comments: [], runs: [], activities: [], broadcasts: [], urls: [], flags: [], idempotency: [] }
   const user = { id: 6, displayName: 'Owner' }
-  const ctx = { user, agentId: options.human ? null : 'agent-1', teamScope: null }
+  const ctx = { user, agentId: options.human ? null : options.agentId ?? 'agent-1', teamScope: null }
   const cache = new Map()
   const stubs = {
     ...(options.skillContext ? { '@/lib/mcp/skills/context': options.skillContext } : {}),
@@ -58,7 +58,7 @@ function setup(options = {}) {
     '@/lib/mcp/tasks/validators': { CONTENT_TYPE_ALLOWED_VALUES: ['html', 'markdown'] },
     '@/lib/mcp/comments/activityMetadata': {},
     '@/lib/mcp/agents/scopes': { requireRole: async () => null },
-    '@/lib/mcp/idempotency/idempotencyStore': {
+    '@/lib/mcp/idempotency/idempotencyStore': options.idempotencyStore ?? {
       IdempotencyAccessError: class extends Error {},
       IdempotencyInProgressError: class extends Error {},
       normalizeIdempotencyKey: (key) => key,
