@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { PROBLEM_CONTENT_TYPE, problemFields } from '@/lib/api/problemDetails'
+import { REFUSAL_REASON } from '@/lib/api/refusalReason'
 import type { McpRateLimitDecision } from '@/lib/mcp/rateLimitDecision'
 
 export type McpRateLimitReply = (request: Request, decision: McpRateLimitDecision) => NextResponse | null
@@ -31,7 +32,7 @@ export const reportedRateLimitReply: McpRateLimitReply = (request, decision) => 
       success: false,
       error: RATE_LIMIT_MESSAGE,
       message: RATE_LIMIT_MESSAGE,
-      code: 'rate_limit_exceeded',
+      code: REFUSAL_REASON.rateLimited,
       ...problemFields(429, RATE_LIMIT_MESSAGE, request),
     },
     {

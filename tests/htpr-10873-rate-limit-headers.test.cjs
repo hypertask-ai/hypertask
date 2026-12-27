@@ -23,6 +23,7 @@ function harness(t, { on = true, used = 0 } = {}) {
       'htpr-10150-relaxed-mcp-rate-limits': false,
       'htpr-10873-rate-limit-headers': on,
       'htpr-10896-shared-agent-rate-limit': false,
+      'htpr-11108-user-rate-limit-fallback': true,
     }),
     '@/lib/redis': { getRedis: async () => ({ incr: async () => ++count, expire: async () => 1 }) },
     '@/lib/mcp/rateLimitHeaders': rateLimitHeaders,
@@ -71,7 +72,7 @@ test('a refused reply is Problem Details with the quota headers, Retry-After and
   assert.equal(response.headers.get('Retry-After'), '30')
   assert.deepEqual(quota(response), ['120', '0', '120'])
   assert.deepEqual(await response.json(), {
-    success: false, error: MESSAGE, message: MESSAGE, code: 'rate_limit_exceeded',
+    success: false, error: MESSAGE, message: MESSAGE, code: 'rate_limited',
     type: 'about:blank', title: 'Too Many Requests', status: 429, detail: MESSAGE, instance: '/api/v1/tasks',
   })
 })
