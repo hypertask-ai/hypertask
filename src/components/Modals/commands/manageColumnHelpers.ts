@@ -9,10 +9,17 @@ import type {
 } from "@/models/model";
 
 type ColumnId = ISection["id"];
+type ProjectEdit = (project: IProject) => IProject;
 type ColumnListEdit = (
   list?: ISection[],
   original?: ISection[],
 ) => ISection[] | undefined;
+
+export type ColumnEdits = {
+  section_title?: string;
+  isDone?: boolean;
+  wipLimit?: number | null;
+};
 
 const isColumn = (columnId: ColumnId) => (section: ISection) =>
   (section.id ?? section.sectionId) === columnId;
@@ -45,30 +52,45 @@ export const updateColumnList = (
           : section,
       );
 
-export const mapCachedProjects = (
+export const getColumnsQueryKey = (
+  prefix: string,
+  projectId: IProject["id"] | undefined,
+  userId: IUser["id"],
+) => [prefix, projectId, userId];
+
+export const findCachedProject = (
   cached: IProjectsAll | undefined,
-  update: (project: IProject) => IProject,
-) =>
-  cached
-    ? { ...cached, updatedProjects: cached.updatedProjects.map(update) }
-    : cached;
+  projectId: IProject["id"] | undefined,
+) => cached?.updatedProjects.find((project) => project.id === projectId);
+
+export const mapCachedProjects =
+  (update: ProjectEdit) => (cached: IProjectsAll | undefined) =>
+    cached
+      ? { ...cached, updatedProjects: cached.updatedProjects.map(update) }
+      : cached;
+
+export const mapProjectList =
+  (update: ProjectEdit) => (projects: IProject[] | undefined) =>
+    projects?.map(update);
+
+export const editProjectById =
+  (projectId: IProject["id"], edit: ProjectEdit): ProjectEdit =>
+  (project) =>
+    project.id === projectId ? edit(project) : project;
 
 export const editProjectColumns = (
-  project: IProject,
   projectId: IProject["id"],
   edit: ColumnListEdit,
   original?: IProject,
-): IProject =>
-  project.id === projectId
-    ? {
-        ...project,
-        section: edit(project.section, original?.section),
-        sections: edit(project.sections, original?.sections) ?? project.sections,
-        filteredSections:
-          edit(project.filteredSections, original?.filteredSections) ??
-          project.filteredSections,
-      }
-    : project;
+): ProjectEdit =>
+  editProjectById(projectId, (project) => ({
+    ...project,
+    section: edit(project.section, original?.section),
+    sections: edit(project.sections, original?.sections) ?? project.sections,
+    filteredSections:
+      edit(project.filteredSections, original?.filteredSections) ??
+      project.filteredSections,
+  }));
 
 export const patchColumn =
   (columnId: ColumnId, patch: Partial<ISection>): ColumnListEdit =>
@@ -76,6 +98,10 @@ export const patchColumn =
     list?.map((section) =>
       isColumn(columnId)(section) ? { ...section, ...patch } : section,
     );
+
+export const patchOpenColumn =
+  (columnId: ColumnId, patch: Partial<ISection>) => (section: ISection | null) =>
+    section && isColumn(columnId)(section) ? { ...section, ...patch } : section;
 
 export const removeColumn =
   (columnId: ColumnId): ColumnListEdit =>
@@ -142,6 +168,25 @@ export const getColumnPatch = (
   }
   return section;
 };
+
+export const getRenamedFields = (
+  title: string,
+  isDone: boolean,
+  edits?: ColumnEdits,
+) => ({
+  section_title: edits?.section_title ?? title,
+  isDone: edits?.isDone ?? isDone,
+});
+
+export const getTaskCountLabel = (taskCount: number) =>
+  `${taskCount} ${taskCount === 1 ? "task" : "tasks"}`;
+
+export const toSelectedIds = <TId extends number | string>(
+  id: TId | null | undefined,
+): TId[] => (id ? [id] : []);
+
+export const buildNobodyOption = (assigned: boolean) =>
+  ({ id: 0, displayName: "Nobody", assigned }) as IUser;
 
 export const getAutoAssignName = (
   section: ISection | null,

@@ -101,7 +101,7 @@ export function withQstashSignature(handler: NextApiHandler): NextApiHandler {
   };
 }
 
-export function withQstashRouteSignature(handler: (request: Request) => Promise<Response>) {
+export function withQstashSignatureAppRouter(handler: (request: Request) => Promise<Response>) {
   return async (request: Request): Promise<Response> => {
     assertQstashRuntimeEnv();
     if (!request.headers.get("upstash-signature")) {

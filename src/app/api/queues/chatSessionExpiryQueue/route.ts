@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { withQstashRouteSignature } from "@/lib/qstash";
+import { withQstashSignatureAppRouter } from "@/lib/qstash";
 import { invokeChatSessionExpiry } from "@/utils/controllers/ai-chat/invokeChatSessionExpiry";
 
 export const runtime = "nodejs";
 
 const expiryJobSchema = z.object({ sessionId: z.string() });
 
-const handler = withQstashRouteSignature(async (request) => {
+const handler = withQstashSignatureAppRouter(async (request) => {
   try {
     const job = expiryJobSchema.safeParse(await request.json());
     if (!job.success) return NextResponse.json({ ok: false }, { status: 500 });
