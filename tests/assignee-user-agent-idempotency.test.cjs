@@ -2,6 +2,9 @@ const identity = require("./helpers/loadModule.cjs").loadModule("src/lib/identit
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
+const { stubFlags } = require("./helpers/flags.cjs");
+const flagKey = "htpr-11154-merge-assignee-removers";
+
 const load = (file, stubs) => require("./helpers/loadModule.cjs").loadModule(file, { "@/lib/identity": identity, ...stubs });
 
 const matches = (row, where) =>
@@ -23,7 +26,7 @@ const matches = (row, where) =>
     return row[key] === value;
   });
 
-test("a human assignment coexists with an agent owned by the same user", async () => {
+for (const merged of [true, false]) test(`a human assignment coexists with an agent owned by the same user, merged remover ${merged ? "on" : "off"}`, async () => {
   const owner = {
     id: 6,
     email: "owner@example.test",
@@ -133,6 +136,7 @@ test("a human assignment coexists with an agent owned by the same user", async (
   const stubs = {
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/models/model": {},
+    "@/lib/flags": { HTPR_11154_MERGE_ASSIGNEE_REMOVERS_FLAG: flagKey, ...stubFlags({ [flagKey]: merged }) },
     "../FCM": {},
     "../activities/createAssignedActivity": {
       __esModule: true,

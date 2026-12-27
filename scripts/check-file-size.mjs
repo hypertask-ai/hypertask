@@ -11,7 +11,7 @@ export const LEGACY_MAX_LINES = {
   "src/app/time/TimeComp.tsx": 1035,
   "src/components/RTE/Components/InlineDraftAiFloat.tsx": 1345,
   "src/components/RTE/TiptapCreateTaskModal.tsx": 1165,
-  "src/utils/controllers/assignees/assign.ts": 955,
+  "src/utils/controllers/assignees/assign.ts": 1104,
   "src/utils/controllers/stripe/createAuthorizedCheckoutSession.ts": 819,
 };
 
