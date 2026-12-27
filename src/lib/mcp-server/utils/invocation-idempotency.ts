@@ -8,8 +8,8 @@ export {
   deriveScriptCallIdempotencyKey,
   hashCodeModeScript,
   normalizeScriptRunKey,
-} from './script-run-key';
-export type { ScriptCallIdentity, ScriptRunKeyStore, ScriptRunScope } from './script-run-key';
+} from './script-run-idempotency';
+export type { ScriptCallIdentity, ScriptRunKeyStore, ScriptRunScope } from './script-run-idempotency';
 
 export interface McpInvocationIdentity {
   requestId: string;
