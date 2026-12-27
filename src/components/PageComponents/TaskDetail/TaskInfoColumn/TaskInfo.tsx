@@ -57,6 +57,7 @@ import {
   type ICustomFieldValue,
   type ITaskInfoContainer,
 } from "./taskInfoHelpers";
+import { railLabels, railTooltips } from "./taskInfoRailProps";
 import { customFieldInputKeyDown, nextSectionForTask, useCustomFieldRowState, useCustomFieldSelections, useWaitingOnRail } from "./useTaskInfoLogic";
 
 const TaskInfo = (props: ITaskInfoContainer) => {
@@ -116,15 +117,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
   const idRow = currentTask?.ticketNumber && (
     <TaskInfoRow>
       <>
-        <LocalRightSideInfo
-          onClick={() => copyTicketNumber(currentTask.ticketNumber ?? "")}
-          title="ID"
-          left={0}
-          bottom={-40}
-          tooltipText="Copy task ID"
-          key={"ID"}
-          KeyCombination={[isApple ? "CMD" : "CTRL", "SHIFT", "I"]}
-        />
+        <LocalRightSideInfo onClick={() => copyTicketNumber(currentTask.ticketNumber ?? "")} {...railLabels.id(isApple)} />
 
         <TaskInfoValue
           onClick={() => copyTicketNumber(currentTask.ticketNumber ?? "")}
@@ -134,20 +127,8 @@ const TaskInfo = (props: ITaskInfoContainer) => {
             className="task-ticket-id"
             title={currentTask.ticketNumber.toUpperCase() ?? ""}
           />
-          <Tooltip
-            portal
-            left={0}
-            bottom={-40}
-            keyCombination={[isApple ? "CMD" : "CTRL", "I"]}
-            text={"Copy task title & ID"}
-          />
-          <Tooltip
-            portal
-            left={0}
-            bottom={-75}
-            text="Copy task ID"
-            keyCombination={[isApple ? "CMD" : "CTRL", "SHIFT", "I"]}
-          />
+          <Tooltip portal {...railTooltips.copyTitleAndId(isApple)} />
+          <Tooltip portal {...railTooltips.copyId(isApple)} />
         </TaskInfoValue>
       </>
     </TaskInfoRow>
@@ -162,28 +143,14 @@ const TaskInfo = (props: ITaskInfoContainer) => {
 
         return (
           <>
-            <LocalRightSideInfo
-              onClick={toggleMoveModal}
-              title="Status"
-              left={0}
-              bottom={-40}
-              tooltipText="Change Status"
-              key="Status"
-              KeyCombination={["M"]}
-            />
+            <LocalRightSideInfo onClick={toggleMoveModal} {...railLabels.status} />
             <TaskInfoValue className="w-full">
               <span className="inline-flex max-w-full flex-wrap gap-1.5 items-center">
                 <span
                   onClick={toggleMoveModal}
                   className="relative group inline-flex max-w-full min-w-0 cursor-pointer"
                 >
-                  <Tooltip
-                    portal
-                    left={0}
-                    bottom={-40}
-                    text="Change Status"
-                    keyCombination={["M"]}
-                  />
+                  <Tooltip portal {...railTooltips.status} />
                   <ClickableSpan title={currentTask?.section ?? ""} />
                 </span>
                 {next && (
@@ -195,13 +162,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
                       size={11}
                       className="mb-[2px] hover:text-white-black"
                      strokeWidth={1.75}/>
-                  <Tooltip
-                    portal
-                    left={0}
-                      bottom={-40}
-                      text={`Move task to ${next.section_title}`}
-                      keyCombination={["SHIFT", "L, →"]}
-                    />
+                    <Tooltip portal {...railTooltips.moveToSection(next.section_title)} />
                   </span>
                 )}
               </span>
@@ -213,16 +174,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
   );
   const projectRow = (
     <TaskInfoRow>
-      <LocalRightSideInfo
-        onClick={() => toggleMoveToBoardModal()}
-        title={"Project"}
-        left={0}
-        bottom={-40}
-        tooltipText="Change Project"
-        key={"Change Project"}
-        KeyCombination={["SHIFT", "M"]}
-        className=""
-      />
+      <LocalRightSideInfo onClick={() => toggleMoveToBoardModal()} {...railLabels.project} className="" />
 
       <TaskInfoValue className="w-full cursor-pointer">
         <span className="inline-flex max-w-full flex-wrap items-center gap-1.5">
@@ -230,13 +182,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
             onClick={() => toggleMoveToBoardModal()}
             className="relative group inline-flex max-w-full min-w-0"
           >
-            <Tooltip
-              portal
-              left={0}
-              bottom={-40}
-              text="Change Project"
-              keyCombination={["SHIFT", "M"]}
-            />
+            <Tooltip portal {...railTooltips.project} />
             <ClickableSpan title={_parsedTask?.project?.title ?? ""} />
           </span>
           {} {}
@@ -248,13 +194,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
               size={11}
               className="mb-[2px] scale-x-[-1] hover:text-white-black"
              strokeWidth={1.75}/>
-            <Tooltip
-              portal
-              left={0}
-              bottom={-40}
-              text="Go to Project"
-              keyCombination={["G", null, "B"]}
-            />
+            <Tooltip portal {...railTooltips.goToProject} />
           </span>
         </span>
       </TaskInfoValue>
@@ -287,14 +227,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
 
       {(currentTask.waitingOnUserId || (currentTask.waitingOnAgent)) && (
         <TaskInfoRow>
-          <LocalRightSideInfo
-            onClick={openWaitingOnPicker}
-            title="Waiting on"
-            left={0}
-            bottom={-40}
-            tooltipText="Change blocked by person"
-            KeyCombination={["B"]}
-          />
+          <LocalRightSideInfo onClick={openWaitingOnPicker} {...railLabels.waitingOn} />
           <TaskInfoValue
             onClick={openWaitingOnPicker}
             className="cursor-pointer group"
@@ -358,27 +291,13 @@ const TaskInfo = (props: ITaskInfoContainer) => {
 
       {filled.dueDate && (
       <TaskInfoRow>
-        <LocalRightSideInfo
-          onClick={toggleDueDate}
-          title="Due date"
-          left={0}
-          bottom={-40}
-          tooltipText="Set due date"
-          key={"due date"}
-          KeyCombination={["D"]}
-        />
+        <LocalRightSideInfo onClick={toggleDueDate} {...railLabels.dueDate} />
 
         <TaskInfoValue
           onClick={() => toggleDueDate()}
           className="cursor-pointer group"
         >
-          <Tooltip
-            portal
-            left={0}
-            bottom={-40}
-            text="Set due date"
-            keyCombination={["D"]}
-          />
+          <Tooltip portal {...railTooltips.dueDate} />
           <Suspense fallback={<></>}>
             {currentTask?.dueDate ? (
               <DueDateLabel
@@ -400,17 +319,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
 
       {currentTask?.startDate && (
         <TaskInfoRow>
-          <LocalRightSideInfo
-            onClick={() =>
-              setShowCommands({ show: true, mode: CommandMode.SetStartDate })
-            }
-            title="Start date"
-            left={0}
-            bottom={-40}
-            tooltipText="Set start date"
-            key={"start date"}
-            KeyCombination={null}
-          />
+          <LocalRightSideInfo onClick={() => setShowCommands({ show: true, mode: CommandMode.SetStartDate })} {...railLabels.startDate} />
           <TaskInfoValue
             onClick={() =>
               setShowCommands({ show: true, mode: CommandMode.SetStartDate })
@@ -433,17 +342,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
 
       {currentTask?.recurrence && (
         <TaskInfoRow>
-          <LocalRightSideInfo
-            onClick={() =>
-              setShowCommands({ show: true, mode: CommandMode.SetRecurrence })
-            }
-            title="Repeats"
-            left={0}
-            bottom={-40}
-            tooltipText="Change repeat"
-            key={"repeats"}
-            KeyCombination={null}
-          />
+          <LocalRightSideInfo onClick={() => setShowCommands({ show: true, mode: CommandMode.SetRecurrence })} {...railLabels.repeats} />
           <TaskInfoValue
             onClick={() =>
               setShowCommands({ show: true, mode: CommandMode.SetRecurrence })
@@ -467,27 +366,13 @@ const TaskInfo = (props: ITaskInfoContainer) => {
 
       {filled.priority && (
       <TaskInfoRow>
-        <LocalRightSideInfo
-          onClick={togglePriorityModal}
-          title="Priority"
-          left={0}
-          bottom={-40}
-          tooltipText="Set priority"
-          key={"priority"}
-          KeyCombination={["P"]}
-        />
+        <LocalRightSideInfo onClick={togglePriorityModal} {...railLabels.priority} />
 
         <TaskInfoValue
           onClick={() => togglePriorityModal()}
           className="cursor-pointer group"
         >
-          <Tooltip
-            portal
-            left={0}
-            bottom={-40}
-            text="Set priority"
-            keyCombination={["P"]}
-          />
+          <Tooltip portal {...railTooltips.priority} />
           <Suspense fallback={<></>}>
             {priority_ ? (
               <PriorityLabelComponent
@@ -505,27 +390,13 @@ const TaskInfo = (props: ITaskInfoContainer) => {
 
       {filled.size && (
       <TaskInfoRow>
-        <LocalRightSideInfo
-          onClick={toggleEstimateModal}
-          title="Task size"
-          left={0}
-          bottom={-40}
-          tooltipText="Set task size"
-          key={"task size"}
-          KeyCombination={["S"]}
-        />
+        <LocalRightSideInfo onClick={toggleEstimateModal} {...railLabels.size} />
 
         <TaskInfoValue
           onClick={() => toggleEstimateModal()}
           className="cursor-pointer group"
         >
-          <Tooltip
-            portal
-            left={0}
-            bottom={-40}
-            text="Set task size"
-            keyCombination={["S"]}
-          />
+          <Tooltip portal {...railTooltips.size} />
           <Suspense fallback={<></>}>
             <ClickableSpan
               title={
@@ -539,15 +410,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
 
       {filled.tags && (
       <TaskInfoRow alignTop>
-        <LocalRightSideInfo
-          onClick={toggleLabelModal}
-          title="Tags"
-          left={0}
-          bottom={-40}
-          tooltipText="Set tags"
-          key={"tags"}
-          KeyCombination={["T"]}
-        />
+        <LocalRightSideInfo onClick={toggleLabelModal} {...railLabels.tags} />
 
         {labelsFromTQ?.length > 0 ? (
           <TaskInfoValue
@@ -574,13 +437,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
             className="text-start cursor-pointer group"
           >
             <ClickableSpan title="No tags" />
-            <Tooltip
-              portal
-              left={0}
-              bottom={-40}
-              text="Set tags"
-              keyCombination={["T"]}
-            />
+            <Tooltip portal {...railTooltips.tags} />
           </TaskInfoValue>
         )}
       </TaskInfoRow>
