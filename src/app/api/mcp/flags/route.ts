@@ -163,6 +163,7 @@ export async function PATCH(request: NextRequest) {
           editedAt: true, editedByUserId: true, editedByAgentId: true, createdAt: true, taskId: true,
         } as const;
         const comment = await tx.comment.findFirst({
+          relationLoadStrategy: "join",
           where: { id: commentId, editedAt: null, task: taskWhere },
           select: { ...commentSelect, task: { select: { id: true, section: true, blockerCommentId: true, waitingOnUserId: true, waitingOnAgentId: true } } },
         });

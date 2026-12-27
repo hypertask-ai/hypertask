@@ -215,11 +215,8 @@ async function main() {
       "utf8",
     ),
   ]);
-  assert.match(controller, /json: redactSharedComments\(comments\)/);
-  assert.match(
-    controller,
-    /return redactAgentIdentitiesForPublicShare\(shared\)/,
-  );
+  assert.match(controller, /json: redactSharedComments\(comments\)\.map\(toPublicSharedComment\)/);
+  assert.match(controller, /return toPublicSharedTask\(shared\)/);
   assert.match(
     createShareLinkApi,
     /taskShared: redactAgentIdentitiesForPublicShare\(taskShared\)/,

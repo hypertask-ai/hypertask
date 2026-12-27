@@ -44,6 +44,7 @@ function rateLimitHarness({ flagOn, redis = counterRedis() } = {}) {
       },
       'htpr-10873-rate-limit-headers': false,
       'htpr-10896-shared-agent-rate-limit': false,
+      'htpr-11108-user-rate-limit-fallback': false,
     }),
     '@/lib/redis': { getRedis: async () => redis },
     './session': {

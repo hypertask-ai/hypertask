@@ -82,7 +82,6 @@ export default async function Page(
       <SharedTaskPageFooter
         shareType={sharedTask.shareType}
         shareId={sharedTask.id}
-        sharedUserEmail={sharedTask.user.email}
         checkBoardMember={checkBoardMember}
         stackedOnPhone
       >
@@ -101,7 +100,6 @@ export default async function Page(
       <SharedTaskPageFooter
         shareType={sharedTask.shareType}
         shareId={sharedTask.id}
-        sharedUserEmail={sharedTask.user.email}
         checkBoardMember={checkBoardMember}
         stackedOnPhone
       >

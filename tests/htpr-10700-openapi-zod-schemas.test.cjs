@@ -296,7 +296,7 @@ test("HTPR-11097: task replies are fully shaped and bare objects stay under the 
   const { BARE_OBJECT_CEILING, checkBareObjects } = await import("../scripts/openapi-generate.mjs");
   const { findBareObjects } = await import("../scripts/openapi-responses.mjs");
   const bare = findBareObjects(spec);
-  assert.ok(BARE_OBJECT_CEILING <= 67);
+  assert.ok(BARE_OBJECT_CEILING <= 39);
   assert.ok(bare.length <= BARE_OBJECT_CEILING, bare.join("\n"));
   assert.deepEqual(bare.filter((location) => location.startsWith("/paths//api/mcp/tasks")), []);
   assert.deepEqual(findBareObjects({ plain: { type: "object" }, nullable: { type: ["object", "null"] }, shaped: { type: "object", properties: {} } }), ["/plain", "/nullable"]);
@@ -313,4 +313,28 @@ test("HTPR-11097: task replies publish the fields handlers return", () => {
   assert.deepEqual(notFound.anyOf.map(({ items }) => items.type ?? items.$ref), ["integer", "string", "#/components/schemas/TaskIdentifier"]);
   assert.equal(successOf("post", "/api/mcp/tasks/create").anyOf[0].properties.agent.$ref, "#/components/schemas/AgentReference");
   assert.ok(spec.components.schemas.TaskRelationTarget.properties.status);
+});
+
+test("HTPR-11106: project, AI and hello replies are fully shaped", async () => {
+  const { findBareObjects } = await import("../scripts/openapi-responses.mjs");
+  const typed = /^\/paths\/\/api\/mcp\/(projects|ai|hello)\/|^\/components\/schemas\/(ProjectInstruction|Hello|Ai|Board)/;
+  assert.deepEqual(findBareObjects(spec).filter((location) => typed.test(location)), []);
+});
+
+test("HTPR-11106: project, AI and hello replies publish the fields handlers return", () => {
+  const { schemas } = spec.components;
+  const usage = successOf("get", "/api/mcp/ai/usage").properties;
+  assert.equal(usage.usage.$ref, "#/components/schemas/AiUsageTotals");
+  assert.deepEqual(schemas.AiUsagePeriod.properties.startDate, { type: "string" });
+  assert.deepEqual(schemas.AiUsageGroup.properties.key.anyOf.map(({ type }) => type), ["string", "integer", "null"]);
+  assert.deepEqual(successOf("post", "/api/mcp/ai/task-writer").properties.title.type, ["string", "null"]);
+  assert.ok(successOf("get", "/api/mcp/ai/models/status").properties.configuredReason);
+  assert.ok(successOf("get", "/api/mcp/projects/{projectId}/github").properties.githubUnavailable);
+  assert.deepEqual(schemas.BoardMember.properties.id.anyOf.map(({ type }) => type), ["integer", "string"]);
+  assert.deepEqual(schemas.LabelReference.properties.id, { type: "string" });
+  for (const method of ["get", "post"]) {
+    const hello = successOf(method, "/api/mcp/hello").properties;
+    assert.equal(hello.nextSteps.items.$ref, "#/components/schemas/HelloStep");
+    assert.equal(hello.boards.items.$ref, "#/components/schemas/HelloBoard");
+  }
 });

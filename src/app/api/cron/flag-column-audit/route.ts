@@ -24,6 +24,7 @@ export async function GET(request: NextRequest) {
   const tasks = await prisma.task.findMany({
     where: { projectId: 15, status: "Normal", sectionId: { in: sections.map(({ id }) => id) } },
     select: { uniqueIndex: true, description: true, description_: { select: { content: true } } },
+    relationLoadStrategy: "join",
   });
   const mismatches = tasks.flatMap((task) => {
     const blocked = unreleasedTicketFlags({ ...task, description: task.description_?.content ?? task.description }, flags);

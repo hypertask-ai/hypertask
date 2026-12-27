@@ -47,6 +47,7 @@ this run and creating an invite emails a real address; tried /share/project
 - Routes trusting a `userId` from the request body instead of the login (HTPR-7178 here, HTPR-7162 for board invites).
 - Domain-restricted links showing the task to people outside the domain (HTPR-7174).
 - `/share/project` reads an invite id, not a task share id. A task link is `/share?id=<shareId>`. POST share refuses a Deleted task and a board that is not Normal. GET still returns `isPublic: false` for a Deleted task.
+- The signed-out `/share` payload is an allowlist: `src/lib/tasks/publicSharedTask.ts` selects and rebuilds every field, people carry only a name and avatar, and stored activity JSON is rebuilt key by key. A new visible field needs a line there first (HTPR-11111).
 - Both share routes render outside `FlagProvider`, `AuthProvider` and `UndoProvider`. A shared component that reads `useUndoContext` (the shared task page reaches it through `TasksProvider` and `useStarAndPin`) gets the inert fallback context, because nothing on the share segment can undo anything (HTPR-10180).
 
 ### What proof to collect
@@ -54,6 +55,8 @@ this run and creating an invite emails a real address; tried /share/project
 Checklist written before QA; the no-login response (status and body); the signed-in response and the board's member list showing only the signed-in account was added; a screenshot of the share page. Record account ids, never credentials.
 
 ### Automated evidence
+
+`node --test tests/htpr-11111-public-share-redaction.test.cjs` feeds full user, team and board rows through the share page's readers and fails if the payload holds an email, uid, billing id, Google account or board AI instruction.
 
 `node --test tests/htpr-7178-share-join-session-user.test.cjs` exercises the share-join route: signed-out calls add nobody, and signed-in calls ignore a different userId in the body.
 

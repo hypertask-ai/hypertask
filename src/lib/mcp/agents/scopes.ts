@@ -31,6 +31,10 @@ export function roleMeets(role: AgentRole, minRole: AgentRole): boolean {
   return ROLE_RANK[role] >= ROLE_RANK[minRole]
 }
 
+export function insufficientScopeMessage(role: AgentRole, minRole: AgentRole): string {
+  return `This agent's role ('${role}') does not permit this action; requires '${minRole}' or higher.`
+}
+
 export function insufficientScopeResponse(
   role: AgentRole,
   minRole: AgentRole
@@ -38,7 +42,7 @@ export function insufficientScopeResponse(
   return NextResponse.json(
     {
       success: false,
-      error: `This agent's role ('${role}') does not permit this action; requires '${minRole}' or higher.`,
+      error: insufficientScopeMessage(role, minRole),
       code: 'insufficient_scope',
     },
     { status: 403 }

@@ -427,8 +427,7 @@ export class TaskService {
   }
 
   async updateTask(
-    params: unknown,
-    invocation?: McpInvocationIdentity
+    params: unknown
   ): Promise<UpdateTaskResponse | (ReturnType<typeof planLimitResponse>["body"] & { status: 402 })> {
     const correlationId = generateCorrelationId();
     try {
@@ -448,19 +447,11 @@ export class TaskService {
 
       let response: UpdateTaskResponse;
       if (hasTaskFieldUpdate) {
-        const idempotencyKey = idempotencyKeyForInvocation(
-          'update_task',
-          invocation,
-          validatedInput
-        );
         response = await this.apiClient.makeRequest<UpdateTaskResponse>(
           "/mcp/tasks/update",
           {
             method: 'POST',
             body: JSON.stringify(taskUpdate),
-            ...(idempotencyKey
-              ? { headers: { 'Idempotency-Key': idempotencyKey } }
-              : {}),
           },
           correlationId
         );

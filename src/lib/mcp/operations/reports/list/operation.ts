@@ -9,6 +9,7 @@ import {
   listReports,
 } from '@/utils/controllers/reports/reportService'
 import { requestFieldError } from '@/lib/mcp/operations/reports/requestFieldError'
+import { parsePositiveInt32 } from '@/lib/mcp/parseInt32Id'
 import { readQueryParams } from '@/lib/mcp/registry/list-fields'
 import { reportsListOperation } from '@/lib/mcp/registry/reports'
 
@@ -26,6 +27,13 @@ export async function GET(request: NextRequest) {
     const query = readQueryParams(reportsListOperation.restRequest, request.nextUrl.searchParams)
     const parsed = reportsListOperation.restRequest.safeParse(query)
     if (!parsed.success) return requestFieldError(parsed.error, query)
+    const parsedProjectId = parsePositiveInt32(request.nextUrl.searchParams.get('project_id'))
+    if (!parsedProjectId.ok) {
+      return NextResponse.json(
+        buildFieldError('invalid_field', 'project_id', parsedProjectId.message),
+        { status: 400 }
+      )
+    }
 
     const reports = await listReports({
       userId: ctx.user.id,

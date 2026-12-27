@@ -199,26 +199,31 @@ export async function POST(request: NextRequest) {
         messageData.precedesMessageId,
         (id) => tx.chatMessage.findFirst({ where: { id, sessionId, role: "assistant" }, select: { createdAt: true } })
       );
+      const data = {
+        sessionId,
+        content,
+        createdAt,
+        role: messageData.role,
+        isDelivered: true,
+        authorUserId: messageData.role === "human" ? user.id : null,
+        authorAgentId:
+          messageData.role === "assistant" ? session.agentId : null,
+      };
+      if (uploadedAttachments.length === 0) {
+        const createdMessage = await tx.chatMessage.create({ data });
+        return { ...createdMessage, attachments: [] };
+      }
       return tx.chatMessage.create({
         data: {
-          sessionId,
-          content,
-          createdAt,
-          role: messageData.role,
-          isDelivered: true,
-          authorUserId: messageData.role === "human" ? user.id : null,
-          authorAgentId:
-            messageData.role === "assistant" ? session.agentId : null,
-          attachments: uploadedAttachments.length
-            ? {
-                create: uploadedAttachments.map((attachment) => ({
-                  fileType: attachment.mimeType,
-                  fileSource: attachment.fileSource,
-                  fileName: attachment.fileName,
-                  fileSize: attachment.fileSize,
-                })),
-              }
-            : undefined,
+          ...data,
+          attachments: {
+            create: uploadedAttachments.map((attachment) => ({
+              fileType: attachment.mimeType,
+              fileSource: attachment.fileSource,
+              fileName: attachment.fileName,
+              fileSize: attachment.fileSize,
+            })),
+          },
         },
         include: {
           attachments: true,

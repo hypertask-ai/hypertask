@@ -29,6 +29,7 @@ export async function GET() {
   }
 
   const teams = await prisma.team.findMany({
+    relationLoadStrategy: "join",
     where: {
       projects: { some: { status: "Normal" } },
       OR: [
