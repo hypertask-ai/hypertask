@@ -7,9 +7,11 @@ import { CommandMode } from "@/models/enums";
 const HTCButton = ({
   isKanban = false,
   htcButtonCallback,
+  openCommands,
 }: {
   isKanban?: boolean;
   htcButtonCallback?: () => void;
+  openCommands?: () => void;
 }) => {
   const [_, setShowCommands] = useRecoilState(showCommandsAtom);
 
@@ -23,6 +25,7 @@ const HTCButton = ({
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (openCommands) return openCommands();
         if (htcButtonCallback) htcButtonCallback();
         setShowCommands({ show: true, mode: CommandMode.Command });
       }}
