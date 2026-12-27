@@ -131,6 +131,8 @@ stays the sidebar.
 
 ## Gotchas
 
+- The phone New Task composer logs `[ComposeTaskWriter] Could not preload the embedded task detail` when that preload fails. Task creation continues.
+
 Known failing on production, tracked in [HTPR-9582](https://app.hypertask.ai/detail/project-15/9582).
 
 Mobile-only layout and interaction bugs desktop testing never catches, most

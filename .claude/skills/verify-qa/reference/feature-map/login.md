@@ -50,6 +50,7 @@ blank shell.
 
 ## Gotchas
 
+- `[AccountsSection]` console warnings on Settings > Accounts come from the Figma row, not from sign-in or sign-out.
 - Better Auth version drift taking sign-in down ([HTPR-6395](https://app.hypertask.ai/detail/project-15/6395), pinned to 1.6
   after a 1.7 table check broke it).
 - QA login attempts leaking email into logs ([HTPR-6536](https://app.hypertask.ai/detail/project-15/6536), fixed to keep
