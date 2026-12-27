@@ -1,3 +1,4 @@
+import type { ProjectId, SectionId } from '@/lib/ids'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
@@ -12,7 +13,7 @@ export interface SectionListItem {
   id: number
   section_title: string
   name?: string
-  projectId: number
+  projectId: ProjectId | number
   visibility: boolean
   deleted: boolean
   ranking: string
@@ -22,7 +23,7 @@ export interface SectionListItem {
 
 export async function PATCH(
   request: NextRequest,
-  props: { params: Promise<{ projectId: string; sectionId: string }> }
+  props: { params: Promise<Record<'projectId' | 'sectionId', string>> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
@@ -46,8 +47,8 @@ export async function PATCH(
       if (roleError) return roleError
     }
     const user = ctx.user;
-    const projectId = parseInt(params.projectId)
-    const sectionId = parseInt(params.sectionId)
+    const projectId: ProjectId | number = parseInt(params.projectId)
+    const sectionId: SectionId | number = parseInt(params.sectionId)
 
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
@@ -229,7 +230,7 @@ export async function PATCH(
 
 export async function DELETE(
   request: NextRequest,
-  props: { params: Promise<{ projectId: string; sectionId: string }> }
+  props: { params: Promise<Record<'projectId' | 'sectionId', string>> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
@@ -253,8 +254,8 @@ export async function DELETE(
       if (roleError) return roleError
     }
     const user = ctx.user;
-    const projectId = parseInt(params.projectId)
-    const sectionId = parseInt(params.sectionId)
+    const projectId: ProjectId | number = parseInt(params.projectId)
+    const sectionId: SectionId | number = parseInt(params.sectionId)
 
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(

@@ -1,3 +1,4 @@
+import type { TeamId } from "@/lib/ids";
 import type { SubscriptionPlanStatus } from "@prisma/client";
 
 import prisma from "@/lib/prisma";
@@ -7,7 +8,7 @@ type RevokedSubscriptionStatus =
   (typeof ACCESS_REVOKING_SUBSCRIPTION_STATUSES)[number];
 
 export async function clearStoredSubscriptionEntitlement(
-  teamId: string,
+  teamId: TeamId | string,
   subscriptionId: string,
   status: RevokedSubscriptionStatus,
   db: typeof prisma = prisma,

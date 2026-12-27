@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId, UserId } from '@/lib/ids'
 import { refusalOf, refusalResponse, ServerError } from '@/lib/api/refusal'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { NextRequest, NextResponse } from 'next/server'
@@ -19,9 +20,9 @@ type CardActionState = {
 type CardActionDependencies = {
   checkRateLimit: typeof checkMcpRateLimit
   validateAuth: typeof validateMcpAuth
-  findTask: (ctx: AuthContext, taskId: number) => Promise<{ id: number; projectId: number } | null>
-  setStarred: (userId: number, taskId: number, projectId: number, active: boolean) => Promise<CardActionState>
-  setInbox: (ctx: AuthContext, taskId: number, projectId: number, active: boolean) => Promise<CardActionState>
+  findTask: (ctx: AuthContext, taskId: TaskId | number) => Promise<{ id: number; projectId: ProjectId | number } | null>
+  setStarred: (userId: UserId | number, taskId: TaskId | number, projectId: ProjectId | number, active: boolean) => Promise<CardActionState>
+  setInbox: (ctx: AuthContext, taskId: TaskId | number, projectId: ProjectId | number, active: boolean) => Promise<CardActionState>
 }
 
 function positiveInteger(value: unknown): number | null {
@@ -41,7 +42,7 @@ const defaultDependencies: CardActionDependencies = {
     findTaskByIdentifier(ctx.user, { task_id: taskId }, ctx.agentId, undefined, ctx.teamScope),
   setStarred: async (userId, taskId, projectId, active) => {
     const savedContent = await withTaskStarWriteLock(taskId, async (tx) => {
-      const lockedTask = await tx.$queryRaw<Array<{ projectId: number }>>`
+      const lockedTask = await tx.$queryRaw<Array<{ projectId: ProjectId | number }>>`
         SELECT "projectId"
         FROM "Task"
         WHERE id = ${taskId} AND status <> 'Deleted'

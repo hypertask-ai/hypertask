@@ -1,3 +1,4 @@
+import type { UserId, TaskId } from "@/lib/ids";
 import { assertUploadAllowedForProject, isPlanLimitsEnabled, isPlanLimitReachedError } from "@/lib/planLimits";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
@@ -42,8 +43,8 @@ function isStorageNotFound(error: unknown): boolean {
 }
 
 export async function linkTaskAttachment(
-  taskId: number,
-  userId: number,
+  taskId: TaskId | number,
+  userId: UserId | number,
   receipt: TaskAttachmentLinkReceipt,
 ) {
   if (receipt.userId !== userId) {
@@ -183,7 +184,7 @@ export async function linkTaskAttachment(
 }
 
 export async function discardTaskAttachment(
-  userId: number,
+  userId: UserId | number,
   receipt: TaskAttachmentLinkReceipt,
 ): Promise<boolean> {
   if (receipt.userId !== userId) {

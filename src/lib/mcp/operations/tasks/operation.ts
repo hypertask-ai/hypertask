@@ -1,3 +1,4 @@
+import type { CommentId, ProjectId, SectionId, UserId } from "@/lib/ids";
 import { userIdSchema } from "@/lib/identity";
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { stripForeignTaskRelations } from "@/lib/tasks/sameBoardRelations";
@@ -76,21 +77,21 @@ export interface ParentTaskSummary {
 
 export interface TaskListItem {
   id: number
-  blockerCommentId?: number | null
-  waitingOnUserId?: number | null
+  blockerCommentId?: CommentId | number | null
+  waitingOnUserId?: UserId | number | null
   ticketNumber?: string
   previousTicketNumbers?: string[]
   title: string
   description: string
   section: string
-  sectionId?: number
+  sectionId?: SectionId | number
   sectionIsDone: boolean
   boardId: number
   boardTitle: string
   parent_id?: number
   parent_task?: ParentTaskSummary
   sub_tasks: ParentTaskSummary[]
-  projectId: number
+  projectId: ProjectId | number
   status: 'Normal' | 'Archive' | 'Deleted'
   priority?: string
   dueDate?: string

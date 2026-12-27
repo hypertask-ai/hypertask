@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids';
 import { forwardedRefusal, RefusalError, ServerError } from '@/lib/api/refusal';
 import { agentIdSchema } from "@/lib/identity";
 import prisma from "@/lib/prisma";
@@ -86,7 +87,7 @@ export async function updateTaskAssignees(context: TaskUpdateFieldContext, task:
             }
         };
 
-        let currentHumanAssignees: { userId: number }[] | null = null;
+        let currentHumanAssignees: { userId: UserId | number }[] | null = null;
         try {
             currentHumanAssignees = await prisma.assignees.findMany({
                 where: { taskId: task.id, agentId: null },

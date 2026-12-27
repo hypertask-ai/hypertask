@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, AgentId, UserId } from "@/lib/ids";
 import { AccountSkillAccessError } from "./skillAccess";
 import type { AI_Skill } from "@prisma/client";
 import {
@@ -11,8 +11,8 @@ import { STRUCTURED_WRITING_STYLE } from "@/app/api/ai/_lib/writingSkills";
 
 type SkillContext = {
   userId: UserId | number;
-  projectId?: number;
-  agentId?: string | null;
+  projectId?: ProjectId | number;
+  agentId?: AgentId | string | null;
   teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null;
 };
 type SkillLookup = (

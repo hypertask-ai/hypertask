@@ -1,3 +1,4 @@
+import type { TaskId } from "@/lib/ids";
 import {
   getHypertasksS3Client,
   getHypertasksStoragePublicUrl,
@@ -76,7 +77,7 @@ export async function uploadTaskAttachmentToS3(
 }
 
 export function buildTaskAttachmentStorageKey(input: {
-  taskId: number;
+  taskId: TaskId | number;
   targetKey: string;
   fileName: string;
   contentType: string;
@@ -152,7 +153,7 @@ export function parseHypertasksAttachmentKeyFromUrl(
 
 export function isDeterministicTaskAttachmentForTarget(
   fileSource: string,
-  taskId: number,
+  taskId: TaskId | number,
   targetKey: string
 ): boolean {
   const key = parseHypertasksStorageKeyFromUrl(fileSource);

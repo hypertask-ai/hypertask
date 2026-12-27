@@ -84,7 +84,6 @@ async function mountAiModels(t, { browserUserId, server }) {
     "@/store": { currentUserAtom: {} },
     "@/lib/state": { useRecoilValue: () => ({ id: browserUserId, accountId: "fixture-browser-account" }) },
     "@/hooks/useFlag": { useFlag: () => true },
-    "@/lib/flags/keys": { HTPR_7939_GROK_GEMINI4_MODELS_FLAG: "htpr-7939-grok-gemini4-models" },
     "@/hooks/useTeamAiProviders": { ...hook, useTeamAiProviders: () => providerState },
     "./SettingsCard": { default: box },
     "./SettingsSectionShell": { default: box },

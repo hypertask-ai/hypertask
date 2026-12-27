@@ -1,3 +1,4 @@
+import type { CommentId, ProjectId } from "@/lib/ids";
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
@@ -43,11 +44,11 @@ export interface TaskSearchItem {
   description: string
   boardId: number
   boardTitle: string
-  projectId: number
+  projectId: ProjectId | number
   section: string
   dueDate?: string
   createdAt: string
-  commentId?: number
+  commentId?: CommentId | number
   commentText?: string
   commentCreatedAt?: string
   agent?: McpAgentSummary
@@ -352,7 +353,7 @@ export async function GET(request: NextRequest) {
     const parsedQuery = await parseSearchWithChipNames(query, accessibleProjectIds, personProjectIds, true)
     const parsed = Object.keys(parsedQuery.filters).length ? parsedQuery : null
     const lookupKey = (parsed ? parsed.text : query).trim()
-    let aliasMatch: { id: number; projectId: number } | null = null
+    let aliasMatch: { id: number; projectId: ProjectId | number } | null = null
     if (TICKET_KEY_PATTERN?.test(lookupKey) && typeof findTaskByIdentifier === 'function') {
       try {
         const resolved = await findTaskByIdentifier(user, { ticket_number: lookupKey, ...(targetProjectId != null ? { project_id: targetProjectId } : {}) }, ctx.agentId, undefined, ctx.teamScope)

@@ -1,9 +1,7 @@
 "use client";
-import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
 
 import { useThemeVisibility } from "@/hooks/useThemeVisibility";
 import { useMobileView } from "@/lib/contexts/mobileContext";
-import { useFlag } from "@/hooks/useFlag";
 import { Check } from "lucide-react";
 import useDarkMode from "@/hooks/MultiPages/HTC/useDarkMode";
 import { availableThemeOptions } from "@/lib/themePreferences";
@@ -43,9 +41,8 @@ const AppearanceThemePicker = ({ options }: { options: ReturnType<typeof availab
 
 const AppearanceSection = () => {
   const visibility = useThemeVisibility();
-  const graphite2Enabled = useFlag(HTPR_8054_GRAPHITE_2_FLAG);
   const isMobile = useMobileView();
-  const availableThemes = availableThemeOptions(false, graphite2Enabled, visibility);
+  const availableThemes = availableThemeOptions(false, false, visibility);
 
   return (
     <SettingsSectionShell title="Appearance">

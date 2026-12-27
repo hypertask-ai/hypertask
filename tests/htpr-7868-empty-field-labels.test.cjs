@@ -1,7 +1,9 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const React = require("react");
-const { renderToStaticMarkup } = require("react-dom/server");
+const { renderToPipeableStream, renderToStaticMarkup } = require("react-dom/server");
+const { text } = require("node:stream/consumers");
+const { PassThrough } = require("node:stream");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const noop = () => {};
@@ -37,7 +39,7 @@ const panel = loadModule("src/components/PageComponents/TaskDetail/TaskInfoColum
   "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
   "../AssigneesContainer": { default: marker("assignees") },
   "@/components/Common/Tooltip": { default: () => null },
-  "@/components/Modals/TaskPriority/PriorityLabelComponent": { default: marker("priority") },
+  "@/components/Modals/TaskPriority/PriorityLabelComponent": { default: () => React.createElement("i", { "data-part": "priority", title: "a pill as heavy as the real one ".repeat(20) }, "High") },
   "@/components/Modals/CreateLabel/TaskLabelComponent": { default: marker("tag") },
   "./RelatedTaskLabel": { default: marker("related") },
   "lucide-react": Object.fromEntries(["ArrowRight", "CornerLeftUp", "GitMerge", "GitPullRequest", "TriangleAlert"].map((name) => [name, () => null])),
@@ -112,6 +114,16 @@ test("the saved no-size placeholder reads No size", () => {
   assert.doesNotMatch(render(panel, panelProps(emptyTask, { estimate_index: 0 })), /Task size/);
   modalForm = { estimate: { estimate_index: 0 } };
   assert.match(render(modal), /<span data-empty="No size">No size<\/span>/);
+});
+
+test("priority and size are sent with the ticket card, not as late parts of the page", async () => {
+  const props = { ...panelProps({ ...emptyTask, priority: { priority_index: 2 } }, { estimate_index: 3 }), priority_: { priority_index: 2 } };
+  const page = new PassThrough();
+  renderToPipeableStream(React.createElement(panel, props), { progressiveChunkSize: 1 }).pipe(page);
+  const html = await text(page);
+  assert.match(html, />High</);
+  assert.match(html, />Medium</);
+  assert.equal(html.includes('<div hidden id="S:'), false);
 });
 
 test("ticket panel shows real values untouched", () => {

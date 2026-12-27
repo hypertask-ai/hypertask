@@ -9,7 +9,7 @@ const load = (file, dependencies) => loadModule(file, dependencies);
 const { CommandMode } = load("src/models/enums.ts", {});
 const iconoir = load("src/components/Common/IconoirIcons.tsx", { "react/jsx-runtime": require("react/jsx-runtime") });
 
-function renderRail({ wide = false, apple = false, graphite2 = false, inboxRowFill = true, pathname = "/my-tasks" } = {}) {
+function renderRail({ wide = false, apple = false, inboxRowFill = true, pathname = "/my-tasks" } = {}) {
   const updates = [];
   const navigation = [];
   const icon = (props) => React.createElement("svg", props);
@@ -40,8 +40,7 @@ function renderRail({ wide = false, apple = false, graphite2 = false, inboxRowFi
     "@/components/Modals/Settings/settingsNavigation": { useSettingsNavigation: () => ({ openSettings: () => navigation.push("settings") }) },
     "@tanstack/react-query": { useQueryClient: () => ({}) },
     "@/store/currentPageActions": { currentPageActionsAtom: "page-actions" },
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8054-graphite-2" ? graphite2 : false },
-    "@/lib/flags/definitions/htpr-8054-graphite-2": { HTPR_8054_GRAPHITE_2_FLAG: "htpr-8054-graphite-2" },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/Inbox/useGetNotifications": { prefetchInboxQuery: () => {} },
     "@/hooks/General/useHydrated": { useHydrated: () => true },
     "@/hooks/General/useLeftSidebarHidden": { useLeftSidebarHidden: () => ({ enabled: false, hidden: false, toggle: () => {} }) },
@@ -96,9 +95,9 @@ for (const wide of [false, true]) {
   });
 }
 
-test("rail keeps its existing glyphs until Graphite 2 replacements are enabled", () => {
-  for (const wide of [false, true]) for (const graphite2 of [false, true]) {
-    const rail = renderRail({ wide, graphite2 });
+test("rail shows its existing glyphs and hides the replacements", () => {
+  for (const wide of [false, true]) {
+    const rail = renderRail({ wide });
     for (const label of [wide ? "Collapse sidebar" : "Expand sidebar", "New Task", "Agents"]) {
       const control = rail.nodes.find(node => node.props["aria-label"] === label);
       const glyphs = [];
@@ -110,8 +109,8 @@ test("rail keeps its existing glyphs until Graphite 2 replacements are enabled",
       }
       visit(control);
       assert.equal(glyphs.length, 2, label);
-      assert.equal(glyphs[0].props.className, graphite2 ? "[.graphite-2_&]:hidden" : undefined, label);
-      assert.equal(glyphs[1].props.className, graphite2 ? "[html:not(.graphite-2)_&]:hidden" : "hidden", label);
+      assert.equal(glyphs[0].props.className, undefined, label);
+      assert.equal(glyphs[1].props.className, "hidden", label);
     }
   }
 });

@@ -69,7 +69,7 @@ test("Auto never picks a fast variant and the free plan stays off premium models
   const settings = only(...AI_PROVIDERS.map((p) => p.key));
   for (const feature of features) {
     for (const stepUp of [0, 1, 2]) {
-      const option = pick(feature, { settings, stepUp, grokGemini4Enabled: true });
+      const option = pick(feature, { settings, stepUp });
       assert.doesNotMatch(`${option.id} ${option.modelKey} ${option.model}`, /-fast/);
     }
   }

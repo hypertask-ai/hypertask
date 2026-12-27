@@ -1,5 +1,6 @@
 import { taskStaleness, type StalenessThresholds } from "./staleness";
 import { isDoneByName, isDoneColumn } from "./doneColumns";
+import type { UserId } from "@/lib/ids";
 
 export interface VelocityRange {
   key: string;
@@ -52,7 +53,7 @@ export interface VelocityTaskRow {
 }
 
 export interface VelocityCommentRow {
-  userId: number;
+  userId: UserId | number;
   comments: number;
   lastCommentAt: Date | string | null;
 }
@@ -89,7 +90,7 @@ export interface VelocityReport {
     }[];
   };
   people: {
-    userId: number;
+    userId: UserId | number;
     displayName: string;
     completed: number;
     comments: number;
@@ -217,7 +218,7 @@ export function completedAt(
 export function buildVelocityReport(
   tasks: VelocityTaskRow[],
   comments: VelocityCommentRow[],
-  members: { userId: number; displayName: string; email: string }[],
+  members: { userId: UserId | number; displayName: string; email: string }[],
   now: Date,
   range: VelocityRange = resolveVelocityRange(DEFAULT_VELOCITY_RANGE_KEY),
   thresholds?: StalenessThresholds,
@@ -337,7 +338,7 @@ export function buildVelocityReport(
     ])
   );
 
-  const updateLastActive = (userId: number, date: Date | null) => {
+  const updateLastActive = (userId: UserId | number, date: Date | null) => {
     const activity = memberActivity.get(userId);
     if (!activity || !date || date.getTime() > nowTime) return;
     if (!activity.lastActiveAt || date > activity.lastActiveAt) {
