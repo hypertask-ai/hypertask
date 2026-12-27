@@ -6,10 +6,6 @@
       "schedule": "*/15 * * * *"
     },
     {
-      "path": "/api/cron/needs-you",
-      "schedule": "* * * * *"
-    },
-    {
       "path": "/api/cron/ai-model-canary",
       "schedule": "40 4 * * *"
     },

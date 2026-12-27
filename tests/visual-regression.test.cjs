@@ -105,7 +105,7 @@ test("workflow is informational, read-only, path-scoped and uses the smoke servi
     inputs: { journey }, format: (template, value) => template.replace("{0}", value),
   });
   for (const [event, journey, group, cancel, visual, verify, cron] of [
-    ["push", "", "visual-regression-push-sha", false, true, false, undefined],
+    ["push", "", "visual-regression-refs/heads/production", false, true, false, undefined],
     ["schedule", "", "feature-map-live-weekly", false, true, true, "5 4 * * 1"],
     ["schedule", "", "feature-map-live-weekly", false, true, false, "53 3 * * *"],
     ["workflow_dispatch", "", "visual-regression-push-sha", true, true, false, undefined],
@@ -122,7 +122,7 @@ test("workflow is informational, read-only, path-scoped and uses the smoke servi
   assert.match(parsed.concurrency["cancel-in-progress"], /github\.event_name != 'push' \}\}$/);
   const groupFor = (event, journey, head) => vm.runInNewContext(
     parsed.concurrency.group.replace(/^\$\{\{\s*|\s*\}\}$/g, ""),
-    { github: { event_name: event, event: { pull_request: { number: null } }, sha: "push-sha" }, inputs: { journey, head }, format: (template, value) => template.replace("{0}", value) });
+    { github: { event_name: event, event: { pull_request: { number: null } }, ref: "refs/heads/production", sha: "push-sha" }, inputs: { journey, head }, format: (template, value) => template.replace("{0}", value) });
   assert.equal(groupFor("workflow_dispatch", "inbox-cycle", "production"), "feature-map-live-weekly");
   assert.equal(groupFor("workflow_dispatch", "inbox-cycle", "runner7/hyci-205"), "verify-qa");
   assert.match(workflow, /name: visual-regression/);

@@ -9,7 +9,7 @@ const DECISION = 'id taskId question options status answer answerNote createdAt 
 export const CODE_OUTPUTS: Readonly<Record<string, Readonly<Record<string, CodeOutput>>>> = {
   hypertask_tasks: {
     list: output('data.tasks[]', TICKET),
-    get: output('data.tasks[]', `${TICKET} sub_tasks skill_context`),
+    get: output('data.tasks[]', `${TICKET} description sub_tasks skill_context`),
     next: output('data.tasks[]', TICKET),
   },
   hypertask_projects: {

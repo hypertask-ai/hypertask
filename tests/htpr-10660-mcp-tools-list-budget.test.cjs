@@ -7,7 +7,7 @@ const { loader } = require('./htpr-6927-fixtures.cjs')
 const DEFAULT_MAX_BYTES = 60_000
 const TASKS_MAX_BYTES = 12_000
 const LEAN_MAX_BYTES = 4_096
-const CODE_MODE_TOOLS = ['hypertask_code_search', 'hypertask_code_execute']
+const CODE_MODE_TOOLS = ['hypertask_code_search', 'hypertask_code_execute', 'hypertask_code_query']
 const stubs = {
   'server-only': {},
   '@/lib/prisma': { __esModule: true, default: {} },
@@ -43,7 +43,7 @@ test('default tools/list keeps every full schema inside its byte budget', async 
   const tasksBytes = Buffer.byteLength(JSON.stringify(tasks))
   assert.ok(tasks.inputSchema.properties.input.anyOf.length > 1)
   assert.ok(tasksBytes <= TASKS_MAX_BYTES, `hypertask_tasks is ${tasksBytes} bytes, over ${TASKS_MAX_BYTES}`)
-  assert.deepEqual(tools.slice(-2).map(({ name }) => name), CODE_MODE_TOOLS)
+  assert.deepEqual(tools.slice(-3).map(({ name }) => name), CODE_MODE_TOOLS)
   assert.ok(bytes <= DEFAULT_MAX_BYTES, `default tools/list is ${bytes} bytes, over ${DEFAULT_MAX_BYTES}`)
 })
 

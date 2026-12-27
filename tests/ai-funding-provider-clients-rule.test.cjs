@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
 const test = require("node:test");
 const { resolve } = require("node:path");
 const { Linter, ESLint } = require("eslint");
@@ -76,4 +77,54 @@ test("real ESLint config enforces the rule on src/ files and passes on the real 
     );
     assert.deepEqual(directClientErrors, [], result.filePath);
   }
+});
+
+const baseline = require("../eslint-local-rules/ai-funding-provider-clients-baseline.json");
+const ruleId = "ai-funding/no-direct-provider-clients";
+const rawAccess = {
+  "raw OpenRouter fetch": ['await fetch("https://openrouter.ai/api/v1/chat/completions", { method: "POST" });', "openrouter.ai"],
+  "OpenRouter URL held in a constant": ['const url = "https://openrouter.ai/api/alpha/decisions";\nawait fetch(url);', "openrouter.ai"],
+  "Anthropic URL in a template": ["await fetch(`https://api.anthropic.com/v1/${path}`);", "api.anthropic.com"],
+  "OpenAI host": ['await fetch("https://api.openai.com/v1/embeddings");', "api.openai.com"],
+  "Vercel AI Gateway host": ['await fetch("https://ai-gateway.vercel.sh/v1/models");', "ai-gateway.vercel.sh"],
+  "OpenRouter key read": ["const key = process.env.OPENROUTER_API_KEY?.trim();", "OPENROUTER_API_KEY"],
+  "bracket key read": ['const key = process.env["OPENROUTER_API_KEY"];', "OPENROUTER_API_KEY"],
+  "destructured key read": ["const { OPENROUTER_API_KEY: key } = process.env;", "OPENROUTER_API_KEY"],
+  "key name held in a constant": ['const name = "ANTHROPIC_API_KEY";\nconst key = process.env[name];', "ANTHROPIC_API_KEY"],
+  "OpenAI key read": ["const key = process.env.OPENAI_API_KEY;", "OPENAI_API_KEY"],
+};
+
+for (const [name, [code, target]] of Object.entries(rawAccess)) {
+  test(`rejects ${name} outside aiFunding.ts and allows it inside`, async () => {
+    const messages = await lint(code, "src/lib/ai/rogueCaller.ts");
+    assert.deepEqual(messages.map((message) => message.ruleId), [ruleId]);
+    assert.ok(messages[0].message.includes(target), messages[0].message);
+    assert.match(messages[0].message, /src\/app\/api\/ai\/_lib\/aiFunding\.ts/);
+    assert.deepEqual(await lint(code, "src/app/api/ai/_lib/aiFunding.ts"), []);
+  });
+}
+
+test("allows links to provider key pages and unrelated environment keys", async () => {
+  const code = [
+    'const link = "https://openrouter.ai/keys";',
+    'const docs = "https://console.anthropic.com/settings/keys";',
+    "const key = process.env.TURBOPUFFER_EMBEDDINGS_API_KEY;",
+  ].join("\n");
+  assert.deepEqual(await lint(code, "src/lib/ai/rogueCaller.ts"), []);
+});
+
+for (const [file, allowed] of Object.entries(baseline)) {
+  test(`${file} uses exactly its baseline allowance and cannot grow`, async () => {
+    const source = readFileSync(resolve(root, file), "utf8");
+    assert.equal((await lint(source, "src/lib/ai/rogueCaller.ts")).length, allowed);
+    assert.deepEqual(await lint(source, file), []);
+    const grown = await lint(`${source}\nfetch("https://openrouter.ai/api/v1/models");\n`, file);
+    assert.deepEqual(grown.map((message) => message.ruleId), [ruleId]);
+  });
+}
+
+test("a baseline allowance never excuses a provider client factory", async () => {
+  const [file] = Object.keys(baseline);
+  const messages = await lint('const client = ai.createGateway({ apiKey: "vck_x" });', file);
+  assert.deepEqual(messages.map((message) => message.ruleId), [ruleId]);
 });

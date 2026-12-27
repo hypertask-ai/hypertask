@@ -174,8 +174,7 @@ test("time entry writes join the board and author lookups", async () => {
         queries.push(["entry", args.relationLoadStrategy]);
         return entry;
       },
-      findUnique: record("updated", entry),
-      updateMany: async () => ({ count: 1 }),
+      updateManyAndReturn: async () => [entry],
       create: async ({ data }) => ({ id: 10, ...data }),
     },
   };
@@ -186,5 +185,5 @@ test("time entry writes join the board and author lookups", async () => {
   assert.equal(await writer.resumeTimerOnActiveBoard(client, 42, 7, {}), null);
   const updated = await writer.updateTimeEntryOnActiveBoard(client, { userId: 42, entryId: 9, projectWhere: {} }, () => ({ note: "Done" }));
   assert.deepEqual(updated, { entry, projectId: 15 });
-  assert.deepEqual(queries, [["board", "join"], ["board", "join"], ["board", "join"], ["entry", "join"], ["updated", "join"]]);
+  assert.deepEqual(queries, [["board", "join"], ["board", "join"], ["board", "join"], ["entry", "join"]]);
 });
