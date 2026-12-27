@@ -40,27 +40,35 @@ import { useRecoilValue } from "@/lib/state";
 import { appShellRailAtom, currentProjectAtom } from "@/store";
 import { useStableCanViewOthers } from "./useStableCanViewOthers";
 import {
-  buildRange,
-  csvField,
-  dayLabel,
-  endOfDayIso,
+  buildRanges,
+  buildTimeReportCsv,
+  changedEntryDate,
+  defaultCustomRange,
   entrySeconds,
-  filenameSlug,
-  formatCsvDuration,
   groupEntries,
-  type GroupMode,
+  isRunningParam,
+  isValidEntryMinutes,
+  listTeams,
   localDayKey,
   memberLabel,
   type MinimalBoard,
-  type PresetRange,
+  parseGroupMode,
+  rangeFromUpdate,
   type RangeMode,
-  startOfDayIso,
+  rangeToUpdate,
+  resolveActiveRange,
+  splitParamValues,
   summarizeEntries,
   taskSearchLabel,
-  type TeamMember,
   type TeamMembersResponse,
   ticketLabel,
+  type TimeEntryRowProps,
   timeFormatter,
+  type TimeLogTask,
+  timeReportFilename,
+  toTimeLogTask,
+  uniqueMembers,
+  validBoardIds,
 } from "./timeReportHelpers";
 
 
@@ -89,22 +97,7 @@ function TimeEntryRow({
   selected,
   onSelect,
   onOpenTimeLog,
-}: {
-  entry: TimeReportEntry;
-  now: number;
-  currentUserId: number | null;
-  hideTask?: boolean;
-  hideUser?: boolean;
-  onPause: (taskId: number) => Promise<void>;
-  onResume: (taskId: number) => Promise<void>;
-  onStop: (taskId: number) => Promise<void>;
-  isPausing: boolean;
-  isResuming: boolean;
-  isStopping: boolean;
-  selected: boolean;
-  onSelect: (entryId: number, selected: boolean) => void;
-  onOpenTimeLog: (entry: TimeReportEntry) => void;
-}) {
+}: TimeEntryRowProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editDate, setEditDate] = useState("");
   const [editHours, setEditHours] = useState("");
@@ -136,24 +129,16 @@ function TimeEntryRow({
       notifyError(new Error("Pick a date"), { action: "validate-time-entry-date", fallback: "Pick a date", bucket: "user" });
       return;
     }
-    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+    if (!isValidEntryMinutes(minutes)) {
       notifyError(new Error("Enter a duration from 1 minute to 24 hours"), { action: "validate-time-entry-duration", fallback: "Enter a duration from 1 minute to 24 hours", bucket: "user" });
       return;
     }
 
-    const originalDate = localDayKey(new Date(entry.startedAt));
     try {
       await updateEntry.mutateAsync({
         entryId: entry.id,
         minutes,
-        ...(editDate !== originalDate
-          ? {
-              date: editDate,
-              timezoneOffsetMinutes: new Date(
-                `${editDate}T12:00:00`
-              ).getTimezoneOffset(),
-            }
-          : {}),
+        ...changedEntryDate(entry.startedAt, editDate),
       });
       cancelEditing();
     } catch (error) {
@@ -357,37 +342,18 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   const currentUserId = Number.isInteger(Number(currentUser?.id))
     ? Number(currentUser.id)
     : null;
-  const boardValues = (searchParams?.getAll("board") ?? [])
-    .flatMap((value) => value.split(","))
-    .map((value) => value.trim())
-    .filter(Boolean);
+  const boardValues = splitParamValues(searchParams?.getAll("board"));
   const task = searchParams?.get("task") || undefined;
   const quickAdd = searchParams?.get("add") === "1";
-  const userValues = (searchParams?.getAll("user") ?? [])
-    .flatMap((value) => value.split(","))
-    .map((value) => value.trim())
-    .filter(Boolean);
+  const userValues = splitParamValues(searchParams?.getAll("user"));
   const from = searchParams?.get("from") || undefined;
   const to = searchParams?.get("to") || undefined;
-  const runningValue = searchParams?.get("running")?.toLowerCase();
-  const running = runningValue === "1" || runningValue === "true";
-  const groupValue = searchParams?.get("group");
-  const group: GroupMode = groupValue === "task" || groupValue === "user" ? groupValue : "day";
+  const running = isRunningParam(searchParams?.get("running"));
+  const group = parseGroupMode(searchParams?.get("group"));
   const { data: projectsData = [] } = useGetAllProjectsMinimal(["projects-minimal"]);
   const boards = Array.isArray(projectsData) ? (projectsData as MinimalBoard[]) : [];
   const todayKey = localDayKey(new Date());
-  const ranges = useMemo(
-    () => ({
-      today: buildRange("today"),
-      yesterday: buildRange("yesterday"),
-      week: buildRange("week"),
-      lastWeek: buildRange("lastWeek"),
-      month: buildRange("month"),
-      lastMonth: buildRange("lastMonth"),
-    }),
-
-    [todayKey]
-  );
+  const ranges = useMemo(() => buildRanges(), [todayKey]);
 
   const replaceParams = useCallback(
     (updates: Record<string, string | null>) => {
@@ -402,19 +368,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
     [router, searchParams]
   );
 
-  const teams = useMemo(() => {
-    const result = new Map<string, { teamId: string; title: string }>();
-    boards.forEach((candidate) => {
-      if (!candidate.teamId || result.has(candidate.teamId)) return;
-      const currentTeamTitle =
-        currentProject?.teamId === candidate.teamId ? currentProject.team?.title : undefined;
-      result.set(candidate.teamId, {
-        teamId: candidate.teamId,
-        title: candidate.team?.title ?? currentTeamTitle ?? "Team",
-      });
-    });
-    return [...result.values()];
-  }, [boards, currentProject]);
+  const teams = useMemo(() => listTeams(boards, currentProject), [boards, currentProject]);
 
   const boardFromUrl = boards.find((candidate) =>
     boardValues.includes(String(candidate.id))
@@ -427,14 +381,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
     teams[0]?.teamId ??
     "";
   const boardsForTeam = boards.filter((candidate) => candidate.teamId === selectedTeamId);
-  const selectedBoardIds = [
-    ...new Set(
-      boardValues.filter((value) => {
-        const parsed = Number(value);
-        return Number.isInteger(parsed) && parsed > 0;
-      })
-    ),
-  ];
+  const selectedBoardIds = validBoardIds(boardValues);
   const selectedBoard =
     selectedBoardIds.length === 1
       ? boards.find((candidate) => String(candidate.id) === selectedBoardIds[0])
@@ -445,16 +392,10 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
     selectedTeamId,
     { owner: null, members: [] }
   );
-  const members = useMemo(() => {
-    const response = teamMembersQuery.data as TeamMembersResponse | undefined;
-    const candidates = [
-      ...(response?.owner ? [response.owner] : []),
-      ...(Array.isArray(response?.members) ? response.members : []),
-    ];
-    const unique = new Map<number, TeamMember>();
-    candidates.forEach((member) => unique.set(member.id, member));
-    return [...unique.values()];
-  }, [teamMembersQuery.data]);
+  const members = useMemo(
+    () => uniqueMembers(teamMembersQuery.data as TeamMembersResponse | undefined),
+    [teamMembersQuery.data]
+  );
   const report = useTimeReport({
     team: selectedTeamId || undefined,
     board: selectedBoardIds.length ? selectedBoardIds : undefined,
@@ -523,14 +464,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
     }
   };
 
-  const activeRange: RangeMode =
-    searchParams?.get("range") === "custom"
-      ? "custom"
-      : !from && !to
-        ? "all"
-        : ((Object.keys(ranges) as PresetRange[]).find(
-            (preset) => ranges[preset].from === from && ranges[preset].to === to
-          ) ?? "custom");
+  const activeRange = resolveActiveRange(ranges, searchParams?.get("range"), from, to);
   const selectedUserValues = userValues.map((value) =>
     value === "me" && currentUserId ? String(currentUserId) : value
   );
@@ -548,11 +482,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
     () => new Set()
   );
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
-  const [timeLogTask, setTimeLogTask] = useState<{
-    taskId: number;
-    ticketId: string;
-    title: string;
-  } | null>(null);
+  const [timeLogTask, setTimeLogTask] = useState<TimeLogTask | null>(null);
   const taskSearch = useBoardTaskSearch(
     entryBoard,
     taskQuery,
@@ -621,12 +551,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
     return () => document.removeEventListener("keydown", clearSelection);
   }, [selectedEntryIds.size]);
 
-  const openTimeLog = (entry: TimeReportEntry) =>
-    setTimeLogTask({
-      taskId: entry.taskId,
-      ticketId: ticketLabel(entry),
-      title: entry.task.title,
-    });
+  const openTimeLog = (entry: TimeReportEntry) => setTimeLogTask(toTimeLogTask(entry));
 
   const selectEntry = (entryId: number, selected: boolean) => {
     setSelectedEntryIds((previous) => {
@@ -657,7 +582,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
       notifyError(new Error("Pick a date"), { action: "validate-time-entry-date", fallback: "Pick a date", bucket: "user" });
       return;
     }
-    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+    if (!isValidEntryMinutes(minutes)) {
       notifyError(new Error("Enter a duration from 1 minute to 24 hours"), { action: "validate-time-entry-duration", fallback: "Enter a duration from 1 minute to 24 hours", bucket: "user" });
       return;
     }
@@ -684,34 +609,12 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   const exportCsv = useCallback((exportEntries: TimeReportEntry[] = entries) => {
     if (exportEntries.length === 0) return;
 
-    const rows = exportEntries.map((entry) => {
-      const seconds = entrySeconds(entry, now);
-      return [
-        localDayKey(new Date(entry.startedAt)),
-        timeFormatter.format(new Date(entry.startedAt)),
-        entry.endedAt ? timeFormatter.format(new Date(entry.endedAt)) : "",
-        formatCsvDuration(seconds),
-        (seconds / 3600).toFixed(2),
-        ticketLabel(entry),
-        entry.task.title,
-        entry.task.projectName,
-        entry.userName,
-      ];
-    });
-    const csv = [
-      ["Date", "Start", "End", "Duration", "Hours", "Ticket", "Task", "Board", "User"],
-      ...rows,
-    ]
-      .map((row) => row.map(csvField).join(","))
-      .join("\r\n");
+    const csv = buildTimeReportCsv(exportEntries, now);
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    const scope = selectedBoard
-      ? filenameSlug(selectedBoard.title ?? selectedBoard.name ?? "board")
-      : "all-boards";
     link.href = url;
-    link.download = `time-${scope}-${localDayKey(new Date())}.csv`;
+    link.download = timeReportFilename(selectedBoard);
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -866,13 +769,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                       return;
                     }
                     if (value === "custom") {
-                      const start = new Date();
-                      start.setDate(start.getDate() - 6);
-                      replaceParams({
-                        from: startOfDayIso(localDayKey(start)),
-                        to: endOfDayIso(todayKey),
-                        range: "custom",
-                      });
+                      replaceParams(defaultCustomRange(todayKey));
                       return;
                     }
                     replaceParams({
@@ -901,19 +798,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                       value={from ? localDayKey(new Date(from)) : ""}
                       max={to ? localDayKey(new Date(to)) : undefined}
                       onClick={(event) => event.currentTarget.showPicker?.()}
-                      onChange={(event) => {
-                        if (!event.target.value) {
-                          replaceParams({ from: null });
-                          return;
-                        }
-                        const nextFrom = startOfDayIso(event.target.value);
-                        replaceParams({
-                          from: nextFrom,
-                          ...(to && nextFrom > to
-                            ? { to: endOfDayIso(event.target.value) }
-                            : {}),
-                        });
-                      }}
+                      onChange={(event) => replaceParams(rangeFromUpdate(event.target.value, to))}
                     />
                   </ScopeField>
                   <ScopeField label="To">
@@ -923,19 +808,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                       value={to ? localDayKey(new Date(to)) : ""}
                       min={from ? localDayKey(new Date(from)) : undefined}
                       onClick={(event) => event.currentTarget.showPicker?.()}
-                      onChange={(event) => {
-                        if (!event.target.value) {
-                          replaceParams({ to: null });
-                          return;
-                        }
-                        const nextTo = endOfDayIso(event.target.value);
-                        replaceParams({
-                          to: nextTo,
-                          ...(from && nextTo < from
-                            ? { from: startOfDayIso(event.target.value) }
-                            : {}),
-                        });
-                      }}
+                      onChange={(event) => replaceParams(rangeToUpdate(event.target.value, from))}
                     />
                   </ScopeField>
                 </>
