@@ -83,6 +83,8 @@ export async function GET(request: NextRequest) {
     if (projectId === null) {
       return validationError('project_id must be a positive integer')
     }
+    const projectIdOutOfRange = findIdParamOutOfRange({ project_id: projectId })
+    if (projectIdOutOfRange) return validationError(idOutOfRangeMessage(projectIdOutOfRange))
 
     const limitRaw = searchParams.get('limit')
     const parsedLimit = limitRaw === null ? 10 : parsePositiveInteger(limitRaw)
