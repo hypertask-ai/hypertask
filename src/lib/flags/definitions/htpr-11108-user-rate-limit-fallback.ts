@@ -5,7 +5,7 @@ export const HTPR_11108_USER_RATE_LIMIT_FALLBACK_FLAG = "htpr-11108-user-rate-li
 export default {
   key: HTPR_11108_USER_RATE_LIMIT_FALLBACK_FLAG,
   kind: "improvement",
-  defaultMode: "OWNER_AND_QA",
+  defaultMode: "EVERYONE",
   shippedOn: "2026-12-27",
   description: "Person API calls fall back to per-server rate counting when Redis is unreachable instead of failing open. Off restores failing open on Redis outages.",
   releaseRisk: {
