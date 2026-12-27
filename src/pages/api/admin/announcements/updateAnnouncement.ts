@@ -67,8 +67,8 @@ const handler: NextApiHandler = async (
       return res.status(200).end();
     }
   } catch (error) {
-    console.error("[admin/announcements/updateAnnouncement] request failed");
-    res.status(500).json({ message: "Internal server error", error });
+    console.error("[admin/announcements/updateAnnouncement] request failed", error);
+    res.status(500).json({ message: "Internal server error" });
   }
 };
 
