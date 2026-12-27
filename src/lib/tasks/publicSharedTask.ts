@@ -6,33 +6,17 @@ const personSelect = { displayName: true, photoURL: true } satisfies Prisma.User
 const attachmentSelect = { id: true, createdAt: true, fileType: true, fileSource: true, fileName: true, fileSize: true } satisfies Prisma.AttachmentSelect;
 
 export const publicSharedTaskSelect = {
-  id: true,
-  shareType: true,
-  projectId: true,
-  expired: true,
-  expiredAt: true,
+  id: true, shareType: true, projectId: true, expired: true, expiredAt: true,
   task: {
     select: {
-      id: true,
-      uniqueIndex: true,
-      ticketNumber: true,
-      title: true,
-      section: true,
-      status: true,
-      projectId: true,
-      createdAt: true,
-      dueDate: true,
+      id: true, uniqueIndex: true, ticketNumber: true, title: true, section: true, status: true, projectId: true, createdAt: true, dueDate: true,
       project: { select: { id: true, name: true, title: true } },
       user: { select: personSelect },
       description_: { select: { id: true, content: true, attachments: { select: attachmentSelect } } },
       priority: { select: { priority_index: true, Priority_Value: true } },
       estimate: { select: { estimate_index: true, estimate_value: true } },
       Task_Summary: { select: { content: true }, take: 1, orderBy: { createdAt: "desc" } },
-      subTasks: {
-        where: { status: { not: "Deleted" } },
-        select: { projectId: true, ticketNumber: true, title: true, status: true },
-        orderBy: { createdAt: "asc" },
-      },
+      subTasks: { where: { status: { not: "Deleted" } }, select: { projectId: true, ticketNumber: true, title: true, status: true }, orderBy: { createdAt: "asc" } },
       parentTask: { select: { projectId: true, ticketNumber: true, title: true } },
     },
   },
@@ -47,28 +31,13 @@ const toPublicAttachment = ({ id, createdAt, fileType, fileSource, fileName, fil
   ({ id, createdAt, fileType, fileSource, fileName, fileSize });
 
 export const toPublicSharedTask = ({ task, ...share }: SharedTaskRecord) => ({
-  id: share.id,
-  shareType: share.shareType,
-  projectId: share.projectId,
-  expired: share.expired,
-  expiredAt: share.expiredAt,
+  id: share.id, shareType: share.shareType, projectId: share.projectId, expired: share.expired, expiredAt: share.expiredAt,
   task: {
-    id: task.id,
-    uniqueIndex: task.uniqueIndex,
-    ticketNumber: task.ticketNumber,
-    title: task.title,
-    section: task.section,
-    status: task.status,
-    projectId: task.projectId,
-    createdAt: task.createdAt,
-    dueDate: task.dueDate,
+    id: task.id, uniqueIndex: task.uniqueIndex, ticketNumber: task.ticketNumber, title: task.title,
+    section: task.section, status: task.status, projectId: task.projectId, createdAt: task.createdAt, dueDate: task.dueDate,
     project: { id: task.project.id, name: task.project.name, title: task.project.title },
     user: toPublicPerson(task.user),
-    description_: task.description_ && {
-      id: task.description_.id,
-      content: task.description_.content,
-      attachments: task.description_.attachments.map(toPublicAttachment),
-    },
+    description_: task.description_ && { id: task.description_.id, content: task.description_.content, attachments: task.description_.attachments.map(toPublicAttachment) },
     priority: task.priority && { priority_index: task.priority.priority_index, Priority_Value: task.priority.Priority_Value },
     estimate: task.estimate && { estimate_index: task.estimate.estimate_index, estimate_value: task.estimate.estimate_value },
     Task_Summary: task.Task_Summary.map(({ content }) => ({ content })),
@@ -99,17 +68,9 @@ const toPublicActivityPriority = toPublicActivityLevel("priority", ["priority_in
 const toPublicActivityEstimate = toPublicActivityLevel("estimate", ["estimate_index", "estimate_value"]);
 const activityScalarKeys = ["toDueDate", "fromDueDate", "newStatus", "updatedStatus", "statusFlipCount", "waitingOnDisplayName", "blockerCleared", "reason", "action", "text"] as const;
 const activityRecordProjections: Readonly<Record<string, (value: JsonRecord) => JsonRecord>> = {
-  fromUser: toPublicActivityPerson,
-  toUser: toPublicActivityPerson,
-  fromAgent: toPublicActivityAgent,
-  toAgent: toPublicActivityAgent,
-  fromSection: toPublicActivitySection,
-  toSection: toPublicActivitySection,
-  currentSection: toPublicActivitySection,
-  fromPriority: toPublicActivityPriority,
-  toPriority: toPublicActivityPriority,
-  fromEstimate: toPublicActivityEstimate,
-  toEstimate: toPublicActivityEstimate,
+  fromUser: toPublicActivityPerson, toUser: toPublicActivityPerson, fromAgent: toPublicActivityAgent, toAgent: toPublicActivityAgent,
+  fromSection: toPublicActivitySection, toSection: toPublicActivitySection, currentSection: toPublicActivitySection,
+  fromPriority: toPublicActivityPriority, toPriority: toPublicActivityPriority, fromEstimate: toPublicActivityEstimate, toEstimate: toPublicActivityEstimate,
   toLabel: (value) => ({ label: isRecord(value.label) ? pickScalars(value.label, ["value"]) : null }),
   pullRequest: (value) => pickScalars(value, ["url", "number", "displayState"]),
 };
@@ -132,27 +93,15 @@ export const toPublicSharedActivity = (activity: unknown) => {
 
 type SharedReactionRow = { emoji: string; count: number; unified: string; users: PersonSource[] };
 export type SharedCommentRow = {
-  id: number;
-  text: string;
-  taskId: TaskId | number;
-  createdAt: Date;
-  activity: unknown;
-  agentId: AgentId | string | null;
-  agentDisplayName: string | null;
-  reactions: SharedReactionRow[] | null;
-  attachments: AttachmentSource<string>[] | null;
-  creator: PersonSource | null;
+  id: number; text: string; taskId: TaskId | number; createdAt: Date; activity: unknown;
+  agentId: AgentId | string | null; agentDisplayName: string | null; reactions: SharedReactionRow[] | null;
+  attachments: AttachmentSource<string>[] | null; creator: PersonSource | null;
   agent: { id: string; displayName: string; photoURL: string | null } | null;
 };
 
 export const toPublicSharedComment = (comment: Omit<SharedCommentRow, "agentId" | "agent">) => ({
-  id: comment.id,
-  text: comment.text,
-  taskId: comment.taskId,
-  createdAt: comment.createdAt,
-  activity: toPublicSharedActivity(comment.activity),
-  agentId: null,
-  agent: null,
+  id: comment.id, text: comment.text, taskId: comment.taskId, createdAt: comment.createdAt,
+  activity: toPublicSharedActivity(comment.activity), agentId: null, agent: null,
   agentDisplayName: comment.agentDisplayName ? PRIVATE_AGENT_DISPLAY_NAME : null,
   creator: comment.agentDisplayName ? toPublicPerson({ displayName: null, photoURL: null }) : comment.creator && toPublicPerson(comment.creator),
   attachments: comment.attachments?.map(toPublicAttachment) ?? null,
