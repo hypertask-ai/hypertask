@@ -138,13 +138,13 @@ const Drafts = ({ currentUser }: { currentUser: IUser }) => {
           notifyError(error, { action: "archive-draft", fallback: "Draft wasn’t archived. Try again." });
           await queryClient
             .invalidateQueries({ queryKey, exact: true })
-            .catch((error) => { console.warn(error); });
+            .catch((error) => { console.warn("[ui] handled error", { error: error }); });
           return;
         }
 
         await queryClient
           .invalidateQueries({ queryKey, exact: true })
-          .catch((error) => { console.warn(error); });
+          .catch((error) => { console.warn("[ui] handled error", { error: error }); });
       } finally {
         if (archivingDraftId.current === draftId) {
           archivingDraftId.current = null;

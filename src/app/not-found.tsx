@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 
 export default async function NotFound() {
-  const sessionUser = await getSessionUser(new Headers(await headers())).catch((error) => { console.warn(error); return null; });
+  const sessionUser = await getSessionUser(new Headers(await headers())).catch(() => null);
 
   return (
     <div className={`min-h-screen flex items-center justify-center px-4 ${"bg-pageBackground text-white-black"}`}>

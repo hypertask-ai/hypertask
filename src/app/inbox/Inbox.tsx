@@ -145,7 +145,7 @@ const Inbox = ({
     if (loadedCommands) return;
     void loadCommands().then(({ default: Commands }) => {
       setCommands(() => Commands);
-    }).catch((error) => { console.warn(error); });
+    }).catch((error) => { console.warn("[ui] handled error", { error: error }); });
   }, []);
   useLayoutEffect(() => {
     if (showCommands.show && !HypertasksCommands) {

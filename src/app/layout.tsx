@@ -91,7 +91,7 @@ export default async function RootLayout(
       if (requestHeaders.get("rsc") !== "1" && (batched ? batched.firstVisitFlagSeedFlag : true)) {
         flagSeed = await getFirstVisitFlagSeed(analyticsSession.id);
       }
-    } catch (error) { console.warn(error); }
+    } catch (error) { console.warn("[ui] handled error", { error: error }); }
   }
   const analyticsIsGuest =
     analyticsSession?.email?.endsWith("@demo.hypertask.ai") ?? false;
@@ -164,7 +164,7 @@ export default async function RootLayout(
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{var s=JSON.parse(localStorage.getItem('recoil-persist')||'{}');var el=document.documentElement;if(s.appShellRail===false){el.style.setProperty('--app-shell-rail-w','0px');el.setAttribute('data-rail','off');}else if(s.appShellRailExpanded===true){el.style.setProperty('--app-shell-rail-w','130px');el.setAttribute('data-rail','wide');}}catch(e){console.warn(e)}})();",
+              "(function(){try{var s=JSON.parse(localStorage.getItem('recoil-persist')||'{}');var el=document.documentElement;if(s.appShellRail===false){el.style.setProperty('--app-shell-rail-w','0px');el.setAttribute('data-rail','off');}else if(s.appShellRailExpanded===true){el.style.setProperty('--app-shell-rail-w','130px');el.setAttribute('data-rail','wide');}}catch(e){console.warn("[ui] handled error", { error: e })}})();",
           }}
         />
         {sidebarFlags && (

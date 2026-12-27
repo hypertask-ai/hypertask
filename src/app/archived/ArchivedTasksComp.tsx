@@ -40,7 +40,7 @@ const ArchivedTasksContainer = ({
             const cookies = parseClientCookies()
             _currentUser = JSON.parse(cookies.nookies_user)
         } catch (error) {
-            console.warn(error);
+            console.warn("[ui] handled error", { error: error });
         }
     }
 
@@ -199,7 +199,7 @@ const ArchivedTasksContainer = ({
             queryClient.refetchQueries({queryKey:["archivedMeta"]});
 
         } catch (error) {
-            console.warn(error);
+            console.warn("[ui] handled error", { error: error });
         }
     }
 

@@ -163,7 +163,7 @@ export const LoginMiddle = ({ serifClassName, boatDevModel = false, agentCodeSig
             router.push(`/oauth/authorize?${oauthParams.toString()}`);
           }
         } catch (error) {
-          console.warn(error);
+          console.warn("[ui] handled error", { error: error });
         }
       }
     };
