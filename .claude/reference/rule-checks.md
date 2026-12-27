@@ -34,7 +34,7 @@
 | Constant first format string in API `console.*` calls | `eslint-local-rules/legacy-stack-gates.mjs` | `legacy-stack/no-tainted-console-format` |
 | Self-hosted local fonts only (`next/font/local`) | `eslint-local-rules/style-guide.mjs` | `hypertask-style/no-google-fonts` |
 | Reuse shared choice menus, view-save actions, and selection styles | `eslint-local-rules/ui-patterns.mjs` | `hypertask-ui/no-new-choice-menus`, `hypertask-ui/no-new-view-save-actions`, `hypertask-ui/no-new-selection-styles` |
-| AI provider clients created only in `aiFunding.ts` | `eslint-local-rules/ai-funding-provider-clients.mjs` | `ai-funding/no-direct-provider-clients` |
+| AI provider clients, raw provider hosts and provider keys only in `aiFunding.ts`; the baseline of older raw callers only shrinks | `eslint-local-rules/ai-funding-provider-clients.mjs` | `ai-funding/no-direct-provider-clients` |
 | No silent fallback to paid Vercel AI Gateway or local $200 Anthropic spend-counter lockouts | `src/app/api/ai/_lib/aiFunding.ts` | `tests/htpr-9685-ai-funding.test.cjs` |
 | No explanatory code comments; express intent in code | `eslint-local-rules/no-comments.mjs` | `local/no-comments` |
 | Every skip-list entry names its rule, a human owner and an expiry date; no new skip-list file and no inline `eslint-disable` without them | `scripts/check-skip-metadata.mjs`, `scripts/lib/skip-lists.json` | `tests/rule-skip-metadata.test.cjs`, `.github/workflows/ci-tests.yml` |
