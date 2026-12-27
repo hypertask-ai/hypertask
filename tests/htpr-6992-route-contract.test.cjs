@@ -83,3 +83,46 @@ test("other methods get 405, a custom 405 body, a fallback, or the catch-all rou
   assert.deepEqual((await pagesCall(taskWriteHandler({ POST: route }, { fallback }), "POST")).body, { via: "route" });
   assert.deepEqual((await pagesCall(taskWriteHandler({ "*": route }), "PATCH")).body, { via: "route" });
 });
+
+function appAdapterWith(session, extra = {}) {
+  return load("src/lib/api/task-writes/appRoute.ts", {
+    "@/lib/auth/getSessionUser": { getSessionUser: async () => session },
+    ...extra,
+  }).appTaskWriteHandlers;
+}
+
+test("the App Router adapter passes the same request fields the Pages adapter did", async () => {
+  const seen = [];
+  const { POST } = appAdapterWith(null)({ POST: async () => async (request) => {
+    seen.push({ ...request, headers: undefined, json: undefined, body: await request.json() });
+    return Response.json({ ok: true }, { status: 201, headers: { "x-trace": "t" } });
+  } });
+  const send = (body, type) => POST(new Request("https://example.invalid/api/x?a=1&a=2&b=3", {
+    method: "POST", body, headers: { cookie: "s=first; s=second; bad=%E0; q=a%20b", "content-type": type },
+  }));
+  const sent = await send('{"id":7}', "application/json");
+  assert.deepEqual([sent.status, sent.headers.get("x-trace"), await sent.json()], [201, "t", { ok: true }]);
+  assert.equal(seen[0].url, "/api/x?a=1&a=2&b=3");
+  assert.equal(seen[0].method, "POST");
+  assert.equal(seen[0].rawHeaders["content-type"], "application/json");
+  assert.deepEqual(seen[0].query, { a: ["1", "2"], b: "3" });
+  assert.deepEqual(seen[0].cookies, { s: "first", bad: "%E0", q: "a b" });
+  await send("", "application/json");
+  await send("plain", "text/plain");
+  assert.deepEqual(seen.map(({ body }) => body), [{ id: 7 }, {}, "plain"]);
+  const invalid = await send("{", "application/json");
+  assert.deepEqual([invalid.status, await invalid.text(), seen.length], [400, "Invalid JSON", 3]);
+});
+
+test("the App Router adapter answers HEAD with 405 and logs desktop CLI decisions", async () => {
+  const logged = [];
+  const session = { userId: 985, source: "cli-bearer" };
+  const handlers = appAdapterWith(session, {
+    "@/lib/auth/desktopCliTokenUser": { logDesktopCliAuthorization: (...args) => logged.push(args) },
+  })({ GET: async () => async () => Response.json({}, { status: 403 }) });
+  const url = "https://example.invalid/api/x";
+  assert.equal((await handlers.HEAD(new Request(url, { method: "HEAD" }))).status, 405);
+  assert.deepEqual(logged, []);
+  assert.equal((await handlers.GET(new Request(url))).status, 403);
+  assert.deepEqual(logged, [[session, "task-write", 403, { url: "/api/x", method: "GET" }]]);
+});

@@ -23,6 +23,7 @@ interface Props {
   onSetDefault: (viewId: number) => void;
   overdueAll?: number;
   overdueByViewId?: Record<number, number>;
+  saveBelow?: boolean;
 }
 
 const MyTasksViewTabs = ({
@@ -39,6 +40,7 @@ const MyTasksViewTabs = ({
   onSetDefault,
   overdueAll = 0,
   overdueByViewId = {},
+  saveBelow = false,
 }: Props) => {
   const [saveOpen, setSaveOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -73,7 +75,7 @@ const MyTasksViewTabs = ({
   };
 
   return (
-    <div className="pills-row relative flex w-full min-w-0 items-center gap-2">
+    <div className={`pills-row relative flex w-full min-w-0 items-center gap-2 ${saveBelow ? "min-h-[44px] flex-wrap" : ""}`}>
       <div
         id="my-tasks-view-tabs-bar"
         className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto scrollbar-none"
@@ -115,7 +117,11 @@ const MyTasksViewTabs = ({
         })}
       </div>
 
-      <SaveView variant="shell" dirty={dirty} busy={busy} onReset={onReset} onSaveClick={() => setSaveOpen(true)} />
+      {(!saveBelow || dirty) && (
+        <div className={saveBelow ? "order-last basis-full" : "contents"}>
+          <SaveView variant="shell" dirty={dirty} busy={busy} onReset={onReset} onSaveClick={() => setSaveOpen(true)} />
+        </div>
+      )}
       {saveOpen && (
         <SaveViewModal toggle={() => setSaveOpen(false)} personal={{
           canSaveCurrent: Boolean(activeView), busy,
