@@ -27,19 +27,17 @@ const route = taskWriteRoute({
     if (target?.agentId != null) {
       return NextResponse.json({ message: "Notification not found" }, { status: 404 })
     }
-    const { count } = await prisma.notification.updateMany({
+    const updated = await prisma.notification.updateManyAndReturn({
       where: { id: notificationId, userId },
       data: {
         status: "Normal",
         archivedAt: null
       }
     })
-    if (count === 0) {
+    if (updated.length === 0) {
       return NextResponse.json({ message: "Notification not found" }, { status: 404 })
     }
-    const updatedNotification = await prisma.notification.findUniqueOrThrow({
-      where: { id: notificationId }
-    })
+    const updatedNotification = updated[0];
 
     const siblingRows = updatedNotification.taskId == null
       ? []
