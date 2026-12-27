@@ -27,7 +27,7 @@
 - `automatic-heartbeat-step-budget` Automatic heartbeat step budget.
 - `agent-hovercard-chat-action` Agent hovercard Chat action.
 - `agent-sessions-in-the-sidebar` Agent sessions in the sidebar.
-- `desktop-chat-keyboard` Desktop chat keyboard.
+- `desktop-chat-keyboard` Desktop chat keyboard. The key check that opens and closes the chat lives in `src/lib/providers/globalProviderHelpers.ts`, called from `src/components/ProviderGlobal/GloablProviders.tsx`.
 - `whole-inbox-triage` Whole-inbox triage.
 - `direct-anthropic-prompt-caching` Direct Anthropic prompt caching.
 - `idle-native-agent-heartbeat` Idle native-agent heartbeat.
