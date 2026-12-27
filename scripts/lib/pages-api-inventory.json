@@ -4,7 +4,10 @@
     "active-internal": "Referenced by src/ app or client code. Safe to migrate to the App Router.",
     "unreferenced-candidate": "No reference in src/ or vercel.json. Requires a production log check before deletion."
   },
-  "cutovers": {},
+  "cutovers": {
+    "src/pages/api/queues/AiSummary/generateSummaryAfterUpsertionQueue.ts": "Same URL, now served by the App Router; no provider change.",
+    "src/pages/api/queues/inboxQueue.ts": "Same URL, now served by the App Router; no provider change."
+  },
   "routes": {
     "src/pages/api/activity/addLastActiveAt.ts": "active-internal",
     "src/pages/api/admin/announcements/getAnnouncements.ts": "unreferenced-candidate",
@@ -62,7 +65,6 @@
     "src/pages/api/projects/views/delete-rename-view.ts": "active-internal",
     "src/pages/api/pusher/auth.ts": "active-internal",
     "src/pages/api/queues/AiSummary/NewTaskActivityQueue.ts": "external-webhook-or-queue",
-    "src/pages/api/queues/AiSummary/generateSummaryAfterUpsertionQueue.ts": "external-webhook-or-queue",
     "src/pages/api/queues/AiSummary/generateSummaryAfterUpsertionReminder.ts": "external-webhook-or-queue",
     "src/pages/api/queues/FAST/generateCommentSummary.ts": "external-webhook-or-queue",
     "src/pages/api/queues/FAST/generateSummary.ts": "external-webhook-or-queue",
@@ -71,7 +73,6 @@
     "src/pages/api/queues/agentWebhookDelivery.ts": "external-webhook-or-queue",
     "src/pages/api/queues/boardWebhookDelivery.ts": "external-webhook-or-queue",
     "src/pages/api/queues/duedateQueue.ts": "external-webhook-or-queue",
-    "src/pages/api/queues/inboxQueue.ts": "external-webhook-or-queue",
     "src/pages/api/queues/inboxReminder.ts": "active-internal",
     "src/pages/api/queues/notificationDigestQueue.ts": "external-webhook-or-queue",
     "src/pages/api/queues/sweep.ts": "external-webhook-or-queue",

@@ -4,7 +4,7 @@ import {
   cancelInboxReminderRevisionJob,
   cancelLegacyInboxReminderJobIfSafe,
   scheduleInboxReminderJob,
-} from "./inboxQueue";
+} from "@/utils/controllers/reminders/inboxReminderJobs";
 import { subMinutes } from "date-fns"
 
 

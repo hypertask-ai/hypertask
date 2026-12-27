@@ -18,7 +18,7 @@ async function call(name, { body, query = "", agentId = null } = {}) {
     "@/lib/prisma": { default: { notification, $transaction: name === "unarchive" ? (async (fn) => fn({ notification, $executeRaw: async () => 0, reminder: { findMany: async () => [] } })) : (async () => []) } },
     "@/lib/taskCardActions/writeLocks": { TASK_INBOX_REMINDER_LOCK_CLASS: 1 },
     "@/lib/realtime/server": { broadcastInboxChange() {} },
-    "@/pages/api/queues/inboxQueue": {}, "@/utils/controllers/reminders/revision": {}, "@/utils/controllers/tasks/myTasksSnooze": {},
+    "@/utils/controllers/reminders/inboxReminderJobs": {}, "@/utils/controllers/reminders/revision": {}, "@/utils/controllers/tasks/myTasksSnooze": {},
     "@/utils/controllers/notifications/boardAccess": { notificationBoardAccessWhere: () => ({}) }, "@/utils/controllers/projects/getAllIncludes": {},
     "@/utils/controllers/notifications/getAll": { default: async () => ({ status: 200, json: { structuredData: {}, notifications: [] } }) }, "@/utils/controllers/notifications/getStructuredInboxForAgent": {},
   });

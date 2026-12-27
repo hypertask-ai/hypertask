@@ -12,7 +12,7 @@ export const FEATURE_MAP_CATALOG = [
     'src/app/inbox/',
     'src/app/api/notifications/',
     'src/pages/api/notifications/',
-    'src/pages/api/queues/inboxQueue.ts',
+    'src/app/api/queues/inboxQueue/',
     'src/pages/api/queues/inboxReminder.ts',
     'e2e/smoke/inbox-cycle.spec.ts',
     '.claude/skills/verify-qa/scripts/inbox-cycle-live.mjs',
