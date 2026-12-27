@@ -215,3 +215,16 @@ test("the production build runs inside the production machine's limits", () => {
   assert.match(productionBuildJob, /--memory-swap 8g\b/, "swap must stay off, as it is on the build machine");
   assert.match(productionBuildJob, /--cpus 4\b/, "the container must cap the cores the build machine has");
 });
+
+test("the production build job starts no unused services and generates code only once", () => {
+  assert.doesNotMatch(
+    productionBuildJob,
+    /\n    services:\n/,
+    "the build connects to no database, Redis or Soketi, so service containers only slow every pull request (HTPR-11060)",
+  );
+  assert.doesNotMatch(
+    productionBuildJob,
+    /Generate the client and flag index|prisma generate|flags:generate/,
+    "`npm run build` already generates the Prisma client and next.config.js the flag index (HTPR-11060)",
+  );
+});
