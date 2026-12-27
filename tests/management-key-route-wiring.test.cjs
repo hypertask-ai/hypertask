@@ -145,6 +145,9 @@ stubModule("src/lib/prisma.ts", {
     },
   },
 });
+stubModule("src/lib/mcp/idempotency/idempotentResponse.ts", {
+  withIdempotentResponse: (_write, run) => run(() => {}),
+});
 stubModule("src/lib/auth/betterAuth.ts", {
   auth: {
     api: {
