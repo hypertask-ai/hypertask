@@ -44,12 +44,13 @@ async function run() {
   process.env.SESSION_SECRET =
     "archive-draft-test-secret-at-least-32-characters";
 
-  const [{ default: prisma }, { default: handler }, { signSession }] =
+  const [{ default: prisma }, route, { signSession }] =
     await Promise.all([
       import("@/lib/prisma"),
-      import("@/pages/api/drafts/archiveDraft"),
+      import("@/app/api/drafts/archiveDraft/route"),
       import("@/lib/auth/session"),
     ]);
+  const handler = require("./helpers/app-route-pages.cjs").callAppRoute(route);
   const sessionCookie = signSession({ id: 6, email: "owner@example.com" });
   const prismaMock = prisma as any;
   const originalUpdateMany = prismaMock.drafts.updateMany;
