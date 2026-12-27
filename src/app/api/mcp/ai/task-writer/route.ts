@@ -120,12 +120,13 @@ export async function POST(request: NextRequest) {
       stage: "request",
       error,
     });
-    console.error("[mcp/ai/task-writer] error");
-    if (classifySafeProviderError(error) !== "provider_error") {
-      return NextResponse.json({ success: false, error: message }, { status: 502 });
+    const errorClass = classifySafeProviderError(error);
+    console.error("[mcp/ai/task-writer] error", errorClass);
+    if (errorClass !== "provider_error") {
+      return NextResponse.json({ success: false, error: "AI service is temporarily unavailable" }, { status: 502 });
     }
     reportServerFault(request, error);
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Failed to generate ticket text" }, { status: 500 });
   }
 
   })(request)

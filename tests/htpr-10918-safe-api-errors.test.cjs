@@ -70,6 +70,7 @@ const RAW_ERROR_REPLIES = [
 
 test("fixed routes never put a raw caught error in a reply", () => {
   const files = [
+    "src/app/api/agent-chat/[sessionId]/messages/route.ts",
     "src/app/api/agent-chat/[sessionId]/participant/route.ts",
     "src/app/api/agent-chat/[sessionId]/proposals/[proposalId]/route.ts",
     "src/app/api/agent-chat/[sessionId]/route.ts",
