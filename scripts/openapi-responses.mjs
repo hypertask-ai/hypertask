@@ -34,18 +34,35 @@ const ENTITIES = {
   ReportSummary: "id:int project_id:int slug:str title:str description:str|null body_html:str created_at:date updated_at:date url:str",
   SectionSummary: "id:int section_title:str name:str projectId:int visibility:bool deleted:bool ranking:str isDone:bool|null autoAssign:int|str|null taskCount:int",
   SkillSummary: "id:int projectId:int|null userId:int|null slug:str name:str description:str|null argumentHint:str|null body:str sourceUrl:str|null enabled:bool status:str createdById:int|null createdAt:date updatedAt:date",
+  MyTask: "task_id:int ticket_number:str|null title:str section:str|null due_date:date|null priority:str|null overdue:bool url:str",
+  MyTasksBoard: "project_id:int board:str total:int overdue:int tasks:MyTask[]",
+  TaskAgentActivity: "id:str agentName:str|null type:str text:str createdAt:date",
+  TaskBatchResult: "task_id:int success:bool task:TaskDetail error:str code:str field:str status:int",
+  TaskContextComment: "id:int author:str text:str createdAt:date",
+  TaskDescriptionVersion: "id:int version:int content:str author_id:int|null agent_id:str|null note:str|null created_at:date",
   TaskDetail: "id:int ticketNumber:str previousTicketNumbers:str[] title:str description:str section:str sectionId:int boardId:int boardTitle:str projectId:int status:str priority:TaskPriority estimate:TaskEstimate dueDate:str riskLevel:str acceptanceCriteria:str verifyCommand:str agent:AgentReference assignees:TaskAssignee[] followers:UserReference[] labels:LabelSummary[] attachments:Attachment[] totalComments:int waitingOnUserId:int|null waitingOnAgentId:str|null blockerCommentId:int|null createdAt:date updatedAt:date permanentlyDeleteAt:date|null",
   TaskAssignee: "id:int email:str displayName:str type:str agentId:str agent:AgentReference agentAssigner:AgentReference",
   TaskEstimate: "id:str estimate_index:int estimate_value:str estimate_full_value:str",
   TaskEvidence: "id:int type:str title:str|null url:str|null summary:str|null agentId:str|null createdAt:date",
+  TaskIdentifier: "task_id:int ticket_number:str unique_index:int project_id:int",
+  TaskKeyCollision: "requestedKey:str liveTaskId:int liveTicketNumber:str|null movedTaskId:int movedTicketNumber:str|null movedProjectId:int movedUniqueIndex:int message:str",
   TaskLease: "taskId:int holder:str agentId:str|null leaseToken:str expiresAt:date",
   TaskPriority: "id:str priority_index:int Priority_Value:str",
+  TaskPullRequest: "id:str repositoryOwner:str repositoryName:str number:int url:str title:str lifecycle:str checkState:str headSha:str|null updatedAt:date displayState:str",
   TaskReference: "id:int ticketNumber:str|null title:str projectId:int uniqueIndex:int|null url:str score:num",
+  TaskRelation: "id:int sourceTaskId:int targetTaskId:int relationType:str",
+  TaskRelationLink: "relationType:str direction:str otherTask:TaskRelationTarget",
+  TaskRelationTarget: "id:int ticketNumber:str|null title:str status:str projectId:int uniqueIndex:int url:str",
+  TaskRelatedContext: "id:int ticketNumber:str title:str uniqueIndex:int section:str assignees:TaskAssignee[] agentActivities:TaskAgentActivity[] relationType:str direction:str",
+  TaskSavedContent: "id:str type:str",
   StoredTask: "id:int ticketNumber:str|null projectId:int status:str archivedAt:date|null permanentlyDeleteAt:date|null",
+  TaskSkill: "id:int slug:str name:str body:str sourceUrl:str|null status:str",
+  TaskSkillContext: "active_skills:TaskSkill[] summary:str instructions:str scope:str",
   TaskSession: "sessionId:str taskId:int resumeCommand:str|null status:str agentId:str|null startedById:int|null createdAt:date lastSeenAt:date",
   TaskShare: "taskId:int ticketNumber:str|null isPublic:bool link:str|null shareType:str|null",
   TaskSummary: "id:int ticketNumber:str previousTicketNumbers:str[] uniqueIndex:int title:str description:str section:str sectionId:int sectionIsDone:bool boardId:int boardTitle:str projectId:int parent_id:int parent_task:TaskReference sub_tasks:TaskReference[] status:str priority:str dueDate:str score:num assignees:TaskAssignee[] assigneeCount:int labels:LabelSummary[] labelCount:int commentCount:int agent:AgentReference waitingOnUserId:int|null blockerCommentId:int|null createdAt:date updatedAt:date permanentlyDeleteAt:date|null url:str",
   TaskTreeNode: "id:int ticketNumber:str title:str uniqueIndex:int children:TaskTreeNode[]",
+  TaskWaitingOn: "id:int blockerCommentId:int|null waitingOnUserId:int|null waitingOnAgentId:str|null waitingOnSetById:int|null waitingOnSetAt:date|null",
   UserReference: "id:int email:str displayName:str|null",
   ViewSummary: "id:str title:str|null slug:str|null url:str|null visibility:str projectId:int project:NamedReference owner:UserReference is_default:bool is_applied:bool board_sorting_mode:str board_sorting_order:str board_subtask_setting:str board_empty_sections:str createdAt:date lastUsedAt:date|null",
 };
@@ -154,12 +171,12 @@ export const RESPONSE_FIELDS = {
   "POST /api/mcp/reports/update": "success:bool report:ReportSummary",
   "POST /api/mcp/tasks/archive": STORED_TASK,
   "GET /api/mcp/tasks/attachments": FILE,
-  "POST /api/mcp/tasks/batch": "success:bool tasks?:TaskDetail[] notFound?:obj[] results?:obj[] reusedKeyCollisions?:obj[]",
-  "POST /api/mcp/tasks/card-actions": "success:bool action:str active:bool saved_content?:obj[]",
-  "GET /api/mcp/tasks/context": `${TASK} parent:TaskReference|null subtasks:TaskReference[] relatedTasks:obj[] comments:CommentSummary[] pullRequests:obj[] linkedPRs:obj[] linkedPRsTruncated:bool commentCount:int truncated:bool skill_context?:obj agentActivities?:obj[] reusedKeyCollisions?:obj[]`,
+  "POST /api/mcp/tasks/batch": "success:bool tasks?:TaskDetail[] notFound?:int[]|str[]|TaskIdentifier[] results?:TaskBatchResult[] reusedKeyCollisions?:TaskKeyCollision[]",
+  "POST /api/mcp/tasks/card-actions": "success:bool action:str active:bool saved_content?:TaskSavedContent[]",
+  "GET /api/mcp/tasks/context": `${TASK} parent:TaskReference|null subtasks:TaskReference[] relatedTasks:TaskRelatedContext[] comments:TaskContextComment[] pullRequests:TaskPullRequest[] linkedPRs:str[] linkedPRsTruncated:bool commentCount:int truncated:bool skill_context?:TaskSkillContext agentActivities?:TaskAgentActivity[] reusedKeyCollisions?:TaskKeyCollision[]`,
   "POST /api/mcp/tasks/delete": STORED_TASK,
   "POST /api/mcp/tasks/description-restore": "ok:bool restored_from_version:int",
-  "GET /api/mcp/tasks/description-versions": "versions:obj[]",
+  "GET /api/mcp/tasks/description-versions": "versions:TaskDescriptionVersion[]",
   "POST /api/mcp/tasks/escalate": "success:bool escalated:bool taskId:int commentId:int",
   "GET /api/mcp/tasks/evidence": "success:bool taskId:int evidence:TaskEvidence[]",
   "POST /api/mcp/tasks/evidence": "success:bool evidence:TaskEvidence",
@@ -167,21 +184,21 @@ export const RESPONSE_FIELDS = {
   "POST /api/mcp/tasks/lease/claim": LEASE,
   "POST /api/mcp/tasks/lease/heartbeat": LEASE,
   "POST /api/mcp/tasks/lease/release": "success:bool taskId:int released:bool",
-  "GET /api/mcp/tasks/mine": "success:bool total:int overdue_total:int board_count:int returned:int truncated:bool boards:obj[]",
+  "GET /api/mcp/tasks/mine": "success:bool total:int overdue_total:int board_count:int returned:int truncated:bool boards:MyTasksBoard[]",
   "POST /api/mcp/tasks/move": `${TASK} message:str agent?:AgentReference`,
   "GET /api/mcp/tasks/next": "success:bool tasks:TaskSummary[] total:int",
   "GET /api/mcp/tasks/related": RELATED,
   "POST /api/mcp/tasks/related": RELATED,
-  "GET /api/mcp/tasks/relations": "success:bool relations:obj[]",
-  "POST /api/mcp/tasks/relations": "success:bool relation:obj",
+  "GET /api/mcp/tasks/relations": "success:bool relations:TaskRelationLink[]",
+  "POST /api/mcp/tasks/relations": "success:bool relation:TaskRelation",
   "DELETE /api/mcp/tasks/relations": "success:bool deleted:int",
-  "GET /api/mcp/tasks/search": "success:bool tasks:TaskSummary[] total:int partial?:bool boardId?:int nextCursor?:str|null reusedKeyCollisions?:obj[]",
+  "GET /api/mcp/tasks/search": "success:bool tasks:TaskSummary[] total:int partial?:bool boardId?:int nextCursor?:str|null reusedKeyCollisions?:TaskKeyCollision[]",
   "GET /api/mcp/tasks/session": "success:bool taskId:int sessions:TaskSession[]",
   "POST /api/mcp/tasks/session": "success:bool session:TaskSession",
   "GET /api/mcp/tasks/share": SHARE,
   "POST /api/mcp/tasks/share": SHARE,
   "GET /api/mcp/tasks/tree": "success:bool tree:TaskTreeNode",
-  "POST /api/mcp/tasks/waiting-on": "success:bool task:obj",
+  "POST /api/mcp/tasks/waiting-on": "success:bool task:TaskWaitingOn",
   "GET /api/mcp/tasks/[taskId]/agent-activity": "success:bool activities:AgentLogEntry[]",
   "POST /api/mcp/teams/[teamId]/boards": "success:bool team_id:str board:obj sections:obj[] labels:obj[] tasks:obj[] message:str correlationId?:str",
   "POST /api/mcp/time/delete": "success:bool deleted:int|str",
@@ -198,6 +215,7 @@ export const RESPONSE_FIELDS = {
 };
 
 const LISTED_ENTITIES = {
+  agent: "AgentReference",
   agent_notifications: "InboxItemSummary", user_notifications: "InboxItemSummary", customField: "CustomFieldSummary", customFields: "CustomFieldSummary", draft: "DraftSummary", drafts: "DraftSummary",
   labels: "LabelSummary", page: "PageSummary", pages: "PageSummary", projects: "ProjectSummary",
   section: "SectionSummary", sections: "SectionSummary", skill: "SkillSummary", skills: "SkillSummary",
@@ -207,6 +225,14 @@ const REGISTRY_ENTITIES = {
   agent_invocations: "AgentInvocation", decision_request: "DecisionSummary", decision_requests: "DecisionSummary",
   entry: "TimeEntrySummary", subscription: "WebhookSummary", subscriptions: "WebhookSummary",
 };
+
+const SHAPE_KEYWORDS = ["properties", "$ref", "allOf", "oneOf", "anyOf", "additionalProperties"];
+
+export function findBareObjects(node, location = "") {
+  if (!node || typeof node !== "object") return [];
+  const bare = [node.type].flat().includes("object") && !SHAPE_KEYWORDS.some((keyword) => keyword in node);
+  return [...(bare ? [location] : []), ...Object.entries(node).flatMap(([key, child]) => findBareObjects(child, `${location}/${key}`))];
+}
 
 const reference = (name) => ({ $ref: `#/components/schemas/${name}` });
 
