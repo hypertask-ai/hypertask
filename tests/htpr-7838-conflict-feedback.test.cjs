@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { loader } = require('./htpr-6927-fixtures.cjs')
+const { loader, instantRetryQuiet } = require('./htpr-6927-fixtures.cjs')
 
 function setup() {
   const filed = [], pending = []
@@ -9,6 +9,7 @@ function setup() {
     '@/lib/flags': { isFeatureEnabled: async () => false },
     './report': { fileAiFeedback: async (input) => { filed.push(input) } },
     './callerFixable': { callerCanFixRefusal: () => false, quietFixableReports: async () => false },
+    './retryQuiet': instantRetryQuiet(),
   })
   const { observeFeedbackTools } = load('src/lib/aiFeedback/automatic.ts')
   return { filed, pending, observeFeedbackTools }

@@ -1,10 +1,11 @@
+import type { AgentId, TeamId } from '@/lib/ids'
 import { RefusalError } from '@/lib/api/refusal'
 import type { AgentRole } from '@/lib/mcp/agents/scopes'
 
 export type McpAuthContext = {
   user: { id: number; email: string; displayName?: string | null }
   teamScope: AgentTokenTeamScope | null
-  agentId: string | null
+  agentId: AgentId | string | null
   agentRole?: AgentRole
   agentDisplayName?: string | null
   agentTokenGeneration?: string | null
@@ -12,13 +13,13 @@ export type McpAuthContext = {
   management?: {
     keyId: string
     permissions: Record<string, string[]>
-    teamId?: string
+    teamId?: TeamId | string
     teamAccessBinding?: string
   }
 }
 
 export type AgentTokenTeamScope = {
-  teamId: string
+  teamId: TeamId | string
   accessBinding: string
 }
 

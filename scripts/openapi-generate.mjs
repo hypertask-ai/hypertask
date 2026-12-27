@@ -5,12 +5,14 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { BODY_FIELDS, BODY_VALIDATORS, createSchemaReader, isUntyped, operationKey, QUERY_VALIDATORS } from "./openapi-schemas.mjs";
+import { REQUEST_EXAMPLES, SCHEMA_EXAMPLES, summarizeOperation } from "./openapi-docs.mjs";
+import { BODY_FIELDS, BODY_VALIDATORS, BODYLESS_WRITES, createSchemaReader, DECLARED_BODIES, isUntyped, operationKey, QUERY_VALIDATORS } from "./openapi-schemas.mjs";
 import { createEntityComponents, declaredResponse, RESPONSE_FIELDS } from "./openapi-responses.mjs";
 
 export const SPEC_FILE = "src/generated/openapi.json";
 export const ROUTES_FILE = "src/generated/mcp-routes.json";
 export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"];
+const INTERNAL_ROUTES = new Set(["/api/mcp/cli-error", "/api/mcp/factory/[operation]", "/api/mcp/flags", "/api/mcp/flags/reviews", "/api/mcp/manager-leases"]);
 const BODY_METHODS = new Set(["POST", "PUT", "PATCH"]);
 const DYNAMIC_SEGMENT = /^\[(\.\.\.)?([^\]]+)\]$/;
 const CATCH_ALL_ROUTE = /\/\[\.\.\.[^\]]+\]$/;
@@ -174,17 +176,19 @@ function buildOperation(method, route, job, sources, { requestSchema, queryParam
   const tag = job ? job.id : UNMAPPED_TAG.name;
   const operation = {
     operationId: operationId(method, route),
-    summary: `${method} ${nextRouteToOpenApiPath(route)}`,
+    summary: summarizeOperation(method, route),
     description: job ? job.title : UNMAPPED_TAG.description,
     tags: [tag],
+    ...(INTERNAL_ROUTES.has(route) ? { "x-internal": true } : {}),
   };
   const parameters = acceptsIdempotencyKey ? [...queryParameters, { $ref: "#/components/parameters/IdempotencyKey" }] : queryParameters;
   if (parameters.length > 0) operation.parameters = parameters;
   const handler = handlerSource(sources, method);
+  const entry = `${method} ${route}`;
   if (requestSchema) {
-    operation.requestBody = { required: (requestSchema.anyOf ?? [requestSchema]).every(({ required }) => required?.length > 0), content: { "application/json": { schema: requestSchema } } };
-  } else if (BODY_METHODS.has(method) || JSON_BODY_READ.test(handler)) {
-    operation.requestBody = { required: false, content: JSON_OBJECT };
+    operation.requestBody = { required: (requestSchema.anyOf ?? [requestSchema]).every(({ required }) => required?.length > 0), content: { "application/json": { schema: requestSchema, example: REQUEST_EXAMPLES[entry] } } };
+  } else if (!BODYLESS_WRITES.has(entry) && (BODY_METHODS.has(method) || JSON_BODY_READ.test(handler))) {
+    throw new Error(`${entry} has no request schema: add it to DECLARED_BODIES or BODYLESS_WRITES`);
   }
   operation.responses = {
     ...successResponses(handler, sources, response),
@@ -206,7 +210,7 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
   const entities = createEntityComponents();
   const routes = discoverRoutes(root);
   const entries = new Set(routes.flatMap(({ route, methods }) => methods.map((method) => `${method} ${route}`)));
-  for (const entry of Object.keys({ ...BODY_VALIDATORS, ...BODY_FIELDS, ...QUERY_VALIDATORS, ...RESPONSE_FIELDS })) {
+  for (const entry of Object.keys({ ...BODY_VALIDATORS, ...BODY_FIELDS, ...DECLARED_BODIES, ...QUERY_VALIDATORS, ...RESPONSE_FIELDS, ...REQUEST_EXAMPLES }).concat(...BODYLESS_WRITES)) {
     if (!entries.has(entry)) throw new Error(`No route serves the mapped operation ${entry}`);
   }
   const served = new Set(routes.flatMap(({ route, methods }) => methods.map((method) => operationKey(method, route))));
@@ -246,8 +250,8 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
       securitySchemes: { bearerAuth: { type: "http", scheme: "bearer" } },
       schemas: {
         Error: ERROR_SCHEMA,
-        ProblemDetails: PROBLEM_SCHEMA,
-        ...Object.fromEntries(Object.entries(entities.schemas).sort(([left], [right]) => byCodeUnit(left, right))),
+        ProblemDetails: { ...PROBLEM_SCHEMA, example: SCHEMA_EXAMPLES.ProblemDetails },
+        ...Object.fromEntries(Object.entries(entities.schemas).sort(([left], [right]) => byCodeUnit(left, right)).map(([name, schema]) => [name, { ...schema, example: SCHEMA_EXAMPLES[name] }])),
       },
       headers: RATE_LIMIT_HEADERS,
       parameters: { IdempotencyKey: IDEMPOTENCY_KEY_PARAMETER },

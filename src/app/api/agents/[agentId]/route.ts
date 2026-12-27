@@ -41,8 +41,9 @@ import {
   isVisibilityOnlyBody,
   setOwnedAgentVisibility,
 } from "@/lib/agents/visibility";
+import type { AgentId, UserId } from "@/lib/ids";
 
-async function resolveAgent(userId: number, ref: string) {
+async function resolveAgent(userId: UserId | number, ref: string) {
   return resolveOwnedAgent(userId, ref);
 }
 
@@ -53,14 +54,14 @@ async function getCurrentUser(request: NextRequest) {
 
 export async function GET(
   request: NextRequest,
-  props: { params: Promise<{ agentId: string }> },
+  props: { params: Promise<{ agentId: AgentId | string }> },
 ) {
   return withAgentScopeRequest(request, () => getAgentDetails(request, props));
 }
 
 async function getAgentDetails(
   request: NextRequest,
-  props: { params: Promise<{ agentId: string }> },
+  props: { params: Promise<{ agentId: AgentId | string }> },
 ) {
   const params = await props.params;
   const user = await getCurrentUser(request);
@@ -362,14 +363,14 @@ async function getAgentDetails(
 
 export async function PATCH(
   request: NextRequest,
-  props: { params: Promise<{ agentId: string }> },
+  props: { params: Promise<{ agentId: AgentId | string }> },
 ) {
   return withAgentScopeRequest(request, () => patchAgent(request, props));
 }
 
 async function patchAgent(
   request: NextRequest,
-  props: { params: Promise<{ agentId: string }> },
+  props: { params: Promise<{ agentId: AgentId | string }> },
 ) {
   const params = await props.params;
   const user = await getCurrentUser(request);
@@ -755,7 +756,7 @@ async function patchAgent(
 
 export async function DELETE(
   request: NextRequest,
-  props: { params: Promise<{ agentId: string }> },
+  props: { params: Promise<{ agentId: AgentId | string }> },
 ) {
   const params = await props.params;
   const user = await getCurrentUser(request);

@@ -22,6 +22,7 @@ import { seedResponseThemeCookie } from '@/lib/auth/themeCookie'
 import { signupAttributionFromHeaders } from '@/lib/telemetry/signupAnalytics'
 import { consumeEmailLinkToken } from '@/lib/auth/emailLinkToken'
 import { revokeOtherUserSessions } from '@/lib/auth/sessionRevocation'
+import type { UserId } from '@/lib/ids'
 
 type AuthUser = Prisma.UserGetPayload<{ include: { UserSetting: true } }>
 
@@ -273,7 +274,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-async function getProjects(userId: number, baseUrl: string): Promise<IProject | undefined> {
+async function getProjects(userId: UserId | number, baseUrl: string): Promise<IProject | undefined> {
   try {
     const response = await fetch(`${baseUrl}/api/projects/getAll`, {
       method: 'POST',

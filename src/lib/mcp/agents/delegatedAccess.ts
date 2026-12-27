@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, UserId } from '@/lib/ids'
 import { RefusalError } from '@/lib/api/refusal'
 import { crossTeamRequestFence } from "@/lib/auth/crossTeamContext"
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from '@/lib/auth/agentScope'
@@ -8,18 +9,18 @@ import { NextResponse } from 'next/server'
 const forbidden = (error: string) =>
   NextResponse.json({ success: false, error, code: 'forbidden' }, { status: 403 })
 
-export function selfBoardAccessRefusal(projectId: number, agentId: string) {
+export function selfBoardAccessRefusal(projectId: ProjectId | number, agentId: AgentId | string) {
   return `Ask a member of board ${projectId} to run: hypertask project invite ${projectId} --user ${agentId}`
 }
 
-function unnamedBoardAccessRefusal(agentId: string) {
+function unnamedBoardAccessRefusal(agentId: AgentId | string) {
   return `Ask a member of the board to run: hypertask project invite <board> --user ${agentId}`
 }
 
 export async function checkAgentBoardDelegation(
   ctx: McpAuthContext,
-  targetAgentId: string,
-  change: { addProjectIds?: number[]; removeProjectIds?: number[]; projectId?: number } = {},
+  targetAgentId: AgentId | string,
+  change: { addProjectIds?: number[]; removeProjectIds?: number[]; projectId?: ProjectId | number } = {},
 ): Promise<NextResponse | null> {
   const actingAgentId = ctx.agentId
   if (!actingAgentId) return null
@@ -39,15 +40,15 @@ export async function checkAgentBoardDelegation(
 
 type AgentBoardScopeMember = {
   findMany(args: {
-    where: { agentId: string; projectId: { in: number[] }; status?: 'Accepted'; agent?: { userId: number; revokedAt: null }; project?: import("@prisma/client").Prisma.ProjectWhereInput }
+    where: { agentId: AgentId | string; projectId: { in: number[] }; status?: 'Accepted'; agent?: { userId: UserId | number; revokedAt: null }; project?: import("@prisma/client").Prisma.ProjectWhereInput }
     select: { projectId: true }
-  }): Promise<Array<{ projectId: number }>>
+  }): Promise<Array<{ projectId: ProjectId | number }>>
 }
 
 export async function getAgentBoardScope(
   member: AgentBoardScopeMember,
-  actingAgentId: string,
-  userId: number,
+  actingAgentId: AgentId | string,
+  userId: UserId | number,
   projectIds: number[]
 ): Promise<Set<number>> {
   const rows = await member.findMany({
@@ -73,9 +74,9 @@ export class AgentBoardInviteScopeError extends RefusalError {
 
 export async function assertAgentBoardInviteScope(
   member: AgentBoardScopeMember,
-  projectId: number,
-  userId: number,
-  actingAgentId?: string | null
+  projectId: ProjectId | number,
+  userId: UserId | number,
+  actingAgentId?: AgentId | string | null
 ): Promise<void> {
   if (!actingAgentId) return
   const inScope = await getAgentBoardScope(member, actingAgentId, userId, [projectId])

@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { createHash } = require('node:crypto')
 const { z } = require('zod')
-const { loader } = require('./htpr-6927-fixtures.cjs')
+const { loader, instantRetryQuiet } = require('./htpr-6927-fixtures.cjs')
 
 const keyShaped = (prefix, rest) => [prefix, rest].join('_')
 const htkFixture = keyShaped('htk', 'secret123')
@@ -55,6 +55,7 @@ function setup() {
     '../config/tool-annotations': { TOOL_ANNOTATIONS: { hypertask_report_feedback: {} } },
     './report': reportModule,
     '@/lib/aiFeedback/report': reportModule,
+    './retryQuiet': instantRetryQuiet(),
   })
   const report = load('src/lib/aiFeedback/report.ts')
   Object.assign(reportModule, report, { fileAiFeedback: async (...args) => {

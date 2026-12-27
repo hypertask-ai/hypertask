@@ -1,10 +1,11 @@
 import { renderOnboardingEmail } from "./layout";
+import type { ProjectId } from "@/lib/ids";
 
 export function renderAgentFirstTaskEmail(input: {
   agentName: string;
   taskTitle: string;
   boardName: string;
-  projectId: number;
+  projectId: ProjectId | number;
   uniqueIndex: number;
 }): { subject: string; html: string } {
   const { subject, html } = renderOnboardingEmail({
