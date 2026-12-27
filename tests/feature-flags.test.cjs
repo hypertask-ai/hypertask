@@ -988,13 +988,19 @@ test("explicit defaults beat bugfix classification in runtime and local seeds", 
   }
 });
 
-test("listed related keys cannot mutate registered flag metadata", async () => {
-  const first = (await flags.listFeatureFlagModes()).find(entry => entry.related?.length > 0);
-  assert.ok(first);
-  const key = first.key;
-  const expected = [...first.related];
+test("listed related keys cannot mutate registered flag metadata", async (t) => {
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "related-flags-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const [{ key }, { key: relatedKey }] = definitions;
+  const expected = [relatedKey];
+  fs.writeFileSync(path.join(dir, "definitions.ts"), `export const FEATURE_FLAG_DEFINITIONS = ${JSON.stringify(definitions.map((definition) => definition.key === key ? { ...definition, related: expected } : definition))};`);
+  fs.writeFileSync(path.join(dir, "flags.ts"), fs.readFileSync(path.join(root, "src/lib/flags.ts"), "utf8")
+    .replaceAll("@/lib/flags/definitions", "./definitions.ts"));
+  const relatedFlags = jiti(path.join(dir, "flags.ts"));
+  const first = (await relatedFlags.listFeatureFlagModes()).find(entry => entry.key === key);
+  assert.deepEqual(first.related, expected);
   first.related.length = 0;
-  const second = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
+  const second = (await relatedFlags.listFeatureFlagModes()).find(entry => entry.key === key);
   assert.deepEqual(second.related, expected);
   assert.notEqual(second.related, first.related);
 });

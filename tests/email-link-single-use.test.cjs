@@ -269,7 +269,7 @@ test('server rendering the link pages does not redeem; the first subsequent POST
       aliases['@/components/analytics/StoreUTM'] = { default: () => null }
       aliases['next/headers'] = { cookies: async () => ({ get: () => undefined }) }
       aliases['@/lib/auth/session'] = { SESSION_COOKIE: 'ht_session', verifySession: () => null }
-      aliases['@/lib/flags'] = { ...stubFlags({ 'htpr-9277-boat-dev-model': false, 'htpr-7552-agent-code-signin': false }), featureFlagCandidateUserIds: async () => [] }
+      aliases['@/lib/flags'] = { ...stubFlags({ 'htpr-7552-agent-code-signin': false }), featureFlagCandidateUserIds: async () => [] }
       aliases['@/lib/telemetry/activationAnalytics'] = { isActivationEligible: async () => false }
       aliases['./SignupPageViewed'] = { default: () => null }
       Page = loadTs('src/app/login/page.tsx', aliases).default

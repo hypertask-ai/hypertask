@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const ts = require("typescript");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const flag = "htpr-10124-atomic-task-cleanup", target = "htpr-9000-square-corners";
+const flag = "htpr-10124-atomic-task-cleanup", target = "htpr-8988-chat-window-layout";
 function load(file, mocks = {}, modules = new Map()) {
   if (modules.has(file)) return modules.get(file).exports;
   const javascript = ts.transpileModule(read(file), { compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
@@ -495,7 +495,7 @@ test("browser smoke rejects nonlocal Redis before any seed or invalidation write
 });
 test("browser smoke reseeding invalidates cached raw modes before publishing all-flags fixtures", async () => {
   const h = flagHarness();
-  const key = "htpr-9000-square-corners";
+  const key = "htpr-8988-chat-window-layout";
   h.rows.set(key, { key, mode: "OFF" });
   assert.equal((await h.flags.featureFlagsForUser(7))[key], false);
   assert.notEqual(await redis.get("flags:raw-modes:7042"), null);
