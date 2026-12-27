@@ -106,7 +106,7 @@ export const AGENT_WEBHOOK_EVENT_DEFINITIONS = {
   "run.stopped": {
     subscribable: true,
     label: "Run stopped",
-    description: "A user or the addressed agent stopped a run.",
+    description: "A user or the addressed agent stopped a run, or Hypertask closed an abandoned one.",
     payload: {
       run: "The stopped run.",
     },

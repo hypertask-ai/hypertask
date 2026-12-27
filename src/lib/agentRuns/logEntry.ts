@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { Status, type Prisma } from "@prisma/client";
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { refreshBoardForAgentRun } from "@/lib/agentStatus/boardRefresh";
+import { publishAgentWebhookDeliveries } from "@/lib/agentWebhooks/outbox";
 import { lockAgentMutationFence, lockTaskTeamScope } from "@/lib/mcp/tasks/agentMutationFence";
 import prisma from "@/lib/prisma";
 import { HTPR_10378_STALE_AGENT_RUN_CLEANUP_FLAG as FLAG, isFeatureEnabled } from "@/lib/flags";
@@ -10,6 +11,7 @@ import { AGENT_CHAT_EVENT, broadcast, broadcastTaskComment, userChannel } from "
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { AGENT_TASK_RUN_EXPIRE_AFTER_MS, AgentRunActivityConflictError, NONTERMINAL_AGENT_RUN_STATUSES, agentRunActivityMatchesInput, serializeAgentRunActivity, type AgentRunActivityInput, type SerializedAgentRunActivity } from "./model";
 import type { AgentRunPrincipal } from "./service";
+import { stopAgentRuns } from "./stopRuns";
 
 export type RecordAgentLogThoughtResult = { status: "unreachable" } | { status: "written"; activity: SerializedAgentRunActivity; duplicate: boolean };
 
@@ -40,8 +42,9 @@ export async function recordAgentLogThought(
     recordAgentBoardScopeMiss(task.projectId, "write");
     const openRun = await tx.agentRun.findFirst({ where: { agentId, taskId: task.id, chatSessionId: null, status: { in: NONTERMINAL_AGENT_RUN_STATUSES } }, select: { id: true, lastActivityAt: true } });
     let liveRun = openRun;
+    let stoppedDeliveryIds: string[] = [];
     if (openRun && openRun.lastActivityAt <= expiredBefore) {
-      await tx.agentRun.updateMany({ where: { id: openRun.id, status: { in: NONTERMINAL_AGENT_RUN_STATUSES } }, data: { status: "STOPPED" } });
+      stoppedDeliveryIds = (await stopAgentRuns(tx, { id: openRun.id, lastActivityAt: { lte: expiredBefore } }, now)).deliveryIds;
       liveRun = null;
     }
     if (idempotencyKey !== null) {
@@ -50,7 +53,7 @@ export async function recordAgentLogThought(
         : await tx.agentRunActivity.findFirst({ where: { idempotencyKey, run: { agentId, taskId: task.id } } });
       if (existing) {
         if (!agentRunActivityMatchesInput(existing, input)) throw new AgentRunActivityConflictError("Idempotency-Key was already used with different activity data");
-        return { activity: serializeAgentRunActivity(existing), duplicate: true, taskId: task.id, projectId: task.projectId, keptOpen: Boolean(liveRun) };
+        return { activity: serializeAgentRunActivity(existing), duplicate: true, taskId: task.id, projectId: task.projectId, keptOpen: Boolean(liveRun), stoppedDeliveryIds };
       }
     }
     const runId = liveRun ? liveRun.id : crypto.randomUUID();
@@ -62,9 +65,10 @@ export async function recordAgentLogThought(
     const stored = await tx.agentRunActivity.create({
       data: { id: crypto.randomUUID(), runId, type: input.type, text: input.text, link: input.link, idempotencyKey, createdAt: now, ...(input.options ? { options: input.options as unknown as Prisma.InputJsonValue } : {}) },
     });
-    return { activity: serializeAgentRunActivity(stored), duplicate: false, taskId: task.id, projectId: task.projectId, keptOpen: Boolean(liveRun) };
+    return { activity: serializeAgentRunActivity(stored), duplicate: false, taskId: task.id, projectId: task.projectId, keptOpen: Boolean(liveRun), stoppedDeliveryIds };
   });
   if (!outcome) return { status: "unreachable" };
+  await publishAgentWebhookDeliveries(outcome.stoppedDeliveryIds);
   if (!outcome.duplicate) {
     if (outcome.keptOpen) void refreshBoardForAgentRun(outcome.projectId, principal.userId, { lifecycle: false, taskId: outcome.taskId }).catch((e) => console.warn("[agent-run] board activity broadcast failed", e));
     void broadcastTaskComment(outcome.taskId, { originUserId: principal.userId }).catch((e) => console.warn("[agent-run] task activity broadcast failed", e));

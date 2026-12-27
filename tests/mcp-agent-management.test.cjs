@@ -580,14 +580,14 @@ test('list_agents has a strict empty schema and is registered in MCP_TOOLS', () 
   )
 })
 
-test('token rotation reactivates a revoked agent owned by the caller', async () => {
+test('token rotation replaces the credential of an active agent without touching revokedAt', async () => {
   const queries = []
   const updates = []
   const prisma = {
     agent: {
       findFirst: async (args) => {
         queries.push(args)
-        return { id: 'owned-agent', runtimeGeneration: 3, credentialTeamId: null, credentialTeamAccessBinding: null }
+        return { id: 'owned-agent', revokedAt: null, runtimeGeneration: 3, credentialTeamId: null, credentialTeamAccessBinding: null }
       },
       updateMany: async (args) => {
         updates.push(args)
@@ -637,7 +637,6 @@ test('token rotation reactivates a revoked agent owned by the caller', async () 
     mcpTokenExpiresAt: null,
     credentialTeamId: null,
     credentialTeamAccessBinding: null,
-    revokedAt: null,
     runtimeGeneration: { increment: 1 },
   })
   assert.equal((await response.json()).token, 'rotated-token')

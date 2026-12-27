@@ -50,7 +50,6 @@ const patchAgentBodySchema = z.looseObject({
   postsToImportant: z.unknown().optional(),
   prompt: z.unknown().optional(),
   modelOptionId: z.unknown().optional(),
-  revoke: z.unknown().optional(),
   revoked: z.unknown().optional(),
   archived: z.unknown().optional(),
   visibility: z.unknown().optional(),
@@ -486,15 +485,8 @@ async function patchAgent(
     });
   }
 
-  if (body.revoke === true || typeof body.revoked === "boolean") {
-    const revokedAt =
-      typeof body.revoked === "boolean"
-        ? body.revoked
-          ? (existing.revokedAt ?? new Date())
-          : null
-        : existing.revokedAt
-          ? null
-          : new Date();
+  if (typeof body.revoked === "boolean") {
+    const revokedAt = body.revoked ? (existing.revokedAt ?? new Date()) : null;
     const isReEnabling = Boolean(existing.revokedAt) && revokedAt === null;
     let reenabledToken: string | null = null;
     const clearRuntimeBestEffort = async () => {

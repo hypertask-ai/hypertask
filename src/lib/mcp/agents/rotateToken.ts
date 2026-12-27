@@ -8,6 +8,7 @@ import {
 } from '@/lib/mcp/auth'
 import { resolveAgentTeamScope } from '@/lib/auth/agentTeamScope'
 import { buildFieldError } from '@/lib/mcp/fieldError'
+import { REVOKED_AGENT_ROTATION_ERROR } from '@/lib/mcp/agents/lifecycle'
 import { hasManagementWritePermission } from '@/lib/mcp/managementPermissions'
 import { agentWithinTeamWhere } from '@/lib/mcp/managementKeyTeamScope'
 import prisma from '@/lib/prisma'
@@ -111,12 +112,18 @@ export async function handleRotateAgentTokenRequest(
       runtimeType: 'EXTERNAL',
       ...agentScope,
     },
-    select: { id: true, runtimeGeneration: true, credentialTeamId: true, credentialTeamAccessBinding: true },
+    select: { id: true, revokedAt: true, runtimeGeneration: true, credentialTeamId: true, credentialTeamAccessBinding: true },
   })
   if (!agent) {
     return NextResponse.json(
       { success: false, error: 'Agent not found' },
       { status: 404 }
+    )
+  }
+  if (agent.revokedAt) {
+    return NextResponse.json(
+      { success: false, error: REVOKED_AGENT_ROTATION_ERROR },
+      { status: 409 }
     )
   }
 
@@ -149,7 +156,6 @@ export async function handleRotateAgentTokenRequest(
       mcpTokenExpiresAt: null,
       credentialTeamId: teamScope?.teamId ?? null,
       credentialTeamAccessBinding: teamScope?.accessBinding ?? null,
-      revokedAt: null,
       runtimeGeneration: { increment: 1 },
     },
   })

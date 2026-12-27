@@ -164,7 +164,17 @@ async function demo() {
       id: 'owned-agent', userId: user.id, runtimeType: 'EXTERNAL', runtimeGeneration: 0,
     })
     assert.equal(managementUpdate?.data.mcpTokenExpiresAt, null)
-    assert.equal(managementUpdate?.data.revokedAt, null)
+    assert.equal('revokedAt' in managementUpdate?.data, false)
+
+    managementUpdate = undefined
+    prismaMock.agent.findFirst = async () => ({ id: 'owned-agent', revokedAt: new Date(), runtimeGeneration: 0, credentialTeamId: null, credentialTeamAccessBinding: null })
+    const revokedResponse = await POST(
+      request({ agent_id: 'owned-agent' }, 'htmk_management-test')
+    )
+    const revokedBody = await json(revokedResponse)
+    assert.equal(revokedResponse.status, 409)
+    assert.equal(revokedBody.token, undefined)
+    assert.equal(managementUpdate, undefined)
 
     let stored: { mcpTokenHash: string; mcpTokenJti: string } | null =
       null as { mcpTokenHash: string; mcpTokenJti: string } | null
