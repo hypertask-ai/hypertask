@@ -80,6 +80,7 @@ stub("src/utils/controllers/projects/getAllIncludes.ts", {
   projectContentAccessWhere: () => ({}),
 });
 stub("src/lib/mcp/tasks/services.ts", {});
+stub("src/lib/mcp/idempotency/idempotentResponse.ts", {});
 stub("src/lib/mcp/routeWrapper.ts", {
   wrapMcpRoute: (handler) => handler,
   checkMcpRouteRateLimit: async () => null,
