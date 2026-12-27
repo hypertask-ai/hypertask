@@ -218,7 +218,9 @@ async function releaseSummaryLease(
     1,
     `slack:thread-summary:lease:${threadId}`,
     token,
-  ).catch(() => undefined);
+  ).catch((error: unknown) => {
+    console.warn("[slack-thread-summaries] summary lease release failed", { error: error instanceof Error ? error.message : "unknown" });
+  });
 }
 
 async function markThreadSummarized(id: string, lastMessageTs: string) {
