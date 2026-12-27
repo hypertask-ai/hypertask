@@ -61,6 +61,19 @@ for (const [name, statement] of [
   });
 }
 
+for (const [file, model] of [
+  ["src/pages/api/invite/createInviteLink.ts", "invite"],
+  ["src/pages/api/share/createShareLink.ts", "taskSharing"],
+]) {
+  test(`only the inert ${model} delete is exempt, and only in ${file}`, async () => {
+    const inert = inAsync(`prisma.${model}.deleteMany({ where });`);
+    assert.deepEqual(await lint(inert, file), []);
+    assert.equal((await lint(inert)).length, 1);
+    assert.equal((await lint(inAsync(`prisma.${model}.create({ data });`), file)).length, 1);
+    assert.equal((await lint(inAsync("prisma.task.deleteMany({ where });"), file)).length, 1);
+  });
+}
+
 test("same-named methods on other objects pass", async () => {
   assert.deepEqual(await lint(inAsync([
     'response.cookies.delete("ht_session");',

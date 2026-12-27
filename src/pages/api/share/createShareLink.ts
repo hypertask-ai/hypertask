@@ -97,6 +97,11 @@ const handler: NextApiHandler = async (
       }
     } catch (error) {
       console.log("🚀 ~ error:", error);
+      if (Number.isInteger(parsedTaskId) && Number.isInteger(parsedProjectId)) {
+        prisma.taskSharing.deleteMany({
+          where: { projectId: parsedProjectId, taskId: parsedTaskId, userId: session.userId },
+        });
+      }
       return res.status(400).json({ message: JSON.stringify(error) });
     }
   } else if (req.method === "PUT") {

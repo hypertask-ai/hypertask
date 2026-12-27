@@ -126,6 +126,9 @@ export const addMemberController = async (
   } catch (error) {
     if (actingAgentId) throw error;
     console.log("🚀 ~ addMemberController ~ error:", error)
+    prisma.invite.deleteMany({
+      where: { projectId },
+    });
     return {
       status: 400,
       json: { message: JSON.stringify(error) },

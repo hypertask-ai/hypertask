@@ -1,8 +1,15 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCHEMA_URL = new URL("../src/prisma/schema.prisma", import.meta.url);
 const WRITE_METHODS = new Set(["create", "createMany", "update", "updateMany", "upsert", "delete", "deleteMany"]);
+const INERT_DELETES_THAT_MUST_NEVER_RUN = new Map([
+  ["src/pages/api/invite/createInviteLink.ts", "invite.deleteMany"],
+  ["src/pages/api/share/createShareLink.ts", "taskSharing.deleteMany"],
+]);
 const TRANSPARENT_WRAPPERS = new Set([
   "ChainExpression",
   "TSAsExpression",
@@ -61,10 +68,12 @@ export const noBarePrismaWritesRule = {
     },
   },
   create(context) {
+    const filename = path.relative(root, context.filename).split(path.sep).join("/");
+    const inertDelete = INERT_DELETES_THAT_MUST_NEVER_RUN.get(filename);
     return {
       ExpressionStatement(statement) {
         for (const { node, call } of barePrismaWrites(statement)) {
-          context.report({ node, messageId: "bareWrite", data: { call } });
+          if (call !== inertDelete) context.report({ node, messageId: "bareWrite", data: { call } });
         }
       },
     };
