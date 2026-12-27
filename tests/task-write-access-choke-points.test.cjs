@@ -124,7 +124,7 @@ test("AI comment routes prove write access before paid generation or upload", ()
 });
 
 test("the legacy comment route cannot impersonate HyperAI or another user", () => {
-  const route = read("src/pages/api/comments/create.ts");
+  const route = read("src/app/api/comments/create/route.ts");
   assert.ok(!route.includes("isHyperAi"));
   assert.ok(!route.includes("NEXT_PUBLIC_HYPERAI_ID"));
   assertBefore(
@@ -133,7 +133,7 @@ test("the legacy comment route cannot impersonate HyperAI or another user", () =
     "createCommentService({",
     "the authenticated author must be proven before comment creation",
   );
-  assert.match(route, /status\(403\)\.json\(\{ message: "Forbidden" \}\)/);
+  assert.match(route, /NextResponse\.json\(\{ message: "Forbidden" \}, \{ status: 403 \}\)/);
 });
 
 test("the userless hard-delete worker stays signature-gated instead", () => {

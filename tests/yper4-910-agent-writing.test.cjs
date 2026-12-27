@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { load } = require('./task-route-loader.cjs')
+const { load, loadEndpoint } = require('./task-route-loader.cjs')
 const { setup } = require('./helpers/comment-routing.cjs')
 const { assertAgentWriting, AgentWritingError } = load('src/lib/agents/writing.ts', {})
 const long = 'This deliberately long sentence contains far too many words for a brief update that people can scan easily.'
@@ -245,7 +245,7 @@ test('legacy comment edit passes the authenticated agent identity to the shared 
 test('legacy comment creation refuses invalid agent kinds without publishing', async () => {
   for (const [human, kind, expected] of [[false, 'progress', 400], [false, 'qa', 200], [true, 'progress', 200]]) {
     let writes = 0
-    const route = load('src/pages/api/comments/create.ts', {
+    const route = loadEndpoint('comments/create', {
       '@/lib/auth/agentScope': { withAgentScopeRequest: (_request, run) => run(), prepareAgentScope: async () => {} },
       '@/lib/flags': { isFeatureEnabled: async () => false },
       '@/lib/auth/getSessionUser': { getSessionUser: async () => ({ userId: 6 }) },
@@ -253,7 +253,7 @@ test('legacy comment creation refuses invalid agent kinds without publishing', a
       '@/lib/media/inlineAgentImages.server': { inlineAgentImagesForUser: async (text) => text },
       '@/utils/controllers/comments/createCommentService': { createCommentService: async () => { writes++; return { id: 42 } } },
       '@/lib/realtime/server': { broadcastTaskComment: async () => {} },
-    }).default
+    })
     const response = { statusCode: 200, status(value) { this.statusCode = value; return this }, json(body) { this.body = body; return this } }
     await route({ method: 'POST', headers: {}, body: { text: 'Proof attached.', creatorId: 6, ownerId: 6, taskId: 99, agentId: human ? null : 'agent', kind } }, response)
     assert.equal(response.statusCode, expected)
