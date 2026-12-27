@@ -12,7 +12,7 @@ function read(relativePath) {
 const ownerGateSource = read(
   "src/utils/controllers/teams/assertTeamByokAccess.ts",
 );
-const providerRouteSource = read("src/pages/api/teams/aiProviderSettings.ts");
+const providerRouteSource = read("src/app/api/teams/aiProviderSettings/route.ts");
 const featureModelsRouteSource = read("src/pages/api/teams/aiFeatureModels.ts");
 const settingsViewerSource = read(
   "src/utils/controllers/teams/getTeamAiSettingsForViewer.ts",

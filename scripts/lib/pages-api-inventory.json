@@ -92,7 +92,6 @@
     "src/pages/api/tasks/getTask.ts": "active-internal",
     "src/pages/api/tasks/n8nUpload.ts": "active-internal",
     "src/pages/api/teams/aiFeatureModels.ts": "active-internal",
-    "src/pages/api/teams/aiProviderSettings.ts": "active-internal",
     "src/pages/api/teams/byokKeys.ts": "active-internal",
     "src/pages/api/teams/changeTeamName.ts": "active-internal",
     "src/pages/api/teams/create.ts": "active-internal",

@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { asPagesHandler } = require("./helpers/app-route-as-pages.cjs");
 const { stubFlags } = require("./helpers/flags.cjs");
 const { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG } = loadModule("src/lib/flags/keys.ts");
 
@@ -133,7 +134,7 @@ test("aiProviderSettings GET overlaps context and owner lookup for members", asy
   const probe = overlapProbe(2);
   const results = [];
   const fallback = { openaiOnlyDefaultEnabled: false, hasDirectOpenAiKey: false, hasClaudeRoute: false };
-  const route = loadModule("src/pages/api/teams/aiProviderSettings.ts", {
+  const route = loadModule("src/app/api/teams/aiProviderSettings/route.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
     "@/lib/prisma": { default: { user: { findUnique: async () => ({ id: 7 }) } } },
     "@/utils/controllers/teams/getTeamAiSettingsForViewer": { getTeamAiSettingsForViewer: async () => ({ ok: true, settings: {}, canManage: false, ownerUserId: 99 }) },
@@ -142,7 +143,7 @@ test("aiProviderSettings GET overlaps context and owner lookup for members", asy
     "@/app/api/ai/_lib/byokKeys": { getOpenAiOnlyDefaultContext: async () => { results.push(await probe("context")); return fallback; } },
   });
   const { state, res } = recorder();
-  await route.default({ method: "GET", headers: {}, query: { teamId: "team" } }, res);
+  await asPagesHandler(route)({ method: "GET", headers: {}, query: { teamId: "team" } }, res);
   assert.equal(state.status, 200);
   assert.equal(state.body.ownerName, "Owner");
   assert.deepEqual(results.map(([, count]) => count), [2, 2]);
