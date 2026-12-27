@@ -1,1 +1,38 @@
-[]
+[
+  {
+    "flag": "htpr-10911-phone-ticket-page",
+    "page": "ticket-short-thread",
+    "widths": [390],
+    "anchors": ["title", "properties-panel"],
+    "ticket": "https://app.hypertask.ai/detail/project-15/10911",
+    "reason": "HTPR-10911 adds the sticky phone Back bar above a full-width title and replaces the tall properties rail with a compact field row on phone viewports.",
+    "approvedIn": "https://app.hypertask.ai/detail/project-15/10911"
+  },
+  {
+    "flag": "htpr-10911-phone-ticket-page",
+    "page": "ticket-long-thread",
+    "widths": [390],
+    "anchors": ["title", "properties-panel"],
+    "ticket": "https://app.hypertask.ai/detail/project-15/10911",
+    "reason": "HTPR-10911 adds the sticky phone Back bar above a full-width title and replaces the tall properties rail with a compact field row on phone viewports.",
+    "approvedIn": "https://app.hypertask.ai/detail/project-15/10911"
+  },
+  {
+    "flag": "htpr-10923-thumb-buttons",
+    "page": "ticket-short-thread",
+    "widths": [390],
+    "anchors": ["comment-box"],
+    "ticket": "https://app.hypertask.ai/detail/project-15/10923",
+    "reason": "HTPR-10923 places the Ask AI and New task buttons in a row above the phone ticket comment composer.",
+    "approvedIn": "https://app.hypertask.ai/detail/project-15/10923"
+  },
+  {
+    "flag": "htpr-10923-thumb-buttons",
+    "page": "ticket-long-thread",
+    "widths": [390],
+    "anchors": ["comment-box"],
+    "ticket": "https://app.hypertask.ai/detail/project-15/10923",
+    "reason": "HTPR-10923 places the Ask AI and New task buttons in a row above the phone ticket comment composer.",
+    "approvedIn": "https://app.hypertask.ai/detail/project-15/10923"
+  }
+]
