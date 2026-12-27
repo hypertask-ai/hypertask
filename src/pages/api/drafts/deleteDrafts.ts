@@ -2,6 +2,8 @@ import deleteDrafts from "@/utils/controllers/drafts/deleteDrafts";
 import { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_11138_DELETE_DRAFTS_GUARD_FLAG } from "@/lib/flags/definitions/htpr-11138-delete-drafts-guard";
 
 const deleteDraftsBodySchema = z.object({
   taskId: z.number().int().positive(),
@@ -20,7 +22,9 @@ export default async function handler(
       return res.status(401).json({ message: "Unauthorized" });
     }
     const userId = session.userId;
-    const body = deleteDraftsBodySchema.safeParse(req.body);
+    const body = (await isFeatureEnabled(HTPR_11138_DELETE_DRAFTS_GUARD_FLAG, userId))
+      ? deleteDraftsBodySchema.safeParse(req.body)
+      : { success: true as const, data: req.body };
     if (!body.success) {
       return res.status(400).json({ message: "A valid taskId and draftType are required" });
     }

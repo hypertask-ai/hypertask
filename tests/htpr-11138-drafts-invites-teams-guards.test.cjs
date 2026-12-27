@@ -5,6 +5,7 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 const load = (file, prisma, stubs = {}) => loadModule(`src/pages/api/${file}.ts`, {
   "@/lib/prisma": { default: prisma },
   "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
+  "@/lib/flags": { isFeatureEnabled: async () => true },
   "@/lib/auth/unverifiedEmailAccount": { unverifiedEmailAccount: async () => "allowed" },
   "@/utils/controllers/getMemberAndOwnerForBoard": { default: async () => [7] },
   "@/utils/controllers/projects/getAll": { getProjectViewInclude: () => ({}) },
@@ -26,9 +27,8 @@ const fail = async () => { throw new Error("unavailable"); };
 
 test("discarding a draft needs a valid task and draft type, and deletes only that draft", async () => {
   const deletes = [];
-  const handler = load("drafts/deleteDrafts", {
-    drafts: { deleteMany: async (args) => { deletes.push(args); return { count: 1 }; } },
-  });
+  const prisma = { drafts: { deleteMany: async (args) => { deletes.push(args); return { count: 1 }; } } };
+  const handler = load("drafts/deleteDrafts", prisma);
   for (const body of [
     undefined,
     {},
@@ -44,6 +44,8 @@ test("discarding a draft needs a valid task and draft type, and deletes only tha
   assert.deepEqual(deletes, []);
   assert.equal((await send(handler, { taskId: 101, draftType: "Comment", userId: 999 })).status, 200);
   assert.deepEqual(deletes, [{ where: { type: "Comment", taskId: 101, userId: 7 } }]);
+  const unguarded = load("drafts/deleteDrafts", prisma, { "@/lib/flags": { isFeatureEnabled: async () => false } });
+  assert.equal((await send(unguarded, { taskId: "101", draftType: "Comment" })).status, 200);
 });
 
 test("an autosave without a base timestamp still needs a reachable, live task", async () => {
