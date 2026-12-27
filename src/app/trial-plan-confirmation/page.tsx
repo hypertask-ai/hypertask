@@ -7,75 +7,65 @@ import {
   generateCustomerPortalLink,
   hasSubscription,
 } from "@/lib/subscription";
+import type { IUser } from "@/models/model";
 import TrialPlan from "./TrialPlan";
 import Success from "./SuccessPage";
-import getUserById from "@/utils/controllers/users/getById";
-import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Trial Plan",
 };
 
+async function findOwnedTeamWithCustomer(user: IUser) {
+  const team = await findTeam(user);
+  if (!team || team.stripe_customer_id) return team;
+
+  try {
+    await createCustomerIfNull(user.email ?? "", team.id);
+  } catch (error) {
+    console.error("trial-plan-confirmation: customer provisioning failed", error);
+    return team;
+  }
+  return findTeam(user);
+}
+
+async function loadOwnedTrial(user: IUser) {
+  const team = await findOwnedTeamWithCustomer(user);
+  if (!team?.stripe_customer_id) return null;
+
+  const hasSub = await hasSubscription(team.id);
+  const manageLink = await generateCustomerPortalLink(team.stripe_customer_id);
+  if (!manageLink) return null;
+
+  return {
+    hasSub,
+    manageLink,
+    teamInfo: {
+      teamTitle: team.title ?? "",
+      teamId: team.id,
+      totalSeats: team.totalSeats,
+      stripe_customer_id: team.stripe_customer_id,
+      googleAccountId: team.googleAccountId,
+    },
+  };
+}
+
 export default async function Page(
   props: {
     searchParams: Promise<{
-      googleAccountId: string;
-      teamId: string;
-      teamTitle: string;
-      totalSeats: string;
-      stripe_customer_id: string;
-      session_id: string;
-      success: string;
+      session_id?: string;
+      success?: string;
     }>;
   }
 ) {
-  const searchParams = await props.searchParams;
+  const { session_id: sessionId, success } = await props.searchParams;
+  const user = await requireServerCookieUser();
+  const trial = await loadOwnedTrial(user);
 
-  const User = await requireServerCookieUser();
-  const userFromDB = await getUserById(User.id)
-  console.log("🚀 ~ userFromDB:", userFromDB)
-  var team: any;
-  if (
-    !User ||
-    !User.accountId ||
-    !searchParams.stripe_customer_id ||
-    !searchParams.totalSeats ||
-    !searchParams.googleAccountId
-  ) {
-    team = await findTeam(User);
-    console.log("🚀 ~ team:", team);
-  }
+  if (trial && user.stripe_customer_id && !sessionId && !success)
+    return <TrialPlan {...trial} />;
 
-  try {
-    await createCustomerIfNull(User.email!, searchParams.teamId ?? team.id);
-  } catch (error) {
-    console.error("trial-plan-confirmation: customer provisioning failed", error);
-  }
-
-  console.log("🚀 ~ session_id:", searchParams.session_id);
-  const customerId = await checkTrialSuccess(searchParams.session_id as string);
-
-  const hasSub = await hasSubscription(searchParams.teamId ?? team.id);
-  console.log("🚀 ~ hasSub:", hasSub);
-
-  const manageLink = await generateCustomerPortalLink(
-    "" + (searchParams.stripe_customer_id ?? team.stripe_customer_id)
-  );
-  console.log("🚀 ~ manageLink:", manageLink);
-
-  const teamInfo = {
-    teamTitle: searchParams.teamTitle ?? team.title,
-    teamId: searchParams.teamId ?? team.id,
-    totalSeats: parseInt(searchParams.totalSeats ?? team.totalSeats),
-    stripe_customer_id:
-      searchParams.stripe_customer_id ?? team.stripe_customer_id,
-    googleAccountId: searchParams.googleAccountId ?? team.googleAccountId,
-  };
-
-  if (manageLink && User?.stripe_customer_id && !searchParams.session_id && !searchParams.success)
-    return (
-      <TrialPlan teamInfo={teamInfo} manageLink={manageLink} hasSub={hasSub} />
-    );
-  else if (customerId === User.stripe_customer_id) return <Success />;
-  else return <>Something Went Wrong</>;
+  const checkoutCustomerId = sessionId ? await checkTrialSuccess(sessionId) : "";
+  if (checkoutCustomerId && checkoutCustomerId === user.stripe_customer_id)
+    return <Success />;
+  return <>Something Went Wrong</>;
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
+import type { OwnedStripeCustomerId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { generateCustomerPortalLink } from "@/lib/subscription";
 import { isFeatureEnabled } from "@/lib/flags";
@@ -95,7 +96,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const url = await generateCustomerPortalLink(team.stripe_customer_id);
+  const url = await generateCustomerPortalLink(team.stripe_customer_id as OwnedStripeCustomerId);
   if (!url) {
     return NextResponse.json(
       { message: "Could not open billing portal" },
