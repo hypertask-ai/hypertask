@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { Prisma } = require("@prisma/client");
-const { load } = require("./task-route-loader.cjs");
+const { load, loadEndpoint } = require("./task-route-loader.cjs");
 
 const models = new Map(Prisma.dmmf.datamodel.models.map((model) => [model.name, model]));
 const relationFields = ["id", "uniqueIndex", "ticketNumber", "title", "status", "projectId", "sectionId"];
@@ -101,7 +101,7 @@ function fixture({ userId = 7, compat, failQuery = false, roots = graph(), acces
     } },
   };
   const controller = load("src/utils/controllers/tasks/getAll.ts", mocks).default;
-  const handler = load("src/pages/api/tasks/getAll.ts", mocks).default;
+  const handler = loadEndpoint("tasks/getAll", mocks);
   const invoke = (body = { projectId: 15 }, method = "POST", query = compat === undefined ? {} : { compat }) => pages(handler, { method, body, query, headers: {} });
   return { controller, invoke, calls, mocks };
 }
