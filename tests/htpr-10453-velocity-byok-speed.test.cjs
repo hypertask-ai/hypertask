@@ -1,8 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
-const { stubFlags } = require("./helpers/flags.cjs");
-const flagKey = "htpr-7732-baseten-byok";
 function velocityHarness() {
   const calls = { project: [], tasks: [] };
   const mod = loadModule("src/utils/controllers/reports/velocityReport.ts", {
@@ -24,10 +22,9 @@ test("velocity report joins project and task relations", async () => {
   assert.equal(calls.tasks[0].relationLoadStrategy, "join");
 });
 function byokHarness({ userFind, teamFind, teamRow, userRow } = {}) {
-  const calls = { flags: [], snapshots: [] };
+  const calls = { snapshots: [] };
   const route = loadModule("src/pages/api/teams/byokKeys.ts", {
-    "@/lib/flags": stubFlags({ [flagKey]: (key, userId) => { calls.flags.push([key, userId]); return true; } }),
-    "@/lib/flags/definitions/htpr-7732-baseten-byok": { HTPR_7732_BASETEN_BYOK_FLAG: flagKey },
+    "@/lib/flags": {},
     "@/lib/flags/definitions/htpr-8049-always-use-this-key": { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG: "htpr-8049-always-use-this-key" },
     "@/lib/ai/forcedTeamKey": { isOwnKeyOnlySettings: () => false },
     "@/lib/prisma": { default: {
@@ -65,7 +62,6 @@ test("BYOK GET overlaps user and team lookups and joins team relations", async (
   releaseTeam({ googleAccount: { userId: 985 }, googleAccountId: "acct", members: [] });
   assert.equal((await pending).status, 200);
   assert.deepEqual(h.calls.snapshots, ["team-1"]);
-  assert.deepEqual(h.calls.flags, [[flagKey, 985]]);
 });
 test("BYOK GET keeps 401, 400, 404 and 403 precedence before the settings lock", async () => {
   assert.equal((await byokHarness({ userRow: null }).get({ teamId: "team-1" })).status, 401);

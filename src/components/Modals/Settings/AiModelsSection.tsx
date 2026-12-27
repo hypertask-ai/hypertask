@@ -3,9 +3,7 @@
 import { useEffect, useState } from "react";
 import { postJson } from "@/lib/httpClient";
 import { useQueryClient } from "@tanstack/react-query";
-import { useFlag } from "@/hooks/useFlag";
 import { notifyError } from "@/lib/errors/userError";
-import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import {
   teamAiProvidersQueryKey,
   teamOwnerOnlyNotice,
@@ -28,9 +26,8 @@ const AiModelsSection = () => {
     ownerName,
     providers,
   } = useTeamAiProviders(teamId);
-  const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
   const [rows, setRows] = useState(providers);
-  const visibleRows = grokGemini4Enabled ? rows : rows.filter((provider) => provider.key !== "xai");
+  const visibleRows = rows.filter((provider) => provider.key !== "xai");
   const [savingProvider, setSavingProvider] = useState<string | null>(null);
   const [savingSafeMode, setSavingSafeMode] = useState(false);
 
