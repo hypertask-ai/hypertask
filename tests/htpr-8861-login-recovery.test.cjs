@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { NextRequest } = require('next/server');
 const { load } = require('./task-route-loader.cjs');
 
-function recovery({ session = { userId: 985 }, ownerId = 985, revoked = true, grant = true, race = false } = {}) {
+function recovery({ session = { userId: 985 }, ownerId = 985, revoked = false, grant = true, race = false } = {}) {
   const writes = [];
   const agent = {
     id: 'existing-agent', userId: ownerId, runtimeType: 'EXTERNAL', runtimeGeneration: 4,
@@ -58,7 +58,7 @@ function recovery({ session = { userId: 985 }, ownerId = 985, revoked = true, gr
   };
 }
 
-test('owner recovers the same revoked agent once without widening its grant', async () => {
+test('owner renews the same agent login once without widening its grant', async () => {
   const f = recovery();
   const response = await f.post();
   assert.equal(response.status, 200);
@@ -66,7 +66,7 @@ test('owner recovers the same revoked agent once without widening its grant', as
   assert.equal((await response.json()).token, 'shown-once-fixture');
   assert.deepEqual(f.mintedScope(), f.scope);
   assert.equal(f.writes.length, 1);
-  assert.equal(f.writes[0].revokedAt, null);
+  assert.equal('revokedAt' in f.writes[0], false);
   assert.equal(f.writes[0].mcpToken, null);
   assert.deepEqual(f.writes[0].runtimeGeneration, { increment: 1 });
 });
@@ -87,13 +87,20 @@ for (const [name, options, expected] of [
   });
 }
 
-test('owner can still rotate an active login', async () => {
-  const f = recovery({ revoked: false });
-  const response = await f.post();
-  assert.equal(response.status, 200);
-  assert.equal((await response.json()).token, 'shown-once-fixture');
-  assert.deepEqual(f.mintedScope(), f.scope);
-});
+for (const path of ['post', 'rotate']) {
+  test(`${path} refuses to rotate a revoked agent and names the way to turn it on`, async () => {
+    const f = recovery({ revoked: true });
+    const response = await f[path]();
+    const body = await response.json();
+    assert.equal(response.status, 409);
+    assert.equal(body.success, false);
+    assert.equal(body.token, undefined);
+    assert.match(body.error, /turned off/);
+    assert.match(body.error, /https:\/\/app\.hypertask\.ai\/agents/);
+    assert.equal(f.mintedScope(), undefined);
+    assert.deepEqual(f.writes, []);
+  });
+}
 
 test('CLI owner renewal preserves the stored team binding', async () => {
   const f = recovery();

@@ -31,7 +31,9 @@ async function demo() {
   const originalAgentFindFirst = prismaMock.agent.findFirst
   const originalAgentUpdate = prismaMock.agent.updateMany
   const originalTransaction = prismaMock.$transaction
+  const originalAgentRunFindMany = prismaMock.agentRun.findMany
   const originalAgentRunUpdateMany = prismaMock.agentRun.updateMany
+  const originalSubscriptionFindUnique = prismaMock.agentWebhookSubscription.findUnique
   const originalTaskLeaseDeleteMany = prismaMock.taskLease.deleteMany
   const originalUserFindUnique = prismaMock.user.findUnique
   const originalRevokedTokenFindFirst =
@@ -82,7 +84,9 @@ async function demo() {
     }
     prismaMock.$transaction = async (callback: (tx: any) => Promise<any>) =>
       callback(prismaMock)
+    prismaMock.agentRun.findMany = async () => []
     prismaMock.agentRun.updateMany = async () => ({ count: 0 })
+    prismaMock.agentWebhookSubscription.findUnique = async () => null
     prismaMock.taskLease.deleteMany = async () => ({ count: 0 })
     prismaMock.user.findUnique = async () => user
     prismaMock.revokedToken.findFirst = async () => null
@@ -169,6 +173,10 @@ async function demo() {
     let leaseDelete: Record<string, any> | undefined
     prismaMock.featureFlag.findUnique = async () => ({ mode: 'EVERYONE' })
     prismaMock.agent.updateMany = async (args: Record<string, any>) => { revokeUpdate = args; return { count: 1 } }
+    prismaMock.agentRun.findMany = async () => [{
+      id: 'open-run', agentId: 'owned-agent', taskId: 41, chatSessionId: null, trigger: 'RUNTIME', title: null, status: 'ACTIVE',
+      createdAt: alreadyRevokedAt, lastActivityAt: alreadyRevokedAt, stoppedById: null, task: { projectId: 15, ticketNumber: 'HTPR-41', title: 'Open work' },
+    }]
     prismaMock.agentRun.updateMany = async (args: Record<string, any>) => { runCloseUpdate = args; return { count: 1 } }
     prismaMock.taskLease.deleteMany = async (args: Record<string, any>) => { leaseDelete = args; return { count: 1 } }
     const revokeResponse = await POST(
@@ -182,7 +190,9 @@ async function demo() {
       revokeBody.agent.revoked_at,
       revokeUpdate?.data.revokedAt.toISOString()
     )
-    assert.deepEqual(runCloseUpdate, { where: { agentId: 'owned-agent', status: { in: ['ACTIVE', 'STALE'] } }, data: { status: 'STOPPED' } })
+    assert.deepEqual(runCloseUpdate?.where, { agentId: 'owned-agent', status: { in: ['ACTIVE', 'STALE'] }, id: 'open-run' })
+    assert.equal(runCloseUpdate?.data.status, 'STOPPED')
+    assert.ok(runCloseUpdate?.data.lastActivityAt > alreadyRevokedAt)
     assert.deepEqual(leaseDelete, { where: { agentId: 'owned-agent' } })
     assert.deepEqual(
       {
@@ -219,7 +229,9 @@ async function demo() {
     prismaMock.agent.findFirst = originalAgentFindFirst
     prismaMock.agent.updateMany = originalAgentUpdate
     prismaMock.$transaction = originalTransaction
+    prismaMock.agentRun.findMany = originalAgentRunFindMany
     prismaMock.agentRun.updateMany = originalAgentRunUpdateMany
+    prismaMock.agentWebhookSubscription.findUnique = originalSubscriptionFindUnique
     prismaMock.taskLease.deleteMany = originalTaskLeaseDeleteMany
     prismaMock.user.findUnique = originalUserFindUnique
     prismaMock.revokedToken.findFirst =

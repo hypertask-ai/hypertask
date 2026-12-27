@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { closeTaskAgentRuns, expireStaleAgentTaskRuns } from "@/lib/agentRuns/cleanup";
+import { publishAgentWebhookDeliveries } from "@/lib/agentWebhooks/outbox";
 import type { AgentId, ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import { lockAgentMutationFence } from "@/lib/mcp/tasks/agentMutationFence";
 import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server";
@@ -59,26 +60,29 @@ function noteHtml(toSection: string, urls: readonly string[]): string {
   if (!urls.length) return `<p>${sentence}</p>`;
   return `<p>${sentence} Open changes still linked: ${urls.map((url) => `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`).join(", ")}.</p>`;
 }
+const KEPT: { outcome: "kept"; deliveryIds: string[] } = { outcome: "kept", deliveryIds: [] };
 async function releaseOne(row: AbandonedRow, board: BoardSpec, sections: Map<string, { id: SectionId | number; projectId: ProjectId | number }>, nowMs: number) {
-  return prisma.$transaction(async (tx) => {
+  const { outcome, deliveryIds } = await prisma.$transaction(async (tx) => {
     await lockAgentMutationFence(tx, row.id);
     const freshRows = await tx.$queryRaw<Raw[]>(snapshotSql(Prisma.sql`t.id = ${row.id}`));
     const fresh = freshRows[0] ? toRow(freshRows[0]) : null;
-    if (!fresh) return "kept" as const;
+    if (!fresh) return KEPT;
     const decision = decideAbandoned(fresh, nowMs, board);
     const destination = decision.action === "release" ? sections.get(`${fresh.projectId}:${decision.toSection}`) : undefined;
-    if (decision.action !== "release" || !destination || destination.projectId !== fresh.projectId) return "kept" as const;
+    if (decision.action !== "release" || !destination || destination.projectId !== fresh.projectId) return KEPT;
     const moved = await tx.task.updateMany({
       where: { id: fresh.id, section: board.inProgress, status: "Normal" },
       data: { section: decision.toSection, sectionId: destination.id, sectionChangedAt: new Date(nowMs), updatedAt: new Date(nowMs) },
     });
-    if (moved.count !== 1) return "kept" as const;
+    if (moved.count !== 1) return KEPT;
     await tx.taskSectionEvent.create({ data: { taskId: fresh.id, from: fresh.section, to: decision.toSection, userId: fresh.userId } });
     await tx.assignees.deleteMany({ where: { taskId: fresh.id, agentId: { not: null } } });
-    await closeTaskAgentRuns(tx, fresh.id, fresh.userId);
+    const stopped = await closeTaskAgentRuns(tx, fresh.id, fresh.userId, new Date(nowMs));
     await tx.comment.create({ data: { taskId: fresh.id, text: noteHtml(decision.toSection, decision.pullRequestUrls), commentText: releaseNote(decision.toSection, decision.pullRequestUrls), agentDisplayName: "Hypertask" } });
-    return "released" as const;
+    return { outcome: "released" as const, deliveryIds: stopped.deliveryIds };
   }, { timeout: 20_000 });
+  await publishAgentWebhookDeliveries(deliveryIds);
+  return outcome;
 }
 export async function sweepAbandonedWork(options: { dryRun?: boolean } = {}) {
   const nowMs = Date.now();

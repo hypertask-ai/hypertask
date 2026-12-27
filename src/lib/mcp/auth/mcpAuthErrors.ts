@@ -24,7 +24,7 @@ export const MCP_MISSING_TOKEN_MESSAGE =
 export const MCP_LEGACY_TOKEN_MESSAGE =
   `This token predates refresh support and cannot be refreshed. ${MCP_LOGIN_RECOVERY_MESSAGE}`
 export const MCP_AGENT_REVOKED_MESSAGE =
-  `This agent login has been revoked. ${MCP_LOGIN_RECOVERY_MESSAGE}`
+  `This agent login has been revoked. If the agent is turned off, its owner must turn it on first at https://app.hypertask.ai/agents, which gives it a new key. ${MCP_LOGIN_RECOVERY_MESSAGE}`
 export const MCP_AGENT_TOKEN_SUPERSEDED_MESSAGE =
   `This agent's token was replaced by a newer one. Use the current token. ${MCP_LOGIN_RECOVERY_MESSAGE}`
 export const MCP_AGENT_TOKEN_REFRESH_MESSAGE =
