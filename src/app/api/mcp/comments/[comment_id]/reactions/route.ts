@@ -98,6 +98,7 @@ async function notifyReaction(
         }
       );
       const devices = await prisma.subscribedDevices.findMany({
+        relationLoadStrategy: "join",
         where: { userId: target.creatorId! },
         include: { user: true },
       });
