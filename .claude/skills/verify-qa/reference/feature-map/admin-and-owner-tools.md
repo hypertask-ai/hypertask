@@ -3,7 +3,7 @@
 ## Sub-features
 
 - `admin-flags` Admin and owner tools surface.
-- `internal-reset` Admin and owner tools surface.
+- `internal-reset` Admin and owner tools surface. `src/app/reset/components/ResetUserTab.tsx` transfers and resets a user; `src/app/reset/components/ResetTrialTab.tsx` searches users and restarts a trial. Both send the admin password header through `httpClient`. QA never enters the password, so only the gate itself is checkable.
 - `logs-page` Admin and owner tools surface.
 
 ## How to get to it (user POV)

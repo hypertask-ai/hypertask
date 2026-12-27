@@ -106,8 +106,7 @@
     "src/components/PageComponents/Kanban/HeaderComponents/StartPlanButton.tsx",
     "src/components/PageComponents/Pricing/pricing-settings.tsx",
     "src/components/generalCommandActions.ts",
-    "src/components/sidebars/RightSidebar/Notifications Sidebar/EmailNotificationsSidebar.tsx",
-    "src/utils/axiosClient.ts"
+    "src/components/sidebars/RightSidebar/Notifications Sidebar/EmailNotificationsSidebar.tsx"
   ],
   "nookies": [],
   "taintedConsole": {}
