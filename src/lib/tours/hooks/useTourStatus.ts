@@ -7,6 +7,7 @@ import { useRecoilState } from '@/lib/state';
 import { currentUserAtom } from '@/store';
 import authConfig from '@/lib/configs/auth.config';
 import { slimUserForCookie } from '@/lib/auth/slimUserCookie';
+import type { UserId } from '@/lib/ids';
 
 interface UseTourStatusParams {
   tourId: TourId;
@@ -14,7 +15,7 @@ interface UseTourStatusParams {
 
 interface TourUpdatePayload {
   tourId: TourId;
-  userId: string;
+  userId: UserId | string;
   completed?: boolean;
   skipped?: boolean;
   started?: boolean;
