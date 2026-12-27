@@ -20,6 +20,7 @@ export function createGetViewTool(context: ToolContext) {
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_get_view");
         const view = await prisma.view.findFirst({
+          relationLoadStrategy: "join",
           where: { id: input.viewId },
           select: {
             id: true,

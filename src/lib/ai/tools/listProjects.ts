@@ -55,6 +55,7 @@ export function createListProjectsTool(context: ToolContext) {
         const [total, projects] = await Promise.all([
           prisma.project.count({ where }),
           prisma.project.findMany({
+            relationLoadStrategy: "join",
             where,
             select: {
               id: true,
