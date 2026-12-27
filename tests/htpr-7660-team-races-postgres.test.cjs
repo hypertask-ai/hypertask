@@ -1,6 +1,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
+const { randomUUID } = require('node:crypto');
 const net = require('node:net');
 const path = require('node:path');
 const { load } = require('./task-route-loader.cjs');
@@ -159,7 +160,7 @@ for (const action of ['claim', 'heartbeat', 'release']) {
       test(`real PG lease ${action} ${table} ${ordering} ${actor}`, async t => {
         if (skipReason) return t.skip(skipReason);
         const f = await fixture(actor);
-        const token = require('node:crypto').randomUUID();
+        const token = randomUUID();
         if (action !== 'claim') await prisma.taskLease.create({ data: { taskId: f.task.id, holder: f.user.id, agentId: f.agent.id, token, expiresAt: new Date(Date.now() + 60_000), heartbeatAt: new Date(0) } });
         const before = await prisma.taskLease.findUnique({ where: { taskId: f.task.id } });
         if (actor === 'unbound' && ordering === 'move-first') await f.move[table]();
@@ -193,6 +194,66 @@ for (const action of ['claim', 'heartbeat', 'release']) {
       });
     }
   }
+}
+
+async function leaseClaimer() {
+  const f = await fixture('unbound');
+  const route = f.load('src/app/api/mcp/tasks/lease/claim/route.ts');
+  const claim = async (leaseToken, ttlSeconds = 300) => {
+    const response = await route.POST(new NextRequest('http://localhost/api/mcp/tasks/lease/claim', {
+      method: 'POST',
+      body: JSON.stringify({ task_id: f.task.id, ttl_seconds: ttlSeconds, ...(leaseToken ? { lease_token: leaseToken } : {}) }),
+    }));
+    return { status: response.status, body: await response.json() };
+  };
+  const where = { taskId: f.task.id };
+  return {
+    claim,
+    stored: () => prisma.taskLease.findUniqueOrThrow({ where }),
+    change: data => prisma.taskLease.update({ where, data }),
+  };
+}
+
+test('real PG lease claim repeated after a lost response returns the same lease without shortening it', async t => {
+  if (skipReason) return t.skip(skipReason);
+  const { claim, stored } = await leaseClaimer();
+  const token = randomUUID();
+  assert.equal((await claim(token, 600)).status, 200);
+  const first = await stored();
+  const retry = await claim(token, 60);
+  assert.equal(retry.status, 200, JSON.stringify(retry.body));
+  assert.equal(retry.body.lease.leaseToken, token);
+  const second = await stored();
+  assert.deepEqual([second.holder, second.agentId, second.token, second.createdAt], [first.holder, first.agentId, first.token, first.createdAt]);
+  assert.equal(second.expiresAt.getTime(), first.expiresAt.getTime());
+});
+
+test('real PG lease claim without a token cannot take over a live lease', async t => {
+  if (skipReason) return t.skip(skipReason);
+  const { claim } = await leaseClaimer();
+  assert.equal((await claim()).status, 200);
+  assert.equal((await claim()).status, 409);
+});
+
+for (const [owner, change] of [
+  ['another token', async () => ({ token: randomUUID() })],
+  ['another agent', async () => ({ agentId: randomUUID() })],
+  ['another holder', async () => {
+    const stamp = randomUUID();
+    return { holder: (await prisma.user.create({ data: { uid: stamp, email: `${stamp}@example.invalid` } })).id };
+  }],
+  ['an adopted write', async () => ({ adoptionCount: 1, adoptionRefs: ['reference'] })],
+]) {
+  test(`real PG lease claim still conflicts with a live lease held by ${owner}`, async t => {
+    if (skipReason) return t.skip(skipReason);
+    const lease = await leaseClaimer();
+    const token = randomUUID();
+    assert.equal((await lease.claim(token)).status, 200);
+    await lease.change(await change());
+    const before = await lease.stored();
+    assert.equal((await lease.claim(token)).status, 409);
+    assert.deepEqual(await lease.stored(), before);
+  });
 }
 
 for (const [phase, table] of [['move-first', 'Task'], ['move-first', 'Project'], ['write-first', 'Task'], ['reconcile', 'Task'], ['reconcile', 'Project']]) {

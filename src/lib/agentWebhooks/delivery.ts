@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { webhookCredentialAllows } from "@/lib/webhooks/credentialScope";
+import { ACCESS_CHECK_UNAVAILABLE, resolveDeliveryAccess } from "@/lib/webhooks/deliveryAccess";
 import prisma from "@/lib/prisma";
 import { openWebhookSigningKey } from "@/lib/webhooks/signingKeyStore";
 import { postSignedWebhook } from "@/lib/mcp/webhooks/delivery";
@@ -80,6 +81,67 @@ function openAuthHeader(
   }
 }
 
+type ClaimedAgentDelivery = Prisma.AgentWebhookDeliveryGetPayload<{
+  include: {
+    subscription: {
+      include: { agent: { select: { revokedAt: true; userId: true } } };
+    };
+  };
+}>;
+
+async function isAgentDeliveryAuthorized(delivery: ClaimedAgentDelivery): Promise<boolean> {
+  const { payload, subscription } = delivery;
+  if (!subscription.active || subscription.agent.revokedAt != null) return false;
+  if (!await webhookCredentialAllows(subscription.agentId, payload, subscription)) return false;
+
+  const content =
+    typeof payload === "object" && payload !== null && !Array.isArray(payload)
+      ? payload
+      : null;
+  const projectId = content?.projectId ?? subscription.projectId;
+  const taskId = content?.taskId;
+  if (projectId == null && taskId == null) return true;
+  if (
+    typeof projectId !== "number" ||
+    (subscription.projectId != null && subscription.projectId !== projectId) ||
+    (taskId != null && typeof taskId !== "number")
+  ) {
+    return false;
+  }
+  const [project, task] = await Promise.all([
+    prisma.project.findFirst({
+      where: {
+        id: projectId,
+        status: { not: "Deleted" },
+        members: { some: { agentId: subscription.agentId } },
+      },
+      select: { id: true },
+    }),
+    taskId != null
+      ? prisma.task.findFirst({
+          where: { id: taskId, projectId, status: { not: "Deleted" } },
+          select: { id: true },
+        })
+      : { id: null },
+  ]);
+  return project != null && task != null;
+}
+
+async function postAgentDelivery(delivery: ClaimedAgentDelivery) {
+  const authHeader = openAuthHeader(delivery.subscription);
+  if (authHeader === "unreadable") {
+    return { ok: false, statusCode: null, error: "Saved auth header could not be read" };
+  }
+  return postSignedWebhook({
+    url: delivery.subscription.url,
+    secret: delivery.subscription.secret,
+    authHeader,
+    event: delivery.event,
+    deliveryId: delivery.id,
+    body: JSON.stringify(delivery.payload),
+  });
+}
+
 export async function deliverAgentWebhook(
   deliveryId: string,
 ): Promise<AgentWebhookAttemptResult> {
@@ -108,11 +170,8 @@ export async function deliverAgentWebhook(
   });
   if (!delivery) return { status: "skipped" };
 
-  if (
-    !delivery.subscription.active ||
-    delivery.subscription.agent.revokedAt != null ||
-    !await webhookCredentialAllows(delivery.subscription.agentId, delivery.payload, delivery.subscription)
-  ) {
+  const access = await resolveDeliveryAccess(delivery.id, () => isAgentDeliveryAuthorized(delivery));
+  if (access === "denied") {
     await prisma.agentWebhookDelivery.updateMany({
       where: { id: delivery.id, processingAt: now },
       data: { status: "cancelled", processingAt: null },
@@ -121,62 +180,7 @@ export async function deliverAgentWebhook(
   }
 
   const payload = delivery.payload;
-  const content =
-    typeof payload === "object" && payload !== null && !Array.isArray(payload)
-      ? payload
-      : null;
-  const projectId = content?.projectId ?? delivery.subscription.projectId;
-  const taskId = content?.taskId;
-  if (projectId != null || taskId != null) {
-    let authorized = false;
-    if (
-      typeof projectId === "number" &&
-      (delivery.subscription.projectId == null ||
-        delivery.subscription.projectId === projectId) &&
-      (taskId == null || typeof taskId === "number")
-    ) {
-      const projectPromise = prisma.project.findFirst({
-        where: {
-          id: projectId,
-          status: { not: "Deleted" },
-          members: { some: { agentId: delivery.subscription.agentId } },
-        },
-        select: { id: true },
-      });
-      const taskPromise = taskId != null
-        ? prisma.task.findFirst({
-            where: {
-              id: taskId,
-              projectId,
-              status: { not: "Deleted" },
-            },
-            select: { id: true },
-          })
-        : Promise.resolve({ id: taskId });
-      const [project, task] = await Promise.all([projectPromise, taskPromise]);
-      authorized = project != null && task != null;
-    }
-    if (!authorized) {
-      await prisma.agentWebhookDelivery.updateMany({
-        where: { id: delivery.id, processingAt: now },
-        data: { status: "cancelled", processingAt: null },
-      });
-      return { status: "skipped" };
-    }
-  }
-
-  const authHeader = openAuthHeader(delivery.subscription);
-  const result =
-    authHeader === "unreadable"
-      ? { ok: false as const, statusCode: null, error: "Saved auth header could not be read" }
-      : await postSignedWebhook({
-          url: delivery.subscription.url,
-          secret: delivery.subscription.secret,
-          authHeader,
-          event: delivery.event,
-          deliveryId: delivery.id,
-          body: JSON.stringify(delivery.payload),
-        });
+  const result = access === "unavailable" ? ACCESS_CHECK_UNAVAILABLE : await postAgentDelivery(delivery);
   const claim: DeliveryClaim = {
     id: delivery.id,
     subscriptionId: delivery.subscriptionId,
