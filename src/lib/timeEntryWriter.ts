@@ -98,6 +98,7 @@ type MutableTimeEntry = Pick<
   "id" | "taskId" | "userId" | "startedAt" | "endedAt"
 > & {
   task: { projectId: ProjectId | number };
+  user: { displayName: string | null };
 };
 
 type TimeEntryMutationRequest = {
@@ -146,7 +147,10 @@ async function findMutableTimeEntry(
         project: { ...request.projectWhere, status: "Normal" },
       },
     },
-    include: { task: { select: { projectId: true } } },
+    include: {
+      task: { select: { projectId: true } },
+      user: { select: { displayName: true } },
+    },
   });
   if (!entry) return undefined;
 
@@ -184,24 +188,17 @@ export async function updateTimeEntryOnActiveBoard(
     const mutable = await findMutableTimeEntry(tx, request, true);
     if (!mutable) return null;
 
-    const result = await tx.timeEntry.updateMany({
+    const updatedRows = await tx.timeEntry.updateManyAndReturn({
       where: {
         id: mutable.entry.id,
         task: { project: mutable.mutationProjectWhere },
       },
       data: dataForEntry(mutable.entry),
     });
-    if (result.count === 0) return null;
-
-    const updated = await tx.timeEntry.findUnique({
-      relationLoadStrategy: "join",
-      where: { id: mutable.entry.id },
-      include: { user: { select: { displayName: true } } },
-    });
-    if (!updated) return null;
+    if (updatedRows.length === 0) return null;
 
     return {
-      entry: updated,
+      entry: { ...updatedRows[0], user: mutable.entry.user },
       projectId: mutable.entry.task.projectId,
     };
   });
