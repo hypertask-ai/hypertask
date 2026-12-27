@@ -51,7 +51,6 @@ import {
   agentChatTeamCycleAtom,
   agentChatMobileFullscreenAtom,
 } from "@/store";
-import { orderTeamsForSwitcher } from "@/lib/teamSwitcherOrder";
 import { getLastBoardTeam, setLastBoardTeam } from "@/lib/lastBoardTeam";
 
 const SwitchAccountModal = dynamic(
@@ -187,10 +186,7 @@ import {
   readChatOpenForSession,
   writeChatOpenForSession,
 } from "@/lib/aiChat/chatOpenSession";
-import {
-  createGlobalGShortcutCapture,
-  type GlobalGShortcutAction,
-} from "@/lib/keyboard/globalGShortcuts";
+import type { GlobalGShortcutAction } from "@/lib/keyboard/globalGShortcuts";
 import {
   areGlobalShortcutsEnabled,
   isGlobalCreateTaskShortcut,
@@ -228,19 +224,20 @@ const loadChatRuntime = () => {
 const AIChatPanels = lazy(loadAIChatLayout);
 const ChatRuntime = lazy(loadChatRuntime);
 
-import {
-  prefixUseGetAnnouncements,
-  useGetAnnouncements,
-} from "@/hooks/MultiPages/Sidebar/useGetAnnouncements";
+import { useGetAnnouncements } from "@/hooks/MultiPages/Sidebar/useGetAnnouncements";
 import useClickOutside from "@/hooks/MultiPages/useClickOutside";
-import {
-  getAnnouncementSlides,
-  getExplicitLevel,
-  IAnnouncement,
-} from "@/models/Announcements/model";
-import { postJson } from "@/lib/httpClient";
+import { getAnnouncementSlides } from "@/models/Announcements/model";
 import { CommandMode } from "@/models/enums";
 import useGlobalProvider from "./useGlobalProvider";
+import { useAnnouncementInterruptions } from "./useAnnouncementInterruptions";
+import {
+  findNextTeamBoard,
+  isTypingInField,
+  isWithinGThenKeyDelay,
+  navigateOnGThenKey,
+  readPreviousBoardId,
+  useGlobalGShortcutCapture,
+} from "./globalKeyboardNavigation";
 import { useGetHyperAI } from "@/hooks/MultiPages/useGetHyperAI";
 import globalAPIHandlers from "@/utils/api/global";
 import { useInboxRealtime } from "@/hooks/realtime/useInboxRealtime";
@@ -320,6 +317,25 @@ const NO_CHAT_RESTORE_ROUTES = [
   "/trial-plan-confirmation",
   "/unauthorized",
   "/verify-email",
+];
+
+const BOARD_SWITCH_ROUTES = [
+  "/search",
+  "/archive",
+  "/pricing",
+  "/detail",
+  "/project",
+  "/trash",
+  "/starred",
+  "/drafts",
+  "/inbox",
+  "/calendar",
+  "/all-tasks",
+  "/time",
+  "/report",
+  "/page",
+  "/agents",
+  "/settings",
 ];
 
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
@@ -545,14 +561,8 @@ export default function GlobalProvider({
     };
   }, [isFullScreenChat, openAIChatInterface, shouldMountChatRuntime]);
 
-  const [announcements, setAnnouncements] = useState<IAnnouncement[]>([]);
-  const [showAnnouncementBanner, setShowAnnouncementBanner] = useState<
-    IAnnouncement | undefined
-  >();
-
   const lastgClick = useRef<number | null>(null);
   const teamCycleSeq = useRef(0);
-  const autoInterruptedIds = useRef<Set<number>>(new Set());
 
   const { data: allTeamsForCycle } = useGetAllTeamsMinimal(
     currentUser?.id ?? null,
@@ -649,16 +659,7 @@ export default function GlobalProvider({
         return;
       }
 
-      const previousBoardId = Number(
-        decodeURIComponent(
-          document.cookie
-            .split("; ")
-            .find((cookie) => cookie.startsWith("previousBoard="))
-            ?.split("=")[1] ?? "",
-        )
-          .split("|&|")[0]
-          ?.replace("project-", ""),
-      );
+      const previousBoardId = readPreviousBoardId();
       const boardId = await boardShortcutLookup(
         queryClient,
         currentUser?.id,
@@ -683,40 +684,14 @@ export default function GlobalProvider({
       router,
     ],
   );
-  const globalGShortcutNavigateRef = useRef(navigateFromGlobalGShortcut);
-  globalGShortcutNavigateRef.current = navigateFromGlobalGShortcut;
-  const globalGShortcutIgnoreRef = useRef(false);
-  globalGShortcutIgnoreRef.current =
-    showTrialModal ||
-    emailVerificationBlocking ||
-    !areGlobalShortcutsEnabled(pathname);
-
-  useEffect(() => {
-    const handleGlobalGShortcut = createGlobalGShortcutCapture({
-      delayMs: globalConstants.gThenKeyDelay,
-      shouldIgnore: () => {
-        if (globalGShortcutIgnoreRef.current) return true;
-        const activeElement = document.activeElement as HTMLElement | null;
-        const tagName = activeElement?.tagName.toLowerCase();
-        return (
-          tagName === "input" ||
-          tagName === "textarea" ||
-          tagName === "select" ||
-          activeElement?.isContentEditable === true ||
-          Boolean(activeElement?.closest(".ProseMirror, .chatwindow")) ||
-          Boolean(activeElement?.closest("[role='dialog']")) ||
-          Boolean(document.querySelector(".modal.show"))
-        );
-      },
-      onShortcut: (action) => {
-        lastgClick.current = null;
-        globalGShortcutNavigateRef.current(action);
-      },
-    });
-    document.addEventListener("keydown", handleGlobalGShortcut, true);
-    return () =>
-      document.removeEventListener("keydown", handleGlobalGShortcut, true);
-  }, []);
+  useGlobalGShortcutCapture({
+    ignored:
+      showTrialModal ||
+      emailVerificationBlocking ||
+      !areGlobalShortcutsEnabled(pathname),
+    lastgClick,
+    navigate: navigateFromGlobalGShortcut,
+  });
   useCommandCenterShortcut(
     authenticatedUserId,
     isApple,
@@ -785,158 +760,12 @@ export default function GlobalProvider({
       }, globalConstants.gThenKeyDelay);
     }
 
-    if (e.keyCode === KeyCodes.T) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Timers");
-      }
-    }
-    if (e.keyCode === KeyCodes.H) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Reminders");
-      }
-    }
-    if (e.keyCode === KeyCodes.I) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Inbox");
-      }
-    }
-
-    if (
-      e.keyCode === KeyCodes.SEMICOLON &&
-      !e.shiftKey &&
-      !cmdControl &&
-      !e.altKey
-    ) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        e.preventDefault();
-        lastgClick.current = null;
-        navigate("Snippets");
-      }
-    }
-
-    if (e.keyCode === KeyCodes.S) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Starred");
-      }
-    }
-    if (e.keyCode === KeyCodes.P) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Pinned");
-      }
-    }
-
-    if (e.keyCode === KeyCodes.E) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Task Archive");
-      }
-    }
-
-    if (e.keyCode === KeyCodes.R) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Inbox Archive");
-      }
-    }
-
-    if (e.shiftKey && e.keyCode === KeyCodes.THREE) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Trash", _currentProject?.id);
-      }
-    }
-
-    if (e.keyCode === KeyCodes.A) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("All Tasks");
-      }
-    }
-
-    if (
-      e.keyCode === KeyCodes.M &&
-      !cmdControl &&
-      !e.shiftKey &&
-      !e.altKey &&
-      (document.activeElement as HTMLElement)?.tagName?.toLowerCase() !==
-        "select"
-    ) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("My Tasks");
-      }
-    }
-
-    if (e.keyCode === KeyCodes.D) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Drafts");
-      }
-    }
-
-    if (e.keyCode === KeyCodes.U) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Scheduled");
-      }
-    }
+    navigateOnGThenKey(e, {
+      cmdControl,
+      lastgClick,
+      navigate,
+      projectId: _currentProject?.id,
+    });
 
     if (
       e.keyCode === KeyCodes.B &&
@@ -945,23 +774,10 @@ export default function GlobalProvider({
       (document.activeElement as HTMLElement)?.tagName?.toLowerCase() !==
         "select"
     ) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
+      if (isWithinGThenKeyDelay(lastgClick)) {
         lastgClick.current = null;
         e.preventDefault();
-        const previousBoardId = Number(
-          decodeURIComponent(
-            document.cookie
-              .split("; ")
-              .find((cookie) => cookie.startsWith("previousBoard="))
-              ?.split("=")[1] ?? "",
-          )
-            .split("|&|")[0]
-            ?.replace("project-", ""),
-        );
+        const previousBoardId = readPreviousBoardId();
         const boardCandidates = [_currentProject?.id, previousBoardId];
         const fetchBoardList = (): Promise<IProject[]> =>
           globalAPIHandlers.getAllProjectsMinimal("ExtraMinimal");
@@ -983,22 +799,7 @@ export default function GlobalProvider({
 
     if (
       e.keyCode === KeyCodes.B &&
-      (pathname?.startsWith("/search") ||
-        pathname?.startsWith("/archive") ||
-        pathname?.startsWith("/pricing") ||
-        pathname?.startsWith("/detail") ||
-        pathname?.startsWith("/project") ||
-        pathname?.startsWith("/trash") ||
-        pathname?.startsWith("/starred") ||
-        pathname?.startsWith("/drafts") ||
-        pathname?.startsWith("/inbox") ||
-        pathname?.startsWith("/calendar") ||
-        pathname?.startsWith("/all-tasks") ||
-        pathname?.startsWith("/time") ||
-        pathname?.startsWith("/report") ||
-        pathname?.startsWith("/page") ||
-        pathname?.startsWith("/agents") ||
-        pathname?.startsWith("/settings"))
+      BOARD_SWITCH_ROUTES.some((route) => pathname?.startsWith(route))
     ) {
       if (cmdControl) {
         e.preventDefault();
@@ -1011,69 +812,35 @@ export default function GlobalProvider({
       e.shiftKey &&
       !cmdControl &&
       (e.keyCode === KeyCodes.ARROW_DOWN || e.keyCode === KeyCodes.ARROW_UP) &&
-      (pathname?.startsWith("/search") ||
-        pathname?.startsWith("/archive") ||
-        pathname?.startsWith("/pricing") ||
-        pathname?.startsWith("/detail") ||
-        pathname?.startsWith("/project") ||
-        pathname?.startsWith("/trash") ||
-        pathname?.startsWith("/starred") ||
-        pathname?.startsWith("/drafts") ||
-        pathname?.startsWith("/inbox") ||
-        pathname?.startsWith("/calendar") ||
-        pathname?.startsWith("/all-tasks") ||
-        pathname?.startsWith("/time") ||
-        pathname?.startsWith("/report") ||
-        pathname?.startsWith("/page") ||
-        pathname?.startsWith("/agents") ||
-        pathname?.startsWith("/settings"))
+      BOARD_SWITCH_ROUTES.some((route) => pathname?.startsWith(route))
     ) {
-      const activeElement = document.activeElement as HTMLElement | null;
-      const tagName = activeElement?.tagName.toLowerCase();
-      const isTyping =
-        tagName === "input" ||
-        tagName === "textarea" ||
-        tagName === "select" ||
-        activeElement?.isContentEditable === true;
-      if (!isTyping) {
+      if (!isTypingInField()) {
         e.preventDefault();
         const direction = e.keyCode === KeyCodes.ARROW_DOWN ? 1 : -1;
         if (pathname?.startsWith("/agents/chat")) {
           teamCycleSeq.current += 1;
           setAgentChatTeamCycle({ direction, seq: teamCycleSeq.current });
         } else {
-          const teams = orderTeamsForSwitcher(
-            allTeamsForCycle ?? [],
-            lastUsedBoardsForCycle,
-          );
-          if (teams.length > 0) {
-            const currentTeamId = _currentProject?.teamId ?? getLastBoardTeam();
-            const currentIndex = teams.findIndex((t) => t.id === currentTeamId);
-            const nextIndex =
-              currentIndex === -1
-                ? 0
-                : (currentIndex + direction + teams.length) % teams.length;
-            const nextTeam = teams[nextIndex];
-            const nextBoard = nextTeam.projects?.[0];
-            if (nextBoard) {
-              setLastBoardTeam(nextTeam.id);
-              markBoardSwitchIntent({
-                surface: "keyboard_shortcut",
-                projectId: nextBoard.id,
-              });
-              goToProjectShortcut(nextBoard.id, true);
-            }
+          const next = findNextTeamBoard({
+            currentTeamId: _currentProject?.teamId ?? getLastBoardTeam(),
+            direction,
+            lastUsedBoards: lastUsedBoardsForCycle,
+            teams: allTeamsForCycle ?? [],
+          });
+          if (next) {
+            setLastBoardTeam(next.nextTeam.id);
+            markBoardSwitchIntent({
+              surface: "keyboard_shortcut",
+              projectId: next.nextBoard.id,
+            });
+            goToProjectShortcut(next.nextBoard.id, true);
           }
         }
       }
     }
 
     if (isGlobalCreateTaskShortcut(e, pathname)) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
+      if (isWithinGThenKeyDelay(lastgClick)) {
         e.preventDefault();
         lastgClick.current = null;
         return navigate("Calendar");
@@ -1130,80 +897,22 @@ export default function GlobalProvider({
   };
 
 
-  const markAllAsRead = async () => {
-    if (announcements?.length > 0 && currentUser) {
-      await postJson("/api/users/announcements/getUserAnnouncements", {
-        userId: currentUser.id,
-        announcementIds: announcements.map((a) => a.announcementId),
-      });
-    }
-  };
-
-  const markAnnouncementRead = (announcementId: number) => {
-    if (!currentUser) return;
-    const readAt = new Date().toISOString();
-    queryClient.setQueryData(
-      [prefixUseGetAnnouncements, currentUser.id],
-      (previous: IAnnouncement[] | undefined) =>
-        Array.isArray(previous)
-          ? previous.map((item) =>
-              item.announcementId === announcementId
-                ? { ...item, readAt }
-                : item,
-            )
-          : previous,
-    );
-    void postJson("/api/users/announcements/getUserAnnouncements", {
-      userId: currentUser.id,
-      announcementIds: [announcementId],
-    }).catch((error) =>
-      console.error("Failed to mark announcement read", error),
-    );
-  };
-
-  const triggerAnnouncementInterruption = (announcementsFromTQ: unknown) => {
-    const announcementList = Array.isArray(announcementsFromTQ)
-      ? (announcementsFromTQ as IAnnouncement[])
-      : [];
-    setAnnouncements(announcementList);
-
-    if (!pathname || NO_INTERRUPTION_ROUTES.some((r) => pathname.startsWith(r)))
-      return;
-    if (showAccouncementSlide || showAnnouncementBanner || showTrialModal)
-      return;
-
-    const next = announcementList.find((announcement) => {
-      if (announcement.readAt) return false;
-      const level = getExplicitLevel(announcement.announcement.body);
-      if (level === "banner") return true;
-      return (
-        level === "takeover" &&
-        (announcement.announcement.body.slides?.length ?? 0) > 0
-      );
-    });
-    if (!next || autoInterruptedIds.current.has(next.announcementId)) return;
-    autoInterruptedIds.current.add(next.announcementId);
-
-    if (getExplicitLevel(next.announcement.body) === "takeover") {
-      setShowAnnouncementSlide(next);
-    } else {
-      setShowAnnouncementBanner(next);
-    }
-  };
-
-  useEffect(() => {
-    triggerAnnouncementInterruption(announcementsTQ);
-  }, [
-    announcementsTQ,
-    pathname,
-    showTrialModal,
-    showAccouncementSlide,
+  const {
+    announcements,
+    markAnnouncementRead,
+    setShowAnnouncementBanner,
     showAnnouncementBanner,
-  ]);
-
-  useEffect(() => {
-    if (showAccouncementSlide) setShowAnnouncementBanner(undefined);
-  }, [showAccouncementSlide]);
+  } = useAnnouncementInterruptions({
+    announcementsFromQuery: announcementsTQ,
+    currentUserId: currentUser?.id,
+    interruptionsAllowed:
+      Boolean(pathname) &&
+      !NO_INTERRUPTION_ROUTES.some((route) => pathname?.startsWith(route)),
+    pathname,
+    setShowAnnouncementSlide,
+    showAnnouncementSlide: showAccouncementSlide,
+    showTrialModal,
+  });
 
   useEffect(() => {
     if (pathname?.startsWith("/login") && showAiChatInterface) {
