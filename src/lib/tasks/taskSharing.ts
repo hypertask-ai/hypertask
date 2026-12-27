@@ -26,6 +26,7 @@ const loadTask = ({
   teamScope?: AgentTokenTeamScope | null;
 }) =>
   prisma.task.findFirst({
+    relationLoadStrategy: "join",
     where: {
       id: taskId,
       project: agentId || teamScope

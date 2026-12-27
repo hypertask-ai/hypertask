@@ -29,6 +29,7 @@ export async function resolveRemovalAgentIds(context: TaskUpdateFieldContext, ta
         ...(requestBody.remove_labels ?? []), ...(requestBody.skip_if_labels_present ?? []),
     ]);
     const rows = await prisma.assignees.findMany({
+        relationLoadStrategy: 'join',
         where: { taskId: task.id, agentId: { not: null }, agent: boardAgentVisibilityWhere(userObj.id) },
         select: { agentId: true, agent: { select: { displayName: true } } },
     });

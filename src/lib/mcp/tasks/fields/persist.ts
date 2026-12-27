@@ -127,6 +127,7 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
     }
 
     const updatedTasks = await prisma.task.findMany({
+        relationLoadStrategy: "join",
         where: { id: { in: updatedTaskIds }, ...(ctx.teamScope == null ? {} : { project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope) }) },
         include: taskDetailInclude(user.id)
     })

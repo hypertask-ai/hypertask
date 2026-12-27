@@ -14,6 +14,7 @@ export async function loadTaskAgentActivities(
   activeOnly = false,
 ) {
   const activities = await prisma.agentRunActivity.findMany({
+    relationLoadStrategy: 'join',
     where: {
       run: {
         taskId: task.id,
