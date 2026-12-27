@@ -8,7 +8,6 @@
     "src/pages/api/comments/addReaction.ts",
     "src/pages/api/comments/createMention.ts",
     "src/pages/api/comments/deleteCommentById.ts",
-    "src/pages/api/comments/updateComment.ts",
     "src/pages/api/drafts/deleteDrafts.ts",
     "src/pages/api/drafts/getDrafts.ts",
     "src/pages/api/estimate/setEstimate.ts",

@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { load, loadEndpoint } = require('./task-route-loader.cjs')
+const { asPagesHandler } = require('./helpers/app-route-as-pages.cjs')
 const { setup } = require('./helpers/comment-routing.cjs')
 const { assertAgentWriting, AgentWritingError } = load('src/lib/agents/writing.ts', {})
 const long = 'This deliberately long sentence contains far too many words for a brief update that people can scan easily.'
@@ -222,7 +223,7 @@ test('legacy comment edit passes the authenticated agent identity to the shared 
   for (const human of [false, true]) {
     let passed
     const writing = load('src/lib/agents/writing.ts', {})
-    const route = load('src/pages/api/comments/updateComment.ts', {
+    const route = asPagesHandler(load('src/app/api/comments/updateComment/route.ts', {
       '@/lib/agents/writing': writing,
       '@/lib/auth/getSessionUser': { getSessionUser: async () => ({ userId: 6, agentId: human ? null : 'agent', teamScope: null }) },
       '@/lib/storage/linkTaskAttachment': { TaskAttachmentLinkError: class extends Error {} },
@@ -233,7 +234,7 @@ test('legacy comment edit passes the authenticated agent identity to the shared 
         return { id: 42, taskId: 99, text: params.text }
       } },
       '@/lib/realtime/server': { broadcastTaskComment: async () => {} },
-    }).default
+    }))
     const response = { statusCode: 200, status(value) { this.statusCode = value; return this }, json(body) { this.body = body; return this } }
     await route({ method: 'PUT', headers: {}, body: { commentId: 42, taskId: 99, creatorId: 6, text: long } }, response)
     assert.equal(passed.agentId, human ? null : 'agent')
