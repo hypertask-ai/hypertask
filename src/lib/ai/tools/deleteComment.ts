@@ -5,13 +5,13 @@ import { canDeleteComment } from "@/lib/htc/isCommentCreatedByUser";
 import prisma from "@/lib/prisma";
 import { deleteCommentService } from "@/utils/controllers/comments/deleteCommentService";
 import { broadcastTaskComment } from "@/lib/realtime/server";
-import type { UserId } from "@/lib/ids";
+import type { AuthedUser } from "@/lib/ai/chatStream/types";
 import { withToolErrors } from "@/lib/ai/tools/execution";
 import { userHasProjectAccess, sanitizeForJson } from "@/lib/ai/tools/helpers";
 
 import type { ToolContext } from "./context";
 
-export async function passesChatOwnershipCheck(comment: { creatorId: number | null }, userId: UserId | number) {
+export async function passesChatOwnershipCheck(comment: { creatorId: number | null }, userId: AuthedUser["id"]) {
   if (await isFeatureEnabled(HTPR_11112_COMMENT_DELETE_OWNERSHIP_FLAG, userId)) return true;
   return canDeleteComment(comment, userId);
 }
@@ -66,10 +66,7 @@ export function createDeleteCommentTool(context: ToolContext) {
           };
         }
 
-        await deleteCommentService({
-          commentId: input.comment_id,
-          actor: { userId: user.id, agentId: actingAgentId, teamScope },
-        });
+        await deleteCommentService({ commentId: input.comment_id, actor: { userId: user.id, agentId: actingAgentId, teamScope } });
 
         void broadcastTaskComment(comment.task.id, { originUserId: user.id });
 

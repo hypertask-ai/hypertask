@@ -358,6 +358,7 @@ function fakeApp(
       activity?: object;
       creatorId?: number;
     }>,
+    activities: [] as Array<{ id: number; text: string; activity: { type: string; data: object } }>,
     nextCommentId: 100,
     taskReads: 0,
     notifications: [] as any[],
@@ -410,7 +411,7 @@ function fakeApp(
     }
     if (url.pathname === "/api/comments/getByTask") {
       return json({
-        comments: state.comments,
+        comments: [...state.comments, ...state.activities],
         lastReadAt: null,
         agentRunActivities: [],
       });
@@ -452,6 +453,7 @@ function fakeApp(
     if (url.pathname === "/api/comments/deleteCommentById") {
       if (options.failDelete)
         return json({ message: "delete unavailable" }, 500);
+      if (state.activities.some((row) => row.id === body.id)) return json({ message: "You can only delete your own comments" }, 403);
       state.comments = state.comments.filter(
         (comment) => comment.id !== body.id,
       );
@@ -482,14 +484,14 @@ function fakeApp(
           },
         },
       };
-      state.comments.push(newComment);
+      state.activities.push(newComment);
       return json({ ...taskBody(), newComment });
     }
     if (url.pathname === "/api/assignees/assign") {
       if (body.intent === "assign") {
         state.assignees.push({ agentId: null, userId: fixture.userId });
         const activityId = state.nextCommentId++;
-        state.comments.push({
+        state.activities.push({
           id: activityId,
           text: "",
           activity: {
@@ -518,7 +520,7 @@ function fakeApp(
       for (const row of removed) {
         const activityId = state.nextCommentId++;
         activityCommentIds.push(activityId);
-        state.comments.push({
+        state.activities.push({
           id: activityId,
           text: "",
           activity: {
@@ -639,6 +641,17 @@ test("runs every core action and restores the fixture", async () => {
   assert.equal(app.state.ranking, "rank-original");
   assert.deepEqual(app.state.assignees, []);
   assert.deepEqual(app.state.comments, []);
+});
+
+test("cleanup never sends authorless move activity to the delete route, which would answer 403", async () => {
+  const app = fakeApp();
+  const result = await runCoreActionsSmoke({
+    baseUrl: "https://app.hypertask.ai", cookieHeader: "test-session", fixture,
+    runId: "run-authorless-activity", fetchImpl: app.fetchImpl,
+  });
+  assert.equal(result.ok, true, result.detail);
+  assert.deepEqual(app.state.comments, []);
+  assert.equal(app.state.activities.filter(({ activity }) => activity.type === "TaskMove").length, 2);
 });
 
 test("claims every Unassigned activity when userId unassign clears person and agent rows", async () => {
@@ -789,7 +802,7 @@ test("repairs an interrupted prior run before starting a new one", async () => {
     text: "<p>[core-actions-smoke:stale] interrupted</p>",
     creatorId: fixture.userId,
   });
-  app.state.comments.push({
+  app.state.activities.push({
     id: 51,
     text: "",
     activity: {
@@ -996,7 +1009,7 @@ for (const phase of ["before delete", "after delete", "response body"] as const)
     assert.equal(deletes[1].signal.aborted, false);
     assert.ok(deletes.every(({ signal }) => budgets.get(signal)?.milliseconds === 15_000));
     assert.deepEqual(app.state.comments.map((comment) => comment.text), ["A separate note"]);
-    assert.ok(result.cleanup.includes("deleted run comments and activity"));
+    assert.ok(result.cleanup.includes("deleted run comments"));
   });
 }
 

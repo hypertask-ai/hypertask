@@ -102,16 +102,10 @@ function fixture({ creatorId = author, viewer = otherMember, scope = null, inTea
 
 const everyWrite = ["notification", "attachment", "comment", "task"];
 
-test("a board member cannot delete another member's comment through the service or deleteCommentById", async () => {
+test("a board member cannot delete another member's comment through the service, web route, MCP or AI tool", async () => {
   const f = fixture();
   await assert.rejects(f.viaService(), (error) => error.refusal.status === 403 && error.message === refusalMessage);
   assert.deepEqual(await f.viaRoute(), { status: 403, body: { message: refusalMessage } });
-  assert.deepEqual(f.attempted, []);
-  assert.deepEqual(f.broadcasts, []);
-});
-
-test("the MCP operation and the AI tool refuse another member's comment", async () => {
-  const f = fixture();
   const { status, body } = await f.viaMcp();
   assert.equal(status, 403);
   assert.equal(body.message, refusalMessage);
@@ -138,13 +132,10 @@ test("a comment without an author cannot be deleted", async () => {
   assert.deepEqual(f.attempted, []);
 });
 
-for (const [name, options] of [
-  ["their own comment", { creatorId: otherMember }],
-  ["a HyperAI comment", { creatorId: hyperAi }],
-]) {
+for (const [name, creatorId] of [["their own comment", otherMember], ["a HyperAI comment", hyperAi]]) {
   test(`a board member can delete ${name} through every caller`, async () => {
     for (const caller of ["viaRoute", "viaMcp", "viaAiTool"]) {
-      const f = fixture(options);
+      const f = fixture({ creatorId });
       const result = await f[caller]();
       assert.ok(result.status === 200 || result.success === true, caller);
       assert.deepEqual(f.committed, everyWrite, caller);

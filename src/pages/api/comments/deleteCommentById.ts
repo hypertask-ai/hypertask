@@ -36,7 +36,7 @@ const handler: NextApiHandler = async (
         actor: { userId },
       });
 
-      void broadcastTaskComment(comment.taskId, { originUserId: userId });
+      void broadcastTaskComment(comment?.taskId, { originUserId: userId });
 
       return res.status(200).json({ message: "Comment deleted" });
     } catch (error) {
