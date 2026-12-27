@@ -6,6 +6,8 @@ export const CODE_MODE_LIMITS = Object.freeze({
   timeoutMs: 5000,
   guestCpuMs: 250,
   maxConcurrent: 8,
+  maxScriptsPerCaller: 2,
+  maxParallelReads: 4,
   maxCalls: 25,
   maxCodeLength: 16_384,
   maxJsonLength: 262_144,
@@ -23,6 +25,18 @@ function getQuickJsModule() {
   return cachedModulePromise
 }
 
+export const FLUENT_CLIENT = `((call) => {
+  const toolProxy = (tool) => new Proxy({}, {
+    get: (_, action) => typeof action !== 'string' || action === 'then' || action === 'toJSON'
+      ? undefined
+      : (input = {}, options) => call(tool, { ...options, action, input }),
+  })
+  const client = Object.freeze(Object.assign(Object.create(null), { call: Object.freeze(call) }))
+  return new Proxy(client, {
+    get: (target, name) => typeof name !== 'string' || name in target ? target[name] : toolProxy('hypertask_' + name),
+  })
+})`
+
 export const guestSource = (code: string) => `
       (() => {
         "use strict";
@@ -37,9 +51,7 @@ export const guestSource = (code: string) => `
           Object.defineProperty(globalThis, name, { value: undefined, writable: false, configurable: false });
         }
         Object.setPrototypeOf(globalThis, null);
-        const hypertask = Object.freeze(Object.assign(Object.create(null), {
-          call: Object.freeze(async (name, args = {}) => parse(await bridge(name, stringify(args))))
-        }));
+        const hypertask = ${FLUENT_CLIENT}(async (name, args = {}) => parse(await bridge(name, stringify(args))));
         Object.defineProperty(globalThis, 'hypertask', { value: hypertask, writable: false, configurable: false });
       })();
       ((stringify) => {

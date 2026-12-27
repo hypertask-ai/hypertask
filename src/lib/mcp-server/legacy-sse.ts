@@ -185,7 +185,7 @@ export async function handleLegacySseRequest(
                 agent: incoming.authInfo.extra?.agent === true,
                 ...(ctx?.agentId ? { agentRole: await getAgentRole(ctx) } : {}),
                 ...(actAsAgent ? { actAsAgent } : {}),
-              }, true, true, true, Boolean(ctx?.user?.id), true, true, true, true, false, true), ctx), userId), userId)
+              }, true, true, true, Boolean(ctx?.user?.id), true, true, true, true, false, true), ctx), userId), userId, { agentId: ctx?.agentId })
               const rpcResponse = await withMcpExecutionContext(incoming.authInfo.token, incoming.authInfo.extra?.mcpAuthContext as McpAuthContext | undefined, () => handleStatelessMcpRequest(new Request('http://localhost/mcp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
