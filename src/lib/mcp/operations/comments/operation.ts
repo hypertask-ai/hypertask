@@ -299,9 +299,7 @@ export async function GET(request: NextRequest) {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
     const ctx = await validateMcpAuth(request)
-    if (!ctx) {
-      return await mcpUnauthorizedResponse(request)
-    }
+    if (!ctx) return await mcpUnauthorizedResponse(request)
     const user = ctx.user;
     const searchParams = request.nextUrl.searchParams
     const taskId = searchParams.get('task_id') ? parseInt(searchParams.get('task_id')!) : null
@@ -324,15 +322,7 @@ export async function GET(request: NextRequest) {
     const listQuery = parsedListQuery.listQuery
 
     const validation = validateTaskIdentifier({ task_id: taskId, ticket_number: ticketNumber, unique_index: uniqueIndex, project_id: projectId })
-    if (!validation.valid) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: validation.error
-        },
-        { status: 400 }
-      )
-    }
+    if (!validation.valid) return NextResponse.json({ success: false, error: validation.error }, { status: 400 })
 
     const task = await findTaskByIdentifier(
       user,
