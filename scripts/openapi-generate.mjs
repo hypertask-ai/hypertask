@@ -11,7 +11,7 @@ import { createEntityComponents, declaredResponse, findBareObjects, RESPONSE_FIE
 
 export const SPEC_FILE = "src/generated/openapi.json";
 export const ROUTES_FILE = "src/generated/mcp-routes.json";
-export const BARE_OBJECT_CEILING = 66;
+export const BARE_OBJECT_CEILING = 39;
 export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"];
 const INTERNAL_ROUTES = new Set(["/api/mcp/cli-error", "/api/mcp/factory/[operation]", "/api/mcp/flags", "/api/mcp/flags/reviews", "/api/mcp/manager-leases"]);
 const BODY_METHODS = new Set(["POST", "PUT", "PATCH"]);
