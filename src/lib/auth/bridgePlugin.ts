@@ -6,6 +6,8 @@ import { setSessionCookie } from 'better-auth/cookies'
 import { SESSION_COOKIE, verifySession } from '@/lib/auth/session'
 import { isSessionTokenRevoked } from '@/lib/auth/sessionRevocation'
 import { unverifiedEmailAccount } from '@/lib/auth/unverifiedEmailAccount'
+import { isFeatureEnabled } from '@/lib/flags'
+import { HTPR_11119_END_UNPROVEN_SESSIONS_FLAG } from '@/lib/flags/definitions/htpr-11119-end-unproven-sessions'
 import { getAppShellBootstrap } from '@/lib/appShellBootstrap/server'
 
 export function bridgeSessionPlugin() {
@@ -35,7 +37,10 @@ export function bridgeSessionPlugin() {
             })
           }
 
-          if ((await unverifiedEmailAccount(legacySession.id)) !== 'allowed') {
+          if (
+            (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, legacySession.id)) &&
+            (await unverifiedEmailAccount(legacySession.id)) !== 'allowed'
+          ) {
             throw APIError.fromStatus('FORBIDDEN', {
               message: 'Please confirm your email first',
               code: 'EMAIL_UNVERIFIED',

@@ -18,6 +18,8 @@ import {
 } from '@/lib/auth/session'
 import { endAllSessionsForUser, revokeSessionToken } from '@/lib/auth/sessionRevocation'
 import { unverifiedEmailAccount } from '@/lib/auth/unverifiedEmailAccount'
+import { isFeatureEnabled } from '@/lib/flags'
+import { HTPR_11119_END_UNPROVEN_SESSIONS_FLAG } from '@/lib/flags/definitions/htpr-11119-end-unproven-sessions'
 import { slimUserForCookie } from '@/lib/auth/slimUserCookie'
 import { getThemeCookieOptions } from '@/lib/auth/themeCookie'
 import authConfig from '@/lib/configs/auth.config'
@@ -31,7 +33,9 @@ import type { IUser } from '@/models/model'
 import type { UserId } from '@/lib/ids'
 
 export const newGoogleSignupRequests = new WeakMap<Request, number>()
-export const newlyProvenEmailRequests = new WeakSet<Request>()
+
+const EMAIL_PROOF_PATHS = ['/magic-link/verify', '/sign-in/email-otp']
+const newlyProvenEmailRequests = new WeakSet<Request>()
 
 type LegacyCookieCtx = {
   setCookie: (name: string, value: string, options: Record<string, unknown>) => void
@@ -127,6 +131,21 @@ async function setLegacyCookiesForUser(ctx: LegacyCookieCtx, userId: UserId | nu
 export function legacyCookiePlugin() {
   return {
     id: 'legacy-cookie-bridge',
+    init: () => ({
+      options: {
+        databaseHooks: {
+          user: {
+            update: {
+              before: async (user, context) => {
+                if (user.emailVerified && context?.request && EMAIL_PROOF_PATHS.includes(context.path)) {
+                  newlyProvenEmailRequests.add(context.request)
+                }
+              },
+            },
+          },
+        },
+      },
+    }),
     endpoints: {
       bridgeLegacySession: createAuthEndpoint(
         '/bridge-legacy-session',
@@ -150,7 +169,10 @@ export function legacyCookiePlugin() {
             })
           }
 
-          if ((await unverifiedEmailAccount(userId)) !== 'allowed') {
+          if (
+            (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userId)) &&
+            (await unverifiedEmailAccount(userId)) !== 'allowed'
+          ) {
             throw APIError.fromStatus('FORBIDDEN', {
               message: 'Please confirm your email first',
               code: 'EMAIL_UNVERIFIED',
@@ -188,7 +210,11 @@ export function legacyCookiePlugin() {
             const userId = Number(newSession.user.id)
             if (!Number.isFinite(userId)) return
 
-            if (ctx.request && newlyProvenEmailRequests.delete(ctx.request)) {
+            if (
+              ctx.request &&
+              newlyProvenEmailRequests.delete(ctx.request) &&
+              (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userId))
+            ) {
               const ended = await endAllSessionsForUser(userId, { exceptBetterAuthToken: newSession.session.token })
               if (!ended) console.error('Email sign-in could not end the earlier sessions for user', userId)
             }

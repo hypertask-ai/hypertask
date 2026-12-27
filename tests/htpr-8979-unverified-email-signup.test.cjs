@@ -1,6 +1,9 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { stubFlags } = require('./helpers/flags.cjs')
 const { load } = require('./task-route-loader.cjs')
+
+const END_UNPROVEN_SESSIONS = 'htpr-11119-end-unproven-sessions'
 
 process.env.SESSION_SECRET = 'htpr-8979-fixture-secret'
 process.env.JWT_SECRET = 'htpr-8979-fixture-secret'
@@ -144,9 +147,10 @@ const sessionRows = () => [
   { userId: 7, token: 'teammate' },
 ]
 
-function revocationWith(redis, prisma) {
+function revocationWith(redis, prisma, enabled = true) {
   return load('src/lib/auth/sessionRevocation.ts', {
     '@/lib/redis': { getRedis: async () => redis },
+    '@/lib/flags': stubFlags({ [END_UNPROVEN_SESSIONS]: enabled }),
     '@/lib/prisma': prisma,
     react: require('react'),
   })
@@ -168,6 +172,7 @@ test('confirming the address ends the earlier sign-in and keeps a later one', as
   const session = load('src/lib/auth/session.ts')
   const revocation = load('src/lib/auth/sessionRevocation.ts', {
     '@/lib/redis': { getRedis: async () => redis },
+    '@/lib/flags': stubFlags({ [END_UNPROVEN_SESSIONS]: true }),
     '@/lib/prisma': sessionStore([]),
     react: require('react'),
   })
@@ -187,6 +192,7 @@ test('another account keeps its sign-in when one account confirms', async () => 
   const session = load('src/lib/auth/session.ts')
   const revocation = load('src/lib/auth/sessionRevocation.ts', {
     '@/lib/redis': { getRedis: async () => redis },
+    '@/lib/flags': stubFlags({ [END_UNPROVEN_SESSIONS]: true }),
     '@/lib/prisma': sessionStore([]),
     react: require('react'),
   })
@@ -212,6 +218,7 @@ test('ending the earlier sessions reports failure when the store refuses', async
         },
       }),
     },
+    '@/lib/flags': stubFlags({ [END_UNPROVEN_SESSIONS]: true }),
     '@/lib/prisma': sessionStore([]),
     react: require('react'),
   })
@@ -233,6 +240,15 @@ test('the sign-in that proved the address keeps its own Better Auth session', as
   assert.deepEqual(store.rows, [{ userId: 6, token: 'current' }, { userId: 7, token: 'teammate' }])
 })
 
+test('with the flag off the cutoff is written and Better Auth sessions stay', async () => {
+  const redis = memoryRedis()
+  const store = sessionStore(sessionRows())
+
+  assert.equal(await revocationWith(redis, store, false).endAllSessionsForUser(6), true)
+  assert.equal(redis.values.has('ht_session:user-revoked-before:6'), true)
+  assert.deepEqual(store.rows, sessionRows())
+})
+
 test('a Redis outage still deletes the Better Auth sessions and reports failure', async () => {
   const store = sessionStore(sessionRows())
   const brokenRedis = { async set() { throw new Error('redis unavailable') } }
@@ -249,7 +265,7 @@ test('a database outage still writes the cutoff and reports failure', async () =
   assert.equal(redis.values.has('ht_session:user-revoked-before:6'), true)
 })
 
-function pluginFixture(user) {
+function pluginFixture(user, enabled = true) {
   const minted = []
   const ended = []
   const session = load('src/lib/auth/session.ts')
@@ -258,6 +274,7 @@ function pluginFixture(user) {
     project: { findFirst: async () => null },
   }
   const mocks = {
+    '@/lib/flags': stubFlags({ [END_UNPROVEN_SESSIONS]: enabled }),
     '@/lib/prisma': prisma,
     '@/lib/auth/session': session,
     '@/lib/auth/sessionRevocation': {
@@ -327,18 +344,34 @@ for (const bridge of ['bridge-session', 'bridge-legacy-session']) {
       assert.notEqual(fixture.minted.length, 0)
     }
   })
+
+  test(`${bridge} keeps its old behaviour while the flag is off`, async () => {
+    const fixture = pluginFixture(STRAIGHT_BOARD_UNVERIFIED, false)
+
+    assert.equal((await bridges(fixture)[bridge](fixture.ctx)).ok, true)
+  })
+}
+
+async function emailSignIn({ path = '/magic-link/verify', update = { emailVerified: true }, enabled = true } = {}) {
+  const fixture = pluginFixture(STRAIGHT_BOARD_VERIFIED, enabled)
+  const plugin = load('src/lib/auth/legacyCookiePlugin.ts', fixture.mocks).legacyCookiePlugin()
+  const request = new Request(`https://app.hypertask.ai/api/auth${path}`)
+  const ctx = { ...fixture.ctx, path, request, context: { newSession: { user: { id: '6' }, session: { token: 'current' } } } }
+  await plugin.init().options.databaseHooks.user.update.before(update, ctx)
+  await plugin.hooks.after[0].handler(ctx)
+  await plugin.hooks.after[0].handler(ctx)
+  return fixture.ended
 }
 
 test('a Better Auth email sign-in that proves the address ends earlier sessions once, before new cookies', async () => {
-  const fixture = pluginFixture(STRAIGHT_BOARD_VERIFIED)
-  const { legacyCookiePlugin, newlyProvenEmailRequests } = load('src/lib/auth/legacyCookiePlugin.ts', fixture.mocks)
-  const request = new Request('https://app.hypertask.ai/api/auth/magic-link/verify')
-  const ctx = { ...fixture.ctx, path: '/magic-link/verify', request, context: { newSession: { user: { id: '6' }, session: { token: 'current' } } } }
-  const afterSignIn = legacyCookiePlugin().hooks.after[0].handler
+  const expected = [{ args: [6, { exceptBetterAuthToken: 'current' }], mintedBefore: 0 }]
 
-  newlyProvenEmailRequests.add(request)
-  await afterSignIn(ctx)
-  await afterSignIn(ctx)
+  assert.deepEqual(await emailSignIn(), expected)
+  assert.deepEqual(await emailSignIn({ path: '/sign-in/email-otp' }), expected)
+})
 
-  assert.deepEqual(fixture.ended, [{ args: [6, { exceptBetterAuthToken: 'current' }], mintedBefore: 0 }])
+test('other profile changes, other paths and a switched off flag end no sessions', async () => {
+  assert.deepEqual(await emailSignIn({ update: { name: 'Owner' } }), [])
+  assert.deepEqual(await emailSignIn({ path: '/update-user' }), [])
+  assert.deepEqual(await emailSignIn({ enabled: false }), [])
 })

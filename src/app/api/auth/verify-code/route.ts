@@ -27,7 +27,8 @@ import {
   getEmailCodeClientIp,
 } from '@/lib/auth/emailCodeRateLimit'
 import { signupAttributionFromHeaders } from '@/lib/telemetry/signupAnalytics'
-import { endAllSessionsForUser } from '@/lib/auth/sessionRevocation'
+import { HTPR_11119_END_UNPROVEN_SESSIONS_FLAG } from '@/lib/flags/definitions/htpr-11119-end-unproven-sessions'
+import { endAllSessionsForUser, revokeOtherUserSessions } from '@/lib/auth/sessionRevocation'
 import type { UserId } from '@/lib/ids'
 
 type AuthUser = Prisma.UserGetPayload<{ include: { UserSetting: true } }>
@@ -169,13 +170,11 @@ export async function POST(request: NextRequest) {
     }
 
     if (userData.UserSetting) {
-      if (
-        existingUser &&
-        !existingUser.emailVerified &&
-        !existingUser.UserSetting?.isVerified &&
-        !(await endAllSessionsForUser(userData.id))
-      ) {
-        console.error('Email verification could not end the earlier sessions for user', userData.id)
+      if (existingUser && !existingUser.emailVerified && !existingUser.UserSetting?.isVerified) {
+        const ended = (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userData.id))
+          ? await endAllSessionsForUser(userData.id)
+          : await revokeOtherUserSessions(userData.id)
+        if (!ended) console.error('Email verification could not end the earlier sessions for user', userData.id)
       }
       await prisma.userSetting.update({
         where: { id: userData.UserSetting.id },

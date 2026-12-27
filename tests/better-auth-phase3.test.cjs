@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-function loadAuth(clientId = "google-client-fixture", clientSecret = "google-secret-fixture", newlyProvenEmailRequests = new WeakSet()) {
+function loadAuth(clientId = "google-client-fixture", clientSecret = "google-secret-fixture") {
   const captured = [];
   const auth = {};
   const plugin = () => ({});
@@ -21,7 +21,7 @@ function loadAuth(clientId = "google-client-fixture", clientSecret = "google-sec
     "@/lib/auth/oauthTokenStorage": {},
     "@/lib/auth/bridgePlugin": { bridgeSessionPlugin: plugin },
     "@/lib/configs/auth.config": {},
-    "@/lib/auth/legacyCookiePlugin": { legacyCookiePlugin: plugin, newlyProvenEmailRequests },
+    "@/lib/auth/legacyCookiePlugin": { legacyCookiePlugin: plugin },
     "@/lib/email/sendEmail": {},
     "@/lib/mcp/managementPermissions": { MANAGEMENT_KEY_PERMISSIONS: {} },
     "@/lib/prisma": {},
@@ -60,18 +60,4 @@ test("Google account linking trusts the provider and retains the strict default 
   const options = loadAuth();
   assert.deepEqual(options.account.accountLinking.trustedProviders, ["google"]);
   assert.equal(Object.hasOwn(options.account.accountLinking, "requireLocalEmailVerified"), false);
-});
-
-test("only a magic link or emailed code that verifies the address marks the request for session cleanup", async () => {
-  const marked = new WeakSet();
-  const { before } = loadAuth(undefined, undefined, marked).databaseHooks.user.update;
-  const marks = async (path, data) => {
-    const request = new Request(`https://app.hypertask.ai/api/auth${path}`);
-    await before(data, { path, request });
-    return marked.has(request);
-  };
-  assert.equal(await marks("/magic-link/verify", { emailVerified: true }), true);
-  assert.equal(await marks("/sign-in/email-otp", { emailVerified: true }), true);
-  assert.equal(await marks("/update-user", { emailVerified: true }), false);
-  assert.equal(await marks("/magic-link/verify", { name: "Owner" }), false);
 });

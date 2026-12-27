@@ -14,7 +14,7 @@ import { preflightOAuthTokenKey } from '@/lib/auth/oauthTokenCipher'
 import { withOAuthTokenStorage } from '@/lib/auth/oauthTokenStorage'
 import { bridgeSessionPlugin } from '@/lib/auth/bridgePlugin'
 import authConfig from '@/lib/configs/auth.config'
-import { legacyCookiePlugin, newGoogleSignupRequests, newlyProvenEmailRequests } from '@/lib/auth/legacyCookiePlugin'
+import { legacyCookiePlugin, newGoogleSignupRequests } from '@/lib/auth/legacyCookiePlugin'
 import { sendEmail } from '@/lib/email/sendEmail'
 import { MANAGEMENT_KEY_PERMISSIONS } from '@/lib/mcp/managementPermissions'
 import prisma from '@/lib/prisma'
@@ -138,8 +138,6 @@ export function isTokenFreeSignupPath(path: string | undefined) {
   return Boolean(path && TOKEN_FREE_SIGNUP_PATHS.some(prefix => path.startsWith(prefix)))
 }
 
-const EMAIL_PROOF_PATHS = ['/magic-link/verify', '/sign-in/email-otp']
-
 export const auth = betterAuth({
   appName: 'Hypertask',
   database: (options: BetterAuthOptions) => withOAuthTokenStorage(prismaAdapter(prisma, {
@@ -257,13 +255,6 @@ export const auth = betterAuth({
               error,
             })
             throw error
-          }
-        },
-      },
-      update: {
-        before: async (user, context) => {
-          if (user.emailVerified && context?.request && EMAIL_PROOF_PATHS.includes(context.path)) {
-            newlyProvenEmailRequests.add(context.request)
           }
         },
       },
