@@ -4,6 +4,13 @@
     "active-internal": "Referenced by src/ app or client code. Safe to migrate to the App Router.",
     "unreferenced-candidate": "No reference in src/ or vercel.json. Requires a production log check before deletion."
   },
+  "cutovers": {
+    "src/pages/api/queues/Ai/upsertAllTasksByTeamIdInvoke.ts": "Same URL, now served by the App Router; no provider change.",
+    "src/pages/api/queues/Ai/upsertAllTasksByTeamIdQueue.ts": "Same URL, now served by the App Router; no provider change.",
+    "src/pages/api/queues/Ai/upsertAllTasksByTeamIdReminder.ts": "Same URL, now served by the App Router; no provider change.",
+    "src/pages/api/queues/FAST/generateCommentSummaryQueue.ts": "Same URL, now served by the App Router; no provider change.",
+    "src/pages/api/queues/FAST/upsertTaskOnActivityQueue.ts": "Same URL, now served by the App Router; no provider change."
+  },
   "routes": {
     "src/pages/api/activity/addLastActiveAt.ts": "active-internal",
     "src/pages/api/admin/announcements/getAnnouncements.ts": "unreferenced-candidate",
@@ -67,18 +74,13 @@
     "src/pages/api/projects/views/reset-order.ts": "active-internal",
     "src/pages/api/projects/views/reset-to-default.ts": "active-internal",
     "src/pages/api/pusher/auth.ts": "active-internal",
-    "src/pages/api/queues/Ai/upsertAllTasksByTeamIdInvoke.ts": "external-webhook-or-queue",
-    "src/pages/api/queues/Ai/upsertAllTasksByTeamIdQueue.ts": "external-webhook-or-queue",
-    "src/pages/api/queues/Ai/upsertAllTasksByTeamIdReminder.ts": "external-webhook-or-queue",
     "src/pages/api/queues/AiSummary/NewTaskActivityQueue.ts": "external-webhook-or-queue",
     "src/pages/api/queues/AiSummary/NewTaskActivityReminder.ts": "external-webhook-or-queue",
     "src/pages/api/queues/AiSummary/generateSummaryAfterUpsertionQueue.ts": "external-webhook-or-queue",
     "src/pages/api/queues/AiSummary/generateSummaryAfterUpsertionReminder.ts": "external-webhook-or-queue",
     "src/pages/api/queues/FAST/generateCommentSummary.ts": "external-webhook-or-queue",
-    "src/pages/api/queues/FAST/generateCommentSummaryQueue.ts": "external-webhook-or-queue",
     "src/pages/api/queues/FAST/generateSummary.ts": "external-webhook-or-queue",
     "src/pages/api/queues/FAST/generateSummaryQueue.ts": "external-webhook-or-queue",
-    "src/pages/api/queues/FAST/upsertTaskOnActivityQueue.ts": "external-webhook-or-queue",
     "src/pages/api/queues/agentNudgeEmailQueue.ts": "external-webhook-or-queue",
     "src/pages/api/queues/agentWebhookDelivery.ts": "external-webhook-or-queue",
     "src/pages/api/queues/boardWebhookDelivery.ts": "external-webhook-or-queue",
