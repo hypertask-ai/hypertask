@@ -5,7 +5,7 @@ import { hasDataPermission, hasManagementReadPermission, hasManagementWritePermi
 import type { PortableTool } from './stateless-http'
 import { CONSOLIDATED_OUTPUT_SCHEMA, formatToolResponse } from './tool-response'
 import { nearestFieldName } from './nearest-field'
-import { assertToolProjection, projectToolRows } from './projectionFields'
+import { assertToolProjection, projectToolRows, withSourceFields } from './projectionFields'
 import { createMetaTools } from './deferred-tools'
 import { annotationsForActions } from './config/tool-annotations'
 import type { AgentRole } from '@/lib/mcp/agents/scopes'
@@ -82,6 +82,8 @@ function buildInputSchema(tool: PortableTool, action: Action, boardAlias: boolea
 }
 
 const TOP_LEVEL_FIELDS = new Set(['action', 'input', 'response_format', 'limit', 'offset', 'page'])
+const DEFAULT_READ_LIMIT = 20
+const MAX_READ_LIMIT = 50
 const CALL_WRAPPER_FIELDS = ['response_format', 'limit', 'offset', 'page']
 
 type PlacementOptions = { topLevelInputFields: boolean; inputWrapperFields: boolean; taskIdTicketReference: boolean; pageAlias: boolean }
@@ -217,8 +219,9 @@ export function selectMcpTools(
     if (!canCall(action, caller)) throw new AuthorizationError('This action is not allowed by this credential. Reconnect with the required scope or a human account.')
     const tool = byName.get(action.tool)
     if (!tool) throw new ValidationError('This action is unavailable. Refresh the tool catalog before retrying.')
-    if (action.read_only) assertToolProjection(tool.name, input)
-    return tool.execute(input, token, invocation)
+    if (!action.read_only) return tool.execute(input, token, invocation)
+    assertToolProjection(tool.name, input)
+    return tool.execute(withSourceFields(tool.name, input), token, invocation)
   }
   const catalog: PortableTool[] = definitions.flatMap((definition) => {
     const actions = Object.fromEntries(Object.entries(definition.actions).filter(([, action]) => byName.has(action.tool) && canCall(action, caller)))
@@ -232,7 +235,7 @@ export function selectMcpTools(
       action: (definition.name === 'hypertask_report_feedback' ? z.enum(names as [string, ...string[]]).default('report') : z.enum(names as [string, ...string[]])).describe('Operation to perform.'),
       input: z.record(z.string(), z.unknown()).default({}).describe('Action fields.'),
       response_format: z.enum(['concise', 'detailed']).default('concise').describe('detailed returns full fields on reads.'),
-      limit: z.number().int().min(1).max(50).default(20).describe('Maximum rows per read.'),
+      limit: z.number().int().min(1).max(MAX_READ_LIMIT).optional().meta({ description: 'Maximum rows per read.', default: DEFAULT_READ_LIMIT }),
       offset: z.number().int().min(0).default(0).describe('Rows to skip; prefer an input cursor.'),
       ...(pageAlias ? { page: z.number().int().min(1).optional().describe('1-based page number; not with offset.') } : {}),
     }).strict())
@@ -317,7 +320,7 @@ export function selectMcpTools(
           throw new z.ZodError([{ code: 'custom', path: ['page'], message: 'Pass either page or cursor, not both.' }])
         }
         const cursorPaginated = supportsCursor && Boolean(input.cursor)
-        let readLimit = args.limit
+        let readLimit = args.limit ?? DEFAULT_READ_LIMIT
         let maximum: number | undefined
         let endpointCap: number | undefined
         try {
@@ -329,10 +332,10 @@ export function selectMcpTools(
             delete input.board_id
           }
           if (action.read_only && supportsLimit) {
-            const requestedLimit = input.limit === undefined ? args.limit : Number(z.object({ limit: tool.parameters.shape.limit }).parse({ limit: input.limit }).limit)
+            const requestedLimit = input.limit === undefined ? readLimit : Number(z.object({ limit: tool.parameters.shape.limit }).parse({ limit: input.limit }).limit)
             const limitSchema = frozenJsonSchema(tool.parameters.shape.limit, 'limit', () => z.toJSONSchema(tool.parameters.shape.limit, { unrepresentable: 'any', io: 'input' }) as { maximum?: number })
             maximum = limitSchema.maximum ?? 50
-            readLimit = Math.min(requestedLimit, args.limit, maximum)
+            readLimit = Math.min(requestedLimit, args.limit ?? MAX_READ_LIMIT, maximum)
           }
         } catch (error) {
           if (error instanceof z.ZodError) throw inputIssues(error)
