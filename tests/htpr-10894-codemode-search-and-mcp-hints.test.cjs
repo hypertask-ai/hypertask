@@ -7,7 +7,6 @@ const { loader } = require('./htpr-6927-fixtures.cjs')
 
 const flags = {
   'htpr-9816-mcp-code-mode': true,
-  'htpr-10657-mcp-abuse-limits': true,
   'htpr-10150-relaxed-mcp-rate-limits': false,
 }
 const stubs = {
@@ -247,7 +246,7 @@ function transport(t, headersOn) {
   let count = 0
   const extractBearerToken = (header) => header?.replace(/^Bearer ?/, '') || null
   const shared = {
-    '@/lib/flags': stubFlags({ ...flags, 'htpr-10873-rate-limit-headers': headersOn }),
+    '@/lib/flags': stubFlags({ ...flags, 'htpr-10873-rate-limit-headers': headersOn, 'htpr-11108-user-rate-limit-fallback': true }),
     '@/lib/redis': { getRedis: async () => ({ incr: async () => ++count, expire: async () => 1 }) },
     '@/lib/mcp/rateLimitHeaders': loadModule('src/lib/mcp/rateLimitHeaders.ts'),
   }

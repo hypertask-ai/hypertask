@@ -20,7 +20,7 @@ const inboxSteps = [
 
 function fakeApp(options = {}) {
   const state = {
-    sectionId: fixture.baseSectionId, assignees: [], comments: [], notifications: [],
+    sectionId: fixture.baseSectionId, assignees: [], comments: [], activities: [], notifications: [],
     nextId: 100, toggles: 0, lists: 0, added: false, calls: [],
   };
   const task = () => ({ id: fixture.taskId, projectId: fixture.projectId, uniqueIndex: 1,
@@ -37,7 +37,7 @@ function fakeApp(options = {}) {
     init.signal?.throwIfAborted();
     if (path === "/api/tasks/single") return json(task());
     if (path === "/api/projects/boardTasks") return json({ tasks: [task()] });
-    if (path === "/api/comments/getByTask") return json({ comments: state.comments });
+    if (path === "/api/comments/getByTask") return json({ comments: [...state.comments, ...state.activities] });
     if (path === "/api/comments/create") {
       const row = { id: state.nextId++, text: body.text, creatorId: fixture.userId };
       state.comments.push(row);
@@ -51,6 +51,7 @@ function fakeApp(options = {}) {
       return json(row);
     }
     if (path === "/api/comments/deleteCommentById") {
+      if (state.activities.some((row) => row.id === body.id)) return json({}, 403);
       state.comments = state.comments.filter((row) => row.id !== body.id);
       return json({});
     }
@@ -59,7 +60,7 @@ function fakeApp(options = {}) {
       const row = { id: state.nextId++, activity: { type: "TaskMove", data: {
         fromUserId: fixture.userId, fromSection: { sectionId: state.sectionId }, toSection: { sectionId: body.sectionId },
       } } };
-      state.comments.push(row);
+      state.activities.push(row);
       state.sectionId = body.sectionId;
       return json({ newComment: row });
     }
@@ -69,7 +70,7 @@ function fakeApp(options = {}) {
       const row = { id: state.nextId++, activity: { type: "TaskAssigned", data: {
         fromUserId: fixture.userId, toUser: { userId: fixture.userId }, updatedStatus: body.intent === "assign" ? "Assigned" : "Unassigned",
       } } };
-      state.comments.push(row);
+      state.activities.push(row);
       return json({ activityCommentIds: [row.id] });
     }
     if (path === "/api/search/document") return json({ processedData: { All: [{ taskId: fixture.taskId }] } });

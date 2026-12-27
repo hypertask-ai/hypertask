@@ -12,6 +12,7 @@ import {
   AgentRunActivityInProgressError,
   AgentRunActivityInputError,
   AgentRunNotActiveError,
+  AgentRunWriteRoleError,
   parseAgentRunActivityInput,
 } from "@/lib/agentRuns/model";
 import { checkMcpRateLimit } from "@/lib/mcp/auth";
@@ -128,6 +129,9 @@ export async function POST(
     return noStore({ success: true, ...result });
   } catch (error) {
     if (error instanceof TaskTeamScopeError) return noStore({ success: false, error: error.message }, 404)
+    if (error instanceof AgentRunWriteRoleError) {
+      return noStore({ success: false, error: error.message, code: "insufficient_scope" }, 403);
+    }
     if (error instanceof AgentRunActivityInputError) {
       return noStore({ success: false, error: error.message }, 400);
     }

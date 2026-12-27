@@ -153,6 +153,7 @@ function createHarness({
           return connectionResult;
         },
         releaseRealtimeClientIfIdle() {},
+        retainRealtimeChannel: require("./helpers/realtimeClientStub.cjs"),
       },
       "@/lib/realtime/shared": {
         COMMENT_EVENT: "comment:changed",

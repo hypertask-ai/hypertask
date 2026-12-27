@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
-import { FEATURE_FLAG_OWNER_USER_ID, isFeatureEnabled } from '@/lib/flags'
+import { FEATURE_FLAG_OWNER_USER_ID, isFeatureEnabled, isFeatureEnabledForEveryone } from '@/lib/flags'
 import { HTPR_10709_MCP_OAUTH_REFRESH_FLAG } from '@/lib/flags/definitions/htpr-10709-mcp-oauth-refresh'
+import { HTPR_11067_OAUTH_METADATA_EVERYONE_FLAG } from '@/lib/flags/definitions/htpr-11067-oauth-metadata-everyone'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,7 +10,11 @@ const BASE_URL = process.env.NEXT_PUBLIC_BASEURL || OAUTH_ISSUER
 
 async function supportedGrantTypes(): Promise<string[]> {
   try {
-    if (await isFeatureEnabled(HTPR_10709_MCP_OAUTH_REFRESH_FLAG, FEATURE_FLAG_OWNER_USER_ID)) {
+    const enforceEveryone = await isFeatureEnabled(HTPR_11067_OAUTH_METADATA_EVERYONE_FLAG, 0)
+    const refreshEnabled = enforceEveryone
+      ? await isFeatureEnabledForEveryone(HTPR_10709_MCP_OAUTH_REFRESH_FLAG)
+      : await isFeatureEnabled(HTPR_10709_MCP_OAUTH_REFRESH_FLAG, FEATURE_FLAG_OWNER_USER_ID)
+    if (refreshEnabled) {
       return ['authorization_code', 'refresh_token']
     }
   } catch (error) {

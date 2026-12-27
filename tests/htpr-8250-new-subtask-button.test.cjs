@@ -10,6 +10,8 @@ const addParentRoute = "/api/tasks/add-parent";
 let listed = [];
 let posted = [];
 let inputProps = null;
+let linkResponse;
+let linkToast;
 const created = [];
 const noop = () => {};
 const box = ({ children }) => React.createElement("div", null, children);
@@ -19,7 +21,7 @@ const container = (props) => {
 };
 const stubs = {
   "reactstrap": { ModalBody: box },
-  "react-hot-toast": { default: { promise: noop, success: noop, error: noop } },
+  "react-hot-toast": { default: { promise: (request, messages) => { linkToast = request.then(messages.success, messages.error); }, success: noop, error: noop } },
   "@/hooks/RecoilRoot/useHypertasksRecoilStates": { default: () => ({ toggleCreateTaskGlobally: (options) => created.push(options) }) },
   "@/hooks/General/useDebounce": { default: () => noop },
   "@/hooks/General/useHandleMouse": { default: () => ({ handleMouseEnter: noop, handleMouseLeave: noop, handleMouseMove: noop, elRef: { current: null } }) },
@@ -56,7 +58,7 @@ const tasks = [
 global.fetch = async (url, options) => {
   if (options?.method === "POST") {
     posted.push(JSON.parse(options.body));
-    return { ok: true, json: async () => ({ json: {} }) };
+    return linkResponse;
   }
   return { ok: true, json: async () => ({ json: listed }) };
 };
@@ -65,6 +67,8 @@ test.beforeEach(async () => {
   listed = [];
   posted = [];
   inputProps = null;
+  linkResponse = Response.json({ json: {} });
+  linkToast = undefined;
   created.length = 0;
   closed = 0;
   dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/detail/project-15/8250" });
@@ -118,3 +122,21 @@ test("linking a listed task still posts the task as the new sub-task", async () 
   assert.deepEqual(posted, [{ orphanId: 11, parentId: 41 }]);
   assert.deepEqual(created, []);
 });
+
+for (const [label, response, message, closeArguments, linked] of [
+  ["accepted link", () => Response.json({ id: 11 }), "Sub-task has been added", [true, tasks[0]], [tasks[0]]],
+  ["link that would make a parent loop", () => Response.json({ message: "Cycle" }, { status: 400 }), "Error adding sub-task", [], []],
+  ["server failure", () => Response.json({ message: "Internal server error" }, { status: 500 }), "Error adding sub-task", [], []],
+]) {
+  test(`${label} shows "${message}"`, async () => {
+    listed = tasks;
+    linkResponse = response();
+    const closes = [];
+    const links = [];
+    await render(Modal, { taskInfo: parent, closeHandler: (...args) => closes.push(args), callbackHandler: (task) => links.push(task) });
+    act(() => rows()[1].dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
+    assert.equal(await linkToast, message);
+    assert.deepEqual(closes, [closeArguments]);
+    assert.deepEqual(links, linked);
+  });
+}

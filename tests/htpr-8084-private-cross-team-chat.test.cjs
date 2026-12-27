@@ -54,6 +54,7 @@ function fixture({ marked = true, sessionUserId = 6, teamId = "team-a", runtimeT
       findMany: async () => participants,
       update: async ({ where, data }) => { writes.push("draft"); Object.assign(participants.find((row) => row.userId === where.sessionId_userId.userId), data); },
       updateMany: async () => { writes.push("read"); return { count: 1 }; },
+      updateManyAndReturn: async ({ where }) => { writes.push("read"); const { draft, lastReadAt } = participants.find((row) => row.userId === where.userId); return [{ draft, lastReadAt }]; },
       findUnique: async ({ where }) => participants.find((row) => row.userId === where.sessionId_userId.userId),
     },
     chatMessage: {

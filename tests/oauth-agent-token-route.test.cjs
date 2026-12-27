@@ -67,6 +67,7 @@ stubModule('src/lib/flags.ts', {
     'htpr-6542-team-scoped-management-keys',
   isFeatureEnabled: async (key, userId) => {
     if (key === 'htpr-10376-lock-agent-oauth-scope') return false
+    if (key === 'htpr-11126-oauth-input-cors') return true
     calls.featureChecks.push({ key, userId })
     return teamScopeFeatureEnabled
   },
@@ -242,6 +243,7 @@ test('OAuth exchange binds a unique credential to the stored managed generation'
   })
 
   assert.equal(response.status, 200)
+  assert.equal(response.headers.get('access-control-allow-origin'), '*')
   assert.equal(decoded.agentId, agentId)
   assert.equal(decoded.client_id, authCode.client_id)
   assert.equal(decoded.agentTokenGeneration, 'managed-generation-7')

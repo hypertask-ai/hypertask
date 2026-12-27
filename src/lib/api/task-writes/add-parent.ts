@@ -13,12 +13,11 @@ export const POST = taskWriteRoute({
   allowNullBody: true,
   prepare: (session) => loadSessionUserRecord(session.userId),
   operation: async (body, currentUser) => {
-    const req = { body };
     try {
-      const { orphanId, parentId } = req.body;
+      const { orphanId, parentId } = body ?? {};
 
       if (!orphanId || !parentId) {
-        return NextResponse.json("Missing Required Data", { status: 200 });
+        return NextResponse.json({ message: "Missing Required Data" }, { status: 400 });
       }
 
       const response = await updateTaskSingle({id: orphanId, parentTaskId: parentId}, currentUser)
@@ -30,8 +29,8 @@ export const POST = taskWriteRoute({
 
       return NextResponse.json(response.json, { status: response.status });
     } catch (error) {
-      console.log("🚀 ~ error:", error);
-      return NextResponse.json([], { status: 200 });
+      console.error("[tasks/addParent] request failed", error);
+      return NextResponse.json({ message: "Internal server error" }, { status: 500 });
     }
   },
 });

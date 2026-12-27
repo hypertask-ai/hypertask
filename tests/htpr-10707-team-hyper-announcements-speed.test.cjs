@@ -159,23 +159,24 @@ function loadAnnouncements({ user = async () => ({ id: 9 }), missing = async () 
 
 test("getUserAnnouncements reads stored rows once while checking for missing notes", async () => {
   const missing = deferred();
-  const rows = [{ announcementId: 1 }];
+  const rows = [{ announcementId: 1, announcement: { body: {} } }];
   const { getUserAnnouncements, calls } = loadAnnouncements({ missing: () => missing.promise, reads: [rows] });
   const done = getUserAnnouncements(9);
   await flush();
   assert.deepEqual(calls.slice(1), ["missing", "read"]);
   missing.resolve([]);
-  assert.equal(await done, rows);
+  assert.deepEqual(await done, rows);
   assert.deepEqual(calls.slice(1), ["missing", "read"]);
 });
 
 test("getUserAnnouncements returns fresh rows after a backfill", async () => {
-  const fresh = [{ announcementId: 3 }, { announcementId: 1 }];
+  const stored = { announcementId: 1, announcement: { body: {} } };
+  const fresh = [{ announcementId: 3, announcement: { body: {} } }, stored];
   const { getUserAnnouncements, calls, queries } = loadAnnouncements({
-    missing: async () => [{ id: 3 }],
-    reads: [[{ announcementId: 1 }], fresh],
+    missing: async () => [{ id: 3, body: {} }],
+    reads: [[stored], fresh],
   });
-  assert.equal(await getUserAnnouncements(9), fresh);
+  assert.deepEqual(await getUserAnnouncements(9), fresh);
   assert.deepEqual(calls.slice(1), ["missing", "read", "create", "read"]);
   assert.deepEqual(queries[1], queries[0]);
 });

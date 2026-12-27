@@ -42,7 +42,7 @@ test("/oauth/token locks authorization code in transaction so concurrent agent b
     oAuthClient: { findUnique: async () => ({ client_id: liveCode.client_id, client_name: "Native", grant_types: ["authorization_code", "refresh_token"] }) },
     agent: { findFirst: async () => agentRow }, team: { findFirst: async () => teamRow },
   };
-  const flagsStub = { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG: TEAM_FLAG, ...stubFlags({ [FLAG]: () => lockEnabled, [TEAM_FLAG]: true }) };
+  const flagsStub = { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG: TEAM_FLAG, ...stubFlags({ [FLAG]: () => lockEnabled, [TEAM_FLAG]: true, "htpr-11126-oauth-input-cors": true }) };
   const auth = loadModule("src/lib/mcp/auth/verifyJwt.ts", { "@/lib/prisma": { default: prisma }, "@/lib/flags": flagsStub, "@/utils/controllers/logs/createLog": { default: async () => {} } });
   const { POST } = loadModule("src/app/oauth/token/route.ts", { "@/lib/prisma": { default: prisma }, "@/lib/flags": flagsStub, "@/lib/mcp/auth": auth, "@/lib/telemetry/activationOccurrences": { enqueueAgentConnection: async () => null }, "@/lib/telemetry/analyticsIntents": { processAnalyticsIntentSoon: () => {} } });
   const req = () => new NextRequest("https://app.hypertask.ai/oauth/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "authorization_code", code: "race-code", redirect_uri: "hypertask-native://oauth/callback", client_id: "native-client", code_verifier: VERIFIER }) });
@@ -103,7 +103,7 @@ test("PATCH /api/mcp/agents/:agentId preserves team scope and returns 403 when s
   const minted = [];
   let teamGrantValid = true;
   let savedRow = { id: AGENT_ID, displayName: "Bot", photoURL: null, revokedAt: new Date("2026-08-01T00:00:00Z"), archivedAt: null, runtimeType: "EXTERNAL", mcpTokenHash: null, mcpTokenJti: null, credentialTeamId: "team-a", credentialTeamAccessBinding: "owner:acct-a:3" };
-  const prisma = { agent: { findFirst: async () => ({ ...savedRow }), updateMany: async ({ data }) => { savedRow = { ...savedRow, ...data }; return { count: 1 }; } }, user: { findUnique: async () => ({ email: "owner@example.test" }) } };
+  const prisma = { agent: { findFirst: async () => ({ ...savedRow }), updateManyAndReturn: async ({ data }) => { savedRow = { ...savedRow, ...data }; return [{ ...savedRow }]; } }, user: { findUnique: async () => ({ email: "owner@example.test" }) } };
   const { handlePatchAgentRequest } = loadModule("src/lib/mcp/agents/lifecycleRequests.ts", {
     "@/lib/prisma": { default: prisma },
     "@/lib/auth/agentTeamScope": { resolveAgentTeamScope: async (_u, agent) => { if (!teamGrantValid) throw new Error("invalid"); return { teamId: agent.credentialTeamId, accessBinding: agent.credentialTeamAccessBinding }; } },

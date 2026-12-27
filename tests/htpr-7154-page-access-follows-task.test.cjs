@@ -52,10 +52,10 @@ function serviceHarness() {
           ? projectId === currentBoard : projectId.in.includes(currentBoard));
         return matches && !page.archived ? [{ ...page, links: [] }] : [];
       },
-      updateMany: async ({ data }) => {
+      updateManyAndReturn: async ({ data }) => {
         writes.push('update');
         page = { ...page, ...data, version: page.version + data.version.increment };
-        return { count: 1 };
+        return [{ ...page }];
       },
       update: async ({ data }) => {
         writes.push('update');

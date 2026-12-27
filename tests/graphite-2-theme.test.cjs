@@ -4,7 +4,6 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
-const { stubFlags } = require("./helpers/flags.cjs");
 const { JSDOM } = require("jsdom");
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") } });
@@ -205,7 +204,6 @@ test("server document drops a saved Graphite 2 choice without changing other sav
       "@/lib/themeVisibilityServer": {},
       "server-only": {},
       "@/lib/flags": {
-        ...stubFlags({ "htpr-9000-square-corners": false }),
         featureFlagsForUser: async () => ({}),
       },
       "@/utils/serverActions": { isMobileDevice: async () => ({ isMobile: false, isApple: false }) },

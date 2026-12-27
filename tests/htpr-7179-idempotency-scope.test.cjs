@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { NextRequest } = require('next/server');
 const { teamFixture, teamScope } = require('./helpers/htpr-7179-team.cjs');
+const { loadModule } = require('./helpers/loadModule.cjs');
 
 for (const mode of ['WATCH', 'ENFORCE', 'FLAG_ERROR']) {
   test(`${mode}: scoped idempotency keys separate agent and grant, replay reauthorizes moved resources without repeating writes`, async () => {
@@ -65,3 +66,30 @@ for (const mode of ['WATCH', 'ENFORCE', 'FLAG_ERROR']) {
     });
   });
 }
+
+test('two agents of one owner without a team scope each run a keyed write once', async () => {
+  const cached = new Map();
+  const redis = {
+    get: async key => cached.get(key) ?? null,
+    set: async (key, value) => { cached.set(key, value); return 'OK'; },
+    eval: async (_script, _keyCount, key, _claim, next) => { cached.set(key, next); return 1; },
+  };
+  const { withIdempotentResponse } = loadModule('src/lib/mcp/idempotency/idempotentResponse.ts', {
+    '@/lib/redis': { getRedis: async () => redis },
+    './authorizeReplay': { authorizeIdempotencyReplay: async () => {} },
+  });
+  const writers = [];
+  const send = async agentId => {
+    const response = await withIdempotentResponse({
+      request: new NextRequest('http://localhost/api/mcp/write', { method: 'POST', headers: { 'Idempotency-Key': 'shared' } }),
+      operation: 'create_label', ctx: { user: { id: 6 }, agentId, teamScope: null }, projectId: 15, requestBody: { name: 'Bug' },
+    }, async () => { writers.push(agentId); return Response.json({ writer: agentId }, { status: 201 }); });
+    return response.json();
+  };
+  assert.deepEqual(await send('agent-a'), { writer: 'agent-a' });
+  assert.deepEqual(await send('agent-b'), { writer: 'agent-b' });
+  assert.deepEqual(await send('agent-a'), { writer: 'agent-a', idempotent_replayed: true });
+  assert.deepEqual(await send('agent-b'), { writer: 'agent-b', idempotent_replayed: true });
+  assert.deepEqual(writers, ['agent-a', 'agent-b']);
+  assert.equal(cached.size, 2);
+});

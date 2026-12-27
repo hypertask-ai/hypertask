@@ -20,6 +20,11 @@ const HIT_RATE = 0.95;
 const CALL_CAP = 25;
 const CPU_STOP_MS = 2000;
 const RATE_SAMPLES = 3;
+const DESTRUCTIVE_ACTION = /(^|_)(delete|archive)(_|$)/;
+const BAD_INPUTS = {
+  "/api/mcp/tasks": ["limit=abc", "limit=0", "sort_order=invalid", "unknown_param=1"],
+  "/api/mcp/projects": ["sort_order=invalid", "unknown_param=1"],
+};
 const UNTIMED_TOKEN = /^(htk_|htmk_|httk_)/;
 const RATE_HEADERS = /^((x-)?ratelimit.*|retry-after)$/i;
 const RATE_FIELDS = ["limit", "remaining", "reset"];
@@ -27,6 +32,7 @@ const RATE_WINDOW_SECONDS = 60;
 const CLOCK_SKEW_SECONDS = 5;
 const CODE_SEARCH = "hypertask_code_search";
 const CODE_EXECUTE = "hypertask_code_execute";
+const CODE_QUERY = "hypertask_code_query";
 const KEPT_HEADERS = ["content-type", "server-timing", "www-authenticate", "mcp-protocol-version"];
 const INIT = { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "ht-verify-api", version: "1" } };
 const token = process.env.HYPERTASKS_JWT_TOKEN || "";
@@ -143,7 +149,8 @@ async function measureToolLists(base, t) {
 async function searchBattery(base, t) {
   const phrases = Object.entries(battery.phrases).map(([query, expect]) => ({ query, expect }));
   const results = [];
-  for (const { query, expect } of [...phrases, ...battery.broadQueries.map((broad) => ({ query: broad }))]) {
+  const unranked = [...battery.broadQueries, ...battery.negatedQueries].map((query) => ({ query }));
+  for (const { query, expect } of [...phrases, ...unranked]) {
     const r = await rpc(base, "tools/call", { name: CODE_SEARCH, arguments: { query } });
     const tools = toolValue(r)?.tools;
     const top3 = (tools ?? []).slice(0, 3).map((tool) => tool?.name);
@@ -155,6 +162,9 @@ async function searchBattery(base, t) {
   t("code search top-3 hit rate", hitRate >= HIT_RATE, null, { phrases: phrases.length, hitRate, required: HIT_RATE, misses });
   const failing = results.filter(({ answered, bytes }) => !answered || bytes >= SEARCH_BYTES);
   t("code search responses under byte cap", failing.length === 0, null, { limitBytes: SEARCH_BYTES, maxBytes: Math.max(...results.map(({ bytes }) => bytes)), failing });
+  const negated = results.filter(({ query }) => battery.negatedQueries.includes(query));
+  const destructive = negated.filter(({ answered, top3Actions }) => !answered || top3Actions.some((action) => DESTRUCTIVE_ACTION.test(action.split(".")[1])));
+  t("code search negation offers no delete or archive", destructive.length === 0, null, { queries: negated.length, destructive });
 }
 
 const READ_SCRIPT = `
@@ -201,6 +211,16 @@ async function sandboxProbes(base, t) {
   const stopped = loop.json?.result;
   const cpuError = stopped?.content?.find((item) => /\bCPU\b/.test(item.text ?? ""))?.text ?? null;
   t("code execute stops a CPU loop", loop.status === 200 && stopped?.isError === true && cpuError !== null && loop.ms < CPU_STOP_MS, loop, { cpuError, limitMs: CPU_STOP_MS });
+}
+
+async function refuseBadInputs(base, t) {
+  for (const [route, queries] of Object.entries(BAD_INPUTS)) {
+    for (const query of queries) {
+      const r = await call(base, "GET", `${route}?${query}`);
+      const isProblem = (r.headers["content-type"] ?? "").startsWith("application/problem+json");
+      t(`bad input 400 ${route}?${query}`, r.status === 400 && isProblem && r.json?.status === 400, r, { code: r.json?.code ?? null });
+    }
+  }
 }
 
 async function checkPagination(base, t) {
@@ -273,8 +293,7 @@ const drives = {
     t("my tasks", mine.status === 200 && Array.isArray(mine.json?.boards), mine, { total: mine.json?.total, boards: mine.json?.boards?.length });
     const unauth = await call(base, "GET", "/api/mcp/tasks?limit=5", { auth: false });
     t("unauthenticated 401", unauth.status === 401, unauth);
-    const bad = await call(base, "GET", "/api/mcp/tasks?limit=5&sort_order=invalid");
-    t("bad sort_order 400", bad.status === 400 && bad.json?.success === false, bad);
+    await refuseBadInputs(base, t);
     const timing = serverTiming(tasks);
     const untimed = UNTIMED_TOKEN.test(token);
     t("server-timing on tasks list", untimed || timing.total !== undefined, tasks, {
@@ -318,7 +337,7 @@ const drives = {
     for (const options of [{ route: "/mcp?mode=code" }, { headers: { "x-mcp-mode": "code" } }]) {
       const lean = await rpc(base, "tools/list", {}, true, options);
       const leanNames = toolNames(lean);
-      const exact = leanNames.length === 2 && leanNames.includes(CODE_SEARCH) && leanNames.includes(CODE_EXECUTE);
+      const exact = leanNames.length === 3 && [CODE_SEARCH, CODE_EXECUTE, CODE_QUERY].every((name) => leanNames.includes(name));
       t(`lean code mode via ${options.route ? "query" : "header"}`, rpcOk(lean) && exact && lean.bytes < LEAN_LIST_BYTES, lean, { tools: leanNames, limitBytes: LEAN_LIST_BYTES });
     }
   },

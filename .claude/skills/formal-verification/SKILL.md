@@ -162,20 +162,22 @@ Bounds: two messages in one chat, a second chat that holds none, one send at a t
 | `CallsWithinCap` | holds | No more than `maxCalls` tool calls start, however many promises the script fires at once. |
 | `CallerScopeOnly` | holds | Every started call names a tool in the caller's catalog: not hidden, not another caller's. |
 | `NoPostDeadlineDispatch` | holds | No queued call starts once the deadline passed or the sandbox tore down. |
+| `ReadOnlyScope` | holds | A `hypertask_code_query` script never starts a write action. |
+| `JournalComplete` | holds | Every started call is listed in `calls`, whether the script returned, failed or timed out. |
 
 | Action | Code |
 |---|---|
-| `Submit` | the `call` bridge in `code-sandbox-worker.ts`: `++calls > maxCalls`, then the message the host chains onto `queue`; a message after the deadline is chained and then dropped |
+| `Submit` | the `call` bridge in `code-sandbox-worker.ts`: `++calls > maxCalls`, then the message the host adds to `waiting`; a message after the deadline is added and then dropped |
 | `Drop` | `dispatch` in `code-sandbox-host.ts` returning on `!active \|\| Date.now() >= deadline` |
-| `Refuse` | the `call` callback in `code-mode.ts` throwing on a Code Mode name or a name missing from `catalog` |
+| `Refuse` | the `call` callback in `code-mode.ts` throwing on a Code Mode name, a name missing from `catalog`, or a non-read in query mode; the code also lists refused calls in `calls`, which the model leaves out |
 | `Dispatch`, `Complete` | `executeToolResult` starting the tool, then its result returning; the guard, the lookup and the start run in one synchronous turn |
 | `DeadlinePasses`, `TearDown` | `Date.now()` reaching `deadline`; the outer `finally` setting `active = false` and terminating the worker on any exit, the CPU budget included |
 
-`CodeModeSandbox.cfg` runs the code as it is. `BugNoRecursionOrDeadlineGuard.cfg` turns off three constants at once: `CatalogExcludesCode` (the line that builds `catalog` without the Code Mode tools), `RejectCodeNames` (the explicit recursion throw) and `DeadlineGuard` (both deadline checks). Recursion then reaches `hypertask_code_search` by `Submit`, `Dispatch`; a call queued before the deadline starts after it by `Submit`, `DeadlinePasses`, `Dispatch`. Either recursion guard alone keeps `NoRecursiveCodeMode`.
+`CodeModeSandbox.cfg` runs the code as it is, in both script modes. `PlannedQueryMode.cfg` and `PlannedCallerCap.cfg` now describe shipped code too: they check four parallel reads (`startWaitingCalls`) and two scripts per caller (`withScriptSlot`) with larger bounds. `BugNoRecursionOrDeadlineGuard.cfg` turns off three constants at once: `CatalogExcludesCode` (the line that builds `catalog` without the Code Mode tools), `RejectCodeNames` (the explicit recursion throw) and `DeadlineGuard` (both deadline checks). Recursion then reaches `hypertask_code_search` by `Submit`, `Dispatch`; a call queued before the deadline starts after it by `Submit`, `DeadlinePasses`, `Dispatch`. Either recursion guard alone keeps `NoRecursiveCodeMode`.
 
 Two mutations of a copy prove the other properties can fail: chaining every call regardless of `maxCalls` breaks `CallsWithinCap` on the third `Dispatch`; a lookup that also finds hidden and foreign tools breaks `CallerScopeOnly` by `Submit`, `Dispatch`.
 
-Bounds: one caller tool, two Code Mode tools, one hidden and one foreign tool, `maxCalls` 2 and 3 submissions, one call in flight at a time because the bridge chains every call onto one promise. The script may submit, throw or finish at any step while `active`. Not covered: QuickJS isolation itself, memory, stack and JSON size limits, result delivery back into the context, flag or permission changes after the catalog snapshot, and rollback of in-flight writes.
+Bounds: one read and one write caller tool, two Code Mode tools, one hidden and one foreign tool, `maxCalls` 2 and 3 submissions, one call in flight at a time in execute and up to four in query. The script may submit, throw or finish at any step while `active`. Not covered: QuickJS isolation itself, memory, stack and JSON size limits, result delivery back into the context, flag or permission changes after the catalog snapshot, and rollback of in-flight writes.
 
 ## When a covered file changes
 

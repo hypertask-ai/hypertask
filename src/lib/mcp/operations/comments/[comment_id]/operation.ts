@@ -1,5 +1,6 @@
 import type { AgentId, UserId } from '@/lib/ids'
 import { internalServerProblem } from '@/lib/api/problemDetails'
+import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
 import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
@@ -512,6 +513,7 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ co
 
     await deleteCommentService({
       commentId,
+      actor: { userId: user.id, agentId: ctx.agentId, teamScope: ctx.teamScope },
     })
 
     void broadcastTaskComment(comment.task.id, { originUserId: user.id })
@@ -524,6 +526,8 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ co
       { status: 200 }
     )
   } catch (error) {
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal, request)
     reportMcpOperationCrash(request, error)
     return internalServerProblem(error, request)
   }

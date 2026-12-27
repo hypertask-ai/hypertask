@@ -5,6 +5,7 @@ import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRat
 import { NextRequest, NextResponse } from "next/server";
 
 import { deleteView, updateView } from "@/lib/mcp/views/services";
+import { readJsonBody } from "@/lib/mcp/readJsonBody";
 import prisma from "@/lib/prisma";
 import {
   SortingMode,
@@ -213,10 +214,9 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ vie
     const roleRefusal = await requireAgentWriteRole(ctx)
     if (roleRefusal) return roleRefusal
     const { viewId } = await props.params
-    const body = await request.json().catch((error: unknown) => {
-      console.warn("[mcpViewOperation] Could not parse the view update body", error instanceof Error ? error.message : String(error))
-      return {}
-    })
+    const parsedBody = await readJsonBody<any>(request)
+    if (!parsedBody.ok) return parsedBody.response
+    const { body } = parsedBody
     const filtersProvided =
       body.label_names !== undefined ||
       body.assignee_ids !== undefined ||

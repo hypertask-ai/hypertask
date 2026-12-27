@@ -5,6 +5,7 @@ const path = require('node:path')
 const { NextRequest, NextResponse } = require('next/server')
 const cookieHelpers = require('better-auth/cookies')
 const { loadModule } = require('./helpers/loadModule.cjs')
+const { stubFlags } = require('./helpers/flags.cjs')
 
 function load(relativePath, imports = {}) {
   const stubs = { '@/lib/auth/agentScope': require('./helpers/agent-board-scope.cjs').enforcedScope, ...imports }
@@ -58,6 +59,8 @@ test('bridge-session rejects revoked and outage cookies before any DB access, bo
         getSessionFromCtx: async () => null,
       },
       'better-auth/cookies': { setSessionCookie: async () => h.events.push('cookie') },
+      '@/lib/flags': stubFlags({ 'htpr-11119-end-unproven-sessions': true }),
+      '@/lib/auth/unverifiedEmailAccount': { unverifiedEmailAccount: async () => 'allowed' },
       '@/lib/appShellBootstrap/server': { getAppShellBootstrap: async () => { h.events.push('bootstrap'); return {} } },
     })
     const ctx = {

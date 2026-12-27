@@ -69,6 +69,8 @@ import {
   projectRows,
 } from '@/lib/mcp/listQuery'
 import { readListQuery } from '@/lib/mcp/readListQuery'
+import { parseSortOrderParam } from '@/lib/mcp/listParams'
+import { strictLimitParam } from '@/lib/mcp/registry/list-params'
 
 export interface CommentItem {
   id: number
@@ -297,9 +299,7 @@ export async function GET(request: NextRequest) {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
     const ctx = await validateMcpAuth(request)
-    if (!ctx) {
-      return await mcpUnauthorizedResponse(request)
-    }
+    if (!ctx) return await mcpUnauthorizedResponse(request)
     const user = ctx.user;
     const searchParams = request.nextUrl.searchParams
     const taskId = searchParams.get('task_id') ? parseInt(searchParams.get('task_id')!) : null
@@ -307,10 +307,14 @@ export async function GET(request: NextRequest) {
     const uniqueIndexParam = searchParams.get('unique_index')
     const uniqueIndex = uniqueIndexParam ? (isNaN(parseInt(uniqueIndexParam)) ? null : parseInt(uniqueIndexParam)) : null
     const projectId = searchParams.get('project_id') ? parseInt(searchParams.get('project_id')!) : null
-    const limit = Math.min(parseInt(searchParams.get('limit') || '50'), 100)
+    const parsedLimit = strictLimitParam(50, 100).safeParse(searchParams.get('limit'))
     const offset = Math.max(parseInt(searchParams.get('offset') || '0'), 0)
-    const requestedSortOrder = searchParams.get('sort_order')
-    const sortOrder = requestedSortOrder || 'desc'
+    const requestedSortOrder = searchParams.get('sort_order')?.trim()
+    const sortOrder = parseSortOrderParam(requestedSortOrder ?? null, 'desc')
+    if (!parsedLimit.success || !sortOrder) {
+      const message = parsedLimit.error?.issues[0].message ?? 'sort_order must be asc or desc'
+      return NextResponse.json({ success: false, error: 'Validation error', message }, { status: 400 })
+    }
     const includeActivity = searchParams.get('include_activity') === 'true'
 
     const parsedListQuery = readListQuery(searchParams)
@@ -318,15 +322,7 @@ export async function GET(request: NextRequest) {
     const listQuery = parsedListQuery.listQuery
 
     const validation = validateTaskIdentifier({ task_id: taskId, ticket_number: ticketNumber, unique_index: uniqueIndex, project_id: projectId })
-    if (!validation.valid) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: validation.error
-        },
-        { status: 400 }
-      )
-    }
+    if (!validation.valid) return NextResponse.json({ success: false, error: validation.error }, { status: 400 })
 
     const task = await findTaskByIdentifier(
       user,
@@ -388,10 +384,8 @@ export async function GET(request: NextRequest) {
     }
 
     const sortField = listQuery?.sortBy === 'id' ? 'id' : 'createdAt'
-    const effectiveSortOrder = requestedSortOrder
-      ? (requestedSortOrder as 'asc' | 'desc')
-      : listQuery?.sortOrder ?? (sortOrder as 'asc' | 'desc')
-    const pageLimit = listQuery?.limit ?? limit
+    const effectiveSortOrder = requestedSortOrder ? sortOrder : listQuery?.sortOrder ?? sortOrder
+    const pageLimit = listQuery?.limit ?? parsedLimit.data
 
     const [total, comments] = await Promise.all([
       prisma.comment.count({

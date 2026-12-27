@@ -1,9 +1,7 @@
 "use client";
-import { HTPR_9000_SQUARE_CORNERS_FLAG } from "@/lib/flags/definitions/htpr-9000-square-corners";
 
 import { useThemeVisibility } from "@/hooks/useThemeVisibility";
 import { useEffect } from "react";
-import { useFlag } from "@/hooks/useFlag";
 import {
   normalizeThemePreference,
   availableThemePreference,
@@ -15,7 +13,6 @@ import {
 
 const ThemeListener = () => {
   const visibility = useThemeVisibility();
-  const squareCorners = useFlag(HTPR_9000_SQUARE_CORNERS_FLAG);
   useEffect(() => {
     const match = window.matchMedia("(prefers-color-scheme: dark)");
     const desktop = window.matchMedia("(min-width: 768px)");
@@ -34,7 +31,7 @@ const ThemeListener = () => {
       );
 
       const root = document.documentElement;
-      root.classList.toggle(SQUARE_CORNERS_CLASS, usesSquareCorners(squareCorners, resolved));
+      root.classList.toggle(SQUARE_CORNERS_CLASS, usesSquareCorners(true, resolved));
       const wanted = resolvedThemeDomMetadata[resolved].classes;
       const themeClasses = new Set(["system", ...Object.values(resolvedThemeDomMetadata).flatMap(({ classes }) => classes)]);
       const present = [...root.classList].filter((name) => themeClasses.has(name));
@@ -73,7 +70,7 @@ const ThemeListener = () => {
       desktop.removeEventListener("change", applyTheme);
       serverRenderedThemeObserver.disconnect();
     };
-  }, [squareCorners, visibility]);
+  }, [visibility]);
 
   return null;
 };
