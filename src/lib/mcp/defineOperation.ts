@@ -55,9 +55,9 @@ export function defineReadOperation<Schema extends QuerySchema>(
       const reply = await runRead(operation, request, ctx)
       return reply instanceof Response ? reply : NextResponse.json(reply)
     } catch (error) {
-      if (refusalOf(error)) throw error
       const mapped = operation.mapError?.(error)
       if (mapped) return mapped
+      if (refusalOf(error)) throw error
       reportMcpOperationCrash(request, error)
       return internalServerProblem(error, request)
     }

@@ -121,15 +121,18 @@ test('a refused query answers 400 and a hidden task answers 404 as Problem Detai
   assert.deepEqual(h.crashes, [])
 })
 
-test('a RefusalError keeps its own status even when the operation maps other errors', async (t) => {
+test('a RefusalError becomes Problem Details unless the operation maps it first', async (t) => {
   const h = harness(t)
-  const response = await h.run({
-    read: async () => { throw new h.RefusalError({ status: 403, reason: 'forbidden', field: 'project_id', message: 'No access' }) },
-    mapError: () => Response.json({ error: 'mapped' }, { status: 409 }),
-  })
-  assert.equal(response.status, 403)
-  const { code, field, detail } = await response.json()
+  const read = async () => { throw new h.RefusalError({ status: 403, reason: 'forbidden', field: 'project_id', message: 'No access' }) }
+  const refused = await h.run({ read, mapError: () => null })
+  assert.equal(refused.status, 403)
+  assert.equal(refused.headers.get('Content-Type'), 'application/problem+json')
+  const { code, field, detail } = await refused.json()
   assert.deepEqual({ code, field, detail }, { code: 'forbidden', field: 'project_id', detail: 'No access' })
+
+  const mapped = await h.run({ read, mapError: () => Response.json({ code: 'board_hidden' }, { status: 404 }) })
+  assert.equal(mapped.status, 404)
+  assert.equal((await mapped.json()).code, 'board_hidden')
   assert.deepEqual(h.crashes, [])
 })
 
