@@ -239,6 +239,7 @@ The same box has a 1px outline in the editor border colour (`htpr-9025-ai-box-ou
   title at 900, 1024 and 1100px, and the title must not move at 1180px and
   wider or on a phone.
 - Description draft autosaves in `src/components/RTE/useTaskDetailEditorDrafts.tsx` carry baseTaskUpdatedAt so late writes after a task save or delete are skipped rather than resurrecting cleared drafts, and PUT /api/tasks/single forwards expectedUpdatedAt, expectedDescription, and expectedTitle guards to return 409 on conflict.
+- PUT /api/tasks/single saves only the fields listed in `src/utils/controllers/tasks/singleTaskFieldHelpers.ts`, for people and agents alike. Server-owned columns are ignored, and `status: "Deleted"` or another `projectId` returns 400.
 - Bulk Sweep 5 retired these flags, so their paths are always on: `src/app/detail/[...slug]/TaskDetailPanels.tsx`, `src/components/Modals/LinksModal/index.tsx`, `src/components/PageComponents/TaskDetail/TopRow/TaskDetailTitleContainer.tsx`, `src/components/RTE/Components/TiptapMainContainer.tsx`, `src/components/RTE/Extensions/SlashCommands/CommandsList.tsx`, `src/components/RTE/useTaskDetailEditorState.tsx`.
 
 ### What proof to collect

@@ -142,6 +142,7 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
         actingAgentId,
         {
           ...guards,
+          allowTrash: true,
           ...(sectionTarget ? {
             taskMovedActivity: {
               sendNotification: () =>
