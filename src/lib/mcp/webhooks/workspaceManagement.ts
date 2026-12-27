@@ -193,6 +193,7 @@ export async function listWorkspaceWebhooks(input: {
   await assertWorkspaceWebhookOwner(input.userId, input.teamId)
   const [subscriptions, agentSubscriptions] = await Promise.all([
     prisma.webhookSubscription.findMany({
+      relationLoadStrategy: 'join',
       where: teamSubscriptionWhere(input.teamId),
       select: {
         id: true,
@@ -211,6 +212,7 @@ export async function listWorkspaceWebhooks(input: {
       orderBy: { createdAt: 'desc' },
     }),
     prisma.agentWebhookSubscription.findMany({
+      relationLoadStrategy: 'join',
       where: {
         agent: {
           userId: input.userId,
@@ -240,6 +242,7 @@ export async function listWorkspaceWebhooks(input: {
     const selected = subscriptions.find(({ id }) => id === input.endpointId)
     if (selected) {
       const rows = await prisma.boardWebhookDelivery.findMany({
+        relationLoadStrategy: 'join',
         where: { subscriptionId: selected.id },
         select: {
           id: true,
