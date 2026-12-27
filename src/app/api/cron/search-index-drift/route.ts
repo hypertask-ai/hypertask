@@ -36,7 +36,8 @@ function readState(raw: string | null): DriftState {
       results: Array.isArray(parsed.results) ? parsed.results.filter((row) => row && typeof row.date === "string") : [],
       countPostedOn: typeof parsed.countPostedOn === "string" ? parsed.countPostedOn : "",
     };
-  } catch {
+  } catch (error) {
+    console.warn("[search-index-drift] Could not parse saved state", error instanceof Error ? error.message : "unknown");
     return emptyDriftState();
   }
 }
@@ -95,6 +96,8 @@ export async function GET(request: NextRequest) {
   try {
     return await runDriftPass(redis);
   } finally {
-    await redis.eval(RELEASE_LOCK_SCRIPT, 1, DRIFT_LOCK_KEY, lockToken).catch(() => undefined);
+    await redis.eval(RELEASE_LOCK_SCRIPT, 1, DRIFT_LOCK_KEY, lockToken).catch((error: unknown) => {
+      console.warn("[search-index-drift] Could not release lock", error instanceof Error ? error.message : "unknown");
+    });
   }
 }

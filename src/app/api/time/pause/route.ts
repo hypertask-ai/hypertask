@@ -10,7 +10,10 @@ export async function POST(request: NextRequest) {
   const auth = await getTimeRequestUser(request);
   if (auth.response) return auth.response;
 
-  const parsed = timerBodySchema.safeParse(await request.json().catch(() => null));
+  const parsed = timerBodySchema.safeParse(await request.json().catch((error: unknown) => {
+    console.warn("[time/pause] Could not parse request body", error instanceof Error ? error.name : "unknown");
+    return null;
+  }));
   if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: "taskId must be a positive integer" },

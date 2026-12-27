@@ -93,7 +93,10 @@ export async function POST(request: NextRequest) {
   const auth = await getTimeRequestUser(request);
   if (auth.response) return auth.response;
 
-  const parsed = manualEntryBodySchema.safeParse(await request.json().catch(() => null));
+  const parsed = manualEntryBodySchema.safeParse(await request.json().catch((error: unknown) => {
+    console.warn("[time/entries] Could not parse request body", error instanceof Error ? error.name : "unknown");
+    return null;
+  }));
   if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: parsed.error.issues[0]?.message ?? "Invalid request body" },
@@ -154,7 +157,10 @@ export async function PATCH(request: NextRequest) {
   const auth = await getTimeRequestUser(request);
   if (auth.response) return auth.response;
 
-  const parsed = entryUpdateBodySchema.safeParse(await request.json().catch(() => null));
+  const parsed = entryUpdateBodySchema.safeParse(await request.json().catch((error: unknown) => {
+    console.warn("[time/entries] Could not parse request body", error instanceof Error ? error.name : "unknown");
+    return null;
+  }));
   if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: parsed.error.issues[0]?.message ?? "Invalid request body" },
@@ -197,7 +203,10 @@ export async function DELETE(request: NextRequest) {
   const auth = await getTimeRequestUser(request);
   if (auth.response) return auth.response;
 
-  const parsed = entryDeleteBodySchema.safeParse(await request.json().catch(() => null));
+  const parsed = entryDeleteBodySchema.safeParse(await request.json().catch((error: unknown) => {
+    console.warn("[time/entries] Could not parse request body", error instanceof Error ? error.name : "unknown");
+    return null;
+  }));
   if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: "entryId must be a positive integer" },
