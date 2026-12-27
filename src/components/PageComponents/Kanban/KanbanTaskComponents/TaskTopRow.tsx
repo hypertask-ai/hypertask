@@ -50,6 +50,7 @@ interface ITaskTopRow {
   archiveNotificationCallback: () => void;
   handleStarTask: () => void;
   staleClock?: React.ReactNode;
+  openCommands?: () => void;
 }
 const TaskTopRow: React.FC<ITaskTopRow> = ({
   task,
@@ -67,6 +68,7 @@ const TaskTopRow: React.FC<ITaskTopRow> = ({
   subTaskSetting,
   hover,
   staleClock,
+  openCommands,
 }) => {
   const updateTaskFocus = updateActiveItemAndItemInView;
   const taskSaved =
@@ -136,7 +138,7 @@ const TaskTopRow: React.FC<ITaskTopRow> = ({
 
         <div className="relative flex h-6 w-6 shrink-0 items-center justify-center">
           {isMbl || hover ? (
-            <HTCButton isKanban={true} htcButtonCallback={htcButtonCallback} />
+            <HTCButton isKanban={true} htcButtonCallback={htcButtonCallback} openCommands={openCommands} />
           ) : null}
         </div>
         {hasNotifications && (

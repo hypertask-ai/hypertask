@@ -18,7 +18,7 @@ const { executeToolResult } = load('src/lib/mcp-server/tool-response.ts')
 const { appendCodeModeTools, CODE_SEARCH_NAME } = load('src/lib/mcp-server/code-mode.ts')
 
 const RESPONSE_BYTES = 8192
-const TOP_1_RATE = 0.9
+const TOP_1_RATE = 0.95
 const NARROW_ACTIONS = 4
 
 const auditPhrases = {

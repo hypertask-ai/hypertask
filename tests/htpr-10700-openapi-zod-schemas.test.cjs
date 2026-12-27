@@ -269,3 +269,20 @@ test("HTPR-10915: only the internal routes are marked internal", () => {
   const internal = Object.entries(spec.paths).filter(([, item]) => Object.values(item).some((operation) => operation["x-internal"])).map(([route]) => route);
   assert.deepEqual(internal, ["/api/mcp/cli-error", "/api/mcp/factory/{operation}", "/api/mcp/flags", "/api/mcp/flags/reviews", "/api/mcp/manager-leases"]);
 });
+
+test("HTPR-10999: every parameter, request body and 2xx JSON reply is documented with an example", () => {
+  const resolve = (parameter) => (parameter.$ref ? spec.components.parameters[parameter.$ref.split("/").pop()] : parameter);
+  const parameters = Object.entries(spec.paths).flatMap(([route, item]) =>
+    [item, ...Object.values(item)].flatMap((owner) => (owner.parameters ?? []).map((parameter) => ({ label: `${route} ${resolve(parameter).name}`, ...resolve(parameter) }))),
+  );
+  assert.ok(parameters.length >= 250);
+  assert.deepEqual(parameters.filter(({ description }) => !description?.trim()).map(({ label }) => label), []);
+  assert.deepEqual(parameters.filter(({ content, example }) => (content?.["application/json"].example ?? example) === undefined).map(({ label }) => label), []);
+  const json = operations.flatMap(({ name, operation }) =>
+    [["body", operation.requestBody], ...Object.entries(operation.responses).filter(([status]) => status < "300")]
+      .map(([part, holder]) => [`${name} ${part}`, holder?.content?.["application/json"]])
+      .filter(([, media]) => media),
+  );
+  assert.ok(json.length >= 250);
+  assert.deepEqual(json.filter(([, media]) => media.example === undefined).map(([label]) => label), []);
+});
