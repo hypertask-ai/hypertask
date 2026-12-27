@@ -3,6 +3,8 @@ import type { ForceSignOutResult } from "@/lib/auth/session";
 import { auth } from "@/lib/auth/betterAuth";
 import { parseCookies } from "better-auth/cookies";
 import { revokeSessionToken } from "@/lib/auth/sessionRevocation";
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_11130_AUTH_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-11130-auth-limits";
 import {
   SESSION_COOKIE,
   clearBetterAuthSessionCookies,
@@ -10,7 +12,7 @@ import {
 
 export async function POST(request: Request) {
   const cookieHeader = request.headers.get("cookie") ?? "";
-  await revokeSessionToken(parseCookies(cookieHeader).get(SESSION_COOKIE));
+  const tokenRevoked = await revokeSessionToken(parseCookies(cookieHeader).get(SESSION_COOKIE));
   const signedOut = await auth.api.signOut({ headers: request.headers, asResponse: true }).catch((error) => {
     console.error("Better Auth session revocation failed during browser sign-out:", error);
     return null;
@@ -18,9 +20,14 @@ export async function POST(request: Request) {
   if (signedOut && !signedOut.ok) {
     console.error("Better Auth session revocation failed during browser sign-out:", signedOut.status);
   }
+  const revocationFailed = !tokenRevoked &&
+    (await isFeatureEnabled(HTPR_11130_AUTH_LIMITS_FLAG, 0).catch((error) => {
+      console.error("Sign-out flag read failed:", error);
+      return true;
+    }));
   const response = NextResponse.json<ForceSignOutResult>({
     browserCookiesCleared: true,
-    serverSessionsRevoked: signedOut?.ok === true,
+    serverSessionsRevoked: signedOut?.ok === true && !revocationFailed,
   }, { headers: signedOut?.headers });
   const secure = process.env.NODE_ENV === "production";
 

@@ -5,6 +5,8 @@ const assert = require('node:assert/strict')
 const { NextRequest } = require('next/server')
 const { loadModule } = require('./helpers/loadModule.cjs')
 
+const HTPR_11130_AUTH_LIMITS_FLAG = 'htpr-11130-auth-limits'
+
 function loadTypescriptModule(relativePath, aliases = {}) {
   aliases = withStubs({
     '@/lib/flags/keys': require('./helpers/flag-files.cjs').load('src/lib/flags/keys.ts'),
@@ -337,7 +339,7 @@ function makeRedis() {
   }
 }
 
-test('attempt limits expose a soft email budget and a hard IP budget', async () => {
+test('attempt limits expose an email budget and an IP budget', async () => {
   const redis = makeRedis()
   const security = loadTypescriptModule('src/lib/auth/emailCodeRateLimit.ts', {
     '@/lib/redis': { getRedis: async () => redis },
@@ -433,7 +435,7 @@ test('rate-limit keys hide email and IP values and malformed Redis counts fail c
   )
 })
 
-test('verify-code requires email, reserves capacity, and verifies the bound pair', async () => {
+for (const capEnforced of [true, false]) test(`verify-code requires email, reserves capacity, and verifies the bound pair with the cap ${capEnforced ? 'on' : 'off'}`, async () => {
   const calls = { claims: [], verifications: [] }
   let clientIp = '198.51.100.4'
   let decision = {
@@ -490,7 +492,7 @@ test('verify-code requires email, reserves capacity, and verifies the bound pair
       signSession: () => 'session',
       verifySession: () => null,
     },
-    '@/lib/flags': stubFlags({}),
+    '@/lib/flags': stubFlags({ [HTPR_11130_AUTH_LIMITS_FLAG]: capEnforced }),
     '@/utils/controllers/demo/adoptGuestBoards': { adoptGuestBoards: async () => {} },
     '@/utils/controllers/demo/resolveLoginBoard': { resolveLoginBoard: async () => undefined },
     '@/lib/auth/slimUserCookie': loadTypescriptModule('src/lib/auth/slimUserCookie.ts'),
@@ -556,7 +558,7 @@ test('verify-code requires email, reserves capacity, and verifies the bound pair
     request({ code: '654321', email: 'owner@example.test' })
   )
   assert.equal(response.status, 429)
-  assert.equal(calls.verifications.length, 2)
+  assert.equal(calls.verifications.length, capEnforced ? 1 : 2)
 
   verificationResult = 'owner@example.test'
   const originalFetch = global.fetch
@@ -568,9 +570,21 @@ test('verify-code requires email, reserves capacity, and verifies the bound pair
   } finally {
     global.fetch = originalFetch
   }
+  assert.equal(response.status, capEnforced ? 429 : 200)
+  assert.equal((await response.json()).success, !capEnforced)
+  assert.equal(calls.verifications.length, capEnforced ? 1 : 3)
+
+  decision = { allowed: true, emailAllowed: true, ipAllowed: true, emailCount: 5, ipCount: 5 }
+  global.fetch = async () => ({ ok: true, json: async () => [] })
+  try {
+    response = await POST(
+      request({ code: '123456', email: 'owner@example.test' })
+    )
+  } finally {
+    global.fetch = originalFetch
+  }
   assert.equal(response.status, 200)
-  assert.equal((await response.json()).success, true)
-  assert.equal(calls.verifications.length, 3)
+  const verificationsBeforeIpLimit = calls.verifications.length
 
   verificationResult = null
   decision = {
@@ -584,7 +598,7 @@ test('verify-code requires email, reserves capacity, and verifies the bound pair
     request({ code: '654321', email: 'owner@example.test' })
   )
   assert.equal(response.status, 429)
-  assert.equal(calls.verifications.length, 3)
+  assert.equal(calls.verifications.length, verificationsBeforeIpLimit)
 
   claimError = new Error('redis unavailable')
   const originalConsoleError = console.error
@@ -597,7 +611,7 @@ test('verify-code requires email, reserves capacity, and verifies the bound pair
     console.error = originalConsoleError
   }
   assert.equal(response.status, 500)
-  assert.equal(calls.verifications.length, 3)
+  assert.equal(calls.verifications.length, verificationsBeforeIpLimit)
 })
 
 function loadVerifyCodeRoute(getStats) {

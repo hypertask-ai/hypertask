@@ -17,6 +17,7 @@ import prisma from '@/lib/prisma'
 import { getRequestBaseUrl } from '@/lib/auth/requestBaseUrl'
 import { SESSION_COOKIE, SESSION_TTL_SECONDS, clearBetterAuthSessionCookies, sessionCookieOptions, signSession } from '@/lib/auth/session'
 import { isFeatureEnabled } from '@/lib/flags'
+import { HTPR_11130_AUTH_LIMITS_FLAG } from '@/lib/flags/definitions/htpr-11130-auth-limits'
 import { adoptGuestBoards } from '@/utils/controllers/demo/adoptGuestBoards'
 import { resolveLoginBoard } from '@/utils/controllers/demo/resolveLoginBoard'
 import { slimUserForCookie } from '@/lib/auth/slimUserCookie'
@@ -77,6 +78,16 @@ export async function POST(request: NextRequest) {
         {
           success: false,
           error: 'Too many verification attempts. Please request a new code later.',
+        },
+        { status: 429 }
+      )
+    }
+
+    if (!attempt.emailAllowed && (await isFeatureEnabled(HTPR_11130_AUTH_LIMITS_FLAG, 0))) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Too many verification attempts. Please use the sign-in link in your email or try again later.',
         },
         { status: 429 }
       )

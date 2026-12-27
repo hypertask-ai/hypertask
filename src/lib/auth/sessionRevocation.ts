@@ -4,6 +4,7 @@ import { cache } from 'react'
 
 import { SESSION_TTL_SECONDS, sessionRevocationClaims } from '@/lib/auth/session'
 import { HTPR_11119_END_UNPROVEN_SESSIONS_FLAG } from '@/lib/flags/definitions/htpr-11119-end-unproven-sessions'
+import { HTPR_11130_AUTH_LIMITS_FLAG } from '@/lib/flags/definitions/htpr-11130-auth-limits'
 import { getRedis } from '@/lib/redis'
 
 const revokedTokens = new Map<string, number>()
@@ -57,9 +58,19 @@ const readRevocation = cache(async (fingerprint: string, userId: UserId | number
   return [revoked ?? null, revokedBefore ?? null]
 })
 
-export async function revokeSessionToken(token: string | undefined): Promise<void> {
+async function reportsFailedRevocation(userId: UserId | number): Promise<boolean> {
+  try {
+    const { isFeatureEnabled } = await import('@/lib/flags')
+    return await isFeatureEnabled(HTPR_11130_AUTH_LIMITS_FLAG, userId)
+  } catch (error) {
+    console.error('Session revocation flag read failed:', error)
+    return true
+  }
+}
+
+export async function revokeSessionToken(token: string | undefined): Promise<boolean> {
   const verified = verifiedToken(token)
-  if (!verified) return
+  if (!verified) return true
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -70,11 +81,13 @@ export async function revokeSessionToken(token: string | undefined): Promise<voi
         await redis.set(`ht_session:revoked:${verified.fingerprint}`, '1', 'EX', ttl)
         cacheRevocation(verified.fingerprint, verified.exp)
       }, WRITE_DEADLINE_MS)
-      return
+      return true
     } catch {
       if (attempt === 1) console.error('Session token revocation failed after retry')
     }
   }
+
+  return !(await reportsFailedRevocation(verified.userId))
 }
 
 export async function revokeOtherUserSessions(userId: UserId | number): Promise<boolean> {

@@ -1,7 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
+import {
+  EMAIL_CODE_ATTEMPT_WINDOW_SECONDS,
+  EMAIL_CODE_EMAIL_ATTEMPT_LIMIT,
+  EMAIL_CODE_IP_ATTEMPT_LIMIT,
+  getEmailCodeClientIp,
+} from '@/lib/auth/emailCodeRateLimit'
 import { getRequestBaseUrl } from '@/lib/auth/requestBaseUrl'
 import { sendEmail } from '@/lib/email/sendEmail'
+import { isFeatureEnabled } from '@/lib/flags'
+import { HTPR_11130_AUTH_LIMITS_FLAG } from '@/lib/flags/definitions/htpr-11130-auth-limits'
+import { claimIdentityAndIpLimit } from '@/lib/rateLimit/identityAndIpLimit'
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY
 const EMAIL_FROM = process.env.EMAIL_FROM || 'notifications@hypertask.ai'
@@ -9,6 +18,34 @@ const EMAIL_FROM = process.env.EMAIL_FROM || 'notifications@hypertask.ai'
 const desktopLinkBodySchema = z.object({
   email: z.string().trim().min(1).max(320).email(),
 })
+
+const DESKTOP_LINK_LIMIT = {
+  scope: 'auth:desktop-link',
+  windowSeconds: EMAIL_CODE_ATTEMPT_WINDOW_SECONDS,
+  identityLimit: EMAIL_CODE_EMAIL_ATTEMPT_LIMIT,
+  ipLimit: EMAIL_CODE_IP_ATTEMPT_LIMIT,
+}
+
+async function refuseOverLimit(request: NextRequest, email: string) {
+  const clientIp = getEmailCodeClientIp(request)
+  if (!clientIp) {
+    return NextResponse.json(
+      { success: false, error: 'Email is temporarily unavailable. Please try again later.' },
+      { status: 503 }
+    )
+  }
+
+  const allowed = await claimIdentityAndIpLimit(DESKTOP_LINK_LIMIT, {
+    identity: email.toLowerCase(),
+    clientIp,
+  })
+  if (allowed) return null
+
+  return NextResponse.json(
+    { success: false, error: 'Too many emails requested. Please try again later.' },
+    { status: 429 }
+  )
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -19,6 +56,11 @@ export async function POST(request: NextRequest) {
         { success: false, error: 'Email is required' },
         { status: 400 }
       )
+    }
+
+    if (await isFeatureEnabled(HTPR_11130_AUTH_LIMITS_FLAG, 0)) {
+      const refusal = await refuseOverLimit(request, parsed.data.email)
+      if (refusal) return refusal
     }
 
     await sendDesktopLoginEmail(parsed.data.email, getRequestBaseUrl(request))
