@@ -92,6 +92,7 @@ function clientFixture({ response, succeeds = false } = {}) {
     throw error;
   };
   const bindings = {
+    ...load("src/components/Modals/commands/manageColumnHelpers.ts", {}),
     sections: columns, currentProject: project, currentUser: { id: 985 },
     updating: false, title: "Todo", ticketsFinished: false, editSection: section,
     writeSection: post,

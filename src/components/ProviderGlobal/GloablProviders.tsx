@@ -230,19 +230,12 @@ const loadChatRuntime = () => {
 const AIChatPanels = lazy(loadAIChatLayout);
 const ChatRuntime = lazy(loadChatRuntime);
 
-import {
-  prefixUseGetAnnouncements,
-  useGetAnnouncements,
-} from "@/hooks/MultiPages/Sidebar/useGetAnnouncements";
+import { useGetAnnouncements } from "@/hooks/MultiPages/Sidebar/useGetAnnouncements";
 import useClickOutside from "@/hooks/MultiPages/useClickOutside";
-import {
-  getAnnouncementSlides,
-  getExplicitLevel,
-  IAnnouncement,
-} from "@/models/Announcements/model";
-import { postJson } from "@/lib/httpClient";
+import { getAnnouncementSlides } from "@/models/Announcements/model";
 import { CommandMode } from "@/models/enums";
 import useGlobalProvider from "./useGlobalProvider";
+import { useAnnouncementInterruptions } from "./useAnnouncementInterruptions";
 import { useGetHyperAI } from "@/hooks/MultiPages/useGetHyperAI";
 import globalAPIHandlers from "@/utils/api/global";
 import { useInboxRealtime } from "@/hooks/realtime/useInboxRealtime";
@@ -548,14 +541,8 @@ export default function GlobalProvider({
     };
   }, [isFullScreenChat, openAIChatInterface, shouldMountChatRuntime]);
 
-  const [announcements, setAnnouncements] = useState<IAnnouncement[]>([]);
-  const [showAnnouncementBanner, setShowAnnouncementBanner] = useState<
-    IAnnouncement | undefined
-  >();
-
   const lastgClick = useRef<number | null>(null);
   const teamCycleSeq = useRef(0);
-  const autoInterruptedIds = useRef<Set<number>>(new Set());
 
   const { data: allTeamsForCycle } = useGetAllTeamsMinimal(
     currentUser?.id ?? null,
@@ -1133,80 +1120,22 @@ export default function GlobalProvider({
   };
 
 
-  const markAllAsRead = async () => {
-    if (announcements?.length > 0 && currentUser) {
-      await postJson("/api/users/announcements/getUserAnnouncements", {
-        userId: currentUser.id,
-        announcementIds: announcements.map((a) => a.announcementId),
-      });
-    }
-  };
-
-  const markAnnouncementRead = (announcementId: number) => {
-    if (!currentUser) return;
-    const readAt = new Date().toISOString();
-    queryClient.setQueryData(
-      [prefixUseGetAnnouncements, currentUser.id],
-      (previous: IAnnouncement[] | undefined) =>
-        Array.isArray(previous)
-          ? previous.map((item) =>
-              item.announcementId === announcementId
-                ? { ...item, readAt }
-                : item,
-            )
-          : previous,
-    );
-    void postJson("/api/users/announcements/getUserAnnouncements", {
-      userId: currentUser.id,
-      announcementIds: [announcementId],
-    }).catch((error) =>
-      console.error("Failed to mark announcement read", error),
-    );
-  };
-
-  const triggerAnnouncementInterruption = (announcementsFromTQ: unknown) => {
-    const announcementList = Array.isArray(announcementsFromTQ)
-      ? (announcementsFromTQ as IAnnouncement[])
-      : [];
-    setAnnouncements(announcementList);
-
-    if (!pathname || NO_INTERRUPTION_ROUTES.some((r) => pathname.startsWith(r)))
-      return;
-    if (showAccouncementSlide || showAnnouncementBanner || showTrialModal)
-      return;
-
-    const next = announcementList.find((announcement) => {
-      if (announcement.readAt) return false;
-      const level = getExplicitLevel(announcement.announcement.body);
-      if (level === "banner") return true;
-      return (
-        level === "takeover" &&
-        (announcement.announcement.body.slides?.length ?? 0) > 0
-      );
-    });
-    if (!next || autoInterruptedIds.current.has(next.announcementId)) return;
-    autoInterruptedIds.current.add(next.announcementId);
-
-    if (getExplicitLevel(next.announcement.body) === "takeover") {
-      setShowAnnouncementSlide(next);
-    } else {
-      setShowAnnouncementBanner(next);
-    }
-  };
-
-  useEffect(() => {
-    triggerAnnouncementInterruption(announcementsTQ);
-  }, [
-    announcementsTQ,
-    pathname,
-    showTrialModal,
-    showAccouncementSlide,
+  const {
+    announcements,
+    markAnnouncementRead,
+    setShowAnnouncementBanner,
     showAnnouncementBanner,
-  ]);
-
-  useEffect(() => {
-    if (showAccouncementSlide) setShowAnnouncementBanner(undefined);
-  }, [showAccouncementSlide]);
+  } = useAnnouncementInterruptions({
+    announcementsFromQuery: announcementsTQ,
+    currentUserId: currentUser?.id,
+    interruptionsAllowed:
+      Boolean(pathname) &&
+      !NO_INTERRUPTION_ROUTES.some((route) => pathname?.startsWith(route)),
+    pathname,
+    setShowAnnouncementSlide,
+    showAnnouncementSlide: showAccouncementSlide,
+    showTrialModal,
+  });
 
   useEffect(() => {
     if (pathname?.startsWith("/login") && showAiChatInterface) {

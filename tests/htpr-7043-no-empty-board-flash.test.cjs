@@ -6,7 +6,7 @@ const ts = require("typescript");
 const axios = require("axios");
 const { QueryClient } = require("@tanstack/react-query");
 const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
-const { loadSource } = require("./helpers/loadModule.cjs");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const source = read("src/components/Modals/commands/manageColumn.tsx");
@@ -55,6 +55,7 @@ function fixture(t, { project, queued = false } = {}) {
   queryClient.refetchQueries = async (...args) => state.refetches.push(args);
   const post = (body) => { state.requests.push(body); observe(); return network; };
   const bindings = {
+    ...loadModule("src/components/Modals/commands/manageColumnHelpers.ts"),
     sections: project.sections, currentProject: project, editSection, currentUser: { id: 985 },
     updating: false, queryClient, globalConstants: { GetAllManageColumnsPrefixKey: "manageColumns" },
     writeSection: post,
