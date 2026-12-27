@@ -41,16 +41,17 @@ function fixture({ error, failAt = "generate" } = {}) {
     } } },
     "@/lib/flags": flags,
   }, console);
-  const { default: handler } = load("src/pages/api/queues/FAST/generateCommentSummaryQueue.ts", {
-    "@/lib/qstash": { withQstashSignature: (handler) => handler },
+  const { POST } = load("src/app/api/queues/FAST/generateCommentSummaryQueue/route.ts", {
+    zod: require("zod"),
+    "@/lib/ids": load("src/lib/ids.ts", { zod: require("zod") }, console),
+    "@/lib/qstash": { withQstashSignatureAppRouter: (handler) => handler },
     "@/app/api/ai/_lib/commentSummaries": summary,
   }, console);
   async function run() {
-    const response = { statusCode: null, body: null,
-      status(code) { this.statusCode = code; return this; },
-      json(body) { this.body = body; return this; } };
-    await handler({ body: { commentId: 44 } }, response);
-    return { status: response.statusCode, body: response.body };
+    const response = await POST(new Request("https://example.invalid/", {
+      method: "POST", body: JSON.stringify({ commentId: 44 }),
+    }));
+    return { status: response.status, body: await response.json() };
   }
   return { run, errors, writes, stored };
 }
