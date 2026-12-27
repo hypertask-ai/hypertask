@@ -1,15 +1,23 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { HTPR_11112_COMMENT_DELETE_OWNERSHIP_FLAG, isFeatureEnabled } from "@/lib/flags";
+import { canDeleteComment } from "@/lib/htc/isCommentCreatedByUser";
 import prisma from "@/lib/prisma";
 import { deleteCommentService } from "@/utils/controllers/comments/deleteCommentService";
 import { broadcastTaskComment } from "@/lib/realtime/server";
+import type { AuthedUser } from "@/lib/ai/chatStream/types";
 import { withToolErrors } from "@/lib/ai/tools/execution";
 import { userHasProjectAccess, sanitizeForJson } from "@/lib/ai/tools/helpers";
 
 import type { ToolContext } from "./context";
 
+export async function passesChatOwnershipCheck(comment: { creatorId: number | null }, userId: AuthedUser["id"]) {
+  if (await isFeatureEnabled(HTPR_11112_COMMENT_DELETE_OWNERSHIP_FLAG, userId)) return true;
+  return canDeleteComment(comment, userId);
+}
+
 export function createDeleteCommentTool(context: ToolContext) {
-  const { sendStatus, user } = context;
+  const { sendStatus, user, actingAgentId, teamScope } = context;
   return {
     hypertask_delete_comment: tool({
       description:
@@ -50,13 +58,7 @@ export function createDeleteCommentTool(context: ToolContext) {
           };
         }
 
-        const hyperAiId = parseInt(
-          process.env.NEXT_PUBLIC_HYPERAI_ID || "332",
-          10
-        );
-        const canDelete =
-          comment.creatorId === user.id || comment.creatorId === hyperAiId;
-        if (!canDelete) {
+        if (!(await passesChatOwnershipCheck(comment, user.id))) {
           return {
             success: false,
             error: "Permission denied",
@@ -64,7 +66,7 @@ export function createDeleteCommentTool(context: ToolContext) {
           };
         }
 
-        await deleteCommentService({ commentId: input.comment_id });
+        await deleteCommentService({ commentId: input.comment_id, actor: { userId: user.id, agentId: actingAgentId, teamScope } });
 
         void broadcastTaskComment(comment.task.id, { originUserId: user.id });
 

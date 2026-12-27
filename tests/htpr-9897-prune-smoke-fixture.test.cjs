@@ -96,6 +96,14 @@ test("comment pagination passes unrelated activity and deletes only fixture assi
   assert.deepEqual(state.calls.filter(([name]) => name === "comment.findMany")
     .map(([, { where }]) => where.id?.gt), [undefined, 2, 4, 9]);
 });
+test("prunes only the smoke user's own authorless move activity", async () => {
+  const moved = (fromUserId) => ({ type: "TaskMove", data: { fromUserId } });
+  const own = moved(fixture.userId);
+  const state = fixtureDb([], [comment(1, own), comment(2, moved(1)), comment(3, own, { creatorId: fixture.userId }),
+    comment(4, own, { taskId: 1 }), comment(5, { type: "TaskMove" })]);
+  assert.deepEqual(await pruneCoreSmokeFixture(fixture, state.db), { deletedNotifications: 0, deletedComments: 1 });
+  assert.deepEqual(state.comments.map((row) => row.id), [2, 3, 4, 5]);
+});
 test("rejects malformed or unrelated assignment activity", () => {
   for (const activity of [
     null, undefined, 1, "TaskAssigned", [], {},
