@@ -1,4 +1,5 @@
 import type { BoardTaskSearchResult, TimeReportEntry } from "@/hooks/Task Detail/useTimeTracking";
+import type { IProject } from "@/models/model";
 
 export type GroupMode = "day" | "task" | "user";
 export type PresetRange =
@@ -173,4 +174,164 @@ export function groupEntries(completedEntries: TimeReportEntry[], group: GroupMo
     else result.set(key, { key, label, entries: [entry] });
   });
   return [...result.values()];
+}
+
+export interface TimeEntryRowProps {
+  entry: TimeReportEntry;
+  now: number;
+  currentUserId: number | null;
+  hideTask?: boolean;
+  hideUser?: boolean;
+  onPause: (taskId: number) => Promise<void>;
+  onResume: (taskId: number) => Promise<void>;
+  onStop: (taskId: number) => Promise<void>;
+  isPausing: boolean;
+  isResuming: boolean;
+  isStopping: boolean;
+  selected: boolean;
+  onSelect: (entryId: number, selected: boolean) => void;
+  onOpenTimeLog: (entry: TimeReportEntry) => void;
+}
+
+export interface TimeLogTask {
+  taskId: number;
+  ticketId: string;
+  title: string;
+}
+
+export function toTimeLogTask(entry: TimeReportEntry): TimeLogTask {
+  return {
+    taskId: entry.taskId,
+    ticketId: ticketLabel(entry),
+    title: entry.task.title,
+  };
+}
+
+export function isValidEntryMinutes(minutes: number) {
+  return Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440;
+}
+
+export function changedEntryDate(startedAt: string, date: string) {
+  if (date === localDayKey(new Date(startedAt))) return {};
+  return { date, timezoneOffsetMinutes: new Date(`${date}T12:00:00`).getTimezoneOffset() };
+}
+
+export function splitParamValues(values: string[] = []) {
+  return values
+    .flatMap((value) => value.split(","))
+    .map((value) => value.trim())
+    .filter(Boolean);
+}
+
+export function isRunningParam(value?: string | null) {
+  return ["1", "true"].includes(value?.toLowerCase() ?? "");
+}
+
+export function parseGroupMode(value?: string | null): GroupMode {
+  return value === "task" || value === "user" ? value : "day";
+}
+
+export function buildRanges() {
+  return {
+    today: buildRange("today"),
+    yesterday: buildRange("yesterday"),
+    week: buildRange("week"),
+    lastWeek: buildRange("lastWeek"),
+    month: buildRange("month"),
+    lastMonth: buildRange("lastMonth"),
+  };
+}
+
+export function resolveActiveRange(
+  ranges: ReturnType<typeof buildRanges>,
+  range?: string | null,
+  from?: string,
+  to?: string
+): RangeMode {
+  if (range === "custom") return "custom";
+  if (!from && !to) return "all";
+  return (
+    (Object.keys(ranges) as PresetRange[]).find(
+      (preset) => ranges[preset].from === from && ranges[preset].to === to
+    ) ?? "custom"
+  );
+}
+
+export function defaultCustomRange(todayKey: string) {
+  const start = new Date();
+  start.setDate(start.getDate() - 6);
+  return {
+    from: startOfDayIso(localDayKey(start)),
+    to: endOfDayIso(todayKey),
+    range: "custom",
+  };
+}
+
+export function rangeFromUpdate(dayKey: string, to?: string): Record<string, string | null> {
+  if (!dayKey) return { from: null };
+  const from = startOfDayIso(dayKey);
+  return to && from > to ? { from, to: endOfDayIso(dayKey) } : { from };
+}
+
+export function rangeToUpdate(dayKey: string, from?: string): Record<string, string | null> {
+  if (!dayKey) return { to: null };
+  const to = endOfDayIso(dayKey);
+  return from && to < from ? { to, from: startOfDayIso(dayKey) } : { to };
+}
+
+export function listTeams(
+  boards: MinimalBoard[],
+  currentProject: Pick<IProject, "teamId" | "team"> | null
+) {
+  const result = new Map<string, { teamId: string; title: string }>();
+  boards.forEach((candidate) => {
+    if (!candidate.teamId || result.has(candidate.teamId)) return;
+    const currentTeamTitle =
+      currentProject?.teamId === candidate.teamId ? currentProject.team?.title : undefined;
+    result.set(candidate.teamId, {
+      teamId: candidate.teamId,
+      title: candidate.team?.title ?? currentTeamTitle ?? "Team",
+    });
+  });
+  return [...result.values()];
+}
+
+export function validBoardIds(values: string[]) {
+  return [...new Set(values.filter((value) => Number.isInteger(Number(value)) && Number(value) > 0))];
+}
+
+export function uniqueMembers(response?: TeamMembersResponse) {
+  const candidates = [
+    ...(response?.owner ? [response.owner] : []),
+    ...(Array.isArray(response?.members) ? response.members : []),
+  ];
+  return [...new Map(candidates.map((member) => [member.id, member] as const)).values()];
+}
+
+export function buildTimeReportCsv(entries: TimeReportEntry[], now: number) {
+  const rows = entries.map((entry) => {
+    const seconds = entrySeconds(entry, now);
+    return [
+      localDayKey(new Date(entry.startedAt)),
+      timeFormatter.format(new Date(entry.startedAt)),
+      entry.endedAt ? timeFormatter.format(new Date(entry.endedAt)) : "",
+      formatCsvDuration(seconds),
+      (seconds / 3600).toFixed(2),
+      ticketLabel(entry),
+      entry.task.title,
+      entry.task.projectName,
+      entry.userName,
+    ];
+  });
+  return [
+    ["Date", "Start", "End", "Duration", "Hours", "Ticket", "Task", "Board", "User"],
+    ...rows,
+  ]
+    .map((row) => row.map(csvField).join(","))
+    .join("\r\n");
+}
+
+export function timeReportFilename(board?: MinimalBoard) {
+  const scope = board ? filenameSlug(board.title ?? board.name ?? "board") : "all-boards";
+  return `time-${scope}-${localDayKey(new Date())}.csv`;
 }
