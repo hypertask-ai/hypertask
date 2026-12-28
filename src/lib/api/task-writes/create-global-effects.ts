@@ -137,7 +137,7 @@ function schedulePostCreateWork({
         scheduleTaskSummaryGeneration({ taskId: task.id, agentId: agentId ?? null, ownerUserId: task.userId ?? userId }),
     ),
     import("@/lib/ai/labelClassifier").then(({ classifyNewTaskAiLabels }) =>
-      classifyNewTaskAiLabels(task.id, task.projectId),
+      classifyNewTaskAiLabels(task.id as TaskId, task.projectId as ProjectId),
     ),
     autoAssignWork.then(async () => {
       const { broadcastBoardChange } = await import("@/lib/realtime/server");

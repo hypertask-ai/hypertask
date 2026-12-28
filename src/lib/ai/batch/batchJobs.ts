@@ -41,8 +41,8 @@ export type SlackSummaryBatchItem = {
 };
 
 export type SmartLabelBatchItem = {
-  taskId: TaskId | number;
-  projectId: ProjectId | number;
+  taskId: TaskId;
+  projectId: ProjectId;
   labelId: string;
   promptAtSubmit: string;
   contentHash: string;

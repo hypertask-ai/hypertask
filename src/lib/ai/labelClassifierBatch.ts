@@ -1,4 +1,4 @@
-import type { ProjectId, TeamId, UserId } from "@/lib/ids";
+import type { ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 import {
   buildSmartLabelBatchRequest,
   chunkForBatch,
@@ -8,8 +8,8 @@ import {
 import { submitBatch } from "@/lib/ai/batch/submitBatch";
 
 export type SmartLabelBatchTask = {
-  id: number;
-  projectId: ProjectId | number;
+  id: TaskId;
+  projectId: ProjectId;
   title: string;
   description: string;
   updatedAt: Date;
