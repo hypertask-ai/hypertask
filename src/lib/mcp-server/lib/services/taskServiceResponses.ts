@@ -7,7 +7,7 @@ export interface PutAwayTaskResponse {
   task: {
     id: number;
     ticketNumber: string | null;
-    projectId: ProjectId | number;
+    projectId: ProjectId;
     status: 'Normal' | 'Archive' | 'Deleted';
     archivedAt: string | null;
     permanentlyDeleteAt: string | null;
@@ -21,7 +21,7 @@ export interface TaskDetail {
   description: string;
   descriptionJson?: unknown;
   section: string;
-  sectionId: SectionId | number;
+  sectionId: SectionId;
   boardId: number;
   boardTitle: string;
   parent_id?: number;
@@ -37,7 +37,7 @@ export interface TaskDetail {
     title: string
     uniqueIndex: number 
   }>;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   status: 'Normal' | 'Archive' | 'Deleted';
   priority?: {
     id: string;
@@ -119,7 +119,7 @@ export interface CreateTaskResponse extends Partial<InlineAttachmentOutcome> {
 
 export interface AssignUserResponse {
   success: boolean;
-  assignees: Array<{ userId: UserId | number }>;
+  assignees: Array<{ userId: UserId }>;
   assignStatus: 'Assigned' | 'Unassigned' | 'Conflict';
   assignmentOutcome?: 'created' | 'already-assigned';
   task?: TaskDetail;

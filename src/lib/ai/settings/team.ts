@@ -33,7 +33,7 @@ async function openTeam(userId: UserId, scope: SettingsScope, change: TeamSettin
   const board = settledValue(boardResult);
   if (!board?.teamId) throw new Error("Open a team's board in Settings first.");
   if (change.teamId && change.teamId !== board.teamId) throw new Error("This chat can change only the team open in Settings. Switch teams there first.");
-  const team = await getManagementKeyTeam(userId, board.teamId);
+  const team = await getManagementKeyTeam(userId, board.teamId as TeamId);
   if (!team) throw new Error("You are not a member of the team open in Settings.");
   if (change.kind !== "team-label" && !team.isOwner) throw new Error("Only the team owner can change members or roles. Ask the team owner.");
   return team;
@@ -59,7 +59,7 @@ export async function readTeamSettingsPage(userId: UserId, scope: SettingsScope)
     ? prisma.project.findFirst({ where: { id: scope.projectId, ...boardAccessWhere(userId) }, select: { teamId: true } })
     : null;
   const board = await readWhenEnabled(isFeatureEnabled(HTPR_7769_AI_TEAM_SETTINGS_FLAG, userId), readBoard, () => null);
-  const team = board?.teamId ? await getManagementKeyTeam(userId, board.teamId) : null;
+  const team = board?.teamId ? await getManagementKeyTeam(userId, board.teamId as TeamId) : null;
   if (!team) return {};
   const [members, labels] = await Promise.all([
     prisma.member_Team.findMany({

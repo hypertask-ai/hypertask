@@ -105,7 +105,7 @@ export async function revokeAgentForUser(
     )
   }
   const agentId = body.agent_id.trim()
-  const agentScope = teamId ? agentWithinTeamWhere(teamId) : {}
+  const agentScope = teamId ? agentWithinTeamWhere(teamId as TeamId) : {}
 
   const agent = await prisma.agent.findFirst({
     where: {

@@ -88,7 +88,7 @@ function ensureMinimumDueDates(board: DemoBoard): DemoBoard {
   return board;
 }
 
-export async function generateDemoBoard(purpose: string, teamId?: TeamId | string): Promise<DemoBoard> {
+export async function generateDemoBoard(purpose: string, teamId?: TeamId): Promise<DemoBoard> {
   const apiKey = process.env.DEMO_AI_GATEWAY_API_KEY?.trim();
   if (!apiKey) {
     throw new DemoBoardGenerationUnavailableError();

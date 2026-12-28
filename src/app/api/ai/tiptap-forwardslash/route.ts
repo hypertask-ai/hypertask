@@ -80,7 +80,7 @@ async function tiptapForwardslash(request: NextRequest) {
     }
     const usageProjectId = project?.id ?? null;
     const [teamContextResult, usageTaskResult] = await Promise.allSettled([
-      getProjectTeamProviderContext(usageProjectId, cookieUser.id),
+      getProjectTeamProviderContext(usageProjectId as ProjectId | null, cookieUser.id as UserId),
       resolveAiUsageTaskId({
         taskId: body.taskId,
         projectId: usageProjectId,

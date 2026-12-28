@@ -1,4 +1,4 @@
-import type { UserId, TaskId } from "@/lib/ids";
+import type { TaskId, UserId } from "@/lib/ids";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -97,9 +97,9 @@ const route = taskWriteRoute({
         return NextResponse.json({ error: "This upload cannot be linked" }, { status: 403 });
       }
       try {
-        const attachment = await linkTaskAttachment(taskId, session.userId, receipt);
+        const attachment = await linkTaskAttachment(taskId as TaskId, session.userId, receipt);
         try {
-          await broadcastTaskChange(taskId as TaskId, { originUserId: session.userId as UserId });
+          await broadcastTaskChange(taskId, { originUserId: session.userId as UserId });
         } catch (error) {
           console.warn("[uploadFinalize] task realtime delivery failed", error);
         }
