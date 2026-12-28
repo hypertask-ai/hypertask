@@ -1,5 +1,5 @@
 import { agentIdSchema, userIdSchema } from "@/lib/identity"
-import type { AgentId, UserId } from "@/lib/ids";
+import type { AgentId, TeamId, UserId } from "@/lib/ids";
 import {
   isVisibilityOnlyBody,
   setOwnedAgentVisibility,
@@ -276,10 +276,10 @@ export async function handlePatchAgentRequest(
       const result = await updateOwnedAgentBoards(
         prisma as unknown as AgentBoardUpdateDatabase,
         (id, userId, db) => getAccessibleAgentBoard(id, userId, selfJoin ? null : ctx.agentId, ctx.teamScope, db),
-        ctx.user.id,
+        ctx.user.id as UserId,
         input,
-        ctx.teamScope?.teamId ?? ctx.management?.teamId,
-        selfJoin ? undefined : ctx.agentId ?? undefined,
+        ctx.teamScope?.teamId as TeamId | undefined ?? ctx.management?.teamId as TeamId | undefined,
+        selfJoin ? undefined : ctx.agentId as AgentId | null ?? undefined,
         selfJoin,
       )
       if (ctx.agentId) {

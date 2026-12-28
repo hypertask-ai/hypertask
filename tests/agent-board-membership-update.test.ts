@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import type { AgentId, ProjectId, TeamId, UserId } from '../src/lib/ids'
 import type {
   AgentBoardUpdateDatabase,
   AgentBoardUpdateInput,
@@ -17,6 +18,11 @@ const { AgentBoardUpdateError, parseAgentBoardUpdateBody, updateOwnedAgentBoards
   )
 
 type Membership = { projectId: number; project: { teamId: string | null } }
+type StoredAgent = {
+  id: AgentId
+  userId: UserId
+  members: Array<{ projectId: ProjectId; project: { teamId: TeamId | null } }>
+}
 
 function fakeDatabase(
   agent: { id: string; userId: number; members: Membership[] } | null,
@@ -33,7 +39,7 @@ function fakeDatabase(
     boardHomeTeamId: null,
     crossTeamHomeTeamId: null,
     crossTeamAccessGranted: false,
-    ...agent,
+    ...agent as StoredAgent,
   }
   const created: Array<Record<string, unknown>> = []
   const removed: number[] = []
@@ -57,7 +63,7 @@ function fakeDatabase(
           findMany: async ({ where }) =>
             actingAgentProjects
               .filter((id) => where.projectId.in.includes(id))
-              .map((projectId) => ({ projectId })),
+              .map((projectId) => ({ projectId }) as { projectId: ProjectId }),
           deleteMany: async ({ where }) => {
             removed.push(...where.projectId.in)
             return {
@@ -87,7 +93,7 @@ const update = (
   agentId: string,
   addProjectIds: number[],
   removeProjectIds: number[]
-): AgentBoardUpdateInput => ({ agentId, addProjectIds, removeProjectIds })
+): AgentBoardUpdateInput => ({ agentId, addProjectIds, removeProjectIds }) as AgentBoardUpdateInput
 
 async function expectError(promise: Promise<unknown>, status: number, field: string) {
   await assert.rejects(promise, (error: unknown) => {
@@ -134,7 +140,7 @@ describe('owned agent board membership updates', () => {
     const result = await updateOwnedAgentBoards(
       state.database,
       async (id) => ({ id, teamId: 'inne' }),
-      6,
+      6 as UserId,
       update('agent-1', [339], [2312])
     )
     assert.deepEqual(state.isolationLevels, ['Serializable'])
@@ -158,7 +164,7 @@ describe('owned agent board membership updates', () => {
     const result = await updateOwnedAgentBoards(
       state.database,
       async (id) => ({ id, teamId: 'inne' }),
-      6,
+      6 as UserId,
       update('agent-1', [339], [])
     )
     assert.equal(state.transactionAttempts(), 3)
@@ -177,7 +183,7 @@ describe('owned agent board membership updates', () => {
     const result = await updateOwnedAgentBoards(
       state.database,
       async () => { throw new Error('existing memberships need no access check') },
-      6,
+      6 as UserId,
       update('agent-1', [339], [2312])
     )
     assert.deepEqual(state.created, [])
@@ -189,7 +195,7 @@ describe('owned agent board membership updates', () => {
   it('enforces ownership and board access before writing', async () => {
     const missing = fakeDatabase(null)
     await expectError(
-      updateOwnedAgentBoards(missing.database, async () => null, 6,
+      updateOwnedAgentBoards(missing.database, async () => null, 6 as UserId,
         update('other-agent', [339], [])),
       404,
       'agent_id'
@@ -199,7 +205,7 @@ describe('owned agent board membership updates', () => {
       members: [{ projectId: 2312, project: { teamId: 'inne' } }],
     })
     await expectError(
-      updateOwnedAgentBoards(inaccessible.database, async () => null, 6,
+      updateOwnedAgentBoards(inaccessible.database, async () => null, 6 as UserId,
         update('agent-1', [339], [])),
       403,
       'add_project_ids'
@@ -215,14 +221,14 @@ describe('owned agent board membership updates', () => {
     const crossTeam = fakeDatabase(original)
     await expectError(
       updateOwnedAgentBoards(crossTeam.database,
-        async (id) => ({ id, teamId: 'hypertask' }), 6,
+        async (id) => ({ id, teamId: 'hypertask' }), 6 as UserId,
         update('agent-1', [15], [])),
       400,
       'add_project_ids'
     )
     const teamMove = fakeDatabase(original)
     const moved = await updateOwnedAgentBoards(teamMove.database,
-      async (id) => ({ id, teamId: 'hypertask' }), 6,
+      async (id) => ({ id, teamId: 'hypertask' }), 6 as UserId,
       update('agent-1', [15], [2312]))
     assert.equal(moved.addedProjects, 1)
     assert.equal(moved.removedProjects, 1)
@@ -231,7 +237,7 @@ describe('owned agent board membership updates', () => {
       id: 'agent-1', userId: 6,
       members: [{ projectId: 7, project: { teamId: null } }],
     })
-    const removed = await updateOwnedAgentBoards(legacy.database, async () => null, 6,
+    const removed = await updateOwnedAgentBoards(legacy.database, async () => null, 6 as UserId,
       update('agent-1', [], [7]))
     assert.equal(removed.removedProjects, 1)
   })
@@ -250,10 +256,10 @@ describe('delegated agent board membership updates (HTPR-6348)', () => {
     const result = await updateOwnedAgentBoards(
       state.database,
       board,
-      6,
+      6 as UserId,
       update('manager', [339], [15]),
       undefined,
-      'ceo'
+      'ceo' as AgentId
     )
     assert.deepEqual(result.projectIds, [339])
     assert.deepEqual(state.removed, [15])
@@ -265,10 +271,10 @@ describe('delegated agent board membership updates (HTPR-6348)', () => {
       updateOwnedAgentBoards(
         state.database,
         board,
-        6,
+        6 as UserId,
         update('manager', [339], []),
         undefined,
-        'ceo'
+        'ceo' as AgentId
       ),
       403,
       'project_ids'
@@ -283,10 +289,10 @@ describe('delegated agent board membership updates (HTPR-6348)', () => {
       updateOwnedAgentBoards(
         state.database,
         board,
-        6,
+        6 as UserId,
         update('manager', [], [15]),
         undefined,
-        'ceo'
+        'ceo' as AgentId
       ),
       403,
       'project_ids'

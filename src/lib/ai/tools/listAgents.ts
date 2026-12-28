@@ -1,6 +1,7 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { listOwnedAgents, type AgentManagementDatabase } from "@/lib/mcp/agents/ownedAgents";
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { withToolErrors } from "@/lib/ai/tools/execution";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
@@ -23,7 +24,7 @@ export function createListAgentsTool(context: ToolContext) {
           success: true,
           agents: await listOwnedAgents(
             prisma as unknown as AgentManagementDatabase,
-            user.id
+            user.id as UserId
           ),
         });
       }),
