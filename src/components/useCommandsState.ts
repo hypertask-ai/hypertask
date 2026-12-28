@@ -32,6 +32,7 @@ import { getBulkTaskCommands } from "@/components/Modals/commands/HTC/navigation
 import { useMyTasksBulkSelectionOptional } from "@/lib/contexts/MyTasks/BulkSelectionContext";
 import { MIXED_BOARD_MESSAGE, sharedProjectId } from "@/lib/myTasksBulkSelection";
 import { taskTemplatePickerForProject, type TaskTemplatePickerState } from "@/lib/taskTemplatePrefill";
+import type { ProjectId } from "@/lib/ids";
 import { useTaskProjectFallback } from "@/lib/keyboard/taskProjectFallback";
 import type { IHTCProps } from "./commandTypes";
 
@@ -326,12 +327,12 @@ export function useCommandsState(context: Context) {
     });
   const taskTemplatePickerForCurrentProject = taskTemplatePickerForProject(
     taskTemplatePicker,
-    _currentProject?.id,
+    _currentProject?.id as ProjectId | undefined,
   );
 
   useEffect(() => {
     if (commandMode !== CommandMode.NewTaskFromTemplate || !_currentProject?.id) return;
-    const projectId = _currentProject.id;
+    const projectId = _currentProject.id as ProjectId;
     let cancelled = false;
     getJson(`/api/task-templates?projectId=${projectId}`)
       .then((data) => {
