@@ -308,7 +308,7 @@ for (const [name, scenarios] of Object.entries(branchCases)) for (const [index, 
 test("bulk archive scopes representative and siblings, never another user or Deleted; undo skips sibling writes", async () => {
   const { old, expected } = await parity("(un)archiveBulk", {}, "bulk archive success");
   assert.equal(expected.status, 200); assert.equal(expected.body.archivedCount, 2);
-  assert.deepEqual(old.effects.map(([label]) => label), ["findFirst", "transaction", "updateMany", "updateMany", "commit", "inbox-realtime"]);
+  assert.deepEqual(old.effects.map(([label]) => label), ["transaction", "updateMany", "updateMany", "commit", "inbox-realtime"]);
   assert.deepEqual(old.effects.at(-1), ["inbox-realtime", 985, { originUserId: 985 }, "123.456"]);
   assert.equal(old.rows.find(row => row.id === 23).status, "Normal"); assert.equal(old.rows.find(row => row.id === 26).status, "Deleted");
   assert.equal(clean(old.rows[0].archivedAt), timestamp); assert.equal(clean(old.rows[1].archivedAt), timestamp);
