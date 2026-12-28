@@ -1,6 +1,7 @@
 "use client";
 
 import { hasHaikuByokProviderFlags } from "@/lib/byokSelectedProviderGate";
+import type { TeamId } from "@/lib/ids";
 import { teamAiFeatureModelsQueryKey } from "@/lib/aiModelPreferences";
 
 import { useRecoilValue } from "@/lib/state";
@@ -336,7 +337,7 @@ const AiFeaturesSection = () => {
   const [savingFeature, setSavingFeature] = useState<AiFeature | "reset" | null>(
     null,
   );
-  const queryKey = teamAiFeatureModelsQueryKey(teamId, haiku55Enabled, haikuDefaultEnabled);
+  const queryKey = teamAiFeatureModelsQueryKey(teamId as TeamId | null, haiku55Enabled, haikuDefaultEnabled);
   const featureModelsQuery = useQuery<FeatureModelsResponse>({
     queryKey,
     enabled: Boolean(teamId),

@@ -42,7 +42,7 @@ async function releaseOwnedKey(
   if ((await redis.get(key)) === expectedValue) await redis.del(key);
 }
 export async function holdPlanBatch(args: {
-  idempotencyKey: string; teamId: TeamId | string; userId: UserId | number; gatewayKey: string; model: string; requests: BatchTextRequest[];
+  idempotencyKey: string; teamId: TeamId; userId: UserId; gatewayKey: string; model: string; requests: BatchTextRequest[];
 }): Promise<void> {
   if (await readIntent(args.idempotencyKey)) return;
   const funding = await getTeamGatewayFunding({ trustedTeamId: args.teamId });

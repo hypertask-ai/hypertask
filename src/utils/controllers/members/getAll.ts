@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { logPersonal } from "@/utils/controllers/logs/quietPersonalLog";
 import { publicAgentSelect } from "@/lib/agents/publicAgent";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
+import type { UserId } from "@/lib/ids";
 
 
 const membersGetAll = async (projectId:string|string[], user: { id: number },teamMembers?:any, teamId_?:string|string[]) => {
@@ -27,7 +28,7 @@ const membersGetAll = async (projectId:string|string[], user: { id: number },tea
                         agent: {
                             revokedAt: null,
                             archivedAt: null,
-                            ...boardAgentVisibilityWhere(user.id),
+                            ...boardAgentVisibilityWhere(user.id as UserId),
                         },
                     },
                     include: {

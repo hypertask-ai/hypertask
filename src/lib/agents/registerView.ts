@@ -4,7 +4,7 @@ import type { TeamId } from "@/lib/ids";
 export type TRegisterBoard = {
   id: number;
   name: string;
-  teamId: TeamId | null;
+  teamId: TeamId | string | null;
   teamName: string | null;
 };
 
@@ -144,7 +144,7 @@ export function writeRememberedAgentGrouping(
 }
 
 export type TAgentFilters = {
-  teamId: TeamId | null;
+  teamId: TeamId | string | null;
   boardId: number | null;
   active: TActiveFilter;
   group: TAgentGrouping;
@@ -170,7 +170,7 @@ export function parseAgentFilters(params: TReadParam | null): TAgentFilters {
   const active = params.get("active");
   const boardId = Number(params.get("board"));
   return {
-    teamId: (params.get("team") || null) as TeamId | null,
+    teamId: params.get("team") || null,
     boardId: Number.isInteger(boardId) && boardId > 0 ? boardId : null,
     active:
       active === "on" || active === "off" || active === "archived"
@@ -228,7 +228,7 @@ export function listTeams(agents: TRegisterAgent[]): TTeamOption[] {
 
 export function listBoards(
   agents: TRegisterAgent[],
-  teamId: TeamId | null,
+  teamId: TeamId | string | null,
 ): { id: number; name: string }[] {
   const byId = new Map<number, string>();
   for (const agent of agents) {

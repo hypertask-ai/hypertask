@@ -8,7 +8,6 @@ import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { requireServerCookieUser } from "@/lib/auth/serverUser";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import type { UserId } from "@/lib/ids";
 import AgentChatClient from "./AgentChatClient";
 import AgentRoomClient from "./AgentRoomClient";
 
@@ -25,7 +24,7 @@ export default async function AgentChatPage({
   const sessionUser = await getSessionUser(await headers());
   if (query.view !== "rooms" && sessionUser && !sessionUser.agentId) {
     const target = new URLSearchParams({ agentSidebar: "1" });
-    const agentId = query.agent && (looksLikeAgentId(query.agent) ? query.agent : (await resolveOwnedAgent(sessionUser.userId as UserId, query.agent))?.id);
+    const agentId = query.agent && (looksLikeAgentId(query.agent) ? query.agent : (await resolveOwnedAgent(sessionUser.userId, query.agent))?.id);
     if (agentId) target.set("sidebarAgent", agentId);
     if (!query.agent && query.projectId && /^[1-9]\d*$/.test(query.projectId)) target.set("id", query.projectId);
     if (agentId) {

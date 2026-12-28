@@ -58,7 +58,7 @@ function settledValue<T>(result: PromiseSettledResult<T>): T {
 
 async function transcribeAudio(
   audioFile: string,
-  context: { settings: unknown; teamId: TeamId | string | null; userId: UserId | number; projectId: ProjectId | number; dictationLanguage?: string | null },
+  context: { settings: unknown; teamId: TeamId | null; userId: UserId; projectId: ProjectId; dictationLanguage?: string | null },
 ) {
   const { mediaType, base64 } = parseAudioDataUrl(audioFile);
   const bytes = Buffer.from(base64, "base64");
@@ -154,7 +154,7 @@ export async function POST(request: NextRequest) {
       return prefs?.dictationLanguage;
     };
     const [teamContextResult, dictationLanguageResult] = await Promise.allSettled([
-      getProjectTeamProviderContext(body.projectId, session.userId),
+      getProjectTeamProviderContext(body.projectId as ProjectId, session.userId as UserId),
       loadDictationLanguage(),
     ]);
     const teamContext = settledValue(teamContextResult) as { projectId: ProjectId | null; teamId: TeamId | null; settings: unknown };
@@ -171,8 +171,8 @@ export async function POST(request: NextRequest) {
     const transcript = await transcribeAudio(body.audioFile, {
       settings: teamContext.settings,
       teamId: teamContext.teamId,
-      userId: session.userId,
-      projectId: body.projectId,
+      userId: session.userId as UserId,
+      projectId: body.projectId as ProjectId,
       dictationLanguage: settledValue(dictationLanguageResult),
     });
 

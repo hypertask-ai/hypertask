@@ -4,6 +4,7 @@ import type { Agent, User } from "@prisma/client";
 import type { AgentId, UserId } from "@/lib/ids";
 import { generateText } from "ai";
 import { configureAiModelUsage } from "./modelProvider";
+import type { ModelUsageContext } from "./modelProviderTypes";
 import { filterOneImagePass } from "./editorAi";
 import { prepareTaskWriterRun, type TaskWriterRequest } from "./taskWriterRun";
 import { extractTaskWriterProperties, hasUsableTaskWriterDraft, TASK_WRITER_EMPTY_DRAFT_MESSAGE } from "./taskWriterProperties";
@@ -43,7 +44,7 @@ export async function generateTaskWriterDraft(
     provider: selected.usageProvider,
     feature: "task-writer",
     reasoningFeature: "task-writer",
-  });
+  } as ModelUsageContext);
   abortSignal?.throwIfAborted();
   await onPrepared?.();
   abortSignal?.throwIfAborted();

@@ -14,8 +14,8 @@ import { idempotencyHeadersForInvocation, type McpInvocationIdentity } from '../
 
 export interface Skill {
   id: number;
-  projectId: ProjectId | number | null;
-  userId: UserId | number | null;
+  projectId: ProjectId | null;
+  userId: UserId | null;
   slug: string;
   name: string;
   description: string | null;

@@ -1,3 +1,5 @@
+import type { Comment } from '@prisma/client'
+import type { AgentId, UserId } from "@/lib/ids";
 import { AgentWritingError } from '@/lib/agents/writing'
 import { agentWritingPolicyEnabled, enforceAgentWriting, peopleCommentWholeCheckEnabled } from '@/lib/agents/writingEnforcement'
 import prisma from "@/lib/prisma";
@@ -84,6 +86,9 @@ export async function createNotificationForComment(
   return createCommentNotification(commentDependencies, task, comment, creatorId, recipientUserIds, fromAgentId, directReplyUserId, dedupeByComment);
 }
 
+type CreatedComment = Comment & { editedByUserId: UserId | null; editedByAgentId: AgentId | null };
+
+export function createCommentService(params: CreateCommentParams): Promise<CreatedComment>;
 export async function createCommentService(params: CreateCommentParams) {
   const {
     text: inputText,
@@ -155,7 +160,7 @@ export async function createCommentService(params: CreateCommentParams) {
     throw new Error("Task not found or access denied");
   }
 
-  const checkRunReply = Boolean(agentId && agentRunActivity) && await peopleCommentWholeCheckEnabled(creatorId)
+  const checkRunReply = Boolean(agentId && agentRunActivity) && await peopleCommentWholeCheckEnabled(creatorId as UserId)
   if (agentId && !agentRunSelection && !agentRunReplayComment && (!agentRunActivity || checkRunReply) && await agentWritingPolicyEnabled(creatorId)) {
     if (!params.kind && !checkRunReply) throw new AgentWritingError("kind", "Untyped agent notes must use the agent log");
     await enforceAgentWriting(creatorId, agentId, { text });

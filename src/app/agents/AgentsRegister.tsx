@@ -39,7 +39,6 @@ import {
   type TRegisterBoard,
   type TRegisterWork,
 } from "@/lib/agents/registerView";
-import type { TeamId } from "@/lib/ids";
 
 type TAgentBoard = TRegisterBoard;
 
@@ -325,7 +324,7 @@ function FilterBar({
             value={filters.teamId ?? ""}
             ariaLabel="Filter agents by team"
             onChange={(teamId) =>
-              onChange({ ...filters, teamId: (teamId || null) as TeamId | null, boardId: null })
+              onChange({ ...filters, teamId: teamId || null, boardId: null })
             }
           >
             <AgentOption value="">All teams</AgentOption>

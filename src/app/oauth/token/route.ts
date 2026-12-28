@@ -1,4 +1,4 @@
-import type { AgentId, UserId } from '@/lib/ids'
+import type { AgentId, TeamId, UserId } from '@/lib/ids'
 import { processAnalyticsIntentSoon } from "@/lib/telemetry/analyticsIntents";
 import { enqueueAgentConnection } from "@/lib/telemetry/activationOccurrences";
 import { NextRequest, NextResponse } from 'next/server'
@@ -45,8 +45,8 @@ async function resolveAgentGrantInTx(tx: Prisma.TransactionClient, agentId: stri
   if (!agent?.credentialTeamId || !agent.credentialTeamAccessBinding) return { agentTokenJti }
   const agentTeamScope: AgentTokenTeamScope = { teamId: agent.credentialTeamId, accessBinding: agent.credentialTeamAccessBinding }
   if (!(await isFeatureEnabled(HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG, userId, tx))) throw new OAuthGrantValidationError('Team-scoped agent access is disabled.')
-  const scopedAgent = await tx.agent.findFirst({ where: { id: agentId, userId, revokedAt: null, ...agentWithinTeamWhere(agentTeamScope.teamId) }, select })
-  const currentTeam = await getManagementKeyTeam(userId, agentTeamScope.teamId, tx)
+  const scopedAgent = await tx.agent.findFirst({ where: { id: agentId, userId, revokedAt: null, ...agentWithinTeamWhere(agentTeamScope.teamId as TeamId) }, select })
+  const currentTeam = await getManagementKeyTeam(userId as UserId, agentTeamScope.teamId as TeamId, tx)
   if (storedAgentTokenGeneration(scopedAgent) !== agentTokenJti || (scopedAgent?.credentialTeamId ?? undefined) !== agentTeamScope.teamId || (scopedAgent?.credentialTeamAccessBinding ?? undefined) !== agentTeamScope.accessBinding || !currentTeam || currentTeam.accessBinding !== agentTeamScope.accessBinding) {
     throw new OAuthGrantValidationError('The selected agent credential is no longer valid.')
   }
