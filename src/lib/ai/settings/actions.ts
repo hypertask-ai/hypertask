@@ -8,7 +8,7 @@ import { broadcastBoardChange } from "@/lib/realtime/server";
 import { assertSettingPage, isTeamSettingChange, type SettingChange, type SettingProposal, type SettingsScope, type SettingValue } from "./catalog";
 import { settledValue } from "./settledReads";
 import { applyTeamSettingChange, readTeamSettingChange, readTeamSettingsPage } from "./team";
-import { applyTeamArea, readTeamArea, readTeamAreaPage } from "./teamAreas";
+import { applyTeamArea, readTeamArea, readTeamAreaPage, readTeamAreaState } from "./teamAreas";
 
 export class SettingChangeRejectedError extends Error {}
 
@@ -110,9 +110,21 @@ export async function applySettingChange(proposal: SettingProposal, undo: boolea
   const scope = { ...proposal.scope, ...(currentTheme ? { theme: currentTheme } : {}) };
   const expected = undo ? proposal.after : proposal.before;
   const next = undo ? proposal.before : proposal.after;
-  const current = await readSettingChange(proposal.userId, scope, proposal.change, next);
-  if (current.value !== expected) throw new SettingChangeRejectedError("This setting changed since the preview. Ask for a fresh proposal.");
   const change = proposal.change;
+  const receipt = operation
+    ? { id: operation.id, userId: proposal.userId, proposalId: proposal.id, action: operation.action }
+    : undefined;
+  if (change.kind === "team-area") {
+    assertSettingPage(scope, change);
+    const current = await readTeamAreaState(proposal.userId, scope, change);
+    if (current.value !== expected) throw new SettingChangeRejectedError("This setting changed since the preview. Ask for a fresh proposal.");
+    const snapshot = await applyTeamArea(proposal.userId, scope, change, expected as boolean, next as boolean, receipt, undo ? proposal.columnVisibilitySnapshot : undefined, current);
+    if (snapshot) proposal.columnVisibilitySnapshot = snapshot;
+    if (change.area === "column" && scope.projectId) void broadcastBoardChange(scope.projectId, { originUserId: proposal.userId });
+    return {};
+  }
+  const current = await readSettingChange(proposal.userId, scope, change, next);
+  if (current.value !== expected) throw new SettingChangeRejectedError("This setting changed since the preview. Ask for a fresh proposal.");
   if (isTeamSettingChange(change)) {
     if (!operation) throw new Error("Team changes need a recorded operation.");
     await applyTeamSettingChange({ ...proposal, change }, scope, undo, operation);
@@ -122,17 +134,8 @@ export async function applySettingChange(proposal: SettingProposal, undo: boolea
     if (next === "rounded") throw new Error("Material theme is not available for your account.");
     return { theme: next as SettingsScope["theme"] };
   }
-  const receipt = operation
-    ? { id: operation.id, userId: proposal.userId, proposalId: proposal.id, action: operation.action }
-    : undefined;
   if (change.kind === "notification") {
     await updateNotificationMatrix(proposal.userId, { category: change.category, channel: change.channel, expected: expected as boolean, value: next as boolean }, receipt);
-    return {};
-  }
-  if (change.kind === "team-area") {
-    const snapshot = await applyTeamArea(proposal.userId, scope, change, expected as boolean, next as boolean, receipt, undo ? proposal.columnVisibilitySnapshot : undefined);
-    if (snapshot) proposal.columnVisibilitySnapshot = snapshot;
-    if (change.area === "column" && scope.projectId) void broadcastBoardChange(scope.projectId, { originUserId: proposal.userId });
     return {};
   }
   const result = await setMemberRole(proposal.userId, scope.projectId!, change.targetUserId, next as "Admin" | "Member", expected as "Admin" | "Member", receipt);
