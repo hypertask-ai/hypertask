@@ -19,6 +19,8 @@ import React, {
   useState,
 } from "react";
 import useTiptap from "./Tiptap";
+import { runCreateTaskEditorShortcut } from "./createTaskEditorShortcuts";
+import { useOpeningSectionId, usePopoverMinHeight } from "./useCreateTaskModalEffects";
 import styles from "@/styles/tiptap.module.scss";
 
 import TiptapBubbleMenu from "./Components/TiptapBubbleMenu";
@@ -38,7 +40,6 @@ import DragHandle from "@tiptap/extension-drag-handle-react";
 import { GripVertical } from "lucide-react";
 import FileDragOverlay from "../Common/FileDragAndDrop";
 import { TIPTAPUPDATECREATETASK } from "@/lib/constants/constants";
-import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { aiTaskWriterConfig } from "@/lib/configs/aiTaskWriter.config";
 import { isGuestCookieUser } from "@/lib/demo/isGuestClient";
 import {
@@ -91,7 +92,6 @@ import {
   releaseCreateTaskUploadReservations,
   reserveCreateTaskUploads,
 } from "@/lib/createTaskAttachmentUploads";
-const attachmentButtonId = "create-task-modal-attachmentUpload";
 
 const TiptapCreateTaskModal = () => {
   const isMbl = useContext(MobileViewContext);
@@ -199,12 +199,7 @@ const TiptapCreateTaskModal = () => {
     editMode === "Description-ai" ? true : false
   );
   const [hasOpenedClassicForm, setHasOpenedClassicForm] = useState(false);
-  const openingSectionIdRef = useRef<number | undefined>(
-    formValues.status?.sectionId,
-  );
-  const openingProjectIdRef = useRef<number | undefined>(
-    formValues.currentProject?.id,
-  );
+  const openingSectionIdRef = useOpeningSectionId(formValues);
   const [_currentProject, __] = useRecoilState(currentProjectAtom);
   const [createTaskModal] = useRecoilState(showCreateTaskModalAtom);
   const isPlainOpening =
@@ -292,19 +287,6 @@ const TiptapCreateTaskModal = () => {
     () => getActiveColumnsViewFromProject(projectForContext) ?? [],
     [projectForContext],
   );
-  useEffect(() => {
-    if (openingProjectIdRef.current !== formValues.currentProject?.id) {
-      openingProjectIdRef.current = formValues.currentProject?.id;
-      openingSectionIdRef.current = formValues.status?.sectionId;
-      return;
-    }
-    if (
-      openingSectionIdRef.current === undefined &&
-      formValues.status?.sectionId !== undefined
-    ) {
-      openingSectionIdRef.current = formValues.status.sectionId;
-    }
-  }, [formValues.currentProject?.id, formValues.status?.sectionId]);
   useEffect(() => {
     if (!editor) return;
     descriptionPlaceholderRef.current = newTaskWindow && !isMbl
@@ -838,91 +820,18 @@ const TiptapCreateTaskModal = () => {
       return;
     }
     if (!editor?.isFocused) return;
-    if (e.key === "Escape") {
-      if (editMode === "Description-ai" && userInput.length > 0) {
-        setShowConfirmationModal(false);
-      } else {
-        setEditMode(null);
-        editor.commands.blur();
-        return;
-      }
-    }
-    if (cmdControl && e.keyCode === KeyCodes.J) {
-      if (newTaskWindow) return;
-      e.preventDefault();
-      console.log("🚀 ~ handleKeyDown ~ endTour");
-      endTour()
-      document
-        .getElementById(id)
-        ?.scrollIntoView({ behavior: "smooth", block: "center" });
-      editor?.chain().focus().toggleHighlight({ color: "#b89bdd" });
-      toggleAiTaskWriterVisibility();
-    }
-    if (e.shiftKey && cmdControl && e.keyCode === KeyCodes.ONE) {
-      e.preventDefault();
-      editor?.chain().focus().toggleHeading({ level: 1 }).run();
-    }
-    if (e.shiftKey && cmdControl && e.keyCode === KeyCodes.TWO) {
-      e.preventDefault();
-      editor?.chain().focus().toggleHeading({ level: 2 }).run();
-    }
-    if(e.keyCode === KeyCodes.C && e.shiftKey && cmdControl) {
-      e.preventDefault();
-      const selectAllIfNeeded = () => {
-        const { from, to } = editor.state.selection ?? { from: 0, to: 0 };
-        if (from === to) editor.chain().focus().selectAll().run();
-        return editor.state.selection ?? { from: 0, to: 0 };
-      };
-
-      if (e.altKey) {
-        const { from, to } = selectAllIfNeeded();
-        const text = editor.state.doc.textBetween(from, to, "\n");
-        editor.chain().focus().deleteSelection().insertContent({
-          type: "codeBlock",
-          content: text ? [{ type: "text", text }] : undefined,
-          attrs: { language: "javascript" },
-        }).run();
-      } else {
-        const { from, to } = editor.state.selection ?? { from: 0, to: 0 };
-        editor.chain()
-          .focus()
-          .command(({ commands }) => (from === to ? commands.selectAll() : true))
-          .setCode()
-          .run();
-      }
-    }
-    if (e.shiftKey && cmdControl && e.keyCode === KeyCodes.A) {
-      e.preventDefault();
-      document.getElementById(attachmentButtonId)?.click();
-      setEditMode("Description");
-      setCurrentFocusedElement("Description");
-    }
-
-    if (e.shiftKey && cmdControl && e.keyCode === KeyCodes.D) {
-      e.preventDefault();
-      if (isRecording) return;
-      let elementId = "create-task-modal-audio-button";
-      document.getElementById(elementId)?.click();
-    }
-
-    if (e.shiftKey && cmdControl && e.keyCode === KeyCodes.F) {
-      e.preventDefault();
-      if (isRecording) return;
-      let elementId = "create-task-modal-audio-button-improve";
-      document.getElementById(elementId)?.click();
-    }
-
-    if (e.altKey && e.keyCode === KeyCodes.V) {
-      e.preventDefault();
-      if (isRecording) return;
-      document.getElementById("create-task-modal-audio-button")?.click();
-    }
-
-    if (e.keyCode === KeyCodes.F2) {
-      e.preventDefault();
-      setEditMode("title");
-      setCurrentFocusedElement("Title");
-    }
+    runCreateTaskEditorShortcut(e, cmdControl, {
+      editor,
+      editMode,
+      userInput,
+      newTaskWindow,
+      editorContainerId: id,
+      setEditMode,
+      setCurrentFocusedElement,
+      setShowConfirmationModal,
+      endTour,
+      toggleAiTaskWriterVisibility,
+    });
   };
   useEffect(() => {
     if (editMode === "Description" && !shouldShowAiTaskWriter) {
@@ -945,40 +854,7 @@ const TiptapCreateTaskModal = () => {
     };
   }, [handleKeyDown]);
 
-  useEffect(() => {
-    const popover = document.getElementById(
-      divIds.popoverId
-    ) as HTMLElement | null;
-    const targetDiv = document.getElementById(
-      divIds.wrapperId
-    ) as HTMLElement | null;
-    const calculatePopoverPosition = (
-      targetDiv: HTMLElement,
-      popover: HTMLElement
-    ) => {
-      const popoverHeight = popover.offsetHeight;
-      console.log("Size ===> new min height", popoverHeight + 30);
-      targetDiv.style.minHeight = `${popoverHeight + 30}px`;
-    };
-
-    const resizeObserver = new ResizeObserver(() => {
-      console.log("Size ==> is changing");
-      if (!popover) return;
-
-      if (targetDiv) {
-        calculatePopoverPosition(targetDiv, popover);
-      }
-    });
-
-    if (popover) resizeObserver.observe(popover);
-    else {
-      targetDiv!.style.minHeight = "unset";
-    }
-
-    return () => {
-      resizeObserver.disconnect();
-    };
-  }, [shouldShowAiTaskWriter]);
+  usePopoverMinHeight(divIds.popoverId, divIds.wrapperId, shouldShowAiTaskWriter);
 
   useEffect(() => {
     if (isRecording && editor) {
