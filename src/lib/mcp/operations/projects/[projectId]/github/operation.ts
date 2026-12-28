@@ -19,19 +19,19 @@ function unauthorized() {
   return NextResponse.json({ success: false, error: 'Unauthorized. Invalid or missing authentication token.' }, { status: 401 })
 }
 
-function parseProjectId(raw: string): number | null {
+function parseProjectId(raw: string): ProjectId | null {
   const id = parseInt32IdOrNaN(raw)
-  return Number.isNaN(id) ? null : id
+  return Number.isNaN(id) ? null : id as ProjectId
 }
 
-async function scopeRefusal(ctx: McpAuthContext, projectId: ProjectId | number) {
+async function scopeRefusal(ctx: McpAuthContext, projectId: ProjectId) {
   if (!ctx.agentId) return null
   const access = await validateProjectAccess(projectId, ctx.user.id, ctx.agentId, ctx.teamScope)
   if (!access.error) return null
   return NextResponse.json({ success: false, error: access.error.message }, { status: access.error.status })
 }
 
-async function flagRefusal(userId: UserId | number) {
+async function flagRefusal(userId: UserId) {
   if (await isFeatureEnabled(HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG, userId)) return null
   return NextResponse.json({ success: false, error: 'not_found' }, { status: 404 })
 }
@@ -51,7 +51,7 @@ function settingsRefusal(error: BoardGithubSettingsError) {
 
 export async function GET(
   request: NextRequest,
-  props: { params: Promise<{ projectId: `${ProjectId}` | string }> }
+  props: { params: Promise<Record<'projectId', string>> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
     const { projectId: rawId } = await props.params
@@ -63,7 +63,7 @@ export async function GET(
 
       const projectId = parseProjectId(rawId)
       const [refusalResult, outOfScopeResult] = await Promise.allSettled([
-        flagRefusal(ctx.user.id),
+        flagRefusal(ctx.user.id as UserId),
         projectId !== null ? scopeRefusal(ctx, projectId) : Promise.resolve(null),
       ])
       const refusal = settledValue(refusalResult)
@@ -77,7 +77,7 @@ export async function GET(
 
       const settings = await getBoardGithubSettings(
         ctx.user.id as UserId,
-        projectId as ProjectId,
+        projectId,
         ctx.teamScope ? { allowedTeamId: ctx.teamScope.teamId } : undefined
       )
       return NextResponse.json({ success: true, ...settings })
@@ -91,7 +91,7 @@ export async function GET(
 
 export async function PUT(
   request: NextRequest,
-  props: { params: Promise<{ projectId: `${ProjectId}` | string }> }
+  props: { params: Promise<Record<'projectId', string>> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
     const { projectId: rawId } = await props.params
@@ -105,7 +105,7 @@ export async function PUT(
 
       const projectId = parseProjectId(rawId)
       const [refusalResult, outOfScopeResult] = await Promise.allSettled([
-        flagRefusal(ctx.user.id),
+        flagRefusal(ctx.user.id as UserId),
         projectId !== null ? scopeRefusal(ctx, projectId) : Promise.resolve(null),
       ])
       const refusal = settledValue(refusalResult)
@@ -126,7 +126,7 @@ export async function PUT(
 
       const settings = await saveBoardGithubRepositories(
         ctx.user.id as UserId,
-        projectId as ProjectId,
+        projectId,
         body,
         ctx.teamScope ? { allowedTeamId: ctx.teamScope.teamId } : undefined
       )
