@@ -33,9 +33,9 @@ function leaveAccountPagesOnSwitch(loadedAccountId: number) {
 export function TicketAccountSwitchSlot() {
   const [userId] = useState(signedInUserId);
   const stopBoomerang = useFlag(HTPR_10695_STOP_ACCOUNT_BOOMERANG_FLAG);
-  useEffect(stopBoomerang ? () => {
+  useEffect(stopBoomerang ? (): void | (() => void) => {
     if (userId > 0) return leaveAccountPagesOnSwitch(userId);
-  } : () => {
+  } : (): void | (() => void) => {
     if (userId > 0) return syncSwitchedAccountTabs(userId, () => {});
   }, [userId, stopBoomerang]);
   return null;

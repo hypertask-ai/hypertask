@@ -463,7 +463,7 @@ export const AuthProvider = ({
     return;
   };
 
-  const getProjects = async (userId: number) => {
+  const getProjects = async (userId: number): Promise<IProject | void> => {
     const response = await fetch(`/api/projects/getAll`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -494,7 +494,7 @@ export const AuthProvider = ({
     return response;
   };
 
-  async function fetchUserById() {
+  async function fetchUserById(): Promise<IUser | void> {
     try {
       const bootstrappedUser =
         await consumeEarlyAppShellBootstrapSlice<IUser>(
