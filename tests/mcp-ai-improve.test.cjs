@@ -79,3 +79,34 @@ test("schema defaults command to ImproveReadability", () => {
 test("schema requires project_id", () => {
   assert.throws(() => requestSchema.parse({ text: "hi" }));
 });
+
+function assertRejectsField(input, field) {
+  assert.throws(
+    () => requestSchema.parse(input),
+    (error) => error.issues.some((issue) => issue.path[0] === field)
+  );
+}
+
+for (const projectId of [2147483648, "2147483648", 100000000000000000000]) {
+  test(`schema rejects out-of-range project_id ${JSON.stringify(projectId)}`, () => {
+    assertRejectsField({ project_id: projectId, text: "hi" }, "project_id");
+  });
+}
+
+test("schema rejects an out-of-range task_id", () => {
+  assertRejectsField({ project_id: 1, task_id: 2147483648, text: "hi" }, "task_id");
+});
+
+test("schema rejects NUL bytes in text", () => {
+  assertRejectsField({ project_id: 1, text: "hello\0world" }, "text");
+});
+
+test("schema accepts the largest database IDs", () => {
+  const parsed = requestSchema.parse({
+    project_id: 2147483647,
+    task_id: 2147483647,
+    text: "hi",
+  });
+  assert.equal(parsed.project_id, 2147483647);
+  assert.equal(parsed.task_id, 2147483647);
+});

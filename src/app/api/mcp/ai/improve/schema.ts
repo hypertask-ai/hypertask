@@ -16,7 +16,10 @@ export const requestSchema = z
   .object({
     project_id: z.coerce.number().int().positive().max(DATABASE_INT_MAX),
     task_id: z.coerce.number().int().positive().max(DATABASE_INT_MAX).optional(),
-    text: z.string().min(1),
+    text: z
+      .string()
+      .min(1)
+      .refine((value) => !value.includes("\0"), "must not contain NUL bytes"),
     command: z
       .union([
         z.enum(NAMED_COMMANDS),
