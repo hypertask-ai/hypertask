@@ -105,7 +105,7 @@ const CI_STATES = [
 
 async function postVerdict({ postCommand }, verdict, ci) {
   const work = mkdtempSync(path.join(tmpdir(), "pstack-required-ci-"));
-  const env = { GH_TOKEN: "t", GITHUB_REPOSITORY: "acme/app", HEAD_SHA: HEAD, GITHUB_RUN_ID: binding.run, GITHUB_RUN_ATTEMPT: binding.attempt, PR: "5", WORK: work, RUN_STARTED_AT: "2026-12-27T12:00:00.000Z" };
+  const env = { GH_TOKEN: "actions-token", GITHUB_REPOSITORY: "acme/app", HEAD_SHA: HEAD, GITHUB_RUN_ID: binding.run, GITHUB_RUN_ATTEMPT: binding.attempt, PR: "5", WORK: work, RUN_STARTED_AT: "2026-12-27T12:00:00.000Z" };
   const previous = Object.keys(env).map((key) => [key, process.env[key]]);
   Object.assign(process.env, env);
   mkdirSync(path.join(work, "verdict"));
