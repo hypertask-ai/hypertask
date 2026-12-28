@@ -35,7 +35,7 @@ test("a new file over MAX_LINES fails while one at MAX_LINES passes", async () =
 
 test("a legacy file one line past its frozen ceiling fails and at the ceiling passes", async () => {
   const { evaluateSizes, LEGACY_MAX_LINES } = await load();
-  const file = "src/app/api/ai/_lib/sharedAllowance.ts";
+  const file = "src/components/RTE/Components/InlineDraftAiFloat.tsx";
   const ceiling = LEGACY_MAX_LINES[file];
   assert.equal(typeof ceiling, "number");
   assert.deepEqual(evaluateSizes(atCeilings(LEGACY_MAX_LINES)), []);

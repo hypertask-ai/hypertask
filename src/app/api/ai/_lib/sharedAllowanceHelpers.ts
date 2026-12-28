@@ -4,6 +4,7 @@ import type { aiAllowancePeriod, TeamAllowancePolicy } from "@/lib/aiAllowancePo
 import type { TeamId, UserId } from "@/lib/ids";
 import type { getRedis } from "@/lib/redis";
 import {
+  GATEWAY_BASE_URL,
   finiteNonNegative,
   usdToMicroUsd,
   type BilledCall,
@@ -267,6 +268,54 @@ export function haiku55Pricing(): ModelPricing {
       outputUsdPerToken: 2.50 / 1_000_000,
     },
   };
+}
+
+const PRICING_CACHE_MS = 15 * 60 * 1000;
+let pricingCache:
+  { expiresAt: number; models: Map<string, ModelPricing> } | undefined;
+let pricingPromise: Promise<Map<string, ModelPricing>> | undefined;
+
+export function resetGatewayPricingCacheForTests() {
+  pricingCache = undefined;
+  pricingPromise = undefined;
+}
+
+async function loadGatewayPricing(): Promise<Map<string, ModelPricing>> {
+  if (pricingCache && pricingCache.expiresAt > Date.now()) {
+    return pricingCache.models;
+  }
+  if (pricingPromise) return pricingPromise;
+
+  pricingPromise = (async () => {
+    const response = await fetch(`${GATEWAY_BASE_URL}/models`, {
+      cache: "no-store",
+    });
+    if (!response.ok) {
+      throw new Error(`AI Gateway model pricing returned ${response.status}`);
+    }
+    const payload = (await response.json()) as { data?: unknown };
+    const models = gatewayPricingFromPayload(payload);
+    pricingCache = { expiresAt: Date.now() + PRICING_CACHE_MS, models };
+    return models;
+  })();
+
+  try {
+    return await pricingPromise;
+  } finally {
+    pricingPromise = undefined;
+  }
+}
+
+export async function modelPricing(modelSlug: string): Promise<ModelPricing> {
+  if (isHaiku55Model(modelSlug)) return haiku55Pricing();
+  const models = await loadGatewayPricing();
+  for (const slug of gatewayPricingLookupSlugs(modelSlug)) {
+    const pricing = models.get(slug);
+    if (pricing) return pricing;
+  }
+  const floor = tierFloorPricing(modelSlug, models);
+  if (floor) return floor;
+  throw new Error(`AI Gateway pricing is unavailable for ${modelSlug}`);
 }
 
 export type ResyncToGatewayArgs = {
