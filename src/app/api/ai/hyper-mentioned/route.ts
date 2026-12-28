@@ -221,21 +221,22 @@ async function hyperMention(request: NextRequest) {
       sourceMessageText = sourceComment.text;
       sourceMessageCreatedAt = sourceComment.createdAt;
     }
-    const usageTaskId = await resolveAiUsageTaskId({
-      taskId: body.taskId,
-      projectId: body.projectId,
-      userId: requestUser.id,
-    });
+    const [usageTaskResult, teamContextResult] = await Promise.allSettled([
+      resolveAiUsageTaskId({
+        taskId: body.taskId,
+        projectId: body.projectId,
+        userId: requestUser.id,
+      }),
+      getProjectTeamProviderContext(body.projectId, requestUser.id),
+    ]);
+    const usageTaskId = settledValue(usageTaskResult);
     if (usageTaskId === null) {
       return NextResponse.json(
         { error: "Task not found in this project" },
         { status: 400 },
       );
     }
-    const teamContext = await getProjectTeamProviderContext(
-      body.projectId,
-      requestUser.id,
-    ) as { projectId: ProjectId | null; teamId: TeamId | null; settings: unknown };
+    const teamContext = settledValue(teamContextResult) as { projectId: ProjectId | null; teamId: TeamId | null; settings: unknown };
     if (teamContext.projectId !== body.projectId) {
       return NextResponse.json(
         { error: "Task not found in this project" },
@@ -248,13 +249,18 @@ async function hyperMention(request: NextRequest) {
         { status: 403 },
       );
     }
-    const skillResolution = await resolveSkills(sourceMessageText, {
-      userId: requestUser.id,
-      projectId: body.projectId,
-    });
+    const [skillResult, haikuResult] = await Promise.allSettled([
+      resolveSkills(sourceMessageText, {
+        userId: requestUser.id,
+        projectId: body.projectId,
+      }),
+      haiku55ModelEnabled(requestUser.id),
+    ]);
+    const skillResolution = settledValue(skillResult);
+    const haikuEnabled = settledValue(haikuResult);
     const promptText = skillResolution.cleanedText || sourceMessageText;
     const requestedMentionLabel = body.modelMentionLabel?.trim() || null;
-    const requestedMention = resolveAiModelMention(requestedMentionLabel, await haiku55ModelEnabled(requestUser.id));
+    const requestedMention = resolveAiModelMention(requestedMentionLabel, haikuEnabled);
     const selectModel = (useDefault = false) => {
       const useFeatureDefault = useDefault || !requestedMention;
       return selectTaskWriterModel({
@@ -464,6 +470,11 @@ async function hyperMention(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
 }
 
 function ensureHtmlFragment(value: string) {
