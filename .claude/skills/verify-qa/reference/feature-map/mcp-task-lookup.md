@@ -99,4 +99,5 @@ Check inaccessible and deleted related tasks are absent. Repeat with a scoped
 agent credential and confirm no outside-board task or private agent name leaks.
 Record unavailable fixtures as `UNREACHABLE`; never create or change tickets.
 
-- Request IDs and code search: `src/app/mcp/route.ts`, `src/app/api/[...notFound]/route.ts`, and `src/proxy.ts` attach `X-Request-Id` on MCP, 404, and 405 replies; `src/lib/mcp-server/code-search.ts` ranks restore and unfollow phrases accurately.
+- Request IDs and code search: `src/app/mcp/route.ts`, `src/app/api/[...notFound]/route.ts`, and `src/proxy.ts` attach `X-Request-Id` on MCP, 404, and 405 replies; `src/lib/mcp-server/code-search.ts` ranks unfollow phrases accurately, sends "who is waiting on me" to `hypertask_inbox` `list` with `waiting_on: "me"`, and answers "restore a deleted ticket" with no tool, because only a person can restore from Trash.
+- Script cap: `src/lib/mcp-server/code-mode.ts` allows one caller 2 Code Mode scripts at once across all server instances. Prove it with three overlapping `hypertask_code_query` calls: one returns `too_many_concurrent_scripts`.

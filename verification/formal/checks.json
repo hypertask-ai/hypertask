@@ -153,7 +153,8 @@
       "config": "verification/formal/code-mode-sandbox/PlannedCallerCap.cfg",
       "properties": [
         {"name": "PerCallerConcurrencyBound", "expect": "holds"},
-        {"name": "OtherCallerNotStarved", "expect": "holds"}
+        {"name": "OtherCallerNotStarved", "expect": "holds"},
+        {"name": "SlotsCoverRunning", "expect": "holds"}
       ]
     },
     "code-mode-sandbox-bug-write-in-query": {

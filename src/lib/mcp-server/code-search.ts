@@ -57,9 +57,12 @@ const NEGATED_DESTRUCTION = new RegExp(
   'gi'
 )
 const UNDONE_DESTRUCTION = new RegExp(String.raw`\b(?:undo|reverse|revert)\s+(?:(?:a|an|the|this|that|my|our|last)\s+)*${DESTRUCTIVE_VERB}(?:\s+of\b)?`, 'gi')
+const WAITING_ON_ME = /^\s*(?:who|what|which\s+(?:people|teammates))(?:['’]?s|\s+(?:is|are))\s+(?:still\s+)?waiting\s+(?:on|for)\s+(?:me|us)\b(?!.*\bchats?\b).*$/i
+const RESTORE_DELETED_TICKET = /\b(?:restor(?:e|ing)|recover(?:ing)?|retriev(?:e|ing)|(?:bring|get)(?:ting|ing)?\s+back)\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:(?:recently|accidentally)\s+)?(?:deleted|trashed)\s+(?:ticket|card|task|issue)s?\b|\b(?:restor(?:e|ing)|recover(?:ing)?)\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:ticket|card|task|issue)s?\s+from\s+(?:the\s+)?trash\b/i
 const PHRASE_INTENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bto-do/gi, 'todo'],
-  [/^\s*(?:who|what|which\s+(?:people|teammates))(?:['’]?s|\s+(?:is|are))\s+(?:still\s+)?waiting\s+(?:on|for)\s+(?:me|us)\b(?!.*\bchats?\b).*$|^.*\bon\s+my\s+plate\b.*$/i, 'list tickets'],
+  [WAITING_ON_ME, 'show latest notifications'],
+  [/^.*\bon\s+my\s+plate\b.*$/i, 'list tickets'],
   [/^\s*(?:who\s+am\s+i\b|(?:which|what)\s+(?:account|user)\s+am\s+i\b).*$/i, 'whoami'],
   [/\bhow\s+(?:many\s+(?:hours|minutes)|much\s+time|long)\b(?=.*\b(?:log|logged|track|tracked|record|recorded)\b).*$/i, 'report time'],
   [/\b(?:(?:undo|reverse|revert)\s+(?:(?:a|the|this|that|my|our|last)\s+)*(?:delet(?:e|ing|ion)|trash(?:ing)?|remov(?:e|ing|al))(?:\s+of)?|undelete|untrash)(?:\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:ticket|card|task|issue)s?\b|[\s.!?]*$)/gi, 'update ticket status'],
@@ -109,6 +112,8 @@ const NUMBER_CODES = /\d=[\w ]+(?:[,;] \d=[\w ]+)+/
 const OMISSION_GUIDANCE = 'Shortened to fit. Search a tool name plus an action, for example "hypertask_tasks create", to get every input field of that action.'
 
 const NO_MATCH_GUIDANCE = 'No tools matched query. Describe the action in plain English, for example "list tasks" or "add a comment".'
+const WAITING_ON_ME_GUIDANCE = 'Pass input { waiting_on: "me" }; the tickets come back in data.blockers[].'
+const RESTORE_DELETED_TICKET_GUIDANCE = 'No tool restores a deleted ticket. A person can restore it from Trash in the app within 30 days. hypertask_tasks restore only brings back an earlier description version.'
 const DECISIVE_SCORE_RATIO = 2
 
 const STOP_WORDS = new Set(
@@ -422,9 +427,12 @@ export function buildCodeActionIndex(): string {
 }
 
 export function searchCodeCatalog(tools: readonly PortableTool[], query: string, limit: number): CodeSearchPayload {
+  if (RESTORE_DELETED_TICKET.test(query)) return { tools: [], guidance: RESTORE_DELETED_TICKET_GUIDANCE }
   const ranked = rankTools(tools, query, limit)
   if (!ranked.length) return { tools: [], guidance: NO_MATCH_GUIDANCE }
-  const fits = (entries: CodeSearchTool[]) => wireBytes({ tools: entries, guidance: OMISSION_GUIDANCE }) <= CODE_SEARCH_MAX_BYTES
+  const hint = WAITING_ON_ME.test(query) && ranked[0].tool.name === 'hypertask_inbox' ? [WAITING_ON_ME_GUIDANCE] : []
+  const shortened = [...hint, OMISSION_GUIDANCE].join(' ')
+  const fits = (entries: CodeSearchTool[]) => wireBytes({ tools: entries, guidance: shortened }) <= CODE_SEARCH_MAX_BYTES
   let entries = ranked.map(toolOutline)
   while (entries.length > 1 && !fits(entries)) entries = entries.slice(0, -1)
   let complete = entries.length === ranked.length
@@ -438,5 +446,6 @@ export function searchCodeCatalog(tools: readonly PortableTool[], query: string,
     const described = entries.map((entry, position) => position === index ? withCallShape(entry, candidate) : entry)
     if (fits(described)) entries = described
   })
-  return { tools: entries, ...(complete ? {} : { guidance: OMISSION_GUIDANCE }) }
+  const guidance = complete ? hint.join(' ') : shortened
+  return { tools: entries, ...(guidance ? { guidance } : {}) }
 }
