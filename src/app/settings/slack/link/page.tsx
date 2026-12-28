@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import type { Metadata } from "next";
 
 import { requireServerCookieUser } from "@/lib/auth/serverUser";
@@ -44,7 +45,7 @@ export default async function SlackLinkPage(props: {
   if (confirmation) {
     const canConfirm =
       confirmation.userId === user.id &&
-      (await isSlackInstallTeamMember(confirmation.installId, user.id));
+      (await isSlackInstallTeamMember(confirmation.installId, user.id as UserId));
     return (
       <LinkPageShell>
         <h1 className="text-heading font-semibold text-white-black">
@@ -84,7 +85,7 @@ export default async function SlackLinkPage(props: {
       })
     : null;
   const canLink = Boolean(
-    state && install && (await isSlackInstallTeamMember(state.installId, user.id)),
+    state && install && (await isSlackInstallTeamMember(state.installId, user.id as UserId)),
   );
 
   return (

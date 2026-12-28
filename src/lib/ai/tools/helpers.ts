@@ -2,7 +2,7 @@ import { mcpVisibleAgentSelect, mapVisibleMcpAgent } from "@/lib/mcp/agents";
 import { Prisma } from "@prisma/client";
 import type { Member } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import type { ProjectId, TaskId, UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import { resolveAgentTeamScope } from "@/lib/auth/agentTeamScope";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -104,7 +104,7 @@ export async function loadActingAgent(
   sessionId: string | undefined,
   userId: UserId
 ): Promise<{
-  id: string;
+  id: AgentId;
   displayName: string;
   prompt: string | null;
   modelOptionId: string | null;
@@ -139,7 +139,7 @@ export async function loadActingAgent(
     throw new Error("Agent not found or access denied");
   }
   const teamScope = await resolveAgentTeamScope(userId, agent);
-  return { id: agent.id, displayName: agent.displayName, prompt: agent.prompt, modelOptionId: agent.modelOptionId, teamScope };
+  return { id: agent.id as AgentId, displayName: agent.displayName, prompt: agent.prompt, modelOptionId: agent.modelOptionId, teamScope };
 }
 
 export async function applyPriorityUpdate(

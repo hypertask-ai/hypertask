@@ -203,7 +203,7 @@ export async function prepareTaskWriterRun(
   const aiFeature =
     body.aiMode === "AiTaskWriter" ? "taskWriter" : "writeWithAi";
   const teamContext = await getProjectTeamProviderContext(
-    body.projectId,
+    body.projectId as ProjectId,
     userId, agentId, teamScope
   ) as { projectId: ProjectId | null; teamId: TeamId | null; settings: unknown };
   if (!isAiFeatureEnabled(aiFeature, teamContext.settings)) {
