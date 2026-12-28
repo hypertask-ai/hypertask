@@ -1,3 +1,4 @@
+import type { ProjectId } from '@/lib/ids';
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
@@ -135,7 +136,7 @@ export async function POST(request: NextRequest) {
         const [sectionCheckResult, projectLabelsResult, parentCheckResult, memberCheckResult] = await Promise.allSettled([
             getSectionForTask(project_id, section_id, user.id),
             labels && labels.length > 0
-                ? prisma.label.findMany({ where: { projectId: project_id }, select: { id: true, value: true } })
+                ? findProjectLabels(project_id)
                 : Promise.resolve(null),
             validateParentTask(project_id, parent_task_id),
             assignee_ids && assignee_ids.length > 0
@@ -342,6 +343,10 @@ export async function POST(request: NextRequest) {
     }
 
   })(request)
+}
+
+function findProjectLabels(projectId: ProjectId | number) {
+    return prisma.label.findMany({ where: { projectId }, select: { id: true, value: true } });
 }
 
 function settledValue<T>(result: PromiseSettledResult<T>): T {
