@@ -1,13 +1,11 @@
 {
   "pagesApi": [
-    "src/pages/api/admin/announcements/getAnnouncements.ts",
     "src/pages/api/admin/announcements/updateAnnouncement.ts",
     "src/pages/api/ai/chat/mention.ts",
     "src/pages/api/ai/generateComments.ts",
     "src/pages/api/ai/project/customInstruction.ts",
     "src/pages/api/assignees/assign.ts",
     "src/pages/api/comments/addReaction.ts",
-    "src/pages/api/comments/create.ts",
     "src/pages/api/comments/createMention.ts",
     "src/pages/api/comments/deleteCommentById.ts",
     "src/pages/api/comments/updateComment.ts",

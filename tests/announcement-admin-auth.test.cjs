@@ -155,10 +155,10 @@ test("announcement admin auth preserves the configured owner CLI credential", as
 function loadGetRoute(authorizeAdmin, findMany) {
   let reads = 0;
   const handler = loadTypeScript(
-    "src/pages/api/admin/announcements/getAnnouncements.ts",
+    "src/app/api/admin/announcements/getAnnouncements/route.ts",
     {
       "@/lib/admin/requireAnnouncementAdmin": {
-        requireAnnouncementAdmin: authorizeAdmin,
+        announcementAdminDenial: authorizeAdmin,
       },
       "@/lib/prisma": {
         __esModule: true,
@@ -172,39 +172,44 @@ function loadGetRoute(authorizeAdmin, findMany) {
         },
       },
     },
-  ).default;
+  );
   return { handler, getReads: () => reads };
 }
 
-async function callGet(handler, method = "GET") {
+async function callGet(handler, method = "GET", headers = { authorization: "Bearer test-token" }) {
   const { response, result } = responseRecorder();
-  await handler({ method, headers: {}, query: {}, body: {} }, response);
+  const reply = await handler[method](new Request("https://example.invalid/", { method, headers }));
+  if (reply.headers.has("allow")) response.setHeader("Allow", reply.headers.get("allow"));
+  response.status(reply.status).json(await reply.json());
   return result;
 }
 
 test("announcement listing authorizes before reads and limits its method", async () => {
-  const denied = loadGetRoute(async () => false, async () => []);
-  await callGet(denied.handler);
+  const denied = loadGetRoute(async () => ({ status: 403, error: "Forbidden" }), async () => []);
+  assert.equal((await callGet(denied.handler)).status, 403);
+  assert.equal((await callGet(denied.handler, "GET", {})).status, 401);
   assert.equal(denied.getReads(), 0);
 
   let authCalls = 0;
   const method = loadGetRoute(
     async () => {
       authCalls += 1;
-      return true;
+      return null;
     },
     async () => [],
   );
-  const result = await callGet(method.handler, "POST");
-  assert.equal(result.status, 405);
-  assert.deepEqual(result.headers, { Allow: "GET" });
+  for (const verb of ["HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
+    const result = await callGet(method.handler, verb);
+    assert.equal(result.status, 405);
+    assert.deepEqual(result.headers, { Allow: "GET" });
+  }
   assert.equal(authCalls, 0);
   assert.equal(method.getReads(), 0);
 });
 
 test("announcement listing returns admin data and sanitizes database failures", async () => {
   const announcements = [{ id: 1, body: { title: "Update" } }];
-  const allowed = loadGetRoute(async () => true, async () => announcements);
+  const allowed = loadGetRoute(async () => null, async () => announcements);
   assert.deepEqual(await callGet(allowed.handler), {
     status: 200,
     body: announcements,
@@ -212,7 +217,7 @@ test("announcement listing returns admin data and sanitizes database failures", 
     headers: {},
   });
 
-  const failed = loadGetRoute(async () => true, async () => {
+  const failed = loadGetRoute(async () => null, async () => {
     throw new Error("private database details");
   });
   assert.deepEqual(await callGet(failed.handler), {
