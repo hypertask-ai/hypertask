@@ -13,7 +13,7 @@ const ownerGateSource = read(
   "src/utils/controllers/teams/assertTeamByokAccess.ts",
 );
 const providerRouteSource = read("src/app/api/teams/aiProviderSettings/route.ts");
-const featureModelsRouteSource = read("src/pages/api/teams/aiFeatureModels.ts") + read("src/utils/controllers/teams/aiFeatureModelsLogic.ts");
+const featureModelsRouteSource = read("src/app/api/teams/aiFeatureModels/route.ts") + read("src/utils/controllers/teams/aiFeatureModelsLogic.ts");
 const settingsViewerSource = read(
   "src/utils/controllers/teams/getTeamAiSettingsForViewer.ts",
 );
