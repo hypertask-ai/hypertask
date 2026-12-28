@@ -45,7 +45,7 @@ function loadUpdate(stored) {
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertCommentToTurbopuffer: async () => {} },
     "@/pages/api/queues/FAST/generateSummary": { default: async () => {} },
-    "@/pages/api/queues/FAST/generateCommentSummary": { default: async () => {} },
+    "@/utils/controllers/comments/scheduleCommentSummary": { default: async () => {} },
     "@/utils/controllers/comments/processMentions": { processMentionsFromCommentText: async () => {} },
     "./processMentions": { processMentionsFromCommentText: async () => {} },
     "@/lib/ai/hyperAiConfirmation": { invalidateHyperAiCommentOrigin: async () => {} },
@@ -117,7 +117,7 @@ function loadCreate() {
     "@/utils/controllers/notifications/creation-service/check-reminder_create-notification": { checkRemindersAndCreateNotifications: noop },
     "@/utils/controllers/notifications/agentActionRecipients": { includeSenderInRecipients: () => false, shouldNotifyTaskOwnerForComment: () => false },
     "@/pages/api/queues/FAST/generateSummary": { default: noop },
-    "@/pages/api/queues/FAST/generateCommentSummary": { default: noop },
+    "@/utils/controllers/comments/scheduleCommentSummary": { default: noop },
     "@/utils/controllers/tasks/single": { updateTaskSingle: noop },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertCommentToTurbopuffer: noop },
     "@/utils/controllers/comments/processMentions": {

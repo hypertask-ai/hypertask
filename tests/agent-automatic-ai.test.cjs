@@ -24,7 +24,7 @@ test("agent ticket and comment summaries are not scheduled, and a person's chang
   await tasks.schedule({ taskId: 12, ownerUserId: 6 });
   assert.deepEqual(tasks.jobs.map((job) => job.body), [{ taskId: 12 }]);
 
-  const comments = scheduler("src/pages/api/queues/FAST/generateCommentSummary.ts");
+  const comments = scheduler("src/utils/controllers/comments/scheduleCommentSummary.ts");
   await comments.schedule({ commentId: 8, agentId: "agent-1", ownerUserId: 6 });
   await comments.schedule({ commentId: 9, agentId: null, ownerUserId: 6 });
   assert.deepEqual(comments.jobs.map((job) => job.body), [{ commentId: 9 }]);

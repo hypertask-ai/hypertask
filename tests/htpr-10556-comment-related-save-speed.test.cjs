@@ -24,7 +24,7 @@ test("createCommentService joins its task lookup", async () => {
     "@/utils/controllers/FCM": { sendDataOnlyFcm: noop },
     "@/utils/controllers/notifications/shouldNotify": { shouldNotify: async () => false },
     "@/utils/controllers/notifications/sendNotification": { sendEmailNotification: noop },
-    "@/pages/api/queues/FAST/generateCommentSummary": { default: noop },
+    "@/utils/controllers/comments/scheduleCommentSummary": { default: noop },
     "@/utils/controllers/projects/getAllIncludes": { taskWriteAccessWhere: () => ({}) },
     "@/lib/ai/hyperAiConfirmation": { recordHyperAiCommentOrigin: noop },
     "@/lib/agentWebhooks/outbox": { persistAgentRunTriggerWebhooks: noop, persistAgentTaskRunPromptWebhooks: noop, persistAgentWebhookEvent: noop, persistAgentWebhookEvents: noop, publishAgentWebhookDeliveries: noop },

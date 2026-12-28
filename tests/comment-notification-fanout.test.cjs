@@ -174,7 +174,7 @@ function loadFanout(database) {
       __esModule: true,
       default: async () => {},
     },
-    "src/pages/api/queues/FAST/generateCommentSummary.ts": {
+    "src/utils/controllers/comments/scheduleCommentSummary.ts": {
       __esModule: true,
       default: async () => {},
     },
