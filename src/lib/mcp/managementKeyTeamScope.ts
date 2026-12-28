@@ -18,7 +18,7 @@ export type ManagementKeyTeamGrant = ManagementKeyTeam & {
 
 type TeamScopeDatabase = Pick<typeof prisma, "team">;
 
-const teamAccessWhere = (userId: UserId | number): Prisma.TeamWhereInput => ({
+const teamAccessWhere = (userId: UserId): Prisma.TeamWhereInput => ({
   OR: [
     { googleAccount: { is: { userId } } },
     { members: { some: { userId, status: InviteStatus.Accepted } } },
@@ -26,7 +26,7 @@ const teamAccessWhere = (userId: UserId | number): Prisma.TeamWhereInput => ({
 });
 
 export async function listManagementKeyTeams(
-  userId: UserId | number,
+  userId: UserId,
   database: TeamScopeDatabase = prisma,
 ): Promise<ManagementKeyTeam[]> {
   const teams = await database.team.findMany({
@@ -48,8 +48,8 @@ export async function listManagementKeyTeams(
 }
 
 export async function getManagementKeyTeam(
-  userId: UserId | number,
-  teamId: TeamId | string,
+  userId: UserId,
+  teamId: TeamId,
   database: TeamScopeDatabase = prisma,
 ): Promise<ManagementKeyTeamGrant | null> {
   const team = await database.team.findFirst({
@@ -87,7 +87,7 @@ export async function getManagementKeyTeam(
 }
 
 export const agentWithinTeamWhere = (
-  teamId: TeamId | string,
+  teamId: TeamId,
 ): Prisma.AgentWhereInput => ({
   members: {
     some: { project: { teamId } },

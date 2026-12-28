@@ -1,3 +1,4 @@
+import type { TeamId } from '@/lib/ids'
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { agentWithinTeamWhere } from "@/lib/mcp/managementKeyTeamScope"
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
@@ -89,7 +90,7 @@ export async function GET(request: NextRequest) {
       relationLoadStrategy: 'join',
     }),
       prisma.agent.findMany({
-      where: { userId: user.id, ...(ctx.teamScope != null ? { ...agentWithinTeamWhere(ctx.teamScope.teamId), AND: [{ members: { some: { project: getProjectListingWhere(user.id, ctx.agentId, ctx.teamScope) } } }] } : {}) },
+      where: { userId: user.id, ...(ctx.teamScope != null ? { ...agentWithinTeamWhere(ctx.teamScope.teamId as TeamId), AND: [{ members: { some: { project: getProjectListingWhere(user.id, ctx.agentId, ctx.teamScope) } } }] } : {}) },
       select: { id: true, displayName: true }
     }),
     ]);
