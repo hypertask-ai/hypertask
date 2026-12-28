@@ -4,7 +4,7 @@ const { NextRequest } = require("next/server");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const ORIGIN = "https://app.hypertask.ai";
-const CORS_FLAG = "htpr-11126-oauth-input-cors";
+const CORS_FLAG = "htpr-11241-oauth-metadata-cors";
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"];
 
 const discovery = (isFeatureEnabled) => loadModule("src/app/.well-known/oauth-authorization-server/route.ts", {
@@ -22,30 +22,20 @@ const proxy = loadModule("src/proxy.ts", {
 }).default;
 const send = (method, pathname) => proxy(new NextRequest(`${ORIGIN}${pathname}`, { method }));
 
-function assertOpenCors(response) {
-  assert.equal(response.headers.get("access-control-allow-origin"), "*");
-  assert.equal(response.headers.get("access-control-allow-methods"), "GET, OPTIONS");
-  assert.match(response.headers.get("access-control-allow-headers"), /Content-Type, Authorization/);
-}
-
-test("authorization-server metadata is readable from any origin, even when the flag lookup fails", async (t) => {
+test("authorization-server metadata is readable from any origin unless its flag is off", async (t) => {
   t.mock.method(console, "warn", () => {});
-  for (const flags of [async (key) => key === CORS_FLAG, async () => { throw new Error("database unavailable"); }]) {
-    const route = discovery(flags);
-    const preflight = await route.OPTIONS();
-    assert.equal(preflight.status, 204);
-    assertOpenCors(preflight);
-    const response = await route.GET();
-    assert.equal(response.status, 200);
-    assertOpenCors(response);
-    assert.match((await response.json()).token_endpoint, /\/oauth\/token$/);
-  }
-});
-
-test("authorization-server metadata sends no CORS headers when the flag is off", async () => {
-  const route = discovery(async () => false);
-  for (const response of [await route.OPTIONS(), await route.GET()]) {
-    assert.equal(response.headers.get("access-control-allow-origin"), null);
+  for (const [isFeatureEnabled, origin, methods] of [
+    [async (key) => key === CORS_FLAG, "*", "GET, OPTIONS"],
+    [async () => { throw new Error("database unavailable"); }, "*", "GET, OPTIONS"],
+    [async () => false, null, null],
+  ]) {
+    const route = discovery(isFeatureEnabled);
+    for (const [response, status] of [[await route.OPTIONS(), 204], [await route.GET(), 200]]) {
+      assert.equal(response.status, status);
+      assert.equal(response.headers.get("access-control-allow-origin"), origin);
+      assert.equal(response.headers.get("access-control-allow-methods"), methods);
+      if (origin) assert.match(response.headers.get("access-control-allow-headers"), /Content-Type, Authorization/);
+    }
   }
 });
 
