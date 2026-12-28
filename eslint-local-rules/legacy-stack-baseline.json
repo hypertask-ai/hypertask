@@ -2,7 +2,6 @@
   "pagesApi": [
     "src/pages/api/admin/announcements/getAnnouncements.ts",
     "src/pages/api/admin/announcements/updateAnnouncement.ts",
-    "src/pages/api/admin/postAnnouncement.ts",
     "src/pages/api/ai/chat/mention.ts",
     "src/pages/api/ai/generateComments.ts",
     "src/pages/api/ai/project/customInstruction.ts",
@@ -28,7 +27,6 @@
     "src/pages/api/labels/updateLabel.ts",
     "src/pages/api/members/getAll.ts",
     "src/pages/api/members/getAllForAssignees.ts",
-    "src/pages/api/members/personHovercard.ts",
     "src/pages/api/notifications/(un)archiveBulk.ts",
     "src/pages/api/notifications/access.ts",
     "src/pages/api/notifications/sendEmailToFollower.ts",
@@ -59,7 +57,6 @@
     "src/pages/api/teams/aiFeatureModels.ts",
     "src/pages/api/teams/byokKeys.ts",
     "src/pages/api/teams/create.ts",
-    "src/pages/api/teams/updateAllowedDomains.ts",
     "src/pages/api/urls/fetchUrls.ts",
     "src/pages/api/users/addDevice.ts",
     "src/pages/api/users/getByEmails.ts"

@@ -17,7 +17,6 @@
   "routes": {
     "src/pages/api/admin/announcements/getAnnouncements.ts": "unreferenced-candidate",
     "src/pages/api/admin/announcements/updateAnnouncement.ts": "unreferenced-candidate",
-    "src/pages/api/admin/postAnnouncement.ts": "unreferenced-candidate",
     "src/pages/api/ai/chat/mention.ts": "active-internal",
     "src/pages/api/ai/generateComments.ts": "unreferenced-candidate",
     "src/pages/api/ai/project/customInstruction.ts": "active-internal",
@@ -43,7 +42,6 @@
     "src/pages/api/labels/updateLabel.ts": "active-internal",
     "src/pages/api/members/getAll.ts": "active-internal",
     "src/pages/api/members/getAllForAssignees.ts": "active-internal",
-    "src/pages/api/members/personHovercard.ts": "active-internal",
     "src/pages/api/notifications/(un)archiveBulk.ts": "active-internal",
     "src/pages/api/notifications/access.ts": "active-internal",
     "src/pages/api/notifications/sendEmailToFollower.ts": "active-internal",
@@ -74,7 +72,6 @@
     "src/pages/api/teams/aiFeatureModels.ts": "active-internal",
     "src/pages/api/teams/byokKeys.ts": "active-internal",
     "src/pages/api/teams/create.ts": "active-internal",
-    "src/pages/api/teams/updateAllowedDomains.ts": "active-internal",
     "src/pages/api/urls/fetchUrls.ts": "active-internal",
     "src/pages/api/users/addDevice.ts": "active-internal",
     "src/pages/api/users/getByEmails.ts": "active-internal"
