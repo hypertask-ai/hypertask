@@ -1,0 +1,225 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
+
+const ACTOR = 7;
+const TARGET = 8;
+const TASK_OWNER = 9;
+const AGENT_OWNER = 10;
+const OUTSIDER = 11;
+const BOARD = 15;
+const TASK = 42;
+
+const AGENTS = [
+  { id: "actor-agent", userId: ACTOR, visibility: "PRIVATE", boards: [] },
+  { id: "target-private-agent", userId: TARGET, visibility: "PRIVATE", boards: [BOARD] },
+  { id: "team-agent", userId: AGENT_OWNER, visibility: "TEAM", boards: [BOARD] },
+  { id: "outsider-agent", userId: OUTSIDER, visibility: "PRIVATE", boards: [] },
+];
+
+function response() {
+  const result = { status: null, body: null };
+  const res = {
+    status(code) { result.status = code; return res; },
+    setHeader() { return res; },
+    json(body) { result.body = body; return res; },
+  };
+  return { result, res };
+}
+
+async function follow({ session = { userId: ACTOR }, body, taskAgentId = null, assignees = [], flagOn = true }) {
+  const effects = { followers: [], notifications: [], mentions: [], pushes: [] };
+  const task = {
+    id: TASK, userId: TASK_OWNER, projectId: BOARD, agentId: taskAgentId, title: "Task", uniqueIndex: 3,
+  };
+  const members = [ACTOR, TARGET, TASK_OWNER];
+  const canOpen = ({ userId, agentId }) =>
+    agentId ? AGENTS.find(({ id }) => id === agentId).boards.includes(BOARD) : members.includes(userId);
+  const matches = (row, where) =>
+    row.userId === where.userId && (where.agentId === undefined || row.agentId === where.agentId);
+  const handler = loadModule("src/pages/api/follower/createFollower.ts", {
+    "@/lib/auth/desktopCliTokenUser": { logDesktopCliResponse: () => {} },
+    "@/lib/auth/getSessionUser": { getSessionUser: async () => session },
+    "@/lib/prisma": { default: {
+      task: {
+        findUnique: async ({ where }) => (where.id === TASK ? task : null),
+        findFirst: async ({ where }) => (where.id === TASK && where.project.AND.every(canOpen) ? task : null),
+      },
+      agent: { findFirst: async ({ where }) => {
+        const [own, team] = where.OR;
+        return AGENTS.find((agent) => agent.id === where.id && (
+          agent.userId === own.userId ||
+          (agent.visibility === team.visibility && agent.boards.includes(team.members.some.projectId))
+        )) ?? null;
+      } },
+      assignees: { findFirst: async ({ where }) => assignees.find((row) => matches(row, where)) ?? null },
+      follower: {
+        findFirst: async ({ where }) => effects.followers.find((row) => matches(row, where)) ?? null,
+        create: async ({ data }) => { effects.followers.push(data); return { id: 1, ...data, task }; },
+      },
+      subscribedDevices: { findMany: async ({ where }) => [{ userId: where.userId }] },
+      user: { findFirst: async ({ where }) => ({ displayName: `Person ${where.id}` }) },
+    } },
+    "@/lib/flags": stubFlags({ "yper4-651-self-follow-quiet": true, "htpr-11131-follower-label-intent": flagOn }),
+    "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: (userId, agentId) => ({ userId, agentId }) },
+    "@/utils/controllers/tasks/getSharedTask": {
+      checkIfBoardMember: async (userId, projectId) =>
+        projectId === BOARD && members.includes(userId) ? 200 : 201,
+    },
+    "@/utils/controllers/FCM": { sendDataNewCommentFCM: async (push) => { effects.pushes.push(push); } },
+    "@/utils/controllers/notifications/creation-service/check-reminder_create-notification": {
+      default: async (_userId, _projectId, _taskId, payload) => {
+        effects.notifications.push(payload);
+        return payload;
+      },
+    },
+    "@/utils/controllers/notifications/createAgentMentionNotification": {
+      createAgentMentionNotification: async (mention) => { effects.mentions.push(mention); },
+    },
+  }).default;
+  const { result, res } = response();
+  await handler({ method: "POST", headers: {}, body }, res);
+  return { ...result, ...effects, effects };
+}
+
+function assertRefused(result, status, message) {
+  assert.equal(result.status, status, message);
+  assert.deepEqual(result.effects, { followers: [], notifications: [], mentions: [], pushes: [] });
+}
+
+for (const [field, signature] of [["userId", { mentionById: ACTOR }], ["targetUserId", {}]]) {
+  test(`createFollower follows the person named by ${field} and signs as the session user`, async () => {
+    const assignees = [{ userId: TARGET, agentId: "target-private-agent" }];
+    const result = await follow({ body: { [field]: TARGET, taskId: TASK, ...signature }, assignees });
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.followers, [{ userId: TARGET, taskId: TASK, mentionById: ACTOR, agentId: null }]);
+    assert.equal(result.notifications.length, 1);
+    assert.equal(result.notifications[0].userId, TARGET);
+    assert.equal(result.notifications[0].fromUserId, ACTOR);
+    assert.deepEqual(result.pushes[0].devices, [{ userId: TARGET }]);
+    assert.equal(result.pushes[0].notificationTitle, `Person ${ACTOR} added you to a task`);
+  });
+}
+
+const outsider = { userId: OUTSIDER };
+const person = { userId: TARGET, taskId: TASK };
+const outsiderAgent = { agentId: "outsider-agent", taskId: TASK };
+const privateAgent = { agentId: "target-private-agent", taskId: TASK };
+for (const [name, status, request] of [
+  ["a person added in someone else's name", 403, { body: { userId: ACTOR, taskId: TASK, mentionById: TARGET } }],
+  ["an agent mentioned in someone else's name", 403, { body: { ...privateAgent, mentionById: TARGET }, taskAgentId: "target-private-agent" }],
+  ["another person's private agent", 404, { body: privateAgent }],
+  ["an outsider", 404, { session: outsider, body: person }],
+  ["an off-board agent session", 404, { session: { userId: ACTOR, agentId: "actor-agent" }, body: person }],
+  ["an outsider whose agent owns the task", 404, { session: outsider, body: outsiderAgent, taskAgentId: "outsider-agent" }],
+  ["an outsider whose agent is assigned", 404, { session: outsider, body: outsiderAgent, assignees: [{ userId: OUTSIDER, agentId: "outsider-agent" }] }],
+  ["a target who is not on the board", 403, { body: { userId: OUTSIDER, taskId: TASK } }],
+  ["an outsider adding a team agent with the flag off", 403, { session: outsider, body: { agentId: "team-agent", taskId: TASK, mentionById: ACTOR }, flagOn: false }],
+]) {
+  test(`createFollower refuses ${name}`, async () => assertRefused(await follow(request), status));
+}
+
+test("createFollower follows the caller when the flag is off", async () => {
+  const result = await follow({ body: { ...person, mentionById: ACTOR }, flagOn: false });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.followers.map((row) => row.userId), [ACTOR]);
+});
+
+test("createFollower adds a team agent on the board whose owner is not a board member", async () => {
+  const result = await follow({ body: { agentId: "team-agent", taskId: TASK, mentionById: ACTOR } });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.followers, [{ userId: AGENT_OWNER, taskId: TASK, mentionById: ACTOR, agentId: "team-agent" }]);
+  assert.equal(result.mentions.length, 1);
+  assert.equal(result.mentions[0].mentionedBy, ACTOR);
+});
+
+test("createFollower refuses malformed bodies", async () => {
+  for (const body of [
+    undefined, { userId: TARGET }, { taskId: TASK }, { userId: { not: 0 }, taskId: TASK },
+    { userId: TARGET, targetUserId: ACTOR, taskId: TASK },
+    { userId: TARGET, agentId: "team-agent", taskId: TASK },
+    { userId: TARGET, taskId: TASK, fromAgentId: "team-agent" },
+  ]) {
+    assertRefused(await follow({ body }), 400, JSON.stringify(body));
+  }
+});
+
+function labelBoard(initialLabelIds = []) {
+  const rows = initialLabelIds.map((labelId, index) => ({
+    id: index + 1, taskId: TASK, labelId, label: { id: labelId, value: labelId },
+  }));
+  const effects = { activities: [], webhooks: 0, publishes: 0, broadcasts: 0 };
+  const tx = {
+    $queryRaw: async (strings) =>
+      strings.join("?").includes('FROM "TaskLabel"') ? [] : [{ projectId: BOARD }],
+    taskLabel: {
+      findMany: async () => [...rows],
+      create: async ({ data }) => {
+        const row = { id: rows.length + 1, ...data, label: { id: data.labelId, value: data.labelId } };
+        rows.push(row);
+        return row;
+      },
+      delete: async ({ where }) => { rows.splice(rows.findIndex((row) => row.id === where.id), 1); },
+    },
+  };
+  const handler = loadModule("src/pages/api/labels/assignLabel.ts", {
+    "@/lib/prisma": { default: {
+      user: { findUnique: async () => ({ id: ACTOR, displayName: "Actor" }) },
+      $transaction: async (operation) => operation(tx),
+    } },
+    "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: ACTOR }) },
+    "@/lib/mcp/tasks/services": { validateProjectMemberIds: async () => ({ invalidIds: [], error: null }) },
+    "@/utils/controllers/activities/createLabelActivity": { default: async ({ status }) => { effects.activities.push(status); } },
+    "@/lib/realtime/server": {
+      broadcastBoardChange: async () => { effects.broadcasts += 1; },
+      broadcastTaskChange: async () => { effects.broadcasts += 1; },
+    },
+    "@/lib/agentWebhooks/outbox": {
+      persistAgentTaskUpdatedWebhook: async () => { effects.webhooks += 1; return ["delivery"]; },
+      publishAgentWebhookDeliveries: async () => { effects.publishes += 1; },
+    },
+  }).default;
+  const post = async (body) => {
+    const { result, res } = response();
+    await handler({ method: "POST", headers: {}, body: { taskId: TASK, labelId: "bug", ...body } }, res);
+    return result;
+  };
+  return { post, effects, labelIds: () => rows.map((row) => row.labelId) };
+}
+
+for (const { intent, initial, final, activity } of [
+  { intent: "assign", initial: ["other"], final: ["other", "bug"], activity: "Assigned" },
+  { intent: "remove", initial: ["other", "bug"], final: ["other"], activity: "Removed" },
+]) {
+  test(`assignLabel intent ${intent} changes the task once and then does nothing`, async () => {
+    const board = labelBoard(initial);
+    const first = await board.post({ intent });
+    assert.equal(first.status, 200);
+    const afterFirst = structuredClone(board.effects);
+    assert.deepEqual(afterFirst, { activities: [activity], webhooks: 1, publishes: 1, broadcasts: 2 });
+    const retry = await board.post({ intent });
+    assert.equal(retry.status, 200);
+    assert.deepEqual(retry.body.map((row) => row.labelId), final);
+    assert.deepEqual(board.labelIds(), final);
+    assert.deepEqual(board.effects, afterFirst);
+  });
+}
+
+test("assignLabel without intent still toggles", async () => {
+  const board = labelBoard();
+  await board.post({});
+  assert.deepEqual(board.labelIds(), ["bug"]);
+  await board.post({});
+  assert.deepEqual(board.labelIds(), []);
+  assert.deepEqual(board.effects.activities, ["Assigned", "Removed"]);
+});
+
+test("assignLabel refuses an unknown intent and malformed ids", async () => {
+  const board = labelBoard(["bug"]);
+  for (const body of [{ intent: "toggle" }, { labelId: { not: "" } }, { taskId: "42" }]) {
+    assert.equal((await board.post(body)).status, 400, JSON.stringify(body));
+  }
+  assert.deepEqual(board.labelIds(), ["bug"]);
+  assert.deepEqual(board.effects.activities, []);
+});

@@ -46,10 +46,10 @@ const loadAssign = ({ existing, created }) => {
 };
 
 test("assignLabel joins create, reads once on add and returns updated labels", async () => {
-  const before = { id: 1, taskId: 42, labelId: 3, label: { id: 3, value: "Old" } };
-  const created = { id: 2, taskId: 42, labelId: 9, label: { id: 9, value: "New" } };
+  const before = { id: 1, taskId: 42, labelId: "3", label: { id: 3, value: "Old" } };
+  const created = { id: 2, taskId: 42, labelId: "9", label: { id: 9, value: "New" } };
   const { handler, seen } = loadAssign({ existing: [before], created });
-  const result = await call(handler, { body: { taskId: 42, labelId: 9 } });
+  const result = await call(handler, { body: { taskId: 42, labelId: "9" } });
   assert.equal(result.status, 200);
   assert.equal(seen.create.relationLoadStrategy, "join");
   assert.equal(seen.findMany, 1);
@@ -57,10 +57,10 @@ test("assignLabel joins create, reads once on add and returns updated labels", a
 });
 
 test("assignLabel reads once on remove and returns remaining labels", async () => {
-  const kept = { id: 1, taskId: 42, labelId: 3, label: { id: 3, value: "Kept" } };
-  const removed = { id: 2, taskId: 42, labelId: 9, label: { id: 9, value: "Removed" } };
+  const kept = { id: 1, taskId: 42, labelId: "3", label: { id: 3, value: "Kept" } };
+  const removed = { id: 2, taskId: 42, labelId: "9", label: { id: 9, value: "Removed" } };
   const { handler, seen } = loadAssign({ existing: [kept, removed], created: null });
-  const result = await call(handler, { body: { taskId: 42, labelId: 9 } });
+  const result = await call(handler, { body: { taskId: 42, labelId: "9" } });
   assert.equal(result.status, 200);
   assert.equal(seen.create, null);
   assert.equal(seen.findMany, 1);
