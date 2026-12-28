@@ -11,6 +11,7 @@ import { loadSessionUserRecord } from "@/lib/auth/sessionUserRecord";
 import { createFullScreenTaskAndReturn } from "./create-fullscreen";
 import { taskWriteRoute } from "./route";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
+import type { AgentId } from "@/lib/ids";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { ArchivedBoardTicketError, assertBoardTakesNewTickets } from "@/utils/controllers/projects/archivedBoardTickets";
 
@@ -29,7 +30,7 @@ export const POST = taskWriteRoute({
     try {
       const { title, description, ranking, projectId, index, fullScreenTask, projectIdentifier, agentId: requestedAgentId } = body;
       let { section, sectionId } = body;
-      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId, bodyAgentId: requestedAgentId });
+      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId as AgentId | undefined, bodyAgentId: requestedAgentId });
       if (!actingAgent.ok) {
         return NextResponse.json({ message: actingAgent.message }, { status: actingAgent.status });
       }

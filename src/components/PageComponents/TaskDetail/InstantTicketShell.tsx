@@ -20,7 +20,7 @@ import { ticketStartFrom } from "@/lib/taskDetail/initialTicketPosition";
 import { standInThread } from "@/lib/taskDetail/standInThread";
 import { isCommentCreatedByUser } from "@/lib/htc/isCommentCreatedByUser";
 import { summaryTeaser } from "@/utils/summaryTeaser";
-import { splitAssignees } from "@/lib/assignees";
+import { type BrandedAssignees, splitAssignees } from "@/lib/assignees";
 import { derivePullRequestDisplayState } from "@/lib/pullRequests/githubPullRequests";
 import { taskDetailReadKey } from "@/lib/taskDetailReads";
 import { formatWaitingOnAge } from "@/lib/waitingOn";
@@ -105,7 +105,7 @@ const relatedTickets = (loaded: ITask) => buildRelationSections(loaded).map(({ t
 ));
 
 function ticketRows(task: ITask, loaded: ITask | undefined, viewer: Viewer, now: number, isMbl: boolean): [string, ReactNode][] {
-  const { humanAssignees, agentAssignees } = splitAssignees(task.assignees?.filter((row) => !row.agentId || row.agent || row.userId === viewer?.id));
+  const { humanAssignees, agentAssignees } = splitAssignees(task.assignees?.filter((row) => !row.agentId || row.agent || row.userId === viewer?.id) as BrandedAssignees | undefined);
   const pill = (text: string | undefined, dot?: string) => text && (
     <span key={text} className={cn(isMbl ? "text-meta" : "text-dense", "inline-flex min-h-[20px] w-fit max-w-full items-center gap-1 rounded-sm bg-label-span px-1.5 py-0.5 font-medium leading-none text-white-black")}>
       {dot && <span className="size-[7px] shrink-0 rounded-full" style={{ backgroundColor: dot }} />}

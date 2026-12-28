@@ -30,8 +30,8 @@ type BatchRow = {
   id: string;
   gatewayBatchId: string;
   kind: string;
-  teamId: TeamId | string;
-  userId: UserId | number;
+  teamId: TeamId;
+  userId: UserId;
   model: string;
   items: unknown;
   createdAt: Date;
@@ -53,7 +53,7 @@ export async function collectBatches(nowMs = Date.now()) {
   for (const batch of pending) {
     if (Date.now() - nowMs > MAX_RUN_MS) break;
     try {
-      const result = await collectOne(batch, nowMs);
+      const result = await collectOne(batch as typeof batch & Pick<BatchRow, "teamId" | "userId">, nowMs);
       if (result === "completed") completed += 1;
       if (result === "cancelled") cancelled += 1;
     } catch (error) {

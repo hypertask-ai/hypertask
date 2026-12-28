@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { withAgentScopeRequest, prepareAgentScope, agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
+import type { AgentId } from "@/lib/ids";
 import { userCanAccessTask } from "@/utils/controllers/tasks/assertTaskAccess";
 import prisma from "@/lib/prisma";
 import createPriorityActivity from "@/utils/controllers/activities/CreatePriorityActivity";
@@ -31,7 +32,7 @@ const handler: NextApiHandler = async (req, res) => {
     const agentId = typeof requestedAgentId === "string" ? requestedAgentId : null;
     await prepareAgentScope(session.userId, agentId);
     if (agentId && agentScopeEnforced()) {
-      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId, bodyAgentId: requestedAgentId });
+      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId as AgentId | undefined, bodyAgentId: requestedAgentId });
       if (!actingAgent.ok) return res.status(actingAgent.status).json({ message: actingAgent.message });
       if (!(await userCanAccessTask(session.userId, taskId, agentId, session.teamScope))) {
         return res.status(403).json({ message: "Forbidden" });

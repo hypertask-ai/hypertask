@@ -1,4 +1,4 @@
-import type { ProjectId, TaskId } from "@/lib/ids";
+import type { AgentId, ProjectId, TaskId } from "@/lib/ids";
 import { verifyTaskAttachmentLinks } from "@/lib/storage/verifyTaskAttachmentLinks";
 import { isPlanLimitReachedError, isPlanLimitsEnabled, planLimitResponse } from "@/lib/planLimits";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
@@ -72,7 +72,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     const userId = session.userId;
     const signedSession = verifySession(request.cookies ? request.cookies[SESSION_COOKIE] : parseCookies(request.headers.get("cookie") ?? "").get(SESSION_COOKIE));
     const actingAgent = resolveActingAgent({
-      sessionAgentId: signedSession?.agentId ?? null,
+      sessionAgentId: signedSession?.agentId as AgentId | undefined ?? null,
       bodyAgentId: requestedAgentId,
     });
     const agentId = actingAgent.ok ? actingAgent.agentId : null;

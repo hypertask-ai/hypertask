@@ -2,6 +2,7 @@ import { verifyTaskAttachmentLinks } from "@/lib/storage/verifyTaskAttachmentLin
 import { isPlanLimitReachedError, isPlanLimitsEnabled, type PlanLimitContext } from "@/lib/planLimits";
 import type { Prisma } from "@prisma/client";
 import { IUrl } from '@/models/model';
+import type { TaskId } from '@/lib/ids';
 
 import prisma from "@/lib/prisma";
 import { measuredSizeString } from "@/lib/attachments/measuredSize";
@@ -24,7 +25,7 @@ if (method==="POST"){
   }
   try {
     const urlRecords = await db.url.createMany({
-        data: urlsToAdd.map(urlData => urlRowData(urlData, { taskId }))
+        data: urlsToAdd.map(urlData => urlRowData(urlData, { taskId } as { taskId: TaskId }))
         });
     return({
       status:200,
