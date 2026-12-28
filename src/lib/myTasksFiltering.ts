@@ -167,7 +167,7 @@ export const myTasksSortComparator = (
   now: Date = new Date(),
 ): ((a: MyTasksTask, b: MyTasksTask) => number) => {
   const { direction, field } = config.sort;
-  const dueDateAscending = compareMyTasksByDueDate(now.getTime());
+  const dueDateAscending = compareMyTasksByDueDate(now.getTime()) as unknown as (a: MyTasksTask, b: MyTasksTask) => number;
 
   return (a, b) => {
     let result = 0;

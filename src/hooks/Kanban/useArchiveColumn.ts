@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { postJson } from "@/lib/httpClient";
 import { notifyError } from "@/lib/errors/userError";
+import type { ProjectId, UserId } from "@/lib/ids";
 import type { ISection } from "@/models/model";
 import type { BoardTasksPayload } from "@/lib/firstScreen/boardPayload";
 import { reconcileActiveBoardTasks } from "@/lib/boardSync/reconcileActiveBoardQuery";
@@ -83,7 +84,7 @@ export function useArchiveColumn({ enabled, active, projectId, userId, onClose }
       const failure = `${failed.length} tickets not archived: ${failed.join(", ")}`;
       if (failed.length > 0) notifyError(new Error(failure), { action: "archive-column-tasks", fallback: failure, bucket: "user" });
       try {
-        await reconcileActiveBoardTasks(queryClient, snapshot.projectId, userId);
+        await reconcileActiveBoardTasks(queryClient, snapshot.projectId as ProjectId, userId as UserId);
       } catch (error) {
         notifyError(error, { action: "reconcile-archived-column", fallback: "Reload the board to see updated tickets" });
       }

@@ -11,6 +11,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useDescriptionAndCommentsContext } from "@/lib/contexts/TaskDetail/DescriptionProvider";
 import type { EmojiGifPickerEventDetail } from "./Components/EmojiGifPicker";
 import { inboxMessageForTask, shouldAdvanceAfterNotificationArchive } from "@/lib/taskDetailArchiveNavigation";
+import type { InboxMessage } from "@/lib/taskDetailArchiveNavigation";
+import type { INotification } from "@/models/model";
 import type { INotificationsFromTQ } from "@/hooks/Inbox/useGlobalFocusHandler";
 import { inboxDataQueryKey } from "@/lib/inboxQueryKeys";
 import { useMobileVisualViewport } from "@/hooks/General/useMobileVisualViewport";
@@ -120,7 +122,7 @@ export function useTaskDetailEditorState({
     currentTask?._count?.notifications > 0 ||
     (isInboxFlow &&
       !!inboxMessageForTask(
-        queryClient.getQueryData<INotificationsFromTQ>(inboxDataQueryKey(currentUser?.id))?.notifications,
+        queryClient.getQueryData<INotificationsFromTQ>(inboxDataQueryKey(currentUser?.id))?.notifications as (INotification & InboxMessage)[] | undefined,
         currentTask,
         currentUser?.id,
       ));

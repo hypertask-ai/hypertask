@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids';
 import { getMcpSkillContext } from '@/lib/mcp/skills/context';
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport';
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
@@ -255,7 +256,7 @@ export async function GET(request: NextRequest) {
       };
     });
     const [[mappedTask], relatedTasks, refreshedPullRequests, agentActivities, reusedKeyCollisions, skillContext] = await Promise.all([
-      nameMovedTicketKeys(ctx.user.id, [baseMappedTask]),
+      nameMovedTicketKeys(ctx.user.id as UserId, [baseMappedTask]),
       Promise.all(relations.map(async (relation) => {
         const outgoing = relation.sourceTaskId === resolvedTask.id;
         const relatedTask = outgoing

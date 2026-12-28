@@ -9,7 +9,7 @@ import {
   withMcpRouteMutationLease,
 } from "@/lib/mcp/routeWrapper";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
-import type { AgentId, UserId } from "@/lib/ids";
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
 import { findIdParamOutOfRange, idOutOfRangeMessage } from "@/lib/mcp/listParams";
 import { loadSessionUserRecord } from "@/lib/auth/sessionUserRecord";
 import { readTaskShare, shareTaskWithLink } from "@/lib/tasks/taskSharing";
@@ -19,7 +19,7 @@ const taskIdFromQuery = (request: NextRequest) => {
   const raw = request.nextUrl.searchParams.get("taskId");
   if (raw === null || !/^\d+$/.test(raw.trim())) return null;
   const taskId = Number(raw);
-  return Number.isSafeInteger(taskId) && taskId > 0 ? taskId : null;
+  return Number.isSafeInteger(taskId) && taskId > 0 ? taskId as TaskId : null;
 };
 
 export async function GET(request: NextRequest) {
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
       const result = await readTaskShare({
         taskId,
         currentUser: { id: ctx.user.id },
-        agentId: ctx.agentId,
+        agentId: ctx.agentId as AgentId | null,
         teamScope: ctx.teamScope,
       });
       if ("message" in result.body) {
@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
         () => shareTaskWithLink({
           taskId: body.taskId,
           currentUser,
-          agentId: ctx.agentId,
+          agentId: ctx.agentId as AgentId | null,
           teamScope: ctx.teamScope,
         }),
       );

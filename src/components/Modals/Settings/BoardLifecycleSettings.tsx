@@ -15,6 +15,7 @@ import {
   canLeaveBoard,
   canManageBoardLifecycle,
 } from "@/lib/boardManagement";
+import type { TeamId, UserId } from "@/lib/ids";
 import type { IProject } from "@/models/model";
 import { currentProjectAtom, currentUserAtom } from "@/store";
 import { getArchivedProjects } from "@/utils/api/archived";
@@ -49,16 +50,16 @@ const BoardLifecycleSettings = () => {
     () =>
       archivedProjectsForTeam(
         archivedQuery.data ?? [],
-        teamId,
-        currentUser?.id ?? null,
+        teamId as TeamId | null,
+        (currentUser?.id as UserId | undefined) ?? null,
       ),
     [archivedQuery.data, currentUser?.id, teamId],
   );
   const canManage = Boolean(
-    project && currentUser && canManageBoardLifecycle(project, currentUser.id),
+    project && currentUser && canManageBoardLifecycle(project, currentUser.id as UserId),
   );
   const canLeave = Boolean(
-    project && currentUser && canLeaveBoard(project, currentUser.id),
+    project && currentUser && canLeaveBoard(project, currentUser.id as UserId),
   );
 
   const refreshBoardData = useCallback(

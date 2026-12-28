@@ -22,6 +22,7 @@ import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { returnIfModalOrInputActive } from "@/utils/helperFunctions/helperFunctions";
 import { getInclusiveRange, toggleId } from "@/lib/kanbanBulkSelection";
 import { MIXED_BOARD_MESSAGE, sharedProjectId, taskBoardId } from "@/lib/myTasksBulkSelection";
+import type { TaskProjectRef } from "@/lib/myTasksBulkSelection";
 import { useUndoContext } from "@/hooks/General/useUndo";
 import globalAPIHandlers from "@/utils/api/global";
 import { useAssignTaskUser } from "@/hooks/Task Detail/useAssignTaskUser";
@@ -133,7 +134,7 @@ const MyTasksBulkSelectionProviderInner = ({
   );
 
   const selectedTasksSnapshot = useCallback(() => {
-    const visible = itemsRef.current;
+    const visible = itemsRef.current as (ITask & TaskProjectRef)[];
     return visible.filter((task) => selectedIds.has(task.id));
   }, [selectedIds]);
 
@@ -399,7 +400,7 @@ const MyTasksBulkSelectionProviderInner = ({
         }
         if (sourceSectionId === destinationSectionId) return;
         await moveTaskToSection.mutateAsync({
-          projectId: taskBoardId(task) ?? task.projectId,
+          projectId: taskBoardId(task as ITask & TaskProjectRef) ?? task.projectId,
           taskId: task.id,
           ticketNumber: task.ticketNumber,
           sourceSectionId,

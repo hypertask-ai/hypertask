@@ -8,7 +8,6 @@ import prisma from "@/lib/prisma";
 import { loadCurrentUser } from "@/lib/auth/currentUser";
 import { unauthorized } from "@/lib/api/response";
 import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
-import type { Agent, Project, Task, User } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
 const summarySelect = {
@@ -29,7 +28,7 @@ function settledValue<T>(result: PromiseSettledResult<T>): T {
   return result.value;
 }
 
-async function pagedSessions(request: NextRequest, userId: UserId | User["id"], ticketRowsEnabled: () => Promise<boolean>, noEmptyChats: boolean, agentId?: AgentId | Agent["id"]) {
+async function pagedSessions(request: NextRequest, userId: UserId, ticketRowsEnabled: () => Promise<boolean>, noEmptyChats: boolean, agentId?: AgentId) {
   const params = new URL(request.url).searchParams;
   const visible = {
     userId,
@@ -56,12 +55,12 @@ async function pagedSessions(request: NextRequest, userId: UserId | User["id"], 
   const limitText = params.get("limit") ?? "30";
   if (!/^[1-9]\d*$/.test(limitText) || Number(limitText) > 100) return invalid();
   const limit = Number(limitText);
-  const scope: { taskId?: TaskId | Task["id"] | null; projectId?: ProjectId | Project["id"] } = {};
+  const scope: { taskId?: TaskId | null; projectId?: ProjectId } = {};
   for (const key of ["taskId", "projectId"] as const) {
     if (!params.has(key)) continue;
     const value = params.get(key)!;
     if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) return invalid();
-    scope[key] = Number(value);
+    scope[key] = Number(value) as TaskId & ProjectId;
   }
   if (scope.projectId !== undefined && scope.taskId === undefined) scope.taskId = null;
   if (params.has("emptyOnly") && params.get("emptyOnly") !== "true") return invalid();
@@ -162,7 +161,7 @@ export async function GET(request: NextRequest) {
 
 
     if (new URL(request.url).searchParams.get("compat") === "htpr-6924") {
-      return await pagedSessions(request, userId, ticketRowsEnabled, true, currentUser?.agentId);
+      return await pagedSessions(request, userId as UserId, ticketRowsEnabled, true, currentUser?.agentId as AgentId | undefined);
     }
 
     const sessions = await prisma.chatSession.findMany({

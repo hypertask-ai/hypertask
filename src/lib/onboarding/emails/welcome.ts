@@ -51,13 +51,13 @@ export async function maybeSendWelcomeEmail(userId: UserId | number, opts?: { bo
         ],
         code: MCP_ADD_COMMAND,
         cta: { label: "Open my board", url: boardId ? `${baseUrl}/project?id=${boardId}` : `${baseUrl}/` },
-        unsubscribeUrl: unsubscribeUrl(userId, email),
+        unsubscribeUrl: unsubscribeUrl(userId as UserId, email),
       });
       await sendEmail({
         to: email,
         from: "Hypertask <notifications@hypertask.ai>",
         ...message,
-        headers: unsubscribeHeaders(userId, email),
+        headers: unsubscribeHeaders(userId as UserId, email),
         idempotencyKey: `htpr-7025/user/${userId}`,
       });
       sent = true;

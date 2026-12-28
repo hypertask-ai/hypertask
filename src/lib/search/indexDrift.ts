@@ -6,8 +6,8 @@ import {
 export type DriftPass = { date: string; found: number };
 export type DriftState = { afterId: number; found: number; results: DriftPass[]; countPostedOn?: string };
 export type DriftTask = {
-  id: number; title: string; status: string; ticketNumber: string | null;
-  uniqueIndex: number | null; projectId: ProjectId | number; updatedAt: string; commentCount: number;
+  id: TaskId; title: string; status: string; ticketNumber: string | null;
+  uniqueIndex: number | null; projectId: ProjectId; updatedAt: string; commentCount: number;
 };
 export type IndexedTaskTime = { updatedAt: string; keywordOnly?: boolean };
 export type CommentCopyLabels = {
@@ -59,10 +59,10 @@ export function commentsFollowTaskEdit(args: {
 }
 
 export async function syncTaskEditSearchIndex(args: {
-  taskId: TaskId | number; titleChanged: boolean; status?: unknown; ticketNumber?: unknown;
+  taskId: TaskId; titleChanged: boolean; status?: unknown; ticketNumber?: unknown;
   uniqueIndex?: unknown; projectId?: unknown;
-  upsertTask?: (taskId: TaskId | number) => Promise<unknown>;
-  upsertComments?: (taskId: TaskId | number) => Promise<unknown>;
+  upsertTask?: (taskId: TaskId) => Promise<unknown>;
+  upsertComments?: (taskId: TaskId) => Promise<unknown>;
 }): Promise<void> {
   await (args.upsertTask ?? upsertTaskToTurbopuffer)(args.taskId);
   if (commentsFollowTaskEdit(args)) await (args.upsertComments ?? upsertAllCommentsToTurbopuffer)(args.taskId);
@@ -81,8 +81,8 @@ export type DriftFailure = { id: number; stage: "task" | "comments"; message: st
 export async function advanceIndexDrift(args: {
   tasks: DriftTask[]; indexedTasks: Map<number, IndexedTaskTime | null>;
   indexedComments: Map<number, IndexedCommentCopy | null>; batchFull: boolean; maxReindex: number;
-  state: DriftState; reindexTask: (taskId: TaskId | number) => Promise<unknown>;
-  reindexComments: (taskId: TaskId | number) => Promise<unknown>; maxFailures?: number;
+  state: DriftState; reindexTask: (taskId: TaskId) => Promise<unknown>;
+  reindexComments: (taskId: TaskId) => Promise<unknown>; maxFailures?: number;
   commentDrift?: (task: DriftTask, indexed: IndexedCommentCopy | null) => boolean;
 }): Promise<{ state: DriftState; reindexed: number; passComplete: boolean; stopped: boolean; passFound: number | null; failed: DriftFailure[] }> {
   const state = { afterId: args.state.afterId, found: args.state.found, results: args.state.results, countPostedOn: args.state.countPostedOn };

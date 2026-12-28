@@ -16,23 +16,23 @@ export const EMPTY_MY_TASKS_VIEW_OVERDUE_COUNTS: MyTasksViewOverdueCounts = {
 };
 
 export type MyTasksScopeMembership = {
-  userId: UserId | number;
-  watchingIds: Set<TaskId | number>;
-  mentionedIds: Set<TaskId | number>;
+  userId: UserId;
+  watchingIds: Set<TaskId>;
+  mentionedIds: Set<TaskId>;
 };
 
-const creatorId = (task: { userId?: unknown }): UserId | number | null => {
+const creatorId = (task: { userId?: unknown }): UserId | null => {
   const value = task.userId;
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && /^\d+$/.test(value)) return Number(value);
+  if (typeof value === "number" && Number.isFinite(value)) return value as UserId;
+  if (typeof value === "string" && /^\d+$/.test(value)) return Number(value) as UserId;
   return null;
 };
 
 export function taskMatchesMyTasksScopes(
   task: {
-    id: TaskId | number;
+    id: TaskId;
     userId?: unknown;
-    assignees?: Array<{ userId?: UserId | number | null; agentId?: AgentId | string | null }>;
+    assignees?: Array<{ userId?: UserId | null; agentId?: AgentId | null }>;
   },
   scopes: MyTasksScope[] | undefined,
   membership: MyTasksScopeMembership,

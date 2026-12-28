@@ -1,4 +1,5 @@
-import type { AgentId, ProjectId, UserId } from "@/lib/ids";
+import type { Agent, Member, Project, User } from "@prisma/client";
+import type { ProjectId, UserId } from "@/lib/ids";
 import prisma from '@/lib/prisma';
 import {
   accessibleAgentMembershipWhere,
@@ -17,7 +18,7 @@ export const mcpAgentSelect = {
   photoURL: true,
 } as const;
 
-export function mcpVisibleAgentSelect(userId: UserId | number, projectId?: ProjectId | number) {
+export function mcpVisibleAgentSelect(userId: User["id"], projectId?: Project["id"]) {
   return {
     ...mcpAgentSelect,
     userId: true,
@@ -47,14 +48,14 @@ export function mapMcpAgent(agent: AgentRow): McpAgentSummary | undefined {
 export function mapVisibleMcpAgent(
   agent:
     | (NonNullable<AgentRow> & {
-        userId: UserId | number;
+        userId: Agent["userId"];
         visibility: AgentVisibility;
-        members: readonly { projectId: ProjectId | number }[];
+        members: readonly { projectId: Member["projectId"] }[];
       })
     | null
     | undefined,
-  userId: UserId | number,
-  projectId: ProjectId | number,
+  userId: User["id"],
+  projectId: Project["id"],
 ): McpAgentSummary | undefined {
   return agent && isAgentVisibleToUser(agent, userId as UserId, projectId as ProjectId)
     ? mapMcpAgent(agent)
@@ -62,8 +63,8 @@ export function mapVisibleMcpAgent(
 }
 
 export async function getMcpSessionAgentSummary(
-  agentId: AgentId | string | null,
-  userId: UserId | number
+  agentId: Agent["id"] | null,
+  userId: User["id"]
 ): Promise<McpAgentSummary | undefined> {
   if (!agentId) return undefined;
   const agentRow = await prisma.agent.findFirst({

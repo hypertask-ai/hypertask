@@ -1,3 +1,4 @@
+import type { TeamId, UserId } from '@/lib/ids'
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { NextRequest, NextResponse } from 'next/server'
@@ -86,10 +87,10 @@ export async function GET(request: NextRequest) {
       !teamScopedKeysEnabled
         ? Promise.resolve([])
         : scopedTeamId
-          ? getManagementKeyTeam(ctx.user.id, scopedTeamId).then((team) =>
+          ? getManagementKeyTeam(ctx.user.id as UserId, scopedTeamId as TeamId).then((team) =>
               team ? [team] : []
             )
-          : listManagementKeyTeams(ctx.user.id),
+          : listManagementKeyTeams(ctx.user.id as UserId),
     ])
 
     return NextResponse.json({
@@ -164,7 +165,7 @@ export async function POST(request: NextRequest) {
         )
       }
 
-      team = await getManagementKeyTeam(ctx.user.id, teamId)
+      team = await getManagementKeyTeam(ctx.user.id as UserId, teamId as TeamId)
       if (!team) {
         return NextResponse.json(
           { success: false, error: 'Team not found or access denied.' },
