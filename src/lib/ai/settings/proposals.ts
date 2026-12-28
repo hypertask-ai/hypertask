@@ -9,12 +9,12 @@ import { isTeamSettingChange, settingProposalCard, type SettingChange, type Sett
 import { assertTeamSettingsEnabled, issueTeamGrant } from "./team";
 
 const TTL_SECONDS = 900;
-const proposalKey = (userId: UserId | number, id: string) => `ai-setting:${userId}:${id}`;
+const proposalKey = (userId: UserId, id: string) => `ai-setting:${userId}:${id}`;
 
 type SettingProposalOperation = { action: "apply" | "undo"; id: string; committed?: boolean };
 type StoredProposal = SettingProposal & { operation?: SettingProposalOperation };
 
-async function operationReachedDatabase(userId: UserId | number, proposalId: string, operationId: string) {
+async function operationReachedDatabase(userId: UserId, proposalId: string, operationId: string) {
   const row = await prisma.aiSettingOperation.findFirst({ where: { id: operationId, userId, proposalId }, select: { id: true } });
   return Boolean(row);
 }
@@ -24,17 +24,17 @@ async function forgetOperation(operationId: string) {
     .catch((error) => console.error("[AI settings] operation receipt cleanup failed", error));
 }
 
-export async function assertSettingsEnabled(userId: UserId | number, agentId?: AgentId | string | null) {
+export async function assertSettingsEnabled(userId: UserId, agentId?: AgentId | null) {
   if (agentId || !(await isFeatureEnabled(HTPR_7622_AI_SETTINGS_FLAG, userId))) throw new Error("AI settings changes are not available for this account.");
 }
 
-export async function createSettingProposal(userId: UserId | number, sessionId: string, scope: SettingsScope, change: SettingChange) {
+export async function createSettingProposal(userId: UserId, sessionId: string, scope: SettingsScope, change: SettingChange) {
   await assertSettingsEnabled(userId);
   const session = await prisma.chatSession.findFirst({ where: { id: sessionId, userId, agentId: null }, select: { id: true } });
   if (!session) throw new Error("Open a personal AI chat first.");
   const current = await readSettingChange(userId, scope, change);
   if (current.value === change.value) throw new Error("That setting already has the requested value.");
-  const teamGrant = isTeamSettingChange(change) ? await issueTeamGrant(userId as UserId, scope, change, TTL_SECONDS) : undefined;
+  const teamGrant = isTeamSettingChange(change) ? await issueTeamGrant(userId, scope, change, TTL_SECONDS) : undefined;
   const proposal: SettingProposal = {
     id: randomUUID(), userId, sessionId, scope, change, label: current.label,
     before: current.value, after: change.value, status: "pending", ...(teamGrant ? { teamGrant } : {}),
@@ -44,20 +44,20 @@ export async function createSettingProposal(userId: UserId | number, sessionId: 
   return settingProposalCard(proposal);
 }
 
-export async function loadSettingProposal(userId: UserId | number, id: string) {
+export async function loadSettingProposal(userId: UserId, id: string) {
   await assertSettingsEnabled(userId);
   const redis = await getRedis();
   const raw = await redis.get(proposalKey(userId, id));
   if (!raw) throw new Error("This change expired or is not yours. Ask for a fresh proposal.");
   const proposal = JSON.parse(raw) as StoredProposal;
   if (proposal.userId !== userId || proposal.id !== id) throw new Error("Setting change not found.");
-  if (isTeamSettingChange(proposal.change)) await assertTeamSettingsEnabled(userId as UserId);
+  if (isTeamSettingChange(proposal.change)) await assertTeamSettingsEnabled(userId);
   const session = await prisma.chatSession.findFirst({ where: { id: proposal.sessionId, userId, agentId: null }, select: { id: true } });
   if (!session) throw new Error("Chat no longer available.");
   return proposal;
 }
 
-export async function actOnSettingProposal(userId: UserId | number, id: string, action: "apply" | "cancel" | "undo", scope?: SettingsScope) {
+export async function actOnSettingProposal(userId: UserId, id: string, action: "apply" | "cancel" | "undo", scope?: SettingsScope) {
   const redis = await getRedis();
   const key = proposalKey(userId, id);
   const lockKey = `${key}:lock`;

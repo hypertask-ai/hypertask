@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { checkMcpRateLimit, validateMcpAuth } from "@/lib/mcp/auth";
 import prisma from "@/lib/prisma";
-import { pruneCoreSmokeFixture } from "@/lib/productionSmoke/pruneFixture";
+import { pruneCoreSmokeFixture, type CoreSmokePruneFixture } from "@/lib/productionSmoke/pruneFixture";
 import {
   CORE_SMOKE_AGENT_NAME,
   CORE_SMOKE_ALT_SECTION,
@@ -164,7 +164,7 @@ export async function POST(request: NextRequest) {
     result = await withCoreSmokeLock(`${projectId}:${taskId}`, async (signal) => {
         const runPrune = async () => {
           try {
-            await pruneCoreSmokeFixture({ taskId, userId: user.id, agentId: agent.id }, prisma);
+            await pruneCoreSmokeFixture({ taskId, userId: user.id, agentId: agent.id } as CoreSmokePruneFixture, prisma);
           } catch (error) {
             console.error("[core-actions-smoke] Fixture prune failed:", {
               error: error instanceof Error ? error.message : "unknown error",

@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { hasValidCronAuthorization } from "@/lib/cronAuthorization";
 import type { AiRequestUser } from "@/app/api/ai/_lib/requestUser";
+import type { AgentId } from "@/lib/ids";
 import { verifyHeartbeatExecutionReservation } from "@/app/api/ai/_lib/heartbeatExecution";
 
 export async function getCronServiceRequestUser(
@@ -15,7 +16,7 @@ export async function getCronServiceRequestUser(
   ) {
     return null;
   }
-  const agentId = request.headers.get("x-hypertask-heartbeat-agent-id");
+  const agentId = request.headers.get("x-hypertask-heartbeat-agent-id") as AgentId | null;
   const claimedAtHeader = request.headers.get(
     "x-hypertask-heartbeat-claimed-at"
   );
