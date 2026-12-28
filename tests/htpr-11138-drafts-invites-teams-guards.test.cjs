@@ -57,12 +57,14 @@ test("an autosave without a base timestamp still needs a reachable, live task", 
   const lookups = [];
   const upserts = [];
   const live = { id: 101, projectId: 15, status: "Normal", updatedAt: new Date(), createdAt: new Date(0) };
-  const autosave = (task) => send(load("drafts/updateDraft", {
-    task: { findFirst: async (args) => { lookups.push(args.where); return task; } },
-    drafts: { upsert: async (args) => { upserts.push(args); return args.create; } },
-  }, {
+  const autosave = (task) => send(callAppRoute(loadModule("src/app/api/drafts/updateDraft/route.ts", {
+    "@/lib/prisma": { default: {
+      task: { findFirst: async (args) => { lookups.push(args.where); return task; } },
+      drafts: { upsert: async (args) => { upserts.push(args); return args.create; } },
+    } },
+    "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
     "@/utils/controllers/projects/getAllIncludes": { taskWriteAccessWhere: () => access },
-  }), { content: "<p>x</p>", taskId: 101, type: "Comment", projectId: 999 });
+  })), { content: "<p>x</p>", taskId: 101, type: "Comment", projectId: 999 });
 
   for (const task of [null, { ...live, status: "Deleted" }]) {
     assert.deepEqual(await autosave(task), { status: 200, body: { skipped: true, stale: true } });

@@ -14,7 +14,6 @@
     "src/pages/api/comments/updateComment.ts",
     "src/pages/api/drafts/deleteDrafts.ts",
     "src/pages/api/drafts/getDrafts.ts",
-    "src/pages/api/drafts/updateDraft.ts",
     "src/pages/api/estimate/setEstimate.ts",
     "src/pages/api/favorites/addEditFavorites.ts",
     "src/pages/api/favorites/reorderFavorites.ts",
