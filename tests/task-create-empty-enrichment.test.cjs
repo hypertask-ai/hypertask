@@ -1,46 +1,15 @@
 const { withStubs } = require("./helpers/stub-map.cjs");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const Module = require("node:module");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const { loadSharedRoute } = require("./helpers/groupb-route.cjs");
 const { withNativeGet } = require("./helpers/app-route-pages.cjs");
 
-const root = path.resolve(__dirname, "..");
-
-function compile(relativePath) {
-  return ts.transpileModule(
-    fs.readFileSync(path.join(root, relativePath), "utf8"),
-    {
-      compilerOptions: {
-        esModuleInterop: true,
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2020,
-      },
-    },
-  ).outputText;
-}
-
-function execute(javascript, stubs) {
+function load(file, stubs = {}) {
   stubs = withStubs({ "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertProjectTicketRoom: async () => {} }, "@/lib/storage/verifyTaskAttachmentLinks": { verifyTaskAttachmentLinks: async () => new Map() } }, stubs);
   stubs = withStubs({ "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (html) => html } }, stubs);
   stubs = withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs);
-  const originalLoad = Module._load;
-  Module._load = (request, parent, isMain) =>
-    stubs[request] ?? originalLoad(request, parent, isMain);
-  try {
-    const mod = { exports: {} };
-    new Function("module", "exports", "require", javascript)(
-      mod,
-      mod.exports,
-      (request) => stubs[request] ?? require(request),
-    );
-    return mod.exports;
-  } finally {
-    Module._load = originalLoad;
-  }
+  return loadModule(file, stubs);
 }
 
 function responseHarness() {
@@ -136,11 +105,11 @@ function loadCreateRoute() {
   };
   const sharedRoute = loadSharedRoute(async () => ({ userId: 6 }));
   const stubs = {
-    "@/utils/controllers/tasks/parentTaskAccess": execute(compile("src/utils/controllers/tasks/parentTaskAccess.ts"), {}),
+    "@/utils/controllers/tasks/parentTaskAccess": load("src/utils/controllers/tasks/parentTaskAccess.ts"),
     "@/lib/auth/desktopCliTokenUser": { getDesktopCliTokenUser: async () => null, logDesktopCliAuthorization() {} },
     "@/lib/api/task-writes/route": sharedRoute,
     "./route": sharedRoute,
-    "@/lib/ai/composeTaskTarget": execute(compile("src/lib/ai/composeTaskTarget.ts"), {}),
+    "@/lib/ai/composeTaskTarget": load("src/lib/ai/composeTaskTarget.ts"),
     "@prisma/client": {
       Prisma: { PrismaClientKnownRequestError: class extends Error {} },
     },
@@ -244,22 +213,18 @@ function loadCreateRoute() {
     },
   };
 
-  stubs["./create-global-effects"] = execute(
-    compile("src/lib/api/task-writes/create-global-effects.ts"), stubs,
-  );
-  stubs["@/lib/api/task-writes/create-global"] = execute(
-    compile("src/lib/api/task-writes/create-global.ts"), stubs,
-  );
+  stubs["./create-global-effects"] = load("src/lib/api/task-writes/create-global-effects.ts", stubs);
+  stubs["@/lib/api/task-writes/create-global"] = load("src/lib/api/task-writes/create-global.ts", stubs);
 
   let createHandler;
-  stubs["@/lib/api/task-writes/read-query"] = execute(compile("src/lib/api/task-writes/read-query.ts"), {});
+  stubs["@/lib/api/task-writes/read-query"] = load("src/lib/api/task-writes/read-query.ts");
   stubs["@/lib/api/task-writes/appRoute"] = {
     appTaskWriteHandlers: (routes) => {
       createHandler = sharedRoute.taskWriteHandler(routes);
       return {};
     },
   };
-  const route = execute(compile("src/app/api/tasks/createGlobally/route.ts"), stubs);
+  const route = load("src/app/api/tasks/createGlobally/route.ts", stubs);
 
   return {
     handler: withNativeGet(createHandler, route),
@@ -300,11 +265,11 @@ async function createTask(handler, body, response) {
 
 function loadNotificationRoute() {
   const sharedRoute = loadSharedRoute(async () => ({ userId: 6 }));
-  const allRead = execute(
-    compile("src/lib/api/notification-writes/all-read.ts"),
+  const allRead = load(
+    "src/lib/api/notification-writes/all-read.ts",
     {
       "@/lib/api/task-writes/route": sharedRoute,
-      "./response": execute(compile("src/lib/api/notification-writes/response.ts"), {}),
+      "./response": load("src/lib/api/notification-writes/response.ts"),
       "@/utils/controllers/notifications/getAllWithDecisions": {
         __esModule: true,
         default: async () => ({ status: 200, json: [] }),
