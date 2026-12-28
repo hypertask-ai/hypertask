@@ -27,6 +27,7 @@ const response = () => {
 test("resetRanks skips a task deleted concurrently instead of 500ing (HTPR-5310)", async () => {
   const updated = [];
   const prisma = {
+    user: { findUnique: async ({ where }) => ({ id: where.id }) },
     task: {
       findMany: async () => [
         { projectId: 15 },

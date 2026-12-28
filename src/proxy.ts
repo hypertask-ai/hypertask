@@ -443,21 +443,6 @@ async function authMiddleware(request: NextRequest, session: Awaited<ReturnType<
     return NextResponse.redirect(new URL('/', request.url));
   }
 
-
-  if (previousBoard?.value && currentPath === "/") {
-    console.log('🔄 Restoring previous board');
-    const url = request.nextUrl.clone();
-    const [projectId, view] = previousBoard.value.split('|&|');
-    if (projectId) {
-      url.pathname = "project";
-      url.searchParams.set("id", projectId.split("-")[1]);
-      if (view && view.length > 0 && view !== "undefined") {
-        url.searchParams.set("view", view);
-      }
-      return NextResponse.redirect(url);
-    }
-  }
-
   return NextResponse.next();
 }
 

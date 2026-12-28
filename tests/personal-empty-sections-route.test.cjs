@@ -9,6 +9,7 @@ const cleanup = { after: (fn) => test.after(fn) };
 let activeFixture;
 
 const prisma = {
+  user: { findUnique: async ({ where }) => ({ id: where.id }) },
   view: {
     findFirst: async (args) => {
       activeFixture.calls.findFirst.push(args);
