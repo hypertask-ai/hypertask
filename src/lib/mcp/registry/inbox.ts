@@ -104,7 +104,8 @@ export const inboxSeenOperation = {
 const notificationIdsRequestSchema = z.object({ notification_ids: z.array(z.number().int().positive().max(DATABASE_INT_MAX)).min(1) }).strict();
 
 function notificationId(value: unknown): number | null {
-  return typeof value === 'string' && value.startsWith('0') ? null : parseInt32Id(value);
+  if (typeof value === 'string' && !/^[1-9]\d*$/.test(value)) return null;
+  return parseInt32Id(value);
 }
 
 function withinReminderWindow(remindAt: Date) {

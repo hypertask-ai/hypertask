@@ -509,8 +509,6 @@ test('diagnostics preserve internal responses, immutable headers, non-responses 
   assert.equal(immutable.headers.has('Server-Timing'), false)
   const value = { fixture: true }
   assert.equal(await h.wrapper.wrapMcpRoute(async () => value)(h.request()), value)
-  const failed = await h.wrapper.wrapMcpRoute(async () => { throw new Error('Invalid `prisma.task` call') })(h.request())
-  assert.equal(failed.status, 500)
-  assert.ok(failed.headers.get('X-Request-Id'))
-  assert.doesNotMatch(await failed.text(), /prisma/)
+  const error = new Error('fixture failure')
+  await assert.rejects(h.wrapper.wrapMcpRoute(async () => { throw error })(h.request()), actual => actual === error)
 })

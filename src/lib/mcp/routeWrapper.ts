@@ -4,7 +4,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomBytes } from 'node:crypto'
 import jwt from 'jsonwebtoken'
 import type { NextRequest, NextResponse } from 'next/server'
-import { internalServerProblem, withProblemContentType } from '@/lib/api/problemDetails'
+import { withProblemContentType } from '@/lib/api/problemDetails'
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { attachRequestId } from '@/lib/api/requestId'
 import {
@@ -95,10 +95,6 @@ export function reportServerFault(request: Request, error: unknown): void {
   }
 }
 
-function isNextControlFlow(error: unknown): boolean {
-  return error instanceof Error && 'digest' in error && typeof error.digest === 'string'
-}
-
 export function wrapMcpRoute<Args extends unknown[], Result>(
   legacy: (request: NextRequest, ...args: Args) => Promise<Result>,
 ): (request: NextRequest, ...args: Args) => Promise<Result | NextResponse> {
@@ -127,8 +123,7 @@ export function wrapMcpRoute<Args extends unknown[], Result>(
           return withRateLimitHeaders(refusalResponse(refusal, request), input, request)
         }
         reportServerFault(input, error)
-        if (operationContext || isNextControlFlow(error)) throw error
-        return withRateLimitHeaders(internalServerProblem(error, request), input, request)
+        throw error
       }
     }
     if (operationContext || !shouldUseMcpRouteWrapper(request)) return execute(request)

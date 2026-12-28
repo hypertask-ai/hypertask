@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DATABASE_INT_MAX } from '@/lib/ids';
+import { DATABASE_INT_MAX } from '../../ids';
 import { ticketNumberSchema } from '../../mcp-server/validations/common/task-identification';
 import { buildFieldError } from '../fieldError';
 import { responseObject } from './list-fields';

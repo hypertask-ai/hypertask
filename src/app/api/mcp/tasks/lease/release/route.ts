@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
   const parsed = leaseReleaseBodySchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { success: false, error: parsed.error.issues[0].message },
+      { success: false, code: 'invalid_field', error: parsed.error.issues[0].message },
       { status: 400 }
     );
   }
