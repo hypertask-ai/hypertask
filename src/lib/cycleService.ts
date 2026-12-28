@@ -73,6 +73,25 @@ export const cycleJson = (cycle: CycleSummary | null) =>
       }
     : null;
 
+const findWindowCycles = (db: CycleDb, projectId: ProjectId | number, today: Date) =>
+  db.cycle.findMany({
+    where: {
+      projectId,
+      endDate: { gt: today },
+    },
+    orderBy: { startDate: "asc" },
+    take: CYCLE_WINDOW_SIZE,
+  });
+
+const cycleOverview = (enabled: boolean, cycles: readonly Cycle[], today: Date) => {
+  const window = resolveCycleWindow(cycles, today);
+  return {
+    enabled,
+    current: cycleJson(window.current),
+    next: cycleJson(window.next),
+  };
+};
+
 export const getProjectCycleOverview = async (
   projectId: ProjectId | number,
   now: Date = new Date(),
@@ -84,22 +103,10 @@ export const getProjectCycleOverview = async (
       where: { id: projectId },
       select: { cyclesEnabled: true },
     }),
-    db.cycle.findMany({
-      where: {
-        projectId,
-        endDate: { gt: today },
-      },
-      orderBy: { startDate: "asc" },
-      take: CYCLE_WINDOW_SIZE,
-    }),
+    findWindowCycles(db, projectId, today),
   ]);
   if (!project) return null;
-  const window = resolveCycleWindow(cycles, today);
-  return {
-    enabled: project.cyclesEnabled,
-    current: cycleJson(window.current),
-    next: cycleJson(window.next),
-  };
+  return cycleOverview(project.cyclesEnabled, cycles, today);
 };
 
 export const assertCycleAssignable = async (
@@ -123,7 +130,8 @@ export const setProjectCyclesEnabled = async (
   enabled: boolean,
   now: Date = new Date(),
 ) => {
-  await prisma.$transaction(async (tx) => {
+  const today = utcDate(now);
+  return prisma.$transaction(async (tx) => {
     await lockProjectCycles(tx, projectId);
     const project = await tx.project.findUnique({
       where: { id: projectId },
@@ -133,10 +141,9 @@ export const setProjectCyclesEnabled = async (
 
     if (!enabled) {
       await tx.project.update({ where: { id: projectId }, data: { cyclesEnabled: false } });
-      return;
+      return cycleOverview(false, await findWindowCycles(tx, projectId, today), today);
     }
 
-    const today = utcDate(now);
     let current = await tx.cycle.findFirst({
       where: {
         projectId,
@@ -149,7 +156,7 @@ export const setProjectCyclesEnabled = async (
       current = await findOrCreateCycle(tx, projectId, startOfUtcWeek(today));
     }
 
-    await findOrCreateCycle(tx, projectId, utcDate(current.endDate));
+    const next = await findOrCreateCycle(tx, projectId, utcDate(current.endDate));
     await tx.cycle.updateMany({
       where: {
         projectId,
@@ -159,9 +166,8 @@ export const setProjectCyclesEnabled = async (
       data: { rolledOverAt: now },
     });
     await tx.project.update({ where: { id: projectId }, data: { cyclesEnabled: true } });
+    return cycleOverview(true, [current, next], today);
   });
-
-  return getProjectCycleOverview(projectId, now);
 };
 
 const rolloverOneProjectCycle = async (
