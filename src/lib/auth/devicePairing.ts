@@ -9,6 +9,7 @@ import { HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG } from "@/lib/flags/definitions/htp
 import { HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG } from "@/lib/flags/definitions/htpr-10287-device-login-unpin";
 import { getManagementKeyTeam } from "@/lib/mcp/managementKeyTeamScope";
 import { encryptSecret, decryptSecret } from "@/lib/crypto/byokCipher";
+import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 import { agentTokenCredentialFields, createMcpToken, verifyMcpJwtToken, MCP_TOKEN_ISSUED_AT_MS_CLAIM } from "@/lib/mcp/auth/verifyJwt";
 import { enqueueBoardCreated, processAnalyticsIntentSoon } from "@/lib/telemetry/savedWork";
 import { starterBoardSections, createProjectViewAndCreateDefault } from "@/utils/controllers/projects/create";
@@ -177,7 +178,7 @@ async function createStarterBoard(tx: Prisma.TransactionClient, ownerId: UserId 
 
 type BoardChoice = { projectId?: ProjectId | number; agentName?: string };
 
-export async function devicePairingTeamScope(ownerId: UserId | number, teamId: TeamId | string, tx: Pick<typeof prisma, "team">) {
+export async function devicePairingTeamScope(ownerId: UserId | number, teamId: TeamId | string, tx: Pick<typeof prisma, "team">): Promise<AgentTokenTeamScope | null> {
   if (!await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, ownerId)) {
     const grant = await getManagementKeyTeam(ownerId, teamId, tx);
     if (!grant) throw new DevicePairingError("access_denied", 403);
