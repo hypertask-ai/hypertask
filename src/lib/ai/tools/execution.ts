@@ -100,6 +100,11 @@ export async function resolveTaskForTool(
   user: AuthedUser,
   input: ToolTaskIdentifierInput
 ): Promise<ResolveTaskForToolResult> {
+  function settledValue<T>(result: PromiseSettledResult<T>): T {
+    if (result.status === "rejected") throw result.reason;
+    return result.value;
+  }
+
   const ticketNumber = input.ticket_number?.trim();
   const hasTaskId = input.task_id != null;
   const hasTicketNumber = Boolean(ticketNumber);
@@ -128,18 +133,22 @@ export async function resolveTaskForTool(
     }
 
     try {
-      const ticketMatch = ticketNumber
-        ? await findTaskByIdentifier(user, {
-          ticket_number: ticketNumber,
-          ...(hasProjectId ? { project_id: input.project_id } : {}),
-        })
-        : null;
-      const taskMatch = hasTaskId
-        ? await findTaskByIdentifier(user, {
-          task_id: input.task_id,
-          ...(hasProjectId ? { project_id: input.project_id } : {}),
-        })
-        : null;
+      const [ticketMatchResult, taskMatchResult] = await Promise.allSettled([
+        ticketNumber
+          ? findTaskByIdentifier(user, {
+            ticket_number: ticketNumber,
+            ...(hasProjectId ? { project_id: input.project_id } : {}),
+          })
+          : Promise.resolve(null),
+        hasTaskId
+          ? findTaskByIdentifier(user, {
+            task_id: input.task_id,
+            ...(hasProjectId ? { project_id: input.project_id } : {}),
+          })
+          : Promise.resolve(null),
+      ]);
+      const ticketMatch = settledValue(ticketMatchResult);
+      const taskMatch = settledValue(taskMatchResult);
       const unscopedTaskMatch =
         hasTaskId && hasProjectId && !taskMatch
           ? await findTaskByIdentifier(user, { task_id: input.task_id })

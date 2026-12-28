@@ -45,6 +45,11 @@ async function authenticate(request: NextRequest) {
   return { response: null, ctx };
 }
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
   try {
@@ -64,7 +69,7 @@ export async function GET(request: NextRequest) {
     }
     const projectId = query.data.project_id;
 
-    const [access, customFields] = await Promise.all([
+    const [accessResult, customFieldsResult] = await Promise.allSettled([
       validateProjectAccess(
         projectId,
         auth.ctx.user.id,
@@ -72,12 +77,14 @@ export async function GET(request: NextRequest) {
       ),
       getCustomFieldsForProject(projectId),
     ]);
+    const access = settledValue(accessResult);
     if (access.error) {
       return NextResponse.json(
         { success: false, error: access.error.message },
         { status: access.error.status }
       );
     }
+    const customFields = settledValue(customFieldsResult);
     return NextResponse.json({ success: true, projectId, customFields });
   } catch (error) {
     reportMcpOperationCrash(request, error);
