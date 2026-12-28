@@ -23,6 +23,7 @@ function harness() {
     section: [], labels: [],
   }));
   const sections = projects.map(project => ({ id: project.id, projectId: project.id, section_title: "Todo", ranking: "A0100", visibility: true, deleted: false }));
+  projects.forEach(project => { project.section = sections.filter(section => section.projectId === project.id); });
   const tasks = projects.map(project => ({ id: project.id * 10, projectId: project.id, project, title: `Task ${project.id}`, ranking: "A0200", status: "Normal", deletedAt: null, updatedAt: new Date(), uniqueIndex: 1, sectionId: project.id, description_: { content: "" } }));
   const comments = tasks.map(task => ({ id: task.id * 10, taskId: task.id, task }));
   const pages = projects.map(project => ({ projectId: project.id, project, publicId: `page-${project.id}`, title: "Board notes", archived: false, taskId: project.id * 10, task: tasks.find(task => task.projectId === project.id) }));
@@ -359,6 +360,7 @@ test("defaults reject foreign section, retain board-constrained ranking, and log
   assert.ok(matches(h.projects[0], ranking.where.project));
   assert.ok(!matches(h.projects[2], ranking.where.project));
   h.projects[0].id = 17;
+  h.projects[0].section = [];
   assert.equal((await h.call("defaults", h.token(), { query: { projectId: "17" } })).statusCode, 404);
   assert.equal(outcomes().at(-1).status, 404);
 });

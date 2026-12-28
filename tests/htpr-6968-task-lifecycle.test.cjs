@@ -64,7 +64,7 @@ function fixture(kind, scenario) {
     user: { findUnique: record("user", scenario.noUser ? null : actor) },
     agent: { findFirst: record("agent", scenario.unownedAgent ? null : { id: "owned", userId: 985, displayName: "Agent" }) },
     project: {
-      findFirst: record("project", scenario.denied ? null : { id: 15 }),
+      findFirst: record("project", scenario.denied ? null : (args) => ({ id: 15, ...(args.select?.section ? { section: [section] } : {}) })),
       findUnique: async (args) => {
         const { firstTaskPointerTaskId, ...select } = args.select;
         assert.equal(firstTaskPointerTaskId, true);
@@ -302,9 +302,23 @@ test("createGlobally GET keeps the pinned section and rank defaults", async () =
     assert.deepEqual({ response, effects: clean(after.effects) }, {
       response: { status: 200, body: { section: "Todo", ranking: "new-rank", sectionId: 8 }, headers: { "server-timing": "total;dur=0.0" } },
       effects: [
-        ["project", { where: { id: 15, status: "Normal", ownerId: 985, agentId: null, AND: [{ ownerId: 985 }] }, select: { id: true } }],
-        ["section", { where: { id: 8, projectId: 15, visibility: true, deleted: false } }],
-        ["rank-task", { where: { sectionId: 8, projectId: 15, status: "Normal", project: { ownerId: 985 } }, orderBy: { ranking: "asc" } }],
+        ["project", {
+          relationLoadStrategy: "join",
+          where: { id: 15, status: "Normal", ownerId: 985, agentId: null, AND: [{ ownerId: 985 }] },
+          select: {
+            id: true,
+            section: {
+              where: { visibility: true, deleted: false },
+              orderBy: { ranking: "asc" },
+              select: { id: true, section_title: true },
+            },
+          },
+        }],
+        ["rank-task", {
+          where: { sectionId: 8, projectId: 15, status: "Normal", project: { ownerId: 985 } },
+          orderBy: { ranking: "asc" },
+          select: { id: true, ranking: true },
+        }],
         ["rank", null, "old-rank"],
       ],
     });
