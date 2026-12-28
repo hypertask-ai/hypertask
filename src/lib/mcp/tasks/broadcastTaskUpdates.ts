@@ -1,5 +1,5 @@
 import type { Task } from "@prisma/client";
-import { projectIdSchema, taskIdSchema } from "@/lib/ids";
+import { projectIdSchema, taskIdSchema, type UserId } from "@/lib/ids";
 import {
   broadcastBoardChange,
   broadcastTaskChange,
@@ -20,7 +20,7 @@ export async function broadcastTaskUpdates(
     task: broadcastTaskChange,
   },
 ): Promise<void> {
-  const payload = { originUserId };
+  const payload = { originUserId } as { originUserId: UserId };
   const projectIds = [...new Set(tasks.map((task) => projectIdSchema.parse(task.projectId)))];
   const taskIds = tasks.map((task) => taskIdSchema.parse(task.id));
 

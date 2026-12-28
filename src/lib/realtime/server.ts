@@ -98,7 +98,7 @@ export async function broadcastBoardChange(
 
 export async function broadcastTaskChange(
   taskId: TaskId | number | null | undefined,
-  payload?: { originUserId?: UserId | number }
+  payload?: { originUserId?: UserId }
 ): Promise<void> {
   if (taskId == null) return;
   await broadcast(taskChannel(taskId), TASK_EVENT, payload);
@@ -113,8 +113,8 @@ export async function broadcastTaskComment(
 }
 
 export async function broadcastTimeChange(
-  taskId: TaskId | number | null | undefined,
-  projectId?: ProjectId | number | null
+  taskId: TaskId | null | undefined,
+  projectId?: ProjectId | null
 ): Promise<void> {
   if (taskId == null) return;
   await broadcast(timeTaskChannel(taskId), TIME_EVENT);
@@ -122,8 +122,8 @@ export async function broadcastTimeChange(
 }
 
 export async function broadcastInboxChange(
-  userId: UserId | number | null | undefined,
-  payload?: { originUserId?: UserId | number },
+  userId: UserId | null | undefined,
+  payload?: { originUserId?: UserId },
   excludeSocketId?: string
 ): Promise<void> {
   if (userId == null) return;

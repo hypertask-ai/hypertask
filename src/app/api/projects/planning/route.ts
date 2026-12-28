@@ -76,7 +76,7 @@ const planningResponse = async (projectId: ProjectId | number, userId: UserId | 
   const [project, canManage, cycles] = await Promise.all([
     projectPromise,
     isProjectAdmin(userId, projectId),
-    getProjectCycleOverview(projectId),
+    getProjectCycleOverview(projectId as ProjectId),
   ]);
   if (!project) return null;
 
@@ -163,7 +163,7 @@ async function updatePlanning(request: NextRequest) {
     if (body.enabled === undefined) {
       return invalid("enabled must be a boolean");
     }
-    await setProjectCyclesEnabled(projectId, body.enabled);
+    await setProjectCyclesEnabled(projectId as ProjectId, body.enabled);
   } else if (body.action === "set_target_date") {
     const targetDate = body.targetDate === null ? null : parseDateOnly(body.targetDate);
     if (body.targetDate !== null && !targetDate) {

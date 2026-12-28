@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { BoardAccessError, mutateBoardAccessNotification } from "@/lib/agents/boardAccessRequests/service";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -48,7 +49,7 @@ const route = taskWriteRoute({
       } catch (error) {
         if (!(error instanceof BoardAccessError)) throw error;
         if (committedAccessIds.length > 0) {
-          void broadcastInboxChange(session.userId, { originUserId: session.userId },
+          void broadcastInboxChange(session.userId as UserId, { originUserId: session.userId as UserId },
             socketIdFromHeader(request.rawHeaders ? request.rawHeaders["x-socket-id"] : request.headers.get("x-socket-id")));
         }
         return NextResponse.json({
@@ -111,8 +112,8 @@ const route = taskWriteRoute({
 
     const excludeSocketId = socketIdFromHeader(request.rawHeaders ? request.rawHeaders["x-socket-id"] : request.headers.get("x-socket-id"));
     void broadcastInboxChange(
-      session.userId,
-      { originUserId: session.userId },
+      session.userId as UserId,
+      { originUserId: session.userId as UserId },
       excludeSocketId
     );
 

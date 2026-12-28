@@ -169,7 +169,7 @@ export async function updateTaskSingle(
         if (typeof requestedMutation.cycleId === "number") {
           await assertCycleAssignable(
             tx,
-            (requestedMutation.projectId as number | undefined) ?? oldTask.projectId,
+            (requestedMutation.projectId as ProjectId | undefined) ?? oldTask.projectId as ProjectId,
             requestedMutation.cycleId,
           );
         }

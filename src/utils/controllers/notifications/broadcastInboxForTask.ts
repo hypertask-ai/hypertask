@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { broadcastInboxChange } from "@/lib/realtime/server";
 
@@ -16,6 +17,6 @@ export async function broadcastInboxForTask(
     ).map((row) => row.userId);
 
   await Promise.all(
-    Array.from(new Set(ids)).map((userId) => broadcastInboxChange(userId))
+    Array.from(new Set(ids)).map((userId) => broadcastInboxChange(userId as UserId))
   );
 }

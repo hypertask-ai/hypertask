@@ -454,7 +454,7 @@ export async function POST(request: NextRequest) {
     const sessionAgent = await getMcpSessionAgentSummary(ctx.agentId, user.id);
 
     void broadcastBoardChange(task.projectId, { originUserId: user.id });
-    void broadcastTaskChange(task.id, { originUserId: user.id });
+    void broadcastTaskChange(task.id, { originUserId: user.id as LeaseUserId });
 
     return NextResponse.json(
       {

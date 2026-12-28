@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids';
 import type { CommentFanoutContext } from './commentFanoutTypes';
 
 export async function prepareCommentNotifications(context: CommentFanoutContext) {
@@ -6,8 +7,8 @@ export async function prepareCommentNotifications(context: CommentFanoutContext)
   const { task, creatorId, creatorIdNum, taskId, agentId, inboundEmailId, agentRunActivity, agentRunSelection, agentRunReplayComment, hyperAiId } = context;
   const { comment, resolvedDirectReplyUserId } = context.transactionResult;
   if (resolvedDirectReplyUserId != null) {
-    void broadcastInboxChange(resolvedDirectReplyUserId, {
-      originUserId: creatorId,
+    void broadcastInboxChange(resolvedDirectReplyUserId as UserId, {
+      originUserId: creatorId as UserId,
     });
   }
   await recordHyperAiCommentOrigin({
@@ -62,7 +63,7 @@ export async function prepareCommentNotifications(context: CommentFanoutContext)
       },
     });
     if (cleared.count > 0) {
-      void broadcastInboxChange(creatorIdNum, { originUserId: creatorIdNum });
+      void broadcastInboxChange(creatorIdNum as UserId, { originUserId: creatorIdNum as UserId });
       void broadcastBoardChange(task.projectId, {
         originUserId: creatorIdNum,
       });

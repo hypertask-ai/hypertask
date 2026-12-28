@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { isQuestionComment, toLines } from "@/lib/inboxDecisions";
@@ -116,7 +117,7 @@ export async function sweepValentinWaitingOn(): Promise<number> {
     void broadcastTaskChange(task.id);
   }
   if (changed.length) {
-    void broadcastInboxChange(VALENTIN_USER_ID);
+    void broadcastInboxChange(VALENTIN_USER_ID as UserId);
   }
   return changed.length;
 }

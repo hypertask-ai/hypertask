@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import type { SessionUser } from "@/lib/auth/getSessionUser";
 import { BoardAccessError, mutateBoardAccessNotification } from "@/lib/agents/boardAccessRequests/service";
@@ -8,7 +9,7 @@ export async function boardAccessNotificationWrite(session: SessionUser, id: unk
   try {
     const row = await mutateBoardAccessNotification(session, Number(id), taskId, change);
     if (!row) return null;
-    await broadcastInboxChange(session.userId, { originUserId: session.userId }).catch(() => {});
+    await broadcastInboxChange(session.userId as UserId, { originUserId: session.userId as UserId }).catch(() => {});
     return NextResponse.json(row);
   } catch (error) {
     if (!(error instanceof BoardAccessError)) throw error;
