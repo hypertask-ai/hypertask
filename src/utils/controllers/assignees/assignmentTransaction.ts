@@ -91,6 +91,7 @@ export async function isAssignmentTaskStale(
     "taskId" | "expectedProjectId" | "expectedSectionId"
   > & { requireNormal?: boolean },
 ): Promise<boolean> {
+  if (expectedProjectId === undefined && expectedSectionId === undefined) return false;
   const currentTask = await tx.task.findUnique({
     where: { id: taskId },
     select: { projectId: true, sectionId: true, status: true },
