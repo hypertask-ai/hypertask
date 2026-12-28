@@ -27,7 +27,7 @@ import {
   provisionGuestBoard,
   type GuestUserRecord,
 } from "@/lib/demo/provisionGuest";
-import type { ProjectId, UserId } from "@/lib/ids";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -196,9 +196,9 @@ async function getExistingGuest(request: NextRequest) {
     boardUrl: `/project?id=${project.id}`,
     uniqueIdentifier: project.uniqueIdentifier,
     owner: {
-      userId: user.id,
+      userId: user.id as UserId,
       googleAccountId,
-      teamId: project.teamId,
+      teamId: project.teamId as TeamId,
     },
   };
 }
