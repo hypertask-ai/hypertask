@@ -376,7 +376,7 @@ export type ActivityRunWithContext = AgentRun & {
 
 function activityRunContext(run: ActivityRunWithContext): AgentRunContext {
   if (run.taskId !== null && run.chatSessionId === null) {
-    return { taskId: run.taskId, chatSessionId: null };
+    return { taskId: run.taskId as TaskId, chatSessionId: null };
   }
   if (run.taskId === null && run.chatSessionId !== null) {
     return { taskId: null, chatSessionId: run.chatSessionId };
