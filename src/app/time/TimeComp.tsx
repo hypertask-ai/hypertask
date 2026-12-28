@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Download } from "lucide-react";
 import toast from "react-hot-toast";
@@ -20,13 +19,11 @@ import {
   useBoardTaskSearch,
   useCreateTimeEntry,
   useDeleteTimeEntries,
-  useDeleteTimeEntry,
   usePauseTimer,
   useResumeTimer,
   useStopTimer,
   useTimeReport,
   useTimerNow,
-  useUpdateTimeEntry,
 } from "@/hooks/Task Detail/useTimeTracking";
 import { formatElapsed, hoursMinutesToMinutes } from "@/lib/timeDuration";
 import {
@@ -38,13 +35,13 @@ import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/Ap
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useRecoilValue } from "@/lib/state";
 import { appShellRailAtom, currentProjectAtom } from "@/store";
-import { TextButton, TimeEntryActions } from "./TimeEntryActions";
+import { ScopeField } from "./ScopeField";
+import { TextButton } from "./TimeEntryActions";
+import { TimeEntryRow } from "./TimeEntryRow";
 import { useStableCanViewOthers } from "./useStableCanViewOthers";
 import {
   buildRanges,
   buildTimeReportCsv,
-  changedEntryDate,
-  entrySeconds,
   groupEntries,
   isValidEntryMinutes,
   listTeams,
@@ -57,9 +54,6 @@ import {
   summarizeEntries,
   taskSearchLabel,
   type TeamMembersResponse,
-  ticketLabel,
-  type TimeEntryRowProps,
-  timeFormatter,
   type TimeLogTask,
   timeReportFilename,
   toTimeLogTask,
@@ -70,8 +64,6 @@ import {
   boardOption,
   defaultScopeUpdate,
   entryBoardHint,
-  type EntryDraft,
-  entryEndLabel,
   entryRefs,
   handleEntryKey,
   hasActiveTimer,
@@ -89,7 +81,6 @@ import {
   userFilterUpdate,
 } from "@/utils/time/timeCompHelpers";
 
-
 const selectClassName =
   "h-9 w-full rounded-[5px] border-x-0 border-t-0 border-b border-border bg-containerBackground px-3 text-[14px] text-white-black outline-none";
 const inputClassName =
@@ -98,127 +89,6 @@ const buttonClassName =
   "inline-flex h-9 items-center justify-center gap-2 rounded-[5px] border border-border px-3 text-[14px] font-medium text-white-black transition hover:bg-hover-active disabled:cursor-not-allowed disabled:opacity-50";
 const timeReportSurfaceClassName =
   "flex flex-col gap-8 rounded-[5px] bg-cardBackground p-4 shadow-md sm:p-5";
-
-
-function TimeEntryRow({
-  entry,
-  now,
-  currentUserId,
-  hideTask,
-  hideUser,
-  selected,
-  onSelect,
-  onOpenTimeLog,
-  ...timerControls
-}: TimeEntryRowProps) {
-  const updateEntry = useUpdateTimeEntry(entry.taskId);
-  const deleteEntry = useDeleteTimeEntry(entry.taskId);
-  const seconds = entrySeconds(entry, now);
-
-  const save = async (draft: EntryDraft) => {
-    const minutes = hoursMinutesToMinutes(draft.hours, draft.minutes);
-    if (!draft.date) {
-      notifyError(new Error("Pick a date"), { action: "validate-time-entry-date", fallback: "Pick a date", bucket: "user" });
-      return false;
-    }
-    if (!isValidEntryMinutes(minutes)) {
-      notifyError(new Error("Enter a duration from 1 minute to 24 hours"), { action: "validate-time-entry-duration", fallback: "Enter a duration from 1 minute to 24 hours", bucket: "user" });
-      return false;
-    }
-
-    try {
-      await updateEntry.mutateAsync({
-        entryId: entry.id,
-        minutes,
-        ...changedEntryDate(entry.startedAt, draft.date),
-      });
-      return true;
-    } catch (error) {
-      notifyError(error, { action: "edit-time-entry", fallback: "Unable to edit time entry" });
-      return false;
-    }
-  };
-
-  const remove = async () => {
-    try {
-      await deleteEntry.mutateAsync(entry.id);
-    } catch (error) {
-      notifyError(error, { action: "delete-time-entry", fallback: "Unable to delete time entry" });
-    }
-  };
-
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border py-3 text-[14px]">
-      <input
-        type="checkbox"
-        aria-label={`Select time entry by ${entry.userName}`}
-        checked={selected}
-        onChange={(event) => onSelect(entry.id, event.target.checked)}
-        className="h-4 w-4 shrink-0 accent-hypertasks-purple"
-      />
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        aria-label={`Open time log for ${ticketLabel(entry)}`}
-        className={`w-20 shrink-0 text-left tabular-nums hover:text-text-light-gray ${
-          entry.endedAt ? "" : "text-hypertasks-green"
-        }`}
-        onClick={() => onOpenTimeLog(entry)}
-      >
-        {formatElapsed(seconds)}
-      </button>
-      {!hideTask && (
-        <Link
-          href={`/detail/project-${entry.task.projectId}/${entry.task.uniqueIndex}`}
-          className="min-w-[12rem] flex-1 truncate font-medium hover:text-text-light-gray"
-        >
-          {ticketLabel(entry)} {entry.task.title}
-        </Link>
-      )}
-      {!hideUser && (
-        <span className="min-w-28 truncate text-text-light-gray">{entry.userName}</span>
-      )}
-      <span className="shrink-0 tabular-nums text-text-light-gray">
-        {timeFormatter.format(new Date(entry.startedAt))} – {entryEndLabel(entry)}
-      </span>
-      <TimeEntryActions
-        entry={entry}
-        seconds={seconds}
-        currentUserId={currentUserId}
-        isSaving={updateEntry.isPending}
-        isDeleting={deleteEntry.isPending}
-        onSave={save}
-        onRemove={remove}
-        {...timerControls}
-      />
-    </div>
-  );
-}
-
-function ScopeField({
-  label,
-  children,
-  containerOnly = false,
-}: {
-  label: string;
-  children: React.ReactNode;
-  containerOnly?: boolean;
-}) {
-  const content = (
-    <>
-      <span className="text-[12px] font-medium text-text-light-gray">{label}</span>
-      {children}
-    </>
-  );
-  if (containerOnly) {
-    return <div className="flex min-w-0 flex-col gap-1.5">{content}</div>;
-  }
-  return (
-    <label className="flex min-w-0 flex-col gap-1.5">
-      {content}
-    </label>
-  );
-}
 
 const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initialUser?: IUser | null; initialCanViewOthers?: boolean }) => {
   const router = useRouter();
@@ -422,6 +292,16 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
       return next;
     });
   };
+
+  const renderEntrySelection = (entry: TimeReportEntry) => (
+    <input
+      type="checkbox"
+      aria-label={`Select time entry by ${entry.userName}`}
+      checked={selectedEntryIds.has(entry.id)}
+      onChange={(event) => selectEntry(entry.id, event.target.checked)}
+      className="h-4 w-4 shrink-0 accent-hypertasks-purple"
+    />
+  );
 
   const addEntry = async () => {
     const minutes = hoursMinutesToMinutes(entryHours, entryMinutes);
@@ -825,8 +705,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                     isPausing={pauseTimer.isPending}
                     isResuming={resumeTimer.isPending}
                     isStopping={stopTimer.isPending}
-                    selected={selectedEntryIds.has(entry.id)}
-                    onSelect={selectEntry}
+                    selectionControl={renderEntrySelection(entry)}
                     onOpenTimeLog={openTimeLog}
                   />
                 ))}
@@ -866,8 +745,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                     isPausing={pauseTimer.isPending}
                     isResuming={resumeTimer.isPending}
                     isStopping={stopTimer.isPending}
-                    selected={selectedEntryIds.has(entry.id)}
-                    onSelect={selectEntry}
+                    selectionControl={renderEntrySelection(entry)}
                     onOpenTimeLog={openTimeLog}
                   />
                 ))}
