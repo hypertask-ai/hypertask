@@ -20,6 +20,7 @@ import {
   chatTicketProposalSelect,
   parseChatTicketProposal,
   serializeChatTicketProposal,
+  type ChatTicketProposalRow,
 } from '@/lib/agents/chatTicketProposal'
 import { loadAgentTokenChatSession } from '@/lib/agents/chatAccess'
 import { agentChatContextPayload, readableAgentChatContextIds } from '@/lib/agents/chatContext'
@@ -203,7 +204,7 @@ export async function POST(
       if (ctx.teamScope != null && ticketProposal) {
         if (!await prisma.project.findFirst({ where: { id: ticketProposal.targetProjectId, ...projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope) }, select: { id: true } }) || ticketProposal.taskId != null && !await prisma.task.findFirst({ where: { id: ticketProposal.taskId, project: projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope) }, select: { id: true } })) throw new TaskTeamScopeError()
       }
-      return { id, role, content, createdAt, proposal: serializeChatTicketProposal(ticketProposal) }
+      return { id, role, content, createdAt, proposal: serializeChatTicketProposal(ticketProposal as ChatTicketProposalRow | null | undefined) }
     }
 
     const parsedProposal = parseChatTicketProposal(proposal)

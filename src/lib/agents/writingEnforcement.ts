@@ -1,6 +1,6 @@
 import { assertAgentWriting, type AgentWritingContext } from '@/lib/agents/writing'
 import { isFeatureEnabled } from '@/lib/flags'
-import type { UserId } from '@/lib/ids'
+import type { AgentId, UserId } from '@/lib/ids'
 import type { Agent, User } from '@prisma/client'
 
 export async function agentWritingPolicyEnabled(userId: User["id"]): Promise<boolean> {
@@ -29,5 +29,5 @@ export async function enforceAgentWriting(
 ): Promise<void> {
   if (!agentId) return
   const checkedPrevious = context.commentEdit && await peopleCommentWholeCheckEnabled(userId as UserId) ? {} : previous
-  if (await agentWritingPolicyEnabled(userId)) assertAgentWriting(agentId, fields, checkedPrevious, { ...context, houseRules: true })
+  if (await agentWritingPolicyEnabled(userId)) assertAgentWriting(agentId as AgentId, fields, checkedPrevious, { ...context, houseRules: true })
 }

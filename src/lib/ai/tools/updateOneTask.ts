@@ -269,7 +269,7 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
       context.provisionalTickets.set(task.id, {
         title: finalTask.title,
         description: finalTask.description_?.content ?? "",
-        projectId: finalTask.projectId,
+        projectId: finalTask.projectId as ProjectId,
       });
     }
 

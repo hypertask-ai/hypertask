@@ -4,6 +4,7 @@ import { assertSkillScopeAccess } from "@/app/api/ai/_lib/skillAccess";
 import { parseSkillMarkdown, slugifySkill, MAX_SKILL_BODY_BYTES } from "@/app/api/ai/_lib/skillMarkdown";
 import prisma from "@/lib/prisma";
 import { requireCrossMessageConfirmation } from "@/lib/ai/bulkConfirmation";
+import type { UserId } from "@/lib/ids";
 import { Prisma } from "@prisma/client";
 import { withToolErrors } from "@/lib/ai/tools/execution";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
@@ -83,7 +84,7 @@ export function createCreateSkillTool(context: ToolContext) {
             });
           }
           if (await requireCrossMessageConfirmation({
-            userId: user.id,
+            userId: user.id as UserId,
             sessionId: confirmationSessionId,
             operationKey: `create-skill:${JSON.stringify(draft)}`,
             confirmed: input.confirmed,

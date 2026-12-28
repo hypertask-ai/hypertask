@@ -2,6 +2,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { getAccessibleSkill } from "@/app/api/ai/_lib/skillAccess";
 import { requireCrossMessageConfirmation } from "@/lib/ai/bulkConfirmation";
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { withToolErrors } from "@/lib/ai/tools/execution";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
@@ -29,7 +30,7 @@ export function createDeleteSkillTool(context: ToolContext) {
           const operationKey = `delete-project-skill:${skill.id}`;
           if (
             await requireCrossMessageConfirmation({
-              userId: user.id,
+              userId: user.id as UserId,
               sessionId: confirmationSessionId,
               operationKey,
               confirmed: input.confirmed,
