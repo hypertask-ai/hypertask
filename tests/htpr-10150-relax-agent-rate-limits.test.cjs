@@ -9,8 +9,6 @@ const realDateNow = Date.now
 before(() => { Date.now = () => 1_770_000_010_000 })
 after(() => { Date.now = realDateNow })
 
-const relaxedFlagKey = 'htpr-10150-relaxed-mcp-rate-limits'
-
 function counterRedis(ttlSeconds = 42) {
   const store = new Map()
   return {
@@ -34,14 +32,9 @@ const agentToken = tokenFor({ userId: 6, agentId: 'agent-10150' })
 const agentCtx = { user: { id: 6, email: 'owner@example.com' }, agentId: 'agent-10150', teamScope: null }
 const humanCtx = { user: { id: 6, email: 'owner@example.com' }, agentId: null, teamScope: null }
 
-function rateLimitHarness({ flagOn, redis = counterRedis() } = {}) {
-  const flags = { on: flagOn }
+function rateLimitHarness({ redis = counterRedis() } = {}) {
   const rate = loadModule('src/lib/mcp/auth/rateLimit.ts', {
     '@/lib/flags': stubFlags({
-      [relaxedFlagKey]: (_key, userId) => {
-        assert.equal(userId, 6)
-        return flags.on
-      },
       'htpr-10873-rate-limit-headers': false,
       'htpr-10896-shared-agent-rate-limit': false,
       'htpr-11108-user-rate-limit-fallback': false,
@@ -57,7 +50,6 @@ function rateLimitHarness({ flagOn, redis = counterRedis() } = {}) {
   return {
     rate,
     redis,
-    setFlag: value => { flags.on = value },
     call: (token, ctx) => rate.checkMcpRateLimit(
       new NextRequest('http://fixture.test/api/mcp/tasks', { headers: { Authorization: `Bearer ${token}` } }),
       async () => ctx,
@@ -77,14 +69,14 @@ async function spend(h, token, ctx, requests) {
   return limited
 }
 
-test('budget defaults raise only when the relaxed flag is on', () => {
-  const h = rateLimitHarness({ flagOn: false })
+test('budget defaults are 600 and 2400, with 120 and 600 for the fallback tier', () => {
+  const h = rateLimitHarness()
   assert.deepEqual(h.rate.mcpRateLimitBudget(false), { standard: 120, agent: 600 })
   assert.deepEqual(h.rate.mcpRateLimitBudget(true), { standard: 600, agent: 2400 })
 })
 
 test('environment overrides beat both budget tiers', () => {
-  const h = rateLimitHarness({ flagOn: true })
+  const h = rateLimitHarness()
   process.env.MCP_RATE_LIMIT_PER_MINUTE = '700'
   process.env.MCP_AGENT_RATE_LIMIT_PER_MINUTE = '3200'
   try {
@@ -96,30 +88,20 @@ test('environment overrides beat both budget tiers', () => {
   }
 })
 
-test('a standard MCP token still stops at 120 per minute with the flag off', async () => {
-  const h = rateLimitHarness({ flagOn: false })
-  await spend(h, userToken, humanCtx, 120)
-})
-
-test('a standard MCP token admits 600 per minute when the flag is on', async () => {
-  const h = rateLimitHarness({ flagOn: true })
+test('a standard MCP token admits 600 per minute', async () => {
+  const h = rateLimitHarness()
   await spend(h, userToken, humanCtx, 600)
 })
 
-test('an agent token admits 2400 per minute when the flag is on', async () => {
-  const h = rateLimitHarness({ flagOn: true })
+test('an agent token admits 2400 per minute', async () => {
+  const h = rateLimitHarness()
   await spend(h, agentToken, agentCtx, 2400)
-})
-
-test('an agent token keeps the 600 ceiling with the flag off', async () => {
-  const h = rateLimitHarness({ flagOn: false })
-  await spend(h, agentToken, agentCtx, 600)
 })
 
 test('an authenticated agent token keeps its counter when the local agent map is full', async () => {
   process.env.MCP_AGENT_RATE_LIMIT_PER_MINUTE = '3'
   try {
-    const h = rateLimitHarness({ flagOn: false })
+    const h = rateLimitHarness()
     for (let index = 0; index < 1000; index++) {
       assert.equal(await h.call(tokenFor({ userId: 6, agentId: `filler-${index}` }), null), null)
     }
@@ -135,54 +117,32 @@ test('an authenticated agent token keeps its counter when the local agent map is
   }
 })
 
-test('an agent environment override applies on top of the relaxed tier', async () => {
+test('an agent environment override applies on top of the default tier', async () => {
   process.env.MCP_AGENT_RATE_LIMIT_PER_MINUTE = '40'
   try {
-    const h = rateLimitHarness({ flagOn: true })
+    const h = rateLimitHarness()
     await spend(h, agentToken, agentCtx, 40)
   } finally {
     delete process.env.MCP_AGENT_RATE_LIMIT_PER_MINUTE
   }
 })
 
-test('an htk_ key gets the 2400 agent budget when the flag is on for its resolved owner', async () => {
-  const h = rateLimitHarness({ flagOn: true })
+test('an htk_ key gets the 2400 agent budget', async () => {
+  const h = rateLimitHarness()
   await spend(h, 'htk_owner_cli_key', humanCtx, 2400)
 })
 
-test('an htk_ key keeps the 600 ceiling with the flag off', async () => {
-  const h = rateLimitHarness({ flagOn: false })
-  await spend(h, 'htk_owner_cli_key', humanCtx, 600)
-})
-
-const OFF = 'OFF'
-const OWNER_AND_QA = 'OWNER_AND_QA'
-const EVERYONE = 'EVERYONE'
-
-function refreshHarness({ mode = OFF, redis = counterRedis(37), verified = [] } = {}) {
+function refreshHarness({ redis = counterRedis(37), verified = [] } = {}) {
   const signed = new Map(verified.map(payload => [tokenFor(payload), payload]))
-  const flagLookups = []
-  return {
-    flagLookups,
-    ...loadModule('src/app/api/mcp/token/refresh/route.ts', {
-      '@/lib/mcp/routeWrapper': { wrapMcpRoute: handler => handler },
-      '@/lib/redis': { getRedis: async () => redis },
-      '@/lib/mcp/auth': {
-        checkMcpRateLimit: async () => null,
-        verifyMcpJwtToken: token => signed.get(token) ?? null,
-      },
-      '@/lib/mcp/token/refresh': { handleMcpTokenRefresh: async () => ({ refreshed: true }) },
-      '@/lib/flags/keys': { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: relaxedFlagKey },
-      '@/lib/flags': {
-        isFeatureEnabled: async (key, userId) => {
-          assert.equal(key, relaxedFlagKey)
-          flagLookups.push(userId)
-          if (mode === EVERYONE) return true
-          return mode === OWNER_AND_QA && (userId === 6 || userId === 985)
-        },
-      },
-    }),
-  }
+  return loadModule('src/app/api/mcp/token/refresh/route.ts', {
+    '@/lib/mcp/routeWrapper': { wrapMcpRoute: handler => handler },
+    '@/lib/redis': { getRedis: async () => redis },
+    '@/lib/mcp/auth': {
+      checkMcpRateLimit: async () => null,
+      verifyMcpJwtToken: token => signed.get(token) ?? null,
+    },
+    '@/lib/mcp/token/refresh': { handleMcpTokenRefresh: async () => ({ refreshed: true }) },
+  })
 }
 
 function refreshRequest({ ip = '203.0.113.7', token } = {}) {
@@ -204,44 +164,27 @@ async function spendRefreshes(route, request, admitted) {
   return limited
 }
 
-test('the refresh route keeps the legacy ceiling of 10 while the flag is off', async () => {
-  const route = refreshHarness({ verified: [{ userId: 6 }] })
-  const limited = await spendRefreshes(route, refreshRequest({ token: tokenFor({ userId: 6 }) }), 10)
+test('a forged token claiming an Owner userId stays at the ceiling of 10', async () => {
+  const route = refreshHarness()
+  await spendRefreshes(route, refreshRequest({ ip: '198.51.100.4', token: tokenFor({ userId: 985 }) }), 10)
+})
+
+test('an unauthenticated request stays at the ceiling of 10', async () => {
+  await spendRefreshes(refreshHarness(), refreshRequest(), 10)
+})
+
+test('a verified token admits 120 from one shared IP and another IP keeps its own budget', async () => {
+  const route = refreshHarness({ verified: [{ userId: 7 }] })
+  const limited = await spendRefreshes(route, refreshRequest({ token: tokenFor({ userId: 7 }) }), 120)
   assert.equal(limited.headers.get('Retry-After'), '37')
   const otherIp = await route.POST(refreshRequest({ ip: '198.51.100.9' }))
   assert.equal(otherIp.status, undefined, 'another IP keeps its own budget')
 })
 
-test('a forged token claiming an Owner userId stays at the legacy ceiling of 10', async () => {
-  for (const mode of [EVERYONE, OWNER_AND_QA]) {
-    const route = refreshHarness({ mode })
-    await spendRefreshes(route, refreshRequest({ ip: '198.51.100.4', token: tokenFor({ userId: 985 }) }), 10)
-    assert.deepEqual(route.flagLookups, [], 'an unverified token never reaches the flag lookup')
-  }
-})
-
-test('an unauthenticated request stays at the legacy ceiling of 10 when the flag is on for everyone', async () => {
-  const route = refreshHarness({ mode: EVERYONE })
-  await spendRefreshes(route, refreshRequest(), 10)
-  assert.deepEqual(route.flagLookups, [], 'no token means no flag lookup')
-})
-
-test('a verified token admits 120 from one shared IP when the flag is on for everyone', async () => {
-  const route = refreshHarness({ mode: EVERYONE, verified: [{ userId: 7 }] })
-  await spendRefreshes(route, refreshRequest({ token: tokenFor({ userId: 7 }) }), 120)
-})
-
-test('Owner and QA tokens get 120 refreshes while everyone else keeps 10', async () => {
-  const route = refreshHarness({ mode: OWNER_AND_QA, verified: [{ userId: 985 }, { userId: 7 }] })
-  await spendRefreshes(route, refreshRequest({ ip: '198.51.100.1', token: tokenFor({ userId: 985 }) }), 120)
-  await spendRefreshes(route, refreshRequest({ ip: '198.51.100.2', token: tokenFor({ userId: 7 }) }), 10)
-  await spendRefreshes(route, refreshRequest({ ip: '198.51.100.3' }), 10)
-})
-
-test('the refresh route honors MCP_REFRESH_RATE_LIMIT_PER_MINUTE inside the relaxed rollout', async () => {
+test('the refresh route honors MCP_REFRESH_RATE_LIMIT_PER_MINUTE for a verified token', async () => {
   process.env.MCP_REFRESH_RATE_LIMIT_PER_MINUTE = '3'
   try {
-    const route = refreshHarness({ mode: EVERYONE, verified: [{ userId: 7 }] })
+    const route = refreshHarness({ verified: [{ userId: 7 }] })
     await spendRefreshes(route, refreshRequest({ token: tokenFor({ userId: 7 }) }), 3)
   } finally {
     delete process.env.MCP_REFRESH_RATE_LIMIT_PER_MINUTE

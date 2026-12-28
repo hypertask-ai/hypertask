@@ -20,7 +20,6 @@ function harness(t, { on = true, used = 0 } = {}) {
   })
   const { checkMcpRateLimit } = loadModule('src/lib/mcp/auth/rateLimit.ts', {
     '@/lib/flags': stubFlags({
-      'htpr-10150-relaxed-mcp-rate-limits': false,
       'htpr-10873-rate-limit-headers': on,
       'htpr-10896-shared-agent-rate-limit': false,
       'htpr-11108-user-rate-limit-fallback': true,
@@ -54,23 +53,23 @@ test('admitted replies report the limit, the calls left and the reset time', asy
   const { call } = harness(t)
   const first = await call(human)
   assert.equal(first.status, 200)
-  assert.deepEqual(quota(first), ['120', '119', '120'])
-  assert.deepEqual(quota(await call(human)), ['120', '118', '120'])
-  assert.deepEqual(quota(await call(agent)), ['600', '599', '120'])
+  assert.deepEqual(quota(first), ['600', '599', '120'])
+  assert.deepEqual(quota(await call(human)), ['600', '598', '120'])
+  assert.deepEqual(quota(await call(agent)), ['2400', '2399', '120'])
 })
 
 test('routes that call the limiter directly report it too, including command-line keys', async t => {
   const { call, checkMcpRateLimit } = harness(t)
-  assert.deepEqual(quota(await call(human, checkMcpRateLimit)), ['120', '119', '120'])
-  assert.deepEqual(quota(await call('htk_cli', checkMcpRateLimit)), ['600', '599', '120'])
+  assert.deepEqual(quota(await call(human, checkMcpRateLimit)), ['600', '599', '120'])
+  assert.deepEqual(quota(await call('htk_cli', checkMcpRateLimit)), ['2400', '2399', '120'])
 })
 
 test('a refused reply is Problem Details with the quota headers, Retry-After and the legacy keys', async t => {
-  const response = await harness(t, { used: 120 }).call(human)
+  const response = await harness(t, { used: 600 }).call(human)
   assert.equal(response.status, 429)
   assert.equal(response.headers.get('Content-Type'), 'application/problem+json')
   assert.equal(response.headers.get('Retry-After'), '30')
-  assert.deepEqual(quota(response), ['120', '0', '120'])
+  assert.deepEqual(quota(response), ['600', '0', '120'])
   assert.deepEqual(await response.json(), {
     success: false, error: MESSAGE, message: MESSAGE, code: 'rate_limited',
     type: 'about:blank', title: 'Too Many Requests', status: 429, detail: MESSAGE, instance: '/api/v1/tasks',
@@ -78,7 +77,7 @@ test('a refused reply is Problem Details with the quota headers, Retry-After and
 })
 
 test('flag off sends no quota headers and keeps the old refusal', async t => {
-  const { call, checkMcpRateLimit } = harness(t, { on: false, used: 119 })
+  const { call, checkMcpRateLimit } = harness(t, { on: false, used: 599 })
   assert.deepEqual(quota(await call(human)), [null, null, null])
   const refused = await checkMcpRateLimit(
     new NextRequest('https://x.invalid/api/mcp/tasks', { headers: { Authorization: `Bearer ${human}` } }),
@@ -90,6 +89,6 @@ test('flag off sends no quota headers and keeps the old refusal', async t => {
 
 test('a failing header flag lookup never turns the limiter off', async t => {
   t.mock.method(console, 'warn', () => {})
-  const { call } = harness(t, { on: () => { throw new Error('flags down') }, used: 120 })
+  const { call } = harness(t, { on: () => { throw new Error('flags down') }, used: 600 })
   assert.equal((await call(human)).status, 429)
 })

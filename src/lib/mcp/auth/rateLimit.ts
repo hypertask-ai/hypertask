@@ -1,9 +1,7 @@
 import type { UserId } from '@/lib/ids';
 import type { NextRequest, NextResponse } from 'next/server';
 import {
-  HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG,
-  HTPR_10873_RATE_LIMIT_HEADERS_FLAG,
-  HTPR_10896_SHARED_AGENT_RATE_LIMIT_FLAG,
+  HTPR_10873_RATE_LIMIT_HEADERS_FLAG, HTPR_10896_SHARED_AGENT_RATE_LIMIT_FLAG,
 } from '@/lib/flags/keys';
 import { HTPR_11108_USER_RATE_LIMIT_FALLBACK_FLAG } from '@/lib/flags/definitions/htpr-11108-user-rate-limit-fallback';
 import { createHash } from 'crypto';
@@ -42,8 +40,7 @@ async function relaxedRateLimitBudget(userId: UserId | number): Promise<McpRateL
   if (cached && cached.expiresAt > Date.now()) return cached.budget
   const { isFeatureEnabled } = await import('@/lib/flags')
   if (typeof isFeatureEnabled !== 'function') return mcpRateLimitBudget(false)
-  const relaxed = await isFeatureEnabled(HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG, userId)
-  const budget = relaxed ? mcpRateLimitBudget(true) : mcpRateLimitBudget(false)
+  const budget = mcpRateLimitBudget(true)
   if (relaxedBudgetDecisions.size >= MAX_LOCAL_COUNTS) relaxedBudgetDecisions.clear()
   relaxedBudgetDecisions.set(userId, { budget, expiresAt: Date.now() + BUDGET_FLAG_TTL_MS })
   return budget
