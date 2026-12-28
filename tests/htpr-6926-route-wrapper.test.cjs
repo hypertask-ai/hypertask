@@ -1,4 +1,5 @@
 const { withStubs } = require('./helpers/stub-map.cjs')
+const { loadModule, loadSource } = require('./helpers/loadModule.cjs')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -14,22 +15,23 @@ const agentScope = require('./task-route-loader.cjs').load('src/lib/auth/agentSc
   '@/lib/telemetry/signupAnalytics': { recordServerCapture: () => {} },
 })
 const dbTiming = require('./task-route-loader.cjs').load('src/lib/mcp/dbTiming.ts', {})
-const refusal = require('./helpers/loadModule.cjs').loadModule('src/lib/api/refusal.ts', { '@/lib/planLimits': { isPlanLimitReachedError: () => false } })
-const problemDetails = require('./helpers/loadModule.cjs').loadModule('src/lib/api/problemDetails.ts')
-const requestId = require('./helpers/loadModule.cjs').loadModule('src/lib/api/requestId.ts')
-const rateLimitHeaders = require('./helpers/loadModule.cjs').loadModule('src/lib/mcp/rateLimitHeaders.ts')
-const routeQuery = require('./helpers/loadModule.cjs').loadModule('src/lib/mcp/routeQuery.ts')
+const refusal = loadModule('src/lib/api/refusal.ts', { '@/lib/planLimits': { isPlanLimitReachedError: () => false } })
+const problemDetails = loadModule('src/lib/api/problemDetails.ts')
+const requestId = loadModule('src/lib/api/requestId.ts')
+const rateLimitHeaders = loadModule('src/lib/mcp/rateLimitHeaders.ts')
+const routeQuery = loadModule('src/lib/mcp/routeQuery.ts')
 
 function load(file, stubs, extra = '', env = {}, clock = performance) {
   stubs = withStubs({ '@/lib/mcp/rateLimitHeaders': rateLimitHeaders, '@/lib/mcp/routeQuery': routeQuery, '@/lib/api/problemDetails': problemDetails, '@/lib/api/requestId': requestId, '@/lib/api/refusalError': refusal, '@/lib/api/refusal': refusal, '@/lib/auth/agentScope': agentScope, './operationCrashReport': { reportMcpOperationCrash: () => {}, reportUnexplainedMcpServerError: () => {} }, './dbTiming': dbTiming, '@/lib/aiFeedback/automatic': { queueRestFailure: () => {} } }, stubs)
-  const source = fs.readFileSync(path.join(root, file), 'utf8')
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText
-  const mod = { exports: {} }
-  new Function('module', 'exports', 'require', 'process', 'performance', code + '\n' + extra)(mod, mod.exports, name => {
-    assert.ok(name in stubs, `Unexpected import ${name} in ${file}`)
-    return stubs[name]
-  }, { env }, clock)
-  return mod.exports
+  const known = new Proxy(stubs, {
+    has: (target, name) => {
+      assert.ok(name in target, `Unexpected import ${name} in ${file}`)
+      return true
+    },
+  })
+  const options = { globals: { process: { env }, performance: clock } }
+  if (!extra) return loadModule(file, known, options)
+  return loadSource(`${fs.readFileSync(path.join(root, file), 'utf8')}\n${extra}`, known, options)
 }
 
 function harness({ legacy = false, count = 1, revoked = false, agent = false, userId = 6, env = {}, clock = performance } = {}) {
@@ -317,7 +319,7 @@ test('all adopted REST methods preserve unwrapped wire results and scaffold orde
   const walk = dir => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walk(dir + '/' + entry.name) : [dir + '/' + entry.name])
   const files = [...walk('src/lib/mcp/operations'), ...walk('src/app/api/mcp')].filter(file => file.endsWith('.ts') && fs.readFileSync(path.join(root, file), 'utf8').includes('return wrapMcpRoute('))
   let compared = 0
-  const compiled = new Map()
+  const accessHelpers = [...fs.readFileSync(path.join(root, 'src/utils/controllers/projects/getAllIncludes.ts'), 'utf8').matchAll(/^export const (\w+)/gm)].map(match => match[1])
   let activeAuth
   const json = require('./task-route-loader.cjs').load('src/lib/mcp/readJsonBody.ts', {})
   const lease = require('./task-route-loader.cjs').load('src/lib/mcp/tasks/agentMutationLeaseAdoption.ts', {})
@@ -365,33 +367,25 @@ test('all adopted REST methods preserve unwrapped wire results and scaffold orde
               '@/lib/mcp/readJsonBody': json,
               '@/lib/mcp/tasks/agentMutationLeaseAdoption': lease,
               ...sharedRegistries,
+              '@/utils/controllers/projects/getAllIncludes': Object.fromEntries(accessHelpers.map(name => [name, opaque])),
             })
-            const loadSource = (relativePath, dependencies) => {
-              const sourceCode = fs.readFileSync(path.join(root, relativePath), 'utf8')
-              const transpiled = ts.transpileModule(sourceCode, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText
-              const loaded = { exports: {} }
-              new Function('module', 'exports', 'require', transpiled)(loaded, loaded.exports, name => dependencies[name] ?? opaque)
-              return loaded.exports
-            }
-            mocks['@/lib/flags/http'] = loadSource('src/lib/flags/http.ts', { 'next/server': { NextResponse } })
-            mocks['@/lib/flags/agentAuthorization'] = loadSource('src/lib/flags/agentAuthorization.ts', mocks)
+            const opaqueUnless = dependencies => new Proxy(dependencies, { has: () => true, get: (target, name) => target[name] ?? opaque })
+            mocks['@/lib/flags/http'] = loadModule('src/lib/flags/http.ts', opaqueUnless({ 'next/server': { NextResponse } }))
+            mocks['@/lib/flags/agentAuthorization'] = loadModule('src/lib/flags/agentAuthorization.ts', opaqueUnless(mocks))
             activeAuth = auth
             mocks['@/lib/mcp/routeWrapper'] = mode === 'wrapped' ? wrapper : {
               ...wrapper, wrapMcpRoute: handler => handler,
               checkMcpRouteRateLimit: auth.checkMcpRateLimit, validateMcpRouteAuth: auth.validateMcpAuth,
               mcpRouteUnauthorizedResponse: auth.mcpUnauthorizedResponse, readMcpRouteJsonBody: json.readJsonBody,
             }
-            if (!compiled.has(source)) compiled.set(source, ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText)
-            const code = compiled.get(source)
-            const mod = { exports: {} }
-            new Function('module', 'exports', 'require', code)(mod, mod.exports, name => mocks[name] ?? opaque)
+            const route = source === current ? loadModule(file, opaqueUnless(mocks)) : loadSource(source, opaqueUnless(mocks))
             initializing = false
             const request = new NextRequest('http://mcp.test/api/mcp/' + file, {
               method: method === 'GET' ? 'GET' : method,
               headers: { Authorization: `Bearer ${jwt.sign({ userId: 6 }, 'fixture')}` },
               ...(method === 'GET' ? {} : { body: scenario === 'scalar' ? 'null' : '{bad' }),
             })
-            return Promise.resolve().then(() => mod.exports[method](request, { params: Promise.resolve({ projectId: '15', taskId: '123', fieldId: 'field', comment_id: '1', draft_id: 'draft', id: '1', roomId: 'room', sessionId: 'session', skill_id: 'skill', viewId: '1', sectionId: '1' }) })).then(async response => ({ status: response.status, headers: withoutTiming(response.headers), body: await response.text(), events }), error => ({ thrown: error.message, events }))
+            return Promise.resolve().then(() => route[method](request, { params: Promise.resolve({ projectId: '15', taskId: '123', fieldId: 'field', comment_id: '1', draft_id: 'draft', id: '1', roomId: 'room', sessionId: 'session', skill_id: 'skill', viewId: '1', sectionId: '1' }) })).then(async response => ({ status: response.status, headers: withoutTiming(response.headers), body: await response.text(), events }), error => ({ thrown: error.message, events }))
           }
           const legacy = await execute(original, 'unwrapped')
           assert.deepEqual(legacyWire(await execute(current, 'wrapped'), legacy), legacyWire(legacy), `${file}:${method}:${scenario}`)

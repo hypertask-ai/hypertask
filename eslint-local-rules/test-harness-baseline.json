@@ -3,7 +3,6 @@
   "tests/helpers/activation-harness.ts": 1,
   "tests/helpers/board-rename.cjs": 1,
   "tests/helpers/create-view-context.cjs": 1,
-  "tests/htpr-6926-route-wrapper.test.cjs": 3,
   "tests/htpr-6927-fixtures.cjs": 1,
   "tests/htpr-7042-neon-work-avoidance.test.cjs": 2,
   "tests/htpr-7321-canvas-links.test.cjs": 1,
