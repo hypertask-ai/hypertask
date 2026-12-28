@@ -3704,10 +3704,10 @@
       "sourceTests": 2,
       "behaviourTests": 6,
       "targets": [
+        "src/app/api/comments/getByTask/route.ts",
         "src/components/PageComponents/TaskDetail/CommentAndDescription/AgentRunActivityRow.tsx",
         "src/lib/agentRuns/taskActivityFeed.ts",
         "src/lib/auth/getSessionUser.ts",
-        "src/pages/api/comments/getByTask.ts",
         "src/utils/controllers/comments/getByTask.ts"
       ],
       "coverage": [],

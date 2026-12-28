@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
 const { stubFlags } = require("./helpers/flags.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 const ACTOR = 7;
 const TARGET = 8;
@@ -38,8 +39,8 @@ async function follow({ session = { userId: ACTOR }, body, taskAgentId = null, a
     agentId ? AGENTS.find(({ id }) => id === agentId).boards.includes(BOARD) : members.includes(userId);
   const matches = (row, where) =>
     row.userId === where.userId && (where.agentId === undefined || row.agentId === where.agentId);
-  const handler = loadModule("src/pages/api/follower/createFollower.ts", {
-    "@/lib/auth/desktopCliTokenUser": { logDesktopCliResponse: () => {} },
+  const handler = callAppRoute(loadModule("src/app/api/follower/createFollower/route.ts", {
+    "@/lib/auth/desktopCliTokenUser": { logDesktopCliAuthorization: () => {} },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => session },
     "@/lib/prisma": { default: {
       task: {
@@ -77,7 +78,7 @@ async function follow({ session = { userId: ACTOR }, body, taskAgentId = null, a
     "@/utils/controllers/notifications/createAgentMentionNotification": {
       createAgentMentionNotification: async (mention) => { effects.mentions.push(mention); },
     },
-  }).default;
+  }));
   const { result, res } = response();
   await handler({ method: "POST", headers: {}, body }, res);
   return { ...result, ...effects, effects };

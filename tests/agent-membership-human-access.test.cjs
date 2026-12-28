@@ -4,6 +4,7 @@ const { Prisma } = require("@prisma/client");
 const { PGlite } = require("@electric-sql/pglite");
 const { load, loadEndpoint } = require("./task-route-loader.cjs");
 const { loadSource } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 const userId = 2343;
 const agent = { id: "qa-agent", userId, revokedAt: null };
@@ -104,7 +105,7 @@ function harness(viewerId = userId) {
     }
     const res = { statusCode: 200, setHeader() {}, status(code) { this.statusCode = code; return this; },
       json(body) { this.body = body; return this; }, send(body) { this.body = body; return this; } };
-    await handler.default({ method, headers: {}, query, body: query }, res);
+    await (handler.default ?? callAppRoute(handler))({ method, headers: {}, query, body: query }, res);
     return { status: res.statusCode, body: res.body };
   }
   return { loadModule, request, calls, mocks };
@@ -171,7 +172,7 @@ for (const typed of [false, true]) {
 for (const [projectId, status] of [[7049, 404], [7050, 200], [7051, 200], [7052, 404]]) {
   test(`comments API: board ${projectId} returns ${status} before reading private content`, async () => {
     const h = harness();
-    const response = await h.request("src/pages/api/comments/getByTask.ts", { taskId: String(projectId) });
+    const response = await h.request("src/app/api/comments/getByTask/route.ts", { taskId: String(projectId) });
     assert.equal(response.status, status);
     assert.equal(h.calls.some(([kind]) => kind === "comments-sql"), status === 200);
   });

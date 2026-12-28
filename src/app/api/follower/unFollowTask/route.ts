@@ -1,16 +1,23 @@
 
-import { NextApiHandler, NextApiRequest, NextApiResponse } from "next";
+import type { NextRequest } from "next/server";
+import { z } from "zod";
+import { allMethods, readJsonBody, res } from "@/lib/api/legacyRoute";
 
 import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { userCanAccessTaskContent } from "@/utils/controllers/tasks/assertTaskAccess";
 
 
-const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse) => {
+export const runtime = "nodejs";
+
+const bodySchema = z.object({ id: z.any() }).partial();
+
+const handler = async (req: NextRequest) => {
     if (req.method === "POST") {
-        const { id } = req.body;
+        const parsed = bodySchema.safeParse(await readJsonBody(req));
+        const id = parsed.data?.id;
         try {
-            const session = await getSessionUser(new Headers(req.headers as Record<string, string>));
+            const session = await getSessionUser(req.headers);
             if (!session) return res.status(401).json({ message: "Unauthorized" });
             if (!id) return res.status(400).json({ message: "Missing required information" });
 
@@ -28,14 +35,15 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
               },
             });
         
-            res.json({ message: 'Record deleted', deletedRecord });
+            return res.status(200).json({ message: 'Record deleted', deletedRecord });
           } catch (error) {
-            res.status(500).json({ error: 'Error deleting record' });
+            console.error("[follower/unFollowTask] request failed", error instanceof Error ? error.name : "unknown");
+            return res.status(500).json({ error: 'Error deleting record' });
           }
         
     } else {
-        res.status(405).json({ message: "Method not allowed" });
+        return res.status(405).json({ message: "Method not allowed" });
     }
 };
 
-export default handler;
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = allMethods(handler);
