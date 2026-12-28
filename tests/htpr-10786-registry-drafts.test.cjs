@@ -30,7 +30,7 @@ test("REST and MCP drafts share the registry schemas", () => {
 test("legacy REST inputs still parse to the same values", () => {
   const { draftsListOperation, draftsUpdateOperation } = drafts;
   assert.deepEqual(draftsListOperation.restRequest.parse({ task_id: "42abc", unique_index: "x", project_id: "" }), { task_id: 42, unique_index: null, project_id: null });
-  assert.equal(draftsUpdateOperation.restPath.parse({ draft_id: "7x" }).draft_id, 7);
+  assert.equal(draftsUpdateOperation.restPath.parse({ draft_id: "7" }).draft_id, 7);
 });
 
 test("GET lists drafts for the requested ticket", async () => {

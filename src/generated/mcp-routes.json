@@ -54,7 +54,7 @@
   "/api/mcp/hello": {"methods":["GET","POST"],"query":[]},
   "/api/mcp/inbox/archive": {"methods":["POST"]},
   "/api/mcp/inbox/composition": {"methods":["GET"],"query":["project_id"]},
-  "/api/mcp/inbox/list": {"methods":["GET"],"query":["agent_invocations","project","projectId","project_id","state","task_id","waiting_on","user_id"]},
+  "/api/mcp/inbox/list": {"methods":["GET"],"query":["agent_invocations","project","projectId","project_id","state","task_id","user_id","waiting_on"]},
   "/api/mcp/inbox/move": {"methods":["POST"]},
   "/api/mcp/inbox/seen": {"methods":["POST"]},
   "/api/mcp/inbox/unarchive": {"methods":["POST"]},

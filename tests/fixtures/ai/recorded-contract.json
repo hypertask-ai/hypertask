@@ -15,14 +15,14 @@
     },
     "mcp": {
       "hypertask_list_projects": "d6e68d8f766bbd8bd6cc284fb16e846af06f3a8d22daf21ce0c24e4ade347a95",
-      "hypertask_list_tasks": "c0be2afa99809aa8499f9e1dcec54e153230fc9da78a70ea56b06a5e52a9cd9c",
+      "hypertask_list_tasks": "5280bc7c00ce3541de010a801b09131acff09c0dbd0af61762504c17dd6368ee",
       "hypertask_search_tasks": "fbeb63a0dd20b3022350b4435241646533a7475470ebadc6a82d4ea079f9190f",
       "hypertask_get_tasks": "a32206e94e3a073c90215188ae3637d7a799cf3148ffccec9a4ef3762a4aed12",
-      "hypertask_create_task": "f9d2577d4c1c644114ae589798c3ef9daae3a8a5f4b5078e69601f6b6a2e548d",
-      "hypertask_update_task": "5154d2072dca73e0260cca7ffdb2a6122d5fdf96d3d29eac06c8a4dbb06c3b9f",
+      "hypertask_create_task": "0f847435971933b3682e67a0ac78d982c02732321ab604c4bb8d1851f0f62b0a",
+      "hypertask_update_task": "c1dab6d86d2dd37a0d82655121194389c4742d5dade6a3cacc8afb99c44e01a5",
       "hypertask_get_comments_for_task": "829fa73159e32be58882a2c310b3ad24e8ab20539ec40fa0aafa8f711b9b11ba",
-      "hypertask_add_comment_to_task": "e287c1d659605eea7d4818409e936c1c27e7f435bb6d298a93e456511401c4f2",
-      "hypertask_list_labels": "6539ca380281bd7ed80aa45f068f313d514520202f4c922cba59680e01810db4",
+      "hypertask_add_comment_to_task": "485675282bd7934b9069ab6f0799877782b7c8ab3cc49d681dc6b7ef344ea4c1",
+      "hypertask_list_labels": "f32ac8818adc9f9c7b383877d117833c0b7084cb32b8760e7f79d5ab1880366b",
       "hypertask_assign_user": "6579190b0325b6dd7167bdeefbf4df10b5c49e40d2cf26b2ee67371d0c8b59ce"
     }
   }

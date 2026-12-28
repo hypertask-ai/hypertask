@@ -2,6 +2,7 @@ import type { AgentId, TaskId, UserId } from '@/lib/ids';
 import { ApiError } from '@/lib/mcp-server/utils/errors';
 import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
+import { parseInt32Id } from "@/lib/mcp/parseInt32Id";
 import { reportMcpOperationCrash } from "@/lib/mcp/operationCrashReport";
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
@@ -63,8 +64,8 @@ function parseTreeQuery(searchParams: URLSearchParams):
 
   let task_id: number | undefined;
   if (hasTaskId) {
-    const n = parseInt(rawTaskId!.trim(), 10);
-    if (Number.isNaN(n) || n < 1) {
+    const n = parseInt32Id(rawTaskId!.trim());
+    if (n === null) {
       return { ok: false, error: "task_id must be a positive integer" };
     }
     task_id = n;

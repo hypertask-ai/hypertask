@@ -3,6 +3,7 @@ import { RefusalError } from '@/lib/api/refusal'
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import type { Prisma } from '@prisma/client'
 import { getAgentBoardScope, selfBoardAccessRefusal } from '@/lib/mcp/agents/delegatedAccess'
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import { guardedWrite } from '@/lib/db/guardedWrite'
 import { allowAgentSelfJoin, type SelfJoinReads } from '@/lib/mcp/agents/selfJoin'
 
@@ -11,7 +12,6 @@ import { crossTeamAgentsEnabled, ownerTeamWhere } from '@/lib/agents/crossTeam'
 import { agentWithinTeamWhere } from '@/lib/mcp/managementKeyTeamScope'
 import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_10265_AGENT_SELF_JOIN_FLAG } from '@/lib/flags/definitions/htpr-10265-agent-self-join'
-import { HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG } from '@/lib/flags/definitions/htpr-10287-device-login-unpin'
 
 const MAX_PROJECT_UPDATES = 100
 const MAX_TRANSACTION_ATTEMPTS = 3
@@ -112,7 +112,7 @@ function projectIds(value: unknown, field: string): number[] {
   if (
     !Array.isArray(value) ||
     value.length > MAX_PROJECT_UPDATES ||
-    !value.every((id) => Number.isSafeInteger(id) && id > 0)
+    !value.every((id) => typeof id === 'number' && parseInt32Id(id) !== null)
   ) {
     throw new AgentBoardUpdateError(
       `${field} must be an array of at most ${MAX_PROJECT_UPDATES} positive integers`,
@@ -221,8 +221,7 @@ export async function updateOwnedAgentBoards(
 
           let allowedProjects: Set<number> | undefined
           let unpinnedDeviceAgent = false
-          if (await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, userId))
-            unpinnedDeviceAgent = selfJoinExpanded && Boolean(agent.devicePairingId || agent.issuedDevicePairing)
+          unpinnedDeviceAgent = selfJoinExpanded && Boolean(agent.devicePairingId || agent.issuedDevicePairing)
           if (actingAgentId) {
             const touched = [...input.addProjectIds, ...input.removeProjectIds]
             const inScope = await getAgentBoardScope(

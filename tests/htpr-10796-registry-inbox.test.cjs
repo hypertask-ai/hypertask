@@ -38,10 +38,10 @@ test("inbox routes keep accepting legacy input and match the registry responses"
   const many = Array.from({ length: 101 }, (_, index) => index + 1);
   const remind_at = new Date(Date.now() + 3_600_000).toISOString();
   for (const [name, operation, input, ids] of [
-    ["list", inbox.inboxListOperation, { query: "user_id=abc&project_id=abc" }],
+    ["list", inbox.inboxListOperation, { query: "user_id=6&project_id=15" }],
     ["archive", inbox.inboxArchiveOperation, { body: { notification_ids: ["7", 7, 8], extra: 1 } }, [7, 8]],
     ["archive", inbox.inboxRemindOperation, { body: { notification_ids: [1], remind_at } }],
-    ["unarchive", inbox.inboxUnarchiveOperation, { body: { notification_ids: ["7abc", ...many] } }, [7, ...many]],
+    ["unarchive", inbox.inboxUnarchiveOperation, { body: { notification_ids: ["7abc", ...many] } }, many],
   ]) {
     const result = await call(name, input);
     assert.deepEqual([result.status, result.ids], [200, ids], JSON.stringify(result.body));

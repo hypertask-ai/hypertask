@@ -28,7 +28,8 @@ export function decodeCursor(cursor: string | null | undefined): number | null {
       value === null ||
       !('id' in value) ||
       !Number.isSafeInteger(value.id) ||
-      (value.id as number) <= 0
+      (value.id as number) <= 0 ||
+      (value.id as number) > 2_147_483_647
     ) {
       return null
     }

@@ -1,4 +1,5 @@
 import { validateMcpAuth, checkMcpRateLimit } from "@/lib/mcp/auth";
+import { parseInt32IdOrNaN } from "@/lib/mcp/parseInt32Id";
 import { timeTaskRestRequestSchema } from "@/lib/mcp/registry/time";
 import { findTaskByStringIdentifier, taskIdentifierErrorResponse } from "@/lib/mcp/tasks/resolveTask";
 import prisma from "@/lib/prisma";
@@ -30,9 +31,8 @@ export async function authenticateMcpTime(request: NextRequest) {
 }
 
 export function readEntryId(body: any) {
-  const raw = body?.entry_id;
-  const entryId = typeof raw === "string" ? Number(raw) : raw;
-  if (!Number.isInteger(entryId) || entryId <= 0) {
+  const entryId = parseInt32IdOrNaN(body?.entry_id);
+  if (!Number.isInteger(entryId)) {
     return {
       entryId: null,
       response: NextResponse.json(
@@ -41,7 +41,7 @@ export function readEntryId(body: any) {
       ),
     };
   }
-  return { entryId: entryId as number, response: null };
+  return { entryId, response: null };
 }
 
 export async function resolveMcpTimeTask(

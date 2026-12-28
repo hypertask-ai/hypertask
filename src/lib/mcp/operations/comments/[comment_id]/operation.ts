@@ -29,14 +29,9 @@ import { validateProjectMemberIds } from '@/lib/mcp/tasks/services'
 import { sanitizeRichHtml } from '@/utils/helperFunctions/sanitizeRichHtml'
 import { extractTipTapContent } from '@/utils/helperFunctions/multiPages'
 import { normalizeBlockHtml } from '@/lib/mcp/normalizeBlockHtml'
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import { CONTENT_TYPE_ALLOWED_VALUES } from '@/lib/mcp/tasks/validators'
 import { formatRichTextInput } from '@/utils/helperFunctions/markdownToHtml'
-
-function parseCommentId(raw: string): number | null {
-  if (!/^\d+$/.test(raw)) return null
-  const id = Number(raw)
-  return Number.isSafeInteger(id) && id > 0 ? id : null
-}
 
 export interface McpMentionInput {
   user_id?: number
@@ -85,7 +80,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ com
     const roleRefusal = await requireAgentWriteRole(ctx)
     if (roleRefusal) return roleRefusal
     const user = ctx.user;
-    const commentId = parseCommentId(params.comment_id)
+    const commentId = parseInt32Id(params.comment_id)
     if (commentId === null) {
       return NextResponse.json(
         {
@@ -435,7 +430,7 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ co
     const roleRefusal = await requireAgentWriteRole(ctx)
     if (roleRefusal) return roleRefusal
     const user = ctx.user;
-    const commentId = parseCommentId(params.comment_id)
+    const commentId = parseInt32Id(params.comment_id)
     if (commentId === null) {
       return NextResponse.json(
         {

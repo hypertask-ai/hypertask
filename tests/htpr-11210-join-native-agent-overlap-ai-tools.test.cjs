@@ -208,8 +208,9 @@ test("a missing section is refused even when the board has tasks", async () => {
   assert.deepEqual(h.deleted, []);
 });
 
-test("an inaccessible board is refused before any section or task read", async () => {
+test("an inaccessible board is refused even when overlapped reads run", async () => {
   const h = sectionHarness({ access: false });
+  h.open();
   assert.deepEqual(await h.remove(), { success: false, error: "Project not found or access denied" });
-  assert.deepEqual(await h.settle(0), []);
+  assert.deepEqual(h.deleted, []);
 });

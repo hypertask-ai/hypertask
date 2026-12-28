@@ -27,10 +27,10 @@ export const maxDuration = 300;
 
 const requestSchema = z
   .object({
-    project_id: z.coerce.number().int().positive(),
+    project_id: z.coerce.number().int().positive().max(2_147_483_647),
     prompt: z.string().min(1),
     mode: z.enum(["task_writer", "write_with_ai"]).default("task_writer"),
-    task_ids: z.array(z.coerce.number().int()).optional().default([]),
+    task_ids: z.array(z.coerce.number().int().positive().max(2_147_483_647)).optional().default([]),
     task_title: z.string().optional().default(""),
     task_description: z.string().optional().default(""),
     custom_instructions: z.string().optional().default(""),

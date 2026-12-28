@@ -191,18 +191,21 @@ export async function retryBoardWebhookDelivery(input: {
   idempotencyKey: string
 }): Promise<string | null> {
   const { default: prisma } = await import('@/lib/prisma')
-  const existing = await prisma.boardWebhookDelivery.findFirst({
-    where: {
-      manualRetryKey: input.idempotencyKey,
-      subscriptionId: input.subscriptionId,
-      sourceDeliveryId: input.deliveryId,
-    },
-    select: { id: true },
-  })
-  const source = await prisma.boardWebhookDelivery.findFirst({
-    where: { id: input.deliveryId, subscriptionId: input.subscriptionId },
-    select: { event: true, payload: true, payloadHash: true, subscription: true },
-  })
+  const [existing, source] = await Promise.all([
+    prisma.boardWebhookDelivery.findFirst({
+      where: {
+        manualRetryKey: input.idempotencyKey,
+        subscriptionId: input.subscriptionId,
+        sourceDeliveryId: input.deliveryId,
+      },
+      select: { id: true },
+    }),
+    prisma.boardWebhookDelivery.findFirst({
+      relationLoadStrategy: "join",
+      where: { id: input.deliveryId, subscriptionId: input.subscriptionId },
+      select: { event: true, payload: true, payloadHash: true, subscription: true },
+    }),
+  ])
   if (!source || !await webhookCredentialAllows(source.subscription.agentId, source.payload, source.subscription)) return null
 
   if (existing) return existing.id

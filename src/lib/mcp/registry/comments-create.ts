@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DATABASE_INT_MAX } from '@/lib/ids';
 import type { McpFieldErrorCode } from '@/lib/mcp/fieldError';
 import { getConfig } from '@/lib/mcp-server/config/index';
 import { createTaskIdentificationBaseSchema, restIdentifier, ticketNumberSchema } from '@/lib/mcp-server/validations/common/task-identification';
@@ -7,11 +8,11 @@ const { commentTextMaxLength } = getConfig().limits;
 
 export const mentionEntrySchema = z.union([
   z.string().trim().min(1, 'mention name cannot be empty').max(120, 'mention name cannot exceed 120 characters'),
-  z.object({ user_id: z.coerce.number().int().positive('user_id must be a positive integer'), display_name: z.string().min(1, 'display_name cannot be empty') }),
+  z.object({ user_id: z.coerce.number().int().positive('user_id must be a positive integer').max(DATABASE_INT_MAX, 'user_id must be a positive integer'), display_name: z.string().min(1, 'display_name cannot be empty') }),
 ]);
 
 const replyIdSchema = (field: string) =>
-  z.coerce.number().int().safe().positive(`${field} must be a positive integer`).optional();
+  z.coerce.number().int().safe().positive(`${field} must be a positive integer`).max(DATABASE_INT_MAX, `${field} must be a positive integer`).optional();
 
 export const commentsCreateRequestSchema = createTaskIdentificationBaseSchema().extend({
   text: z.string().trim().min(1, 'Comment text cannot be empty')
@@ -31,7 +32,7 @@ export const commentsCreateRequestSchema = createTaskIdentificationBaseSchema().
     .describe('For agent replies to a mention in a task description: the Mentioned notification ID. Routes the answer to the requester\'s Important inbox.'),
 }).strict();
 
-const restIdSchema = restIdentifier(z.coerce.number().int().positive());
+const restIdSchema = restIdentifier(z.coerce.number().int().positive().max(DATABASE_INT_MAX));
 
 export const commentsCreateRestRequestSchema = z.looseObject({
   ...commentsCreateRequestSchema.shape,
