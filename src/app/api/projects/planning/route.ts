@@ -1,5 +1,7 @@
 import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_11134_WITH_PROJECT_ACCESS_FLAG } from "@/lib/flags/definitions/htpr-11134-with-project-access";
 import prisma from "@/lib/prisma";
 import {
   cleanPlanningText,
@@ -12,7 +14,7 @@ import {
   getProjectCycleOverview,
   setProjectCyclesEnabled,
 } from "@/lib/cycleService";
-import { getProjectWhere, taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
+import { getProjectWhere, taskWriteAccessWhere, withProjectAccess } from "@/utils/controllers/projects/getAllIncludes";
 import isProjectAdmin from "@/utils/controllers/projects/isProjectAdmin";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -65,7 +67,9 @@ const projectIdFrom = (value: unknown) => {
 
 const planningResponse = async (projectId: ProjectId | number, userId: UserId | number, agentId?: AgentId | string) => {
   const projectPromise = prisma.project.findFirst({
-    where: { id: projectId, ...getProjectWhere(userId), AND: [getProjectWhere(userId, agentId)] },
+    where: withProjectAccess(getProjectWhere(userId, agentId), (await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, userId))
+      ? withProjectAccess(getProjectWhere(userId), { id: projectId })
+      : { id: projectId, ...getProjectWhere(userId), AND: [getProjectWhere(userId, agentId)] }),
     select: planningSelect,
     relationLoadStrategy: "join",
   });
@@ -135,7 +139,9 @@ async function updatePlanning(request: NextRequest) {
   }
 
   const project = await prisma.project.findFirst({
-    where: { id: projectId, ...getProjectWhere(session.userId), AND: [getProjectWhere(session.userId, session.agentId, session.teamScope)] },
+    where: withProjectAccess(getProjectWhere(session.userId, session.agentId, session.teamScope), (await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, session.userId))
+      ? withProjectAccess(getProjectWhere(session.userId), { id: projectId })
+      : { id: projectId, ...getProjectWhere(session.userId), AND: [getProjectWhere(session.userId, session.agentId, session.teamScope)] }),
     select: { id: true },
   });
   if (!project) {
@@ -221,8 +227,8 @@ async function updatePlanning(request: NextRequest) {
   return NextResponse.json({ success: true, planning });
 }
 
-export const GET = (request: NextRequest) =>
-  withAgentScopeRequest(request, () => getPlanning(request));
+const agentScoped = (handler: (request: NextRequest) => Promise<NextResponse>) =>
+  (request: NextRequest) => withAgentScopeRequest(request, () => handler(request));
 
-export const POST = (request: NextRequest) =>
-  withAgentScopeRequest(request, () => updatePlanning(request));
+export const GET = agentScoped((request) => getPlanning(request));
+export const POST = agentScoped((request) => updatePlanning(request));

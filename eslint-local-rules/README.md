@@ -55,6 +55,12 @@ lint with the fix in the message.
 
 There is no baseline file. `node scripts/check-guarded-writes.mjs <base-sha> <head-sha>` lints each changed `src/` file at the merge base and at the head and fails only when a file has more of one finding than its base had, so code a change leaves alone passes and new code fails with the helper to use. The `ci-checks` job runs it as the `guarded-writes` lane. In editors the cast rule is an error and the other three are warnings.
 
+## Project access spread check
+
+`project-access-spread.mjs` flags a spread `getProjectWhere`, `projectContentAccessWhere` or sibling access helper. An `OR` or `AND` beside the spread can replace the access filter, so combine filters with `withProjectAccess` from `getAllIncludes.ts`.
+
+There is no baseline file. `node scripts/check-project-access-spread.mjs <base-sha> <head-sha>` counts each changed `src/` file at the merge base and at the head, and fails when a count rises. New files start at zero. Editors show the remaining spreads as warnings.
+
 ## Added-line token check
 
 `npm run lint:styles -- <base-sha> <head-sha>` checks added lines independently

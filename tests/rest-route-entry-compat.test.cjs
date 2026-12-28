@@ -98,7 +98,7 @@ async function run(operation, requestedMode = 'OFF', options = {}) {
       if (mode === 'USER_FAILURE') throw new Error('user lookup failed');
       return mode === 'NO_SESSION' ? null : { userId };
     } },
-    '@/lib/flags': stubFlags({ 'htpr-9004-thinking-effort': mode === 'ON' }),
+    '@/lib/flags': stubFlags({ 'htpr-9004-thinking-effort': mode === 'ON', 'htpr-11134-with-project-access': false }),
     '@/lib/api/rateLimit': { checkRestRateLimit: async (...args) => { limits.push(args); return options.limited ? new Response(JSON.stringify({ error: 'Rate limit exceeded. Please try again shortly.' }), { status: 429, headers: { 'content-type': 'application/json', 'Retry-After': '17' } }) : null; } },
     '@/lib/prisma': { default: prisma },
     '@/utils/controllers/projects/getAllIncludes': { getProjectWhere: (id) => record('scope', [id], { OR: [{ ownerId: id }, { members: { some: { userId: id, agentId: null } } }] }) },
