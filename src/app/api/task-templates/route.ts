@@ -79,7 +79,10 @@ export async function POST(request: NextRequest) {
   if (!session) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
-  const body = await request.json().catch(() => null);
+  const body = await request.json().catch((error: unknown) => {
+    console.warn("[task-templates] invalid POST JSON body", { errorName: error instanceof Error ? error.name : "unknown" });
+    return null;
+  });
   const parsed = taskTemplateSaveSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ success: false, error: "taskId is required" }, { status: 400 });
@@ -121,7 +124,10 @@ export async function DELETE(request: NextRequest) {
   if (!session) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
-  const body = await request.json().catch(() => null);
+  const body = await request.json().catch((error: unknown) => {
+    console.warn("[task-templates] invalid DELETE JSON body", { errorName: error instanceof Error ? error.name : "unknown" });
+    return null;
+  });
   const parsed = taskTemplateDeleteSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ success: false, error: "templateId is required" }, { status: 400 });
