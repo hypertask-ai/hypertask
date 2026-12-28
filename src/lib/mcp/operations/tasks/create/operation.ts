@@ -20,6 +20,11 @@ import prisma from '@/lib/prisma';
 
 export type CreateTaskResponse = CreatedTaskResponse;
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+    if (result.status === 'rejected') throw result.reason;
+    return result.value;
+}
+
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
     const correlationId = request.headers.get('X-Correlation-ID');
@@ -98,7 +103,11 @@ export async function POST(request: NextRequest) {
 
         const { project_id, title, description, section_id, priority, estimate, due_date, images, labels, parent_task_id, assignee_ids } = validation.data;
 
-        const projectCheck = await validateProjectAccess(project_id, user.id, ctx.agentId, ctx.teamScope, { refuseArchivedBoard: true });
+        const [projectCheckResult, onBoardResult] = await Promise.allSettled([
+            validateProjectAccess(project_id, user.id, ctx.agentId, ctx.teamScope, { refuseArchivedBoard: true }),
+            ctx.agentId ? isAgentOnBoard(project_id, ctx.agentId) : Promise.resolve(true),
+        ]);
+        const projectCheck = settledValue(projectCheckResult);
         if (projectCheck.error) {
             const status = projectCheck.error.status;
             return NextResponse.json(
@@ -116,7 +125,7 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        if (ctx.agentId && !(await isAgentOnBoard(project_id, ctx.agentId))) {
+        if (ctx.agentId && !settledValue(onBoardResult)) {
             return NextResponse.json(
                 {
                     ...buildFieldError('forbidden', 'project_id', 'Permission error'),
@@ -128,7 +137,17 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const sectionCheck = await getSectionForTask(project_id, section_id, user.id);
+        const [sectionCheckResult, projectLabelsResult, parentCheckResult, memberCheckResult] = await Promise.allSettled([
+            getSectionForTask(project_id, section_id, user.id),
+            labels && labels.length > 0
+                ? prisma.label.findMany({ where: { projectId: project_id }, select: { id: true, value: true } })
+                : Promise.resolve(null),
+            validateParentTask(project_id, parent_task_id),
+            assignee_ids && assignee_ids.length > 0
+                ? validateProjectMemberIds(project_id, assignee_ids)
+                : Promise.resolve(null),
+        ]);
+        const sectionCheck = settledValue(sectionCheckResult);
         if (sectionCheck.error) {
             return NextResponse.json(
                 {
@@ -142,11 +161,8 @@ export async function POST(request: NextRequest) {
         }
 
         let labelIds = labels;
-        if (labels && labels.length > 0) {
-            const projectLabels = await prisma.label.findMany({
-                where: { projectId: project_id },
-                select: { id: true, value: true }
-            });
+        const projectLabels = settledValue(projectLabelsResult);
+        if (labels && projectLabels) {
             const match = matchLabelIds(projectLabels, labels);
             const missing = match.unresolved;
             labelIds = match.ids;
@@ -163,7 +179,7 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        const parentCheck = await validateParentTask(project_id, parent_task_id);
+        const parentCheck = settledValue(parentCheckResult);
         if (parentCheck.error) {
             return NextResponse.json(
                 {
@@ -176,8 +192,8 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        if (assignee_ids && assignee_ids.length > 0) {
-            const memberCheck = await validateProjectMemberIds(project_id, assignee_ids);
+        const memberCheck = settledValue(memberCheckResult);
+        if (memberCheck) {
             if (memberCheck.error) {
                 return NextResponse.json(
                     {
