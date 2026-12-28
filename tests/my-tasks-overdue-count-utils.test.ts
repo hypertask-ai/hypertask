@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { TaskId, UserId } from "../src/lib/ids";
 
 import {
   mergeActiveViewOverdueCounts,
@@ -14,19 +15,19 @@ import {
 } from "../src/lib/myTasksTimeZone";
 import { classifyMyTasksTimeBucket } from "../src/lib/myTasksGrouping";
 
-const USER_ID = 6;
+const USER_ID = 6 as UserId;
 const membership = {
   userId: USER_ID,
-  watchingIds: new Set<number>([9]),
-  mentionedIds: new Set<number>([8]),
+  watchingIds: new Set<TaskId>([9 as TaskId]),
+  mentionedIds: new Set<TaskId>([8 as TaskId]),
 };
 
 test("taskMatchesMyTasksScopes keeps created-only rows out of assigned views", () => {
   const assignedTask = {
-    id: 1,
+    id: 1 as TaskId,
     assignees: [{ userId: USER_ID, agentId: null }],
   };
-  const createdTask = { id: 2, userId: USER_ID, assignees: [] };
+  const createdTask = { id: 2 as TaskId, userId: USER_ID, assignees: [] };
   assert.equal(
     taskMatchesMyTasksScopes(assignedTask, ["assigned"], membership),
     true,
@@ -44,11 +45,11 @@ test("taskMatchesMyTasksScopes keeps created-only rows out of assigned views", (
     true,
   );
   assert.equal(
-    taskMatchesMyTasksScopes({ id: 9 }, ["watching"], membership),
+    taskMatchesMyTasksScopes({ id: 9 as TaskId }, ["watching"], membership),
     true,
   );
   assert.equal(
-    taskMatchesMyTasksScopes({ id: 8 }, ["mentioned"], membership),
+    taskMatchesMyTasksScopes({ id: 8 as TaskId }, ["mentioned"], membership),
     true,
   );
 });
