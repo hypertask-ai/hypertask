@@ -151,9 +151,14 @@ test("skills refuse bad ids and mask database errors", async () => {
   }
 });
 
-test("the public spec advertises the database limit for ids and leaves other integers alone", () => {
+test("the public spec advertises database limits for integers and the supported range for estimates", () => {
   const parameter = (path, name) => spec.paths[path].get.parameters.find((candidate) => candidate.name === name).schema;
   assert.equal(parameter("/api/mcp/skills", "project_id").maximum, INT4_MAX);
   assert.equal(parameter("/api/mcp/tasks", "task_id").maximum ?? INT4_MAX, INT4_MAX);
-  assert.equal(parameter("/api/mcp/tasks/next", "limit").maximum, Number.MAX_SAFE_INTEGER);
+  assert.equal(parameter("/api/mcp/tasks/next", "limit").maximum, INT4_MAX);
+  assert.equal(JSON.stringify(spec).includes(String(Number.MAX_SAFE_INTEGER)), false);
+  const bodyOf = (path) => spec.paths[path].post.requestBody.content["application/json"].schema.properties;
+  for (const { estimate } of [
+    bodyOf("/api/mcp/tasks/create"), bodyOf("/api/mcp/tasks/update"), bodyOf("/api/mcp/teams/{teamId}/boards").tasks.items.properties,
+  ]) assert.deepEqual([estimate.minimum, estimate.maximum], [0, 6]);
 });

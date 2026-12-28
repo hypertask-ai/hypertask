@@ -234,7 +234,7 @@
                         },
                         {
                           "type": "integer",
-                          "minimum": -9007199254740991,
+                          "minimum": -2147483648,
                           "maximum": 2147483647
                         }
                       ]
@@ -1598,7 +1598,7 @@
                         },
                         {
                           "type": "integer",
-                          "minimum": -9007199254740991,
+                          "minimum": -2147483648,
                           "maximum": 2147483647
                         }
                       ]
@@ -4466,7 +4466,7 @@
                     "type": "array",
                     "items": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
+                      "minimum": -2147483648,
                       "maximum": 2147483647
                     }
                   },
@@ -5981,7 +5981,7 @@
                         },
                         {
                           "type": "integer",
-                          "minimum": -9007199254740991,
+                          "minimum": -2147483648,
                           "maximum": 2147483647
                         }
                       ]
@@ -6047,7 +6047,7 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 0
           },
@@ -11504,7 +11504,7 @@
                   "if_version": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "note": {
                     "type": "string",
@@ -11790,7 +11790,7 @@
                         },
                         {
                           "type": "integer",
-                          "minimum": -9007199254740991,
+                          "minimum": -2147483648,
                           "maximum": 2147483647
                         }
                       ]
@@ -11843,7 +11843,7 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 0
           },
@@ -12876,7 +12876,7 @@
                         },
                         {
                           "type": "integer",
-                          "minimum": -9007199254740991,
+                          "minimum": -2147483648,
                           "maximum": 2147483647
                         }
                       ]
@@ -13828,7 +13828,7 @@
                         },
                         {
                           "type": "integer",
-                          "minimum": -9007199254740991,
+                          "minimum": -2147483648,
                           "maximum": 2147483647
                         }
                       ]
@@ -16080,7 +16080,7 @@
                         },
                         {
                           "type": "integer",
-                          "minimum": -9007199254740991,
+                          "minimum": -2147483648,
                           "maximum": 2147483647
                         }
                       ]
@@ -16158,7 +16158,7 @@
                 {
                   "type": "integer",
                   "exclusiveMinimum": 0,
-                  "maximum": 9007199254740991
+                  "maximum": 2147483647
                 },
                 {
                   "type": "array",
@@ -16170,7 +16170,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       }
                     ]
                   }
@@ -16197,7 +16197,7 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 0
           },
@@ -17660,10 +17660,10 @@
                     "maximum": 4
                   },
                   "estimate": {
-                    "description": "Estimate index: 0=no size; 2=XS, 3=S, 4=M, 5=L, 6=XL (matches product; 1 and 7 invalid).",
+                    "description": "Estimate: 0=no size; 2=XS, 3=S, 4=M, 5=L, 6=XL (1 is invalid).",
                     "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
+                    "minimum": 0,
+                    "maximum": 6
                   },
                   "labels": {
                     "description": "Label IDs from list_projects or get_user_context. Replaces existing labels; an empty array removes all.",
@@ -19392,7 +19392,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 20
           },
@@ -19519,7 +19519,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 20
           },
@@ -19687,7 +19687,7 @@
                   "limit": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   }
                 }
               },
@@ -20307,7 +20307,7 @@
                         },
                         {
                           "type": "integer",
-                          "minimum": -9007199254740991,
+                          "minimum": -2147483648,
                           "maximum": 2147483647
                         }
                       ]
@@ -21011,7 +21011,7 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 1
           },
@@ -21175,8 +21175,8 @@
                   },
                   "estimate": {
                     "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
+                    "minimum": 0,
+                    "maximum": 6
                   },
                   "status": {
                     "type": "string",
@@ -21755,7 +21755,7 @@
                           "description": "0-based index into sections[]. New work belongs in early columns unless sources say it is active.",
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647
                         },
                         "section_title": {
                           "description": "Must match one sections[].title exactly. Use for placement by workflow state, not theme.",
@@ -21779,8 +21779,8 @@
                         "estimate": {
                           "description": "Relative size: 0 = no size, 2 = XS … 6 = XL. Omit if the user declined estimates.",
                           "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "minimum": 0,
+                          "maximum": 6
                         },
                         "due_date": {
                           "description": "ISO 8601 date when source material implies a milestone or deadline.",
@@ -23956,7 +23956,7 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 0
           },

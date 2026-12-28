@@ -41,6 +41,12 @@ for (const [query, expected] of [
   ['list boards', 'hypertask_projects'],
   ['add comment', 'hypertask_comments'],
   ['create a column', 'hypertask_sections'],
+  ['create a task', 'hypertask_tasks'],
+  ['list my boards', 'hypertask_projects'],
+  ['add comment to ticket', 'hypertask_comments'],
+  ['log time on ticket', 'hypertask_time'],
+  ['who is waiting on me', 'hypertask_inbox'],
+  ["who's still waiting for us?", 'hypertask_inbox'],
 ]) {
   test(`meta search for "${query}" puts ${expected} first`, async () => {
     assert.equal((await search(query))[0], expected)

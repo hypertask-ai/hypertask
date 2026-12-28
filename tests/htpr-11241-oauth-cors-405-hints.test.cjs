@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const ORIGIN = "https://app.hypertask.ai";
 const CORS_FLAG = "htpr-11241-oauth-metadata-cors";
@@ -39,6 +40,28 @@ test("authorization-server metadata is readable from any origin while its flag i
   }
 });
 
+for (const [name, file] of [
+  ["oauth-authorization-server", "src/app/.well-known/oauth-authorization-server/route.ts"],
+  ["oauth-protected-resource", "src/app/.well-known/oauth-protected-resource/route.ts"],
+  ["oauth-protected-resource/mcp", "src/app/.well-known/oauth-protected-resource/mcp/route.ts"],
+]) {
+  test(`wrong methods on ${name} answer 405 Problem Details with Allow, CORS and a request id`, async () => {
+    const route = loadModule(file, { "@/lib/flags": stubFlags({ [CORS_FLAG]: true }) });
+    const pathname = `/.well-known/${name}`;
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      const response = await route[method](new Request(`${ORIGIN}${pathname}`, { method, headers: { "x-request-id": "req-11255" } }));
+      assert.equal(response.status, 405);
+      assert.equal(response.headers.get("content-type"), "application/problem+json");
+      assert.equal(response.headers.get("allow"), "GET, HEAD, OPTIONS");
+      assert.equal(response.headers.get("access-control-allow-origin"), "*");
+      assert.equal(response.headers.get("x-request-id"), "req-11255");
+      const body = await response.json();
+      assert.deepEqual([body.code, body.status, body.instance], ["method_not_allowed", 405, pathname]);
+      assert.match(body.detail, new RegExp(`Method ${method} not allowed`));
+    }
+  });
+}
+
 for (const [method, pathname, allow] of [
   ["PUT", "/api/ai/generate-board", "OPTIONS, POST"],
   ["DELETE", "/api/agent-rooms", "GET, HEAD, OPTIONS, POST"],
@@ -64,7 +87,7 @@ for (const [method, pathname, allow] of [
 }
 
 test("catch-all, Pages Router and unknown API routes keep answering for themselves", async () => {
-  for (const pathname of ["/api/auth/sign-in/email", "/api/comments/create", "/api/nope"]) {
+  for (const pathname of ["/api/auth/sign-in/email", "/api/comments/createMention", "/api/nope"]) {
     for (const method of METHODS) {
       assert.equal((await send(method, pathname)).headers.get("x-middleware-next"), "1", `${method} ${pathname}`);
     }
@@ -77,8 +100,9 @@ test("the committed method table matches the route files and covers every export
   assert.deepEqual(require("../src/generated/api-route-methods.json"), table, "Run node scripts/generate-api-route-methods.mjs");
   assert.deepEqual(table["/api/ai/generate-board"].methods, ["POST"]);
   assert.deepEqual(table["/api/tasks/single"].methods, METHODS);
+  assert.deepEqual(table["/api/admin/announcements/getAnnouncements"].methods, METHODS);
   assert.deepEqual(table["/api/queues/inboxQueue"].methods, METHODS);
-  assert.deepEqual(table["/api/comments/create"].methods, []);
+  assert.deepEqual(table["/api/comments/createMention"].methods, []);
   assert.deepEqual(table["/api/agents/{agentId}"].methods, ["GET", "PATCH", "DELETE"]);
   assert.equal(Object.keys(table).some((route) => route.startsWith("/api/mcp/") || route.includes("[")), false);
 });

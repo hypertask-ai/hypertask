@@ -16,7 +16,7 @@ export const tasksCreateRequestSchema = z.strictObject({
   section_id: z.coerce.number().int().positive().optional().describe('The section ID to place the task in. Use hypertask_section with action=list to find available sections.'),
   priority: priorityIndexSchema.describe('Priority index: 0=None, 1=Urgent, 2=High, 3=Medium, 4=Low'),
   estimate: estimateIndexOptionalSchema.describe(
-    'Estimate index: 0=no size; 2=XS, 3=S, 4=M, 5=L, 6=XL (matches product; 1 and 7 invalid).'
+    'Estimate: 0=no size; 2=XS, 3=S, 4=M, 5=L, 6=XL (1 is invalid).'
   ),
   labels: labelsAssignSchema,
   due_date: z.string().optional().describe('Due date in ISO 8601 format (e.g. "2026-03-10" or "2026-03-10T00:00:00Z").'),

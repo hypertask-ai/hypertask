@@ -1,3 +1,5 @@
+import { methodNotAllowedProblem } from '@/lib/api/problemDetails'
+import { withOpenCors } from '@/lib/net/publicFormEndpoint'
 import { getMcpRequestOrigin, MCP_RESOURCE_URL } from '@/lib/mcp-server/resource-url'
 
 const corsHeaders = {
@@ -16,6 +18,15 @@ export async function GET(request: Request): Promise<Response> {
     { headers: corsHeaders }
   )
 }
+
+function refuseMethod(request: Request): Response {
+  return withOpenCors(methodNotAllowedProblem(request, 'GET, HEAD, OPTIONS'), 'GET')
+}
+
+export const POST = refuseMethod
+export const PUT = refuseMethod
+export const PATCH = refuseMethod
+export const DELETE = refuseMethod
 
 export function OPTIONS(): Response {
   return new Response(null, {
