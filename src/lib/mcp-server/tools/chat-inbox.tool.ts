@@ -3,6 +3,7 @@ import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { TOOL_METADATA } from '../config/tool-metadata'
 import { AgentService } from '../lib/services/agent.service'
 import type { PortableTool } from '../stateless-http'
+import { resolveToolAnnotations } from '../tool-annotations'
 import { executeWithService } from '../utils/executeWithService'
 import { chatReplyTool } from './chat-reply.tool'
 
@@ -10,7 +11,7 @@ export const chatInboxTool: PortableTool = {
   name: TOOL_METADATA.CHAT_INBOX.name,
   description: TOOL_METADATA.CHAT_INBOX.description,
   parameters: z.object({}).strict(),
-  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: resolveToolAnnotations(TOOL_METADATA.CHAT_INBOX.name),
   execute: async (_args, token) => executeWithService(token, AgentService, (service) => service.chatInbox(), undefined),
 }
 

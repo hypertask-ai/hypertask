@@ -104,7 +104,7 @@ test('the tools advertise honest hints and the search tool lists every action', 
   const listed = new Map((await appendCodeModeTools(tools, 7, { lean: true })).map((tool) => [tool.name, tool]))
   assert.deepEqual([...listed.keys()], [SEARCH, EXECUTE, QUERY])
   assert.deepEqual(listed.get(QUERY).annotations, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false })
-  assert.deepEqual(listed.get(EXECUTE).annotations, { readOnlyHint: false, destructiveHint: true, openWorldHint: true })
+  assert.deepEqual(listed.get(EXECUTE).annotations, { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true })
   assert.ok(listed.get(SEARCH).description.includes(buildCodeActionIndex()))
   assert.ok(CODE_OUTPUTS.hypertask_tasks.get.keys.includes('description'))
 })
