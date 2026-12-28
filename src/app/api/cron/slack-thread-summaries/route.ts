@@ -6,6 +6,7 @@ import { generalConfig } from "@/lib/configs/general.config";
 import { hasValidCronAuthorization } from "@/lib/cronAuthorization";
 import { decryptSecret } from "@/lib/crypto/byokCipher";
 import { batchBackgroundAiEnabled } from "@/app/api/ai/_lib/planGate";
+import type { TaskId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
 import {
@@ -135,7 +136,7 @@ export async function GET(request: NextRequest) {
       };
       let source: SlackThreadSource | undefined;
       if (await batchBackgroundAiEnabled(thread.install.installedByUserId)) {
-        const prepared = await prepareSlackSummaryForBatch(summaryContext, thread, tasks.map((task) => task.id));
+        const prepared = await prepareSlackSummaryForBatch(summaryContext, thread, tasks.map((task) => task.id as TaskId));
         if (prepared.type === "empty") {
           await markThreadSummarized(thread.id, thread.lastMessageTs);
           continue;

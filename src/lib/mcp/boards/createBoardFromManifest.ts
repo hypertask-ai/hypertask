@@ -383,7 +383,7 @@ async function createManifestBoardAtomically(
         startDate: created.startDate, sectionId: section.id, section: section.section_title,
         priority: created.priority,
       }, userId, creation.agentId ?? null))
-      analyticsKeys.push(await enqueueTaskCreated(tx, created.id, actor, creation.channel))
+      analyticsKeys.push(await enqueueTaskCreated(tx, created.id as TaskId, actor, creation.channel))
       tasks.push({
         id: created.id, ticketNumber: created.ticketNumber ?? undefined,
         uniqueIndex: index + 1, projectId, title: created.title, sectionId: section.id as SectionId,

@@ -129,7 +129,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     recordAgentBoardScopeMiss(authorizedProject.id, "write");
     if (Array.isArray(urlsToAdd) && urlsToAdd.some((url) => url.Attachment)) {
       try {
-        await verifyTaskAttachmentLinks(prisma, urlsToAdd.filter((url) => url.Attachment).map((url) => url.urlString), { projectId: authorizedProject.id }, {
+        await verifyTaskAttachmentLinks(prisma, urlsToAdd.filter((url) => url.Attachment).map((url) => url.urlString), { projectId: authorizedProject.id as ProjectId }, {
           actorUserId: userId, agentId, entryPoint: "tasks.createGlobally.attachments",
         });
       } catch (error) {

@@ -19,7 +19,7 @@ import {
 export async function verifyTaskAttachmentLinks(
   db: Pick<Prisma.TransactionClient, "task" | "comment" | "attachment" | "$queryRaw">,
   sources: string[],
-  target: { taskId?: TaskId | number; commentId?: CommentId | number; projectId?: ProjectId | number; newlyUploadedSources?: readonly string[]; verifyExisting?: boolean },
+  target: { taskId?: TaskId; commentId?: CommentId; projectId?: ProjectId; newlyUploadedSources?: readonly string[]; verifyExisting?: boolean },
   ctx: PlanLimitContext,
 ): Promise<Map<string, number>> {
   const sizes = new Map<string, number>();
@@ -51,7 +51,7 @@ export async function verifyTaskAttachmentLinks(
       select: { taskId: true },
     });
     if (!comment) throw new TaskAttachmentLinkError("Comment not found or access denied", 404);
-    taskId = comment.taskId;
+    taskId = comment.taskId as TaskId;
   }
   if (taskId !== undefined) {
     if (inTransaction) {
@@ -67,7 +67,7 @@ export async function verifyTaskAttachmentLinks(
       select: { projectId: true },
     });
     if (!task) throw new TaskAttachmentLinkError("Task not found or access denied", 404);
-    projectId = task.projectId;
+    projectId = task.projectId as ProjectId;
   }
   if (projectId === undefined) throw new TaskAttachmentLinkError("Attachment destination is missing", 400);
 
