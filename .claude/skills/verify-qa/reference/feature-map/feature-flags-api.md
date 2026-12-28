@@ -49,7 +49,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - An approval that survives an edit to the comment, so one thumbs up switches a different key or mode (HTPR-7181).
 - The approval check running outside the flag write, so an edit, a removed thumbs up or a deleted ticket lands between check and write (HTPR-7181).
 - A failing approval check mapped to 500 instead of 403.
-- A read-only agent gaining emergency failure-hold access when the ordinary role-guard flag is disabled.
+- A read-only agent gaining emergency failure-hold access. `PATCH` in `src/app/api/mcp/flags/route.ts` always checks the agent's role; no switch turns that check off (HTPR-11159).
 - Repeated failure-hold requests creating duplicate history, or a failed flag write leaving history behind.
 - A non-owner opening `/admin/flags/<key>` looks the same as an unknown key. Both are not found, so a QA login cannot prove the owner card.
 

@@ -16,7 +16,7 @@ function tool(hint) {
     description: 'add',
     parameters: comments.getAddCommentCrudBaseSchema(),
     execute: async (args) => JSON.stringify({ success: true, args }),
-  }], true, {}, false, false, false, false, false, false, false, false, false, hint)[0]
+  }], true, {}, { nearestFieldHint: hint })[0]
 }
 
 async function refusal(hint, input) {

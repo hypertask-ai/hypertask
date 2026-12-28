@@ -195,8 +195,8 @@ stubModule("src/lib/mcp/auth.ts", {
 });
 const jiti = createJiti(__filename, { interopDefault: true, alias: { "@": path.join(root, "src") } });
 const { getAgentRole, roleMeets, insufficientScopeResponse } = jiti(path.join(root, "src/lib/mcp/agents/scopes.ts"));
-stubModule("src/lib/mcp/agents/readRoleGuard.ts", { requireAgentWriteRole: async (ctx, options) => {
-  if (!options?.alwaysEnforce) return roleRefusal?.clone() ?? null;
+stubModule("src/lib/mcp/agents/readRoleGuard.ts", { requireAgentWriteRole: async (ctx) => {
+  if (roleRefusal) return roleRefusal.clone();
   if (!ctx.agentId) return null;
   const role = ctx.agentRole ?? await getAgentRole(ctx);
   return roleMeets(role, "write") ? null : insufficientScopeResponse(role, "write");

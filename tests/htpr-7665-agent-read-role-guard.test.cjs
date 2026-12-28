@@ -318,9 +318,9 @@ test("helper: a carried write or admin role skips the agent query", async () => 
 
 for (const role of ["read", "write", "admin"]) {
   for (const carried of [true, false]) {
-    test(`helper: strict mode ${role === "read" ? "refuses" : "allows"} ${carried ? "carried" : "stored"} ${role}`, async () => {
+    test(`helper: ${role === "read" ? "refuses" : "allows"} ${carried ? "carried" : "stored"} ${role}`, async () => {
       const w = world({ ctxRole: carried ? role : undefined, dbRole: role });
-      const response = await w.guard.requireAgentWriteRole(w.ctx, { alwaysEnforce: true });
+      const response = await w.guard.requireAgentWriteRole(w.ctx);
       if (role === "read") {
         assert.equal(response.status, 403);
         assert.equal(response.body.code, "insufficient_scope");

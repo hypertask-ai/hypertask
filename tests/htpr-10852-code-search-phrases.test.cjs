@@ -13,7 +13,7 @@ const options = { cache: new Map() }
 const load = (file) => loadModule(file, stubs, options)
 const { MCP_TOOLS } = load('src/lib/mcp-server/tools/index.ts')
 const { resolvePortableTools } = load('src/lib/mcp-server/listQueryContract.ts')
-const { selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
+const { CALLER_CATALOG_OPTIONS, selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
 const { executeToolResult } = load('src/lib/mcp-server/tool-response.ts')
 const { appendCodeModeTools, CODE_SEARCH_NAME } = load('src/lib/mcp-server/code-mode.ts')
 
@@ -100,7 +100,7 @@ const independentPhrases = {
 const phrases = { ...auditPhrases, ...independentPhrases }
 
 async function searchAs(caller) {
-  const catalog = selectMcpTools(resolvePortableTools(MCP_TOOLS), true, caller, ...Array(10).fill(true))
+  const catalog = selectMcpTools(resolvePortableTools(MCP_TOOLS), true, caller, CALLER_CATALOG_OPTIONS)
   const tools = await appendCodeModeTools(catalog, 985)
   const search = tools.find((tool) => tool.name === CODE_SEARCH_NAME)
   return async (query) => {

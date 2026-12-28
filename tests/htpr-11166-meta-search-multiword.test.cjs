@@ -13,11 +13,11 @@ const options = { cache: new Map() }
 const load = (file) => loadModule(file, stubs, options)
 const { MCP_TOOLS } = load('src/lib/mcp-server/tools/index.ts')
 const { resolvePortableTools } = load('src/lib/mcp-server/listQueryContract.ts')
-const { selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
+const { CALLER_CATALOG_OPTIONS, selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
 const { appendCodeModeTools } = load('src/lib/mcp-server/code-mode.ts')
 const { handleStatelessMcpRequest } = load('src/lib/mcp-server/stateless-http.ts')
 
-const catalog = selectMcpTools(resolvePortableTools(MCP_TOOLS), true, {}, ...Array(10).fill(true))
+const catalog = selectMcpTools(resolvePortableTools(MCP_TOOLS), true, {}, CALLER_CATALOG_OPTIONS)
 
 async function rpc(served, query, method, params = {}) {
   const response = await handleStatelessMcpRequest(new Request(`https://x.invalid/mcp${query}`, {

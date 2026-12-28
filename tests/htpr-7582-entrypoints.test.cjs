@@ -126,15 +126,15 @@ function consolidated() {
 }
 test('consolidated catalog refuses human access-request actions and restricts read agent creation', () => {
   const { selectMcpTools, tools } = consolidated();
-  assert.equal(selectMcpTools(tools, true, { agent: false }, true).length, 0);
-  const catalog = selectMcpTools(tools, true, { agent: true, agentRole: 'read' }, true);
+  assert.equal(selectMcpTools(tools, true, { agent: false }, { flatSchema: true }).length, 0);
+  const catalog = selectMcpTools(tools, true, { agent: true, agentRole: 'read' }, { flatSchema: true });
   const group = catalog.find(tool => tool.name === 'hypertask_agents');
   assert.equal(group.parameters.shape.action.safeParse('request_board_access').success, false);
   assert.equal(group.parameters.shape.action.safeParse('get_board_access_request').success, true);
 });
 test('consolidated write agent action dispatches strict request and status to portable tools with annotations', async () => {
   const { selectMcpTools, tools, calls } = consolidated();
-  const group = selectMcpTools(tools, true, { agent: true, agentRole: 'write' }, true).find(tool => tool.name === 'hypertask_agents');
+  const group = selectMcpTools(tools, true, { agent: true, agentRole: 'write' }, { flatSchema: true }).find(tool => tool.name === 'hypertask_agents');
   assert.equal(group.annotations.readOnlyHint, false);
   await group.execute({ action: 'request_board_access', input: { project_id: 15, reason: 'Request' } }, 'caller');
   await group.execute({ action: 'get_board_access_request', input: { request_id: ID } }, 'caller');
@@ -147,7 +147,11 @@ test('REST wrappers and in-process registry include literal routes before agent 
   assert.ok(registry.indexOf("import('./agents/board-access-requests/operation')") < registry.indexOf("import('./agents/[agentId]/operation')"));
   assert.match(source('src/app/api/mcp/agents/board-access-requests/route.ts'), /export \{ POST \}/);
   assert.match(source('src/app/api/mcp/agents/board-access-requests/[requestId]/route.ts'), /export \{ GET \}/);
-  for (const file of ['handler.ts', 'legacy-sse.ts']) assert.match(source('src/lib/mcp-server/' + file), /await boardAccessCatalog\(/);
+  assert.match(source('src/lib/mcp-server/caller-catalog.ts'), /await boardAccessCatalog\(/);
+  for (const file of ['handler.ts', 'legacy-sse.ts']) {
+    assert.match(source('src/lib/mcp-server/' + file), /await buildCallerCatalog\(/);
+    assert.doesNotMatch(source('src/lib/mcp-server/' + file), /selectMcpTools|boardAccessCatalog/);
+  }
   assert.match(source('src/lib/mcp-server/tools/index.ts'), /requestBoardAccessTool,/);
   assert.match(source('src/lib/mcp-server/tools/index.ts'), /getBoardAccessRequestTool,/);
 });

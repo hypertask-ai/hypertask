@@ -34,6 +34,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - Query strings can contain session ids or tokens. Record only the endpoint pathname, never headers or the full URL.
 - `GET /sse` needs `Accept` containing `text/event-stream`, `*/*` or `text/*`, else 406. `POST /message` needs `?sessionId=` (400 without it) and `Content-Type: application/json` (400 without it). A missing `REDIS_URL`/`KV_URL` answers 503.
 - A failed or absent PostHog client must not fail or delay the transport response.
+- `/sse` and `/mcp` build their tool list in `src/lib/mcp-server/caller-catalog.ts`, so a wrong field name such as `projectId` gets the same `Use project_id instead` hint on both. `tests/htpr-11159-transport-catalog.test.cjs` compares them (HTPR-11159).
 - Reconnects count as requests, not unique clients; bots and unauthorized traffic are distinct from authenticated use.
 
 ### What proof to collect

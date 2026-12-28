@@ -14,7 +14,7 @@ const options = { cache: new Map() }
 const load = (file) => loadModule(file, stubs, options)
 const { MCP_TOOLS } = load('src/lib/mcp-server/tools/index.ts')
 const { resolvePortableTools } = load('src/lib/mcp-server/listQueryContract.ts')
-const { selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
+const { CALLER_CATALOG_OPTIONS, selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
 const { CONSOLIDATED_TOOL_DESCRIPTIONS } = load('src/lib/mcp-server/config/consolidated-descriptions.ts')
 const { executeToolResult, formatToolResponse } = load('src/lib/mcp-server/tool-response.ts')
 const { assertToolProjection } = load('src/lib/mcp-server/projectionFields.ts')
@@ -27,7 +27,7 @@ const ticketRow = {
 const tools = selectMcpTools(resolvePortableTools(MCP_TOOLS).map((tool) => ({
   ...tool,
   execute: async () => JSON.stringify({ success: true, tasks: [ticketRow] }),
-})), true, {}, ...Array(10).fill(true))
+})), true, {}, CALLER_CATALOG_OPTIONS)
 const catalog = tools.filter((tool) => !tool.hidden)
 const search = (query, limit = 5) => searchCodeCatalog(catalog, query, limit)
 

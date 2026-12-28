@@ -15,7 +15,7 @@ const searchTool = (errorHints) => ({
 });
 
 function searchCatalog(renamedFieldHint, tools = [searchTool()]) {
-  return selectMcpTools(tools, true, {}, false, false, false, false, false, false, false, false, renamedFieldHint);
+  return selectMcpTools(tools, true, {}, { renamedFieldHint });
 }
 
 async function errorText(tool, args) {
