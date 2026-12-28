@@ -59,7 +59,7 @@ export async function sendAgentNudgeEmail(userId: UserId | number) {
   const redis = await getRedis();
   const email = user.email.trim().toLowerCase();
   const armed = Boolean(await redis.get(`onboarding:qa-armed:${email}`));
-  if (await getFirstAgentConnection(userId)) return skip("agent_connected");
+  if (await getFirstAgentConnection(userId as UserId)) return skip("agent_connected");
   const sentKey = `onboarding:nudge-sent:${userId}`;
   if (await redis.get(sentKey) || await prisma.logs.findFirst({ where: { LoggedById: userId, log: "agent_nudge_email_sent" } })) return skip("already_sent");
   if (!armed && Date.now() < user.joinedAt.getTime() + NUDGE_DELAY_MS) {

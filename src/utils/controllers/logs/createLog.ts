@@ -3,6 +3,7 @@ import {  CreateLogInput } from "@/models/model";
 import { LogType, PrismaClient, Status } from "@prisma/client";
 
 import prisma from "@/lib/prisma";
+import type { UserId } from "@/lib/ids";
 import { logPersonal } from "@/utils/controllers/logs/quietPersonalLog";
 
 
@@ -21,7 +22,7 @@ const createLog = async (data: CreateLogInput): Promise<any> => {
             await logPersonal(data.LoggedById ?? null, "createLog", { logId: allLogs.id, type: String(data.type), status: String(data.status), }, data.log)
 
             if (data.LoggedById && (data.log === "cli_token_exchange" || data.log.startsWith("mcp_connected"))) {
-                const userId = data.LoggedById;
+                const userId = data.LoggedById as UserId;
                 const work = Promise.resolve().then(async () => {
                     const { sendFirstAgentConnectedEmail } = await import("@/lib/onboarding/agentConnection");
                     await sendFirstAgentConnectedEmail(userId, allLogs.id);
