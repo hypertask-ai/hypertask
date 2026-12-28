@@ -209,7 +209,7 @@ test("a failed inbound reply resumes its comment without repeating durable effec
     "src/utils/controllers/notifications/sendNotification.ts": {
       sendEmailNotification: async () => {},
     },
-    "src/pages/api/queues/FAST/generateCommentSummary.ts": {
+    "src/utils/controllers/comments/scheduleCommentSummary.ts": {
       __esModule: true,
       default: async () => {},
     },

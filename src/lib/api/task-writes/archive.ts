@@ -7,7 +7,7 @@ import prisma from "@/lib/prisma";
 import sendNotificationForTask from "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove";
 import createArchiveActivity from "@/utils/controllers/activities/createArchiveActivity";
 import { IUser } from "@/models/model";
-import { cancelDueDateJob } from "@/pages/api/queues/duedateQueue";
+import { cancelDueDateJob } from "@/utils/controllers/tasks/duedateQueue";
 import { updateTaskSingle } from "@/utils/controllers/tasks/single";
 import { broadcastInboxForTask } from "@/utils/controllers/notifications/broadcastInboxForTask";
 import {

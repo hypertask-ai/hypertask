@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { loadModule } = require("./helpers/loadModule.cjs");
+const { loadModule, asPagesHandler } = require("./helpers/loadModule.cjs");
 
 let setup;
 const stubs = new Map([
@@ -38,10 +38,10 @@ const stubs = new Map([
     },
   ],
 ]);
-const handler = loadModule(
-  "src/pages/api/search/document.ts",
+const handler = asPagesHandler(loadModule(
+  "src/app/api/search/document/route.ts",
   Object.fromEntries(stubs),
-).default;
+));
 
 function response() {
   return {

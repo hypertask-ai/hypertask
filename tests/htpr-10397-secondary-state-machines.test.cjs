@@ -45,7 +45,7 @@ test("a failed recurring spawn puts the rule and its due date back on the archiv
     "@/lib/planLimits": { isPlanLimitReachedError: () => false }, "@/lib/planLimitNotifications": {},
     "./createTaskCore": { createTaskCore: async () => { throw new Error("database unavailable"); } },
     "@/lib/recurrence": { isRecurrenceRule: () => true, nextOccurrence: () => new Date("2026-12-02T00:00:00Z") },
-    "@/lib/mcp/boards/columnRole": { columnRoleFor: () => "todo" }, "@/lib/realtime/server": {}, "@/pages/api/queues/duedateQueue": {},
+    "@/lib/mcp/boards/columnRole": { columnRoleFor: () => "todo" }, "@/lib/realtime/server": {}, "@/utils/controllers/tasks/duedateQueue": {},
   });
   await assert.rejects(spawnNextRecurrence(5, anchor, 1));
   assert.deepEqual(writes, [{ recurrence: null }, { recurrence: "daily", dueDate: anchor }]);

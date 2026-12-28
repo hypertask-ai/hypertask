@@ -1,5 +1,8 @@
 import { INCLUDED_WITH_HYPERTASK_GATEWAY_TAG } from "@/lib/aiUsageClassification";
 import { isHaiku55Model } from "@/lib/aiModelOptions";
+import type { aiAllowancePeriod, TeamAllowancePolicy } from "@/lib/aiAllowancePolicy";
+import type { TeamId, UserId } from "@/lib/ids";
+import type { getRedis } from "@/lib/redis";
 import {
   finiteNonNegative,
   usdToMicroUsd,
@@ -265,3 +268,91 @@ export function haiku55Pricing(): ModelPricing {
     },
   };
 }
+
+export type ResyncToGatewayArgs = {
+  committedKey: string;
+  gatewayApiKey?: string;
+  journalStartedKey: string;
+  lane: AllowanceLane;
+  legacyPendingKey: string;
+  lockKey: string;
+  month: ReturnType<typeof aiAllowancePeriod>;
+  recentSettledKey: string;
+  redis: Awaited<ReturnType<typeof getRedis>>;
+  teamId: TeamId | string;
+};
+
+export type ReconcileLegacyArgs = {
+  completedKey: string;
+  gatewayApiKey: string;
+  initializedKey: string;
+  legacySystemObservedKey: string;
+  lockKey: string;
+  month: ReturnType<typeof aiAllowancePeriod>;
+  pendingKey: string;
+  redis: Awaited<ReturnType<typeof getRedis>>;
+  systemCommittedKey: string;
+  teamId: TeamId | string;
+  visibleCommittedKey: string;
+  signal?: AbortSignal;
+};
+
+export type DailyOutputBoundArgs = {
+  dailyUsd: number;
+  gatewayApiKey?: string;
+  fundingSource?: AllowanceDriftContext["fundingSource"];
+  maxOutputTokens?: number;
+  pricing: ModelPricing;
+  prompt: unknown;
+  teamId: TeamId | string;
+  billed: boolean;
+  call: BilledCall;
+};
+
+export type SharedReservationArgs = {
+  allowanceUsd: number;
+  gatewayApiKey?: string;
+  fundingSource?: AllowanceDriftContext["fundingSource"];
+  lane: AllowanceLane;
+  freeAutomatic?: boolean;
+  languageModelParams?: { maxOutputTokens?: number };
+  maxOutputTokens?: number;
+  modelSlug: string;
+  prompt: unknown;
+  teamId: TeamId | string;
+  userId: UserId | number | null;
+  resolvePolicy?: (teamId: TeamId | string) => Promise<TeamAllowancePolicy>;
+};
+
+export type SharedAllowanceMiddlewareArgs = {
+  allowanceUsd: number;
+  gatewayApiKey?: string;
+  fundingSource?: AllowanceDriftContext["fundingSource"];
+  modelSlug: string;
+  resolvePolicy?: (teamId: TeamId | string) => Promise<TeamAllowancePolicy>;
+  freeAutomaticLimits?: (teamId: TeamId | string) => Promise<boolean>;
+  isDirectAnthropic?: () => boolean;
+};
+
+export type ImageAllowanceMiddlewareArgs = {
+  allowanceUsd: number;
+  gatewayApiKey: string;
+  fundingSource?: AllowanceDriftContext["fundingSource"];
+  modelSlug: string;
+  resolvePolicy?: (teamId: TeamId | string) => Promise<TeamAllowancePolicy>;
+};
+
+export type PlanReservationArgs = {
+  teamId?: TeamId | string;
+  policy: TeamAllowancePolicy;
+  gatewayApiKey?: string;
+  fundingSource?: AllowanceDriftContext["fundingSource"];
+  amountUsd: number;
+  amountMicroUsd?: number;
+  lane?: AllowanceLane;
+  userId?: UserId | number | null;
+  billed?: boolean;
+  billedCall?: BilledCall;
+  reservationId?: string;
+  holdUntilMs?: number;
+};

@@ -64,7 +64,7 @@ function actionsFixture() {
       notification: { findFirst: async ({ where }) => { scopes.push(where); return where.id === 8 ? { id: 8, taskId: 10 } : null; }, updateMany: record("siblings"), update: record("archive") },
     } },
     "@/lib/realtime/server": Object.fromEntries(["broadcastBoardChange", "broadcastInboxChange", "broadcastTaskChange", "broadcastTaskComment"].map((name) => [name, record(name)])),
-    "@/pages/api/queues/duedateQueue": { cancelDueDateJob: record("cancel-due"), scheduleDueDateJob: record("schedule-due") },
+    "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: record("cancel-due"), scheduleDueDateJob: record("schedule-due") },
     "@/pages/api/queues/FAST/generateSummary": defaultMock(record("summary")),
     "@/utils/controllers/activities/createArchiveActivity": defaultMock(record("archive-activity")),
     "@/utils/controllers/activities/CreatePriorityActivity": defaultMock(record("priority-activity")),

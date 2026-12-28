@@ -91,7 +91,7 @@ function harness({ userId = 42 } = {}) {
     "@/utils/controllers/notifications/mentionText": {},
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertCommentToTurbopuffer: () => {} },
     "@/pages/api/queues/FAST/generateSummary": { default: () => {} },
-    "@/pages/api/queues/FAST/generateCommentSummary": { default: async () => {} },
+    "@/utils/controllers/comments/scheduleCommentSummary": { default: async () => {} },
     "./processMentions": { processMentionsFromCommentText: async () => {} },
     "@/lib/ai/hyperAiConfirmation": { invalidateHyperAiCommentOrigin: async () => { calls.push(["invalidation"]); } },
     "@/lib/mcp/normalizeBlockHtml": { normalizeBlockHtml: text => text },

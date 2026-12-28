@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadModule } = require('./helpers/loadModule.cjs');
-const { fixture } = require('./helpers/htpr-7166-fixture.cjs');
+const { fixture, matches } = require('./helpers/htpr-7166-fixture.cjs');
 
 for (const [name, options] of Object.entries({ outsider: {}, Invited: { member: 'Invited' }, removed: {} })) {
   test(`getProjectView and section columns deny ${name}`, async () => {
@@ -78,7 +78,12 @@ for (const [name, options, allowed] of [
   const result = await list(h);
   assert.equal(result.status, allowed ? 200 : 404);
   if (allowed) { assert.equal(result.body.success, true); assert.equal(result.body.total, 2); assert.deepEqual(result.body.views.map(v => v.id), ['view', 'default']); }
-  else { assert.equal(result.body.success, false); assert.ok(!h.queries.some(([name]) => ['views', 'count'].includes(name))); }
+  else {
+    assert.deepEqual(result.body, { success: false, error: 'Project not found' });
+    const viewReads = h.queries.filter(([name]) => ['views', 'count'].includes(name));
+    assert.equal(viewReads.length, 2);
+    for (const [, query] of viewReads) assert.ok(![h.view, h.defaultView].some(view => matches(view, query.where)));
+  }
 });
 test('MCP list count, pagination and private filter agree', async () => {
   const h = fixture({ owner: true, view: { visibility: 'Private', userId: 42 } });

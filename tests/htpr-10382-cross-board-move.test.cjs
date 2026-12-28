@@ -5,7 +5,7 @@ function loadMover(prisma, extra = {}) {
   return load("src/utils/controllers/tasks/moveToDifferentBoard.ts", {
     "@/lib/prisma": { __esModule: true, default: prisma }, "@prisma/client": prismaClient,
     "@/utils/generateRank": { __esModule: true, default: () => "rank" }, "./getNextUniqueTaskIndex": { getNextUniqueTaskIndex: async () => 1 },
-    "@/pages/api/queues/duedateQueue": { cancelDueDateJob: noop, scheduleDueDateJob: noop }, "date-fns": { subMinutes: (date) => date },
+    "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: noop, scheduleDueDateJob: noop }, "date-fns": { subMinutes: (date) => date },
     "@/utils/controllers/tasks/single": { TASK_IDENTITY_CONFLICT_CODE: "TASK_IDENTITY_CONFLICT", updateTaskSingle: async () => ({ status: 500, json: {} }) },
     "@/lib/api/errorMessage": { toErrorMessage: (_body, fallback) => fallback },
     "@/utils/controllers/assignees/autoAssignForSection": { autoAssignForSection: async () => "ready" }, "@/utils/controllers/projects/getAllIncludes": { taskWriteAccessWhere: () => ({}) },
@@ -66,7 +66,7 @@ test("nested task loading and subtask deletion stop on a parent cycle", async ()
 });
 test("updateDueDateQueue schedules the moved task on the destination board", async () => {
   const cancelled = [], scheduled = [];
-  const mover = loadMover({}, { "@/pages/api/queues/duedateQueue": {
+  const mover = loadMover({}, { "@/utils/controllers/tasks/duedateQueue": {
     cancelDueDateJob: async (taskId, projectId) => cancelled.push([taskId, projectId]),
     scheduleDueDateJob: async (payload) => scheduled.push(payload),
   } });

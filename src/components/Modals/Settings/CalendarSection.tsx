@@ -71,7 +71,10 @@ const CalendarSection = () => {
         credentials: "include",
         signal: controller.signal,
       });
-      const data = (await response.json().catch(() => null)) as {
+      const data = (await response.json().catch((error: unknown) => {
+        console.warn("[calendar-settings] connection response is not valid JSON", error instanceof Error ? error.name : "unknown");
+        return null;
+      })) as {
         connection?: GoogleCalendarConnection | null;
       } | null;
       if (!response.ok || !data)

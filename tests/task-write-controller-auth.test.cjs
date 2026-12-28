@@ -945,7 +945,7 @@ function loadMoveController({
         return Math.max(0, ...destinationIndices) + (++taskCount);
       },
     },
-    "@/pages/api/queues/duedateQueue": {
+    "@/utils/controllers/tasks/duedateQueue": {
       cancelDueDateJob: async () => {
         calls.queue += 1;
       },

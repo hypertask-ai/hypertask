@@ -28,7 +28,7 @@ function loadSubtaskTree(rows) {
     },
     "@/lib/planLimits": { isPlanLimitReachedError: () => false },
     "./getNextUniqueTaskIndex": { getNextUniqueTaskIndex: async () => 1 },
-    "@/pages/api/queues/duedateQueue": { cancelDueDateJob: noop, scheduleDueDateJob: noop },
+    "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: noop, scheduleDueDateJob: noop },
     "@/utils/controllers/tasks/single": { TASK_IDENTITY_CONFLICT_CODE: "conflict", updateTaskSingle: noop },
     "@/utils/controllers/assignees/autoAssignForSection": { autoAssignForSection: noop },
     "@/utils/controllers/projects/getAllIncludes": { taskWriteAccessWhere: () => ({}) },

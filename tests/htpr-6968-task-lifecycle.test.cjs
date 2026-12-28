@@ -138,7 +138,7 @@ function fixture(kind, scenario) {
     "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": { default: record("archive-notification", undefined) },
     "@/utils/controllers/notifications/creation-service/check-reminder_create-notification": { default: record("user-inbox", undefined) },
     "@/lib/realtime/server": { broadcastBoardChange: record("board", undefined), broadcastTaskChange: record("detail", undefined) },
-    "@/pages/api/queues/duedateQueue": queue, "../queues/duedateQueue": queue,
+    "@/utils/controllers/tasks/duedateQueue": queue, "../queues/duedateQueue": queue,
     "@/pages/api/queues/FAST/generateSummary": { default: record("summary", undefined) },
     "../queues/FAST/generateSummary": { default: record("summary", undefined) },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertTaskToTurbopuffer: record("search", undefined), upsertCommentToTurbopuffer: record("comment-search", undefined) },

@@ -1,7 +1,7 @@
 
 "use client";
 import { useAiChatAutoOpen } from "@/hooks/General/useAiChatAutoOpen";
-import { HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG, HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
+import { HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
 import { rememberSwitchConfirmation, useAccountSwitchShortcut } from "@/hooks/General/useAccountSwitchShortcut";
 import { type CSSProperties, lazy, ReactNode, Suspense, useCallback, useEffect, useRef, useState, useContext } from "react";
 import { Toaster } from "react-hot-toast";
@@ -219,7 +219,7 @@ export default function GlobalProvider({
 }) {
   useMobileToastAutoDismiss();
   useMobileToastAutoDismiss(SINGLE_UNDO_TOASTER_ID);
-  useAccountSwitchShortcut(authenticatedUserId !== null, useFlag(HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG) ? rememberSwitchConfirmation : undefined);
+  useAccountSwitchShortcut(authenticatedUserId !== null, rememberSwitchConfirmation);
   const isApple = useDeviceContext();
   const mbl = useContext(MobileViewContext);
   const pathname = useShownPath(usePathname());

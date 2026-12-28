@@ -1,15 +1,15 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { loadModule } = require("./helpers/loadModule.cjs");
+const { loadModule, asPagesHandler } = require("./helpers/loadModule.cjs");
 
 test("due-date queue forwards the job and returns its result", async () => {
   const calls = [];
-  const { default: handler } = loadModule("src/pages/api/queues/duedateQueue.ts", {
-    "@/lib/qstash": { withQstashSignature: (handler) => handler },
+  const handler = asPagesHandler(loadModule("src/app/api/queues/duedateQueue/route.ts", {
+    "@/lib/qstash": { withQstashSignatureAppRouter: (handler) => handler },
     "@/utils/controllers/tasks/invokeDueDate": {
       default: async (job) => { calls.push(job); return "invoked"; },
     },
-  });
+  }));
   const body = { taskId: 42, projectId: 15 };
   const res = {
     status(code) { this.code = code; return this; },
@@ -22,12 +22,12 @@ test("due-date queue forwards the job and returns its result", async () => {
 });
 
 test("due-date queue reports invocation failures", async () => {
-  const { default: handler } = loadModule("src/pages/api/queues/duedateQueue.ts", {
-    "@/lib/qstash": { withQstashSignature: (handler) => handler },
+  const handler = asPagesHandler(loadModule("src/app/api/queues/duedateQueue/route.ts", {
+    "@/lib/qstash": { withQstashSignatureAppRouter: (handler) => handler },
     "@/utils/controllers/tasks/invokeDueDate": {
       default: async () => { throw new Error("queue failure"); },
     },
-  });
+  }));
   const res = {
     status(code) { this.code = code; return this; },
     json(value) { this.body = value; return this; },

@@ -118,7 +118,10 @@ const RestApiModal: React.FC<IProps> = ({
     try {
       setIsLoading(true)
       const response = await fetch(API_KEYS_URL)
-      const data = (await response.json().catch(() => ({}))) as ApiResponse
+      const data = (await response.json().catch((error: unknown) => {
+        console.warn("[rest-api] key list response is not valid JSON", error instanceof Error ? error.name : "unknown")
+        return {}
+      })) as ApiResponse
 
       if (response.ok && data.success) {
         setApiKeys(data.apiKeys || [])
@@ -151,7 +154,10 @@ const RestApiModal: React.FC<IProps> = ({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: trimmedName }),
       })
-      const data = (await response.json().catch(() => ({}))) as ApiResponse
+      const data = (await response.json().catch((error: unknown) => {
+        console.warn("[rest-api] key creation response is not valid JSON", error instanceof Error ? error.name : "unknown")
+        return {}
+      })) as ApiResponse
 
       if (response.ok && data.success && data.apiKey?.key) {
         setCreatedKey(data.apiKey.key)
@@ -184,7 +190,10 @@ const RestApiModal: React.FC<IProps> = ({
       const response = await fetch(`${API_KEYS_URL}/${apiKey.id}`, {
         method: "DELETE",
       })
-      const data = (await response.json().catch(() => ({}))) as ApiResponse
+      const data = (await response.json().catch((error: unknown) => {
+        console.warn("[rest-api] key revocation response is not valid JSON", error instanceof Error ? error.name : "unknown")
+        return {}
+      })) as ApiResponse
 
       if (response.ok && data.success) {
         toast.success("API key revoked")

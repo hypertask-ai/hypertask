@@ -94,28 +94,30 @@ export async function setTaskMovedToInboxState(
       )
     } else {
       const archivedAt = new Date()
-      await tx.notification.updateMany({
-        where: { ...recipient, status: 'Normal' },
-        data: { status: 'Archive', archivedAt },
-      })
-      if (input.agentId == null) {
-        const archivedReminders = await tx.reminder.updateMany({
-          where: {
-            userId: input.userId,
-            taskId: input.taskId,
-            projectId: input.projectId,
-            status: 'Normal',
-          },
-          data: { status: 'Archive', updatedAt: archivedAt },
+      const [, archivedReminders] = await Promise.all([
+        tx.notification.updateMany({
+          where: { ...recipient, status: 'Normal' },
+          data: { status: 'Archive', archivedAt },
+        }),
+        input.agentId == null
+          ? tx.reminder.updateMany({
+              where: {
+                userId: input.userId,
+                taskId: input.taskId,
+                projectId: input.projectId,
+                status: 'Normal',
+              },
+              data: { status: 'Archive', updatedAt: archivedAt },
+            })
+          : null,
+      ])
+      if (archivedReminders && archivedReminders.count > 0) {
+        await syncMyTasksSnoozeFromReminder({
+          userId: input.userId,
+          taskId: input.taskId,
+          snoozeUntil: null,
+          client: tx,
         })
-        if (archivedReminders.count > 0) {
-          await syncMyTasksSnoozeFromReminder({
-            userId: input.userId,
-            taskId: input.taskId,
-            snoozeUntil: null,
-            client: tx,
-          })
-        }
       }
       return false
     }

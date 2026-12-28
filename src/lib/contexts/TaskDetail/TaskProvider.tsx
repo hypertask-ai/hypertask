@@ -32,8 +32,6 @@ import type { TaskThreadFeedItem } from "@/lib/agentRuns/taskActivityFeed";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/General/useAuth";
 import { useHydrated } from "@/hooks/General/useHydrated";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_10738_STEADY_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-10738-steady-ticket-rows";
 import { getUnreadSnapshot, openNewComments } from "@/hooks/Task Detail/CommentAndDescriptionHooks/commentAndDescriptionHelpers";
 import { adoptTaskDetailServerSeed, type TaskDetailServerSeed } from "@/lib/taskDetailReads";
 
@@ -202,7 +200,7 @@ const TaskContext = createContext<GlobalStates | undefined>(undefined);
 
 const TasksProvider: React.FC<TaskContextProps> = ({ children, ...props }) => {
   const [loading, setLoading] = useState<boolean>(false);
-  const drawsThreadOnServer = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG) && props.descriptionStart === "server";
+  const drawsThreadOnServer = props.descriptionStart === "server";
   const initialTask = useMemo(() => JSON.parse(props.parsedTask), [props.parsedTask]);
   const [firstThread] = useState(() => {
     if (!drawsThreadOnServer || !props.viewer) return { newCommentIds: [], lastReadAt: null, stacked: props._initialStacked };

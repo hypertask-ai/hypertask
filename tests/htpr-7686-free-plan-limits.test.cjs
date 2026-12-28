@@ -658,7 +658,7 @@ function moveFixture(options = {}) {
     "@/utils/controllers/getMemberAndOwnerForBoard": { default: async () => [985] },
     "@/utils/generateRank": { default: () => "a" },
     "./getNextUniqueTaskIndex": { getNextUniqueTaskIndex: async () => 999 },
-    "@/pages/api/queues/duedateQueue": { cancelDueDateJob: async () => {}, scheduleDueDateJob: async () => {} },
+    "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: async () => {}, scheduleDueDateJob: async () => {} },
     "date-fns": { subMinutes: (date) => date },
     "@/models/model": {},
     "@/lib/api/errorMessage": { toErrorMessage: (body, fallback) => body?.message ?? body?.error ?? fallback },
@@ -805,7 +805,7 @@ test("recurrence refusal retains the rule, passes the completer separately from 
     "@/lib/recurrence": { isRecurrenceRule: () => true, nextOccurrence: () => new Date("2026-10-25T00:00:00Z") },
     "@/lib/mcp/boards/columnRole": { columnRoleFor: () => "todo" },
     "@/lib/realtime/server": { broadcastBoardChange: () => { throw new Error("No spawn to broadcast"); } },
-    "@/pages/api/queues/duedateQueue": { scheduleDueDateJob: () => { throw new Error("No spawn to schedule"); } },
+    "@/utils/controllers/tasks/duedateQueue": { scheduleDueDateJob: () => { throw new Error("No spawn to schedule"); } },
     "@/lib/planLimitNotifications": { notifyPlanLimitOwner: async (notice) => { notices.push(notice); } },
   });
   const { spawnNextRecurrence } = h.load("src/utils/controllers/tasks/spawnRecurrence.ts");
@@ -955,7 +955,7 @@ function uiAttachmentFixture(options = {}) {
     "@/lib/realtime/server": { broadcastTaskComment: async () => {} },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertCommentToTurbopuffer() {} },
     "@/pages/api/queues/FAST/generateSummary": { default() {} },
-    "@/pages/api/queues/FAST/generateCommentSummary": { default: async () => {} },
+    "@/utils/controllers/comments/scheduleCommentSummary": { default: async () => {} },
     "./processMentions": { processMentionsFromCommentText: async () => {} },
     "./readReceipts": { omitCommentSeen: value => value },
     "@/lib/ai/hyperAiConfirmation": { invalidateHyperAiCommentOrigin: async () => {} },

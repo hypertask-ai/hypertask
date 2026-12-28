@@ -63,7 +63,7 @@ test("updateCommentService joins comment reads and overlaps summary with mention
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertCommentToTurbopuffer: () => { calls.turbopuffer = true; } },
     "@/pages/api/queues/FAST/generateSummary": { default: () => { calls.taskSummary = true; } },
-    "@/pages/api/queues/FAST/generateCommentSummary": { default: async () => { await gate(); } },
+    "@/utils/controllers/comments/scheduleCommentSummary": { default: async () => { await gate(); } },
     "./processMentions": { processMentionsFromCommentText: async () => { await gate(); } },
     "./readReceipts": { omitCommentSeen: (c) => c },
     "@/lib/ai/hyperAiConfirmation": { invalidateHyperAiCommentOrigin: noop },

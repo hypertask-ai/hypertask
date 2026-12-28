@@ -17,6 +17,8 @@ export function loadModule(
   stubs?: Stubs,
 ): typeof import("../../src/lib/analytics/fathom");
 export function loadModule<T = unknown>(file: string, stubs?: Stubs, options?: LoadOptions): T;
+type PagesHandler = (req: { body?: unknown; [key: string]: unknown }, res: object) => Promise<unknown>;
+export function asPagesHandler(route: { POST: (request: Request) => Promise<Response> }): PagesHandler;
 export function stubModule(
   context: Pick<TestContext, "after">,
   specifier: string,

@@ -157,17 +157,15 @@ function harness(options = {}) {
     '@/lib/auth/getSessionUser': { getSessionUser: async () => ({ userId: state.userId }) },
     '@/lib/demo/guestGuard': { isGuestRequest: async () => false },
   }
-  const cookie = load('src/pages/api/members/addAgent.ts', mocks).default
+  const cookie = load('src/app/api/members/addAgent/route.ts', mocks).POST
   const boards = load('src/utils/controllers/agents/boardMembers.ts', mocks)
   const updates = load('src/lib/mcp/agents/lifecycleRequests.ts', mocks)
   const create = load('src/lib/mcp/agents/create.ts', mocks)
   return {
     state,
-    cookie: async (projectId = 2) => {
-      const res = { status(code) { this.statusCode = code; return this }, json(body) { this.body = body; return this } }
-      await cookie({ method: 'POST', headers: { cookie: 'session=test' }, body: { projectId, agentId: 'agent' } }, res)
-      return res
-    },
+    cookie: async (projectId = 2) => cookie(new Request('https://example.invalid/api/members/addAgent', {
+      method: 'POST', headers: { cookie: 'session=test', 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId, agentId: 'agent' }),
+    })),
     update: async (add = [2], remove = []) => updates.handlePatchAgentRequest({ json: async () => ({ add_project_ids: add, remove_project_ids: remove }) }, 'agent'),
     create: async (projectIds = [1, 2]) => create.handleCreateAgentRequest({ json: async () => ({ display_name: 'New agent', project_ids: projectIds }) }),
     createScoped: async (projectIds, scope) => create.createAgentForUser({ json: async () => ({ display_name: 'New agent', project_ids: projectIds }) }, { id: 42, email: 'test@example.com' }, scope),

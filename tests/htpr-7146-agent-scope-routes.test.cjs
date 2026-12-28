@@ -99,7 +99,7 @@ test('signed agent session survives Better Auth and the real Pages adapter; all 
     } },
     '@/utils/controllers/activities/createTaskDueDateActivity': { default: async () => {} },
     '@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove': { default: async () => {} },
-    '@/pages/api/queues/duedateQueue': { cancelDueDateJob: async () => {}, scheduleDueDateJob: async () => {} },
+    '@/utils/controllers/tasks/duedateQueue': { cancelDueDateJob: async () => {}, scheduleDueDateJob: async () => {} },
     '@/utils/controllers/tasks/addRelatedTasks': { addRelatedTasks: async () => {} },
   };
   for (const [file, method, baseBody] of destinations) {
