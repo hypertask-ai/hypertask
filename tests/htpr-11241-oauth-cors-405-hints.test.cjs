@@ -71,9 +71,10 @@ test("catch-all, Pages Router and unknown API routes keep answering for themselv
   }
 });
 
-test("the build writes a method table that covers every export shape", async () => {
+test("the committed method table matches the route files and covers every export shape", async () => {
   const { buildApiRouteMethods } = await import("../scripts/generate-api-route-methods.mjs");
   const table = buildApiRouteMethods();
+  assert.deepEqual(require("../src/generated/api-route-methods.json"), table, "Run node scripts/generate-api-route-methods.mjs");
   assert.deepEqual(table["/api/ai/generate-board"].methods, ["POST"]);
   assert.deepEqual(table["/api/tasks/single"].methods, METHODS);
   assert.deepEqual(table["/api/queues/inboxQueue"].methods, METHODS);
