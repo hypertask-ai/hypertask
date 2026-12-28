@@ -3,25 +3,13 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const flag = "htpr-10874-atomic-board-delete", target = "htpr-8988-chat-window-layout";
 function load(file, mocks = {}, modules = new Map()) {
-  if (modules.has(file)) return modules.get(file).exports;
-  const javascript = ts.transpileModule(read(file), { compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
-  const module_ = { exports: {} };
-  modules.set(file, module_);
-  const importModule = (name) => {
-    if (Object.hasOwn(mocks, name)) return { __esModule: true, ...mocks[name] };
-    if (!name.startsWith("@/") && !name.startsWith(".")) return require(name);
-    const base = name.startsWith("@/") ? `src/${name.slice(2)}` : path.join(path.dirname(file), name);
-    const resolved = [base, `${base}.ts`, `${base}.tsx`].find((item) => fs.existsSync(path.join(root, item)) && fs.statSync(path.join(root, item)).isFile());
-    assert.ok(resolved, `Missing import ${name}`);
-    return load(resolved, mocks, modules);
-  };
-  new Function("require", "module", "exports", javascript)(importModule, module_, module_.exports);
-  return module_.exports;
+  const stubs = Object.fromEntries(Object.entries(mocks).map(([name, exports]) => [name, { __esModule: true, ...exports }]));
+  return loadModule(file, stubs, { cache: modules });
 }
 const invalidationScript = `
           redis.call('SET', KEYS[1], '1', 'EX', 5)
@@ -354,16 +342,13 @@ test("registry and uncached flag reads and writes do not load optional cache plu
     };
     mocks["@/lib/flags/definitions"] = load("src/lib/flags/definitions.ts", mocks);
     const imported = [];
-    const module_ = { exports: {} };
-    const javascript = ts.transpileModule(read("src/lib/flags.ts"), {
-      compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-    }).outputText;
-    new Function("require", "module", "exports", javascript)(name => {
-      imported.push(name);
-      assert.ok(Object.hasOwn(mocks, name), `Unexpected import ${name}`);
-      return mocks[name];
-    }, module_, module_.exports);
-    const flags = module_.exports;
+    const flags = loadModule("src/lib/flags.ts", new Proxy(mocks, {
+      has: (known, name) => {
+        imported.push(name);
+        assert.ok(Object.hasOwn(known, name), `Unexpected import ${name}`);
+        return true;
+      },
+    }));
     assert.equal(flags.defaultFeatureFlagMode(flag), "OWNER_AND_QA");
     assert.equal(await flags.isFeatureEnabled(target, 7), true);
     assert.equal(await flags.featureFlagCandidateUserIds(target), null);

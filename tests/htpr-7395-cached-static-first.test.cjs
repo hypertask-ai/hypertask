@@ -8,6 +8,7 @@ const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const ts = require("typescript");
 const query = require("@tanstack/react-query");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const dir = "src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/";
@@ -18,19 +19,22 @@ const childrenOnly = ({ children }) => children;
 const task = { id: 42, projectId: 6859, uniqueIndex: 43, title: "Cached title", user: { displayName: "QA" }, description_: { content: "<html><head></head><body><p>Cached description</p></body></html>" } };
 
 function load(relative, mocks, baseline = false) {
-  const source = (baseline && process.env.HTPR7395_COMPARE_BASELINE) || process.env.HTPR7395_BASELINE
-    ? execFileSync("git", ["show", `${base}:${relative}`], { cwd: root, encoding: "utf8" })
-    : fs.readFileSync(path.join(root, relative), "utf8");
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)((name) => {
-    if (name in mocks) return { __esModule: true, ...mocks[name] };
-    if (["react", "react/jsx-runtime", "@tanstack/react-query"].includes(name)) return require(name);
-    assert.fail(`Unexpected dependency in ${relative}: ${name}`);
-  }, exports);
-  return exports;
+  const stubs = new Proxy(mocks, {
+    has: (known, name) => {
+      if (name in known) return true;
+      if (["react", "react/jsx-runtime", "@tanstack/react-query"].includes(name)) return false;
+      assert.fail(`Unexpected dependency in ${relative}: ${name}`);
+    },
+    get: (known, name) => {
+      const mock = known[name];
+      return mock.__esModule ? mock : { __esModule: true, ...mock };
+    },
+  });
+  if (process.env.HTPR7395_BASELINE || (baseline && process.env.HTPR7395_COMPARE_BASELINE)) {
+    const source = execFileSync("git", ["show", `${base}:${relative}`], { cwd: root, encoding: "utf8" });
+    return loadSource(source, stubs, { tsx: relative.endsWith(".tsx") });
+  }
+  return loadModule(relative, stubs);
 }
 
 const highlightedContent = '<html><head></head><body><p>Synthetic <mark data-color="#b89bdd" style="background-color: rgb(184, 155, 221); color: inherit;">highlight</mark> sample</p></body></html>';
@@ -93,20 +97,14 @@ async function fixture(t, { enabled = true, stable = false, legacyStatic = false
     React.useEffect(() => { mounts++; }, []);
     return React.createElement("section", { "data-live-editor": true }, React.createElement(shell.StaticDescriptionFrame, { html: props.defaultContent, isMbl: props.isMbl }));
   }
-  const slotSource = (baseline && process.env.HTPR7395_COMPARE_BASELINE) || process.env.HTPR7395_BASELINE
-    ? execFileSync("git", ["show", `${base}:${dir}DescriptionEditorSlot.tsx`], { cwd: root, encoding: "utf8" })
-    : fs.readFileSync(path.join(root, dir + "DescriptionEditorSlot.tsx"), "utf8");
-  const compiledSlot = ts.transpileModule(slotSource, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const controlledSlot = {};
-  new Function("require", "exports", compiledSlot)(name => {
-    if (name === "@/components/RTE/TipTapTaskDetail") { imports++; return editorModule; }
-    if (name === "next/dynamic") return { __esModule: true, default: importer => React.lazy(importer) };
-    if (name === "@/hooks/useFlag") return flagHooks;
-    if (name === "@/lib/flags/keys") return flags;
-    if (name === "./StaticDescriptionShell") return { __esModule: true, ...shell };
-    if (name === "./StaticDescriptionPlaceholder") return load(dir + "StaticDescriptionPlaceholder.ts", {}, baseline);
-    return require(name);
-  }, controlledSlot);
+  const controlledSlot = load(dir + "DescriptionEditorSlot.tsx", {
+    get "@/components/RTE/TipTapTaskDetail"() { imports++; return editorModule; },
+    "next/dynamic": { default: importer => React.lazy(importer) },
+    "@/hooks/useFlag": flagHooks,
+    "@/lib/flags/keys": flags,
+    "./StaticDescriptionShell": shell,
+    "./StaticDescriptionPlaceholder": load(dir + "StaticDescriptionPlaceholder.ts", {}, baseline),
+  }, baseline);
   const Body = load(dir + "DescriptonBody.tsx", {
     ...common,
     "@/components/Common/AttachmentsView": { default: () => null },
@@ -565,9 +563,6 @@ function mobileBottomScroll({ enabled = true, afterPaint = true, cachedLayout = 
   const readyCheck = helpers.length === 2
     ? `${helpers.join("\n")}\nconst deferredEditorReady = deferredEditorReadyCheck(cachedStaticFirst && cachedEditorAfterPaint && !cachedLayout);`
     : "const deferredEditorReady = null;";
-  const compiled = ts.transpileModule(`${readyCheck}\nconst start = ${callback};`, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
   const { createTaskDetailInitialScrollGuard } = require("jiti").createJiti(__filename, { fsCache: false })(path.join(root, "src/lib/taskDetailInitialScroll.ts"));
   const guard = createTaskDetailInitialScrollGuard(noop);
   const generation = { current: guard.reset() };
@@ -599,7 +594,7 @@ function mobileBottomScroll({ enabled = true, afterPaint = true, cachedLayout = 
     requestAnimationFrame: run => frames.push(run),
     getTiptapEditorForMode: mode => { assert.equal(mode, "read-edit-description"); return registered ? editor : null; },
   };
-  const start = new Function("env", `const { ${Object.keys(env).join(", ")} } = env;\n${compiled}\nreturn start;`)(env);
+  const start = loadSource(`${readyCheck}\nexport default (${callback});`, {}, { globals: env }).default;
   const cancel = start();
   return {
     guard, generation, cancel, editor, trace, queries,
