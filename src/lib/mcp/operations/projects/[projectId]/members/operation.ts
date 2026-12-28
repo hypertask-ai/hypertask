@@ -59,7 +59,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
 
     const requestingUserId = user.id;
     const [accessResult, membersResult] = await Promise.allSettled([
-      validateProjectAccess(projectId, user.id, ctx.agentId, ctx.teamScope),
+      validateProjectAccess(projectId as ProjectId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope),
       getProjectMembers(projectId, undefined, requestingUserId),
     ]);
     const access = settledValue(accessResult);
@@ -162,7 +162,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, user.id);
 
     const [accessResult, isAdminResult] = await Promise.allSettled([
-      validateProjectAccess(projectId, user.id, selfJoin ? null : ctx.agentId, ctx.teamScope),
+      validateProjectAccess(projectId as ProjectId, user.id as UserId, selfJoin ? null : ctx.agentId as AgentId | null, ctx.teamScope),
       selfJoin ? false : isProjectAdmin(user.id, projectId),
     ]);
     const access = settledValue(accessResult);

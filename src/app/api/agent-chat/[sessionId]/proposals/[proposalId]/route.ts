@@ -1,4 +1,4 @@
-import type { ProjectId, SectionId, UserId } from "@/lib/ids";
+import type { ProjectId, SectionId, UserId, AgentId } from "@/lib/ids";
 import { z } from "zod";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
@@ -175,9 +175,9 @@ async function confirmProposal(
     };
 
     const projectCheck = await validateProjectAccess(
-      proposal.targetProjectId,
+      proposal.targetProjectId as ProjectId,
       userId,
-      agentId
+      agentId as AgentId | null | undefined
     );
     if (projectCheck.error) {
       return fail(projectCheck.error.message, projectCheck.error.status);
