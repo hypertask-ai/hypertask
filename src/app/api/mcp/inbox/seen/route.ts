@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids"
 import { notificationBoardAccessWhere } from "@/utils/controllers/notifications/boardAccess"
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
@@ -79,7 +80,7 @@ export async function POST(request: NextRequest) {
     })
 
     if (result.count > 0) {
-      void broadcastInboxChange(ctx.user.id, { originUserId: ctx.user.id })
+      void broadcastInboxChange(ctx.user.id as UserId, { originUserId: ctx.user.id as UserId })
     }
 
     return NextResponse.json({

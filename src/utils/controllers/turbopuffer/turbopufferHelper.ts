@@ -754,7 +754,7 @@ export async function embedRowsForWrite<T extends { searchText: string; projectI
   const marked = (row: T, keywordOnly: boolean) => (markKeywordOnly ? { ...row, keywordOnly } : row);
   for (const group of buckets.values()) {
     const { embeddingSpendMode, withSpendCharge } = await import("@/lib/ai/spend/embeddingRoute");
-    const route = await embeddingSpendMode(group.flatMap((row) => row.projectId ? [row.projectId] : []), group.find((row) => row.teamId)?.teamId);
+    const route = await embeddingSpendMode(group.flatMap((row) => row.projectId ? [row.projectId] : []), group.find((row) => row.teamId)?.teamId as import("@/lib/ids").TeamId | undefined);
     if (route === "mixed-keyword" || (typeof route !== "string" && route.mode === "keyword")) {
       written.push(...group.map((row) => ({ ...marked(row, false), vector: [...KEYWORD_SEARCH_VECTOR] })));
       continue;

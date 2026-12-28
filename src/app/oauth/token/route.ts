@@ -580,7 +580,7 @@ async function exchangeToken(request: NextRequest, strictInput: boolean) {
               }
               const analyticsKey = authCode.redirect_uri === MOBILE_REDIRECT_URI
                 ? null
-                : await enqueueAgentConnection(tx, authCode.user.id, accessToken, "mcp", client.client_name)
+                : await enqueueAgentConnection(tx, authCode.user.id as UserId, accessToken, "mcp", client.client_name)
               if (!issuesRefreshToken) return { accessToken, analyticsKey }
 
               const accessIdentity = accessTokenIdentity(accessToken)

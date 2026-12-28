@@ -1,7 +1,7 @@
 import type { Agent, Project, Section, Task } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import type { AgentId, ProjectId, SectionId, TaskId } from "@/lib/ids";
+import type { AgentId, ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import generateRank from "@/utils/generateRank";
 import sendNotificationForTask from "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove";
@@ -89,7 +89,7 @@ export const PUT = taskWriteRoute({
         });
       }
       void broadcastBoardChange(projectId, { originUserId: userObj.id });
-      void broadcastTaskChange(taskId, { originUserId: userObj.id });
+      void broadcastTaskChange(taskId, { originUserId: userObj.id as UserId });
       return NextResponse.json({
         ...response.json,
         ...(response.moveActivity?.newComment && { newComment: response.moveActivity.newComment }),

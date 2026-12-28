@@ -99,7 +99,7 @@ export function createResendInboundHandler(dependencies: InboundDependencies) {
         return Response.json({ received: true, ignored: "unknown recipient" });
       }
 
-      const user = await dependencies.findUser(replyTarget.userId as UserId);
+      const user = await dependencies.findUser(replyTarget.userId);
       if (!user) {
         return Response.json({ received: true, ignored: "missing target" });
       }
@@ -117,7 +117,7 @@ export function createResendInboundHandler(dependencies: InboundDependencies) {
         return Response.json({ received: true, ignored: "sender mismatch" });
       }
 
-      const task = await dependencies.findTask(replyTarget.taskId as TaskId, user.id);
+      const task = await dependencies.findTask(replyTarget.taskId, user.id);
       if (!task) {
         return Response.json({ received: true, ignored: "missing target" });
       }

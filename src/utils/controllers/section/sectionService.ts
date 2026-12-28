@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, SectionId } from '@/lib/ids'
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types'
 import type { Task } from '@prisma/client'
 import prisma from '@/lib/prisma'
@@ -372,7 +373,7 @@ export async function deleteSection(input: DeleteSectionInput): Promise<DeleteSe
       for (const before of beforeTasks) {
         const after = tasks.find((task) => task.id === before.id)
         if (!after) continue
-        const key = await enqueueAgentTaskCompletion(tx, before, { ...after, updatedAt: timestamp }, agentId)
+        const key = await enqueueAgentTaskCompletion(tx, before as typeof before & { projectId: ProjectId; sectionId: SectionId | null }, { ...after as typeof after & { projectId: ProjectId; sectionId: SectionId | null }, updatedAt: timestamp }, agentId as AgentId | null | undefined)
         if (key) analyticsKeys.push(key)
       }
       return { tasks, beforeTasks, timestamp, analyticsKeys }

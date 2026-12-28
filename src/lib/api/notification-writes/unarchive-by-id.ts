@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { boardAccessNotificationWrite } from "./board-access";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -69,8 +70,8 @@ const route = taskWriteRoute({
     })
     const excludeSocketId = socketIdFromHeader(request.rawHeaders ? request.rawHeaders["x-socket-id"] : request.headers.get("x-socket-id"));
     void broadcastInboxChange(
-      updatedNotification.userId,
-      { originUserId: updatedNotification.userId },
+      updatedNotification.userId as UserId,
+      { originUserId: updatedNotification.userId as UserId },
       excludeSocketId
     );
 

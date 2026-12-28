@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids"
 import { lockTaskTeamScope, TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { notificationBoardAccessWhere } from "@/utils/controllers/notifications/boardAccess"
@@ -163,7 +164,7 @@ export async function POST(request: NextRequest) {
         })
       )
       const deliveryPending = deliveryResults.some((result) => result.status === 'rejected')
-      void broadcastInboxChange(user.id, { originUserId: user.id })
+      void broadcastInboxChange(user.id as UserId, { originUserId: user.id as UserId })
       return NextResponse.json(
         {
           success: true,
@@ -213,7 +214,7 @@ export async function POST(request: NextRequest) {
       archived_count: result.count,
     }
 
-    void broadcastInboxChange(user.id, { originUserId: user.id })
+    void broadcastInboxChange(user.id as UserId, { originUserId: user.id as UserId })
 
     return NextResponse.json(response)
   } catch (error) {

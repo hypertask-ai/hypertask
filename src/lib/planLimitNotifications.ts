@@ -52,7 +52,7 @@ export async function notifyPlanLimitOwner({
       });
       return project.ownerId;
     });
-    if (notifiedOwner != null) await broadcastInboxChange(notifiedOwner);
+    if (notifiedOwner != null) await broadcastInboxChange(notifiedOwner as UserId);
   } catch (notificationError) {
     console.warn("[plan-limit] owner notification failed", { projectId, taskId, notificationError });
   }

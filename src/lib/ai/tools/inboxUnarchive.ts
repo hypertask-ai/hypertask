@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
@@ -31,7 +32,7 @@ export function createInboxUnarchiveTool(context: ToolContext) {
           },
         });
 
-        void broadcastInboxChange(user.id, { originUserId: user.id });
+        void broadcastInboxChange(user.id as UserId, { originUserId: user.id as UserId });
 
         return sanitizeForJson({
           success: true,

@@ -16,7 +16,7 @@ const connectionHistory = {
 };
 
 export async function captureActivationOccurrence(
-  userId: UserId | number,
+  userId: UserId,
   event: ActivationEvent,
   occurrence: string,
   props: Record<string, unknown>,
@@ -50,10 +50,10 @@ async function hasHistoricalAgentCompletion(tx: Prisma.TransactionClient, ownerI
   });
   const activities = rows.map((row) => row.activity as {
     type?: string;
-    data?: { fromAgent?: { id?: string }; newStatus?: string; toSection?: { sectionId?: SectionId | number; sectionTitle?: string } };
+    data?: { fromAgent?: { id?: string }; newStatus?: string; toSection?: { sectionId?: SectionId; sectionTitle?: string } };
   } | null).filter((activity) => activity?.data?.fromAgent?.id);
   if (activities.some((activity) => activity?.type === "TaskArchive" && activity.data?.newStatus === "Archive")) return true;
-  const sectionIds = activities.map((activity) => activity?.data?.toSection?.sectionId).filter((id): id is number => typeof id === "number");
+  const sectionIds = activities.map((activity) => activity?.data?.toSection?.sectionId).filter((id): id is SectionId => typeof id === "number");
   const sections = sectionIds.length ? await tx.section.findMany({
     where: { id: { in: sectionIds } }, select: { id: true, section_title: true, isDone: true },
   }) : [];
@@ -75,11 +75,11 @@ export function activationClient(name: string | null | undefined): "claude_code"
 
 const seenConnections = new Set<string>();
 
-export type AgentConnectionPayload = { userId: UserId | number; transport: "mcp" | "cli" | "api"; clientName: string | null; connectedAt: string; fingerprint: string; connectionKey: string };
+export type AgentConnectionPayload = { userId: UserId; transport: "mcp" | "cli" | "api"; clientName: string | null; connectedAt: string; fingerprint: string; connectionKey: string };
 
 export async function enqueueAgentConnection(
   db: Pick<Prisma.TransactionClient, "analyticsIntent">,
-  userId: UserId | number,
+  userId: UserId,
   token: string,
   transport: "mcp" | "cli" | "api",
   clientName?: string | null,
@@ -132,7 +132,7 @@ export async function captureAgentConnection(payload: AgentConnectionPayload): P
   }, { occurredAt: connectedAt });
 }
 
-async function claimConnectionCountedBeforeRollout(userId: UserId | number, legacyMarker: string, marker: string): Promise<boolean> {
+async function claimConnectionCountedBeforeRollout(userId: UserId, legacyMarker: string, marker: string): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(7034::int, ${userId}::int)`;
     const [legacy, durable] = await Promise.all([
@@ -145,7 +145,7 @@ async function claimConnectionCountedBeforeRollout(userId: UserId | number, lega
   });
 }
 
-export async function enqueueAuthenticatedConnection(db: Pick<Prisma.TransactionClient, "analyticsIntent">, request: Pick<Request, "headers" | "url">, userId: UserId | number, token: string, connectedAt?: Date, connectionKey?: string): Promise<string | null> {
+export async function enqueueAuthenticatedConnection(db: Pick<Prisma.TransactionClient, "analyticsIntent">, request: Pick<Request, "headers" | "url">, userId: UserId, token: string, connectedAt?: Date, connectionKey?: string): Promise<string | null> {
   const decoded = jwt.decode(token);
   if (decoded && typeof decoded !== "string" && isOAuthAccessTokenPayload(decoded)) return null;
   const userAgent = request.headers.get("user-agent");
@@ -153,11 +153,11 @@ export async function enqueueAuthenticatedConnection(db: Pick<Prisma.Transaction
   return enqueueAgentConnection(db, userId, token, transport, userAgent, connectedAt, connectionKey);
 }
 
-type TaskState = { id: number; projectId: ProjectId | number; sectionId: SectionId | number | null; section: string | null; status: Status; updatedAt?: Date | null };
+type TaskState = { id: number; projectId: ProjectId; sectionId: SectionId | null; section: string | null; status: Status; updatedAt?: Date | null };
 
 export type AgentTaskCompletionPayload = { before: Omit<TaskState, "updatedAt">; after: Omit<TaskState, "updatedAt">; completedAt: string };
 
-export async function enqueueAgentTaskCompletion(db: Pick<Prisma.TransactionClient, "analyticsIntent">, before: TaskState, after: TaskState, agentId?: AgentId | string | null): Promise<string | null> {
+export async function enqueueAgentTaskCompletion(db: Pick<Prisma.TransactionClient, "analyticsIntent">, before: TaskState, after: TaskState, agentId?: AgentId | null): Promise<string | null> {
   if (!agentId || after.status === Status.Deleted || (before.sectionId === after.sectionId && before.section === after.section && before.status === after.status)) return null;
   const state = ({ id, projectId, sectionId, section, status }: TaskState) => ({ id, projectId, sectionId, section, status });
   return enqueueAnalyticsIntent(db, { kind: "agent_task_completed", payload: { before: state(before), after: state(after), completedAt: (after.updatedAt ?? new Date()).toISOString() } });
@@ -169,10 +169,10 @@ export async function captureAgentTaskCompletion(payload: AgentTaskCompletionPay
   const project = await prisma.project.findUnique({ where: { id: after.projectId }, select: { ownerId: true } });
   const { isActivationEligible } = await import("./activationAnalytics");
   if (!project || !(await isActivationEligible(project.ownerId))) return;
-  const sections = await prisma.section.findMany({ where: { id: { in: [before.sectionId, after.sectionId].filter((id): id is number => id !== null) } }, select: { id: true, section_title: true, isDone: true } });
+  const sections = await prisma.section.findMany({ where: { id: { in: [before.sectionId, after.sectionId].filter((id): id is SectionId => id !== null) } }, select: { id: true, section_title: true, isDone: true } });
   const done = (task: TaskState) => task.status === Status.Archive || columnRoleFor(
     sections.find((section) => section.id === task.sectionId) ?? { section_title: task.section ?? "" },
   ) === "done";
   if (done(before) || !done(after)) return;
-  await captureActivationOccurrence(project.ownerId, "agent_task_completed", String(after.id), { taskId: after.id, projectId: after.projectId }, completedAt);
+  await captureActivationOccurrence(project.ownerId as UserId, "agent_task_completed", String(after.id), { taskId: after.id, projectId: after.projectId }, completedAt);
 }

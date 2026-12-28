@@ -163,7 +163,7 @@ export async function createBoardWebhookTestDelivery(input: {
     delivery: {
       event: 'ping',
       data: {
-        projectId: input.projectId,
+        projectId: input.projectId as ProjectId | null,
         message: 'Test ping from Hypertask',
       },
     },

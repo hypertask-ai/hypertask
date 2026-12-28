@@ -160,7 +160,7 @@ export default  async function handler(
     }
     
     void broadcastBoardChange(projectId, { originUserId: userObj.id })
-    void broadcastTaskChange(Number(taskId), { originUserId: userObj.id })
+    void broadcastTaskChange(Number(taskId), { originUserId: userObj.id as UserId })
     return res.status(200).json(taskLabels)
 
   } catch (error) {

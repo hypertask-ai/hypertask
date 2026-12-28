@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -135,7 +136,7 @@ const route = taskWriteRoute({
 
     void broadcastBoardChange(updatedTask?.projectId, { originUserId: user.id });
     void broadcastTaskChange(updatedTask?.id ?? taskId, {
-      originUserId: user.id,
+      originUserId: user.id as UserId,
     });
 
     return NextResponse.json(updatedTask, { status: 200 });

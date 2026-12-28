@@ -195,8 +195,8 @@ export async function POST(request: Request) {
   if (notificationIds.length > 0) {
     const excludeSocketId = socketIdFromHeader(request.headers.get("x-socket-id"));
     void broadcastInboxChange(
-      session.userId,
-      { originUserId: session.userId },
+      session.userId as UserId,
+      { originUserId: session.userId as UserId },
       excludeSocketId
     );
   }
