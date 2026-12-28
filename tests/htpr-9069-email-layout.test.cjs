@@ -4,17 +4,16 @@ const jwt = require("jsonwebtoken");
 const { NextRequest } = require("next/server");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
 const { emailStraightBoardStubs } = require("./helpers/stub-map.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
-const STYLE_FLAG = "htpr-9069-email-layout";
 const testSecret = "htpr-9069-unit-test-signing-key";
 process.env.JWT_SECRET = testSecret;
 process.env.RESEND_API_KEY = "unit-test-no-network";
 
-function harness(t, { styledLayout = true, existingUser = null } = {}) {
+function harness(t, { existingUser = null } = {}) {
   t.mock.method(console, "log", () => {});
   const sent = [];
   const records = new Map();
-  const flagReads = [];
   const prisma = {
     user: { findFirst: async () => existingUser, findUnique: async () => existingUser },
     verificationCode: {
@@ -24,20 +23,11 @@ function harness(t, { styledLayout = true, existingUser = null } = {}) {
       },
     },
   };
-  const keys = {
-    HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG: "htpr-7553-email-straight-board",
-    HTPR_9069_EMAIL_LAYOUT_FLAG: STYLE_FLAG,
-  };
   const { POST } = load("src/app/api/auth/send-email-link/route.ts", {
     ...emailStraightBoardStubs,
     "@/lib/prisma": { default: prisma },
-    "@/lib/flags": {
-      isFeatureEnabled: async (key) => {
-        flagReads.push(key);
-        return key === STYLE_FLAG ? styledLayout : false;
-      },
-    },
-    "@/lib/flags/keys": keys,
+    "@/lib/flags": stubFlags({ "htpr-7553-email-straight-board": false }),
+    "@/lib/flags/keys": { HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG: "htpr-7553-email-straight-board" },
     "@/lib/telemetry/signupAnalytics": { signupAttributionFromHeaders: () => ({}) },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => null },
     "@/lib/services/verificationCodeService": load("src/lib/services/verificationCodeService.ts", {
@@ -51,7 +41,6 @@ function harness(t, { styledLayout = true, existingUser = null } = {}) {
   return {
     sent,
     records,
-    flagReads,
     send: () =>
       POST(
         new NextRequest("https://app.hypertask.ai/api/auth/send-email-link", {
@@ -93,14 +82,15 @@ test("sign-in email uses the shared grey layout with no emoji, no blue and no ra
   const link = new URL(html.match(/<a class="cta" href="([^"]+)"/)[1].replace(/&amp;/g, "&"));
   const payload = jwt.verify(link.searchParams.get("token"), testSecret);
   assert.equal(payload.sub, "style-qa@yopmail.com");
-  assert.ok(h.flagReads.includes(STYLE_FLAG));
 });
 
-test("flag Off keeps the previous sign-in email so the change reverts in one switch", async (t) => {
-  const h = harness(t, { styledLayout: false });
+test("a first-time address gets the same grey layout with first-time copy", async (t) => {
+  const h = harness(t);
   assert.equal((await h.send()).status, 200);
-  const html = h.sent.at(-1).html;
-  assert.match(html, /#2563eb/);
-  assert.match(html, /Quick Sign-in Link/);
-  assert.equal(html.includes('class="cta"'), false);
+  const { subject, html } = h.sent.at(-1);
+  assert.equal(subject, "Confirm your email to open your Hypertask board");
+  assert.match(html, /class="email-card"/);
+  assert.match(html, /class="cta"[^>]*>Sign in<\/a>/);
+  assert.doesNotMatch(html, /#2563eb/);
+  assert.doesNotMatch(html, /Quick Sign-in Link/);
 });

@@ -36,6 +36,7 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-9069-email-layout",
   "htpr-10317-guest-cleanup-trashed-rows",
   "htpr-10124-atomic-task-cleanup",
   "htpr-10150-relaxed-mcp-rate-limits",

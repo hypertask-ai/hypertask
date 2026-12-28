@@ -152,7 +152,7 @@ test('send-email-link never returns authentication secrets', async () => {
       {
         ...straightBoardRouteStubs,
         '@/lib/prisma': { user: { findFirst: async () => null } },
-        '@/lib/flags': stubFlags({ 'htpr-7553-email-straight-board': false, 'htpr-9069-email-layout': false }),
+        '@/lib/flags': stubFlags({ 'htpr-7553-email-straight-board': false }),
         '@/lib/services/verificationCodeService': {
           VerificationCodeService: {
             generateCode: () => '123456',
@@ -165,7 +165,7 @@ test('send-email-link never returns authentication secrets', async () => {
           getRequestBaseUrl: () => 'https://app.hypertask.ai',
         },
         '@/lib/email/sendEmail': { sendEmail: async () => {} },
-        '@/lib/email/signInEmail': { renderSignInEmail: async () => ({ subject: '', html: '' }), legacySignInEmailHtml: () => '' },
+        '@/lib/email/signInEmail': { renderSignInEmail: async () => ({ subject: '', html: '' }) },
       },
     )
     const response = await POST(
@@ -205,7 +205,7 @@ test('send-email-link keeps the stored code when Resend times out', async () => 
       {
         ...straightBoardRouteStubs,
         '@/lib/prisma': { user: { findFirst: async () => null } },
-        '@/lib/flags': stubFlags({ 'htpr-7553-email-straight-board': false, 'htpr-9069-email-layout': false }),
+        '@/lib/flags': stubFlags({ 'htpr-7553-email-straight-board': false }),
         '@/lib/services/verificationCodeService': {
           VerificationCodeService: {
             generateCode: () => '123456',
@@ -222,7 +222,7 @@ test('send-email-link keeps the stored code when Resend times out', async () => 
             throw new Error('Resend API request timed out after 5000ms')
           },
         },
-        '@/lib/email/signInEmail': { renderSignInEmail: async () => ({ subject: '', html: '' }), legacySignInEmailHtml: () => '' },
+        '@/lib/email/signInEmail': { renderSignInEmail: async () => ({ subject: '', html: '' }) },
       }
     )
     const originalConsoleError = console.error
