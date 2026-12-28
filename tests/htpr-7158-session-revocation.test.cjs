@@ -2,6 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { createHmac, createHash } = require('node:crypto')
 const { loadModule } = require('./helpers/loadModule.cjs')
+const { stubFlags } = require('./helpers/flags.cjs')
 
 const originalSecret = process.env.SESSION_SECRET
 process.env.SESSION_SECRET = 'htpr-7158-local-session-fixture'
@@ -11,10 +12,11 @@ test.after(() => {
 })
 const session = loadModule('src/lib/auth/session.ts')
 
-function revocations(redis, getRedis = async () => redis) {
+function revocations(redis, getRedis = async () => redis, honestResult = true) {
   return loadModule('src/lib/auth/sessionRevocation.ts', {
     '@/lib/auth/session': session,
     '@/lib/redis': { getRedis },
+    '@/lib/flags': stubFlags({ 'htpr-11130-auth-limits': honestResult }),
     react: require('react'),
   })
 }
@@ -85,7 +87,7 @@ test('invalid and expired cookies never generate a fingerprint or a Redis operat
   for (const token of [undefined, '', 'garbage', `${forgedPayload}.${valid.split('.')[1]}`, signatureAlias(valid, 16), session.signSession({ id: 7 }, -1)]) {
     assert.equal(helper.sessionTokenFingerprint(token), null)
     assert.equal(session.verifiedSessionExpiry(token), null)
-    await helper.revokeSessionToken(token)
+    assert.equal(await helper.revokeSessionToken(token), true)
     assert.equal(await helper.isSessionTokenRevoked(token, { failClosed: true }), false)
   }
   assert.deepEqual(redis.calls, { mget: [], set: [] })
@@ -97,7 +99,7 @@ test('revoke stores only the payload fingerprint with TTL equal to verified exp 
   const redis = fakeRedis()
   const helper = revocations(redis)
   t.mock.timers.tick(7000)
-  await helper.revokeSessionToken(token)
+  assert.equal(await helper.revokeSessionToken(token), true)
   assert.deepEqual(redis.calls.set, [[`ht_session:revoked:${helper.sessionTokenFingerprint(token)}`, '1', 'EX', 113]])
   assert.equal(await helper.isSessionTokenRevoked(token, { failClosed: false }), true)
 })
@@ -175,10 +177,19 @@ test('failed writes never throw, log after one retry, and do not falsely cache r
     mget: async () => [null, null],
   })
   const token = session.signSession({ id: 7 })
-  await assert.doesNotReject(helper.revokeSessionToken(token))
+  assert.equal(await helper.revokeSessionToken(token), false)
   assert.equal(attempts, 2)
   assert.deepEqual(errors, [['Session token revocation failed after retry']])
   assert.equal(await helper.isSessionTokenRevoked(token, { failClosed: true }), false)
+})
+
+test('failed writes keep reporting success with the flag off and report failure when the flag cannot be read', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  const redis = { set: async () => { throw new Error('fake outage') } }
+  const token = session.signSession({ id: 7 })
+  assert.equal(await revocations(redis, undefined, false).revokeSessionToken(token), true)
+  const unreadable = () => { throw new Error('flag store unavailable') }
+  assert.equal(await revocations(redis, undefined, unreadable).revokeSessionToken(token), false)
 })
 
 test('hanging SETs are bounded across the one retry and logout still completes', async (t) => {
