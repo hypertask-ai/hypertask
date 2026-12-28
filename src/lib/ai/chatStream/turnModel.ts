@@ -52,6 +52,10 @@ function isServerChosenDefaultTurn(body: ChatRequest, requested: { modelOptionId
 }
 
 export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
+  function settledValue<T>(result: PromiseSettledResult<T>): T {
+    if (result.status === "rejected") throw result.reason;
+    return result.value;
+  }
 
   let selected: {
     provider: ProviderId;
@@ -120,11 +124,22 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
         403,
       );
     }
-    await ensureHtpr7038ModelReset(dbUser.id);
-    const userSetting = await prisma.userSetting.findUnique({
-      where: { userId: dbUser.id },
-      select: { aiModelPreferences: true },
-    });
+    const [userSettingResult, storePlanIdResult, actingAgentResult, haiku55EnabledResult] = await Promise.allSettled([
+      (async () => {
+        await ensureHtpr7038ModelReset(dbUser.id);
+        return prisma.userSetting.findUnique({
+          where: { userId: dbUser.id },
+          select: { aiModelPreferences: true },
+        });
+      })(),
+      storePlanIdForProject(
+        gatewayTags.teamId ? undefined : planGateProjectId,
+        gatewayTags.teamId,
+      ),
+      loadActingAgent(body.session_id, dbUser.id),
+      haiku55ModelEnabled?.(dbUser.id) ?? Promise.resolve(false),
+    ]);
+    const userSetting = settledValue(userSettingResult);
     const personalIds = getAiModelPreferenceIds(
       userSetting?.aiModelPreferences as
       | TAiModelPreferences
@@ -135,11 +150,8 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
     );
     const personalModelOptionId =
       personalIds.teamScoped ?? personalIds.global ?? null;
-    const storePlanId = await storePlanIdForProject(
-      gatewayTags.teamId ? undefined : planGateProjectId,
-      gatewayTags.teamId,
-    );
-    actingAgent = await loadActingAgent(body.session_id, dbUser.id);
+    const storePlanId = settledValue(storePlanIdResult);
+    actingAgent = settledValue(actingAgentResult);
     keyLookupContext = { ...keyLookupContext, agentId: actingAgent?.id ?? null };
     let hasEligibleByokCredential = false;
     if (storePlanId === "BYOK") {
@@ -151,7 +163,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       const sharedKey = process.env.AI_GATEWAY_API_KEY?.trim();
       hasEligibleByokCredential = isCustomerPaidCredential(credential, sharedKey);
     }
-    const haiku55Enabled = await haiku55ModelEnabled?.(dbUser.id) ?? false;
+    const haiku55Enabled = settledValue(haiku55EnabledResult) ?? false;
     const defaultContext = haiku55Enabled
       ? await getAiDefaultModelContext(keyLookupContext, true, storePlanId, body.byokProviderFlags)
       : { hasByok: false, byok: undefined, haikuDefaultEnabled: false, backgroundClaudeEnabled: false };
