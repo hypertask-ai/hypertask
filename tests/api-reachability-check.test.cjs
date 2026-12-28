@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { spawnSync } = require("node:child_process");
-const { chmod, mkdir, mkdtemp, readFile, rm, writeFile } = require("node:fs/promises");
+const { spawn } = require("node:child_process");
+const { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const yaml = require("js-yaml");
@@ -29,67 +29,137 @@ const BYPASS_URL = `https://api.vercel.com/v1/security/firewall/bypass?projectId
 const BYPASS_RULES = ["0.0.0.0/0", "::/0"].map((Ip) => ({ Domain: "mcp.hypertask.ai", Action: "bypass", Ip }));
 const firewallResponse = (result) => ({ status: "200", body: JSON.stringify({ result }) });
 
-const CURL_STUB = `#!/usr/bin/env node
-const fs = require("node:fs");
-const args = process.argv.slice(2);
-const log = process.env.CURL_LOG;
-const previous = fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim().split("\\n").filter(Boolean).map(JSON.parse) : [];
-fs.appendFileSync(log, JSON.stringify(args) + "\\n");
-const url = args.find((arg) => arg.startsWith("https://"));
-if (url.startsWith("https://api.telegram.org/")) {
-  // Curl errors can include the token-bearing URL; these must stay out of logs.
-  console.error(url);
-  process.exit(7);
-}
-const count = previous.filter((call) => call.includes(url)).length;
-const sequence = JSON.parse(process.env.RESPONSES)[url];
-const response = sequence[Math.min(count, sequence.length - 1)];
-if (!response.exit) {
-  fs.writeFileSync(args[args.indexOf("-D") + 1], response.headers || "");
-  fs.writeFileSync(args[args.indexOf("-o") + 1], response.body || "");
-}
-if (response.exit) console.error(args.join(" "));
-process.stdout.write(response.status || "000");
-process.exit(response.exit || 0);
+const RECORD_CALL = String.raw`record_call() {
+  read -r sequence < "$STUB_DIR/sequence"
+  printf '%s\0' "$@" > "$STUB_DIR/calls/$sequence"
+  printf '%s\n' "$((sequence + 1))" > "$STUB_DIR/sequence"
+}`;
+const CURL_STUB = String.raw`#!/bin/sh
+${RECORD_CALL}
+record_call "$@"
+url= headers= body= previous=
+for arg in "$@"; do
+  case "$previous" in
+    -D) headers=$arg ;;
+    -o) body=$arg ;;
+  esac
+  case "$arg" in
+    https://*) [ -n "$url" ] || url=$arg ;;
+  esac
+  previous=$arg
+done
+case "$url" in
+  https://api.telegram.org/*)
+    printf '%s\n' "$url" >&2
+    exit 7
+    ;;
+esac
+responses=
+while read -r index mapped; do
+  if [ "$mapped" = "$url" ]; then responses=$STUB_DIR/responses/$index; fi
+done < "$STUB_DIR/url-map"
+if [ -z "$responses" ]; then
+  printf 'unmapped URL: %s\n' "$url" >&2
+  exit 1
+fi
+read -r attempt < "$responses/attempt"
+read -r max < "$responses/max"
+printf '%s\n' "$((attempt + 1))" > "$responses/attempt"
+if [ "$attempt" -gt "$max" ]; then attempt=$max; fi
+read -r status < "$responses/$attempt.status"
+read -r code < "$responses/$attempt.exit"
+if [ "$code" -eq 0 ]; then
+  cat "$responses/$attempt.headers" > "$headers"
+  cat "$responses/$attempt.body" > "$body"
+else
+  printf '%s\n' "$*" >&2
+fi
+printf '%s' "$status"
+exit "$code"
 `;
+const NODE_STUB = String.raw`#!/bin/sh
+${RECORD_CALL}
+if [ "$1" = ".github/scripts/production-alert.mjs" ]; then
+  record_call report "$2" "$3" "text=$4"
+  exit 0
+fi
+exec "$REAL_NODE" "$@"
+`;
+const SLEEP_STUB = String.raw`#!/bin/sh
+printf '%s\n' "$*" >> "$STUB_DIR/sleeps"
+`;
+
+async function writeResponses(directory, responses) {
+  const entries = Object.entries(responses);
+  await writeFile(join(directory, "url-map"), entries.map(([url], index) => `${index} ${url}\n`).join(""));
+  await Promise.all(entries.map(async ([, sequence], index) => {
+    const target = join(directory, "responses", String(index));
+    await mkdir(target, { recursive: true });
+    await writeFile(join(target, "attempt"), "0\n");
+    await writeFile(join(target, "max"), `${sequence.length - 1}\n`);
+    await Promise.all(sequence.flatMap((response, attempt) => [
+      writeFile(join(target, `${attempt}.status`), `${response.status || "000"}\n`),
+      writeFile(join(target, `${attempt}.headers`), response.headers || ""),
+      writeFile(join(target, `${attempt}.body`), response.body || ""),
+      writeFile(join(target, `${attempt}.exit`), `${response.exit || 0}\n`),
+    ]));
+  }));
+}
+
+async function readCalls(directory) {
+  const names = await readdir(join(directory, "calls"));
+  names.sort((left, right) => Number(left) - Number(right));
+  return Promise.all(names.map(async (name) =>
+    (await readFile(join(directory, "calls", name), "utf8")).split("\0").slice(0, -1)));
+}
+
+function runScript(env) {
+  return new Promise((resolve, reject) => {
+    const child = spawn("bash", [SCRIPT], { env, timeout: 10000, stdio: ["ignore", "pipe", "pipe"] });
+    const output = { stdout: "", stderr: "" };
+    for (const stream of ["stdout", "stderr"]) {
+      child[stream].setEncoding("utf8");
+      child[stream].on("data", (chunk) => { output[stream] += chunk; });
+    }
+    child.on("error", reject);
+    child.on("close", (status, signal) => resolve({ ...output, status, signal }));
+  });
+}
+
+async function forEachConcurrently(cases, check) {
+  const queue = cases.values();
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (const item of queue) await check(item);
+  }));
+}
 
 async function runProbe(overrides = {}, telegram = true, firewall = null) {
   const directory = await mkdtemp(join(tmpdir(), "api-reachability-"));
   try {
     const bin = join(directory, "bin");
     await mkdir(bin);
-    await writeFile(join(bin, "curl"), CURL_STUB);
-    await writeFile(join(bin, "sleep"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$SLEEP_LOG"\n');
-    await writeFile(join(bin, "node"), `#!/bin/sh
-if [ "$1" = ".github/scripts/production-alert.mjs" ]; then
-  exec "$REAL_NODE" -e 'require("node:fs").appendFileSync(process.env.CURL_LOG, JSON.stringify(["report", process.argv[2], process.argv[3], "text=" + process.argv[4]]) + "\\n")' "$@"
-fi
-exec "$REAL_NODE" "$@"
-`);
-    await chmod(join(bin, "node"), 0o755);
-    await chmod(join(bin, "curl"), 0o755);
-    await chmod(join(bin, "sleep"), 0o755);
+    await mkdir(join(directory, "calls"));
+    await writeFile(join(directory, "sequence"), "0\n");
+    for (const [name, stub] of Object.entries({ curl: CURL_STUB, node: NODE_STUB, sleep: SLEEP_STUB })) {
+      await writeFile(join(bin, name), stub);
+      await chmod(join(bin, name), 0o755);
+    }
     const responses = Object.fromEntries(URLS.map((url, index) => [url, overrides[index] || [HEALTHY[index]]]));
     if (firewall) responses[BYPASS_URL] = firewall;
-    const output = spawnSync("bash", [SCRIPT], {
-      encoding: "utf8",
-      timeout: 10000,
-      env: {
-        ...process.env,
-        PATH: `${bin}:${process.env.PATH}`,
-        REAL_NODE: process.execPath,
-        CURL_LOG: join(directory, "requests"),
-        SLEEP_LOG: join(directory, "sleeps"),
-        RESPONSES: JSON.stringify(responses),
-        VERCEL_TOKEN: firewall ? "stub-vercel-token" : "",
-        PROJECT_ID: PROJECT_ID,
-        TEAM_ID: TEAM_ID,
-        TG_TOKEN: telegram ? "stub-secret-token" : "",
-        TG_CHAT: telegram ? "stub-secret-chat" : "",
-      },
+    await writeResponses(directory, responses);
+    const output = await runScript({
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      REAL_NODE: process.execPath,
+      STUB_DIR: directory,
+      VERCEL_TOKEN: firewall ? "stub-vercel-token" : "",
+      PROJECT_ID: PROJECT_ID,
+      TEAM_ID: TEAM_ID,
+      TG_TOKEN: telegram ? "stub-secret-token" : "",
+      TG_CHAT: telegram ? "stub-secret-chat" : "",
     });
-    assert.ifError(output.error);
-    const calls = (await readFile(join(directory, "requests"), "utf8")).trim().split("\n").map(JSON.parse);
+    assert.equal(output.signal, null, "probe script was killed before finishing");
+    const calls = await readCalls(directory);
     const sleeps = await readFile(join(directory, "sleeps"), "utf8").catch((error) => {
       if (error.code === "ENOENT") return "";
       throw error;
@@ -183,7 +253,7 @@ test("persistent challenges and invalid expectations retry and send exactly one 
     [2, { status: "200", body: "not JSON" }],
     [0, { status: "000", exit: 28 }],
   ];
-  for (const [index, response] of cases) {
+  await forEachConcurrently(cases, async ([index, response]) => {
     const output = await runProbe({ [index]: [response] });
     assert.equal(output.status, 1, output.stdout + output.stderr);
     assert.equal(output.calls.filter((call) => call.includes(URLS[index])).length, 3);
@@ -197,7 +267,7 @@ test("persistent challenges and invalid expectations retry and send exactly one 
     assert.match(text, /x-vercel-mitigated=/);
     assert.match(text, /Likely fix: the Vercel firewall system bypass for the affected host on project hypertasks-prod/);
     if (response.headers?.includes("challenge")) assert.match(text, /x-vercel-mitigated=challenge/);
-  }
+  });
 });
 
 test("transient failures recover without an alert and stale challenge headers do not leak", async () => {
@@ -272,7 +342,7 @@ test("firewall guard rejects missing, IP-scoped, malformed, challenged and faile
     { ...firewallResponse(BYPASS_RULES), status: "500" },
     { status: "000", exit: 28 },
   ];
-  for (const response of cases) {
+  await forEachConcurrently(cases, async (response) => {
     const output = await runProbe({}, true, [response]);
     assert.equal(output.status, 1, output.stdout + output.stderr);
     assert.equal(output.calls.filter((call) => call.includes(BYPASS_URL)).length, 3);
@@ -286,7 +356,7 @@ test("firewall guard rejects missing, IP-scoped, malformed, challenged and faile
     assert.match(text, /Ensure all-sources bypass entries for mcp\.hypertask\.ai\./);
     assert.doesNotMatch(text, /BOTH|bypass entries for app\.hypertask\.ai/);
     assert.doesNotMatch(text, /stub-vercel-token/);
-  }
+  });
 });
 
 test("firewall retries clear stale headers and combined probe and guard failures are all listed", async () => {
