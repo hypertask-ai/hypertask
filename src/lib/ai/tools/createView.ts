@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { SORTING_MODES, SUBTASK_SETTINGS } from "@/models/Views/model";
@@ -64,8 +65,8 @@ export function createCreateViewTool(context: ToolContext) {
         }
 
         const view = await createView({
-          projectId: input.project_id,
-          userId: user.id,
+          projectId: input.project_id as ProjectId,
+          userId: user.id as UserId,
           title: input.title,
           visibility: input.visibility,
           filters: {

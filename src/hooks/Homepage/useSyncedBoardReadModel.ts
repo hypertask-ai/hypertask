@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 
+import type { ProjectId, UserId } from "@/lib/ids";
 import type { IProjectsAll } from "@/models/model";
 import type { BoardSyncPayloadV1 } from "@/lib/boardSync/contract";
 import {
@@ -24,7 +25,7 @@ type AuthorizedLocalPublication = {
 
 export type BoardAuthorizationProof = {
   accountId: number;
-  projectId: number;
+  projectId: ProjectId;
   authorizedProjectIds: number[];
   generation: number;
   requestId: string;
@@ -147,7 +148,7 @@ export const buildAuthorizedLocalPublication = ({
 type LocalBoardPublicationScope = {
   activeKey: string | null;
   enabled: boolean;
-  accountId: number;
+  accountId: UserId;
   projectId: number | null;
 };
 
@@ -300,8 +301,8 @@ export const usePreparedBoardReadModel = ({
     }
 
     const preparedKey = runtime.activeKey;
-    const preparedAccountId = runtime.accountId;
-    const preparedProjectId = runtime.projectId;
+    const preparedAccountId = runtime.accountId as UserId;
+    const preparedProjectId = runtime.projectId as ProjectId;
     const traceScope = getBoardReadinessTraceScope();
     markBoardReadinessPhase("localReadStart", traceScope);
     const promise = (async () => {
@@ -331,7 +332,7 @@ export const usePreparedBoardReadModel = ({
         keepHydratedCache: keepHydratedCacheRef.current,
         proof,
         prepareLocalRead,
-        getCurrentScope: () => runtimeRef.current,
+        getCurrentScope: () => runtimeRef.current as typeof runtimeRef.current & { accountId: UserId },
         queryClient,
         claimPublication: (publicationKey) => {
           if (publishedLocalKeyRef.current === publicationKey) return false;
@@ -363,7 +364,7 @@ export const usePreparedBoardReadModel = ({
         ?.dataUpdateCount ?? 0;
     const proof: BoardAuthorizationProof = {
       accountId: localScope.accountId,
-      projectId: localScope.projectId,
+      projectId: localScope.projectId as ProjectId,
       authorizedProjectIds: [localScope.projectId],
       generation,
       requestId: `indexeddb:${activeKey}:${generation}`,
@@ -439,7 +440,7 @@ export const useSyncedBoardReadModel = ({
             tasks: project.tasks!,
             allViews: project.project_view?.allViews ?? [],
           },
-        });
+        } as Parameters<typeof writeBoardReadModel>[0]);
       },
     );
 
