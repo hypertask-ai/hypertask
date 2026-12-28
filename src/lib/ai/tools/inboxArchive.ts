@@ -9,7 +9,6 @@ import { broadcastInboxChange } from "@/lib/realtime/server";
 import { withToolErrors } from "@/lib/ai/tools/execution";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
 
-import type { UserId } from "@/lib/ids";
 import type { ToolContext } from "./context";
 
 const inboxArchiveSchema = z.object({
