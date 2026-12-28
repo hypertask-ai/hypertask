@@ -60,7 +60,7 @@ export interface ListProjectsResponse {
 
 export interface BoardManifestResponse {
   success: boolean;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   boardTitle: string;
   columns: Array<{
     id: number;
@@ -80,13 +80,13 @@ export interface BoardPlaybook {
 
 export interface BoardPlaybookResponse {
   success: boolean;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   playbook: BoardPlaybook | null;
 }
 
 export interface BoardGithubReposResponse {
   success: boolean;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   version: string;
   canConnect: boolean;
   installations: Array<Record<string, unknown>>;
@@ -98,7 +98,7 @@ export interface BoardGithubReposResponse {
 export interface SectionListItem {
   id: number;
   section_title: string;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   visibility: boolean;
   deleted: boolean;
   ranking: string;
@@ -111,7 +111,7 @@ export interface SectionListItem {
 export interface ListSectionsResponse {
   success: boolean;
   sections: SectionListItem[];
-  projectId: ProjectId | number;
+  projectId: ProjectId;
 }
 
 export interface CreateSectionResponse {
@@ -139,12 +139,12 @@ export interface ProjectAgent {
 export interface ListProjectMembersResponse {
   success: boolean;
   members: (ProjectMember|ProjectAgent)[];
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   project_id?: number | string;
 }
 export interface AddProjectMemberResponse {
   success: boolean;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   project_id?: number | string;
 }
 export interface CreateLabelResponse {
@@ -154,7 +154,7 @@ export interface CreateLabelResponse {
 }
 export interface ListLabelsResponse {
   success: boolean;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   labels: ProjectLabel[];
 }
 
