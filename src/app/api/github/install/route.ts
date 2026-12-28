@@ -13,6 +13,7 @@ import { getGithubAppConfig } from "@/lib/github/appConfig";
 import { findBoardGithubAdmin } from "@/lib/github/installAuthority";
 import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import { createGithubInstallAttempt } from "@/lib/github/oauthState";
+import type { ProjectId, UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
   const config = getGithubAppConfig();
   if (!config) return noStore({ error: "GitHub is not configured" }, 503);
 
-  const admin = await findBoardGithubAdmin(principal.userId, projectId);
+  const admin = await findBoardGithubAdmin(principal.userId as UserId, projectId as ProjectId);
   if (!admin) {
     return noStore(
       { error: "Only the board owner, a board admin in this team or the team owner can connect GitHub" },
