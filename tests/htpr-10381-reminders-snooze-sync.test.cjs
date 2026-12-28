@@ -1,4 +1,4 @@
-const test = require("node:test"), assert = require("node:assert/strict"), { loadModule } = require("./helpers/loadModule.cjs"), { stubFlags } = require("./helpers/flags.cjs");
+const test = require("node:test"), assert = require("node:assert/strict"), { loadModule } = require("./helpers/loadModule.cjs");
 const NOW = new Date("2030-01-01T10:00:00.000Z"), FUTURE = "2030-01-03T10:00:00.000Z";
 const makeResponse = () => ({ statusCode: 0, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; } });
 const makeQueue = () => { const q = { calls: [] }; for (const [name, kind] of [["cancelInboxReminderJob", "cancel"], ["cancelInboxReminderRevisionJob", "cancelRevision"], ["cancelLegacyInboxReminderJobIfSafe", "cancelLegacy"], ["scheduleInboxReminderJob", "schedule"]]) q[name] = async (...a) => q.calls.push([kind, ...a]); return q; };
@@ -38,7 +38,7 @@ test("HTPR-10381: reminder restore keeps snooze extended beyond reminder time an
   const d = invokeFixture({ taskDeleted: true }); assert.equal(await d.invoke(reminder), "skipped"); assert.deepEqual(d.calls.taskWheres[0], { id: 99, status: { not: "Deleted" } }); assert.equal(d.calls.claims.length + d.calls.updated.length + d.calls.sync.length, 0);
 });
 test("HTPR-10381: getAll reminders excludes trashed tasks", async () => {
-  const calls = {}, res = makeResponse(), stubs = { "@/lib/prisma": { default: { reminder: { findMany: async (args) => { calls.query = args; return []; } } } }, "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) }, "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({ ownerId: 7 }) }, "@/lib/flags": stubFlags({ "htpr-10381-reminders-trash-filter": true }), "@/lib/flags/definitions/htpr-10381-reminders-trash-filter": { HTPR_10381_REMINDERS_TRASH_FILTER_FLAG: "htpr-10381-reminders-trash-filter" } };
+  const calls = {}, res = makeResponse(), stubs = { "@/lib/prisma": { default: { reminder: { findMany: async (args) => { calls.query = args; return []; } } } }, "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) }, "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({ ownerId: 7 }) } };
   const handler = loadModule("src/pages/api/reminders/getAll.ts", stubs).default; await handler({ headers: {} }, res); assert.equal(res.statusCode, 200); assert.deepEqual(calls.query.where.task, { status: { not: "Deleted" }, project: { ownerId: 7 } });
 });
 test("HTPR-10381: agent direct reply clears My Tasks snooze when it archives the reminder", async () => {
