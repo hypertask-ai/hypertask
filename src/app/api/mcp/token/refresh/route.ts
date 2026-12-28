@@ -3,8 +3,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getRedis } from '@/lib/redis';
 import { checkMcpRateLimit, verifyMcpJwtToken } from '@/lib/mcp/auth';
 import { handleMcpTokenRefresh } from '@/lib/mcp/token/refresh';
-import { isFeatureEnabled } from '@/lib/flags';
-import { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG } from '@/lib/flags/keys';
 
 export const runtime = 'nodejs';
 
@@ -25,7 +23,7 @@ async function relaxedRefreshLimitApplies(request: NextRequest): Promise<boolean
   try {
     const userId = verifiedUserId(request)
     if (userId === 0) return false
-    return await isFeatureEnabled(HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG, userId)
+    return true
   } catch {
     return false
   }

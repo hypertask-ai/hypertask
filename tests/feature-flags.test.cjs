@@ -296,11 +296,11 @@ test("owner access requires both the approved id and login identity", async () =
 });
 
 test("QA access requires both the approved id and login identity", async () => {
-  assert.equal(await flags.isFeatureEnabled("htpr-10150-relaxed-mcp-rate-limits", 985), true);
+  assert.equal(await flags.isFeatureEnabled("htpr-10873-rate-limit-headers", 985), true);
   usersById.set(985, { email: "someone@example.com" });
-  assert.equal(await flags.isFeatureEnabled("htpr-10150-relaxed-mcp-rate-limits", 985), false);
+  assert.equal(await flags.isFeatureEnabled("htpr-10873-rate-limit-headers", 985), false);
   usersById.set(7, { email: "valentin@hypertask.ai" });
-  assert.equal(await flags.isFeatureEnabled("htpr-10150-relaxed-mcp-rate-limits", 7), false);
+  assert.equal(await flags.isFeatureEnabled("htpr-10873-rate-limit-headers", 7), false);
 });
 
 test("feature flag modes enforce owner, QA, everyone, and off access", () => {
@@ -480,7 +480,7 @@ test("server first-screen flag is retired and scoped flag seeds reuse server eva
   listedRows = [];
   const { getFirstScreenFlagSeed } = jiti(path.join(root, "src/lib/firstScreen/serverFlags.ts"));
   const clock = "2026-10-04T00:30:00.000Z";
-  const active = flags.HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG;
+  const active = flags.HTPR_10873_RATE_LIMIT_HEADERS_FLAG;
   assert.deepEqual(await getFirstScreenFlagSeed(985, [active, "missing"], clock), {
     accountId: 985, evaluatedAt: clock, values: { [active]: true, missing: false },
   });
@@ -554,8 +554,8 @@ test("the retired My Tasks snooze flag is hidden, immutable and enabled for old 
 test("per-user flag responses distinguish QA from normal members", async () => {
   const qaFlags = await flags.featureFlagsForUser(985);
   const normalFlags = await flags.featureFlagsForUser(7);
-  assert.equal(qaFlags["htpr-10150-relaxed-mcp-rate-limits"], true);
-  assert.equal(normalFlags["htpr-10150-relaxed-mcp-rate-limits"], false);
+  assert.equal(qaFlags["htpr-10873-rate-limit-headers"], true);
+  assert.equal(normalFlags["htpr-10873-rate-limit-headers"], false);
 });
 
 test("stored owner-only flags stay unavailable to QA until changed", async () => {
@@ -953,13 +953,13 @@ test("bugfix defaults enable everyone, respect stored Off and list the same runt
   assert.equal(bugfixFlags.defaultFeatureFlagMode(key), "EVERYONE");
   const { localFlagModes } = await import("../scripts/premerge-local-flags.mjs");
   const defaults = Object.fromEntries(bugfixFlags.FEATURE_FLAG_KEYS.map(key => [key, bugfixFlags.defaultFeatureFlagMode(key)]));
-  const seeded = localFlagModes(defaults, { "htpr-10150-relaxed-mcp-rate-limits": false });
+  const seeded = localFlagModes(defaults, { "htpr-10873-rate-limit-headers": false });
   assert.equal(seeded[key], "EVERYONE");
-  assert.equal(seeded["htpr-10150-relaxed-mcp-rate-limits"], "OWNER_AND_QA");
+  assert.equal(seeded["htpr-10873-rate-limit-headers"], "OWNER_AND_QA");
   assert.equal(await bugfixFlags.isFeatureEnabled(key, 2343), true);
   assert.equal(await bugfixFlags.featureFlagCandidateUserIds(key), null);
   assert.equal((await bugfixFlags.listFeatureFlagModes()).find(entry => entry.key === key).mode, "EVERYONE");
-  assert.equal(await bugfixFlags.isFeatureEnabled("htpr-10150-relaxed-mcp-rate-limits", 2343), false);
+  assert.equal(await bugfixFlags.isFeatureEnabled("htpr-10873-rate-limit-headers", 2343), false);
   row = { key, mode: "OFF" };
   assert.equal(await bugfixFlags.isFeatureEnabled(key, 2343), false);
   assert.deepEqual(await bugfixFlags.featureFlagCandidateUserIds(key), []);
@@ -975,7 +975,7 @@ test("explicit defaults beat bugfix classification in runtime and local seeds", 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "explicit-bugfix-flags-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const { localFlagModes } = await import("../scripts/premerge-local-flags.mjs");
-  const key = "htpr-10150-relaxed-mcp-rate-limits";
+  const key = "htpr-10873-rate-limit-headers";
   for (const mode of ["OFF", "OWNER_ONLY", "OWNER_AND_QA", "EVERYONE"]) {
     const fixture = path.join(dir, `flags-${mode}.ts`);
     fs.writeFileSync(path.join(dir, `definitions-${mode}.ts`), `export const FEATURE_FLAG_DEFINITIONS = ${JSON.stringify(definitions.map((definition) => definition.key === key ? { ...definition, kind: "bugfix", defaultMode: mode } : definition))};`);

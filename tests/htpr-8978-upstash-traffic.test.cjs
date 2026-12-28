@@ -8,9 +8,7 @@ const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
 const DAY_MS = 24 * 60 * 60 * 1000;
-const RELAXED_RATE_LIMIT_FLAG = "htpr-10150-relaxed-mcp-rate-limits";
 const AGENT_LIMIT_FLAGS_OFF = {
-  [RELAXED_RATE_LIMIT_FLAG]: false,
   "htpr-10873-rate-limit-headers": false,
   "htpr-10896-shared-agent-rate-limit": false,
   "htpr-11108-user-rate-limit-fallback": false,
@@ -625,7 +623,7 @@ test("with shared counting off, agent and command-line calls are limited without
   assert.equal(await call("htk_cli"), null);
   assert.equal(await call(agentJwt), null);
   assert.equal(redisCalls, 0);
-  for (let i = 0; i < 599; i += 1) assert.equal(await call("htk_cli"), null);
+  for (let i = 0; i < 2399; i += 1) assert.equal(await call("htk_cli"), null);
   const refused = await call("htk_cli");
   assert.equal(refused.status, 429);
   assert.equal(redisCalls, 0, "agent and command-line calls send no Upstash commands");
@@ -641,7 +639,7 @@ test("shared counting follows the signed-in caller and a failed login stays off 
     "@/lib/flags": {
       featureFlagCandidateUserIds: async () => null,
       isFeatureEnabled: async (key, userId) => {
-        if (key === RELAXED_RATE_LIMIT_FLAG || key === "htpr-10873-rate-limit-headers") return false;
+        if (key === "htpr-10873-rate-limit-headers") return false;
         userIds.push(userId);
         return userId === 6;
       },
@@ -669,7 +667,6 @@ test("distinct unauthenticated command-line tokens stay bounded without resettin
   let redisCalls = 0;
   const { checkMcpRateLimit } = loadModule("src/lib/mcp/auth/rateLimit.ts", {
     "@/lib/redis": { getRedis: async () => { redisCalls += 1; return { incr: async () => 1, expire: async () => 1 }; } },
-    "@/lib/flags/keys": { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: RELAXED_RATE_LIMIT_FLAG },
     "@/lib/flags": { featureFlagCandidateUserIds: async () => null, isFeatureEnabled: async () => false },
     "./session": {
       extractBearerToken: (value) => value?.replace(/^Bearer /, "") ?? null,
@@ -680,7 +677,7 @@ test("distinct unauthenticated command-line tokens stay bounded without resettin
   const call = (bearer, resolveAuth) => checkMcpRateLimit(new NextRequest("https://app.hypertask.ai/api/mcp/tasks", {
     headers: { authorization: `Bearer ${bearer}` },
   }), resolveAuth);
-  for (let i = 0; i < 600; i += 1) assert.equal(await call("htk_known"), null);
+  for (let i = 0; i < 2400; i += 1) assert.equal(await call("htk_known"), null);
   assert.equal((await call("htk_known")).status, 429);
   for (let i = 0; i < 1000; i += 1) assert.equal(await call(`htk_${i}`), null);
   assert.equal((await call("htk_known")).status, 429);
@@ -707,13 +704,13 @@ test("unauthenticated overflow does not refuse a fresh authenticated caller", ()
   const anonymous = async () => null;
   const known = async () => ({ user: { id: 6 }, agentId: null, teamScope: null });
   const fresh = async () => ({ user: { id: 6 }, agentId: "fresh", teamScope: null });
-  for (let i = 0; i < 600; i += 1) assert.equal(await call("htk_known", known), null);
+  for (let i = 0; i < 2400; i += 1) assert.equal(await call("htk_known", known), null);
   assert.equal((await call("htk_known", known)).status, 429);
   for (let i = 0; i < 1000; i += 1) {
     assert.equal(await call(`htk_${i}`, anonymous), null);
     assert.equal(await call(`htk_${i}`, anonymous), null);
   }
-  for (let i = 0; i < 601; i += 1) await call(`htk_extra_${i}`, anonymous);
+  for (let i = 0; i < 2401; i += 1) await call(`htk_extra_${i}`, anonymous);
   assert.equal((await call("htk_known", known)).status, 429);
   assert.equal(await call("htk_fresh", fresh), null);
   assert.equal(redisCalls, 0);

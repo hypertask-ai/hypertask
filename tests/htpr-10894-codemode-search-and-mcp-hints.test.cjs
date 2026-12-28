@@ -7,7 +7,6 @@ const { loader } = require('./htpr-6927-fixtures.cjs')
 
 const flags = {
   'htpr-9816-mcp-code-mode': true,
-  'htpr-10150-relaxed-mcp-rate-limits': false,
 }
 const stubs = {
   'server-only': {},
@@ -272,8 +271,8 @@ function transport(t, headersOn) {
 
 test('an admitted /mcp reply reports the limit, the calls left and the reset time', async (t) => {
   const call = transport(t, true)
-  assert.deepEqual(await call(), [200, '120', '119', '120'])
-  assert.deepEqual(await call(), [200, '120', '118', '120'])
+  assert.deepEqual(await call(), [200, '600', '599', '120'])
+  assert.deepEqual(await call(), [200, '600', '598', '120'])
 })
 
 test('an /mcp reply carries no rate-limit headers while the header flag is off', async (t) => {
