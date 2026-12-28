@@ -16,6 +16,7 @@ import {
   GOOGLE_CALENDAR_SCOPE,
   GOOGLE_CALENDAR_SETTINGS_PATH,
 } from "@/lib/googleCalendar/paths";
+import type { UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -42,7 +43,7 @@ export async function GET(request: NextRequest) {
   }
 
   const accountGeneration = await getGoogleCalendarAccountGeneration(
-    principal.userId,
+    principal.userId as UserId,
   );
   if (accountGeneration === null) {
     return noStore({ error: "Unauthorized" }, 401);

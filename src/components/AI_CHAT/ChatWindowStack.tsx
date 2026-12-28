@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { ChatRuntime } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context";
 import type { ChatContextType } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context";
 import { clampChatWindowRect, tileChatWindowRect, type ChatWindowRect, type ChatWindowState } from "@/lib/aiChat/chatWindows";
+import type { UserId } from "@/lib/ids";
 import { useOptionalAiChatContext } from "@/lib/contexts/Multipages/AI_Agent/chatContext";
 import { HTPR_8988_CHAT_WINDOW_LAYOUT_FLAG } from "@/lib/flags/definitions/htpr-8988-chat-window-layout";
 import { useChatWindows, type ChatWindowsController } from "@/hooks/MultiPages/AIChat/useChatWindows";
@@ -65,7 +66,7 @@ const SecondaryChatWindow = memo(function SecondaryChatWindow({
   );
 });
 
-export default function ChatWindowStack({ userId }: { userId: number | null }) {
+export default function ChatWindowStack({ userId }: { userId: UserId | null }) {
   const sideBySide = useFlag(HTPR_8988_CHAT_WINDOW_LAYOUT_FLAG);
   const chat = useOptionalAiChatContext();
   const multiChatWindowsEnabled = useFlag(HTPR_8334_MULTI_CHAT_WINDOWS_FLAG);

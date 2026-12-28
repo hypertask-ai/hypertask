@@ -7,6 +7,7 @@ import {
   trustedMutationOrigin,
 } from "@/app/api/figma/_lib";
 import { disconnectFigmaUser } from "@/lib/figma/connection";
+import type { UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -24,7 +25,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
-    await disconnectFigmaUser(principal.userId);
+    await disconnectFigmaUser(principal.userId as UserId);
     const response = noStore({ success: true });
     clearFigmaConnectionVersion(response);
     return response;

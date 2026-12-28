@@ -23,8 +23,8 @@ export type FailHeartbeatExecutionOptions = {
 export type HeartbeatExecutionState = {
   version: 1;
   executionId: string;
-  agentId: AgentId | string;
-  userId: UserId | number;
+  agentId: AgentId;
+  userId: UserId;
   sessionId: string;
   userMessageId: string;
   assistantMessageId: string;
@@ -102,11 +102,11 @@ type StoredExecution = {
 const executionKey = (executionId: string) =>
   `${EXECUTION_KEY_PREFIX}${executionId}`;
 
-const attemptKey = (agentId: AgentId | string) =>
+const attemptKey = (agentId: AgentId) =>
   `${ATTEMPT_KEY_PREFIX}${agentId}`;
 
 export const recordHeartbeatAttempt = async (
-  agentId: AgentId | string,
+  agentId: AgentId,
 ): Promise<void> => {
   const redis = await getRedis();
   await redis.set(
@@ -118,7 +118,7 @@ export const recordHeartbeatAttempt = async (
 };
 
 export const orderByOldestHeartbeatAttempt = async <
-  T extends { id: AgentId | string },
+  T extends { id: AgentId },
 >(
   agents: T[],
 ): Promise<T[]> => {
@@ -140,14 +140,14 @@ const deterministicUuid = (scope: string): string => {
 };
 
 export const heartbeatAllowanceNoticeId = (
-  agentId: AgentId | string,
+  agentId: AgentId,
   periodKey: string,
 ) =>
   deterministicUuid(
     `hypertask:native-agent-allowance:${agentId}:${periodKey}`,
   );
 
-export const heartbeatExecutionIds = (agentId: AgentId | string, claimedAt: Date) => {
+export const heartbeatExecutionIds = (agentId: AgentId, claimedAt: Date) => {
   const executionId = deterministicUuid(
     `hypertask:native-agent-heartbeat:${agentId}:${claimedAt.toISOString()}`,
   );
@@ -278,7 +278,7 @@ export const verifyHeartbeatExecutionReservation = async ({
   claimedAt,
 }: {
   executionId: string;
-  agentId: AgentId | string;
+  agentId: AgentId;
   claimedAt: string;
 }): Promise<HeartbeatExecutionState | null> => {
   const state = await getHeartbeatExecution(executionId);

@@ -14,7 +14,7 @@ const CLIENT_NAMES: Record<string, string> = {
   vscode: "VS Code",
 };
 
-function firstConnectionRow(userId: UserId | number, since?: Date) {
+function firstConnectionRow(userId: UserId, since?: Date) {
   return prisma.logs.findFirst({
     where: {
       LoggedById: userId,
@@ -29,7 +29,7 @@ function firstConnectionRow(userId: UserId | number, since?: Date) {
   });
 }
 
-async function connectionClient(userId: UserId | number, row: { log: string; createdAt: Date }) {
+async function connectionClient(userId: UserId, row: { log: string; createdAt: Date }) {
   const explicitClient = CLIENT_NAMES[row.log.split(":")[1]];
   if (explicitClient) return explicitClient;
   const choice = await prisma.logs.findFirst({
@@ -46,14 +46,14 @@ async function connectionClient(userId: UserId | number, row: { log: string; cre
 }
 
 export async function getFirstAgentConnection(
-  userId: UserId | number,
+  userId: UserId,
   since?: Date,
 ): Promise<{ at: Date; client: string } | null> {
   const row = await firstConnectionRow(userId, since);
   return row ? { at: row.createdAt, client: await connectionClient(userId, row) } : null;
 }
 
-export async function sendFirstAgentConnectedEmail(userId: UserId | number, logId: number): Promise<void> {
+export async function sendFirstAgentConnectedEmail(userId: UserId, logId: number): Promise<void> {
   try {
     const first = await firstConnectionRow(userId);
     if (!first || first.id !== logId) return;
@@ -87,7 +87,7 @@ export async function sendFirstAgentConnectedEmail(userId: UserId | number, logI
   }
 }
 
-export async function getAgentConnectCardState(userId: UserId | number) {
+export async function getAgentConnectCardState(userId: UserId) {
   const [connection, dismissed, board] = await Promise.all([
     getFirstAgentConnection(userId),
     prisma.logs.findFirst({
@@ -103,7 +103,7 @@ export async function getAgentConnectCardState(userId: UserId | number) {
   return { eligible: true, connected: !!connection, at: connection?.at, client: connection?.client, dismissed: !!dismissed, boardId: board?.id };
 }
 
-export async function dismissAgentConnectCard(userId: UserId | number): Promise<void> {
+export async function dismissAgentConnectCard(userId: UserId): Promise<void> {
   await prisma.logs.create({
     data: { LoggedById: userId, log: "agent_connect_dismissed", type: LogType.Signup, status: Status.Normal },
   });
