@@ -3,9 +3,8 @@ import type { ChatWindowState } from "@/lib/aiChat/chatWindows";
 import type { ICommandList } from "@/components/Modals/commands/HTC/HTCTypes";
 import type { DisplayDate } from "@/components/Modals/RemindMe/RemindMeComponent";
 import type { Tgroup } from "@/components/sidebars/leftSidebar";
-import type { IFilterSettings } from "@/models/Filters/model";
 import { CommandMode } from "@/models/enums";
-import type { IAttachment, IAllCommands, IProject, ISection, ITask, ITasksPlaylist, ITeamByokApiKey, TDeviceTypes } from "@/models/model";
+import type { IAttachment, IAllCommands, IProject, ITask, ITasksPlaylist, ITeamByokApiKey } from "@/models/model";
 import { atom, recoilPersist, selectorFamily } from "@/lib/state";
 import { atomWithStorage, createJSONStorage } from "jotai/utils";
 import type { TDefaultEditFocus, TSectionPayload } from "@/models/CreateTaskModalModels/model";
@@ -58,11 +57,6 @@ export interface IShowHypertaskHTC {
     rowTask?: { taskId: number; projectId?: number | null; sectionId?: number | null; taskOptions?: IAllCommands["taskOptions"] };
 }
 
-export interface AllKanbanData {
-    index: number;
-    updatedProjects: IProject[];
-    notificationsCount: any;
-}
 export const fcmAtom = atom<IFcmHookData>({
     key: "fcmAtom",
     default: {
@@ -146,10 +140,6 @@ export const showQuickTipsAtom = atom<boolean>({
     default: true,
     effects_UNSTABLE: [persistAtom],
 
-});
-export const notifPromoteBannerVisibleAtom = atom<boolean>({
-    key: "notifPromoteBannerVisible",
-    default: false,
 });
 export const showShortcutsAtom = atom({
     key: "showShortcuts",
@@ -293,19 +283,6 @@ export const tableTitleWrapAtom = atom<boolean>({
 export const toggleAllCommentsSignalAtom = atom<number>({
     key: "toggleAllCommentsSignal",
     default: 0,
-});
-export const kanbanFiltersAtom = atom<IFilterSettings>({
-    key: "kanbanFilterAtom",
-    default: { addedFilters: [], matchFilters: "ALL" },
-    effects_UNSTABLE: [persistAtom],
-
-});
-
-export const landingPageDataAtom = atom<AllKanbanData | null>({
-    key: "landingPageData",
-    default: null,
-    effects_UNSTABLE: [persistAtom],
-
 });
 export const showBoardManagerAtom = atom({
     key: "showBoardManager",
@@ -529,12 +506,6 @@ export const currentBoardBillingAtom = atom<CurrentBoardBilling | null>({
     default: null,
 });
 
-export const projectSectionsAtom = atom<ISection[] | null>({
-    key: "projectSections",
-    default: null,
-    effects_UNSTABLE: [persistAtom],
-});
-
 type PlaylistStringStorage = {
     getItem: (key: string) => string | null;
     setItem: (key: string, newValue: string) => void;
@@ -658,15 +629,6 @@ export const currentUserAtom = atom<any>({
     effects_UNSTABLE: [persistAtom],
 })
 
-export const uploadInProgressAtom = atom<boolean>({
-    key: 'uploadInProgressAtom',
-    default: false,
-});
-export const commentsUploadInProgress = atom<any[]>({
-    key: 'commentsUploadInProgressAtom',
-    default: [],
-});
-
 interface ICreateTaskModalAtom {
     show: boolean;
     column_payload?: TSectionPayload
@@ -679,15 +641,6 @@ export const showCreateTaskModalAtom = atom<ICreateTaskModalAtom>({
         show: false,
     },
 });
-
-
-export const macOrWindowsAtom = atom<TDeviceTypes>({
-    key: "macOrWindows",
-    default: "Windows",
-    effects_UNSTABLE: [persistAtom],
-
-})
-
 
 interface IUploadingDescriptionAtom {
     attached: number;
@@ -726,12 +679,6 @@ export const showMentionListAtom = atom<boolean>({
 export const showTrialModalAtom = atom<boolean>({
     key: "showTrialModalAtom",
     default: false,
-})
-
-export const searchHistoryAtom = atom<string[]>({
-    key: "searchHistoryAtom",
-    default: [],
-    effects_UNSTABLE: [persistAtom],
 })
 
 export const isXScrollOnKanbanAtom = atom<boolean>({
