@@ -33,13 +33,11 @@ export const getTeamInviteUrl = async (userId: UserId | number, teamId: TeamId |
   userId = viewer
   if (!teamId) return "Error"
 
-  const team = await prisma.team.findUnique({ where: { id: teamId }, select: { id: true } })
-  if (!team) return "Error"
-
-  const projectFirst = await prisma.project.findFirst({
+  const teamLookup = prisma.team.findUnique({ where: { id: teamId }, select: { id: true } })
+  const projectLookup = prisma.project.findFirst({
     where: {
       status: "Normal",
-      teamId: team.id,
+      teamId,
 
       OR: [
         {
@@ -58,6 +56,11 @@ export const getTeamInviteUrl = async (userId: UserId | number, teamId: TeamId |
 
     orderBy: { createdAt: "asc" }
   })
+  const [teamRead, projectRead] = await Promise.allSettled([teamLookup, projectLookup])
+  if (teamRead.status === "rejected") throw teamRead.reason
+  if (!teamRead.value) return "Error"
+  if (projectRead.status === "rejected") throw projectRead.reason
+  const projectFirst = projectRead.value
   if (!projectFirst) return "Error"
   const inviteURL = await getInviteFromProjectId(projectFirst.id, userId)
   return { inviteURL: inviteURL, projectFirst }
