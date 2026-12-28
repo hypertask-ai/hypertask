@@ -26,6 +26,7 @@ export function parsePageIdentifier(value: unknown): PageIdentifier | null {
   }
 
   if (typeof value !== 'string') return null
+  if (value.includes('\0')) return null
 
   const identifier = value.trim()
   if (!identifier) return null

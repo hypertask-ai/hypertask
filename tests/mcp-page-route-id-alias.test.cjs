@@ -106,6 +106,23 @@ test("an unparseable identifier keeps the existing invalid-field error", () => {
   });
 });
 
+for (const [name, source, field] of [
+  ["a body id", { id: "\0" }, "id"],
+  ["a body page_id", { page_id: "abc\0def" }, "page_id"],
+  ["a query id", new URLSearchParams({ id: "\0" }), "id"],
+]) {
+  test(`${name} containing a NUL byte is rejected`, () => {
+    assert.deepEqual(resolvePageIdentifierAlias(source), {
+      error: {
+        success: false,
+        error: "id must be a page publicId or positive numeric ID",
+        code: "invalid_field",
+        field,
+      },
+    });
+  });
+}
+
 test("all five page identifier routes use the shared alias resolver", () => {
   for (const name of ["archive", "restore", "update"]) {
     const source = readRoute(name);
