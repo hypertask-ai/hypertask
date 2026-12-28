@@ -32,17 +32,12 @@ export async function loadVelocityReport({
   rangeKey,
   now = new Date(),
 }: LoadVelocityReportArgs): Promise<VelocityReport | null> {
-  const keepsAccess = await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, userId);
+  const where = (await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, userId))
+    ? withProjectAccess(getProjectWhere(userId, null, teamScope), { id: projectId, AND: [getProjectWhere(actingUserId, actingAgentId, teamScope)] })
+    : { id: projectId, ...getProjectWhere(userId, null, teamScope), AND: [getProjectWhere(actingUserId, actingAgentId, teamScope)] };
   const project = await prisma.project.findFirst({
     relationLoadStrategy: "join",
-    where: keepsAccess ? withProjectAccess(getProjectWhere(userId, null, teamScope), {
-      id: projectId,
-      AND: [getProjectWhere(actingUserId, actingAgentId, teamScope)],
-    }) : {
-      id: projectId,
-      ...getProjectWhere(userId, null, teamScope),
-      AND: [getProjectWhere(actingUserId, actingAgentId, teamScope)],
-    },
+    where,
     select: {
       staleWarnDays: true,
       staleHotDays: true,

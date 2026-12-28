@@ -19,17 +19,16 @@ export async function workingOnByAgent(
 ): Promise<Map<string, TAgentWorkingOn>> {
   if (agentIds.length === 0) return new Map();
 
-  const keepsAccess = await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, userId);
   const leases = await prisma.taskLease.findMany({
     relationLoadStrategy: "join",
     where: {
       agentId: { in: agentIds },
       expiresAt: { gt: new Date() },
       task: {
-        project: keepsAccess ? withProjectAccess(getProjectWhere(userId), getProjectWhere(userId, actingAgentId)) : {
+        project: withProjectAccess(getProjectWhere(userId, actingAgentId), (await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, userId)) ? getProjectWhere(userId) : {
           ...getProjectWhere(userId),
           AND: [getProjectWhere(userId, actingAgentId)],
-        },
+        }),
       },
     },
     orderBy: { heartbeatAt: "desc" },
