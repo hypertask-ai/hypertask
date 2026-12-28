@@ -18,7 +18,6 @@ import {
   omitAssigneeSnoozeUntil,
   type MyTasksSnoozeAssignee,
 } from "@/lib/myTasksSnooze";
-import type { UserId } from "@/lib/ids";
 
 export { groupMyTasksByBoard } from "@/lib/myTasksGrouping";
 
