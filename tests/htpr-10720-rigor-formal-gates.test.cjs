@@ -1,8 +1,10 @@
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
+const { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
+const { tmpdir } = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 const yaml = require("js-yaml");
+const { ciReply, requiredCi } = require("./helpers/required-ci.cjs");
 
 const root = path.resolve(__dirname, "..");
 const workflow = yaml.load(readFileSync(path.join(root, ".github/workflows/rigor-and-formal-gates.yml"), "utf8"));
@@ -48,9 +50,115 @@ test("every formal model is checked, not a chosen subset", () => {
   assert.deepEqual(commands("formal-verification"), ["node scripts/formal-verification/run.mjs"]);
 });
 
-test("a lower rigor score fails the pull request in the verifier", async () => {
-  const { REQUIRED_CI_CONTEXTS, emptyPlanGate } = await import("../scripts/pstack-verifier.mjs");
-  const runs = (rigor) => REQUIRED_CI_CONTEXTS.map((name) => ({ name, conclusion: name === "rigor-no-regression" ? rigor : "success" }));
-  assert.deepEqual(emptyPlanGate({ runs: runs("success"), statuses: [] }), { checksPassed: true, checksPending: false, failed: false });
-  assert.deepEqual(emptyPlanGate({ runs: runs("failure"), statuses: [] }), { checksPassed: false, checksPending: false, failed: true });
+const HEAD = "a".repeat(40);
+const BASE = "b".repeat(40);
+const TREE = "c".repeat(40);
+const binding = { sha: HEAD, run: "9", attempt: "1" };
+const verifierModel = "deepseek/deepseek-v4.1-flash";
+const planOf = (extra) => ({ ...binding, actions: [], expect: [], authorFamilies: ["claude"], verifierModel, filesTruncated: false, ...extra });
+const openBoard = { op: "goto", path: "/inbox" };
+const driven = { steps: [{ action: openBoard, ok: true, error: "" }], expects: [], navigations: [{ url: "http://127.0.0.1:3100/inbox", status: 200 }], offOrigin: [] };
+const judgedJourney = ({ judgeJourneys }, journey, extra = {}) => judgeJourneys({
+  plan: planOf({ files: ["src/app/inbox/page.tsx"], journeys: [{ journey, actions: [openBoard], expect: [] }], ...extra }),
+  evidence: { ...binding, journeys: [{ journey, ...driven }] },
+  picked: { model: verifierModel },
+  ask: () => ({ verdict: "PASS", notes: "" }),
+  work: "",
 });
+
+const PLAN_SHAPES = [
+  {
+    name: "empty plan",
+    comment: /^PASS\+NOTES: no app path: no user path/,
+    judge: ({ decide }, gate) => decide({ plan: planOf({ reason: "no user path", files: ["docs/ci.md"] }), evidence: null, binding, ...gate }),
+  },
+  {
+    name: "actions-only plan",
+    comment: /^PASS\. Run time/,
+    judge: ({ decide }) => decide({ model: { verdict: "PASS", notes: "" }, plan: planOf({ actions: [openBoard], files: ["src/app/inbox/page.tsx"] }), evidence: { ...binding, ...driven }, binding }),
+  },
+  {
+    name: "journeys plan",
+    comment: /^PASS\. Run time/,
+    judge: (verifier) => judgedJourney(verifier, "change:primary"),
+  },
+  {
+    name: "bug fix with a repro journey",
+    comment: /^PASS\. Run time/,
+    judge: (verifier) => judgedJourney(verifier, "change:repro", { bugfix: true }),
+  },
+  {
+    name: "bug fix proved by repro-first",
+    comment: /^PASS\+NOTES: no user path: repro-first shows/,
+    judge: ({ decide }, gate) => decide({ plan: planOf({ bugfix: true, reason: "no user path: server startup only", files: ["src/lib/startup/register.ts"] }), evidence: null, binding, ...gate, reproFirstPassed: true }),
+  },
+];
+
+const WAITING = "waiting for required checks";
+const oneCheck = (conclusion) => (contexts) => contexts.map((name) => ({ [name]: conclusion }));
+const CI_STATES = [
+  { name: "all green", cases: () => [{}], state: "success" },
+  { name: "one red", cases: oneCheck("failure"), state: "failure" },
+  { name: "one pending", cases: oneCheck(null), state: "pending" },
+  { name: "one missing", cases: oneCheck("missing"), state: "pending" },
+];
+
+async function postVerdict({ postCommand }, verdict, ci) {
+  const work = mkdtempSync(path.join(tmpdir(), "pstack-required-ci-"));
+  const env = { GH_TOKEN: "actions-token", GITHUB_REPOSITORY: "acme/app", HEAD_SHA: HEAD, GITHUB_RUN_ID: binding.run, GITHUB_RUN_ATTEMPT: binding.attempt, PR: "5", WORK: work, RUN_STARTED_AT: "2026-12-27T12:00:00.000Z" };
+  const previous = Object.keys(env).map((key) => [key, process.env[key]]);
+  Object.assign(process.env, env);
+  mkdirSync(path.join(work, "verdict"));
+  writeFileSync(path.join(work, "verdict", "verdict.json"), JSON.stringify({ ...verdict, ...binding, baseSha: BASE, tree: TREE, authorFamilies: ["claude"], verifierModel }));
+  const commit = `repos/acme/app/commits/${HEAD}`;
+  const replies = {
+    "repos/acme/app/pulls/5": { state: "open", draft: false, base: { ref: "production", sha: BASE }, head: { sha: HEAD, repo: { full_name: "acme/app" } } },
+    [`${commit}/statuses`]: [{ context: "pstack-verifier", creator: { login: "hypertask-runners[bot]" }, state: "pending", description: "Planning a user check", target_url: "https://github.com/acme/app/actions/runs/9/attempts/1" }],
+  };
+  const statuses = [];
+  const comments = [];
+  try {
+    await postCommand({
+      now: Date.parse("2026-12-27T12:12:00.000Z"),
+      token: "app-token",
+      fetch: async (url, options) => {
+        (String(url).endsWith("/comments") ? comments : statuses).push(JSON.parse(options.body));
+        return { ok: true };
+      },
+      gh: ([, url]) => {
+        const reply = ciReply(url, commit, ci) ?? (replies[url] && JSON.stringify(replies[url]));
+        if (!reply) throw new Error(`unexpected gh call: ${url}`);
+        return reply;
+      },
+    });
+  } finally {
+    for (const [key, value] of previous) value === undefined ? delete process.env[key] : (process.env[key] = value);
+    rmSync(work, { recursive: true, force: true });
+  }
+  assert.equal(statuses.length, 1);
+  return { status: statuses[0], comments };
+}
+
+for (const shape of PLAN_SHAPES) {
+  for (const ciState of CI_STATES) {
+    test(`${shape.name}, required checks ${ciState.name}: posts ${ciState.state}`, async () => {
+      const verifier = await import("../scripts/pstack-verifier.mjs");
+      for (const conclusions of ciState.cases(verifier.REQUIRED_CI_CONTEXTS)) {
+        const label = JSON.stringify(conclusions);
+        const ci = requiredCi(verifier.REQUIRED_CI_CONTEXTS, conclusions);
+        const { checksPassed, checksPending, failed } = verifier.emptyPlanGate(ci);
+        const verdict = await shape.judge(verifier, { checksPassed, checksPending: checksPending || failed });
+        const { status, comments } = await postVerdict(verifier, verdict, ci);
+        assert.equal(status.state, ciState.state, label);
+        if (ciState.state === "failure") assert.equal(status.description, "FAIL: required check failed", label);
+        if (ciState.state === "pending") {
+          assert.equal(status.description, WAITING, label);
+          assert.deepEqual(comments, [], label);
+        } else {
+          assert.equal(comments.length, 1, label);
+          assert.match(comments[0].body, ciState.state === "success" ? shape.comment : /^FAIL: /, label);
+        }
+      }
+    });
+  }
+}

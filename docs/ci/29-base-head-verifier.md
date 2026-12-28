@@ -16,7 +16,7 @@ The judge lane asks the model about every head journey it has not judged yet and
 
 Verdicts:
 
-- every journey passed on head: PASS.
+- every journey passed on head: PASS. The `post` job then reads the required checks on that head before it writes the status, for every passing verdict whatever the plan held: success when all are green, `FAIL: required check failed` when one is red, and `waiting for required checks` while one is pending or missing. The `mark` job reads them the same way before it posts a reused pass, and the recheck drives a `FAIL: required check failed` head again once every required check on it is green (HTPR-11114).
 - a head journey failed for a feature the newest nightly pass also fails: PASS+NOTES naming it, because the nightly live pass owns that feature. It does not block the pull request.
 - a failed `area:*` side journey that also fails when re-driven against the production base (at most four per run): PASS+NOTES naming `<journey> also fails on production`.
 - a head journey failed for a feature the nightly pass passes and production base passes (or beyond the four re-drive cap), or for the change journey itself: FAIL. The change journey and a bug fix repro have no feature page and are never excused by production base or the nightly red list.
