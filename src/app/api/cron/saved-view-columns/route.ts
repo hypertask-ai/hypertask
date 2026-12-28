@@ -92,7 +92,8 @@ async function claimDailyRun(now: Date) {
   try {
     const redis = await getRedis();
     return (await redis.set(`saved-view-columns:run:${dayKey(now)}`, "1", "EX", RUN_GATE_TTL_SECONDS, "NX")) === "OK";
-  } catch {
+  } catch (error) {
+    console.warn("[saved-view-columns] daily run claim failed, running anyway", error instanceof Error ? error.message : String(error));
     return true;
   }
 }
@@ -101,7 +102,8 @@ async function releaseDailyRun(now: Date) {
   try {
     const redis = await getRedis();
     await redis.del(`saved-view-columns:run:${dayKey(now)}`);
-  } catch {
+  } catch (error) {
+    console.warn("[saved-view-columns] failed to release daily run claim", error instanceof Error ? error.message : String(error));
   }
 }
 
