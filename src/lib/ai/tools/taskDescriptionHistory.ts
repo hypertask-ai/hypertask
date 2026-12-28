@@ -37,6 +37,10 @@ export function createTaskDescriptionHistoryTool(context: ToolContext) {
       }),
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_task_description_history");
+        const settledValue = <T,>(result: PromiseSettledResult<T>): T => {
+          if (result.status === "rejected") throw result.reason;
+          return result.value;
+        };
         const taskResult = await resolveTaskForTool(user, {
           task_id: input.task_id,
           ticket_number: input.ticket_number,
@@ -52,25 +56,28 @@ export function createTaskDescriptionHistoryTool(context: ToolContext) {
           return { success: false, error: "Task not found or access denied" };
         }
 
-        const access = await validateProjectAccess(task.projectId, user.id);
-        if (access.error) {
-          return { success: false, error: "Task not found or access denied" };
-        }
-
         if (input.action === "versions") {
-          const versions = await prisma.docVersion.findMany({
-            where: { entityType: "task_description", entityId: task.id },
-            orderBy: [{ version: "desc" }, { createdAt: "desc" }],
-            select: {
-              id: true,
-              version: true,
-              contentHtml: true,
-              authorId: true,
-              agentId: true,
-              note: true,
-              createdAt: true,
-            },
-          });
+          const [accessRead, versionsRead] = await Promise.allSettled([
+            validateProjectAccess(task.projectId, user.id),
+            prisma.docVersion.findMany({
+              where: { entityType: "task_description", entityId: task.id },
+              orderBy: [{ version: "desc" }, { createdAt: "desc" }],
+              select: {
+                id: true,
+                version: true,
+                contentHtml: true,
+                authorId: true,
+                agentId: true,
+                note: true,
+                createdAt: true,
+              },
+            }),
+          ]);
+          const access = settledValue(accessRead);
+          if (access.error) {
+            return { success: false, error: "Task not found or access denied" };
+          }
+          const versions = settledValue(versionsRead);
 
           return sanitizeForJson({
             success: true,
@@ -86,18 +93,28 @@ export function createTaskDescriptionHistoryTool(context: ToolContext) {
           });
         }
 
+        const [accessRead, snapshotRead] = await Promise.allSettled([
+          validateProjectAccess(task.projectId, user.id),
+          input.version_id === undefined
+            ? null
+            : prisma.docVersion.findFirst({
+                where: {
+                  id: input.version_id,
+                  entityType: "task_description",
+                  entityId: task.id,
+                },
+                select: { contentHtml: true, version: true },
+              }),
+        ]);
+        const access = settledValue(accessRead);
+        if (access.error) {
+          return { success: false, error: "Task not found or access denied" };
+        }
         if (input.version_id === undefined) {
           return { success: false, error: "version_id is required for restore" };
         }
 
-        const snapshot = await prisma.docVersion.findFirst({
-          where: {
-            id: input.version_id,
-            entityType: "task_description",
-            entityId: task.id,
-          },
-          select: { contentHtml: true, version: true },
-        });
+        const snapshot = settledValue(snapshotRead);
         if (!snapshot) {
           return {
             success: false,

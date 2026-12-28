@@ -96,7 +96,7 @@ for (const [method, pathname, allow] of [
 }
 
 test("catch-all, Pages Router and unknown API routes keep answering for themselves", async () => {
-  for (const pathname of ["/api/auth/sign-in/email", "/api/comments/createMention", "/api/nope"]) {
+  for (const pathname of ["/api/auth/sign-in/email", "/api/comments/create", "/api/nope"]) {
     for (const method of METHODS) {
       assert.equal((await send(method, pathname)).headers.get("x-middleware-next"), "1", `${method} ${pathname}`);
     }
@@ -111,7 +111,7 @@ test("the committed method table matches the route files and covers every export
   assert.deepEqual(table["/api/tasks/single"].methods, METHODS);
   assert.deepEqual(table["/api/admin/announcements/getAnnouncements"].methods, METHODS);
   assert.deepEqual(table["/api/queues/inboxQueue"].methods, METHODS);
-  assert.deepEqual(table["/api/comments/createMention"].methods, []);
+  assert.deepEqual(table["/api/stripe/webhook"].methods, []);
   assert.deepEqual(table["/api/agents/{agentId}"].methods, ["GET", "PATCH", "DELETE"]);
   assert.equal(Object.keys(table).some((route) => route.startsWith("/api/mcp/") || route.includes("[")), false);
 });
