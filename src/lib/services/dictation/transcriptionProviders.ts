@@ -9,7 +9,7 @@ export { MAX_DICTATION_AUDIO_BYTES } from "@/lib/dictationLimits";
 export type TranscribeOptions = {
   language?: string;
   tags?: string[];
-  usage?: { userId: UserId | number; teamId: TeamId | string | null; projectId: ProjectId | number };
+  usage?: { userId: UserId; teamId: TeamId | null; projectId: ProjectId };
 };
 
 export class DictationAudioTooLargeError extends Error {

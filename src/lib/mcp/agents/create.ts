@@ -1,4 +1,4 @@
-import type { AgentId, UserId } from '@/lib/ids'
+import type { AgentId, TeamId, UserId } from '@/lib/ids'
 import {
   agentTokenCredentialFields,
   type AgentTokenTeamScope,
@@ -151,7 +151,7 @@ export async function createAgentForUser(
       userId: user.id,
       displayName,
       revokedAt: null,
-      ...(teamId ? agentWithinTeamWhere(teamId) : {}),
+      ...(teamId ? agentWithinTeamWhere(teamId as TeamId) : {}),
     },
     select: { id: true },
   })

@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { findTaskByIdentifier } from "@/lib/mcp/tasks/resolveTask";
 import { validateProjectMemberIds } from "@/lib/mcp/tasks/services";
 import { ensureTaskMovedToInbox } from "@/lib/taskCardActions/inboxState";
@@ -79,11 +80,11 @@ export function createMoveTaskToInboxTool(context: ToolContext) {
         }
 
         await ensureTaskMovedToInbox(
-          { userId: input.user_id, projectId: task.projectId, taskId: task.id },
+          { userId: input.user_id as UserId, projectId: task.projectId as ProjectId, taskId: task.id as TaskId },
           {
-            taskId: task.id,
-            userId: input.user_id,
-            projectId: task.projectId,
+            taskId: task.id as TaskId,
+            userId: input.user_id as UserId,
+            projectId: task.projectId as ProjectId,
             type: "TaskMovedToInbox",
             fromUserId: input.user_id,
           },

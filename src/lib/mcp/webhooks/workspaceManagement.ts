@@ -530,7 +530,7 @@ export async function testWorkspaceWebhook(input: {
   }
   const deliveryId = await createBoardWebhookTestDelivery({
     subscriptionId: subscription.id,
-    projectId: subscription.projectId,
+    projectId: subscription.projectId as ProjectId | null,
   })
   return { success: true, deliveryId }
 }

@@ -119,13 +119,13 @@ export class BoardService {
     const tasksWithLinks = (response.tasks ?? []).map((task) => {
       const fromTicket = getTaskLinkInfo({
         ticketNumber: task.ticketNumber,
-        projectId: task.projectId,
+        projectId: task.projectId as ProjectId,
       });
       if (fromTicket) {
         return { ...task, link: fromTicket };
       }
       if (task.uniqueIndex != null && task.projectId) {
-        const url = buildTaskLink(task.projectId, task.uniqueIndex);
+        const url = buildTaskLink(task.projectId as ProjectId, task.uniqueIndex);
         return {
           ...task,
           link: {

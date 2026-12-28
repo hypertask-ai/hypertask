@@ -7,8 +7,8 @@ export type StoredCommentReaction = {
   id: string;
   createdAt: Date;
   emoji: string;
-  userId: UserId | number;
-  agentId: AgentId | string | null;
+  userId: UserId;
+  agentId: AgentId | null;
   agentDisplayName: string | null;
 };
 
@@ -30,9 +30,9 @@ export function unifiedEmoji(emoji: string): string {
 export async function writeCommentReaction(
   tx: Prisma.TransactionClient,
   input: {
-    commentId: CommentId | number;
-    taskId: TaskId | number;
-    userId: UserId | number;
+    commentId: CommentId;
+    taskId: TaskId;
+    userId: UserId;
     agent: ReactionAgent | null;
     emoji: string;
     active: boolean;
@@ -67,7 +67,7 @@ export async function writeCommentReaction(
             ...agentFields,
           },
           select: REACTION_SELECT,
-        })
+        }) as StoredCommentReaction
       : await tx.reaction.create({
           data: {
             emoji,
@@ -79,7 +79,7 @@ export async function writeCommentReaction(
             ...agentFields,
           },
           select: REACTION_SELECT,
-        });
+        }) as StoredCommentReaction;
     if (existing.length > 1) {
       await tx.reaction.updateMany({
         where: { id: { in: existing.slice(1).map((item) => item.id) } },
@@ -97,6 +97,6 @@ export async function writeCommentReaction(
     where: { commentId, isDeleted: false },
     select: REACTION_SELECT,
     orderBy: { createdAt: 'asc' },
-  });
+  }) as StoredCommentReaction[];
   return { wasActive, reaction, reactions };
 }

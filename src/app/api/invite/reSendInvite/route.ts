@@ -1,5 +1,5 @@
 import { enqueueOutsideSaveAndProcessSoon } from "@/lib/telemetry/analyticsIntents";
-import { enqueueInviteSent } from "@/lib/telemetry/inviteAnalytics";
+import { enqueueInviteSent, type Invitation } from "@/lib/telemetry/inviteAnalytics";
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -82,7 +82,7 @@ const handler: TaskWriteRoute = async (req, authenticated) => {
         title: invite.project.title ?? "",
         link: inviteLink,
       })
-      if (sent) await enqueueOutsideSaveAndProcessSoon(() => enqueueInviteSent(prisma, invite, "email", invite.userId));
+      if (sent) await enqueueOutsideSaveAndProcessSoon(() => enqueueInviteSent(prisma, invite as typeof invite & Invitation, "email", invite.userId));
       return NextResponse.json({message:"Success!"}, { status: 200 })
   } catch (error) {
       console.error("[invite/reSendInvite] request failed")

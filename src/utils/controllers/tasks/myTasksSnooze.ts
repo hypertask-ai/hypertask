@@ -1,3 +1,4 @@
+import type { TaskId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { parseMyTasksSnoozeUntil } from "@/lib/myTasksSnooze";
@@ -78,7 +79,7 @@ export async function setMyTasksSnooze(args: {
     }
 
     const snoozeUntil = parsed.snoozeUntil;
-    const saved = await withTaskInboxWriteLock(assignment.taskId, async (tx) => {
+    const saved = await withTaskInboxWriteLock(assignment.taskId as TaskId, async (tx) => {
       const updated = await tx.assignees.updateMany({
         where: {
           id: assignment.id,

@@ -26,10 +26,10 @@ import type { ValidatedBoardManifest } from './types'
 import type { AgentId, ProjectId, SectionId, TaskId, TeamId, UserId } from "@/lib/ids"
 
 export interface CreateBoardFromManifestParams {
-  teamId: TeamId | string
+  teamId: TeamId
   googleAccountId: string
   manifest: ValidatedBoardManifest
-  userId: UserId | number
+  userId: UserId
   userEmail: string
   userDisplayName?: string | null
   creation: ManifestBoardCreation
@@ -38,7 +38,7 @@ export interface CreateBoardFromManifestParams {
 export interface ManifestBoardCreation {
   method: 'api' | 'agent' | 'seeded'
   channel: CreationChannel
-  agentId?: AgentId | string | null
+  agentId?: AgentId | null
   firstTaskPointerIndex?: number
 }
 
@@ -59,9 +59,9 @@ export interface CreateBoardTaskResult {
   id: number
   ticketNumber?: string
   uniqueIndex?: number
-  projectId: ProjectId | number
+  projectId: ProjectId
   title: string
-  sectionId: SectionId | number
+  sectionId: SectionId
   link?: { url: string; format?: string; example?: string }
 }
 
@@ -79,7 +79,7 @@ export interface CreateBoardFromManifestResult {
   tasks: CreateBoardTaskResult[]
 }
 
-async function compensateFailedBoard(projectId: ProjectId | number): Promise<void> {
+async function compensateFailedBoard(projectId: ProjectId): Promise<void> {
   await prisma.task.updateMany({
     where: { projectId },
     data: { status: 'Deleted' }
@@ -93,7 +93,7 @@ async function compensateFailedBoard(projectId: ProjectId | number): Promise<voi
 export async function createBoardFromManifest(
   params: CreateBoardFromManifestParams
 ): Promise<CreateBoardFromManifestResult> {
-  const { teamId, googleAccountId, manifest, userId, userEmail, userDisplayName, creation } = params as CreateBoardFromManifestParams & { teamId: TeamId; userId: UserId }
+  const { teamId, googleAccountId, manifest, userId, userEmail, userDisplayName, creation } = params
 
   if (await isPlanLimitsEnabled(userId)) return createManifestBoardAtomically(params)
 
@@ -228,7 +228,7 @@ export async function createBoardFromManifest(
         id: createdTask.id,
         ticketNumber: createdTask.ticketNumber || undefined,
         uniqueIndex,
-        projectId: createdTask.projectId,
+        projectId: createdTask.projectId as ProjectId,
         title: createdTask.title,
         sectionId,
         link: {
@@ -325,7 +325,7 @@ async function createManifestBoardAtomically(
       }) },
       ...(creation.agentId ? { members: { create: { userId, agentId: creation.agentId, status: 'Accepted' } } } : {}),
     }, context, tx)
-    const projectId = project.id
+    const projectId = project.id as ProjectId
     const identifier = await updateUniqueIdentifier(teamId, manifest.title, projectId, tx)
     const sectionRows = await tx.section.findMany({ where: { projectId }, orderBy: { ranking: 'asc' } })
     const labels: CreateBoardLabelResult[] = []
@@ -386,7 +386,7 @@ async function createManifestBoardAtomically(
       analyticsKeys.push(await enqueueTaskCreated(tx, created.id, actor, creation.channel))
       tasks.push({
         id: created.id, ticketNumber: created.ticketNumber ?? undefined,
-        uniqueIndex: index + 1, projectId, title: created.title, sectionId: section.id,
+        uniqueIndex: index + 1, projectId, title: created.title, sectionId: section.id as SectionId,
         link: { url: buildMcpTaskUrl(projectId, index + 1), format: 'detail', example: buildMcpTaskUrl(projectId, index + 1) },
       })
     }

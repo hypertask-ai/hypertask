@@ -22,7 +22,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ re
     await recordBoardAccessDenial(actor, "decision", "same_origin_cookie_required", id.success ? id.data.request_id : undefined);
     return NextResponse.json({ error: "Human owner session and same-origin JSON required" }, { status: 403 });
   }
-  if (session.agentId || session.source === "cli-bearer" || await isGuestUserId(session.userId)) {
+  if (session.agentId || session.source === "cli-bearer" || await isGuestUserId(session.userId as UserId)) {
     await recordBoardAccessDenial(actor, "decision", "human_owner_required", id.success ? id.data.request_id : undefined);
     return NextResponse.json({ error: "Human owner required" }, { status: 403 });
   }

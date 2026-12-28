@@ -1,4 +1,4 @@
-import type { TeamId } from '@/lib/ids'
+import type { AgentId, TeamId, UserId } from '@/lib/ids'
 import { internalServerProblem } from '@/lib/api/problemDetails'
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { IdempotencyAccessError } from "@/lib/mcp/idempotency/idempotencyStore"
@@ -218,16 +218,16 @@ export async function POST(
     const produceResponseBody = async () => {
       const { board, sections, labels, tasks } =
         await dependencies.createBoardFromManifest({
-          teamId: team.id,
+          teamId: team.id as TeamId,
           googleAccountId: team.googleAccountId,
           manifest: validated.data,
-          userId: user.id,
+          userId: user.id as UserId,
           userEmail: dbUser.email,
           userDisplayName: dbUser.displayName,
           creation: {
             method: ctx.agentId ? 'agent' : 'api',
             channel: getMcpOperationContext(request) ? 'mcp' : 'api',
-            agentId: ctx.agentId,
+            agentId: ctx.agentId as AgentId | null,
           }
         })
 

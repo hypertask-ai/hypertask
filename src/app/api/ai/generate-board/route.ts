@@ -348,10 +348,10 @@ export async function POST(request: NextRequest) {
       });
       request.signal.throwIfAborted();
       const result = await createBoardFromManifest({
-        teamId: team.id,
+        teamId: team.id as TeamId,
         googleAccountId: team.googleAccountId,
         manifest,
-        userId: user.id,
+        userId: user.id as UserId,
         userEmail: user.email || "",
         userDisplayName: user.displayName,
         creation: { method: "agent", channel: "agent" },
