@@ -18,7 +18,6 @@ import generateRank from "@/utils/generateRank";
 import { createTaskWithBoardWebhookOutbox } from "@/lib/mcp/webhooks/taskEvents";
 import { publishBoardWebhookDeliveries } from "@/lib/mcp/webhooks/outbox";
 import { persistAgentTaskCreatedPending } from "@/lib/agentWebhooks/outbox";
-import type { TaskId } from "@/lib/ids";
 import { CREATION_AGENT_HEADER, CREATION_CHANNEL_HEADER, creationChannelFromHeader } from "@/lib/telemetry/savedWork";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";

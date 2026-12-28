@@ -1,6 +1,6 @@
 
 import { z } from 'zod';
-import { isValidEstimateIndex } from '../../utils/constants';
+import { VALID_ESTIMATE_INDICES, isValidEstimateIndex } from '../../utils/constants';
 
 export const priorityFilterSchema = z.union([
   z.enum(['None', 'Urgent', 'High', 'Medium', 'Low']),
@@ -14,14 +14,16 @@ export const priorityFilterNoNoneSchema = z.union([
 
 export const priorityIndexSchema = z.number().int().min(0).max(4).optional();
 
+const ESTIMATE_MESSAGE =
+  'estimate must be 0 (no size) or 2–6 (XS through XL). Indices 1 and 7 are not supported.';
+
 export const estimateIndexOptionalSchema = z
   .number()
   .int()
+  .min(Math.min(...VALID_ESTIMATE_INDICES), ESTIMATE_MESSAGE)
+  .max(Math.max(...VALID_ESTIMATE_INDICES), ESTIMATE_MESSAGE)
   .optional()
-  .refine((n) => n === undefined || isValidEstimateIndex(n), {
-    message:
-      'estimate must be 0 (no size) or 2–6 (XS through XL). Indices 1 and 7 are not supported.',
-  });
+  .refine((n) => n === undefined || isValidEstimateIndex(n), { message: ESTIMATE_MESSAGE });
 
 export const statusFilterSchema = z.enum(['Normal', 'Archive', 'Deleted']).optional();
 

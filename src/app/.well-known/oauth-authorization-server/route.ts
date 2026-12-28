@@ -3,9 +3,13 @@ import { FEATURE_FLAG_OWNER_USER_ID, isFeatureEnabled, isFeatureEnabledForEveryo
 import { HTPR_10709_MCP_OAUTH_REFRESH_FLAG } from '@/lib/flags/definitions/htpr-10709-mcp-oauth-refresh'
 import { HTPR_11067_OAUTH_METADATA_EVERYONE_FLAG } from '@/lib/flags/definitions/htpr-11067-oauth-metadata-everyone'
 import { HTPR_11241_OAUTH_METADATA_CORS_FLAG } from '@/lib/flags/definitions/htpr-11241-oauth-metadata-cors'
+import { HTPR_11255_OAUTH_DISCOVERY_405_FLAG } from '@/lib/flags/definitions/htpr-11255-oauth-discovery-405'
+import { methodNotAllowedProblem } from '@/lib/api/methodNotAllowedProblem'
 import { withOpenCors } from '@/lib/net/publicFormEndpoint'
 
 export const dynamic = 'force-dynamic'
+
+const ALLOWED_METHODS = 'GET, HEAD, OPTIONS'
 
 const OAUTH_ISSUER = process.env.JWT_ISSUER || 'https://app.hypertask.ai'
 const BASE_URL = process.env.NEXT_PUBLIC_BASEURL || OAUTH_ISSUER
@@ -37,7 +41,34 @@ async function withDiscoveryCors(response: NextResponse): Promise<NextResponse> 
 }
 
 export async function OPTIONS() {
-  return withDiscoveryCors(new NextResponse(null, { status: 204, headers: { Allow: 'GET, HEAD, OPTIONS' } }))
+  return withDiscoveryCors(new NextResponse(null, { status: 204, headers: { Allow: ALLOWED_METHODS } }))
+}
+
+async function refuseMethod(request: Request): Promise<NextResponse> {
+  try {
+    if (await isFeatureEnabled(HTPR_11255_OAUTH_DISCOVERY_405_FLAG, 0)) {
+      return await withDiscoveryCors(methodNotAllowedProblem(request, ALLOWED_METHODS))
+    }
+  } catch (error) {
+    console.warn('[OAuth Metadata] 405 flag check failed, sending an empty refusal:', error)
+  }
+  return new NextResponse(null, { status: 405 })
+}
+
+export async function POST(request: Request) {
+  return refuseMethod(request)
+}
+
+export async function PUT(request: Request) {
+  return refuseMethod(request)
+}
+
+export async function PATCH(request: Request) {
+  return refuseMethod(request)
+}
+
+export async function DELETE(request: Request) {
+  return refuseMethod(request)
 }
 
 export async function GET() {
