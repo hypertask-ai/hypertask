@@ -1,11 +1,27 @@
 function pagesHandlerForAppRoute(load, file, mocks) {
   let handler;
   const { taskWriteHandler } = load("src/lib/api/task-writes/route.ts", mocks);
-  load(file, { ...mocks, "@/lib/api/task-writes/appRoute": { appTaskWriteHandlers: (...args) => {
+  const route = load(file, { ...mocks, "@/lib/api/task-writes/appRoute": { appTaskWriteHandlers: (...args) => {
     handler = taskWriteHandler(...args);
     return {};
   } } });
-  return handler;
+  return withNativeGet(handler, route);
+}
+
+function withNativeGet(handler, route) {
+  if (!route.GET) return handler;
+  return async (req, res) => {
+    if (req.method !== "GET") return handler(req, res);
+    const url = new URL("https://example.invalid/");
+    for (const [name, value] of Object.entries(req.query ?? {})) {
+      for (const item of [value].flat()) url.searchParams.append(name, item);
+    }
+    const response = await route.GET(new Request(url, { headers: req.headers }));
+    response.headers.forEach((value, name) => {
+      if (name !== "content-type") res.setHeader(name, value);
+    });
+    return res.status(response.status).json(await response.json());
+  };
 }
 
 function callAppRoute(route) {
@@ -20,4 +36,4 @@ function callAppRoute(route) {
   };
 }
 
-module.exports = { pagesHandlerForAppRoute, callAppRoute };
+module.exports = { pagesHandlerForAppRoute, callAppRoute, withNativeGet };

@@ -1,4 +1,4 @@
-import { taskInclude, singleTaskReadInclude, hasNestedTaskWrites, taskUpdateData, taskFieldChanges, descriptionActivityBody, taskUpdateWhere, taskSummaryOptions } from "./singleTaskFieldHelpers";
+import { taskInclude, singleTaskReadInclude, editableTaskMutation, taskMutationRefusal, taskUpdateData, taskFieldChanges, descriptionActivityBody, taskUpdateWhere, taskSummaryOptions } from "./singleTaskFieldHelpers";
 import { TASK_IDENTITY_CONFLICT_CODE, isTaskIdentityConflict, openObservationGates, openObservationGateMessage, destinationIsDoneColumn, taskUpdatedEvent, type UpdateTaskSingleOptions, type UpdateTaskSingleResult } from "./singleTaskHelpers";
 export { TASK_IDENTITY_CONFLICT_CODE } from "./singleTaskHelpers";
 import { isPlanLimitReachedError, isPlanLimitsEnabled, planLimitResponse } from "@/lib/planLimits";
@@ -120,30 +120,17 @@ export async function updateTaskSingle(
     let sectionChanged = false;
     let sectionIdChanged = false;
     const normalizedTask = normalizeRequestedTaskMutation(newTask);
-    if (hasNestedTaskWrites(normalizedTask)) {
-      return {
-        status: 400,
-        json: { message: "Nested writes are not allowed" },
-      };
-    }
-    if (
-      normalizedTask.projectId !== undefined &&
-      normalizedTask.projectId !== oldTask.projectId &&
-      !options.allowProjectChange
-    ) {
-      return {
-        status: 400,
-        json: { message: "Use the cross-board move endpoint to change project" },
-      };
-    }
+    const refusal = taskMutationRefusal(oldTask, normalizedTask, options);
+    if (refusal) return { status: 400, json: { message: refusal } };
+    const editableMutation = editableTaskMutation(normalizedTask, options);
     const isHumanOverride = !agentId && !options.trustedCaller;
     const taskAtRequestTime = {
       ...oldTask,
       description: oldTask.description_?.content ?? oldTask.description,
     };
     const requestedMutation = isHumanOverride
-      ? requestedTaskStateChanges(taskAtRequestTime, normalizedTask)
-      : normalizedTask;
+      ? requestedTaskStateChanges(taskAtRequestTime, editableMutation)
+      : editableMutation;
     const mayArchiveDoneTask =
       requestedMutation.status === "Archive" &&
       !!agentId &&
@@ -257,7 +244,7 @@ export async function updateTaskSingle(
             );
           }
         }
-        const updateData = taskUpdateData(currentState, requestedMutation);
+        const updateData = taskUpdateData(currentState, requestedMutation, options);
         const targetProject = updateData.projectId;
         if (
           updateData.parentTaskId != null &&

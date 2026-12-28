@@ -152,7 +152,11 @@ export function createGeneralCommandActions(context: Context) {
         enabled,
       });
       const newState = data.enabled as boolean;
-      setCurrentProject({ ..._currentProject, timeTrackingEnabled: newState });
+      setCurrentProject((project) =>
+        project?.id === _currentProject.id
+          ? { ...project, timeTrackingEnabled: newState }
+          : project
+      );
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: boardRunningTimersQueryKey(_currentProject.id),

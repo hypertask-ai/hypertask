@@ -197,11 +197,10 @@ test('accepted member binding is retained, but removed or reaccepted grants cann
   assert.equal(await f.auth.validateJwtToken(token), null);
 });
 
-test('owner CLI recovery retains team scope and invalidates the prior credential', async () => {
+test('owner CLI rotation retains team scope and invalidates the prior credential', async () => {
   const f = authFixture();
   f.agent.runtimeType = 'EXTERNAL';
   const oldToken = f.mint();
-  f.agent.revokedAt = new Date('2026-01-01');
   const { handleRotateAgentTokenRequest } = f.load('src/lib/mcp/agents/rotateToken.ts', {
     '@/lib/mcp/auth': {
       ...f.auth,

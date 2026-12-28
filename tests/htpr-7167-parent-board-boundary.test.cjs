@@ -4,7 +4,6 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
-const { stubFlags } = require("./helpers/flags.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
@@ -24,10 +23,7 @@ function load(file, stubs = {}) {
   return loadModule(file, stubs, { cache: new Map() });
 }
 const relations = load("src/lib/tasks/sameBoardRelations.ts");
-const parentAccess = load("src/utils/controllers/tasks/parentTaskAccess.ts", {
-  "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, ...stubFlags({ "htpr-10382-cycle-delete-guard": true }) },
-  "@/lib/flags/definitions/htpr-10382-cycle-delete-guard": { HTPR_10382_CYCLE_DELETE_GUARD_FLAG: "htpr-10382-cycle-delete-guard" },
-});
+const parentAccess = load("src/utils/controllers/tasks/parentTaskAccess.ts", {});
 const mutation = load("src/lib/mcp/tasks/humanMutationOverride.ts");
 const noop = async () => undefined;
 class KnownRequestError extends Error {}
@@ -297,7 +293,7 @@ function readerStubs(prisma) {
     "@/lib/agents/publicAgent": { projectPublicAgent: () => null, redactAgentIdentitiesForPublicShare: (value) => value },
     "@/lib/tasks/waitingOnActivitySql": { visibleWaitingOnActivity: () => ({}) },
     "@/lib/mcp/agents": { mapVisibleMcpAgent: () => null, mcpVisibleAgentSelect: () => ({}) },
-    "@/lib/db/softDeleteReads": { anyStatus: { status: { in: ["Normal", "Archive", "Deleted"] } } },
+    "@/lib/db/softDeleteReads": loadModule("src/lib/db/softDeleteReads.ts"),
   };
 }
 for (const foreignParent of [false, true]) {
@@ -411,7 +407,7 @@ for (const searchQuery of ["", "Task"]) {
     assert.equal(output.status, 200);
     assert.equal(query.where.projectId, 10);
     assert.equal(query.select.projectId, true);
-    assert.equal(query.select.subTasks, true);
+    assert.deepEqual(query.select.subTasks, { where: { status: { not: "Deleted" } } });
     assertNoLeak(output);
     assert.deepEqual(output.json[0].subTasks, [local]);
   });

@@ -27,7 +27,7 @@ export const POST = taskWriteRoute({
   prepare: async (session) => ({ user: await loadSessionUserRecord(session.userId), session }),
   operation: async (body, { user: userObj, session }) => {
     try {
-      const { title, description, userId, ranking, projectId, index, fullScreenTask, projectIdentifier, agentId: requestedAgentId } = body;
+      const { title, description, ranking, projectId, index, fullScreenTask, projectIdentifier, agentId: requestedAgentId } = body;
       let { section, sectionId } = body;
       const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId, bodyAgentId: requestedAgentId });
       if (!actingAgent.ok) {
@@ -40,7 +40,7 @@ export const POST = taskWriteRoute({
       };
 
       if (fullScreenTask) {
-        const newTask = await createFullScreenTaskAndReturn(projectId, userId, projectIdentifier, title, userObj, agentId);
+        const newTask = await createFullScreenTaskAndReturn(projectId, session.userId, projectIdentifier, title, userObj, agentId);
         if (newTask.error && newTask.status) return NextResponse.json({ message: newTask.message }, { status: newTask.status });
         if (newTask.error) return NextResponse.json({ newTask }, { status: 406 });
         boardChanged();
@@ -64,7 +64,7 @@ export const POST = taskWriteRoute({
       sectionId = resolvedSection.id;
       section = resolvedSection.section_title;
       if (ranking && section) {
-        const response = await create({ title, description: agentId ? await inlineAgentImagesForUser(description ?? "", session.userId, { inlineImages: body.inline_images }) : description, section, userId: userId ?? userObj.id, ranking, projectId, sectionId, index, currentUser: userObj, agentId });
+        const response = await create({ title, description: agentId ? await inlineAgentImagesForUser(description ?? "", session.userId, { inlineImages: body.inline_images }) : description, section, userId: session.userId, ranking, projectId, sectionId, index, currentUser: userObj, agentId });
         if (response.status === 200) boardChanged();
         return NextResponse.json(response.json, { status: response.status });
       }
@@ -74,7 +74,7 @@ export const POST = taskWriteRoute({
       if (task) {
         const ranking = generateRank(task.ranking || undefined, undefined);
         if (ranking) {
-          const response = await create({ title, description: "", section, userId: userObj.id, ranking, projectId, sectionId, currentUser: userObj, agentId });
+          const response = await create({ title, description: "", section, userId: session.userId, ranking, projectId, sectionId, currentUser: userObj, agentId });
           if (response.status === 200) boardChanged();
           return NextResponse.json(response.json, { status: response.status });
         }
@@ -82,7 +82,7 @@ export const POST = taskWriteRoute({
         const section = await prisma.section.findFirst({ where: { id: sectionId, deleted: false, projectId } });
         if (section) {
           const taskRanking = ranking || generateRank(undefined, undefined);
-          const response = await create({ title, description: "", section: section.section_title, userId: userObj.id, ranking: taskRanking, projectId, sectionId, currentUser: userObj, agentId });
+          const response = await create({ title, description: "", section: section.section_title, userId: session.userId, ranking: taskRanking, projectId, sectionId, currentUser: userObj, agentId });
           if (response.status === 200) boardChanged();
           return NextResponse.json(response.json, { status: response.status });
         }

@@ -5,6 +5,7 @@ const { join } = require("node:path");
 const test = require("node:test");
 const yaml = require("js-yaml");
 const video = require("../scripts/lib/pstack-video.cjs");
+const { ciReply, requiredCi } = require("./helpers/required-ci.cjs");
 
 const load = () => import("../scripts/pstack-verifier.mjs");
 const binding = { sha: "a".repeat(40), run: "9", attempt: "1" };
@@ -121,7 +122,7 @@ test("only GitHub artifact links survive as video links", () => {
 });
 
 async function postWith(t, saved) {
-  const { postCommand } = await load();
+  const { postCommand, REQUIRED_CI_CONTEXTS } = await load();
   const sha = "a".repeat(40);
   const work = mkdtempSync(join(tmpdir(), "pstack-video-post-"));
   const env = { GH_TOKEN: "t", GITHUB_REPOSITORY: "acme/app", HEAD_SHA: sha, GITHUB_RUN_ID: "9", GITHUB_RUN_ATTEMPT: "1", PR: "5", WORK: work, RUN_STARTED_AT: "2026-11-17T12:00:00.000Z" };
@@ -140,6 +141,8 @@ async function postWith(t, saved) {
     gh: (args) => {
       if (args[1] === "repos/acme/app/pulls/5") return JSON.stringify(pull);
       if (args[1] === `repos/acme/app/commits/${sha}/statuses`) return JSON.stringify(statuses);
+      const ci = ciReply(args[1], `repos/acme/app/commits/${sha}`, requiredCi(REQUIRED_CI_CONTEXTS));
+      if (ci) return ci;
       throw new Error(`unexpected gh call: ${args}`);
     },
   });

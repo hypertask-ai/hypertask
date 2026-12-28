@@ -14,10 +14,9 @@ const tools = [
   tool('hypertask_stuck', () => new Promise(() => {})),
 ]
 
-async function run(code, { abuseLimits = true, stubs = {} } = {}) {
+async function run(code) {
   const { appendCodeModeTools } = loadModule('src/lib/mcp-server/code-mode.ts', {
-    '@/lib/flags': stubFlags({ 'htpr-9816-mcp-code-mode': true, 'htpr-10657-mcp-abuse-limits': abuseLimits }),
-    ...stubs,
+    '@/lib/flags': stubFlags({ 'htpr-9816-mcp-code-mode': true }),
   })
   const [, execute] = await appendCodeModeTools(tools, 1, { lean: true })
   const response = await executeToolResult(execute, { code }, 'caller-token', { requestId: 'r', clientFingerprint: 'f' })
@@ -103,17 +102,6 @@ test('console.log is returned up to 4 KB on success and on error', async () => {
   assert.ok(logged.data.logs.join('\n').length <= 4096)
   assert.deepEqual((await run("console.log('before'); throw new Error('boom')")).data.logs, ['before'])
   assert.equal('logs' in (await run('return 1')).data, false)
-})
-
-test('a failed limits flag lookup stays on the isolated worker', async () => {
-  const response = await run('return 1', {
-    abuseLimits: () => { throw new Error('flag store down') },
-    stubs: {
-      './code-sandbox': { CODE_MODE_LIMITS, executeCodeSandbox: async () => 'main thread' },
-      './code-sandbox-host': { executeCodeWorker: async () => 'worker' },
-    },
-  })
-  assert.equal(response.data.result, 'worker')
 })
 
 test('a concise single-ticket get includes its description, and lists stay unchanged', () => {

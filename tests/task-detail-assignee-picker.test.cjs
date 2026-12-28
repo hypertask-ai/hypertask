@@ -60,7 +60,7 @@ async function withPicker(t, { initialAssignees = [], rejectSave = false, holdSa
   const client = { subscribe: () => channel, unsubscribe: noop, connection: { state: "connected", bind: noop, unbind: noop } };
   const useRealtime = load("src/hooks/realtime/useTaskCommentsRealtime.ts", {
     "@tanstack/react-query": { useQueryClient: () => queryClient },
-    "@/lib/realtime/client": { connectRealtimeClient: async () => client, releaseRealtimeClientIfIdle: noop },
+    "@/lib/realtime/client": { connectRealtimeClient: async () => client, releaseRealtimeClientIfIdle: noop, retainRealtimeChannel: require("./helpers/realtimeClientStub.cjs") },
     "@/lib/realtime/shared": shared,
     "@/lib/realtime/taskDetailRefresh": refresh,
     "@/lib/realtime/taskCommentsRefresh": { refreshTaskComments: async () => {} },

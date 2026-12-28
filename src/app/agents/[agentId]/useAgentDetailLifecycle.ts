@@ -95,9 +95,14 @@ export function useAgentDetailLifecycle({
     if (!agent || tokenBusy) return;
     setTokenBusy(true);
     try {
-      const res = await fetch(`/api/agents/${agent?.id ?? agentId}/mcp-token`, {
-        method: "POST",
-      });
+      const agentUrl = `/api/agents/${agent.id ?? agentId}`;
+      const res = agent.revokedAt
+        ? await fetch(agentUrl, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ revoked: false }),
+          })
+        : await fetch(`${agentUrl}/mcp-token`, { method: "POST" });
       const data = (await res.json()) as {
         success?: boolean;
         token?: string;

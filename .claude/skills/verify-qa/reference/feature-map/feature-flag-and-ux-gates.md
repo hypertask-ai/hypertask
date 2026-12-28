@@ -61,6 +61,7 @@ Save a post-merge PR run showing target success and fleet skip, plus two schedul
 ### Automated evidence
 
 `node --test tests/feature-flag-reconcile-workflow.test.cjs` exercises unchanged-PR skipping, metadata invalidation, rate-limit handling and genuine API failures with workflow fixtures.
+Its workflow cases sit in the `feature flag workflow runs` suite, run up to four at a time and copy cached template repositories. Each case must keep its API calls, statuses and posts in its own fixture directory.
 `node --test tests/ux-signoff-gate.test.cjs` exercises UX verdicts and reconciliation, including rate-limit skips without stale approval and refusal of ordinary API failures.
 
 ### Imported formatter gates

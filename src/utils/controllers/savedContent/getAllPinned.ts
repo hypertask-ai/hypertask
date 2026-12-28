@@ -1,3 +1,6 @@
+import { liveTaskWhere } from "@/lib/db/liveTaskWhere";
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_11146_HIDE_TRASHED_NESTED_FLAG } from "@/lib/flags/keys";
 import prisma from "@/lib/prisma";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import {
@@ -8,7 +11,10 @@ import {
 
 export const getAllPinned = async (userId: number) => {
   try {
-    const projectIds = await fetchProjectIds(userId);
+    const [projectIds, hideTrashed] = await Promise.all([
+      fetchProjectIds(userId),
+      isFeatureEnabled(HTPR_11146_HIDE_TRASHED_NESTED_FLAG, userId),
+    ]);
 
     if (projectIds.length === 0) {
       return {
@@ -25,7 +31,7 @@ export const getAllPinned = async (userId: number) => {
         userId,
         commentId: { not: null },
         projectId: { in: projectIds },
-        task: { project: projectContentAccessWhere(userId) },
+        task: { project: projectContentAccessWhere(userId), ...(hideTrashed ? liveTaskWhere() : {}) },
         type: "Public",
       },
       include: {
@@ -49,7 +55,7 @@ export const getAllPinned = async (userId: number) => {
         userId: { not: userId },
         commentId: { not: null },
         projectId: { in: projectIds },
-        task: { project: projectContentAccessWhere(userId) },
+        task: { project: projectContentAccessWhere(userId), ...(hideTrashed ? liveTaskWhere() : {}) },
         type: "Public",
       },
       include: {

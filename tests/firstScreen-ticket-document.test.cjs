@@ -12,7 +12,7 @@ const Module = require('node:module');
 const originalLoad = Module._load;
 Module._load = function (id, ...args) { return id === 'server-only' ? {} : originalLoad.call(this, id, ...args); };
 test.after(() => { Module._load = originalLoad; });
-let cookieValues, requestHeaders, flags, calls, resolveFlags, failRead, foundUser;
+let cookieValues, requestHeaders, flags, calls, resolveFlags, failRead, failReport, foundUser;
 const user = { id: 985, email: 'qa@example.invalid', stripe_customer_id: 'private-billing', UserSetting: { snippets: 'private-settings' } };
 mock('next/headers', {
   cookies: async () => ({ get: key => cookieValues[key] ? { value: cookieValues[key] } : undefined }),
@@ -26,6 +26,10 @@ mock('src/lib/flags.ts', { featureFlagsForUser: async id => {
   calls.push(['flags', id]); assert.equal(id, 985);
   if (failRead) throw Error('Flags unavailable');
   return resolveFlags ? new Promise(resolve => { resolveFlags.release = () => resolve(flags); }) : flags;
+}, isFeatureEnabled: async (key, id) => {
+  assert.deepEqual([key, id], ['htpr-11139-board-document-listed-fields', 985]);
+  if (failReport) throw Error('Flags still unavailable');
+  return true;
 } });
 const { signSession } = require('../src/lib/auth/session.ts');
 const { DEFAULT_TABLE_COLUMNS } = require('../src/utils/helperFunctions/Views/TableColumnsHelperFunctions.ts');
@@ -41,7 +45,7 @@ function reset(route = '/detail/project-8190/26?hash=comment') {
   cookieValues = { ht_session: signSession({ id: 985 }), nookies_user: JSON.stringify({ id: 985 }), [BOARD_DISPLAY_COOKIE]: JSON.stringify(display) };
   requestHeaders = new Headers({ 'x-ht-ticket-document-route': route });
   flags = { 'other-flag': true };
-  calls = []; resolveFlags = null; failRead = false; foundUser = true;
+  calls = []; resolveFlags = null; failRead = false; failReport = false; foundUser = true;
 }
 
 test('ticket document now gets only its cookie user flags and display, including desktop open-chat preferences', async () => {
@@ -90,6 +94,16 @@ test('an expired deadline or failed flag read returns no partial shell', async (
   assert.ok(calls.every(([name]) => name !== 'flags'));
   reset(); failRead = true; assert.equal(await getServerTicketShell(), null);
   reset(); assert.ok(await getServerTicketShell());
+});
+
+test('a thrown ticket shell read logs its cause and still falls back when the report fails too', async context => {
+  const logged = context.mock.method(console, 'error', () => {});
+  reset(); failRead = true; assert.equal(await getServerTicketShell(), null);
+  failReport = true; assert.equal(await getServerTicketShell(), null);
+  assert.deepEqual(logged.mock.calls.map(({ arguments: [label, error] }) => [label, error.message]), [
+    ['[first-screen] ticket shell read failed', 'Flags unavailable'],
+    ['[first-screen] ticket shell failure report failed', 'Flags still unavailable'],
+  ]);
 });
 
 test('slow flags fall back within the board document budget and cannot publish after the deadline', async () => {

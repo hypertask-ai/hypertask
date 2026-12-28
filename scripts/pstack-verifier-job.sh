@@ -25,6 +25,7 @@ env -u OPENROUTER_EVAL_KEY -u OPENCODE_API_KEY -u GH_TOKEN -u GITHUB_TOKEN -u AC
   PSTACK_VERIFIER_HOLD=1 PSTACK_VERIFIER_READY="$ready" PSTACK_VERIFIER_STOP="$stop" \
   CORE_SMOKE_FLAG_KEYS="$head_flags" \
   CORE_SMOKE_TRUSTED_DEPENDENCIES="${CORE_SMOKE_TRUSTED_DEPENDENCIES:-false}" \
+  CORE_SMOKE_NEXT_CACHE_DIR="${CORE_SMOKE_NEXT_CACHE_DIR:-}" \
   bash "$trusted/scripts/run-app-smoke-isolated.sh" "$candidate" "$trusted" &
 boot_pid=$!
 for _ in $(seq 1 600); do [ -f "$ready" ] && break; kill -0 "$boot_pid" 2>/dev/null || break; sleep 2; done

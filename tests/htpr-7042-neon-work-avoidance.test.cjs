@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const ts = require("typescript");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const flag = "htpr-10124-atomic-task-cleanup", target = "htpr-9000-square-corners";
+const flag = "htpr-10124-atomic-task-cleanup", target = "htpr-8988-chat-window-layout";
 function load(file, mocks = {}, modules = new Map()) {
   if (modules.has(file)) return modules.get(file).exports;
   const javascript = ts.transpileModule(read(file), { compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
@@ -495,7 +495,7 @@ test("browser smoke rejects nonlocal Redis before any seed or invalidation write
 });
 test("browser smoke reseeding invalidates cached raw modes before publishing all-flags fixtures", async () => {
   const h = flagHarness();
-  const key = "htpr-9000-square-corners";
+  const key = "htpr-8988-chat-window-layout";
   h.rows.set(key, { key, mode: "OFF" });
   assert.equal((await h.flags.featureFlagsForUser(7))[key], false);
   assert.notEqual(await redis.get("flags:raw-modes:7042"), null);
@@ -567,8 +567,8 @@ test("sweep Redis error, scan failure and backlog retain the full scan cadence",
 });
 test("sweep minute deadlines and timestamp-granularity sources are never gated", async () => {
   async function tick() {
-    const calls = [], mocks = { "@/lib/flags": { isFeatureEnabled: async (_key) => true }, "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run) => run() }, "@/lib/redis": { getRedis: async () => redis }, "@/lib/qstash": { withQstashSignature: (run) => run }, "@/lib/prisma": { default: { reminder: { findMany: async () => { calls.push("reminders"); return []; } }, chatSession: { findMany: async () => { calls.push("chat-expiry"); return []; } }, $queryRaw: async (sql) => { calls.push(sql.join("").includes("UPDATE") ? "due" : "delete"); return []; } } } };
-    for (const [file, name] of [["tasks/sweepAutoArchive", "sweepAutoArchives"], ["tasks/sweepStaleNudges", "sweepStaleNudges"], ["tasks/sweepValentinWaitingOn", "sweepValentinWaitingOn"], ["reminders/invokeReminder", "invokeDueReminder"], ["tasks/invokeDueDate", "createDueDateOverdueNotifications"], ["tasks/invokeTaskDelete", "claimAndInvokeTaskDelete"], ["ai-chat/invokeChatSessionExpiry", "recreateSessionIfEmpty"]]) mocks[`@/utils/controllers/${file}`] = { [name]: async () => { calls.push(name); return 0; }, CHAT_SESSION_EXPIRY_DAYS: 30 };
+    const calls = [], mocks = { "@/lib/flags": { isFeatureEnabled: async (_key) => true }, "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run) => run() }, "@/lib/redis": { getRedis: async () => redis }, "@/lib/qstash": { withQstashSignature: (run) => run }, "@/lib/prisma": { default: { reminder: { findMany: async () => { calls.push("reminders"); return []; } }, chatSession: { findMany: async () => { calls.push("chat-expiry"); return []; } }, $queryRaw: async (sql) => { calls.push(sql.join("").includes("dueDateNotifiedAt") ? "due" : "delete"); return []; } } } };
+    for (const [file, name] of [["tasks/sweepAutoArchive", "sweepAutoArchives"], ["tasks/sweepStaleNudges", "sweepStaleNudges"], ["tasks/sweepValentinWaitingOn", "sweepValentinWaitingOn"], ["reminders/invokeReminder", "invokeDueReminder"], ["tasks/invokeDueDate", "default"], ["tasks/invokeTaskDelete", "claimAndInvokeTaskDelete"], ["ai-chat/invokeChatSessionExpiry", "recreateSessionIfEmpty"]]) mocks[`@/utils/controllers/${file}`] = { [name]: async () => { calls.push(name); return 0; }, CHAT_SESSION_EXPIRY_DAYS: 30 };
     for (const [file, name] of [["cycleService", "sweepCycleRollovers"], ["agentWebhooks/delivery", "sweepAgentWebhookDeliveries"], ["agentWebhooks/taskCreatedRecovery", "sweepPendingAgentTaskCreatedWebhooks"], ["mcp/webhooks/outboxDelivery", "sweepBoardWebhookDeliveries"], ["agentRuns/service", "sweepExpiredAgentChatTurns"], ["googleCalendar/sync", "sweepGoogleCalendarConnections"]]) mocks[`@/lib/${file}`] = { [name]: async (...args) => { calls.push(name); if (name === "sweepCycleRollovers") assert.equal(args[2], true); return 0; } };
     const handler = load("src/pages/api/queues/sweep.ts", mocks).default;
     await handler({}, { status: () => ({ json: () => {} }) }); return calls;

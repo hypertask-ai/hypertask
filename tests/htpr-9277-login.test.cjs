@@ -4,9 +4,8 @@ const { loadModule } = require('./helpers/loadModule.cjs');
 const React = require('react');
 const { JSDOM } = require('jsdom');
 
-const layoutKey = 'htpr-9277-boat-dev-model';
 const agentKey = 'htpr-7552-agent-code-signin';
-const flags = { HTPR_9277_BOAT_DEV_MODEL_FLAG: layoutKey, HTPR_7552_AGENT_CODE_SIGNIN_FLAG: agentKey };
+const flags = { HTPR_7552_AGENT_CODE_SIGNIN_FLAG: agentKey };
 
 async function withLogin(props, check, options = {}) {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://example.test/login' });
@@ -55,7 +54,7 @@ async function withLogin(props, check, options = {}) {
   }
 }
 
-test('flag off preserves the full existing login regardless of the agent flag', async () => {
+test('the fallback login ignores the agent flag', async () => {
   let before;
   await withLogin({}, ({ container }) => { before = container.innerHTML; });
   await withLogin({ boatDevModel: false, agentCodeSignIn: true }, ({ container }) => {
@@ -132,17 +131,9 @@ test('agent entry keeps its return path through Google, and an unsafe one is dro
   }
 });
 
-test('flag definition stays an improvement released to Owner + QA for design review', () => {
-  const definition = loadModule('src/lib/flags/definitions/htpr-9277-boat-dev-model.ts').default;
-  assert.equal(definition.key, layoutKey);
-  assert.equal(definition.kind, 'improvement');
-  assert.equal(definition.defaultMode, 'OWNER_AND_QA');
-  assert.match(definition.releaseRisk.reason, /design review/);
-});
-
 for (const user of [null, { userId: 985, source: 'legacy' }, { userId: 985, agentId: 'agent', source: 'legacy' }, { userId: 985, source: 'cli-bearer' }]) {
-  for (const layout of [false, true]) for (const agent of [false, true]) {
-    test(`agent route user=${JSON.stringify(user)} layout=${layout} agent=${agent}`, async () => {
+  for (const agent of [false, true]) {
+    test(`agent route user=${JSON.stringify(user)} agent=${agent}`, async () => {
       const approved = [];
       const mocks = {
         'next/headers': { headers: async () => new Headers() },
@@ -151,20 +142,20 @@ for (const user of [null, { userId: 985, source: 'legacy' }, { userId: 985, agen
         '@/lib/auth/devicePairing': { requireDevicePairingEnabled: async (id) => approved.push(id) },
         '@/lib/flags': { ...flags, isFeatureEnabled: async (key, id) => {
           assert.equal(id, user?.userId ?? 0);
-          assert.ok([layoutKey, agentKey].includes(key));
-          return key === layoutKey ? layout : agent;
+          assert.equal(key, agentKey);
+          return agent;
         } },
       };
-      const allowed = layout && agent && user && !user.agentId && user.source !== 'cli-bearer';
-      const expected = !layout || !agent || (user && !allowed) ? 'notFound' : user ? '/cli-auth?agent=1' : '/login?returnTo=%2Flogin%2Fagent';
+      const allowed = agent && user && !user.agentId && user.source !== 'cli-bearer';
+      const expected = !agent || (user && !allowed) ? 'notFound' : user ? '/cli-auth?agent=1' : '/login?returnTo=%2Flogin%2Fagent';
       await assert.rejects(loadModule('src/app/login/agent/page.ts', mocks).default, error => error.message === expected);
       assert.deepEqual(approved, allowed ? [985] : []);
     });
   }
 }
 
-test('server login evaluates both flags for the real session and keeps guests out of restricted UI', async () => {
-  for (const userId of [null, 985]) for (const layout of [false, true]) for (const agent of [false, true]) {
+test('server login evaluates the agent flag for the real session and keeps guests out of restricted UI', async () => {
+  for (const userId of [null, 985]) for (const agent of [false, true]) {
     const mocks = {
       'next/headers': { cookies: async () => ({ get: () => undefined }) },
       '@/lib/auth/session': { SESSION_COOKIE: 'ht_session', verifySession: () => userId === null ? null : { id: userId } },
@@ -174,12 +165,13 @@ test('server login evaluates both flags for the real session and keeps guests ou
       './LoginComponent': { default: 'LoginComponent' },
       '@/lib/flags': { ...flags, isFeatureEnabled: async (key, id) => {
         assert.equal(id, userId ?? 0);
-        return id === 985 && (key === layoutKey ? layout : agent);
+        assert.equal(key, agentKey);
+        return id === 985 && agent;
       } },
     };
     const tree = await loadModule('src/app/login/page.tsx', mocks).default();
     const login = tree.props.children[2];
     assert.equal(login.type, 'LoginComponent');
-    assert.deepEqual(login.props, layout && userId === 985 ? { boatDevModel: true, agentCodeSignIn: agent } : {});
+    assert.deepEqual(login.props, { boatDevModel: true, agentCodeSignIn: userId === 985 && agent });
   }
 });

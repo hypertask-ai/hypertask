@@ -74,6 +74,7 @@ test('generic MCP reminder still archives ordinary tasks and saves reminders', a
   assert.equal(response.status, 200); assert.equal((await response.json()).reminder_count, 1);
   assert.equal(reminders.length, 1); assert.equal(normal.status, 'Archive');
   assert.equal(f.state.notifications[0].status, 'Normal');
+  assert.deepEqual(f.state.flagLocks.at(-1), { sql: 'SELECT pg_advisory_xact_lock(?::int, ?::int)', args: [1446420610, 11] });
 });
 test('human request controls refuse flag-off archive, restore, seen and unseen', async () => {
   for (const change of [{ status: 'Archive' }, { status: 'Normal' }, { seen: true }, { seen: false }]) {

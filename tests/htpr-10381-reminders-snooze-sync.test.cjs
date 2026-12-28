@@ -1,4 +1,4 @@
-const test = require("node:test"), assert = require("node:assert/strict"), { loadModule } = require("./helpers/loadModule.cjs"), { stubFlags } = require("./helpers/flags.cjs");
+const test = require("node:test"), assert = require("node:assert/strict"), { loadModule } = require("./helpers/loadModule.cjs");
 const NOW = new Date("2030-01-01T10:00:00.000Z"), FUTURE = "2030-01-03T10:00:00.000Z";
 const makeResponse = () => ({ statusCode: 0, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; } });
 const makeQueue = () => { const q = { calls: [] }; for (const [name, kind] of [["cancelInboxReminderJob", "cancel"], ["cancelInboxReminderRevisionJob", "cancelRevision"], ["cancelLegacyInboxReminderJobIfSafe", "cancelLegacy"], ["scheduleInboxReminderJob", "schedule"]]) q[name] = async (...a) => q.calls.push([kind, ...a]); return q; };
@@ -8,12 +8,12 @@ function inboxFixture() {
   let nid = 10, rid = 1;
   const tx = { $executeRaw: async () => 1, reminder: { findMany: async ({ where }) => reminders.filter((r) => matches(r, where)), updateMany: async ({ where, data }) => { const f = reminders.filter((r) => matches(r, where)); f.forEach((r) => Object.assign(r, data)); return { count: f.length }; }, create: async ({ data }) => { const r = { id: rid++, status: "Normal", createdAt: NOW, ...data }; reminders.push(r); return r; } }, notification: { updateMany: async ({ where, data }) => { calls.wheres.push(where); const f = notifications.filter((r) => matches(r, where)); f.forEach((r) => Object.assign(r, data)); return { count: f.length }; }, create: async ({ data }) => { calls.created.push(data); const r = { id: nid++, agentId: null, archivedAt: null, seen: false, ...data }; notifications.push(r); return r; } } };
   const stubs = { "@/lib/prisma": { default: { $transaction: async (run) => run(tx) } }, "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) }, "@/utils/controllers/tasks/assertTaskAccess": { userCanAccessTask: async () => true }, "@/utils/controllers/tasks/myTasksSnooze": { syncMyTasksSnoozeFromReminder: async (args) => calls.sync.push(args) }, "@/utils/controllers/reminders/revision": { nextReminderRevision: () => new Date("2030-02-01T00:00:00.000Z") }, "@/utils/controllers/logs/quietPersonalLog": { logPersonal: async () => {} }, "@/utils/controllers/notifications/creation-service/check-reminder_create-notification": { default: async () => { throw new Error("seed routed through reminder check"); } }, "@/utils/controllers/reminders/inboxReminderJobs": makeQueue() };
-  return { calls, notifications, reminders, handler: loadModule("src/pages/api/queues/inboxReminder.ts", stubs).default };
+  return { calls, notifications, reminders, handler: loadModule("src/app/api/queues/inboxReminder/route.ts", stubs).POST };
 }
 test("HTPR-10381: NewNotification remindTask false seeds archived notice without firing or clearing snooze", async () => {
-  const f = inboxFixture(), res = makeResponse();
-  await f.handler({ headers: {}, body: { taskId: 99, projectId: 15, userId: 7, remindAt: FUTURE, reminderOption: "NewNotification", remindTask: false } }, res);
-  assert.equal(res.statusCode, 200); assert.equal(f.reminders.length, 1); assert.equal(f.reminders[0].status, "Normal"); assert.equal(f.reminders[0].invokeCondition, "NewNotification");
+  const f = inboxFixture(), body = JSON.stringify({ taskId: 99, projectId: 15, userId: 7, remindAt: FUTURE, reminderOption: "NewNotification", remindTask: false });
+  const res = await f.handler(new Request("http://localhost/api/queues/inboxReminder", { method: "POST", headers: { "content-type": "application/json" }, body }));
+  assert.equal(res.status, 200); assert.equal(f.reminders.length, 1); assert.equal(f.reminders[0].status, "Normal"); assert.equal(f.reminders[0].invokeCondition, "NewNotification");
   assert.deepEqual(f.calls.sync.map((c) => c.snoozeUntil), [new Date(FUTURE)]); assert.deepEqual(f.calls.created, [{ userId: 7, taskId: 99, projectId: 15, type: "TaskReminder", status: "Archive", fromUserId: 7 }]); assert.deepEqual(f.calls.wheres, [{ userId: 7, taskId: 99, status: "Normal", agentId: null }]);
   assert.equal(f.notifications.find((r) => r.id === 1).status, "Archive"); assert.equal(f.notifications.find((r) => r.id === 2).status, "Normal"); assert.equal(f.notifications.filter((r) => r.type === "TaskReminder").length, 1);
 });
@@ -38,7 +38,7 @@ test("HTPR-10381: reminder restore keeps snooze extended beyond reminder time an
   const d = invokeFixture({ taskDeleted: true }); assert.equal(await d.invoke(reminder), "skipped"); assert.deepEqual(d.calls.taskWheres[0], { id: 99, status: { not: "Deleted" } }); assert.equal(d.calls.claims.length + d.calls.updated.length + d.calls.sync.length, 0);
 });
 test("HTPR-10381: getAll reminders excludes trashed tasks", async () => {
-  const calls = {}, res = makeResponse(), stubs = { "@/lib/prisma": { default: { reminder: { findMany: async (args) => { calls.query = args; return []; } } } }, "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) }, "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({ ownerId: 7 }) }, "@/lib/flags": stubFlags({ "htpr-10381-reminders-trash-filter": true }), "@/lib/flags/definitions/htpr-10381-reminders-trash-filter": { HTPR_10381_REMINDERS_TRASH_FILTER_FLAG: "htpr-10381-reminders-trash-filter" } };
+  const calls = {}, res = makeResponse(), stubs = { "@/lib/prisma": { default: { reminder: { findMany: async (args) => { calls.query = args; return []; } } } }, "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) }, "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({ ownerId: 7 }) } };
   const handler = loadModule("src/pages/api/reminders/getAll.ts", stubs).default; await handler({ headers: {} }, res); assert.equal(res.statusCode, 200); assert.deepEqual(calls.query.where.task, { status: { not: "Deleted" }, project: { ownerId: 7 } });
 });
 test("HTPR-10381: agent direct reply clears My Tasks snooze when it archives the reminder", async () => {

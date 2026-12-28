@@ -14,6 +14,9 @@ interface ITaskLocal{
     id: number;
 }
 
+type SummaryCounts = { done: number; failed: number; skipped: number };
+type SummaryRun = SummaryCounts & { retry: boolean };
+
 const jobSchema = z.object({ teamId: teamIdSchema }).passthrough();
 
 const POST = withQstashSignatureAppRouter(async (request) => {
@@ -24,69 +27,55 @@ const POST = withQstashSignatureAppRouter(async (request) => {
       console.error("[queues/AiSummary/generateSummaryAfterUpsertionQueue] invalid job", job.error.issues);
       return Response.json({ ok: false });
     }
-    const result = await generateSummariesByTeamIdHandler(job.data.teamId);
-    return Response.json({ ok: result === "Success" });
+    const { retry, ...counts } = await generateSummariesByTeamIdHandler(job.data.teamId);
+    if (retry) return Response.json({ ok: false, retry, ...counts }, { status: 503 });
+    return Response.json({ ok: counts.failed === 0, ...counts });
   } catch (error) {
     console.log("🚀 ~ error:", error);
-    if (error instanceof SummaryRetryableError) {
-      return Response.json({ ok: false, retry: true }, { status: 503 });
-    }
     return Response.json({ ok: false });
   }
 });
 
 export { POST, POST as GET, POST as HEAD, POST as PUT, POST as PATCH, POST as DELETE, POST as OPTIONS };
 
-const generateSummariesByTeamIdHandler = async(teamId: TeamId)=>{
+async function generateSummariesByTeamIdHandler(teamId: TeamId): Promise<SummaryRun> {
+    const allTasks = await prisma.task.findMany({
+        where:{
+            project:{teamId},
+            status:{not:"Deleted"},
 
-    try {
+        },
+        select:{
+            id:true,
+        },
+        orderBy:{updatedAt:"desc"}
+    })
+    console.log("Summary tasks loaded", { taskCount: allTasks.length })
+    const batchSize = 40;
+    const run: SummaryRun = { done: 0, failed: 0, skipped: 0, retry: false };
 
-        const allTasks = await prisma.task.findMany({
-            where:{
-                project:{teamId},
-                status:{not:"Deleted"},
-
-            },
-            select:{
-                id:true,
-            },
-            orderBy:{updatedAt:"desc"}
-        })
-        console.log("Summary tasks loaded", { taskCount: allTasks.length })
-        const batchSize = 40;
-
-        for (let i = 0; i < allTasks.length; i += batchSize) {
-            const tasksBatch = allTasks.slice(i, i + batchSize);
-            await generateBatchSummaries(tasksBatch);
-            if (i + batchSize < allTasks.length) {
-                console.log(`Waiting for 100ms before processing the next batch...`);
-                await new Promise(resolve => setTimeout(resolve, 100));
-            }
-            console.log("tasks completed: ", i)
+    for (let i = 0; i < allTasks.length; i += batchSize) {
+        await generateBatchSummaries(allTasks.slice(i, i + batchSize), run);
+        if (i + batchSize < allTasks.length) {
+            await new Promise(resolve => setTimeout(resolve, 100));
         }
-        return "Success"
-    } catch (error) {
-        console.log("🚀 ~ upsertTasksByTeamIdHandler ~ error:", error)
-        if (error instanceof SummaryRetryableError) throw error;
-        return "Error"
     }
+    console.log("Summary tasks completed", run);
+    return run;
 }
 
 
-async function generateBatchSummaries(tasksBatch:ITaskLocal[]) {
+async function generateBatchSummaries(tasksBatch: ITaskLocal[], run: SummaryRun) {
     await logPersonal(null, "processBatch", { count: tasksBatch.length, taskIds: tasksBatch.map((task) => task.id), }, tasksBatch)
-    try {
-        for (const x of tasksBatch){
-            const result = await generateAndStoreTaskSummary(x.id);
-            if (!result) {
-                console.log("generateAndStoreTaskSummary returned empty");
-                continue;
-            }
+    for (const task of tasksBatch) {
+        try {
+            const summary = await generateAndStoreTaskSummary(task.id);
+            if (summary) run.done += 1;
+            else run.skipped += 1;
+        } catch (error) {
+            console.error("Task summary failed", { taskId: task.id, error });
+            run.failed += 1;
+            if (error instanceof SummaryRetryableError) run.retry = true;
         }
-
-        console.log("Batch operation completed.");
-    } catch (error) {
-        console.error("Error processing batch:", error);
-        if (error instanceof SummaryRetryableError) throw error;
     }
 }

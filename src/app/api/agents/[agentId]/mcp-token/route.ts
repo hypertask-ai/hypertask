@@ -2,6 +2,7 @@ import { resolveAgentTeamScope } from "@/lib/auth/agentTeamScope";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { agentTokenCredentialFields, createMcpToken } from "@/lib/mcp/auth";
+import { REVOKED_AGENT_ROTATION_ERROR } from "@/lib/mcp/agents/lifecycle";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import type { AgentId } from "@/lib/ids";
 
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ agen
         userId: userId,
         runtimeType: "EXTERNAL",
       },
-      select: { id: true, runtimeGeneration: true, credentialTeamId: true, credentialTeamAccessBinding: true },
+      select: { id: true, revokedAt: true, runtimeGeneration: true, credentialTeamId: true, credentialTeamAccessBinding: true },
     }),
     prisma.user.findUnique({
       where: { id: userId },
@@ -38,6 +39,12 @@ export async function POST(request: NextRequest, props: { params: Promise<{ agen
     );
   }
 
+  if (agent.revokedAt) {
+    return NextResponse.json(
+      { success: false, error: REVOKED_AGENT_ROTATION_ERROR },
+      { status: 409 }
+    );
+  }
   if (!user) {
     return NextResponse.json(
       { success: false, error: "User not found" },
@@ -58,7 +65,6 @@ export async function POST(request: NextRequest, props: { params: Promise<{ agen
     data: {
       ...agentTokenCredentialFields(token),
       mcpTokenExpiresAt: null,
-      revokedAt: null,
       runtimeGeneration: { increment: 1 },
     },
   });

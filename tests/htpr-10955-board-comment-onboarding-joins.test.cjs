@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const { NextRequest } = require("next/server");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadWithQuery(file, model, method, result, stubs = {}) {
@@ -107,38 +108,43 @@ test("comments getAll GET joins task, assignees and project", async () => {
   ]);
 });
 
-test("completeOnboardingStep1 POST joins settings and provisions the loaded user", async () => {
+test("completeOnboardingStep1 POST joins settings and provisions the session user", async () => {
   const user = { id: 7, UserSetting: { favorites: [] } };
   const workspace = { Team: { id: "team-1" }, Project: null };
   const provisioned = [];
-  const { subject, calls } = loadWithQuery(
-    "src/pages/api/users/completeOnboardingStep1.ts",
-    "user",
-    "findUnique",
-    user,
-    {
-      "@/lib/auth/session": { SESSION_COOKIE: "ht_session" },
-      "@/models/model": {},
-      "@/utils/controllers/users/provisionFirstWorkspace": {
-        provisionFirstWorkspace: async (...args) => {
-          provisioned.push(args);
-          return workspace;
+  const userQueries = [];
+  const { POST } = loadModule("src/app/api/users/completeOnboardingStep1/route.ts", {
+    "@/lib/prisma": {
+      default: {
+        user: {
+          findUnique: async (query) => {
+            userQueries.push(query);
+            return user;
+          },
         },
+        team: { findFirst: async () => null },
       },
     },
+    "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
+    "@/utils/controllers/users/provisionFirstWorkspace": {
+      provisionFirstWorkspace: async (...args) => {
+        provisioned.push(args);
+        return workspace;
+      },
+    },
+  });
+  const response = await POST(
+    new NextRequest("https://example.invalid/api/users/completeOnboardingStep1", {
+      method: "POST",
+      body: JSON.stringify({ teamTitle: "Team", companySize: "Just me", companyRole: "Freelancer" }),
+    }),
   );
-  const response = createResponse();
 
-  await subject(
-    { method: "POST", cookies: {}, body: { userId: 7, teamTitle: "Team" } },
-    response,
-  );
-
-  assert.equal(response.statusCode, 200);
-  assert.deepEqual(response.body, { response: workspace });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { response: workspace });
   assert.equal(provisioned.length, 1);
   assert.equal(provisioned[0][0], user);
-  assert.deepEqual(calls, [
+  assert.deepEqual(userQueries, [
     {
       relationLoadStrategy: "join",
       where: { id: 7 },

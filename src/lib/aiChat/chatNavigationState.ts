@@ -2,7 +2,7 @@ import type { IChatSession } from "@/models/model";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import type { ChatSessionScope, TChatSessionsWireResponse } from "@/utils/api/ai_chat";
-import type { ApiResponse } from "@/utils/axiosClient";
+import type { ApiResponse } from "@/lib/api/httpClient";
 
 export type ChatNavigationState = {
   sessionId?: string | null;

@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const deferred = () => {
   let resolve;
@@ -68,6 +69,7 @@ function assignHarness({ matching, created, gated }) {
     "@/lib/identity": { userIdSchema: { parse: (value) => value } },
     "../FCM": { sendDataNewCommentFCM: async () => {} },
     "@/lib/prisma": { default: prisma },
+    "@/lib/flags": { HTPR_11154_MERGE_ASSIGNEE_REMOVERS_FLAG: "htpr-11154-merge-assignee-removers", ...stubFlags({ "htpr-11154-merge-assignee-removers": true }) },
     "../activities/createAssignedActivity": {
       default: (...args) => run("activity", args[0], 77),
       assignmentActivityUserSelect: {},

@@ -108,7 +108,7 @@ export function createBoardCommandActions(context: Context) {
         projectId: _currentProject.id,
         enabled,
       });
-      setCurrentProject(updateProject(_currentProject));
+      setCurrentProject((project) => (project ? updateProject(project) : project));
       queryClient.setQueryData<IProjectsAll>(["projectsAll"], (current) =>
         current
           ? { ...current, updatedProjects: current.updatedProjects.map(updateProject) }
@@ -142,7 +142,7 @@ export function createBoardCommandActions(context: Context) {
         projectId: _currentProject.id,
         enabled,
       });
-      setCurrentProject(updateProject(_currentProject));
+      setCurrentProject((project) => (project ? updateProject(project) : project));
       queryClient.setQueryData<IProjectsAll>(["projectsAll"], (current) =>
         current
           ? { ...current, updatedProjects: current.updatedProjects.map(updateProject) }
@@ -201,7 +201,7 @@ export function createBoardCommandActions(context: Context) {
         autoAssignUserId,
         autoAssignAgentId,
       });
-      setCurrentProject(updateProject(_currentProject));
+      setCurrentProject((project) => (project ? updateProject(project) : project));
       queryClient.setQueryData<IProjectsAll>(["projectsAll"], (current) =>
         current
           ? { ...current, updatedProjects: current.updatedProjects.map(updateProject) }

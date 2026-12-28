@@ -3,6 +3,7 @@ import {
   defaultCustomRange,
   isRunningParam,
   type listTeams,
+  localDayKey,
   memberLabel,
   type MinimalBoard,
   parseGroupMode,
@@ -158,3 +159,14 @@ export function handleEntryKey(key: string, submit: () => Promise<void>, cancel?
   if (key === "Enter") void submit();
   if (key === "Escape") cancel?.();
 }
+
+export function entryDraft(startedAt: string, seconds: number) {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  return {
+    date: localDayKey(new Date(startedAt)),
+    hours: String(Math.floor(minutes / 60)),
+    minutes: String(minutes % 60),
+  };
+}
+
+export type EntryDraft = ReturnType<typeof entryDraft>;

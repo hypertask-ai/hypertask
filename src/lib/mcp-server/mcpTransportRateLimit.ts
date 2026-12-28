@@ -1,7 +1,5 @@
 import { createHash } from 'node:crypto'
 import { NextRequest } from 'next/server'
-import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_10657_MCP_ABUSE_LIMITS_FLAG } from '@/lib/flags/definitions/htpr-10657-mcp-abuse-limits'
 import { checkMcpRateLimit } from '@/lib/mcp/auth'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { withRateLimitHeaders } from '@/lib/mcp/rateLimitHeaders'
@@ -55,9 +53,7 @@ async function callerRetryAfter(request: Request, bearer: string, ctx: McpAuthCo
 
 export async function mcpTransportRetryAfter(request: Request, bearer: string | null, ctx?: McpAuthContext): Promise<string | null> {
   try {
-    if (await isFeatureEnabled(HTPR_10657_MCP_ABUSE_LIMITS_FLAG, ctx?.user.id ?? 0)) {
-      return bearer && ctx ? await callerRetryAfter(request, bearer, ctx) : await ipRetryAfter(request)
-    }
+    return bearer && ctx ? await callerRetryAfter(request, bearer, ctx) : await ipRetryAfter(request)
   } catch (error) {
     console.warn('[MCP Transport Rate Limit] check failed, failing open:', error)
   }

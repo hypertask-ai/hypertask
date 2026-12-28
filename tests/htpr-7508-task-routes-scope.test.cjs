@@ -79,13 +79,9 @@ function harness({ actor = "agent", enforce = true, grant = "none", teamless = f
   const paths = { field: "customFields/value", restore: "tasks/[taskId]/description-restore", versions: "tasks/[taskId]/description-versions", "cycle-get": "tasks/cycle", "cycle-post": "tasks/cycle" };
   async function request(area, overrides = {}) {
     if (area === "defaults") {
-      routes.defaults ??= f.load("src/pages/api/tasks/createGlobally.ts", mocks).default;
-      const req = { method: "GET", url: "/api/tasks/createGlobally", headers: {}, query: { projectId: String(project.id), sectionId: String(sections[0].id), position: "top", userId: "999", agentId: "forged-agent", ...overrides } };
-      let response;
-      const headers = {};
-      const res = { setHeader: (key, value) => { headers[key] = value; }, status: status => ({ json: body => { response = { status, headers, json: async () => body }; return response; } }) };
-      await routes.defaults(req, res);
-      return response;
+      routes.defaults ??= f.load("src/app/api/tasks/createGlobally/route.ts", mocks).GET;
+      const query = new URLSearchParams({ projectId: String(project.id), sectionId: String(sections[0].id), position: "top", userId: "999", agentId: "forged-agent", ...overrides });
+      return routes.defaults(new NextRequest(`https://app.hypertask.ai/api/tasks/createGlobally?${query}`));
     }
     routes[area] ??= f.load(`src/app/api/${paths[area]}/route.ts`, mocks);
     const method = ["versions", "cycle-get"].includes(area) ? "GET" : "POST";

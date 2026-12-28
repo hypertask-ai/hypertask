@@ -50,16 +50,16 @@ test("duration regeneration carries forward unseen weights and prunes only when 
   }));
 
   const cases = [
-    [[], { "tests/measured.test.cjs": 2000, "tests/missing-report.test.cjs": 4000 }],
+    [[], { "tests/measured.test.cjs": 4000, "tests/missing-report.test.cjs": 8000 }],
     [["--fallback", "fallback.json"], {
       "tests/carried.test.cjs": 123,
-      "tests/measured.test.cjs": 2000,
+      "tests/measured.test.cjs": 4000,
       "tests/missing-fallback.test.cjs": 456,
-      "tests/missing-report.test.cjs": 4000,
+      "tests/missing-report.test.cjs": 8000,
     }],
-    [["--prune-missing"], { "tests/measured.test.cjs": 2000 }],
-    [["--fallback", "fallback.json", "--prune-missing"], { "tests/carried.test.cjs": 123, "tests/measured.test.cjs": 2000 }],
-    [["--fallback", "absent.json", "--prune-missing"], { "tests/measured.test.cjs": 2000 }],
+    [["--prune-missing"], { "tests/measured.test.cjs": 4000 }],
+    [["--fallback", "fallback.json", "--prune-missing"], { "tests/carried.test.cjs": 123, "tests/measured.test.cjs": 4000 }],
+    [["--fallback", "absent.json", "--prune-missing"], { "tests/measured.test.cjs": 4000 }],
   ];
   for (const [flags, expected] of cases) {
     const result = spawnSync(process.execPath, [
@@ -68,7 +68,7 @@ test("duration regeneration carries forward unseen weights and prunes only when 
     assert.equal(result.status, 0, result.stderr);
     const generated = JSON.parse(readFileSync(path.join(directory, "weights.json"), "utf8"));
     assert.deepEqual(generated.files, expected, flags.join(" "));
-    assert.equal(generated.defaultWorkMs, 3000);
+    assert.equal(generated.defaultWorkMs, 6000);
     assert.equal(generated.reports, 2);
   }
 });
@@ -105,3 +105,24 @@ test("duration regeneration clamps measured and fallback weights to positive int
   });
   assert.equal(generated.defaultWorkMs, 1);
 });
+
+for (const [name, concurrencies] of [["mixed", [1, 3]], ["serial-only", [1, 1]]]) {
+  test(`${name} concurrency reports record own-process and shared files in one duration unit`, (t) => {
+    const directory = mkdtempSync(path.join(tmpdir(), "test-weights-unit-"));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    for (const [index, concurrency] of concurrencies.entries()) {
+      mkdirSync(path.join(directory, `reports/${index}`), { recursive: true });
+      writeFileSync(path.join(directory, `reports/${index}/test-durations.json`), JSON.stringify({
+        files: [{ file: "tests/own.test.cjs", durationMs: 6000, concurrency }],
+        sharedFiles: [{ file: "tests/shared.test.cjs", testMs: 6000 }],
+      }));
+    }
+    const result = spawnSync(process.execPath, [
+      path.join(root, "scripts/test-duration-weights.mjs"), "--input", "reports", "--out", "weights.json",
+    ], { cwd: directory, encoding: "utf8", timeout: 20000 });
+    assert.equal(result.status, 0, result.stderr);
+    const generated = JSON.parse(readFileSync(path.join(directory, "weights.json"), "utf8"));
+    assert.deepEqual(generated.files, { "tests/own.test.cjs": 6000, "tests/shared.test.cjs": 6000 });
+    assert.equal(generated.defaultWorkMs, 6000);
+  });
+}

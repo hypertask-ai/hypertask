@@ -3,6 +3,7 @@ import { createHash } from 'crypto'
 import { cache } from 'react'
 
 import { SESSION_TTL_SECONDS, sessionRevocationClaims } from '@/lib/auth/session'
+import { HTPR_11119_END_UNPROVEN_SESSIONS_FLAG } from '@/lib/flags/definitions/htpr-11119-end-unproven-sessions'
 import { getRedis } from '@/lib/redis'
 
 const revokedTokens = new Map<string, number>()
@@ -92,6 +93,31 @@ export async function revokeOtherUserSessions(userId: UserId | number): Promise<
   }
 
   return false
+}
+
+async function deleteBetterAuthSessions(userId: UserId | number, exceptToken: string | undefined): Promise<boolean> {
+  try {
+    const { isFeatureEnabled } = await import('@/lib/flags')
+    if (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userId)) {
+      const { default: prisma } = await import('@/lib/prisma')
+      await prisma.betterAuthSession.deleteMany({
+        where: { userId, ...(exceptToken ? { token: { not: exceptToken } } : {}) },
+      })
+    }
+    return true
+  } catch (error) {
+    console.error('Deleting Better Auth sessions failed:', error)
+    return false
+  }
+}
+
+export async function endAllSessionsForUser(
+  userId: UserId | number,
+  { exceptBetterAuthToken }: { exceptBetterAuthToken?: string } = {},
+): Promise<boolean> {
+  const legacyEnded = await revokeOtherUserSessions(userId)
+  const betterAuthEnded = await deleteBetterAuthSessions(userId, exceptBetterAuthToken)
+  return legacyEnded && betterAuthEnded
 }
 
 export async function isSessionTokenRevoked(

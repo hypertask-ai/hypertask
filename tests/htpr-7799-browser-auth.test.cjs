@@ -126,7 +126,7 @@ for (const cleared of [false, true, "blocked"]) {
     try {
       const load = loader({
         "react-hot-toast": { default: toast },
-        "@/lib/state": { useResetRecoilState: () => () => {} },
+        "@/lib/state": { clearPersistedState: () => events.push("saved-state-cleared"), useResetRecoilState: () => () => {} },
         "@tanstack/react-query": { useQueryClient: () => ({ clear: () => events.push("query-cleared") }) },
         "@/hooks/General/useFcmToken": { default: () => ({}) },
         "@/lib/httpClient": { deleteJson: async () => {}, postJson: async () => { throw new Error("sign-out must have one authoritative endpoint"); } },
@@ -142,6 +142,7 @@ for (const cleared of [false, true, "blocked"]) {
       try { assert.equal(await reset(), true); } finally { console.error = previousError; }
       assert.ok(events.includes("signed-out"));
       assert.ok(events.includes("storage-cleared"));
+      assert.ok(events.includes("saved-state-cleared"));
       assert.ok(events.includes("query-cleared"));
     } finally { global.localStorage = oldStorage; view.close(); }
   });
@@ -181,7 +182,7 @@ test("failed browser sign-out leaves local account data intact for retry", async
   global.localStorage = { clear: () => { cleared = true; } };
   const load = loader({
     "react-hot-toast": { default: { error: () => {} } },
-    "@/lib/state": { useResetRecoilState: () => () => {} },
+    "@/lib/state": { clearPersistedState: () => { cleared = true; }, useResetRecoilState: () => () => {} },
     "@tanstack/react-query": { useQueryClient: () => ({ clear: () => { cleared = true; } }) },
     "@/hooks/General/useFcmToken": { default: () => ({}) },
     "@/lib/httpClient": { deleteJson: async () => {} }, "@/lib/constants/utm": { ALL_UTM_COOKIE_NAMES: [] }, "@/store": {},
@@ -231,7 +232,7 @@ for (const failure of ["throw", "http-error"]) {
       })("src/lib/auth/accounts.ts");
       const signout = loader({
         "react-hot-toast": { default: Object.assign(() => {}, { error: () => assert.fail("browser cleanup must not fail") }) },
-        "@/lib/state": { useResetRecoilState: () => () => {} },
+        "@/lib/state": { clearPersistedState: () => {}, useResetRecoilState: () => () => {} },
         "@tanstack/react-query": { useQueryClient: () => ({ clear: () => events.push("query-cleared") }) },
         "@/hooks/General/useFcmToken": { default: () => ({}) },
         "@/lib/httpClient": { deleteJson: async () => {} }, "@/lib/constants/utm": { ALL_UTM_COOKIE_NAMES: [] }, "@/store": {},

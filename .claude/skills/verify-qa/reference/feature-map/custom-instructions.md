@@ -4,6 +4,7 @@
 
 - `board-custom-instructions` Board custom instructions.
 - `custom-instructions-editor-state` The editor's draft text and upload state come from `src/lib/contexts/Multipages/customAiInstructionContext.tsx`.
+- `custom-instructions-files` Attached files: `src/components/Modals/AICustomPrompt/FileUploader.tsx` posts new files; the Remove file button in `src/components/Modals/AICustomPrompt/AiCustomInstructionsFileContainer.tsx` sends `DELETE /api/ai/custom-instructions/delete-file-by-source` through `httpClient`, or plain fetch when `htpr-11143-file-delete-client` is Off. Not yet driven live; remove only a file this check uploaded to board 7049.
 
 ## How to get to it (user POV)
 

@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { buildPreviousBoardCookie, hydrateCachedBoard, type useLandingBoardHydrationContext } from "@/app/[...boardURL]/landingPageHelpers";
 import type { useLandingBoardSurface } from "@/app/[...boardURL]/useLandingBoardSurface";
-import { useDeferredSubscriptionCheck } from "@/hooks/General/useDeferredSubscriptionCheck";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { PROJECTS_ALL_QUERY_KEY } from "@/hooks/Homepage/useGetBoards";
 import { discardEarlyBoardBootstrap } from "@/lib/boardBootstrap/earlyBoardBootstrap";
@@ -94,9 +93,6 @@ useEffect(() => {
       console.log('✅ Updated previousBoard cookie:', cookieValue);
     }
   }, [data?.updatedProjects, projectIndex, slugs, currentView]);
-
-  const teamId = data?.updatedProjects[projectIndex]?.teamId
-  useDeferredSubscriptionCheck({ teamId: teamId ? Number(teamId) : undefined, enabled: secondaryStartupEnabled && !!teamId, delay: 1500 });
 
   useEffect(() => {
     if (!secondaryStartupEnabled) return;

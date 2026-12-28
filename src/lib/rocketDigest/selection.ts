@@ -1,7 +1,8 @@
 import type { ShippedTicket } from "./entries";
 
 export const DIGEST_PROJECT_ID = 15;
-export const RELEASE_SECTION_TITLES = ["Flag: Everyone", "No Flag"];
+const NO_FLAG_SECTION_TITLE = "No Flag";
+export const RELEASE_SECTION_TITLES = ["Flag: Everyone", NO_FLAG_SECTION_TITLE];
 export const REVERTED_SECTION_TITLES = ["Flag: Off"];
 export const ALARM_PROJECT_ID = 11514;
 export const ALARM_SECTION_TITLE = "Backlog";
@@ -44,6 +45,13 @@ const INTERNAL_LABELS = new Set([
   "wasted runs",
 ]);
 const INTERNAL_LABEL_PREFIXES = ["cursor ", "runner ", "runner-"];
+const FLAG_SECTION = /^flag:\s*/i;
+const UNRELEASED_FLAG_LABELS = new Set([
+  "flag:qa-only",
+  "flag:off",
+  "flag:internal",
+  "flag:owner-only",
+]);
 const FEATURE_LABEL = /^feature\b/i;
 const BUG_LABEL = /^bug\b/i;
 const FEATURE_TITLE = /^(?:[A-Z][A-Z0-9]*-\d+\s+)?\[FEATURE\]/i;
@@ -70,6 +78,9 @@ const INTERNAL_TITLES = [
   /\bREST and MCP\b/i,
   /\bRust CLI\b/i,
   /\bcode mode sandbox\b/i,
+  /\bmodel\s*watch\b/i,
+  /modelwatchrollup/i,
+  /\bautomatically update\b.*\bmodels?\b/i,
 ];
 
 function isInternalTitle(title: string): boolean {
@@ -78,6 +89,7 @@ function isInternalTitle(title: string): boolean {
 
 export type ReleaseEventRow = {
   timestamp: Date;
+  from?: string | null;
   task: {
     uniqueIndex: number;
     title: string;
@@ -109,17 +121,30 @@ export function isEndUserFeature(title: string, labelValues: readonly string[]):
   );
 }
 
+function labelValuesOf(task: ReleaseEventRow["task"]): string[] {
+  return task.taskLabels
+    .map((entry) => entry.label?.value ?? "")
+    .filter((value): value is string => Boolean(value));
+}
+
+function isRetiredFlag({ from, task }: ReleaseEventRow): boolean {
+  if (task.section !== NO_FLAG_SECTION_TITLE) return false;
+  return (
+    FLAG_SECTION.test(from ?? "") ||
+    labelValuesOf(task).some((value) => UNRELEASED_FLAG_LABELS.has(value.trim().toLowerCase()))
+  );
+}
+
 export function toShippedTickets(rows: readonly ReleaseEventRow[]): ShippedTicket[] {
+  const retired = new Set(rows.filter(isRetiredFlag).map((row) => row.task.uniqueIndex));
   const released = new Map<number, ShippedTicket>();
 
   for (const row of rows) {
     const task = row.task;
     if (!task || task.deletedAt) continue;
+    if (retired.has(task.uniqueIndex)) continue;
     if (REVERTED_SECTION_TITLES.includes(task.section)) continue;
-    const labelValues = task.taskLabels
-      .map((entry) => entry.label?.value ?? "")
-      .filter((value): value is string => Boolean(value));
-    if (!isEndUserFeature(task.title, labelValues)) continue;
+    if (!isEndUserFeature(task.title, labelValuesOf(task))) continue;
     if (released.has(task.uniqueIndex)) continue;
     released.set(task.uniqueIndex, {
       uniqueIndex: task.uniqueIndex,

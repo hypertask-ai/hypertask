@@ -132,14 +132,15 @@ function fixture({ enabled = true, fallbackEnabled = true, existing = true, mute
     scheduleInboxReminderJob: async (reminder) => { calls.scheduled.push({ ...reminder }); },
   });
   for (const relativePath of [
-    "src/pages/api/queues/inboxReminder.ts",
+    "src/app/api/queues/inboxReminder/route.ts",
+    "src/lib/api/task-writes/appRoute.ts",
     "src/utils/controllers/reminders/invokeReminder.ts",
     "src/utils/controllers/tasks/myTasksSnooze.ts",
   ]) reloadModule(relativePath);
   const jiti = require("jiti")(path.join(root, `tests/jiti-remind-7064-${++entryId}.cjs`), {
     interopDefault: true, alias: { "@": path.join(root, "src") }, cache: false,
   });
-  const handler = jiti(path.join(root, "src/pages/api/queues/inboxReminder.ts")).default;
+  const handler = jiti(path.join(root, "src/app/api/queues/inboxReminder/route.ts")).POST;
   const { default: invokeReminder, invokeDueReminder } = jiti(path.join(root, "src/utils/controllers/reminders/invokeReminder.ts"));
   const { visibleUserInboxWhere } = jiti(path.join(root, "src/utils/controllers/notifications/visibleInboxScope.ts"));
   const scope = visibleUserInboxWhere(7);
@@ -147,9 +148,11 @@ function fixture({ enabled = true, fallbackEnabled = true, existing = true, mute
     rows, calls, assignment, remindAt,
     visible: () => rows.filter((row) => matchesWhere({ ...row, task: { status: taskStatus, Reminders: saved ? [saved] : [], project: { ownerId: 1, members: [{ userId: 7, agentId: null }], status: "Normal" } } }, scope)),
     async schedule() {
-      const response = { statusCode: 0, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
-      await handler({ headers: {}, body: { taskId: 99, userId: 7, projectId: 15, remindAt: remindAt.toISOString() } }, response);
-      return response;
+      return handler(new Request("http://localhost/api/queues/inboxReminder", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ taskId: 99, userId: 7, projectId: 15, remindAt: remindAt.toISOString() }),
+      }));
     },
     fire: () => invokeDueReminder(calls.scheduled[0]),
     fireCondition: () => invokeReminder(calls.scheduled[0]),
@@ -161,7 +164,7 @@ function fixture({ enabled = true, fallbackEnabled = true, existing = true, mute
 for (const taskStatus of ["Normal", "Archive"]) {
   test(`Inbox Remind restores one visible item on a ${taskStatus} task and preserves My Tasks snooze`, async () => {
     const f = fixture({ taskStatus, siblings: true });
-    assert.equal((await f.schedule()).statusCode, 200);
+    assert.equal((await f.schedule()).status, 200);
     assert.ok(f.rows.every((row) => row.status === "Archive" && row.archivedAt instanceof Date));
     assert.equal(f.visible().length, 0);
     assert.deepEqual(f.assignment.snoozeUntil, f.remindAt);

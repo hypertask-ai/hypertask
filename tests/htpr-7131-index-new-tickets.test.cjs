@@ -159,7 +159,7 @@ test("all public creation paths converge on the tested creators", () => {
   const source = (file) => fs.readFileSync(path.join(root, file), "utf8");
   for (const [file, shared] of [
     ["src/app/api/tasks/create/route.ts", "create"],
-    ["src/pages/api/tasks/createGlobally.ts", "create-global"],
+    ["src/app/api/tasks/createGlobally/route.ts", "create-global"],
   ]) {
     assert.match(source(file), /export (default taskWriteHandler|const \{[^}]+\} = appTaskWriteHandlers)\(\{/);
     assert.ok(source(file).includes(`POST: async () => (await import("@/lib/api/task-writes/${shared}")).POST`));

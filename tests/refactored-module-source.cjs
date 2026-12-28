@@ -4,11 +4,13 @@ const { readRefactoredSource } = require("./helpers/taskDetailTestSources.cjs");
 
 const root = path.resolve(__dirname, "..");
 const modules = {
-  "src/pages/api/tasks/createGlobally.ts": ["../../../lib/api/task-writes/create-global-effects.ts"],
+  "src/app/api/tasks/createGlobally/route.ts": ["../../../../lib/api/task-writes/create-global-effects.ts"],
+  "src/utils/controllers/assignees/assign.ts": ["assigneeRows.ts"],
   "src/components/commands.tsx": [
     "useCommandsState.ts", "boardCommandActions.ts", "commandDispatcher.ts",
     "generalCommandActions.ts", "commandModalCallbacks.ts", "commandModals.ts",
     "commandModalPanels1.tsx", "commandModalPanels2.tsx", "commandTypes.ts",
+    "taskCommandHandlers.ts", "themeCommandHandlers.ts",
   ],
   "src/components/Modals/commands/HTC/AllCommands.ts": [
     "navigationCommands.ts", "taskCommands.ts", "generalCommandGroups.ts", "boardCommandGroups.ts",

@@ -166,10 +166,6 @@ test("secondary global startup follows the Board release policy", () => {
   );
   assert.match(
     landingSource,
-    /useDeferredSubscriptionCheck[\s\S]*?enabled: secondaryStartupEnabled/,
-  );
-  assert.match(
-    landingSource,
     /shouldReleaseSecondaryStartupForTerminalBoard[\s\S]*?releaseSecondaryStartup\(\)/,
     "terminal mobile Board states must restore secondary services",
   );

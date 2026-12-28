@@ -86,7 +86,7 @@ test("the delete scheduler refuses a foreign task before mutating it", () => {
   const source = read("src/pages/api/queues/tasks/taskDeleteReminder.ts");
   assert.ok(source.includes("getSessionUser("));
   assert.ok(!source.includes("JSON.parse(req.cookies.nookies_user"));
-  assert.ok(source.includes("project: taskWriteAccessWhere(session.userId, actingAgentId)"));
+  assert.ok(source.includes("project: taskWriteAccessWhere(session.userId, actingAgentId, enforceTeamScope ? session.teamScope : null)"));
   assert.match(source, /id: actingAgentId,[\s\S]*userId: session\.userId,[\s\S]*revokedAt: null/);
   assertBefore(source, "const [allowedTask, ownedAgent]", "const taskUpdated = await updateTaskTreeStatus", "soft deletion must follow the task gate");
   assert.match(source, /status\(404\)[\s\S]*Task not found or access denied/);

@@ -65,7 +65,6 @@
     "src/pages/api/queues/agentWebhookDelivery.ts": "external-webhook-or-queue",
     "src/pages/api/queues/boardWebhookDelivery.ts": "external-webhook-or-queue",
     "src/pages/api/queues/duedateQueue.ts": "external-webhook-or-queue",
-    "src/pages/api/queues/inboxReminder.ts": "active-internal",
     "src/pages/api/queues/notificationDigestQueue.ts": "external-webhook-or-queue",
     "src/pages/api/queues/sweep.ts": "external-webhook-or-queue",
     "src/pages/api/queues/taskDeleteQueue.ts": "external-webhook-or-queue",
@@ -77,13 +76,11 @@
     "src/pages/api/search/query.ts": "unreferenced-candidate",
     "src/pages/api/search/values.ts": "active-internal",
     "src/pages/api/share/createShareLink.ts": "active-internal",
-    "src/pages/api/share/getSharedTask.ts": "active-internal",
     "src/pages/api/stripe/cancelSubscription.ts": "active-internal",
     "src/pages/api/stripe/event.ts": "active-internal",
     "src/pages/api/stripe/session/checkout.ts": "active-internal",
     "src/pages/api/stripe/webhook.ts": "external-webhook-or-queue",
     "src/pages/api/tasks/(un)archive.ts": "active-internal",
-    "src/pages/api/tasks/createGlobally.ts": "active-internal",
     "src/pages/api/tasks/deleteTask.ts": "active-internal",
     "src/pages/api/tasks/n8nUpload.ts": "active-internal",
     "src/pages/api/teams/aiFeatureModels.ts": "active-internal",
@@ -96,9 +93,7 @@
     "src/pages/api/urls/addIntoTask.ts": "active-internal",
     "src/pages/api/urls/fetchUrls.ts": "active-internal",
     "src/pages/api/users/addDevice.ts": "active-internal",
-    "src/pages/api/users/completeOnboardingStep1.ts": "active-internal",
     "src/pages/api/users/getByEmails.ts": "active-internal",
-    "src/pages/api/users/update.ts": "active-internal",
-    "src/pages/api/users/updateProfilePicture.ts": "active-internal"
+    "src/pages/api/users/update.ts": "active-internal"
   }
 }

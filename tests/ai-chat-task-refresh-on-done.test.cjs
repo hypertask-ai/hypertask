@@ -60,7 +60,7 @@ async function runTurn({ attachments = [], preserveEditorContent = false, active
       "@/lib/ai/chipEvents": { signalAiChip: () => {} },
       "@/lib/flags/keys": {},
       "@/lib/taskDetailReads": readsModule,
-      "@/lib/realtime/client": { connectRealtimeClient: async () => client, releaseRealtimeClientIfIdle() {} },
+      "@/lib/realtime/client": { connectRealtimeClient: async () => client, releaseRealtimeClientIfIdle() {}, retainRealtimeChannel: require("./helpers/realtimeClientStub.cjs") },
       "@/lib/realtime/taskCommentsRefresh": { refreshTaskComments: async () => {} },
     });
     useTaskCommentsRealtime(activeTaskId, {

@@ -303,9 +303,9 @@ test("lane rows never become per-file weights", async (t) => {
   assert.equal(result.status, 0, result.stderr);
   const weights = JSON.parse(readFileSync(path.join(directory, "weights.json"), "utf8"));
   assert.deepEqual(Object.keys(weights.files), ["tests/heavy.test.cjs", "tests/safe.test.cjs"]);
-  assert.equal(weights.files["tests/heavy.test.cjs"], 4000);
+  assert.equal(weights.files["tests/heavy.test.cjs"], 8000);
   assert.equal(weights.files["tests/safe.test.cjs"], 750);
-  assert.equal(weights.defaultWorkMs, 4000);
+  assert.equal(weights.defaultWorkMs, 8000);
 });
 
 test("a lane over the byte budget splits into more processes without dropping a file", (t) => {

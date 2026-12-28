@@ -8,7 +8,7 @@ const { CODE_OUTPUTS } = loadModule('src/lib/mcp-server/code-output-keys.ts')
 const { buildCodeActionIndex } = loadModule('src/lib/mcp-server/code-search.ts')
 const { executeToolResult } = loadModule('src/lib/mcp-server/tool-response.ts')
 const { appendCodeModeTools } = loadModule('src/lib/mcp-server/code-mode.ts', {
-  '@/lib/flags': stubFlags({ 'htpr-9816-mcp-code-mode': true, 'htpr-10657-mcp-abuse-limits': true }),
+  '@/lib/flags': stubFlags({ 'htpr-9816-mcp-code-mode': true }),
 })
 
 const QUERY = 'hypertask_code_query', EXECUTE = 'hypertask_code_execute', SEARCH = 'hypertask_code_search'

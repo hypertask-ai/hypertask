@@ -11,13 +11,15 @@ const mock = (name, exports) => {
 const Module = require('node:module');
 const originalLoad = Module._load;
 Module._load = function (id, ...args) { return id === 'server-only' ? {} : originalLoad.call(this, id, ...args); };
-let cookies = {}, listFirst, requestHeaders, calls, response, delay, fail, drafts, access;
+let cookies = {}, listFirst, logsFailures, requestHeaders, calls, response, delay, fail, drafts, access;
 const user = { id: 985, uid: 'qa', displayName: 'QA', email: 'qa@example.invalid', stripe_customer_id: 'billing-secret',
   UserSetting: { id: 1, onboardingTourStatus: true, snippets: 'private-settings' } };
 mock('next/headers', { cookies: async () => ({ get: key => cookies[key] ? { value: cookies[key] } : undefined }), headers: async () => { const headers = new Headers(requestHeaders); headers.set('cookie', Object.entries(cookies).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('; ')); return headers; } });
 mock('src/lib/prisma.ts', { __esModule: true, default: { user: { findUnique: async ({ where }) => where.id === 985 ? user : null } } });
 mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true }; },
-  isFeatureEnabled: async (key, id) => { assert.deepEqual([key, id], ['htpr-10737-inbox-list-first', 985]); return listFirst; } });
+  isFeatureEnabled: async (key, id) => { assert.equal(id, 985);
+    if (key === 'htpr-11139-board-document-listed-fields') return logsFailures;
+    assert.equal(key, 'htpr-10737-inbox-list-first'); return listFirst; } });
 mock('src/utils/controllers/notifications/getAll.ts', { __esModule: true, default: async id => {
   calls.push(['notifications', id]); if (fail) throw Error('read failed');
   if (delay) await new Promise(resolve => setTimeout(resolve, delay)); return response;
@@ -44,7 +46,7 @@ const row = (id, projectId = 15, overrides = {}) => ({ id, userId: 985, type: 'C
   task: { id, projectId, uniqueIndex: id, title: `Visible ${id}`, ticketNumber: `QA-${id}`, status: 'Normal', section: 'To do' },
   fromUser: { id: 986, displayName: 'Sender', email: 'sender-private@example.invalid' }, ...overrides });
 function reset() {
-  calls = []; fail = false; delay = 0; access = [15]; listFirst = true;
+  calls = []; fail = false; delay = 0; access = [15]; listFirst = true; logsFailures = true;
   response = { status: 200, json: { notifications: [row(1)], structuredData: { tabs: [{ project: 'unsafe stale tabs' }], data: [[777]] }, splitsNoImportant: [], showImportantSplit: false } };
   drafts = [{ id: 1, userId: 985, taskId: 1, type: 'Comment', saved: false, content: '<p>Draft preview</p>', updatedAt: '2026-10-04T01:30:00.000Z', task: row(1).task }];
   cookies = { ht_session: signSession({ id: 985, email: user.email }), nookies_user: JSON.stringify({ id: 985 }), [BOARD_DISPLAY_COOKIE]: JSON.stringify(display) };
@@ -129,6 +131,15 @@ test('failure and 800ms deadline return the old path and a late read cannot publ
   assert.equal(result, null); assert.ok(performance.now() - start >= 790); assert.ok(performance.now() - start < 950);
 });
 
+test('a thrown inbox read logs its cause only while the flag is on', async context => {
+  const logged = context.mock.method(console, 'error', () => {});
+  reset(); fail = true; assert.equal(await getServerInboxDocument(), null);
+  assert.deepEqual(logged.mock.calls.map(({ arguments: [label, error] }) => [label, error.message]),
+    [['[first-screen] inbox document read failed', 'read failed']]);
+  logsFailures = false; assert.equal(await getServerInboxDocument(), null);
+  assert.equal(logged.mock.callCount(), 1);
+});
+
 test('RSC navigation and requests without the proxy document hint cannot initialize the live root', async () => {
   reset(); requestHeaders.set('rsc', '1'); assert.equal(await getServerInboxDocument(), null); assert.deepEqual(calls, []);
   reset(); requestHeaders.delete('x-ht-inbox-document-route'); assert.equal(await getServerInboxDocument(), null); assert.deepEqual(calls, []);
@@ -154,7 +165,7 @@ test('the inbox document is built from a live flag read and never produces a tic
   reset();
   const document = await getServerInboxDocument();
   assert.ok(document);
-  assert.equal(document.flags.values['htpr-9000-square-corners'], undefined);
+  assert.equal(document.flags.values['htpr-8988-chat-window-layout'], undefined);
   const { getServerTicketShell } = require('../src/lib/firstScreen/serverTicketShell.ts');
   assert.equal(await getServerTicketShell(), null);
 });

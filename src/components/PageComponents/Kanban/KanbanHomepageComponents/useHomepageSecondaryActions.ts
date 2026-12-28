@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import type { DragStart } from "@hello-pangea/dnd";
 import type { IAgent, IAllCommands, ILabel, IProject, ISection, ITask, IUser } from "@/models/model";
 import { activeItemAtom } from "../../../../store";
-import axiosClient from "@/utils/axiosClient";
+import { httpClient } from "@/lib/api/httpClient";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import useMoveTaskToSection from "@/hooks/MultiPages/useMoveTaskToSection";
 import { useAssignTaskUser } from "@/hooks/Task Detail/useAssignTaskUser";
@@ -95,7 +95,7 @@ export const useHomepageSecondaryActions = ({
       const hasLabel = task.taskLabels?.some((taskLabel) => taskLabel.labelId === label.id) ?? false;
       const shouldAssign = !label.check;
       if (hasLabel === shouldAssign) return;
-      const response = await axiosClient.post("/labels/assignLabel", {
+      const response = await httpClient.post("/labels/assignLabel", {
         taskId: task.id,
         labelId: label.id,
       });

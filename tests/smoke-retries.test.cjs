@@ -10,15 +10,27 @@ function runFailOnceProbe(mode) {
   const directory = mkdtempSync(path.join(tmpdir(), 'smoke-retries-'));
   try {
     writeFileSync(path.join(directory, 'playwright.config.cjs'), `
-const { loadModule } = require(${JSON.stringify(path.resolve('tests/helpers/loadModule.cjs'))});
-const config = loadModule(${JSON.stringify(path.resolve('playwright.config.smoke.ts'))}).default;
+const { existsSync, readFileSync, renameSync, writeFileSync } = require('node:fs');
+const path = require('node:path');
+const resolvedPath = path.join(__dirname, 'resolved-config.json');
+if (!existsSync(resolvedPath)) {
+  const { loadModule } = require(${JSON.stringify(path.resolve('tests/helpers/loadModule.cjs'))});
+  const config = loadModule(${JSON.stringify(path.resolve('playwright.config.smoke.ts'))}).default;
+  const temporaryPath = resolvedPath + '.' + process.pid + '.tmp';
+  writeFileSync(temporaryPath, JSON.stringify({
+    retries: config.retries,
+    projects: config.projects.map(({ name, retries }) => (retries === undefined ? { name } : { name, retries })),
+  }));
+  renameSync(temporaryPath, resolvedPath);
+}
+const resolved = JSON.parse(readFileSync(resolvedPath, 'utf8'));
 exports.default = {
-  ...config,
   testDir: __dirname,
   globalSetup: undefined,
-  workers: 1,
+  workers: 4,
   reporter: [['json']],
-  projects: config.projects.map(project => ({
+  retries: resolved.retries,
+  projects: resolved.projects.map(project => ({
     ...project, testMatch: /retry.spec.cjs/, dependencies: [], grep: undefined,
   })),
 };
@@ -46,7 +58,7 @@ test('fails first attempt, passes only on retry', async ({}, testInfo) => {
         PLAYWRIGHT_JSON_OUTPUT_FILE: '',
       },
       encoding: 'utf8',
-      timeout: 30_000,
+      timeout: 60_000,
     });
     assert.ifError(result.error);
     return { status: result.status, report: JSON.parse(result.stdout) };

@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   DIGEST_VERSION,
+  MAX_CATCHUP_TOPIC_ENTRIES,
   MAX_TOPIC_ENTRIES,
   buildDigestEntries,
   entrySummary,
@@ -17,7 +18,7 @@ import {
   toShippedTickets,
   type ReleaseEventRow,
 } from "../src/lib/rocketDigest/selection";
-import { digestUntil } from "../src/lib/rocketDigest/cursor";
+import { digestUntil, isOutdatedDigest } from "../src/lib/rocketDigest/cursor";
 
 const day = (iso: string) => new Date(`${iso}T07:23:00.000Z`);
 
@@ -35,8 +36,13 @@ function ticket(overrides: Partial<ShippedTicket> = {}): ShippedTicket {
 
 type TaskRow = Partial<ReleaseEventRow["task"]>;
 
-function row({ timestamp, task }: { timestamp?: Date; task?: TaskRow } = {}): ReleaseEventRow {
+function row({
+  timestamp,
+  from,
+  task,
+}: { timestamp?: Date; from?: string; task?: TaskRow } = {}): ReleaseEventRow {
   return {
+    from,
     timestamp: timestamp ?? day("2026-11-02"),
     task: {
       uniqueIndex: 9001,
@@ -107,7 +113,8 @@ test("buildDigestEntries emits features only, oldest first", () => {
       ["Board picker", [1]],
     ],
   );
-  assert.equal(DIGEST_VERSION, 5);
+  assert.equal(DIGEST_VERSION, 6);
+  assert.equal(MAX_CATCHUP_TOPIC_ENTRIES, 10);
 });
 
 test("buildDigestEntries posts nothing when only fixes and improvements shipped", () => {
@@ -214,6 +221,29 @@ test("toShippedTickets keeps the first release event and drops reverted work", (
   assert.equal(toShippedTickets([row({ task: { section: "Flag: Off" } })]).length, 0);
 });
 
+test("toShippedTickets drops flags retired into No Flag, whatever the row order", () => {
+  for (const from of ["Flag: Only Me + QA", "Flag: Off"]) {
+    const moved = row({ from, task: { section: "No Flag" } });
+    const sitting = row({ task: { section: "No Flag" } });
+    assert.deepEqual(toShippedTickets([moved, sitting]), [], from);
+    assert.deepEqual(toShippedTickets([sitting, moved]), [], from);
+  }
+  assert.equal(toShippedTickets([row({ from: "QA", task: { section: "No Flag" } })]).length, 1);
+  assert.equal(toShippedTickets([row({ from: "Flag: Only Me + QA" })]).length, 1);
+});
+
+test("toShippedTickets drops No Flag tickets with a non-release flag label", () => {
+  const labelled = (section: string, value: string) =>
+    toShippedTickets([
+      row({ task: { section, taskLabels: [{ label: { value: "FEATURE 💎" } }, { label: { value } }] } }),
+    ]).length;
+  for (const value of ["flag:qa-only", "flag:off", "flag:internal", "flag:owner-only"]) {
+    assert.equal(labelled("No Flag", value), 0, value);
+  }
+  assert.equal(labelled("No Flag", "flag:everyone"), 1);
+  assert.equal(labelled("Flag: Everyone", "flag:qa-only"), 1);
+});
+
 test("isInternalLabel recognises engineering labels only", () => {
   for (const label of ["CI", "agent-fleet", "Cursor runners 6 Nov", "MCP", "api", "CLI"]) {
     assert.equal(isInternalLabel(label), true, label);
@@ -261,6 +291,9 @@ const everythingElse: [string, string[]][] = [
     "Use direct Google API credits",
     "Use direct Anthropic credits",
     "Unify board label schemas across REST and MCP",
+    "AI model watch new classes [modelwatchrollup-2026-10-25]",
+    "New classes [modelwatchrollup-2026-10-25]",
+    "Automatically update AI chat models daily and ship missed provider updates",
   ].map((title): [string, string[]] => [title, [FEATURE]]),
 ];
 
@@ -284,6 +317,16 @@ test("digestUntil reads the cursor marker and ignores junk", () => {
   assert.equal(digestUntil({ title: "No marker" }), null);
   assert.equal(digestUntil({ digest: { until: "not-a-date" } }), null);
   assert.equal(digestUntil(null), null);
+});
+
+test("isOutdatedDigest flags only digest posts below the current version", () => {
+  assert.equal(isOutdatedDigest({ digest: { version: 5 } }, 6), true);
+  assert.equal(isOutdatedDigest({ digest: {} }, 6), true);
+  assert.equal(isOutdatedDigest({ digest: { version: "6" } }, 6), true);
+  assert.equal(isOutdatedDigest({ digest: { version: 6 } }, 6), false);
+  assert.equal(isOutdatedDigest({ digest: { version: 7 } }, 6), false);
+  assert.equal(isOutdatedDigest({ title: "Written by hand" }, 6), false);
+  assert.equal(isOutdatedDigest(null, 6), false);
 });
 
 test("entrySummary drops chat mentions, decision notes and flag prose", () => {

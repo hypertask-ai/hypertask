@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react"
 import { LoaderCircle, RefreshCw, User } from "lucide-react"
-import axiosClient from "@/utils/axiosClient"
+import { httpClient } from "@/lib/api/httpClient"
 import { useQuery } from "@tanstack/react-query"
 import { IUser } from "@/models/model"
 import { getDaysLeftFreemium } from "@/utils/helperFunctions/helperFunctions"
@@ -37,7 +37,7 @@ export default function ResetTrialTab({ searchTerm, onSearchChange, adminPasswor
         }
 
         try {
-            const res = await axiosClient.get(`/users/search?q=${encodeURIComponent(debouncedSearchTerm)}&limit=50`, {
+            const res = await httpClient.get(`/users/search?q=${encodeURIComponent(debouncedSearchTerm)}&limit=50`, {
                 headers: { "x-admin-password": adminPassword }
             })
             return res.data.users || []
@@ -65,7 +65,7 @@ export default function ResetTrialTab({ searchTerm, onSearchChange, adminPasswor
         setTrialResetMessage("")
         
         try {
-            const response = await axiosClient.post("/users/reset-trial", {
+            const response = await httpClient.post("/users/reset-trial", {
                 userId: selectedTrialUser.id,
                 force: false
             }, {

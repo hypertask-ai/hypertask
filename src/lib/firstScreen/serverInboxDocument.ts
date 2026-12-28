@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
 import { featureFlagsForUser, isFeatureEnabled } from "@/lib/flags";
+import { HTPR_11139_BOARD_DOCUMENT_LISTED_FIELDS_FLAG } from "@/lib/flags/definitions/htpr-11139-board-document-listed-fields";
 import { HTPR_10737_INBOX_LIST_FIRST_FLAG } from "@/lib/flags/definitions/htpr-10737-inbox-list-first";
 import notificationGetAll from "@/utils/controllers/notifications/getAllWithDecisions";
 import { getInboxAccessibleProjectIds } from "@/utils/controllers/notifications/getAccessibleProjectIds";
@@ -82,6 +83,14 @@ export async function readInboxDocument(route: string, displayCookie: string | u
   } as unknown as InboxDocument;
 }
 
+export async function reportInboxDocumentFailure(error: unknown): Promise<null> {
+  const user = await getServerCookieUser();
+  if (!user) return null;
+  const logsFailure = await isFeatureEnabled(HTPR_11139_BOARD_DOCUMENT_LISTED_FIELDS_FLAG, user.id);
+  if (logsFailure) console.error("[first-screen] inbox document read failed", error);
+  return null;
+}
+
 export const getServerInboxDocument = cache(async (): Promise<InboxDocument | null> => {
   const requestHeaders = await headers();
   const route = requestHeaders.get(INBOX_DOCUMENT_ROUTE_HEADER);
@@ -92,7 +101,10 @@ export const getServerInboxDocument = cache(async (): Promise<InboxDocument | nu
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const snapshot = await Promise.race([
-      readInboxDocument(route, displayCookie, deadline).catch(() => null),
+      readInboxDocument(route, displayCookie, deadline).catch(reportInboxDocumentFailure).catch((error: unknown) => {
+        console.error("[first-screen] inbox document failure report failed", error);
+        return null;
+      }),
       new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), INBOX_DOCUMENT_TIMEOUT_MS); }),
     ]);
     return performance.now() <= deadline ? snapshot : null;

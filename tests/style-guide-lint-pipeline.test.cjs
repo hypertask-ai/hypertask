@@ -18,11 +18,13 @@ const styleGuideRules = [
 const quickCheckRules = ["import/no-duplicates", "no-redeclare", "@typescript-eslint/no-redeclare"];
 const rules = [...styleGuideRules, ...quickCheckRules];
 
-function lint(code, filename = "src/components/StyleGuidePipelineProbe.tsx") {
+function lintMany(files) {
   const fixture = mkdtempSync(path.join(root, ".style-lint-test-"));
   try {
-    mkdirSync(path.dirname(path.join(fixture, filename)), { recursive: true });
-    writeFileSync(path.join(fixture, filename), code);
+    for (const [filename, code] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(fixture, filename)), { recursive: true });
+      writeFileSync(path.join(fixture, filename), code);
+    }
     mkdirSync(path.join(fixture, "eslint-local-rules"));
     writeFileSync(path.join(fixture, "eslint-local-rules/style-guide-suppressions.json"), JSON.stringify(baseline));
     const [command, ...args] = scripts.lint.replace(/^bash scripts\/heavy-job\.sh /, "").split(" ");
@@ -32,14 +34,43 @@ function lint(code, filename = "src/components/StyleGuidePipelineProbe.tsx") {
     ], { cwd: fixture, encoding: "utf8", timeout: 30000 });
     assert.ifError(result.error);
     assert.ok([0, 1].includes(result.status), result.stderr || result.stdout);
-    return { status: result.status, result: JSON.parse(result.stdout)[0] };
+    const resultsByFile = Object.fromEntries(JSON.parse(result.stdout).map((entry) => [
+      path.relative(fixture, entry.filePath).split(path.sep).join("/"), entry,
+    ]));
+    return { status: result.status, resultsByFile };
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
 }
 
+function lint(code, filename) {
+  const { status, resultsByFile } = lintMany({ [filename]: code });
+  return { status, result: resultsByFile[filename] };
+}
+
 function component(className) {
   return `export default function Probe() { return <div className="${className}" />; }`;
+}
+
+const approvedProbe = "src/components/StyleGuideProbeApproved.tsx";
+const unrelatedProbe = "src/components/StyleGuideProbeUnrelated.tsx";
+const violationProbes = [
+  [rules[0], "src/components/StyleGuideProbeCustomClass.tsx", "invented-panel"],
+  [rules[1], "src/components/StyleGuideProbeRawColor.tsx", "bg-red-500"],
+  [rules[2], "src/components/StyleGuideProbeColorLiteral.tsx", "bg-[#123456]"],
+  [rules[3], "src/components/StyleGuideProbeForbiddenUtil.tsx", "rounded-lg"],
+];
+let probeRun;
+
+function lintProbe(filename) {
+  probeRun ??= lintMany({
+    [approvedProbe]: component("flex bg-modalBackground text-text-light-gray"),
+    ...Object.fromEntries(violationProbes.map(([, file, utility]) => [file, component(utility)])),
+    [unrelatedProbe]: "export default function Probe() { /* note */ return <div />; }",
+  });
+  const result = probeRun.resultsByFile[filename];
+  assert.ok(result, `${filename} was not linted`);
+  return { status: probeRun.status, result };
 }
 
 test("the required CI lint step uses the baseline-aware npm command without regenerating it", () => {
@@ -131,19 +162,14 @@ test("the baseline contains only known rules, and style-guide paths stay TSX", (
 });
 
 test("new components using approved theme utilities pass", () => {
-  const { status, result } = lint(component("flex bg-modalBackground text-text-light-gray"));
-  assert.equal(status, 0);
+  const { result } = lintProbe(approvedProbe);
   assert.equal(result.errorCount, 0);
+  assert.equal(result.messages.length, 0);
 });
 
-for (const [rule, utility] of [
-  [rules[0], "invented-panel"],
-  [rules[1], "bg-red-500"],
-  [rules[2], "bg-[#123456]"],
-  [rules[3], "rounded-lg"],
-]) {
+for (const [rule, filename] of violationProbes) {
   test(`new violations fail npm lint arguments: ${rule}`, () => {
-    const { status, result } = lint(component(utility));
+    const { status, result } = lintProbe(filename);
     assert.equal(status, 1);
     assert.ok(result.messages.some((message) => message.ruleId === rule && message.severity === 2));
   });
@@ -164,7 +190,8 @@ test("a baselined file passes its allowance, rejects an added violation, and per
 });
 
 test("the style baseline does not suppress unrelated lint errors", () => {
-  const { status, result } = lint("export default function Probe() { /* note */ return <div />; }");
+  const { status, result } = lintProbe(unrelatedProbe);
   assert.equal(status, 1);
+  assert.ok(result.errorCount > 0);
   assert.ok(result.messages.some((message) => message.ruleId === "local/no-comments"));
 });
