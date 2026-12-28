@@ -130,7 +130,7 @@ async function generateAndStoreTaskSummaryWithLease(
   taskId: TaskId,
   options: { force?: boolean; agentId?: AgentId | null },
 ) {
-  const staleMarker = await readTaskSummaryStaleMarker(taskId);
+  const staleMarker = await readTaskSummaryStaleMarker(taskId as TaskId);
   const owner = await prisma.task.findUnique({
     where: { id: taskId },
     select: { userId: true },
@@ -248,7 +248,7 @@ async function generateAndStoreTaskSummaryWithLease(
       storedSummary &&
       extractSummaryFingerprint(storedSummary) === fingerprint
     ) {
-      await clearTaskSummaryStaleMarker(taskId, staleMarker);
+      await clearTaskSummaryStaleMarker(taskId as TaskId, staleMarker);
       return (await scrubStoredTaskSummary(stripSummaryFingerprint(storedSummary), task.id, 0, task.projectId)) ?? stripSummaryFingerprint(storedSummary);
     }
   }
@@ -307,7 +307,7 @@ async function generateAndStoreTaskSummaryWithLease(
     }),
   ]);
 
-  await clearTaskSummaryStaleMarker(taskId, staleMarker);
+  await clearTaskSummaryStaleMarker(taskId as TaskId, staleMarker);
   return generated.summary;
 }
 
