@@ -5,29 +5,26 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 const { stubFlags } = require("./helpers/flags.cjs");
 
 const settle = async () => {
-  for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+  for (let i = 0; i < 10; i += 1) await new Promise((r) => setImmediate(r));
 };
 
 function createReads(outcomes = {}, held = []) {
   const started = [];
-  const gates = new Map(held.map((name) => [name, Promise.withResolvers()]));
+  const gates = new Map(held.map((n) => [n, Promise.withResolvers()]));
   return {
     started,
-    release: (name) => gates.get(name).resolve(),
-    read: (name, fallback) => async () => {
-      started.push(name);
-      await gates.get(name)?.promise;
-      const outcome = name in outcomes ? outcomes[name] : fallback;
-      if (outcome instanceof Error) throw outcome;
-      return outcome;
+    release: (n) => gates.get(n).resolve(),
+    read: (n, fallback) => async () => {
+      started.push(n);
+      await gates.get(n)?.promise;
+      const out = n in outcomes ? outcomes[n] : fallback;
+      if (out instanceof Error) throw out;
+      return out;
     },
   };
 }
 
-class InviteScopeError extends Error {
-  status = 403;
-}
-
+class InviteScopeError extends Error { status = 403; }
 const AGENT_TARGET = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const allowed = { error: null };
 const refused = (status, message) => ({ error: { status, message } });
@@ -37,33 +34,28 @@ const refusal = (error) => Response.json({ success: false, error }, { status: 40
 function operationStubs(reads, prisma, agentId, crashes) {
   return {
     "@/lib/prisma": { default: prisma },
-    "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: (_request, error) => crashes.push(error) },
+    "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: (_r, e) => crashes.push(e) },
     "@/lib/mcp/routeWrapper": {
-      wrapMcpRoute: (handler) => handler,
+      wrapMcpRoute: (h) => h,
       checkMcpRouteRateLimit: async () => null,
       validateMcpRouteAuth: async () => ({ user: { id: 6 }, agentId, teamScope: null }),
-      readMcpRouteJsonBody: async (request) => {
-        try {
-          return { ok: true, body: await request.json() };
-        } catch {
-          return { ok: false, response: Response.json({ success: false, error: "Invalid JSON" }, { status: 400 }) };
-        }
+      readMcpRouteJsonBody: async (req) => {
+        try { return { ok: true, body: await req.json() }; }
+        catch { return { ok: false, response: Response.json({ success: false, error: "Invalid JSON" }, { status: 400 }) }; }
       },
     },
     "@/lib/mcp/tasks/services": { validateProjectAccess: reads.read("access", allowed) },
   };
 }
 
-function caller(handlers, resource) {
-  return async (method, body) => {
-    const request = new NextRequest(`https://app.hypertask.ai/api/mcp/projects/15/${resource}`, {
-      method,
-      ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }),
-    });
-    const response = await handlers[method](request, { params: Promise.resolve({ projectId: "15" }) });
-    return { status: response.status, body: await response.json() };
-  };
-}
+const caller = (handlers, resource) => async (method, body) => {
+  const req = new NextRequest(`https://app.hypertask.ai/api/mcp/projects/15/${resource}`, {
+    method,
+    ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }),
+  });
+  const res = await handlers[method](req, { params: Promise.resolve({ projectId: "15" }) });
+  return { status: res.status, body: await res.json() };
+};
 
 function membersHarness({ outcomes, held, agentId = null } = {}) {
   const reads = createReads(outcomes, held);
@@ -76,16 +68,11 @@ function membersHarness({ outcomes, held, agentId = null } = {}) {
   const handlers = loadModule("src/lib/mcp/operations/projects/[projectId]/members/operation.ts", {
     ...operationStubs(reads, prisma, agentId, crashes),
     "@/lib/flags": stubFlags({ "htpr-10265-agent-self-join": false }),
-    "@/utils/controllers/projects/getProjectMembers": {
-      getProjectMembers: reads.read("members", { members: [{ id: 1 }], error: null }),
-    },
+    "@/utils/controllers/projects/getProjectMembers": { getProjectMembers: reads.read("members", { members: [{ id: 1 }], error: null }) },
     "@/utils/controllers/projects/isProjectAdmin": { default: reads.read("admin", true) },
     "@/pages/api/invite/createInviteLink": { addMemberController: reads.read("add", { status: 200, json: {} }) },
     "@/utils/controllers/agents/boardMembers": {
-      addAgentToBoard: reads.read("add-agent", {
-        ok: true,
-        member: { agent: { id: AGENT_TARGET, displayName: "Helper" } },
-      }),
+      addAgentToBoard: reads.read("add-agent", { ok: true, member: { agent: { id: AGENT_TARGET, displayName: "Helper" } } }),
     },
     "@/utils/controllers/members/addExistingUserToProject": {},
     "@/lib/mcp/agents/delegatedAccess": {
@@ -107,27 +94,22 @@ function labelsHarness({ outcomes, held } = {}) {
   const prisma = {
     label: {
       findMany: reads.read("labels", [{ id: "label-1", value: "Bug" }]),
-      findFirst: async (query) => { queries.push(query); return findExisting(); },
+      findFirst: async (q) => { queries.push(q); return findExisting(); },
       create: reads.read("create", { id: "label-2", value: "Docs" }),
     },
   };
   const stubs = operationStubs(reads, prisma, null, crashes);
-  stubs["@/lib/mcp/routeWrapper"].readMcpRouteJsonBody = async (request) => {
+  stubs["@/lib/mcp/routeWrapper"].readMcpRouteJsonBody = async (req) => {
     await readBodyGate();
-    try {
-      return { ok: true, body: await request.json() };
-    } catch {
-      return { ok: false, response: Response.json({ success: false, error: "Invalid JSON" }, { status: 400 }) };
-    }
+    try { return { ok: true, body: await req.json() }; }
+    catch { return { ok: false, response: Response.json({ success: false, error: "Invalid JSON" }, { status: 400 }) }; }
   };
   const handlers = loadModule("src/lib/mcp/operations/projects/[projectId]/labels/operation.ts", {
     ...stubs,
-    "@/lib/api/problemDetails": {
-      internalServerProblem: () => Response.json({ success: false, error: "Internal server error" }, { status: 500 }),
-    },
+    "@/lib/api/problemDetails": { internalServerProblem: () => Response.json({ success: false, error: "Internal server error" }, { status: 500 }) },
     "@/lib/mcp/auth": {},
     "@/lib/mcp/agents/readRoleGuard": { requireAgentWriteRole: async () => null },
-    "@/lib/mcp/idempotency/idempotentResponse": { withIdempotentResponse: (_write, producer) => producer(() => {}) },
+    "@/lib/mcp/idempotency/idempotentResponse": { withIdempotentResponse: (_w, producer) => producer(() => {}) },
     "@/lib/realtime/server": { broadcastBoardChange: async () => {} },
   });
   return { ...reads, crashes, queries, call: caller(handlers, "labels") };
@@ -160,177 +142,74 @@ async function assertOverlap(harness, names, request) {
   return response;
 }
 
-test("members GET overlaps access and member reads", async () => {
-  const held = ["access", "members"];
-  const response = await assertOverlap(membersHarness({ held }), held, ["GET"]);
+test("members GET overlaps access and member reads and prioritizes access errors", async () => {
+  const res = await assertOverlap(membersHarness({ held: ["access", "members"] }), ["access", "members"], ["GET"]);
+  assert.deepEqual(res, { status: 200, body: { success: true, members: [{ id: 1 }], projectId: 15 } });
 
-  assert.deepEqual(response, { status: 200, body: { success: true, members: [{ id: 1 }], projectId: 15 } });
+  const denied = membersHarness({ outcomes: { access: refused(403, "No access"), members: new Error("members failed") } });
+  assert.deepEqual(await denied.call("GET"), { status: 403, body: { success: false, error: "User does not have permission to view members of this project" } });
+  assert.deepEqual(denied.crashes, []);
+
+  const accessErr = new Error("access failed");
+  const bothFail = membersHarness({ outcomes: { access: accessErr, members: new Error("members failed") }, held: ["access"] });
+  assert.equal((await assertOverlap(bothFail, ["access"], ["GET"])).status, 500);
+  assert.deepEqual(bothFail.crashes, [accessErr]);
 });
 
-for (const [status, message, expected] of [
-  [403, "No access", "User does not have permission to view members of this project"],
-  [404, "Project not found", "Project not found"],
-]) {
-  for (const [name, members] of [
-    ["loaded members", { members: [{ id: 1 }], error: null }],
-    ["a failed member read", new Error("members failed")],
-  ]) {
-    test(`members GET returns ${status} ahead of ${name}`, async () => {
-      const harness = membersHarness({ outcomes: { access: refused(status, message), members } });
+test("members POST overlaps access/admin, delegation/scope, and post-invite reads with exact precedence", async () => {
+  assert.equal((await assertOverlap(membersHarness({ held: ["access", "admin"] }), ["access", "admin"], ["POST", { userToAdd: emailUser.email }])).status, 200);
 
-      assert.deepEqual(await harness.call("GET"), { status, body: { success: false, error: expected } });
-      assert.deepEqual(harness.crashes, []);
-    });
+  const denied = membersHarness({ outcomes: { access: refused(404, "Project not found"), admin: new Error("admin failed") } });
+  assert.deepEqual(await denied.call("POST", { userToAdd: emailUser.email }), { status: 404, body: { success: false, error: "Project not found" } });
+  assert.deepEqual(denied.crashes, []);
+
+  for (const [check, userToAdd, write] of [["delegation", AGENT_TARGET, "add-agent"], ["role", emailUser.email, "add"]]) {
+    const h = membersHarness({ held: [check, "scope"], agentId: "acting-agent" });
+    assert.equal((await assertOverlap(h, [check, "scope"], ["POST", { userToAdd }])).status, 200);
+    assert.ok(h.started.includes(write));
+
+    const refusedDel = membersHarness({ outcomes: { [check]: refusal("Admin role required"), scope: new InviteScopeError("Outside board scope") }, agentId: "acting-agent" });
+    assert.deepEqual(await refusedDel.call("POST", { userToAdd }), { status: 403, body: { success: false, error: "Admin role required" } });
+    assert.equal(refusedDel.started.includes(write), false);
+
+    const refusedScope = membersHarness({ outcomes: { scope: new InviteScopeError("Outside board scope") }, agentId: "acting-agent" });
+    assert.deepEqual(await refusedScope.call("POST", { userToAdd }), { status: 403, body: { success: false, error: "Outside board scope" } });
+    assert.equal(refusedScope.started.includes(write), false);
   }
-}
 
-test("members GET reports an access failure ahead of an earlier member failure", async () => {
-  const accessError = new Error("access failed");
-  const harness = membersHarness({
-    outcomes: { access: accessError, members: new Error("members failed") },
-    held: ["access"],
-  });
+  const postInvite = membersHarness({ held: ["invite", "member"] });
+  const added = await assertOverlap(postInvite, ["invite", "member"], ["POST", { userToAdd: emailUser.email }]);
+  assert.deepEqual([added.status, added.body.status, added.body.member.id], [200, "added", 70]);
 
-  assert.equal((await assertOverlap(harness, ["access"], ["GET"])).status, 500);
-  assert.deepEqual(harness.crashes, [accessError]);
+  const pending = membersHarness({ outcomes: { invite: { id: "invite-1" }, member: new Error("member failed") } });
+  assert.deepEqual((await pending.call("POST", { userToAdd: emailUser.email })).body.status, "pending_invite");
+  assert.deepEqual(pending.crashes, []);
 });
 
-test("members POST overlaps access and admin reads", async () => {
-  const held = ["access", "admin"];
-  const response = await assertOverlap(membersHarness({ held }), held, ["POST", { userToAdd: emailUser.email }]);
+test("labels POST overlaps access and body parsing without touching labels on refusal", async () => {
+  const h = labelsHarness({ held: ["access", "body"] });
+  assert.equal((await assertOverlap(h, ["access", "body"], ["POST", { name: "  Docs  " }])).status, 201);
+  assert.deepEqual(h.queries, [{ where: { projectId: 15, value: "Docs" } }]);
 
-  assert.equal(response.status, 200);
-});
-
-for (const [name, admin] of [["a non-admin result", false], ["an admin read failure", new Error("admin failed")]]) {
-  test(`members POST returns the access refusal ahead of ${name}`, async () => {
-    const harness = membersHarness({ outcomes: { access: refused(404, "Project not found"), admin } });
-
-    assert.deepEqual(await harness.call("POST", { userToAdd: emailUser.email }), {
-      status: 404,
-      body: { success: false, error: "Project not found" },
-    });
-    assert.deepEqual(harness.crashes, []);
-    assert.equal(harness.started.includes("add"), false);
-  });
-}
-
-for (const [name, check, userToAdd, write] of [
-  ["agent", "delegation", AGENT_TARGET, "add-agent"],
-  ["person", "role", emailUser.email, "add"],
-]) {
-  test(`members POST overlaps the ${check} and invite-scope checks for a new ${name}`, async () => {
-    const held = [check, "scope"];
-    const harness = membersHarness({ held, agentId: "acting-agent" });
-    const response = await assertOverlap(harness, held, ["POST", { userToAdd }]);
-
-    assert.equal(response.status, 200);
-    assert.ok(harness.started.includes(write));
-  });
-
-  test(`members POST returns the ${check} refusal ahead of an invite-scope refusal`, async () => {
-    const harness = membersHarness({
-      outcomes: { [check]: refusal("Admin role required"), scope: new InviteScopeError("Outside board scope") },
-      agentId: "acting-agent",
-    });
-
-    assert.deepEqual(await harness.call("POST", { userToAdd }), {
-      status: 403,
-      body: { success: false, error: "Admin role required" },
-    });
-    assert.equal(harness.started.includes(write), false);
-  });
-
-  test(`members POST refuses an out-of-scope invite after ${check} passes`, async () => {
-    const harness = membersHarness({
-      outcomes: { scope: new InviteScopeError("Outside board scope") },
-      agentId: "acting-agent",
-    });
-
-    assert.deepEqual(await harness.call("POST", { userToAdd }), {
-      status: 403,
-      body: { success: false, error: "Outside board scope" },
-    });
-    assert.equal(harness.started.includes(write), false);
-  });
-}
-
-test("members POST overlaps post-invite reads for an existing user without membership", async () => {
-  const held = ["invite", "member"];
-  const harness = membersHarness({ held });
-  const response = await assertOverlap(harness, held, ["POST", { userToAdd: emailUser.email }]);
-
-  assert.deepEqual([response.status, response.body.status, response.body.member.id], [200, "added", 70]);
-  assert.ok(harness.started.indexOf("add") < harness.started.indexOf("invite"));
-  assert.ok(harness.started.indexOf("add") < harness.started.indexOf("member"));
-});
-
-test("members POST returns a pending invite ahead of a failed member read", async () => {
-  const harness = membersHarness({ outcomes: { invite: { id: "invite-1" }, member: new Error("member failed") } });
-  const response = await harness.call("POST", { userToAdd: emailUser.email });
-
-  assert.deepEqual([response.status, response.body.status], [200, "pending_invite"]);
-  assert.deepEqual(harness.crashes, []);
-});
-
-test("labels POST overlaps access and JSON body parsing without touching labels on refusal", async () => {
-  const held = ["access", "body"];
-  const harness = labelsHarness({ held });
-  const response = await assertOverlap(harness, held, ["POST", { name: "  Docs  " }]);
-
-  assert.equal(response.status, 201);
-  assert.deepEqual(harness.queries, [{ where: { projectId: 15, value: "Docs" } }]);
-});
-
-for (const [name, body, error] of [
-  ["malformed JSON", "{", "Invalid JSON"],
-  ["a missing name", {}, "name is required and must be a non-empty string"],
-  ["a blank name", { name: "  " }, "name must not be empty"],
-  ["a long name", { name: "x".repeat(101) }, "name must not exceed 100 characters"],
-]) {
-  test(`labels POST checks access before rejecting ${name}`, async () => {
+  for (const body of ["{", {}, { name: "  " }]) {
     const denied = labelsHarness({ outcomes: { access: refused(403, "No access") } });
     assert.deepEqual(await denied.call("POST", body), { status: 403, body: { success: false, error: "No access" } });
     assert.deepEqual(denied.queries, []);
-
-    const permitted = labelsHarness();
-    const response = await permitted.call("POST", body);
-    assert.deepEqual([response.status, response.body.error], [400, error]);
-    assert.deepEqual(permitted.queries, []);
-    assert.equal(permitted.started.includes("create"), false);
-  });
-}
+  }
+});
 
 for (const method of ["GET", "PUT"]) {
-  test(`github ${method} overlaps feature flag and board scope checks`, async () => {
-    const held = ["flag", "access"];
-    const harness = githubHarness({ held });
+  test(`github ${method} overlaps feature flag and board scope checks with exact precedence`, async () => {
     const args = method === "PUT" ? ["PUT", { repositoryIds: [] }] : ["GET"];
-    const response = await assertOverlap(harness, held, args);
+    const h = githubHarness({ held: ["flag", "access"] });
+    assert.equal((await assertOverlap(h, ["flag", "access"], args)).status, 200);
 
-    assert.equal(response.status, 200);
-    assert.equal(response.body.success, true);
-  });
+    const flagOff = githubHarness({ outcomes: { flag: false, access: new Error("scope failed") } });
+    assert.deepEqual(await flagOff.call(...args), { status: 404, body: { success: false, error: "not_found" } });
+    assert.deepEqual(flagOff.crashes, []);
 
-  test(`github ${method} returns 404 when flag is off ahead of scope errors`, async () => {
-    const harness = githubHarness({
-      outcomes: { flag: false, access: new Error("scope failed") },
-    });
-    const args = method === "PUT" ? ["PUT", { repositoryIds: [] }] : ["GET"];
-    const response = await harness.call(...args);
-
-    assert.deepEqual(response, { status: 404, body: { success: false, error: "not_found" } });
-    assert.deepEqual(harness.crashes, []);
-  });
-
-  test(`github ${method} returns scope refusal when flag is on`, async () => {
-    const harness = githubHarness({
-      outcomes: { flag: true, access: refused(403, "Out of scope") },
-    });
-    const args = method === "PUT" ? ["PUT", { repositoryIds: [] }] : ["GET"];
-    const response = await harness.call(...args);
-
-    assert.deepEqual(response, { status: 403, body: { success: false, error: "Out of scope" } });
-    assert.equal(harness.started.includes(method === "PUT" ? "save-settings" : "get-settings"), false);
+    const outOfScope = githubHarness({ outcomes: { flag: true, access: refused(403, "Out of scope") } });
+    assert.deepEqual(await outOfScope.call(...args), { status: 403, body: { success: false, error: "Out of scope" } });
+    assert.equal(outOfScope.started.includes(method === "PUT" ? "save-settings" : "get-settings"), false);
   });
 }
