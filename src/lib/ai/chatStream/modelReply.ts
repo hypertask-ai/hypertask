@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { backgroundClaudeModelEnabled, haiku55ModelEnabled } from "@/app/api/ai/_lib/planGate";
 import { resolveAiFallbackCredential, getByokOrTeamGatewayApiKeyForModelOption, resolveForcedTeamKey, ForcedTeamKeyError } from "@/app/api/ai/_lib/byokKeys";
@@ -281,7 +282,7 @@ export async function generateModelReply(state: StreamState, inputs: { instructi
       writeToolNames,
       reachedStepLimit,
       maxToolSteps,
-      currentUserId: dbUser.id,
+      currentUserId: dbUser.id as UserId,
     });
     inputs.onContent?.(fallback);
     state.send("content", { content: fallback });

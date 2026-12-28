@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 
 
 import prisma from "@/lib/prisma";
@@ -45,7 +46,7 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
         if (
           await isAiChatCancellationRequested(
             streamLease.redis,
-            dbUser.id,
+            dbUser.id as UserId,
             body.session_id,
             streamId,
           )
@@ -115,7 +116,7 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
   const stopCancellationWatch = body.session_id && streamId
     ? watchAiChatCancellation(
       streamLease.redis,
-      dbUser.id,
+      dbUser.id as UserId,
       body.session_id,
       streamId,
       () => {

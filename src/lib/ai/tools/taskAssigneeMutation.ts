@@ -1,5 +1,5 @@
 import { agentIdSchema, userIdSchema } from "@/lib/identity";
-import { type ToolTaskIdentifierInput, resolveUserIds } from "@/app/api/ai/chat/stream/bulkTools";
+import { type ProjectAssigneeIdentity, type ToolTaskIdentifierInput, resolveUserIds } from "@/app/api/ai/chat/stream/bulkTools";
 import { getProjectMembers } from "@/utils/controllers/projects/getProjectMembers";
 
 import prisma from "@/lib/prisma";
@@ -52,8 +52,8 @@ export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, i
     }
     const userResolution = resolveUserIds(
       input,
-      user.id,
-      memberResult.members
+      user.id as UserId,
+      memberResult.members as ProjectAssigneeIdentity[]
     );
     const taskFailures: {
       task_id: number;

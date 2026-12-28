@@ -1,9 +1,9 @@
-import type { ProjectId, UserId } from "@/lib/ids";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { tool } from "ai";
 import { inlineAgentImageFields } from "./schemas";
 import { z } from "zod";
-import { resolveBulkTaskTargets, buildBulkOperationKey, bulkOperationSubjectKeys } from "@/app/api/ai/chat/stream/bulkTools";
+import { type BulkTaskIdentifierInput, resolveBulkTaskTargets, buildBulkOperationKey, bulkOperationSubjectKeys } from "@/app/api/ai/chat/stream/bulkTools";
 import { requireCrossMessageConfirmation } from "@/lib/ai/bulkConfirmation";
 import prisma from "@/lib/prisma";
 import { buildMcpTaskUrl } from "@/lib/mcp/boards/links";
@@ -78,7 +78,7 @@ export function createAddCommentTool(context: ToolContext) {
         if (actingAgentId && input.kind === undefined && (input.images?.length || input.image_urls?.length)) {
           return { success: false, error: AGENT_LOG_NO_FILES, field: "kind" };
         }
-        const targets = resolveBulkTaskTargets(input);
+        const targets = resolveBulkTaskTargets(input as typeof input & BulkTaskIdentifierInput);
         const settledValue = <T,>(result: PromiseSettledResult<T>): T => {
           if (result.status === "rejected") throw result.reason;
           return result.value;
@@ -119,7 +119,7 @@ export function createAddCommentTool(context: ToolContext) {
         if (targets.length >= 4 || input.confirmed !== undefined || bulkPreviewsIssued.has(operationKey)) {
           const operationSubjects = operationTargets.map(({ identifier, resolution }) => ({
             identifier,
-            resolvedTaskId: resolution.task?.id ?? null,
+            resolvedTaskId: resolution.task?.id as TaskId | undefined ?? null,
           }));
           if (
             await requireCrossMessageConfirmation({

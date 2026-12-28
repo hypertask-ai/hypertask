@@ -2,7 +2,7 @@ import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { hostInlineScreenshots, inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { creationScreenshotCandidates, guaranteeCreationScreenshots } from "@/lib/media/inlineAgentImages";
 import type { TaskWriterCustomFieldValue } from "@/lib/ai/taskWriterCustomFields";
-import type { AgentId, ProjectId, SectionId, UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { buildBulkOperationKey } from "@/app/api/ai/chat/stream/bulkTools";
@@ -278,7 +278,7 @@ export function createCreateTaskTool(context: ToolContext) {
                 expectedDescription: "",
                 expectedProjectId: input.project_id,
                 expectedStatus: "Normal",
-              })({ task_id: earlyTask.id, project_id: input.project_id });
+              })({ task_id: earlyTask.id as TaskId, project_id: input.project_id as ProjectId });
               if (!update.success) throw new Error("error" in update ? update.error : "Failed to finish the description");
               task = earlyTask;
               updatedResult = update;
