@@ -3,11 +3,11 @@ import prisma from "@/lib/prisma";
 import { reportError } from "@/lib/errors/reportError";
 
 export type AiUsageRecord = {
-  userId: UserId | number | null;
-  teamId?: TeamId | string | null;
-  projectId?: ProjectId | number | null;
-  taskId?: TaskId | number | null;
-  agentId?: AgentId | string | null;
+  userId: UserId | null;
+  teamId?: TeamId | null;
+  projectId?: ProjectId | null;
+  taskId?: TaskId | null;
+  agentId?: AgentId | null;
   provider: string;
   model: string;
   feature: string;

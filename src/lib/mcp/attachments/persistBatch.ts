@@ -16,7 +16,7 @@ export type AttachmentPersistenceClient = Pick<
 export async function persistAttachmentRows(
   db: AttachmentPersistenceClient,
   uploads: UploadedAttachmentSpec[],
-  target: { taskId: TaskId | number; commentId: CommentId | number | null; descriptionId: string | null; inlineImages?: boolean; planLimitContext?: PlanLimitContext; userId?: UserId | number; agentId?: AgentId | string | null; teamScope?: AgentTokenTeamScope | null }
+  target: { taskId: TaskId; commentId: CommentId | null; descriptionId: string | null; inlineImages?: boolean; planLimitContext?: PlanLimitContext; userId?: UserId; agentId?: AgentId | null; teamScope?: AgentTokenTeamScope | null }
 ): Promise<StoredAttachmentResult[]> {
   const stored: StoredAttachmentResult[] = [];
 

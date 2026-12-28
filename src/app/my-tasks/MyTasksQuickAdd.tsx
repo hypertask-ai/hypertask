@@ -23,7 +23,7 @@ type Props = {
   activeViewId: number | null;
   viewConfig: MyTasksViewConfig;
   scopes: readonly MyTasksScope[];
-  accessibleProjectIds: readonly number[];
+  accessibleProjectIds: readonly ProjectId[];
   onPersistDefaultBoard: (
     viewId: number | null,
     defaultBoardId: number,
@@ -185,7 +185,7 @@ const MyTasksQuickAdd = ({
     }
   };
 
-  const writableIds = new Set(accessibleProjectIds);
+  const writableIds = new Set<number>(accessibleProjectIds);
   const pickerProjects = (projects as IProject[]).filter(
     (project) => writableIds.size === 0 || writableIds.has(project.id),
   );

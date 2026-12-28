@@ -21,7 +21,7 @@ test("hypertask_list_custom_fields scopes to boards the user can access", () => 
 
   assert.match(
     body,
-    /validateProjectAccess\(input\.project_id, user\.id\)/,
+    /validateProjectAccess\(input\.project_id as ProjectId, user\.id as UserId\)/,
     "must gate access with validateProjectAccess (getProjectWhere), matching sibling project-scoped tools",
   );
   assert.match(

@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { TaskId, UserId } from "@/lib/ids";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { backgroundClaudeModelEnabled, haiku55ModelEnabled } from "@/app/api/ai/_lib/planGate";
 import { resolveAiFallbackCredential, getByokOrTeamGatewayApiKeyForModelOption, resolveForcedTeamKey, ForcedTeamKeyError } from "@/app/api/ai/_lib/byokKeys";
@@ -37,7 +37,7 @@ export async function generateModelReply(state: StreamState, inputs: { instructi
   const modelInstructions = `${instructions}\n\nOnly the listed tools are immediately available. For other actions, find the tool with hypertask_search_tools, then call hypertask_describe_tool with its exact name before calling it. Describing a tool does not execute the requested action.`;
 
   const handleModelError = async (error: unknown) => {
-    error = await normalizeProviderAuthError(error, dbUser.id);
+    error = await normalizeProviderAuthError(error, dbUser.id as UserId);
     state.recordTurnOutcome(state.cancelled ? "cancelled" : "failed", error);
     if (state.errorSent) return;
     state.errorSent = true;
@@ -99,10 +99,10 @@ export async function generateModelReply(state: StreamState, inputs: { instructi
     reachedStepLimit = false;
     let fallbackError: unknown;
     configureAiModelUsage(state.selected.model, {
-      userId: dbUser.id,
+      userId: dbUser.id as UserId,
       teamId: gatewayTags.teamId ?? null,
       projectId: usageProjectId,
-      taskId: contextTaskId,
+      taskId: contextTaskId as TaskId | null,
       agentId: actingAgent?.id ?? null,
       provider: state.selected.usageProvider,
       feature: "chat",
@@ -256,7 +256,7 @@ export async function generateModelReply(state: StreamState, inputs: { instructi
           state.send("content", { content: retryText });
         }
       } catch (retryError) {
-        const normalized = await normalizeProviderAuthError(retryError, dbUser.id);
+        const normalized = await normalizeProviderAuthError(retryError, dbUser.id as UserId);
         if (normalized instanceof Error && normalized.name === "AiProviderAuthenticationError") {
           await handleModelError(normalized);
           return;

@@ -4,14 +4,14 @@ import globalAPIHandlers from "@/utils/api/global";
 import type { ProjectId, UserId } from "@/lib/ids";
 
 export const taskProjectFallbackQueryKey = (
-  userId: UserId | number | null | undefined,
-  projectId: ProjectId | number | null | undefined,
+  userId: UserId | null | undefined,
+  projectId: ProjectId | null | undefined,
 ) => ["taskProjectFallback", userId ?? null, projectId ?? null] as const;
 
 export function useTaskProjectFallback(
   currentProject: IProject | null,
-  taskProjectId: ProjectId | number | null | undefined,
-  userId: UserId | number | null | undefined,
+  taskProjectId: ProjectId | null | undefined,
+  userId: UserId | null | undefined,
   enabled: boolean,
 ): { project: IProject | null; isLoading: boolean; isError: boolean; error: unknown } {
   const shouldFetch =

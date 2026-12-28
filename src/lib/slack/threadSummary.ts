@@ -1,4 +1,4 @@
-import type { TeamId, ProjectId, TaskId } from "@/lib/ids";
+import type { TeamId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import {
   resolveAiModel as resolveLegacyAiModel,
@@ -58,10 +58,10 @@ export type SlackThreadSummaryContext = {
   aiProviderSettings: unknown;
   botToken: string;
   channelId: string;
-  installedByUserId: number;
-  projectId: ProjectId | number | null;
-  taskId?: TaskId | number | null;
-  teamId: TeamId | string;
+  installedByUserId: UserId;
+  projectId: ProjectId | null;
+  taskId?: TaskId | null;
+  teamId: TeamId;
   threadTs: string;
   userNameCache: Map<string, Promise<string>>;
 };
