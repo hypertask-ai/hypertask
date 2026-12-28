@@ -107,30 +107,39 @@ test("comments getAll GET joins task, assignees and project", async () => {
   ]);
 });
 
-test("completeOnboardingStep1 POST joins settings and provisions the loaded user", async () => {
+test("completeOnboardingStep1 POST joins settings and provisions the session user", async () => {
   const user = { id: 7, UserSetting: { favorites: [] } };
   const workspace = { Team: { id: "team-1" }, Project: null };
   const provisioned = [];
-  const { subject, calls } = loadWithQuery(
-    "src/pages/api/users/completeOnboardingStep1.ts",
-    "user",
-    "findUnique",
-    user,
-    {
-      "@/lib/auth/session": { SESSION_COOKIE: "ht_session" },
-      "@/models/model": {},
-      "@/utils/controllers/users/provisionFirstWorkspace": {
-        provisionFirstWorkspace: async (...args) => {
-          provisioned.push(args);
-          return workspace;
+  const userQueries = [];
+  const { default: subject } = loadModule("src/pages/api/users/completeOnboardingStep1.ts", {
+    "@/lib/prisma": {
+      default: {
+        user: {
+          findUnique: async (query) => {
+            userQueries.push(query);
+            return user;
+          },
         },
+        team: { findFirst: async () => null },
       },
     },
-  );
+    "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
+    "@/utils/controllers/users/provisionFirstWorkspace": {
+      provisionFirstWorkspace: async (...args) => {
+        provisioned.push(args);
+        return workspace;
+      },
+    },
+  });
   const response = createResponse();
 
   await subject(
-    { method: "POST", cookies: {}, body: { userId: 7, teamTitle: "Team" } },
+    {
+      method: "POST",
+      headers: {},
+      body: { teamTitle: "Team", companySize: "Just me", companyRole: "Freelancer" },
+    },
     response,
   );
 
@@ -138,7 +147,7 @@ test("completeOnboardingStep1 POST joins settings and provisions the loaded user
   assert.deepEqual(response.body, { response: workspace });
   assert.equal(provisioned.length, 1);
   assert.equal(provisioned[0][0], user);
-  assert.deepEqual(calls, [
+  assert.deepEqual(userQueries, [
     {
       relationLoadStrategy: "join",
       where: { id: 7 },

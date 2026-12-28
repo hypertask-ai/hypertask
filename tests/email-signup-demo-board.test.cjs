@@ -29,7 +29,7 @@ function loadFlags(relativePath) {
 }
 
 function makeHarness({ guestBoard = true, existing = false, memberships = 0, flagMode = 'EVERYONE', skipOnboarding = true, failProvision = false, failAdoption = false } = {}) {
-  const calls = { provision: [], flags: [], mutations: [], emails: [] }
+  const calls = { provision: [], flags: [], mutations: [], emails: [], userLookups: [] }
   const user = {
     id: userId, accountId: 'account-new', uid: 'email-test', email: 'new@example.test', displayName: 'New',
     UserSetting: { id: 101, isVerified: true, onboardingTourStatus: true, onboardingTutorialStatus: true },
@@ -42,7 +42,10 @@ function makeHarness({ guestBoard = true, existing = false, memberships = 0, fla
   const prisma = {
     user: {
       findFirst: async () => existing ? user : null,
-      findUnique: async ({ where }) => where.id === guestId ? guest : user,
+      findUnique: async ({ where }) => {
+        calls.userLookups.push(where.id)
+        return where.id === guestId ? guest : user
+      },
       update: async ({ where, data }) => {
         if (where.id === guestId) Object.assign(guest, data)
         return user
@@ -51,6 +54,10 @@ function makeHarness({ guestBoard = true, existing = false, memberships = 0, fla
     userSetting: { update: async () => user.UserSetting },
     googleAccount: { findFirst: async () => ({ id: user.accountId, stripe_customer_id: 'customer-test' }) },
     team: {
+      findFirst: async ({ where }) => {
+        const ownerAccountId = where.googleAccount.userId === guestId ? 'account-guest' : user.accountId
+        return teams.find((team) => team.googleAccountId === ownerAccountId) ?? null
+      },
       create: async ({ data }) => {
         const team = { id: `team-${teams.length}`, ...data }
         teams.push(team)
@@ -173,15 +180,6 @@ async function runRoute(routeName, options = {}) {
   process.env.RESEND_API_KEY = 'test-only-not-a-real-credential'
   global.fetch = async () => new Response(JSON.stringify(harness.projects.filter((project) => project.ownerId === userId)))
   try {
-    if (routeName === 'completeOnboardingStep1') {
-      const { default: handler } = loadTs('src/pages/api/users/completeOnboardingStep1.ts', harness.aliases)
-      const response = { status(value) { this.statusCode = value; return this }, json(value) { this.body = value; return this } }
-      await handler({ method: 'POST', cookies: { ht_session: options.guestBoard === false ? undefined : 'guest-session' }, body: {
-        userId, teamTitle: 'MyTeam', companySize: 'Just me', companyRole: 'Founder',
-      } }, response)
-      assert.equal(response.statusCode, 200)
-      return { ...harness, body: response.body }
-    }
     const { POST } = loadTs(`src/app/api/auth/${routeName}/route.ts`, harness.aliases)
     const response = await POST(new NextRequest(`https://app.hypertask.ai/api/auth/${routeName}`, {
       method: 'POST',
@@ -207,7 +205,7 @@ async function runRoute(routeName, options = {}) {
   }
 }
 
-for (const route of ['verify-email-token', 'verify-code', 'instant-signup', 'completeOnboardingStep1']) {
+for (const route of ['verify-email-token', 'verify-code', 'instant-signup']) {
   test(`${route}: adopts the demo workspace before onboarding without duplicate boards or starter tasks`, async () => {
     const result = await runRoute(route)
     assert.equal(result.projects.find((project) => project.id === demoBoardId).ownerId, userId)
@@ -220,9 +218,6 @@ for (const route of ['verify-email-token', 'verify-code', 'instant-signup', 'com
     if (route.startsWith('verify-')) {
       assert.equal(result.body.prevBoard.id, demoBoardId)
       assert.equal(result.response.cookies.get('previousBoard')?.value, `project-${demoBoardId}|&|`)
-    } else if (route === 'completeOnboardingStep1') {
-      assert.equal(result.body.response.Team.id, 'team-demo')
-      assert.equal(result.body.response.Project.id, demoBoardId)
     }
   })
 
@@ -231,11 +226,9 @@ for (const route of ['verify-email-token', 'verify-code', 'instant-signup', 'com
     assert.equal(result.calls.provision.length, 1)
     assert.equal(result.teams.length, 1)
     assert.equal(result.teams[0].title, 'MyTeam')
-    const expectsBoard = route !== 'completeOnboardingStep1'
-    assert.equal(result.projects.length, expectsBoard ? 1 : 0)
-    assert.equal(result.tasks.filter((task) => task.title === connectTaskTitle).length, expectsBoard ? 1 : 0)
-    if (expectsBoard) assert.equal(result.projects[0].title, 'MyBoard')
-    else assert.equal(result.body.response.Project, null)
+    assert.equal(result.projects.length, 1)
+    assert.equal(result.tasks.filter((task) => task.title === connectTaskTitle).length, 1)
+    assert.equal(result.projects[0].title, 'MyBoard')
   })
 
   test(`${route}: existing board owners never receive the guest workspace`, async () => {
@@ -243,7 +236,7 @@ for (const route of ['verify-email-token', 'verify-code', 'instant-signup', 'com
     assert.equal(result.projects.find((project) => project.id === demoBoardId).ownerId, guestId)
     assert.equal(result.guest.uid, 'guest_test')
     assert.deepEqual(result.calls.mutations, [])
-    assert.equal(result.calls.provision.length, route === 'completeOnboardingStep1' ? 1 : 0)
+    assert.equal(result.calls.provision.length, 0)
   })
 }
 
@@ -267,6 +260,89 @@ for (const route of ['verify-email-token', 'verify-code']) {
     const result = await runRoute(route, { skipOnboarding: false })
     assert.equal(result.projects[0].ownerId, userId)
     assert.equal(result.calls.provision.length, 0)
+  })
+}
+
+const onboardingBody = { teamTitle: 'Acme', companySize: 'Just me', companyRole: 'Founder' }
+const onboardingSessions = new Map([['ht_session=user-session', userId], ['ht_session=guest-session', guestId]])
+
+function setupOnboardingStep1(t, options) {
+  t.mock.method(console, 'log', () => {})
+  const harness = makeHarness(options)
+  const { default: handler } = loadTs('src/pages/api/users/completeOnboardingStep1.ts', {
+    ...harness.aliases,
+    '@/lib/auth/getSessionUser': {
+      getSessionUser: async (headers) => {
+        const sessionUserId = onboardingSessions.get(headers.get('cookie'))
+        return sessionUserId === undefined ? null : { userId: sessionUserId, teamScope: null, source: 'legacy', needsBridge: true }
+      },
+    },
+  })
+  const post = async (body, session) => {
+    const response = { status(value) { this.statusCode = value; return this }, json(value) { this.body = value; return this } }
+    const headers = session ? { cookie: `ht_session=${session}` } : {}
+    await handler({ method: 'POST', headers, cookies: session ? { ht_session: session } : {}, body }, response)
+    return response
+  }
+  return { ...harness, post }
+}
+
+test('completeOnboardingStep1: refuses a caller without a session even when the body names a user', async (t) => {
+  const { post, calls, teams } = setupOnboardingStep1(t, { guestBoard: false })
+  const response = await post({ ...onboardingBody, userId })
+  assert.equal(response.statusCode, 401)
+  assert.deepEqual(calls.userLookups, [])
+  assert.equal(calls.provision.length, 0)
+  assert.equal(teams.length, 0)
+})
+
+test('completeOnboardingStep1: provisions the session user and ignores a spoofed body userId', async (t) => {
+  const { post, calls, teams, projects } = setupOnboardingStep1(t, { guestBoard: false })
+  const response = await post({ ...onboardingBody, userId: guestId }, 'user-session')
+  assert.equal(response.statusCode, 200)
+  assert.deepEqual(calls.userLookups, [userId])
+  assert.deepEqual(calls.provision.map(([owner]) => owner.id), [userId])
+  assert.deepEqual(teams.map(({ title, googleAccountId }) => ({ title, googleAccountId })), [{ title: 'Acme', googleAccountId: 'account-new' }])
+  assert.equal(projects.length, 0)
+  assert.equal(response.body.response.Team.title, 'Acme')
+  assert.equal(response.body.response.Project, null)
+})
+
+test('completeOnboardingStep1: a guest session cannot move its boards into the account named in the body', async (t) => {
+  const { post, calls, guest, projects } = setupOnboardingStep1(t)
+  const response = await post({ ...onboardingBody, userId }, 'guest-session')
+  assert.equal(response.statusCode, 200)
+  assert.equal(response.body.response.Team.id, 'team-demo')
+  assert.equal(projects.find((project) => project.id === demoBoardId).ownerId, guestId)
+  assert.equal(guest.uid, 'guest_test')
+  assert.deepEqual(calls.mutations, [])
+  assert.deepEqual(calls.userLookups, [guestId])
+  assert.equal(calls.provision.length, 0)
+})
+
+test('completeOnboardingStep1: repeating the step returns the team already owned', async (t) => {
+  const { post, calls, teams } = setupOnboardingStep1(t, { guestBoard: false })
+  const first = await post(onboardingBody, 'user-session')
+  const second = await post(onboardingBody, 'user-session')
+  assert.equal(first.statusCode, 200)
+  assert.equal(second.statusCode, 200)
+  assert.equal(second.body.response.Team.id, first.body.response.Team.id)
+  assert.equal(second.body.response.Project, null)
+  assert.equal(calls.provision.length, 1)
+  assert.equal(teams.length, 1)
+})
+
+for (const [label, body] of [
+  ['a missing body', undefined],
+  ['a blank team name', { ...onboardingBody, teamTitle: '   ' }],
+  ['a non-text team name', { ...onboardingBody, teamTitle: { contains: 'a' } }],
+  ['an unknown field', { ...onboardingBody, boardTitle: 'Other' }],
+]) {
+  test(`completeOnboardingStep1: rejects ${label}`, async (t) => {
+    const { post, calls } = setupOnboardingStep1(t, { guestBoard: false })
+    const response = await post(body, 'user-session')
+    assert.equal(response.statusCode, 400)
+    assert.equal(calls.provision.length, 0)
   })
 }
 
