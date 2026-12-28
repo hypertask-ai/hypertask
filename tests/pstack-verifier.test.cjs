@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 
 const journeyLib = require("../scripts/lib/pstack-journeys.cjs");
+const { ciReply, requiredCi } = require("./helpers/required-ci.cjs");
 const load = () => import("../scripts/pstack-verifier.mjs");
 const binding = { sha: "a".repeat(40), run: "9", attempt: "1" };
 const plan = (actions, extra = {}) => ({ ...binding, actions, expect: [], authorFamilies: ["grok"], verifierModel: "deepseek/deepseek-v4.1-flash", ...extra });
@@ -1218,7 +1219,7 @@ test("github calls read GH_TOKEN and ignore GITHUB_TOKEN", async () => {
 });
 
 test("a run posts only when it owns the newest verifier status", async () => {
-  const { postCommand } = await load();
+  const { postCommand, REQUIRED_CI_CONTEXTS } = await load();
   const sha = "c".repeat(40), posts = [];
   const open = { state: "open", draft: false, base: { ref: "production" }, head: { sha, repo: { full_name: "acme/app" } } };
   const fs = require("node:fs"), work = fs.mkdtempSync(`${require("node:os").tmpdir()}/pv-`);
@@ -1239,6 +1240,8 @@ test("a run posts only when it owns the newest verifier status", async () => {
         const url = String(args[1]);
         if (url === "repos/acme/app/pulls/5") return JSON.stringify(pull);
         if (url === statusesUrl) return JSON.stringify(statuses);
+        const ci = ciReply(url, `repos/acme/app/commits/${sha}`, requiredCi(REQUIRED_CI_CONTEXTS));
+        if (ci) return ci;
         throw new Error(url);
       },
     });
@@ -2124,6 +2127,7 @@ test("docs and bot shortcuts skip the model only for the sets decide accepts", a
         if (url === "repos/acme/app/pulls/5") return JSON.stringify(open);
         if (url === `repos/acme/app/commits/${sha}/statuses`) return JSON.stringify(statusRows);
         if (url.startsWith(`repos/acme/app/commits/${sha}/check-runs`)) return JSON.stringify({ total_count: checkRuns.length, check_runs: checkRuns });
+        if (url === `repos/acme/app/commits/${sha}/status`) return JSON.stringify({ statuses: statusRows });
         throw new Error(url);
       },
     });

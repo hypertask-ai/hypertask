@@ -57,7 +57,6 @@ import type {
   ITaskWriterAttachment,
   ITaskWriterResult,
 } from "@/models/AI_Task_writer_model";
-import type { IAgent, IUser } from "@/models/model";
 import { extractTaskProperties, mergeMobileCreateTaskWriterResult } from "@/utils/aiWriterUtils";
 import InlineDraftAiFloat from "@/components/RTE/Components/InlineDraftAiFloat";
 import {
@@ -69,10 +68,16 @@ import {
 import { useNewTaskWriteChips } from "@/hooks/MultiPages/Tasks/useNewTaskWriteChips";
 import { getActiveColumnsViewFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import {
-  buildTaskWriterAutoDraftPrompt,
-  resolveCreateTaskWriterOpening,
-  resolveTaskWriterDescription,
-} from "@/lib/ai/taskWriterAutoDraft";
+  applyChangedFormProperties,
+  applyTaskWriterProperties,
+  describeMobileCreateForm,
+  listAssignableMembers,
+  readAiStepMs,
+  resolveCreateTaskWriterSeed,
+  startAiStepTimer,
+  toFormAttachments,
+  type PendingCreateTaskUpload,
+} from "@/lib/createTaskWriterDraft";
 import {
   completeTaskCreatePerformanceTrace,
   completeTaskCreatePerformanceTraceAfterElementRemoved,
@@ -141,13 +146,7 @@ const TiptapCreateTaskModal = () => {
   const [newCommentAttachments, setNewCommentAttachments] = useState<any[]>(
     formValues.attachments
   );
-  const pendingAttachmentUploadsRef = useRef(new Map<string, {
-    promise: Promise<void>;
-    resolve: () => void;
-    reject: (error: Error) => void;
-    failed: boolean;
-    seen: boolean;
-  }>());
+  const pendingAttachmentUploadsRef = useRef(new Map<string, PendingCreateTaskUpload>());
   const onFilesSelected = (files: File[], preparation?: Promise<FileItem[]>) => {
     if (attachmentComposerEpoch !== attachmentComposerEpochRef.current) return;
     files.forEach((file) => {
@@ -189,14 +188,6 @@ const TiptapCreateTaskModal = () => {
   );
   const { continueTourInModal, isTourActive, endTour } = useTourContext();
   const mobileWriterSave = Boolean(isMbl);
-  const startAiStepTimer = useCallback(
-    () => (typeof performance !== "undefined" ? performance.now() : null),
-    []
-  );
-  const readAiStepMs = useCallback(
-    (startedAt: number | null) => (startedAt === null || typeof performance === "undefined" ? null : performance.now() - startedAt),
-    []
-  );
   let composeShortcutCapture = true;
   composeShortcutCapture = false;
   if (!isMbl) composeShortcutCapture = false;
@@ -244,26 +235,10 @@ const TiptapCreateTaskModal = () => {
     if (shouldShowAiTaskWriter) aiPromptRef.current = undefined;
     setShouldShowAITaskWriter((current) => !current);
   };
-  const seedPrompt = aiPromptRef.current;
-  const taskWriterDescription = resolveTaskWriterDescription(
+  const { taskWriterDescription, taskWriterOpening } = resolveCreateTaskWriterSeed(
     editor?.getHTML(),
-    formValues.description,
-  );
-  const autoDraftPrompt = buildTaskWriterAutoDraftPrompt({
-    title: formValues.title,
-    description: taskWriterDescription,
-    board: formValues.currentProject?.title,
-    status: formValues.status,
-    assignees: formValues.assignees,
-    tags: formValues.tags,
-    priority: formValues.priority,
-    estimate: formValues.estimate,
-    dueDate: formValues.dueDate,
-    startDate: formValues.startDate,
-  });
-  const taskWriterOpening = resolveCreateTaskWriterOpening(
-    seedPrompt,
-    autoDraftPrompt,
+    formValues,
+    aiPromptRef.current,
   );
   useEffect(() => {
     if (!shouldShowAiTaskWriter) return;
@@ -312,19 +287,7 @@ const TiptapCreateTaskModal = () => {
     ["create-task-writer-assignees", projectId],
     projectId ?? 0,
   );
-  const projectAssignees = React.useMemo(() => {
-    const options: (IUser | IAgent)[] = [
-      ...(membersAndOwner?.members?.map(({ user }: { user: IUser }) => user) ??
-        []),
-      ...(membersAndOwner?.owner ? [membersAndOwner.owner] : []),
-      ...(membersAndOwner?.boardAgents ?? []),
-    ];
-    return Array.from(
-      new Map(
-        options.map((assignee) => [String(assignee.id), assignee]),
-      ).values(),
-    );
-  }, [membersAndOwner]);
+  const projectAssignees = React.useMemo(() => listAssignableMembers(membersAndOwner), [membersAndOwner]);
   const projectSections = React.useMemo(
     () => getActiveColumnsViewFromProject(projectForContext) ?? [],
     [projectForContext],
@@ -380,18 +343,7 @@ const TiptapCreateTaskModal = () => {
             if (result.title && !getCurrentTitle().trim()) {
               applyTaskWriterTitle(result.title);
             }
-            if (result.priority) handleChange("priority", result.priority);
-            if (result.estimate) handleChange("estimate", result.estimate);
-            if (result.tags) handleChange("tags", result.tags);
-            if (result.status) {
-              handleChange("status", {
-                ...result.status,
-                position: result.status.position ?? "top",
-              });
-            }
-            if (result.assignees) handleChange("assignees", result.assignees);
-            if (result.dueDate) handleChange("dueDate", result.dueDate);
-            if (result.startDate) handleChange("startDate", result.startDate);
+            applyTaskWriterProperties(result, handleChange);
           },
         };
       },
@@ -830,19 +782,7 @@ const TiptapCreateTaskModal = () => {
         editor?.commands.setContent(mergedFormValues.description);
         handleChange("description", mergedFormValues.description);
       }
-      for (const key of [
-        "priority",
-        "estimate",
-        "tags",
-        "assignees",
-        "dueDate",
-        "startDate",
-        "status",
-      ] as const) {
-        if (mergedFormValues[key] !== formValues[key]) {
-          handleChange(key, mergedFormValues[key]);
-        }
-      }
+      applyChangedFormProperties(formValues, mergedFormValues, handleChange);
       if (mergedFormValues.attachments !== formValues.attachments) {
         void callbackAttachments(mergedFormValues.attachments);
       }
@@ -862,47 +802,12 @@ const TiptapCreateTaskModal = () => {
   );
 
   const mobileCreateFormDescription = editor?.getText().trim() || "";
-  const mobileCreateFormProperties = [
-    formValues.status?.sectionTitle &&
-    formValues.status.sectionId !== openingSectionIdRef.current
-      ? `Section: ${formValues.status.sectionTitle}`
-      : undefined,
-    formValues.priority?.Priority_Value
-      ? `Priority: ${formValues.priority.Priority_Value}`
-      : undefined,
-    formValues.assignees.length
-      ? `Assignee: ${formValues.assignees.map((assignee) => assignee.displayName).join(", ")}`
-      : undefined,
-    formValues.tags?.length
-      ? `Labels: ${formValues.tags.map((tag) => tag.value).join(", ")}`
-      : undefined,
-    formValues.dueDate
-      ? `Due: ${formValues.dueDate.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
-      : undefined,
-    formValues.estimate?.estimate_full_value
-      ? `Size: ${formValues.estimate.estimate_full_value}`
-      : undefined,
-    formValues.startDate
-      ? `Start: ${formValues.startDate.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
-      : undefined,
-  ].filter((value): value is string => Boolean(value));
-  const mobileCreateAssigneeLabel = formValues.assignees.length
-    ? formValues.assignees
-        .map((assignee) => assignee.displayName)
-        .join(", ")
-    : "Assign";
-  const mobileCreateFormTitle = formValues.title.trim() || undefined;
-  const mobileCreateFormSummary =
-    hasOpenedClassicForm &&
-    (mobileCreateFormTitle ||
-      mobileCreateFormDescription ||
-      mobileCreateFormProperties.length > 0)
-      ? {
-          title: mobileCreateFormTitle,
-          description: mobileCreateFormDescription || undefined,
-          properties: mobileCreateFormProperties,
-        }
-      : undefined;
+  const { assigneeLabel: mobileCreateAssigneeLabel, formSummary: mobileCreateFormSummary } = describeMobileCreateForm(
+    formValues,
+    mobileCreateFormDescription,
+    openingSectionIdRef.current,
+    hasOpenedClassicForm,
+  );
   const mobileCreateTask = isMbl
     ? {
         boardLabel: formValues.currentProject?.title ?? "Choose board",
@@ -916,7 +821,6 @@ const TiptapCreateTaskModal = () => {
         onClose: () => closeHandler(false),
       }
     : undefined;
-
 
   const handleKeyDown = (e: any) => {
     var cmdControl = (isApple && e.metaKey) || (!isApple && e.ctrlKey);
@@ -1144,16 +1048,7 @@ const TiptapCreateTaskModal = () => {
                 AISaveHandler={(response, attachments) => {
                   closeAiTaskWriter();
                   editor?.commands.setContent(response);
-                  const mappedAttachments =
-                    attachments?.map((x, idx) => ({
-                      id: idx,
-                      file: {
-                        name: x.file.name,
-                        size: x.file.size,
-                        type: x.file.type,
-                        source: x.preview,
-                      },
-                    })) || [];
+                  const mappedAttachments = toFormAttachments(attachments);
                   editor?.commands.unsetHighlight();
                   setEditMode("Description");
                   handleChange("description", response);
@@ -1163,19 +1058,7 @@ const TiptapCreateTaskModal = () => {
                 returnTitleAndDescription={(title, description, props, note) => {
                   if (title) applyTaskWriterTitle(title);
                   recordTaskWriterDraft(note ?? "", { title, ...props });
-                  if (props?.priority) handleChange("priority", props.priority);
-                  if (props?.estimate) handleChange("estimate", props.estimate);
-                  if (props?.tags) handleChange("tags", props.tags);
-                  if (props?.status)
-                    handleChange("status", {
-                      ...props.status,
-                      position: props.status.position ?? "top",
-                    });
-                  if (props?.assignees)
-                    handleChange("assignees", props.assignees);
-                  if (props?.dueDate) handleChange("dueDate", props.dueDate);
-                  if (props?.startDate)
-                    handleChange("startDate", props.startDate);
+                  applyTaskWriterProperties(props, handleChange);
                 }}
                 attachments={newCommentAttachments}
                 returnUserInputHandler={handleSetUserInput}

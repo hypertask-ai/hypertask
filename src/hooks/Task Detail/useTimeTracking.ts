@@ -6,6 +6,7 @@ import { useRecoilValue } from "@/lib/state";
 import {
   connectRealtimeClient,
   releaseRealtimeClientIfIdle,
+  retainRealtimeChannel,
 } from "@/lib/realtime/client";
 import { TIME_EVENT, timeBoardChannel, timeTaskChannel } from "@/lib/realtime/shared";
 import { currentProjectAtom } from "@/store";
@@ -148,7 +149,7 @@ function useTimeChannel(channelName: string | null, invalidate: () => void) {
           releaseRealtimeClientIfIdle(client);
           return;
         }
-        const channel = client.subscribe(channelName);
+        const channel = retainRealtimeChannel(client, channelName);
         const fire = () => handler.current();
         channel.bind(TIME_EVENT, fire);
         let wasConnected = client.connection.state === "connected";
@@ -158,10 +159,8 @@ function useTimeChannel(channelName: string | null, invalidate: () => void) {
         };
         client.connection.bind("connected", onConnected);
         entry.release = () => {
-          channel.unbind(TIME_EVENT, fire);
           client.connection.unbind("connected", onConnected);
-          client.unsubscribe(channelName);
-          releaseRealtimeClientIfIdle(client);
+          channel.release();
         };
       })();
     }

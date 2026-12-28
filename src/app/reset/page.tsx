@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
-import axiosClient from "@/utils/axiosClient"
+import { httpClient } from "@/lib/api/httpClient"
 import { getUsersByEmailsForResetRoute } from "@/lib/constants/APIRouteConstants"
 import { IUser } from "@/models/model"
 import PasswordGate from "./components/PasswordGate"
@@ -23,7 +23,7 @@ export default function AdminResetTool() {
     const fetchUsers = async () => {
         const emails = ['valentin@tryhypertask.com', 'valentin@hypertasks.io', 'valentin.yeo@eduki.com', 'valentinyeo.ux@gmail.com', 'rodmentou@gmail.com', 'rodmentouuk@gmail.com', 'ai@rodrigonask.com']
         try {
-            const res = await axiosClient.post(getUsersByEmailsForResetRoute, { emails }, {
+            const res = await httpClient.post(getUsersByEmailsForResetRoute, { emails }, {
                 headers: { "x-admin-password": password }
             })
             return res.data.users ?? []
@@ -53,7 +53,7 @@ export default function AdminResetTool() {
         setPasswordError("")
 
         try {
-            await axiosClient.post("/admin/reset-auth", { password })
+            await httpClient.post("/admin/reset-auth", { password })
             setIsAuthenticated(true)
         } catch {
             setPasswordError("Invalid password. Access denied.")

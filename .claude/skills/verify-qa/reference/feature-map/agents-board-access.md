@@ -120,13 +120,18 @@ For HTPR-8861, use one recorded throwaway EXTERNAL agent owned by QA 985 on
 sandbox board 7049. Never rotate a fleet lead or an existing QA watcher.
 
 - Revoke only this run's fixture. The Access key panel says "No key. Generate
-  one to reconnect this agent." and permits Generate a key for everyone. Record
+  one to reconnect this agent." and permits Generate a key for everyone. That
+  button turns the agent on with `PATCH /api/agents/<id>` `{"revoked": false}`,
+  which returns the new key. Record
   the unchanged agent ID and board grants; do not capture the displayed credential.
 - Keep the new token in memory only. Verify `/api/mcp/hello` accepts it, and a
   previously issued token remains refused. Reload the owner detail: no plaintext
   token may return from the read API or remain visible after reload.
 - An agent session and a different owner cannot issue a login. Removed team
   bindings must fail closed rather than issuing an unbound credential.
+- Rotating a revoked agent is refused with 409 and changes nothing, on both
+  `POST /api/agents/<id>/mcp-token` and `POST /api/mcp/agents/rotate-token`
+  (HTPR-11135). Turning it on is the only way back.
 - CLI `agents rotate-token --id <fixture-id>` uses the same identity, with either
   an owner login or an authorized management key. Native `status` verifies the
   current credential with the server and exits nonzero for revoked logins;

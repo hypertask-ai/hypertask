@@ -84,16 +84,13 @@ export default async function handler(
 
       const existingLabel = await prisma.label.findUnique({
         where: { id: labelId },
-        select: { projectId: true, ai_prompt: true },
+        select: { projectId: true },
       });
       if (!existingLabel)
         return res.status(404).json({ message: "Label not found" });
       const existingLabelProjectId = existingLabel.projectId;
-      if (normalizedAiPrompt && existingLabelProjectId == null) {
-        return res.status(400).json({ message: "Label has no project" });
-      }
       if (
-        existingLabelProjectId != null &&
+        existingLabelProjectId == null ||
         !(await isProjectMember(existingLabelProjectId))
       ) {
         return res.status(403).json({ message: "Forbidden" });
@@ -105,34 +102,26 @@ export default async function handler(
           ? { ai_prompt: normalizedAiPrompt }
           : {}),
       };
-      const { updatedLabel, previousAiPrompt } = existingLabelProjectId == null
-        ? {
-            updatedLabel: await prisma.label.update({
-              where: { id: labelId },
-              data: updateData,
-            }),
-            previousAiPrompt: existingLabel.ai_prompt,
-          }
-        : await prisma.$transaction(async (tx) => {
-            await acquireBoardFilterWriteLock(tx, existingLabelProjectId);
-            const lockedLabel = await tx.label.findUnique({
-              where: { id: labelId },
-              select: { projectId: true, ai_prompt: true },
-            });
-            if (!lockedLabel || lockedLabel.projectId !== existingLabelProjectId) {
-              throw new LabelMutationError("Label not found", 404);
-            }
-            if (await isManagedSmartSplitLabel(tx, labelId, existingLabelProjectId)) {
-              throw new LabelMutationError("Manage this smart split from Manage views", 409);
-            }
-            return {
-              updatedLabel: await tx.label.update({
-                where: { id: labelId },
-                data: updateData,
-              }),
-              previousAiPrompt: lockedLabel.ai_prompt,
-            };
-          });
+      const { updatedLabel, previousAiPrompt } = await prisma.$transaction(async (tx) => {
+        await acquireBoardFilterWriteLock(tx, existingLabelProjectId);
+        const lockedLabel = await tx.label.findUnique({
+          where: { id: labelId },
+          select: { projectId: true, ai_prompt: true },
+        });
+        if (!lockedLabel || lockedLabel.projectId !== existingLabelProjectId) {
+          throw new LabelMutationError("Label not found", 404);
+        }
+        if (await isManagedSmartSplitLabel(tx, labelId, existingLabelProjectId)) {
+          throw new LabelMutationError("Manage this smart split from Manage views", 409);
+        }
+        return {
+          updatedLabel: await tx.label.update({
+            where: { id: labelId },
+            data: updateData,
+          }),
+          previousAiPrompt: lockedLabel.ai_prompt,
+        };
+      });
 
       const promptChanged =
         normalizedAiPrompt !== undefined &&
@@ -158,43 +147,38 @@ export default async function handler(
       if (!existingLabel) {
         return res.status(404).json({ message: "Label not found" });
       }
-      if (
-        existingLabel.projectId != null &&
-        !(await isProjectMember(existingLabel.projectId))
-      ) {
+      const actualProjectId = existingLabel.projectId;
+      if (actualProjectId == null || !(await isProjectMember(actualProjectId))) {
         return res.status(403).json({ message: "Forbidden" });
       }
       const deleted = await prisma.$transaction(async (tx) => {
-        const actualProjectId = existingLabel.projectId;
-        if (actualProjectId != null) {
-          await acquireBoardFilterWriteLock(tx, actualProjectId);
-          const lockedLabel = await tx.label.findUnique({
-            where: { id: labelId as string },
-            select: { id: true },
-          });
-          if (!lockedLabel) throw new LabelMutationError("Label not found", 404);
-          if (await isManagedSmartSplitLabel(tx, labelId as string, actualProjectId)) {
-            throw new LabelMutationError("Manage this smart split from Manage views", 409);
-          }
+        await acquireBoardFilterWriteLock(tx, actualProjectId);
+        const lockedLabel = await tx.label.findUnique({
+          where: { id: labelId as string },
+          select: { id: true },
+        });
+        if (!lockedLabel) throw new LabelMutationError("Label not found", 404);
+        if (await isManagedSmartSplitLabel(tx, labelId as string, actualProjectId)) {
+          throw new LabelMutationError("Manage this smart split from Manage views", 409);
+        }
 
-          const projectView = await tx.project_View.findFirst({
-            where: {
-              projectId: actualProjectId,
-            },
-            select: {
-              allViews: {
-                select: {
-                  id: true,
-                  board_filters: true,
-                },
+        const projectView = await tx.project_View.findFirst({
+          where: {
+            projectId: actualProjectId,
+          },
+          select: {
+            allViews: {
+              select: {
+                id: true,
+                board_filters: true,
               },
             },
-          });
+          },
+        });
 
-          if (projectView) {
-            for (const view of projectView.allViews) {
-              await filterAndRemoveTags(tx, view, labelId as string);
-            }
+        if (projectView) {
+          for (const view of projectView.allViews) {
+            await filterAndRemoveTags(tx, view, labelId as string);
           }
         }
 
@@ -209,12 +193,15 @@ export default async function handler(
       void broadcastBoardChange(deleted.projectId);
       return res.status(200).json(deleted);
     }
+
+    res.setHeader("Allow", "POST, DELETE");
+    return res.status(405).json({ message: "Method not allowed" });
   } catch (error) {
     console.error("[labels/updateLabel] request failed");
     if (error instanceof LabelMutationError) {
       return res.status(error.status).json({ message: error.message });
     }
-    return res.status(500).json(error);
+    return res.status(500).json({ message: "Internal server error" });
   }
 }
 

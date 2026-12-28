@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadModule } = require('./helpers/loadModule.cjs');
+const { stubFlags } = require('./helpers/flags.cjs');
 
 const ACCESS = { accessFor: 'user' };
 
@@ -104,6 +105,7 @@ test('bookmark lists only read tasks the user can access, and drop comments from
   const stubs = {
     '@/lib/prisma': { __esModule: true, default: prisma },
     '@/utils/controllers/projects/getAllIncludes': { projectContentAccessWhere: () => ACCESS },
+    '@/lib/flags': stubFlags({ 'htpr-11146-hide-trashed-nested': true }),
     './helper': { ...helper, fetchProjectIds: async () => [1], includeSavedContentComment: () => true },
   };
   const starred = await loadModule('src/utils/controllers/savedContent/getAllStarred.ts', stubs).getAllStarred(7);

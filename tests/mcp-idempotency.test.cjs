@@ -274,6 +274,18 @@ test("a retry 301 seconds after a server error is refused instead of written twi
   assert.deepEqual([response.status, body.code], [409, "idempotency_outcome_unknown"]);
 });
 
+test("an unknown outcome stays refused for as long as a saved response would be replayed", async (context) => {
+  let now = 0;
+  context.mock.method(Date, "now", () => now);
+  const redis = makeNxRedis();
+  await assert.rejects(createTask(redis, { title: "A" }, async () => { throw new Error("socket closed"); }));
+  now += 86_399_000;
+  const { body } = await refusalFrom(async () => redis, "k", { title: "A" }, mustNotRun);
+  assert.equal(body.code, "idempotency_outcome_unknown");
+  now += 2_000;
+  assert.deepEqual(await createTask(redis, { title: "A" }, async () => ({ task: { id: 2 } })), { task: { id: 2 } });
+});
+
 test("a saved write whose response could not be stored is never run again", async (context) => {
   context.mock.method(console, "warn", () => {});
   let now = 0;

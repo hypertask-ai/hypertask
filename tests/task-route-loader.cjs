@@ -70,7 +70,7 @@ function loadEndpoint(route, mocks = {}) {
   if (!fs.existsSync(path.join(root, appRoute))) return load(`src/pages/api/${route}.ts`, mocks).default;
   const { taskWriteHandler } = load("src/lib/api/task-writes/route.ts", mocks);
   let handler;
-  load(appRoute, { ...mocks, "@/lib/api/task-writes/appRoute": {
+  const routeModule = load(appRoute, { ...mocks, "@/lib/api/task-writes/appRoute": {
     appTaskWriteHandlers: (routes, options) => {
       const inner = taskWriteHandler(routes, options);
       handler = (req, res) => {
@@ -80,7 +80,7 @@ function loadEndpoint(route, mocks = {}) {
       return {};
     },
   } });
-  return handler;
+  return require("./helpers/app-route-pages.cjs").withNativeGet(handler, routeModule);
 }
 
 module.exports = { load, loadEndpoint, loadApiRoute: loadEndpoint, withStubs };

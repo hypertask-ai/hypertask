@@ -16,6 +16,7 @@ import {
   removeKeyboardShortcutTutorialQuery,
 } from '@/lib/tutorial/keyboardShortcutTutorial';
 import { findMcpRoute } from '@/lib/mcp/routeTable';
+import { attachRequestId } from '@/lib/api/requestId';
 import parityContract from '../config/parity/contract.json';
 
 const onboarding = "/onboarding"
@@ -46,7 +47,7 @@ function methodNotAllowedProblem(
   headers: Record<string, string> = {},
 ): NextResponse {
   const detail = `Method ${request.method.toUpperCase()} not allowed. Allowed: ${allow}`;
-  return NextResponse.json(
+  return attachRequestId(request, NextResponse.json(
     {
       success: false,
       code: 'method_not_allowed',
@@ -58,7 +59,7 @@ function methodNotAllowedProblem(
       instance: currentPath,
     },
     { status: 405, headers: { 'Content-Type': 'application/problem+json', Allow: allow, ...headers } },
-  );
+  ));
 }
 
 function mcpMethodNotAllowedResponse(request: NextRequest, currentPath: string): NextResponse | null {

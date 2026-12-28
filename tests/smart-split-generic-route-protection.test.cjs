@@ -99,7 +99,10 @@ const labelHandler = (writes, label, view, options = {}) => loadRoute(
               ai_prompt: label.ai_prompt,
             }),
             findMany: async () => [label],
-            update: async () => { writes.labelUpdate += 1; },
+            update: async () => {
+              writes.labelUpdate += 1;
+              return label;
+            },
             delete: async () => {
               writes.events?.push("label-delete");
               writes.labelDelete += 1;
@@ -332,7 +335,66 @@ test("a failed view-reference scrub prevents ordinary label deletion", async () 
   }, res);
 
   assert.equal(res.result.statusCode, 500);
+  assert.deepEqual(res.result.body, { message: "Internal server error" });
   assert.deepEqual(writes.events, ["lock", "view-update"]);
   assert.equal(writes.taskLabelDelete, 0);
   assert.equal(writes.labelDelete, 0);
+});
+
+const boardlessLabel = { ...ordinaryLabel, id: "boardless-label", projectId: null };
+
+for (const request of [
+  { name: "rename", method: "POST", body: { labelId: boardlessLabel.id, value: "Renamed" }, query: {} },
+  {
+    name: "rename with an AI prompt",
+    method: "POST",
+    body: { labelId: boardlessLabel.id, value: "Renamed", ai_prompt: "Tasks to sort" },
+    query: {},
+  },
+  { name: "delete", method: "DELETE", body: {}, query: { labelId: boardlessLabel.id } },
+  {
+    name: "delete naming a board the caller belongs to",
+    method: "DELETE",
+    body: {},
+    query: { labelId: boardlessLabel.id, projectId: "15" },
+  },
+]) {
+  test(`boardless label ${request.name} returns 403 without writes`, async () => {
+    const writes = { events: [], labelUpdate: 0, labelDelete: 0, taskLabelDelete: 0 };
+    const handler = labelHandler(writes, boardlessLabel, ordinaryView);
+    const res = response();
+
+    await handler({ ...request, headers: {} }, res);
+
+    assert.equal(res.result.statusCode, 403);
+    assert.deepEqual(res.result.body, { message: "Forbidden" });
+    assert.deepEqual(writes, { events: [], labelUpdate: 0, labelDelete: 0, taskLabelDelete: 0 });
+  });
+}
+
+test("ordinary label rename still saves for a board member", async () => {
+  const writes = { events: [], labelUpdate: 0, labelDelete: 0, taskLabelDelete: 0 };
+  const handler = labelHandler(writes, ordinaryLabel, ordinaryView);
+  const res = response();
+
+  await handler({
+    method: "POST",
+    body: { labelId: ordinaryLabel.id, value: "Renamed" },
+    query: {},
+    headers: {},
+  }, res);
+
+  assert.equal(res.result.statusCode, 200);
+  assert.deepEqual(writes, { events: ["lock"], labelUpdate: 1, labelDelete: 0, taskLabelDelete: 0 });
+});
+
+test("the label route answers an unsupported method with 405", async () => {
+  const writes = { events: [], labelUpdate: 0, labelDelete: 0, taskLabelDelete: 0 };
+  const handler = labelHandler(writes, ordinaryLabel, ordinaryView);
+  const res = response();
+
+  await handler({ method: "GET", body: {}, query: {}, headers: {} }, res);
+
+  assert.equal(res.result.statusCode, 405);
+  assert.deepEqual(writes, { events: [], labelUpdate: 0, labelDelete: 0, taskLabelDelete: 0 });
 });

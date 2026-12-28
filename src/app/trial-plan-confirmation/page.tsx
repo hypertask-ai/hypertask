@@ -7,75 +7,67 @@ import {
   generateCustomerPortalLink,
   hasSubscription,
 } from "@/lib/subscription";
+import type { OwnedStripeCustomerId } from "@/lib/ids";
+import type { IUser } from "@/models/model";
+import NoTrial from "./NoTrial";
 import TrialPlan from "./TrialPlan";
 import Success from "./SuccessPage";
-import getUserById from "@/utils/controllers/users/getById";
-import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Trial Plan",
 };
 
+type OwnedTeam = NonNullable<Awaited<ReturnType<typeof findTeam>>>;
+
+async function loadOwnedTrial(user: IUser, team: OwnedTeam) {
+  try {
+    const customerId = team.stripe_customer_id ||
+      ((await createCustomerIfNull(user.email ?? "", team.id)) as OwnedStripeCustomerId | undefined);
+    if (!customerId) return null;
+
+    const hasSub = await hasSubscription(team.id);
+    const manageLink = await generateCustomerPortalLink(customerId);
+    if (!manageLink) return null;
+
+    return {
+      hasSub,
+      manageLink,
+      teamInfo: {
+        teamTitle: team.title ?? "",
+        teamId: team.id,
+        totalSeats: team.totalSeats,
+        stripe_customer_id: customerId,
+        googleAccountId: team.googleAccountId,
+      },
+    };
+  } catch (error) {
+    console.error("trial-plan-confirmation: loading the trial failed", error);
+    return null;
+  }
+}
+
 export default async function Page(
   props: {
     searchParams: Promise<{
-      googleAccountId: string;
-      teamId: string;
-      teamTitle: string;
-      totalSeats: string;
-      stripe_customer_id: string;
-      session_id: string;
-      success: string;
+      session_id?: string;
+      success?: string;
     }>;
   }
 ) {
-  const searchParams = await props.searchParams;
+  const { session_id: sessionId, success } = await props.searchParams;
+  const user = await requireServerCookieUser();
 
-  const User = await requireServerCookieUser();
-  const userFromDB = await getUserById(User.id)
-  console.log("🚀 ~ userFromDB:", userFromDB)
-  var team: any;
-  if (
-    !User ||
-    !User.accountId ||
-    !searchParams.stripe_customer_id ||
-    !searchParams.totalSeats ||
-    !searchParams.googleAccountId
-  ) {
-    team = await findTeam(User);
-    console.log("🚀 ~ team:", team);
+  if (sessionId || success) {
+    const checkoutCustomerId = sessionId ? await checkTrialSuccess(sessionId) : "";
+    if (checkoutCustomerId && checkoutCustomerId === user.stripe_customer_id)
+      return <Success />;
+    return <>Something Went Wrong</>;
   }
 
-  try {
-    await createCustomerIfNull(User.email!, searchParams.teamId ?? team.id);
-  } catch (error) {
-    console.error("trial-plan-confirmation: customer provisioning failed", error);
-  }
+  if (!user.stripe_customer_id) return <NoTrial />;
+  const team = await findTeam(user);
+  if (team === null) return <NoTrial />;
 
-  console.log("🚀 ~ session_id:", searchParams.session_id);
-  const customerId = await checkTrialSuccess(searchParams.session_id as string);
-
-  const hasSub = await hasSubscription(searchParams.teamId ?? team.id);
-  console.log("🚀 ~ hasSub:", hasSub);
-
-  const manageLink = await generateCustomerPortalLink(
-    "" + (searchParams.stripe_customer_id ?? team.stripe_customer_id)
-  );
-  console.log("🚀 ~ manageLink:", manageLink);
-
-  const teamInfo = {
-    teamTitle: searchParams.teamTitle ?? team.title,
-    teamId: searchParams.teamId ?? team.id,
-    totalSeats: parseInt(searchParams.totalSeats ?? team.totalSeats),
-    stripe_customer_id:
-      searchParams.stripe_customer_id ?? team.stripe_customer_id,
-    googleAccountId: searchParams.googleAccountId ?? team.googleAccountId,
-  };
-
-  if (manageLink && User?.stripe_customer_id && !searchParams.session_id && !searchParams.success)
-    return (
-      <TrialPlan teamInfo={teamInfo} manageLink={manageLink} hasSub={hasSub} />
-    );
-  else if (customerId === User.stripe_customer_id) return <Success />;
-  else return <>Something Went Wrong</>;
+  const trial = team ? await loadOwnedTrial(user, team) : null;
+  return trial ? <TrialPlan {...trial} /> : <>Something Went Wrong</>;
 }

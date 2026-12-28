@@ -33,7 +33,7 @@ test("sign out drops the device token through the http client", async () => {
   const calls = [];
   const { handleHardReset } = loadModule("src/hooks/MultiPages/HTC/useSignout.ts", {
     "react-hot-toast": { default: () => {} },
-    "@/lib/state": { useResetRecoilState: () => () => {} },
+    "@/lib/state": { clearPersistedState: () => {}, useResetRecoilState: () => () => {} },
     "@tanstack/react-query": { useQueryClient: () => ({ clear() {} }) },
     "@/hooks/General/useFcmToken": { default: () => ({ fcmToken: "token-1" }) },
     "@/store": { showAIChatInterfaceAtom: {} },

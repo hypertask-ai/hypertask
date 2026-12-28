@@ -70,9 +70,9 @@ test('the mobile catalog entry drives the phone project and its design audit', a
 
 test('longest prefix wins and the most changed page wins', async () => {
   const { selectJourney } = await load()
-  const choice = selectJourney(['src/pages/api/queues/inboxReminder.ts'], [
-    { page: 'queues.md', journey: null, prefixes: ['src/pages/api/queues/'] },
-    { page: 'inbox.md', journey: ['inbox-cycle'], prefixes: ['src/pages/api/queues/inboxReminder.ts'] },
+  const choice = selectJourney(['src/app/api/queues/inboxReminder/route.ts'], [
+    { page: 'queues.md', journey: null, prefixes: ['src/app/api/queues/'] },
+    { page: 'inbox.md', journey: ['inbox-cycle'], prefixes: ['src/app/api/queues/inboxReminder/route.ts'] },
   ])
   assert.equal(choice.matchedPage, 'inbox.md')
   assert.deepEqual(choice.journey, ['inbox-cycle'])

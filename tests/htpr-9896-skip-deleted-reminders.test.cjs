@@ -28,7 +28,7 @@ async function sweepOnce(reminders) {
     "@/lib/qstash": { withQstashSignature: (run) => run },
     "@/lib/prisma": { default: { reminder: reminderModel, chatSession: { findMany: async () => [] }, $queryRaw: async () => [] } },
     "@/utils/controllers/reminders/invokeReminder": { invokeDueReminder: async (reminder) => { invoked.push(reminder.id); return "invoked"; } },
-    "@/utils/controllers/tasks/invokeDueDate": { createDueDateOverdueNotifications: noop },
+    "@/utils/controllers/tasks/invokeDueDate": { default: noop },
     "@/utils/controllers/tasks/invokeTaskDelete": { claimAndInvokeTaskDelete: noop, HARD_DELETE_PROCESSING_TIMEOUT_MINUTES: 10 },
     "@/utils/controllers/ai-chat/invokeChatSessionExpiry": { CHAT_SESSION_EXPIRY_DAYS: 30, recreateSessionIfEmpty: noop },
     "@/utils/controllers/tasks/sweepAutoArchive": { sweepAutoArchives: noop },

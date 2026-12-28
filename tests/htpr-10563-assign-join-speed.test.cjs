@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const actor = { id: 6, displayName: "Owner", email: "owner@example.com" };
 const task = { id: 42, projectId: 15, sectionId: 1, uniqueIndex: 10563, title: "Assign task", ticketNumber: "HTPR-10563" };
@@ -8,6 +9,7 @@ const stubs = (prisma) => ({
   "@/lib/identity": { userIdSchema: { parse: (value) => value } },
   "../FCM": { sendDataNewCommentFCM: async () => {} },
   "@/lib/prisma": { default: prisma },
+  "@/lib/flags": { HTPR_11154_MERGE_ASSIGNEE_REMOVERS_FLAG: "htpr-11154-merge-assignee-removers", ...stubFlags({ "htpr-11154-merge-assignee-removers": true }) },
   "../activities/createAssignedActivity": { default: async () => 77, assignmentActivityUserSelect: {} },
   "../notifications/creation-service/check-reminder_create-notification": { default: async () => null },
   "../notifications/agentActionRecipients": { shouldSkipSelfAssign: () => false },

@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 import { createFollowerService } from "@/utils/controllers/followers/createFollowerService";
-import { withTaskStarWriteLock } from "@/lib/taskCardActions/writeLocks";
+import { withTaskReminderLock, withTaskStarWriteLock } from "@/lib/taskCardActions/writeLocks";
 import { taskAccessWhere } from "@/utils/controllers/tasks/assertTaskAccess";
 import { nextReminderRevision } from "@/utils/controllers/reminders/revision";
 import { syncMyTasksSnoozeFromReminder } from "@/utils/controllers/tasks/myTasksSnooze";
@@ -13,8 +13,6 @@ import {
   scheduleInboxReminderJob,
 } from "@/utils/controllers/reminders/inboxReminderJobs";
 import type { AgentId, TaskId } from "@/lib/ids";
-
-const REMINDER_LOCK_CLASS = 1_446_420_610;
 
 export type TaskTrackingAction = "follow" | "unfollow" | "star" | "unstar" | "remind" | "read";
 
@@ -125,8 +123,7 @@ export async function setTaskTracking({
     }
     const userId = context.currentUser.id;
     const hideOnMyTasks = true;
-    const saved = await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${REMINDER_LOCK_CLASS}::int, ${taskId}::int)`;
+    const saved = await prisma.$transaction((tx) => withTaskReminderLock(tx, taskId, async () => {
       const existing = await tx.reminder.findMany({
         where: { userId, taskId },
         orderBy: { id: "asc" },
@@ -173,7 +170,7 @@ export async function setTaskTracking({
         });
       }
       return { reminder, previous };
-    });
+    }));
     await cancelInboxReminderJob(saved.reminder.userId, saved.reminder.taskId);
     await cancelInboxReminderRevisionJob(saved.previous);
     await cancelLegacyInboxReminderJobIfSafe(saved.reminder.userId, saved.reminder.taskId);

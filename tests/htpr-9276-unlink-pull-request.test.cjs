@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
 const { loadModule } = require('./helpers/loadModule.cjs')
+const { stubFlags } = require('./helpers/flags.cjs')
 
 const canonicalUrl = 'https://github.com/hypertask-ai/hypertask/pull/110'
 
@@ -280,8 +281,10 @@ function loadDelete(comment) {
     attachment: { deleteMany: async () => ({ count: 0 }) },
     task: { update: async () => ({}) },
   }
+  db.$transaction = async (run) => run(db)
   const { deleteCommentService } = loadModule('src/utils/controllers/comments/deleteCommentService.ts', {
     '@/lib/prisma': { default: db },
+    '@/lib/flags': { HTPR_11112_COMMENT_DELETE_OWNERSHIP_FLAG: 'htpr-11112-comment-delete-ownership', ...stubFlags({ 'htpr-11112-comment-delete-ownership': true }) },
     '@/utils/controllers/projects/getAllIncludes': { projectContentAccessWhere: () => ({}) },
     '@/utils/controllers/turbopuffer/turbopufferHelper': { deleteCommentInTurbopuffer: async () => {} },
   })
@@ -299,7 +302,7 @@ test('a pull request removal activity cannot be deleted', async () => {
     },
   })
   await assert.rejects(
-    () => deleteCommentService({ commentId: 8, userId: 6 }),
+    () => deleteCommentService({ commentId: 8, actor: { userId: 6 } }),
     (error) => error.message === 'Comment cannot be deleted',
   )
   assert.deepEqual(calls.deletes, [])
@@ -312,6 +315,6 @@ test('a normal comment can still be deleted', async () => {
     creatorId: 6,
     activity: null,
   })
-  assert.deepEqual(await deleteCommentService({ commentId: 9, userId: 6 }), { deleted: true })
+  assert.deepEqual(await deleteCommentService({ commentId: 9, actor: { userId: 6 } }), { deleted: true })
   assert.deepEqual(calls.deletes, [{ where: { id: 9 } }])
 })

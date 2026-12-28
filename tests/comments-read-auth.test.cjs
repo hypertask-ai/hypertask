@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
 const { asPagesHandler } = require("./helpers/app-route-as-pages.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const projects = [
   { id: 15, ownerId: 42, members: [] },
@@ -84,6 +85,7 @@ function harness({ userId = 42 } = {}) {
     "@/utils/controllers/comments/deleteCommentService": { deleteCommentService: async () => { calls.push(["delete"]); } },
     "@/utils/controllers/notifications/creation-service/check-reminder_create-notification": { default: async () => false },
     "@/utils/controllers/notifications/shouldNotify": {},
+    "@/lib/flags": {},
     "@/lib/realtime/server": { broadcastTaskComment: async () => {} },
     "@/utils/controllers/FCM": {},
     "@/utils/controllers/notifications/mentionText": {},
@@ -99,7 +101,7 @@ function harness({ userId = 42 } = {}) {
     "@/utils/controllers/notifications/visibleInboxScope": {},
   };
   async function request(route, query = {}, method = "GET") {
-    const handler = ["updateSeen", "getCount", "getCountByTask"].includes(route) ? asPagesHandler(load(`src/app/api/comments/${route}/route.ts`, mocks))
+    const handler = ["updateSeen", "getCount", "getCountByTask"].includes(route) ? asPagesHandler(load(`src/app/api/comments/${route}/route.ts`, route === "getCount" ? { ...mocks, "@/lib/flags": stubFlags({ "htpr-11146-hide-trashed-nested": true }) } : mocks))
       : load(`src/pages/api/comments/${route}.ts`, mocks).default;
     const res = { headers: {}, send(value) { this.body = value; return this; }, setHeader(name, value) { this.headers[name] = value; },
       status(code) { this.statusCode = code; return this; }, json(value) { this.body = value; return this; } };
@@ -161,7 +163,7 @@ test("getCount: aggregate counts other creators' comments only on accessible boa
   assert.deepEqual(h.calls.map(([kind]) => kind), ["session", "count"]);
   assert.deepEqual(h.calls[1][1].where, {
     NOT: { creatorId: 42 },
-    task: { project: { OR: [{ ownerId: 42 }, { members: { some: { userId: 42, agentId: null } } }] } },
+    task: { status: { not: "Deleted" }, project: { OR: [{ ownerId: 42 }, { members: { some: { userId: 42, agentId: null } } }] } },
   });
 });
 

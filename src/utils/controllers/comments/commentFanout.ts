@@ -53,7 +53,7 @@ export async function fanOutCommentNotifications(context: CommentFanoutContext) 
       const staleBefore = new Date(
         processingAt.getTime() - AGENT_RUN_COMMENT_NOTIFICATION_LEASE_MS,
       );
-      const claimed = await prisma.agentRunActivity.updateMany({
+      const updated = await prisma.agentRunActivity.updateManyAndReturn({
         where: {
           id: activityId,
           commentNotificationsCompletedAt: null,
@@ -63,8 +63,14 @@ export async function fanOutCommentNotifications(context: CommentFanoutContext) 
           ],
         },
         data: { commentNotificationsProcessingAt: processingAt },
+        select: {
+          commentNotificationDeliveryKeys: true,
+          commentMentionsAttemptedAt: true,
+          commentFcmAttemptedAt: true,
+          commentEmailsAttemptedAt: true,
+        },
       });
-      if (claimed.count === 0) {
+      if (updated.length === 0) {
         const state = await prisma.agentRunActivity.findUnique({
           where: { id: activityId },
           select: { commentNotificationsCompletedAt: true },
@@ -78,16 +84,7 @@ export async function fanOutCommentNotifications(context: CommentFanoutContext) 
         throw new Error("Run activity comment was not found");
       }
       agentRunCommentNotificationClaim = { activityId, processingAt };
-      agentRunCommentNotificationState =
-        await prisma.agentRunActivity.findUniqueOrThrow({
-          where: { id: activityId },
-          select: {
-            commentNotificationDeliveryKeys: true,
-            commentMentionsAttemptedAt: true,
-            commentFcmAttemptedAt: true,
-            commentEmailsAttemptedAt: true,
-          },
-        });
+      agentRunCommentNotificationState = updated[0];
     }
 
     const notificationDeliveryKeys = new Set(

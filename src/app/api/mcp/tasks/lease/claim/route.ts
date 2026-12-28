@@ -155,9 +155,16 @@ export async function POST(request: NextRequest) {
           "token" = EXCLUDED."token",
           "adoptionCount" = 0,
           "adoptionRefs" = ARRAY[]::TEXT[],
-          "expiresAt" = EXCLUDED."expiresAt",
+          "expiresAt" = GREATEST("TaskLease"."expiresAt", EXCLUDED."expiresAt"),
           "heartbeatAt" = EXCLUDED."heartbeatAt"
         WHERE "TaskLease"."expiresAt" <= now()
+          OR (
+            "TaskLease"."holder" = EXCLUDED."holder"
+            AND "TaskLease"."agentId" = EXCLUDED."agentId"
+            AND "TaskLease"."token" IS NOT NULL
+            AND "TaskLease"."token" = EXCLUDED."token"
+            AND "TaskLease"."adoptionCount" = 0
+          )
         RETURNING "taskId", "holder", "agentId", "token", "expiresAt", "heartbeatAt"
       `;
     });

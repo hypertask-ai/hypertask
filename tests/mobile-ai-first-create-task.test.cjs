@@ -36,6 +36,7 @@ global.DOMParser = dom.window.DOMParser;
 const { extractTaskProperties, mergeMobileCreateTaskWriterResult } = jiti(
   path.join(root, "src/utils/aiWriterUtils.ts"),
 );
+const writerDraft = jiti(path.join(root, "src/lib/createTaskWriterDraft.ts"));
 const { CommandMode } = jiti(path.join(root, "src/models/enums.ts"));
 const { getAllCommands } = jiti(
   path.join(root, "src/components/Modals/commands/HTC/AllCommands.ts"),
@@ -483,18 +484,58 @@ test("mobile create uses the shared writer and applies its response before save"
   assert.match(createTaskModal, /const currentProjectId = projectForContext\?\.id/);
 });
 
+test("writer results fill only provided or changed form properties", () => {
+  const changes = [];
+  const record = (key, value) => changes.push([key, value]);
+  writerDraft.applyTaskWriterProperties(undefined, record);
+  writerDraft.applyTaskWriterProperties({ status: { sectionId: 7 }, tags: [] }, record);
+  assert.deepEqual(changes, [["tags", []], ["status", { sectionId: 7, position: "top" }]]);
+
+  changes.length = 0;
+  const current = { priority: undefined, tags: [], assignees: [] };
+  writerDraft.applyChangedFormProperties(current, { ...current, estimate: "large" }, record);
+  assert.deepEqual(changes, [["estimate", "large"]]);
+});
+
+test("writer members and attachments keep the create form shapes", () => {
+  const owner = { id: 6, displayName: "Owner" };
+  const agent = { id: "agent", displayName: "Bot" };
+  assert.deepEqual(writerDraft.listAssignableMembers(undefined), []);
+  assert.deepEqual(
+    writerDraft.listAssignableMembers({ members: [{ user: { id: 6 } }], owner, boardAgents: [agent] }),
+    [owner, agent],
+  );
+  assert.deepEqual(writerDraft.toFormAttachments(undefined), []);
+  assert.deepEqual(
+    writerDraft.toFormAttachments([{ id: "x", preview: "https://files.example/a.png", file: { name: "a.png", size: 1, type: "image/png" } }]),
+    [{ id: 0, file: { name: "a.png", size: 1, type: "image/png", source: "https://files.example/a.png" } }],
+  );
+});
+
 test("classic form carries content back into the shared writer", () => {
   assert.match(writerContainer, /Already in the form/);
   assert.match(writerContainer, /What should the writer add or change\?/);
   assert.match(createTaskModal, /onClassicForm: showClassicForm/);
-  assert.match(
-    createTaskModal,
-    /formValues\.status\.sectionId !== openingSectionIdRef\.current/,
-  );
-  assert.match(
-    createTaskModal,
-    /hasOpenedClassicForm &&[\s\S]*?mobileCreateFormProperties\.length > 0/,
-  );
+  const form = {
+    title: " ",
+    description: "",
+    attachments: [],
+    assignees: [{ id: 6, displayName: "Ada" }, { id: "agent", displayName: "Bot" }],
+    status: { sectionId: 7, sectionTitle: "Doing" },
+    tags: [{ id: 1, value: "Bug" }],
+  };
+  const summaryFor = (openingSectionId, opened = true, values = form) =>
+    writerDraft.describeMobileCreateForm(values, "", openingSectionId, opened);
+  assert.deepEqual(summaryFor(7), {
+    assigneeLabel: "Ada, Bot",
+    formSummary: { title: undefined, description: undefined, properties: ["Assignee: Ada, Bot", "Labels: Bug"] },
+  });
+  assert.equal(summaryFor(3).formSummary.properties[0], "Section: Doing");
+  assert.equal(summaryFor(3, false).formSummary, undefined);
+  assert.deepEqual(summaryFor(7, true, { ...form, assignees: [], tags: [] }), {
+    assigneeLabel: "Assign",
+    formSummary: undefined,
+  });
   assert.match(createTaskModal, /formSummary: mobileCreateFormSummary/);
   assert.match(properties, /onClick=\{property\.onClick\}/);
   assert.doesNotMatch(

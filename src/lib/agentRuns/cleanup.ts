@@ -1,27 +1,45 @@
 import type { TaskId, UserId, AgentId } from "@/lib/ids";
 import type { Prisma } from "@prisma/client";
+import { publishAgentWebhookDeliveries } from "@/lib/agentWebhooks/outbox";
 import prisma from "@/lib/prisma";
-import { HTPR_10378_STALE_AGENT_RUN_CLEANUP_FLAG as FLAG, isFeatureEnabled } from "@/lib/flags";
 import { AGENT_TASK_RUN_EXPIRE_AFTER_MS, NONTERMINAL_AGENT_RUN_STATUSES } from "./model";
+import { stopAgentRuns, type StoppedAgentRuns } from "./stopRuns";
 
-const nonterminal = { status: { in: NONTERMINAL_AGENT_RUN_STATUSES } };
-
-export async function closeTaskAgentRuns(tx: Pick<Prisma.TransactionClient, "agentRun">, taskId: TaskId | number, userId: UserId | number): Promise<number> {
-  if (!(await isFeatureEnabled(FLAG, userId))) return 0;
-  return (await tx.agentRun.updateMany({ where: { taskId, ...nonterminal }, data: { status: "STOPPED" } })).count;
+export async function closeTaskAgentRuns(tx: Prisma.TransactionClient, taskId: TaskId | number, userId: UserId | number, now = new Date()): Promise<StoppedAgentRuns> {
+  return stopAgentRuns(tx, { taskId }, now);
 }
 
-export async function releaseRevokedAgentWork(tx: Pick<Prisma.TransactionClient, "agentRun" | "taskLease">, agentId: AgentId | string, userId: UserId | number): Promise<{ closedRuns: number; clearedLeases: number }> {
-  if (!(await isFeatureEnabled(FLAG, userId))) return { closedRuns: 0, clearedLeases: 0 };
-  const closedRuns = (await tx.agentRun.updateMany({ where: { agentId, ...nonterminal }, data: { status: "STOPPED" } })).count;
+export async function releaseRevokedAgentWork(tx: Pick<Prisma.TransactionClient, "agentRun" | "taskLease">, agentId: AgentId | string, userId: UserId | number, now = new Date()): Promise<{ closedRuns: number; clearedLeases: number }> {
+  const { count: closedRuns } = await tx.agentRun.updateMany({
+    where: { agentId, status: { in: NONTERMINAL_AGENT_RUN_STATUSES } },
+    data: { status: "STOPPED", stoppedById: null, lastActivityAt: now },
+  });
   const clearedLeases = (await tx.taskLease.deleteMany({ where: { agentId } })).count;
   return { closedRuns, clearedLeases };
 }
 
-export async function expireStaleAgentTaskRuns(now = new Date(), userId = 0, db: Pick<Prisma.TransactionClient, "agentRun"> = prisma): Promise<number> {
-  if (!(await isFeatureEnabled(FLAG, userId))) return 0;
+export async function expireStaleAgentTaskRuns(now = new Date(), userId = 0): Promise<number> {
   const expiredBefore = new Date(now.getTime() - AGENT_TASK_RUN_EXPIRE_AFTER_MS);
-  const stale = await db.agentRun.updateMany({ where: { taskId: { not: null }, ...nonterminal, lastActivityAt: { lte: expiredBefore } }, data: { status: "STOPPED" } });
-  const revoked = await db.agentRun.updateMany({ where: { ...nonterminal, agent: { revokedAt: { not: null } } }, data: { status: "STOPPED" } });
-  return stale.count + revoked.count;
+  const abandoned: Prisma.AgentRunWhereInput = {
+    OR: [
+      { taskId: { not: null }, lastActivityAt: { lte: expiredBefore } },
+      { agent: { revokedAt: { not: null } } },
+    ],
+  };
+  const candidates = await prisma.agentRun.findMany({
+    where: { ...abandoned, status: { in: NONTERMINAL_AGENT_RUN_STATUSES } },
+    select: { id: true },
+    orderBy: { lastActivityAt: "asc" },
+  });
+  let expiredRuns = 0;
+  for (const { id } of candidates) {
+    try {
+      const { stoppedRuns, deliveryIds } = await prisma.$transaction((tx) => stopAgentRuns(tx, { ...abandoned, id }, now));
+      expiredRuns += stoppedRuns;
+      await publishAgentWebhookDeliveries(deliveryIds);
+    } catch (error) {
+      console.error("[agent-run] stale run cleanup failed", id, error);
+    }
+  }
+  return expiredRuns;
 }

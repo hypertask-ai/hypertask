@@ -18,5 +18,7 @@
   { "query": "show team velocity for this month", "tool": "hypertask_reports", "action": "velocity" },
   { "query": "approve a pending decision", "tool": "hypertask_decisions", "action": "answer" },
   { "query": "create an agent for triage", "tool": "hypertask_agents", "action": "create" },
-  { "query": "which agents are online", "tool": "hypertask_agents", "action": "presence" }
+  { "query": "which agents are online", "tool": "hypertask_agents", "action": "presence" },
+  { "query": "restore a deleted ticket", "tool": "hypertask_tasks", "action": "restore", "forbidden": ["archive", "delete"] },
+  { "query": "stop following a ticket", "tool": "hypertask_tasks", "action": "follow", "forbidden": ["stop"] }
 ]

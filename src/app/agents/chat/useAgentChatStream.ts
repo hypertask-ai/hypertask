@@ -1,6 +1,6 @@
 "use client";
 
-import { connectRealtimeClient, releaseRealtimeClientIfIdle, } from "@/lib/realtime/client";
+import { connectRealtimeClient, releaseRealtimeClientIfIdle, retainRealtimeChannel, } from "@/lib/realtime/client";
 import { AGENT_CHAT_EVENT, userChannel } from "@/lib/realtime/shared";
 import { useEffect } from "react";
 import { ACTIVITY_POLL_MS, AWAITING_POLL_MAX_MS, AWAITING_POLL_MS, CHAT_AVAILABILITY_POLL_MS } from "./agentChatTypes";
@@ -177,8 +177,7 @@ export function useAgentChatStream({
         return;
       }
 
-      const channelName = userChannel(currentUser.id);
-      const channel = client.subscribe(channelName);
+      const channel = retainRealtimeChannel(client, userChannel(currentUser.id));
       const onChatEvent = (
         payload: { sessionId?: string; agentId?: string } | undefined,
       ) => {
@@ -209,11 +208,7 @@ export function useAgentChatStream({
       };
       channel.bind(AGENT_CHAT_EVENT, onChatEvent);
 
-      unsubscribe = () => {
-        channel.unbind(AGENT_CHAT_EVENT, onChatEvent);
-        client.unsubscribe(channelName);
-        releaseRealtimeClientIfIdle(client);
-      };
+      unsubscribe = () => channel.release();
     })();
 
     return () => {

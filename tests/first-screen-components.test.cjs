@@ -173,30 +173,52 @@ async function hydrate(tree, html, afterHydration) {
   }
 }
 
-function serverFixture(name) {
+const serverFixtureNames = ['card', 'row:Comment', 'row:Mentioned', 'row:Assigned', 'row:TaskDueDate', 'row:Reacted', 'row:AgentMessage',
+  'table', 'draft', 'parallel', 'chrome:/project', 'chrome:/inbox', 'clock'];
+let cachedServerFixtures;
+function runServerFixture(name) {
   return JSON.parse(execFileSync(process.execPath, [__filename], {
     env: { ...process.env, FIRST_SCREEN_SSR_FIXTURE: name }, encoding: 'utf8',
   }));
 }
+function serverFixture(name) {
+  if (!serverFixtureNames.includes(name)) return runServerFixture(name);
+  cachedServerFixtures ??= new Map(Object.entries(runServerFixture('all')));
+  return cachedServerFixtures.get(name);
+}
 
-if (process.env.FIRST_SCREEN_SSR_FIXTURE) {
-  const fixture = process.env.FIRST_SCREEN_SSR_FIXTURE;
+async function renderServerFixture(fixture) {
+  const OriginalDate = Date;
+  const originalPathname = pathname;
   pathname = fixture.includes('inbox') || fixture.startsWith('row:') || fixture === 'draft' ? '/inbox' : '/project';
   const seed = { ...snapshot, scope: { ...snapshot.scope, route: pathname } };
-  const render = async () => {
+  try {
+    if (fixture.startsWith('chrome:')) {
+      global.Date = class extends OriginalDate { constructor(...args) { super(...(args.length ? args : [snapshot.now])); } };
+    }
     if (fixture === 'parallel') {
       const trees = [wrap(board()), wrap(board(), { ...snapshot, scope: { ...snapshot.scope, generation: 'request-B' } })];
       const [a, b] = await Promise.all(trees.map(stream));
       return [a, b, await stream(trees[0])];
     }
     const child = fixture === 'clock' ? React.createElement(Clock) : fixture === 'card' ? card() : fixture === 'table' ? table() : fixture === 'draft' ? draft() : fixture.startsWith('row:') ? row(fixture.slice(4)) : React.createElement(Chrome, { currentUser: user });
-    return stream(wrap(child, seed, fixture.startsWith('chrome:')));
-  };
-  if (fixture.startsWith('chrome:')) {
-    const OriginalDate = Date;
-    global.Date = class extends OriginalDate { constructor(...args) { super(...(args.length ? args : [snapshot.now])); } };
+    return await stream(wrap(child, seed, fixture.startsWith('chrome:')));
+  } finally {
+    global.Date = OriginalDate;
+    pathname = originalPathname;
   }
-  render().then(html => process.stdout.write(JSON.stringify(html))).catch(error => { console.error(error); process.exitCode = 1; });
+}
+
+async function renderAllServerFixtures() {
+  const rendered = {};
+  for (const name of serverFixtureNames) rendered[name] = await renderServerFixture(name);
+  return rendered;
+}
+
+if (process.env.FIRST_SCREEN_SSR_FIXTURE) {
+  const fixture = process.env.FIRST_SCREEN_SSR_FIXTURE;
+  (fixture === 'all' ? renderAllServerFixtures() : renderServerFixture(fixture))
+    .then(html => process.stdout.write(JSON.stringify(html))).catch(error => { console.error(error); process.exitCode = 1; });
 } else {
 test('seeded card SSR uses the existing native link, metadata and identical hydration nodes', async () => {
   pathname = '/project';

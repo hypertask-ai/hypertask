@@ -115,7 +115,7 @@ test("a revoked signed cookie cannot borrow a valid desktop token", async () => 
   assert.equal(await h.session.getSessionUser(headers), null);
 });
 
-for (const file of ["src/pages/api/tasks/createGlobally.ts", "src/app/api/drafts/archiveDraft/route.ts", "src/pages/api/members/getAllTeamMembers.ts"]) {
+for (const file of ["src/app/api/tasks/createGlobally/route.ts", "src/app/api/drafts/archiveDraft/route.ts", "src/pages/api/members/getAllTeamMembers.ts"]) {
   test(`${file}: real shared login reaches validation; missing and agent credentials stay refused`, async () => {
     const method = file.includes("getAllTeamMembers") ? "GET" : "POST";
     const h = fixture();
@@ -127,9 +127,9 @@ for (const file of ["src/pages/api/tasks/createGlobally.ts", "src/app/api/drafts
   });
 }
 
-test("createGlobally refuses foreign board and forged actor through the actual Pages adapter", async () => {
+test("createGlobally refuses foreign board and forged actor through the shared task adapter", async () => {
   const h = fixture();
-  const file = "src/pages/api/tasks/createGlobally.ts";
+  const file = "src/app/api/tasks/createGlobally/route.ts";
   assert.equal((await h.call(file, { body: { projectId: 99 } })).statusCode, 403);
   assert.equal((await h.call(file, { body: { projectId: 15, userId: other.id } })).statusCode, 403);
   assert.ok(logs.some(([label, event]) => label === "[desktop/cli-authorization]" && event.endpoint === "task-write" && event.path === "/api/tasks/createGlobally" && event.method === "POST" && event.status === 403 && event.userId === human.id));

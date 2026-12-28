@@ -36,7 +36,6 @@ const boardProp = (name, state) => {
     BOARD_OVERVIEW_SCALE: 0.5,
     mobileBoardOverviewWidth: 1236,
     mobileBoardZoomedOut: false,
-    reservesColumns: true,
     _mbl: false,
     appShellRailOn: true,
     visibleSectionCount: 4,
@@ -64,8 +63,7 @@ test("reserved tracks have the same size as tracks the grid adds later", () => {
   }
 });
 
-test("a board without visible columns, a phone and the switch turned off reserve nothing", () => {
+test("a board without visible columns and a phone reserve nothing", () => {
   assert.equal(columns({ visibleSectionCount: 0 }), undefined);
   assert.equal(columns({ _mbl: true, appShellRailOn: false }), undefined);
-  assert.equal(columns({ reservesColumns: false }), undefined);
 });

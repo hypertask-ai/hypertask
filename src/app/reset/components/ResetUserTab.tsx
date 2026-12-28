@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { ArrowRight, LoaderCircle, Trash2, TriangleAlert, User } from "lucide-react"
 import { resetUserRoute } from "@/lib/constants/APIRouteConstants"
-import axiosClient from "@/utils/axiosClient"
+import { httpClient } from "@/lib/api/httpClient"
 import { IUser } from "@/models/model"
 import useCurrentUser from "@/hooks/General/useCurrentUserCheckFromCookies"
 import { useSignout } from "@/hooks/MultiPages/HTC/useSignout"
@@ -47,7 +47,7 @@ export default function ResetUserTab({ filteredUsers, searchTerm, onSearchChange
             "newOwnerId": targetUser.id
         }
         try {
-            const response = await axiosClient.post(resetUserRoute, payload, {
+            const response = await httpClient.post(resetUserRoute, payload, {
                 headers: { "x-admin-password": adminPassword }
             })
             if (response.status === 200) {

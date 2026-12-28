@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const accessStub = {
   "@/utils/controllers/projects/getAllIncludes": {
@@ -41,6 +42,7 @@ function loadSavedContent(file, savedContentFindMany, projectFindMany) {
       },
     },
     ...accessStub,
+    "@/lib/flags": stubFlags({ "htpr-11146-hide-trashed-nested": true }),
   });
   return { ...loaded, calls };
 }

@@ -6,7 +6,7 @@ const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 const { loadSharedRoute } = require("./helpers/groupb-route.cjs");
-const { stubFlags } = require("./helpers/flags.cjs");
+const { withNativeGet } = require("./helpers/app-route-pages.cjs");
 
 const root = path.resolve(__dirname, "..");
 
@@ -136,10 +136,7 @@ function loadCreateRoute() {
   };
   const sharedRoute = loadSharedRoute(async () => ({ userId: 6 }));
   const stubs = {
-    "@/utils/controllers/tasks/parentTaskAccess": execute(compile("src/utils/controllers/tasks/parentTaskAccess.ts"), {
-      "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, ...stubFlags({ "htpr-10382-cycle-delete-guard": true }) },
-      "@/lib/flags/definitions/htpr-10382-cycle-delete-guard": { HTPR_10382_CYCLE_DELETE_GUARD_FLAG: "htpr-10382-cycle-delete-guard" },
-    }),
+    "@/utils/controllers/tasks/parentTaskAccess": execute(compile("src/utils/controllers/tasks/parentTaskAccess.ts"), {}),
     "@/lib/auth/desktopCliTokenUser": { getDesktopCliTokenUser: async () => null, logDesktopCliAuthorization() {} },
     "@/lib/api/task-writes/route": sharedRoute,
     "./route": sharedRoute,
@@ -255,11 +252,18 @@ function loadCreateRoute() {
     compile("src/lib/api/task-writes/create-global.ts"), stubs,
   );
 
+  let createHandler;
+  stubs["@/lib/api/task-writes/read-query"] = execute(compile("src/lib/api/task-writes/read-query.ts"), {});
+  stubs["@/lib/api/task-writes/appRoute"] = {
+    appTaskWriteHandlers: (routes) => {
+      createHandler = sharedRoute.taskWriteHandler(routes);
+      return {};
+    },
+  };
+  const route = execute(compile("src/app/api/tasks/createGlobally/route.ts"), stubs);
+
   return {
-    handler: execute(
-      compile("src/pages/api/tasks/createGlobally.ts"),
-      stubs,
-    ).default,
+    handler: withNativeGet(createHandler, route),
     calls,
     background,
     createdTaskData,

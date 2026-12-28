@@ -26,7 +26,7 @@ import { useUndoContext } from "@/hooks/General/useUndo";
 import globalAPIHandlers from "@/utils/api/global";
 import { useAssignTaskUser } from "@/hooks/Task Detail/useAssignTaskUser";
 import useMoveTaskToSection from "@/hooks/MultiPages/useMoveTaskToSection";
-import axiosClient from "@/utils/axiosClient";
+import { httpClient } from "@/lib/api/httpClient";
 
 type Assignee = IUser | IAgent;
 type AssigneeIntent = "assign" | "unassign" | "toggle";
@@ -429,7 +429,7 @@ const MyTasksBulkSelectionProviderInner = ({
           false;
         const shouldAssign = !label.check;
         if (hasLabel === shouldAssign) return;
-        await axiosClient.post("/labels/assignLabel", {
+        await httpClient.post("/labels/assignLabel", {
           taskId: task.id,
           labelId: label.id,
         });

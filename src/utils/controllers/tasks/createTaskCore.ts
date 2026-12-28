@@ -223,38 +223,28 @@ async function createTaskCoreWithWriter(options: CreateTaskCoreOptions, writeTas
         await upsertTaskToTurbopuffer(newTask.id);
     })().catch((error) => console.error('[task-create-core] search indexing failed', { taskId: newTask.id, error })));
 
-    if (updateTeamActivity && newTask.project?.teamId) {
-        prisma.team_Activity.update({
-            where: {
-                teamId: newTask.project.teamId
-            },
-            data: {
-                total_tasks: { increment: 1 }
-            }
-        });
-    }
-
-    if (createDrafts) {
-        prisma.drafts.create({
-            data: {
-                taskId: newTask.id,
-                userId,
-                type: 'Comment',
-                projectId,
-                saved: false
-            }
-        });
-
-        prisma.drafts.create({
-            data: {
-                taskId: newTask.id,
-                userId,
-                type: 'Description',
-                projectId,
-                saved: false,
-                content: ''
-            }
-        });
+    const followUpWrites = await Promise.allSettled([
+        updateTeamActivity && newTask.project?.teamId
+            ? prisma.team_Activity.update({
+                where: { teamId: newTask.project.teamId },
+                data: { total_tasks: { increment: 1 } }
+            })
+            : Promise.resolve(),
+        ...(createDrafts
+            ? [
+                prisma.drafts.create({
+                    data: { taskId: newTask.id, userId, type: 'Comment', projectId, saved: false }
+                }),
+                prisma.drafts.create({
+                    data: { taskId: newTask.id, userId, type: 'Description', projectId, saved: false, content: '' }
+                })
+            ]
+            : [])
+    ]);
+    for (const write of followUpWrites) {
+        if (write.status === 'rejected') {
+            console.error('[task-create-core] follow-up write failed', { taskId: newTask.id, error: write.reason });
+        }
     }
 
     const autoAssigned = await autoAssignForSection({

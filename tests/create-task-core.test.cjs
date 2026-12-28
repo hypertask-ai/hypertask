@@ -6,6 +6,11 @@ const stubs = {};
 const agentId = "85b985ac-afe8-41a3-a1ac-d9549a9310c7";
 let calls;
 let autoAssignResult = "ready";
+let teamActivityError = null;
+
+function lazyWrite(run) {
+  return { then: (resolve, reject) => Promise.resolve().then(run).then(resolve, reject) };
+}
 
 function stubModule(relativePath, exports) {
   stubs[`@/${relativePath.replace(/^src\//, "").replace(/\.ts$/, "")}`] = exports;
@@ -20,8 +25,13 @@ const prisma = {
       return { id: 99, ...data, project: { teamId: 1, firstTaskPointerTaskId: 71 }, priority: null };
     },
   },
-  team_Activity: { update: async (options) => { calls.teamActivity = options; } },
-  drafts: { create: async (options) => { calls.drafts.push(options); } },
+  team_Activity: {
+    update: (options) => lazyWrite(() => {
+      if (teamActivityError) throw teamActivityError;
+      calls.teamActivity = options;
+    }),
+  },
+  drafts: { create: (options) => lazyWrite(() => { calls.drafts.push(options); }) },
 };
 stubModule("src/lib/prisma.ts", { __esModule: true, default: prisma });
 stubModule("src/lib/flags.ts", { isFeatureEnabled: async () => false });
@@ -99,7 +109,10 @@ for (const [name, options, expectedAgentId, assignmentResult] of [
     });
     assert.equal(calls.pending, 99);
     assert.deepEqual(calls.deliveries, ["delivery-1"]);
-    assert.equal(calls.drafts.length, 2);
+    assert.deepEqual(calls.drafts.map(({ data }) => data), [
+      { taskId: 99, userId: 6, type: "Comment", projectId: 15, saved: false },
+      { taskId: 99, userId: 6, type: "Description", projectId: 15, saved: false, content: "" },
+    ]);
     assert.deepEqual(calls.teamActivity.data, { total_tasks: { increment: 1 } });
     if (assignmentResult === "pending") {
       assert.deepEqual(calls.recovery, { taskId: 99, actor });
@@ -110,3 +123,47 @@ for (const [name, options, expectedAgentId, assignmentResult] of [
     }
   });
 }
+
+test("a failed task counter keeps the ticket, its drafts and its webhook", async (t) => {
+  calls = { drafts: [] };
+  autoAssignResult = "ready";
+  teamActivityError = new Error("No team activity row");
+  t.after(() => { teamActivityError = null; });
+  const logged = t.mock.method(console, "error", () => {});
+  const result = await createTaskCore({
+    title: "Ticket on a team without an activity row",
+    description: "<p>Body</p>",
+    userId: 6,
+    projectId: 15,
+    sectionId: 1,
+    sectionTitle: "Bugs",
+    projectIdentifier: "HTPR",
+    ranking: "a",
+  });
+  assert.equal(result.task.id, 99);
+  assert.equal(calls.drafts.length, 2);
+  assert.deepEqual(calls.agentWebhook, { taskId: 99, actor: { userId: 6, agentId: null } });
+  assert.deepEqual(
+    logged.mock.calls.map((call) => call.arguments).filter(([message]) => message === "[task-create-core] follow-up write failed"),
+    [["[task-create-core] follow-up write failed", { taskId: 99, error: teamActivityError }]],
+  );
+});
+
+test("callers that opt out write no drafts and no task counter", async () => {
+  calls = { drafts: [] };
+  autoAssignResult = "ready";
+  await createTaskCore({
+    title: "Starter ticket",
+    description: "<p>Body</p>",
+    userId: 6,
+    projectId: 15,
+    sectionId: 1,
+    sectionTitle: "Bugs",
+    projectIdentifier: "HTPR",
+    ranking: "a",
+    createDrafts: false,
+    updateTeamActivity: false,
+  });
+  assert.deepEqual(calls.drafts, []);
+  assert.equal(calls.teamActivity, undefined);
+});

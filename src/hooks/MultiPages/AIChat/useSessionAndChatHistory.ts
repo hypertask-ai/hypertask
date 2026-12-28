@@ -1,5 +1,5 @@
 import { currentUserAtom, composeTaskChatIntroAtom, composeTaskSkillFollowupAtom, currentProjectAtom, fullScreenChatScopeAtom } from "@/store";
-import type { ApiResponse } from "@/utils/axiosClient";
+import type { ApiResponse } from "@/lib/api/httpClient";
 import {
   AI_Chat_API,
   type TAllChatSessionsResponse,

@@ -8,6 +8,7 @@ export type UpdateTaskSingleOptions = {
   onCommitted?: (result: UpdateTaskSingleResult) => void;
   teamScope?: AgentTokenTeamScope | null;
   allowProjectChange?: boolean;
+  allowTrash?: boolean;
   onProjectChangedInTx?: (
     tx: Prisma.TransactionClient,
     before: Task,

@@ -4,7 +4,7 @@
 
 - `announcements-admin-api` Announcements admin API.
 - `latest-updates-week` Latest Updates reaches back seven days, groups notes under day headings, and shows the last notes job run in the panel footer. It lives in `src/components/sidebars/Announcements/index.tsx`, `src/utils/controllers/users/getAnnouncements.ts`, `src/lib/rocketDigest/panel.ts` and `src/app/api/users/announcements/getLastDigestRun/route.ts`.
-- `rocket-digest-features-only` Rocket digest v5 announces only end-user feature additions. A ticket needs a `FEATURE` label or `[FEATURE]` title, with no other type tag and no internal label or title (`isEndUserFeature` in `src/lib/rocketDigest/selection.ts`). The next run deletes older digest entries and keeps manual announcements.
+- `rocket-digest-features-only` Rocket digest v6 announces only end-user feature additions. A ticket needs a `FEATURE` label or `[FEATURE]` title, with no other type tag and no internal label or title (`isEndUserFeature` in `src/lib/rocketDigest/selection.ts`). Tickets in `No Flag` that came from a `Flag:` column or carry a non-release flag label count as retired flags and are skipped. `getUserAnnouncements` hides digest entries below `DIGEST_VERSION` at read time; the next run posts at most 10 catch-up entries, then deletes the older ones. Manual announcements stay.
 
 ## How to get to it (user POV)
 

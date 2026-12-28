@@ -182,7 +182,11 @@ async function demo() {
       revokeBody.agent.revoked_at,
       revokeUpdate?.data.revokedAt.toISOString()
     )
-    assert.deepEqual(runCloseUpdate, { where: { agentId: 'owned-agent', status: { in: ['ACTIVE', 'STALE'] } }, data: { status: 'STOPPED' } })
+    assert.deepEqual(runCloseUpdate, {
+      where: { agentId: 'owned-agent', status: { in: ['ACTIVE', 'STALE'] } },
+      data: { status: 'STOPPED', stoppedById: null, lastActivityAt: runCloseUpdate?.data.lastActivityAt },
+    })
+    assert.ok(runCloseUpdate?.data.lastActivityAt >= revokeUpdate?.data.revokedAt)
     assert.deepEqual(leaseDelete, { where: { agentId: 'owned-agent' } })
     assert.deepEqual(
       {

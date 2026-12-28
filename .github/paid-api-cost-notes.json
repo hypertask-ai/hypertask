@@ -338,5 +338,15 @@
     "maxUsdPerDay": 0,
     "reason": "HTPR-10878 reads the first 128 KB of a picture from Hypertask's own public file storage when an agent saves text that shows it, to store its size. At most twenty pictures per save. No paid provider, model or third-party API is called.",
     "source": "https://app.hypertask.ai/detail/project-15/10878"
+  },
+  "src/app/agents/[agentId]/useAgentDetailLifecycle.ts:e856438f44e6a8838ce4b4c50222d6f6644aae690365fcfbe6683f7d80b49532": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-11135: Turning on a turned-off agent from the agent page calls Hypertask's own agent route. No paid provider, model or third-party API is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/11135"
+  },
+  "src/app/agents/[agentId]/useAgentDetailLifecycle.ts:a7bdafc2ea403d2ceda512db80b5a8dddbe9759feccf0fbc188f9e8498a51eb7": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-11135: Replacing the key of a running agent from the agent page calls Hypertask's own agent route. No paid provider, model or third-party API is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/11135"
   }
 }

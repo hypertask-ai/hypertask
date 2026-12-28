@@ -1,5 +1,6 @@
 import { CommandMode } from "@/models/enums";
 import { IAllCommands } from "@/models/model";
+import { generalConfig } from "@/lib/configs/general.config";
 import { ShareShortcutId, shareTaskShortcutKeys } from "@/lib/shortcuts/shareTaskShortcuts";
 import { CommandGroup, ICommandList } from "./HTCTypes";
 
@@ -277,12 +278,12 @@ export const getCommentCommands = (commandOptions?: IAllCommands): CommandGroup 
           keywords: "copy comment ai chat paste insert quote ask context send message",
           isNew: true,
         },
-        {
+        commentProps.isCurrentUserCreator || commentProps.creatorId === generalConfig.hyperAiId ? {
           key: "deletemessage",
           name: "Delete comment",
           commandMode: CommandMode.DeleteMessage,
           keywords: "delete remove erase trash comment message reply destroy discard",
-        },
+        } : null,
       ]
     : [];
 

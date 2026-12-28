@@ -29,7 +29,7 @@ const activityWriters = ["src/utils/controllers/users/provisionNewUser.ts", "src
 
 test("htpr-7786-log-email-ok", () => {
   assert.deepEqual(emailsIn({ displayName: "Ada Lovelace", nested: { note: "write ada@example.com please" }, list: ["bob@example.com", "ada@example.com"] }), ["ada@example.com", "bob@example.com"]);
-  const gone = "src/lib/mcp/operations/tasks/update/operation.ts|POST ~ requestBody:;src/lib/api/task-writes/create-global.ts|creating task ~ body;src/lib/api/task-writes/create-global.ts|~ description:;src/utils/controllers/tasks/create.ts|create ~ body:;src/lib/api/task-writes/create-fullscreen.ts|createFullScreenTaskAndReturn ~ task:;src/pages/api/tasks/createGlobally.ts|~ task:;src/app/api/queues/AiSummary/generateSummaryAfterUpsertionQueue/route.ts|processBatch ~ tasksBatch;src/app/api/users/check-verification/route.ts|console.log('user', user);src/utils/controllers/FCM/index.ts|firebaseId.slice;src/utils/controllers/FCM/index.ts|sendDataNewCommentFCM ~ device:;src/app/api/auth/instant-signup/route.ts|UTM Data;src/utils/controllers/logs/createLog.ts|data.log:;src/utils/controllers/meta/metaEvents.ts|eventsData:;src/pages/api/queues/inboxReminder.ts|inboxReminder\", req.body;src/lib/api/notification-writes/push-status-write.ts|changePushNotificationStatus;src/pages/api/invite/createInviteLink.ts|invitedUser:";
+  const gone = "src/lib/mcp/operations/tasks/update/operation.ts|POST ~ requestBody:;src/lib/api/task-writes/create-global.ts|creating task ~ body;src/lib/api/task-writes/create-global.ts|~ description:;src/utils/controllers/tasks/create.ts|create ~ body:;src/lib/api/task-writes/create-fullscreen.ts|createFullScreenTaskAndReturn ~ task:;src/app/api/tasks/createGlobally/route.ts|~ task:;src/app/api/queues/AiSummary/generateSummaryAfterUpsertionQueue/route.ts|processBatch ~ tasksBatch;src/app/api/users/check-verification/route.ts|console.log('user', user);src/utils/controllers/FCM/index.ts|firebaseId.slice;src/utils/controllers/FCM/index.ts|sendDataNewCommentFCM ~ device:;src/app/api/auth/instant-signup/route.ts|UTM Data;src/utils/controllers/logs/createLog.ts|data.log:;src/utils/controllers/meta/metaEvents.ts|eventsData:;src/app/api/queues/inboxReminder/route.ts|inboxReminder\", req.body;src/lib/api/notification-writes/push-status-write.ts|changePushNotificationStatus;src/pages/api/invite/createInviteLink.ts|invitedUser:";
   for (const row of gone.split(";")) {
     const splitAt = row.indexOf("|");
     const file = row.slice(0, splitAt);
@@ -55,8 +55,9 @@ test("htpr-7786-log-email-ok", () => {
   const helper = read("src/utils/controllers/logs/quietPersonalLog.ts");
   assert.match(helper, /logRecord\(label, ids, raw\)/);
   assert.doesNotMatch(helper, /isFeatureEnabled|console\.log\(label, raw\)/);
-  const reminder = read("src/pages/api/queues/inboxReminder.ts");
-  assert.ok(reminder.indexOf("await logPersonal") > reminder.indexOf("status(401)"));
+  const reminder = read("src/app/api/queues/inboxReminder/route.ts");
+  assert.ok(reminder.includes("status: 401"));
+  assert.ok(reminder.indexOf("await logPersonal") > reminder.indexOf("status: 401"));
   const schema = read("src/prisma/schema.prisma");
   assert.match(schema, /accountLogin\s+String/);
   assert.match(schema, /model Events \{/);

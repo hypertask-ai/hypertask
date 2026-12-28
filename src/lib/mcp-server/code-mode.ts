@@ -1,12 +1,11 @@
 import type { AgentId, UserId } from '@/lib/ids'
 import { z } from 'zod'
 import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_10657_MCP_ABUSE_LIMITS_FLAG } from '@/lib/flags/definitions/htpr-10657-mcp-abuse-limits'
 import { HTPR_9816_MCP_CODE_MODE_FLAG } from '@/lib/flags/definitions/htpr-9816-mcp-code-mode'
 import { CONSOLIDATED_TOOL_DESCRIPTIONS } from './config/consolidated-descriptions'
 import { buildCodeActionIndex, searchCodeCatalog } from './code-search'
 import { jsonSchemaFor } from './deferred-tools'
-import { executeCodeSandbox, CODE_MODE_LIMITS } from './code-sandbox'
+import { CODE_MODE_LIMITS } from './code-sandbox'
 import { executeCodeWorker } from './code-sandbox-host'
 import { executeToolResult, redactModelFacingMessage } from './tool-response'
 import type { PortableTool } from './stateless-http'
@@ -150,8 +149,7 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
     execute: async (args, token, invocation) => {
       if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId).catch(flagLookupFailed)) throw new Error('Code Mode is unavailable')
       const { code } = executeParameters.parse(args)
-      const useWorker = await isFeatureEnabled(HTPR_10657_MCP_ABUSE_LIMITS_FLAG, userId).catch((error: unknown) => !flagLookupFailed(error))
-      const execute: typeof executeCodeWorker = useWorker ? executeCodeWorker : executeCodeSandbox
+      const execute: typeof executeCodeWorker = executeCodeWorker
       const journal = createCallJournal()
       const logs: string[] = []
       const result = await withScriptSlot(caller, () => execute(code, (name, input, index) => journal.record(index, name, input, async () => {

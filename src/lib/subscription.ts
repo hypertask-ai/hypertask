@@ -1,4 +1,4 @@
-import type { TeamId } from "@/lib/ids";
+import type { OwnedStripeCustomerId, TeamId } from "@/lib/ids";
 import Stripe from "stripe";
 import prisma from "@/lib/prisma";
 import { VISIBLE_ROW_STATUS } from "@/lib/db/softDeleteReads";
@@ -179,7 +179,7 @@ export async function hasSubscription(teamId: any, deps: HasSubscriptionDeps = h
   };
 }
 
-export async function generateCustomerPortalLink(customerId: string) {
+export async function generateCustomerPortalLink(customerId: OwnedStripeCustomerId) {
   try {
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: customerId,
@@ -248,7 +248,7 @@ export async function findTeam(user: IUser) {
         },
       });
       console.log("🚀 ~ findTeam ~ team:", team);
-      return team;
+      return team as (typeof team & { stripe_customer_id: OwnedStripeCustomerId | null }) | null;
     }
     return undefined;
   } catch (error: any) {

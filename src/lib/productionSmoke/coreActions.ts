@@ -274,8 +274,14 @@ export async function runCoreActionsSmoke(options: {
     if (persist) await persistOwnedCommentIds();
   };
 
+  const smokeAuthoredCommentIds = async (action: string): Promise<number[]> =>
+    (await getComments(action))
+      .filter((comment: any) => commentCreatorId(comment) === fixture.userId)
+      .map((comment: any) => Number(comment.id))
+      .filter((id: number) => ownedCommentIds.has(id));
+
   const deleteOwnedComments = async () => {
-    for (const id of [...ownedCommentIds].sort((a, b) => b - a)) {
+    for (const id of await smokeAuthoredCommentIds("cleanup comments read")) {
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
           await request(
@@ -304,10 +310,7 @@ export async function runCoreActionsSmoke(options: {
         }
       }
     }
-    const remaining = (await getComments("cleanup comments verify")).some(
-      (comment: any) => ownedCommentIds.has(Number(comment?.id)),
-    );
-    if (remaining) {
+    if ((await smokeAuthoredCommentIds("cleanup comments verify")).length > 0) {
       throw new SmokeFailure(
         "application",
         "cleanup comments",
@@ -746,7 +749,7 @@ export async function runCoreActionsSmoke(options: {
         }
         if (ownedCommentIds.size > 0) {
           await deleteOwnedComments();
-          cleanup.push("deleted run comments and activity");
+          cleanup.push("deleted run comments");
         }
         const restored = await getTask("cleanup verify");
         if (

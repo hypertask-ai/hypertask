@@ -73,7 +73,6 @@ test("fetchTaskDetail joins relations and runs post reads in parallel", async ()
   const { loaded, events, calls, reactions } = setup({ task: taskFixture() });
   const detail = await loaded.fetchTaskDetail("project-15", 7, 6);
   assert.equal(calls.findFirst[0][0].relationLoadStrategy, "join");
-  assert.equal(events.includes("flag:start"), false);
   const starts = ["scrub:start", "reactions:start"].map((name) => events.indexOf(name));
   const ends = ["scrub:end", "reactions:end"].map((name) => events.indexOf(name));
   assert.ok(starts.every((index) => index !== -1) && Math.max(...starts) < Math.min(...ends));
@@ -81,7 +80,7 @@ test("fetchTaskDetail joins relations and runs post reads in parallel", async ()
   assert.equal(detail.Task_Summary[0].content, "redacted");
   assert.deepEqual(detail.description_.reactions, reactions);
   assert.equal(detail.agentStatus, null);
-  assert.deepEqual(calls.flag, []);
+  assert.deepEqual(calls.flag, [["htpr-11146-hide-trashed-nested", 6]]);
   assert.deepEqual(calls.scrub[0], ["Summary", 42, 6, 15]);
   assert.deepEqual(calls.attach, []);
 });

@@ -3,6 +3,9 @@ import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIn
 import { Prisma, PrismaClient, Status } from "@prisma/client";
 import { waitUntil } from "@vercel/functions";
 import { broadcastTaskChange } from "@/lib/realtime/server";
+import { liveTaskWhere } from "@/lib/db/liveTaskWhere";
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_11146_HIDE_TRASHED_NESTED_FLAG } from "@/lib/flags/keys";
 import prisma from "@/lib/prisma";
 import { findTaskByIdentifier, TaskIdentifierAmbiguityError } from "@/lib/mcp/tasks/resolveTask";
 import type { TaskDetailSlug } from "./types";
@@ -217,7 +220,7 @@ export async function findTaskByTicketNumber(ticketNumber: string, userId: numbe
   }
 }
 
-export function taskDetailInclude(userId: number, projectId: number) {
+export function taskDetailInclude(userId: number, projectId: number, relatedTaskWhere = liveTaskWhere()) {
   return {
     user: { select: userSelect },
     waitingOnAgent: {
@@ -380,7 +383,7 @@ export function taskDetailInclude(userId: number, projectId: number) {
       select: { id: true, type: true },
     },
     relatedToTasks: {
-      where: { sourceTask: { project: projectContentAccessWhere(userId) } },
+      where: { sourceTask: { project: projectContentAccessWhere(userId), ...relatedTaskWhere } },
       include: {
         sourceTask: {
           select: {
@@ -394,7 +397,7 @@ export function taskDetailInclude(userId: number, projectId: number) {
       },
     },
     relatedFromTasks: {
-      where: { targetTask: { project: projectContentAccessWhere(userId) } },
+      where: { targetTask: { project: projectContentAccessWhere(userId), ...relatedTaskWhere } },
       include: {
         targetTask: {
           select: {
@@ -456,10 +459,11 @@ export async function fetchTaskDetail(
   if (!slug) return null;
 
   const where = taskWhere(slug, userId);
+  const hideTrashed = await isFeatureEnabled(HTPR_11146_HIDE_TRASHED_NESTED_FLAG, userId);
   const [task, pageLinks, agentPulseEnabled] = await Promise.all([
     prisma.task.findFirst({
       where,
-      include: taskDetailInclude(userId, slug.projectId),
+      include: taskDetailInclude(userId, slug.projectId, hideTrashed ? liveTaskWhere() : {}),
       relationLoadStrategy: "join",
     }),
     linkedPages(where, userId),

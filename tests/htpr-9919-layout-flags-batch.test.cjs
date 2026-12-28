@@ -107,11 +107,7 @@ test('RootLayout reads its switches in one batch', async () => {
       '@/utils/serverActions': { isMobileDevice: async () => ({ isMobile: true, isApple: false }) },
       '@/lib/fonts/inter': { inter: {} }, '@/lib/fonts/newsreader': { newsreader: {} }, '@/lib/fonts/ibmPlexSans': { ibmPlexSans: {} },
       '@/lib/auth/session': { verifySession: () => scenario === 'anonymous' ? null : { id: 985 } },
-      '@/lib/flags': { isFeatureEnabled: async (key, id) => {
-        assert.equal(id, scenario === 'anonymous' ? -1 : 985);
-        if (key === 'htpr-9000-square-corners') return scenario !== 'anonymous';
-        assert.fail(`unexpected serial lookup ${key}`);
-      } },
+      '@/lib/flags': { isFeatureEnabled: async key => assert.fail(`unexpected serial lookup ${key}`) },
       '@/lib/themeVisibilityServer': { readThemeVisibility: async () => ({ loaded: true, restore: false }) },
       '@/lib/firstScreen/serverBoardDocument': { getServerBoardDocument: async () => scenario === 'board' ? document : null },
       '@/lib/firstScreen/serverInboxDocument': { getServerInboxDocument: async () => scenario === 'inbox' ? document : null },
@@ -126,7 +122,7 @@ test('RootLayout reads its switches in one batch', async () => {
     const html = await RootLayout({ children: null });
     assert.equal(html.props['data-task-box-outlines'], '1', `${label}: ticket boxes have their outline in the first picture`);
     const earlyScripts = JSON.stringify(html.props.children[0].props.children);
-    assert.equal(earlyScripts.includes('if(true&&selected'), scenario !== 'anonymous', `${label}: square corners follow their switch before the first picture`);
+    assert.ok(earlyScripts.includes('if(true&&selected'), `${label}: square corners are set before the first picture`);
     const provider = html.props.children[1].props.children.find(node => node?.type === Provider);
     assert.equal(shellReads, 1, label);
     assert.equal(provider.props.shellSeed, scenario === 'shell' ? shell : null, label);

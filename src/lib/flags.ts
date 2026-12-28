@@ -36,6 +36,15 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-10381-reminders-trash-filter",
+  "htpr-10382-cycle-delete-guard",
+  "htpr-10378-stale-agent-run-cleanup",
+  "htpr-10313-disable-verify-code-stats",
+  "htpr-10657-mcp-abuse-limits",
+  "htpr-10662-finished-first-cards",
+  "htpr-10932-pages-with-ticket",
+  "htpr-9000-square-corners",
+  "htpr-9277-boat-dev-model",
   "htpr-7732-baseten-byok",
   "htpr-7939-grok-gemini4-models",
   "htpr-8032-phone-chat-fullscreen",
@@ -575,6 +584,20 @@ export async function isFeatureEnabled(
     includesOwner && (await isFeatureFlagOwnerUser(userId, db)),
     mode === "OWNER_AND_QA" && (await isFeatureFlagQaUser(userId, db)),
   );
+}
+
+export async function isFeatureEnabledForEveryone(
+  key: string,
+  db: FeatureFlagDatabase = prisma,
+): Promise<boolean> {
+  if (RETIRED_FEATURE_FLAG_KEYS.has(key)) return false;
+  const modes = db === prisma ? await rawFlagModes() : null;
+  const row = modes
+    ? modes.find((row) => row.key === key)
+    : await db.featureFlag.findUnique({ where: { key }, select: { mode: true } });
+  const declared = (FEATURE_FLAG_KEYS as readonly string[]).includes(key);
+  if (!row && !declared) return false;
+  return (row?.mode ?? defaultFeatureFlagMode(key)) === "EVERYONE";
 }
 
 export async function listFeatureFlagModes(

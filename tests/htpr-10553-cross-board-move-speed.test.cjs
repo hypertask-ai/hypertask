@@ -119,7 +119,7 @@ test("moveTaskToDifferentBoard joins page queries, selects ranking, reuses secti
       },
     },
     member: { findMany: noRows },
-    member_Team: { findFirst: noRows },
+    member_Team: { findMany: async () => [{ userId: 7 }] },
     page: { findMany: noRows },
     estimate: { updateMany: async (query) => estimateWrites.push(query) },
     priority: { updateMany: async (query) => priorityWrites.push(query) },

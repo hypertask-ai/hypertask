@@ -90,7 +90,7 @@ function fixture({ access = true, muted = false, existing = false } = {}) {
   stub("src/utils/controllers/notifications/creation-service/check-reminder_create-notification.ts", {
     default: async (_userId, _projectId, _taskId, payload) => database.notification.create({ data: payload }),
   });
-  for (const relativePath of ["src/pages/api/queues/inboxReminder.ts", "src/utils/controllers/reminders/invokeReminder.ts"]) {
+  for (const relativePath of ["src/app/api/queues/inboxReminder/route.ts", "src/lib/api/task-writes/appRoute.ts", "src/utils/controllers/reminders/invokeReminder.ts"]) {
     reloadModule(relativePath);
   }
   const jiti = require("jiti")(path.join(root, `tests/jiti-remind-7061-${++entryId}.cjs`), {
@@ -98,15 +98,17 @@ function fixture({ access = true, muted = false, existing = false } = {}) {
     alias: { "@": path.join(root, "src") },
     cache: false,
   });
-  const handler = jiti(path.join(root, "src/pages/api/queues/inboxReminder.ts")).default;
+  const handler = jiti(path.join(root, "src/app/api/queues/inboxReminder/route.ts")).POST;
   const { invokeDueReminder } = jiti(path.join(root, "src/utils/controllers/reminders/invokeReminder.ts"));
   const { visibleUserInboxWhere } = jiti(path.join(root, "src/utils/controllers/notifications/visibleInboxScope.ts"));
   return {
     rows, calls, visibleScope: visibleUserInboxWhere(7),
     async schedule(extra = {}) {
-      const response = { statusCode: 0, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
-      await handler({ headers: {}, body: { taskId: 99, userId: 7, projectId: 15, remindAt: remindAt.toISOString(), ...extra } }, response);
-      return response;
+      return handler(new Request("http://localhost/api/queues/inboxReminder", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ taskId: 99, userId: 7, projectId: 15, remindAt: remindAt.toISOString(), ...extra }),
+      }));
     },
     fire: () => invokeDueReminder(calls.scheduled[0]),
     advance: () => { now = remindAt; },
@@ -116,7 +118,7 @@ function fixture({ access = true, muted = false, existing = false } = {}) {
 
 test("ticket clock payload without remindTask creates a visible TaskReminder only at fire time", async () => {
   const f = fixture();
-  assert.equal((await f.schedule()).statusCode, 200);
+  assert.equal((await f.schedule()).status, 200);
   assert.equal(f.rows.length, 0);
   assert.equal(await f.fire(), "skipped");
   assert.equal(f.rows.length, 0);
@@ -146,7 +148,7 @@ test("existing Inbox item restores unchanged without duplicates", async () => {
 
 test("no ticket access rejects scheduling and creates nothing", async () => {
   const f = fixture({ access: false });
-  assert.equal((await f.schedule()).statusCode, 403);
+  assert.equal((await f.schedule()).status, 403);
   assert.equal(f.calls.scheduled.length, 0);
   assert.equal(f.calls.created.length, 0);
 });

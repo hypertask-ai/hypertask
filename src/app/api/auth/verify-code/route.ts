@@ -15,9 +15,8 @@ import { provisionFirstWorkspace } from '@/utils/controllers/users/provisionFirs
 import { companyRoleOptions, companySizeOptions } from '@/lib/constants/constants'
 import prisma from '@/lib/prisma'
 import { getRequestBaseUrl } from '@/lib/auth/requestBaseUrl'
-import { SESSION_COOKIE, SESSION_TTL_SECONDS, clearBetterAuthSessionCookies, sessionCookieOptions, signSession, verifySession } from '@/lib/auth/session'
+import { SESSION_COOKIE, SESSION_TTL_SECONDS, clearBetterAuthSessionCookies, sessionCookieOptions, signSession } from '@/lib/auth/session'
 import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_10313_DISABLE_VERIFY_CODE_STATS_FLAG } from '@/lib/flags/definitions/htpr-10313-disable-verify-code-stats'
 import { adoptGuestBoards } from '@/utils/controllers/demo/adoptGuestBoards'
 import { resolveLoginBoard } from '@/utils/controllers/demo/resolveLoginBoard'
 import { slimUserForCookie } from '@/lib/auth/slimUserCookie'
@@ -27,23 +26,14 @@ import {
   getEmailCodeClientIp,
 } from '@/lib/auth/emailCodeRateLimit'
 import { signupAttributionFromHeaders } from '@/lib/telemetry/signupAnalytics'
-import { revokeOtherUserSessions } from '@/lib/auth/sessionRevocation'
+import { HTPR_11119_END_UNPROVEN_SESSIONS_FLAG } from '@/lib/flags/definitions/htpr-11119-end-unproven-sessions'
+import { endAllSessionsForUser, revokeOtherUserSessions } from '@/lib/auth/sessionRevocation'
 import type { UserId } from '@/lib/ids'
 
 type AuthUser = Prisma.UserGetPayload<{ include: { UserSetting: true } }>
 
 export async function GET(request: NextRequest) {
-  const session = verifySession(request.cookies.get(SESSION_COOKIE)?.value)
-  if (await isFeatureEnabled(HTPR_10313_DISABLE_VERIFY_CODE_STATS_FLAG, session?.id ?? 0)) {
-    return NextResponse.json({ error: 'Method not allowed' }, { status: 405 })
-  }
-
-  const stats = await VerificationCodeService.getStats()
-
-  return NextResponse.json({
-    stats,
-    currentTime: new Date().toISOString()
-  })
+  return NextResponse.json({ error: 'Method not allowed' }, { status: 405 })
 }
 
 export async function POST(request: NextRequest) {
@@ -169,13 +159,11 @@ export async function POST(request: NextRequest) {
     }
 
     if (userData.UserSetting) {
-      if (
-        existingUser &&
-        !existingUser.emailVerified &&
-        !existingUser.UserSetting?.isVerified &&
-        !(await revokeOtherUserSessions(userData.id))
-      ) {
-        console.error('Email verification could not end the earlier sessions for user', userData.id)
+      if (existingUser && !existingUser.emailVerified && !existingUser.UserSetting?.isVerified) {
+        const ended = (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userData.id))
+          ? await endAllSessionsForUser(userData.id)
+          : await revokeOtherUserSessions(userData.id)
+        if (!ended) console.error('Email verification could not end the earlier sessions for user', userData.id)
       }
       await prisma.userSetting.update({
         where: { id: userData.UserSetting.id },

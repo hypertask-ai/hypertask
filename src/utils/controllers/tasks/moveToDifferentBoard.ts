@@ -282,25 +282,20 @@ async function moveAllSubtasksRecursively(
   return { success: true };
 }
 
-async function checkUserTeamMembership(userId: number, teamId: string) {
-  const member = await prisma.member_Team.findFirst({ where: { userId, teamId } });
-  return !!member;
-}
-
-async function cleanupTaskForTeamSwitch(taskId: number, userId: number, memberCheck: boolean) {
-  if (!memberCheck) {
-    await prisma.task.update({ where: { id: taskId }, data: { userId } });
-  }
-}
-
-async function handleTeamSwitchForTaskRecursively(task: any, currentUserId: number, newProject: any) {
-  const memberCheck = await checkUserTeamMembership(task.userId, newProject.teamId);
-  await cleanupTaskForTeamSwitch(task.id, currentUserId, memberCheck);
-  if (task.subTasks?.length > 0) {
-    await Promise.all(
-      task.subTasks.map((st: any) => handleTeamSwitchForTaskRecursively(st, currentUserId, newProject))
-    );
-  }
+async function handleTeamSwitchForTasks(tasks: Pick<Task, "id" | "userId">[], currentUser: IUser, newProject: any) {
+  const userIds = [...new Set(tasks.map((task) => task.userId))];
+  if (userIds.length === 0) return;
+  const members = await prisma.member_Team.findMany({
+    where: { teamId: newProject.teamId, userId: { in: userIds } },
+    select: { userId: true },
+  });
+  const memberIds = new Set(members.map((member) => member.userId));
+  const taskIdsToReassign = tasks.filter((task) => !memberIds.has(task.userId)).map((task) => task.id);
+  if (taskIdsToReassign.length === 0) return;
+  await prisma.task.updateMany({
+    where: { id: { in: taskIdsToReassign } },
+    data: { userId: currentUser.id },
+  });
 }
 
 export async function updateDueDateQueue(task: any, oldProjectId: number, newProjectId: number) {
@@ -329,14 +324,12 @@ async function updateDueDateQueueRecursively(task: any, oldProjectId: number, ne
   }
 }
 
+function collectTasksRecursively(task: any): Pick<Task, "id" | "userId">[] {
+  return [task, ...(task.subTasks ?? []).flatMap(collectTasksRecursively)];
+}
+
 function getAllTaskIdsRecursively(task: any): number[] {
-  const ids = [task.id];
-  if (task.subTasks?.length > 0) {
-    for (const subtask of task.subTasks) {
-      ids.push(...getAllTaskIdsRecursively(subtask));
-    }
-  }
-  return ids;
+  return collectTasksRecursively(task).map(({ id }) => id);
 }
 
 function filterMovedTree(task: any, movedIds: Set<number>): any | null {
@@ -609,7 +602,7 @@ export async function moveTaskToDifferentBoard(
   try {
   const isTeamSwitch = currentProject?.teamId !== newProject?.teamId;
   if (isTeamSwitch) {
-    await handleTeamSwitchForTaskRecursively(taskToMove, currentUser.id, newProject);
+    await handleTeamSwitchForTasks(collectTasksRecursively(taskToMove), currentUser, newProject);
   }
   await Promise.all([
     detachSplitPageHierarchy(movedIds),

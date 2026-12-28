@@ -80,6 +80,7 @@ test("fixed routes never put a raw caught error in a reply", () => {
     "src/app/api/mcp/admin/team-gateway-keys/route.ts",
     "src/app/api/tours/update/route.ts",
     "src/app/api/trash/getTrashByProjectId/route.ts",
+    "src/app/api/users/completeOnboardingStep1/route.ts",
     "src/app/api/users/reset-trial/route.ts",
     "src/app/api/users/search/route.ts",
     "src/pages/api/activity/addLastActiveAt.ts",
@@ -87,7 +88,6 @@ test("fixed routes never put a raw caught error in a reply", () => {
     "src/pages/api/admin/postAnnouncement.ts",
     "src/pages/api/urls/addIntoTask.ts",
     "src/app/api/urls/addIntoTaskDesc/route.ts",
-    "src/pages/api/users/completeOnboardingStep1.ts",
   ];
   for (const file of files) {
     const source = fs.readFileSync(path.join(root, file), "utf8").replace(/^\s*console\..*$/gm, "");

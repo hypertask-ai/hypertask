@@ -641,7 +641,7 @@ test("an archived task does not trigger column auto-assignment", async () => {
 
 test("every task creation path runs the column auto-assign rule", () => {
   const boardCreate = read("src/utils/controllers/tasks/create.ts");
-  const globalCreate = read("src/pages/api/tasks/createGlobally.ts");
+  const globalCreate = read("src/app/api/tasks/createGlobally/route.ts");
   const core = read("src/utils/controllers/tasks/createTaskCore.ts");
 
   for (const source of [boardCreate, globalCreate, core]) {

@@ -3,6 +3,9 @@ import type { Prisma } from '@prisma/client'
 
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth'
 
+export const REVOKED_AGENT_ROTATION_ERROR =
+  'This agent is turned off, so its key cannot be rotated. Its owner can turn it on at https://app.hypertask.ai/agents or with PATCH /api/mcp/agents/<agent-id> and {"revoked": false}. Turning it on returns a new key.'
+
 export type AgentLifecycleRow = {
   id: AgentId
   displayName: string

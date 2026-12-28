@@ -52,8 +52,8 @@ function makeRedis() {
   }
 }
 
-function makeHarness(redis = makeRedis()) {
-  const calls = { updates: [], verifications: [], emails: [] }
+function makeHarness(redis = makeRedis(), endsUnprovenSessions = true) {
+  const calls = { updates: [], verifications: [], emails: [], endedSessions: [], legacyCutoffs: [] }
   const user = {
     id: 100, uid: 'email-test-user', email: 'owner@example.test', displayName: 'Owner',
     UserSetting: { id: 101, isVerified: false, onboardingTourStatus: true },
@@ -72,7 +72,7 @@ function makeHarness(redis = makeRedis()) {
   }
   const aliases = {
     '@/lib/prisma': prisma,
-    '@/lib/flags': { ...stubFlags({ 'htpr-7553-email-straight-board': false, 'htpr-9069-email-layout': false }), featureFlagCandidateUserIds: async () => [] },
+    '@/lib/flags': { ...stubFlags({ 'htpr-11119-end-unproven-sessions': endsUnprovenSessions, 'htpr-7553-email-straight-board': false, 'htpr-9069-email-layout': false }), featureFlagCandidateUserIds: async () => [] },
     '@/utils/controllers/users/update_or_create_user': updateUser,
     '@/utils/controllers/users/findUserByEmail': { findUserByEmail: (email) => prisma.user.findFirst({ where: { email } }) },
     '@/lib/configs/auth.config': { onboarding: { shouldSkipInteractive: true, skipOnboarding: true } },
@@ -98,7 +98,7 @@ function makeHarness(redis = makeRedis()) {
     '@/lib/flags/definitions/htpr-7294-daily-funnel-probe': { HTPR_7294_DAILY_FUNNEL_PROBE_FLAG: 'htpr-7294-daily-funnel-probe' },
     '@/lib/funnelProbe/inbox': { isProbeRecipientEmail: () => false, storeProbeVerificationLink: async () => {} },
     '@/lib/funnelProbe/signupGuard': { gateProbeInstantSignup: async () => ({ ok: true }) },
-    '@/lib/auth/sessionRevocation': { revokeOtherUserSessions: async () => true },
+    '@/lib/auth/sessionRevocation': { endAllSessionsForUser: async (userId) => { calls.endedSessions.push([userId, calls.verifications.length]); return true }, revokeOtherUserSessions: async (userId) => { calls.legacyCutoffs.push(userId); return true } },
   }
   if (fs.existsSync(path.join(root, 'src/lib/auth/emailLinkToken.ts'))) {
     aliases['@/lib/auth/emailLinkToken'] = loadTs('src/lib/auth/emailLinkToken.ts', {
@@ -136,7 +136,7 @@ function makeHarness(redis = makeRedis()) {
       prisma.user.findFirst = originalFindFirst
     }
   }
-  return { redis, calls, aliases, route, redeem, issue }
+  return { redis, calls, user, aliases, route, redeem, issue }
 }
 
 async function withQuietSideEffects(fn) {
@@ -187,6 +187,29 @@ for (const type of ['login', 'signup-existing', 'signup-new']) {
     assert.deepEqual(responses.map((response) => response.status).sort(), [200, 400])
     assert.equal(responses.filter((response) => response.cookies.get('ht_session')).length, 1)
     assert.equal(harness.calls.updates.length, 1)
+  }))
+}
+
+for (const type of ['login', 'signup-existing']) {
+  test(`${type}: proving an unverified address ends the earlier sessions before anything is marked verified`, () => withQuietSideEffects(async () => {
+    const harness = makeHarness()
+    assertSession(await harness.redeem(await harness.issue(type)))
+    assert.deepEqual(harness.calls.endedSessions, [[100, 0]])
+    assert.deepEqual(harness.calls.legacyCutoffs, [])
+  }))
+
+  test(`${type}: with the flag off only a verification link writes the old cutoff`, () => withQuietSideEffects(async () => {
+    const harness = makeHarness(makeRedis(), false)
+    assertSession(await harness.redeem(await harness.issue(type)))
+    assert.deepEqual(harness.calls.endedSessions, [])
+    assert.deepEqual(harness.calls.legacyCutoffs, type === 'login' ? [] : [100])
+  }))
+
+  test(`${type}: an already verified account keeps its other sessions`, () => withQuietSideEffects(async () => {
+    const harness = makeHarness()
+    harness.user.UserSetting.isVerified = true
+    assertSession(await harness.redeem(await harness.issue(type)))
+    assert.deepEqual(harness.calls.endedSessions, [])
   }))
 }
 
@@ -269,7 +292,7 @@ test('server rendering the link pages does not redeem; the first subsequent POST
       aliases['@/components/analytics/StoreUTM'] = { default: () => null }
       aliases['next/headers'] = { cookies: async () => ({ get: () => undefined }) }
       aliases['@/lib/auth/session'] = { SESSION_COOKIE: 'ht_session', verifySession: () => null }
-      aliases['@/lib/flags'] = { ...stubFlags({ 'htpr-9277-boat-dev-model': false, 'htpr-7552-agent-code-signin': false }), featureFlagCandidateUserIds: async () => [] }
+      aliases['@/lib/flags'] = { ...stubFlags({ 'htpr-7552-agent-code-signin': false }), featureFlagCandidateUserIds: async () => [] }
       aliases['@/lib/telemetry/activationAnalytics'] = { isActivationEligible: async () => false }
       aliases['./SignupPageViewed'] = { default: () => null }
       Page = loadTs('src/app/login/page.tsx', aliases).default

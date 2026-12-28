@@ -56,7 +56,6 @@
     "src/pages/api/queues/agentWebhookDelivery.ts",
     "src/pages/api/queues/boardWebhookDelivery.ts",
     "src/pages/api/queues/duedateQueue.ts",
-    "src/pages/api/queues/inboxReminder.ts",
     "src/pages/api/queues/notificationDigestQueue.ts",
     "src/pages/api/queues/sweep.ts",
     "src/pages/api/queues/taskDeleteQueue.ts",
@@ -68,13 +67,11 @@
     "src/pages/api/search/query.ts",
     "src/pages/api/search/values.ts",
     "src/pages/api/share/createShareLink.ts",
-    "src/pages/api/share/getSharedTask.ts",
     "src/pages/api/stripe/cancelSubscription.ts",
     "src/pages/api/stripe/event.ts",
     "src/pages/api/stripe/session/checkout.ts",
     "src/pages/api/stripe/webhook.ts",
     "src/pages/api/tasks/(un)archive.ts",
-    "src/pages/api/tasks/createGlobally.ts",
     "src/pages/api/tasks/deleteTask.ts",
     "src/pages/api/tasks/n8nUpload.ts",
     "src/pages/api/teams/aiFeatureModels.ts",
@@ -87,10 +84,8 @@
     "src/pages/api/urls/addIntoTask.ts",
     "src/pages/api/urls/fetchUrls.ts",
     "src/pages/api/users/addDevice.ts",
-    "src/pages/api/users/completeOnboardingStep1.ts",
     "src/pages/api/users/getByEmails.ts",
-    "src/pages/api/users/update.ts",
-    "src/pages/api/users/updateProfilePicture.ts"
+    "src/pages/api/users/update.ts"
   ],
   "axios": [
     "src/app/cli-auth/page.tsx",
@@ -107,8 +102,7 @@
     "src/components/PageComponents/Kanban/HeaderComponents/StartPlanButton.tsx",
     "src/components/PageComponents/Pricing/pricing-settings.tsx",
     "src/components/generalCommandActions.ts",
-    "src/components/sidebars/RightSidebar/Notifications Sidebar/EmailNotificationsSidebar.tsx",
-    "src/utils/axiosClient.ts"
+    "src/components/sidebars/RightSidebar/Notifications Sidebar/EmailNotificationsSidebar.tsx"
   ],
   "nookies": [],
   "taintedConsole": {}

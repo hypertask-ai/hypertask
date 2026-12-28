@@ -14,6 +14,7 @@ function load({ task = null } = {}) {
   const queries = [], flagCalls = [];
   const mocks = {
     ...require("./helpers/stub-map.cjs").waitingActivityStubs,
+    "@/lib/db/liveTaskWhere": loadModule("src/lib/db/liveTaskWhere.ts"),
     "@/lib/tasks/sameBoardRelations": jiti(path.join(root, "src/lib/tasks/sameBoardRelations.ts")),
     "@prisma/client": require("@prisma/client"),
     "@vercel/functions": {},
@@ -85,12 +86,12 @@ test("relation body projection is source-board scoped and deleted or cross-board
   client.clear();
 });
 
-test("fetchTaskDetail always projects cached relations without checking a flag", async () => {
+test("fetchTaskDetail always projects cached relations and checks only the trashed relations flag", async () => {
   const f = load({ task: { id: 42, projectId: 15, uniqueIndex: 7, pullRequests: [], description_: null, agent: null } });
   assert.equal((await f.fetchTaskDetail("project-15", 7, 6)).id, 42);
   assert.deepEqual(f.queries[0].where, f.taskWhere({ projectId: 15, uniqueIndex: 7 }, 6));
   assert.deepEqual(f.queries[0].include.subTasks.select.description_, { where: { task: { projectId: 15 } }, select: { content: true } });
   assert.deepEqual(f.queries[0].include.parentTask.select.description_, { where: { task: { projectId: 15 } }, select: { content: true } });
   assert.equal(f.queries[0].include.parentTask.select.status, true);
-  assert.deepEqual(f.flagCalls, []);
+  assert.deepEqual(f.flagCalls, [["htpr-11146-hide-trashed-nested", 6]]);
 });
