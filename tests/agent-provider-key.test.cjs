@@ -320,7 +320,7 @@ test("agent identity reaches every AI key lookup, not just task writing", () => 
   const passedAgentId = editor.indexOf("agentId: args?.agentId ?? null", selector);
   assert.ok(passedAgentId > selector && passedAgentId < selector + 400);
 
-  const acting = stream.indexOf("actingAgent = await loadActingAgent(");
+  const acting = stream.indexOf("actingAgent = settledValue(actingAgentResult)");
   const stamped = stream.indexOf(
     "keyLookupContext = { ...keyLookupContext, agentId: actingAgent?.id ?? null }",
   );
