@@ -19,6 +19,7 @@ import {
   effectiveMyTasksScopes,
   type MyTasksScope,
 } from "@/lib/myTasksScopes";
+import type { UserId } from "@/lib/ids";
 import { listRunning } from "@/lib/timeTracking";
 import type { IFilterRuntimeContext } from "@/models/Filters/model";
 import {
@@ -96,7 +97,7 @@ export async function getMyTasksOverdueCounts(
       where: extraMinimalProjectWhere(args.userId),
       select: { id: true },
     }),
-    listRunning(args.userId),
+    listRunning(args.userId as UserId),
     viewsPromise,
   ]);
   const parsedViews = views.map((view) =>

@@ -3,6 +3,7 @@ import { requireServerCookieUser } from "@/lib/auth/serverUser";
 import { slimUserForCookie } from "@/lib/auth/slimUserCookie";
 import { parseTimeReportFilters } from "@/lib/timeReportFilters";
 import { administeredProjectIds } from "@/lib/timeTracking";
+import type { UserId } from "@/lib/ids";
 import type { IUser } from "@/models/model";
 import TimeComp from "./TimeComp";
 
@@ -24,7 +25,7 @@ export default async function TimePage({
   const initialCanViewOthers =
     parsed.success &&
     (
-      await administeredProjectIds(user.id, {
+      await administeredProjectIds(user.id as UserId, {
         teamId: parsed.filters.teamId,
         boardIds: parsed.filters.boardIds,
       })

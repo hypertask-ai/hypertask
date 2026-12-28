@@ -1,4 +1,4 @@
-import type { TaskId } from '@/lib/ids';
+import type { AgentId, TaskId, TeamId, UserId } from '@/lib/ids';
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams';
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  let taskId: TaskId | number | undefined;
+  let taskId: TaskId | undefined;
   if (query.task) {
     let task;
     try {
@@ -53,12 +53,12 @@ export async function GET(request: NextRequest) {
         { status: 404 }
       );
     }
-    taskId = task.id;
+    taskId = task.id as TaskId;
   }
 
-  const entries = await listReport(ctx.user.id, {
-    agentId: ctx.agentId, teamScope: ctx.teamScope,
-    teamId: query.team,
+  const entries = await listReport(ctx.user.id as UserId, {
+    agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope,
+    teamId: query.team as TeamId | undefined,
     boardId: query.board,
     taskId,
     filterUserId,
