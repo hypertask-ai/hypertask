@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
       `;
       if (agents.length !== 1) return { found: false, messages: [], readableContextIds: new Set<string>() };
       const agent = agents[0];
-      if (unanswered && !await refreshAgentChatHeartbeat(tx, agentId, ctx.user.id)) {
+      if (unanswered && !await refreshAgentChatHeartbeat(tx, agentId as AgentId, ctx.user.id as UserId)) {
         return { found: false, messages: [], readableContextIds: new Set<string>() };
       }
 

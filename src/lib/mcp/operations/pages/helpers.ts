@@ -1,7 +1,7 @@
 import type { McpAuthContext } from '@/lib/mcp/auth'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { validateProjectAccess } from '@/lib/mcp/tasks/services'
-import { DATABASE_INT_MAX, type ProjectId } from '@/lib/ids'
+import { DATABASE_INT_MAX, type ProjectId, type AgentId, type UserId } from '@/lib/ids'
 
 export type PageIdentifier =
   | { id: number; publicId?: never }
@@ -117,9 +117,9 @@ export async function canAccessProject(
   ctx: McpAuthContext
 ): Promise<boolean> {
   const projectCheck = await validateProjectAccess(
-    projectId,
-    ctx.user.id,
-    ctx.agentId, ctx.teamScope
+    projectId as ProjectId,
+    ctx.user.id as UserId,
+    ctx.agentId as AgentId | null, ctx.teamScope
   )
 
   return projectCheck.error === null

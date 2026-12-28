@@ -25,44 +25,44 @@ export function commentExcerpt(html: string | null | undefined): string {
 export function reactionWebhookTarget(input: {
   added: boolean;
   reactorIsAgent: boolean;
-  commentAgentId: AgentId | string | null | undefined;
-}): string | null {
+  commentAgentId: AgentId | null | undefined;
+}): AgentId | null {
   if (!input.added || input.reactorIsAgent) return null;
   return input.commentAgentId || null;
 }
 
 export function buildCommentReactionEvent(input: {
-  task: { id: number; projectId: ProjectId | number; ticketNumber: string | null; title: string | null };
+  task: { id: number; projectId: ProjectId; ticketNumber: string | null; title: string | null };
   actor: AgentWebhookEventInput["actor"];
-  commentId: CommentId | number;
+  commentId: CommentId;
   commentText: string | null | undefined;
   emoji: string;
 }): Omit<AgentWebhookEventInput, "agentId" | "projectId"> & { projectId: ProjectId } {
   return {
     event: "comment.reaction",
-    projectId: input.task.projectId as ProjectId,
+    projectId: input.task.projectId,
     taskId: input.task.id as TaskId,
     ticketNumber: input.task.ticketNumber,
     taskTitle: input.task.title,
     actor: input.actor,
-    commentId: input.commentId as CommentId,
+    commentId: input.commentId,
     emoji: input.emoji,
     commentExcerpt: commentExcerpt(input.commentText),
   };
 }
 
 export type CommentReactionWebhookInput = {
-  commentId: CommentId | number;
-  reactorUserId: UserId | number;
+  commentId: CommentId;
+  reactorUserId: UserId;
   reactorIsAgent: boolean;
-  reactorAgentId?: AgentId | string | null;
+  reactorAgentId?: AgentId | null;
   emoji: string;
   added: boolean;
 };
 
 type PreparedCommentReactionWebhook = {
-  agentId: AgentId | string;
-  comment: { id: number; text: string | null; task: { id: number; projectId: ProjectId | number; ticketNumber: string | null; title: string } };
+  agentId: AgentId;
+  comment: { id: CommentId; text: string | null; task: { id: number; projectId: ProjectId; ticketNumber: string | null; title: string } };
 };
 
 export async function prepareCommentReactionWebhook(
@@ -78,7 +78,7 @@ export async function prepareCommentReactionWebhook(
       agentId: true,
       task: { select: { id: true, projectId: true, ticketNumber: true, title: true } },
     },
-  });
+  }) as (PreparedCommentReactionWebhook["comment"] & { agentId: AgentId | null }) | null;
   if (!comment?.agentId) return null;
   const agentId = reactionWebhookTarget({
     added: input.added,
@@ -94,8 +94,8 @@ export async function persistCommentReactionWebhook(
   input: CommentReactionWebhookInput,
 ): Promise<string[]> {
   const actor = await resolveAgentWebhookActor(tx, {
-    userId: input.reactorUserId as UserId,
-    agentId: input.reactorAgentId as AgentId | null | undefined ?? null,
+    userId: input.reactorUserId,
+    agentId: input.reactorAgentId ?? null,
   });
   return persistAgentWebhookEvents(tx, {
     ...buildCommentReactionEvent({

@@ -146,7 +146,7 @@ export async function createRuntimeAgentRun(
   if (!principal.agentId) return null;
   const agentId = principal.agentId;
   const result = await prisma.$transaction(async (tx) => {
-    await lockAgentMutationFence(tx, input.taskId as TaskId);
+    await lockAgentMutationFence(tx, input.taskId);
     await lockTaskTeamScope(tx, input.taskId, principal.userId, principal.agentId, principal.teamScope);
     const task = await tx.task.findFirst({
       where: {
@@ -376,7 +376,7 @@ export type ActivityRunWithContext = AgentRun & {
 
 function activityRunContext(run: ActivityRunWithContext): AgentRunContext {
   if (run.taskId !== null && run.chatSessionId === null) {
-    return { taskId: run.taskId, chatSessionId: null };
+    return { taskId: run.taskId as TaskId, chatSessionId: null };
   }
   if (run.taskId === null && run.chatSessionId !== null) {
     return { taskId: null, chatSessionId: run.chatSessionId };

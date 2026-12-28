@@ -1,3 +1,4 @@
+import type { CommentId } from "@/lib/ids";
 import ReactTooltip from "@/components/Common/ReactTooltip";
 import { IReaction, IUser } from "@/models/model";
 import { memo, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -18,14 +19,14 @@ const EmojiComponent = memo(
     emojiClickHandler,
     emojiFinder,
   }: {
-    commentId: number;
+    commentId: CommentId;
     currentUser: IUser;
     initialCount: number;
     reaction: IReaction;
     emojiClickHandler: (
       emojiData: any,
       event: any,
-      commentId?: number
+      commentId?: CommentId
     ) => Promise<void> | any;
     emojiFinder: (unicodeValue: any) => string;
   }) {

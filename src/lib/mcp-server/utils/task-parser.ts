@@ -1,10 +1,10 @@
 import type { ProjectId, TaskId } from "@/lib/ids";
 
 export interface ParsedTaskReference {
-  projectId?: ProjectId | number;
+  projectId?: ProjectId;
   uniqueIndex?: number;
   ticketNumber?: string;
-  taskId?: TaskId | number;
+  taskId?: TaskId;
 }
 
 export function parseHypertaskUrl(url: string): ParsedTaskReference | null {
@@ -16,7 +16,7 @@ export function parseHypertaskUrl(url: string): ParsedTaskReference | null {
   
   if (urlMatch) {
     return {
-      projectId: parseInt(urlMatch[1], 10),
+      projectId: parseInt(urlMatch[1], 10) as ProjectId,
       uniqueIndex: parseInt(urlMatch[2], 10),
     };
   }
@@ -26,7 +26,7 @@ export function parseHypertaskUrl(url: string): ParsedTaskReference | null {
 
 export function parseTaskReference(
   reference: string,
-  defaultProjectId?: number
+  defaultProjectId?: ProjectId
 ): ParsedTaskReference {
   const trimmed = reference.trim();
 
@@ -38,7 +38,7 @@ export function parseTaskReference(
   const projectTaskMatch = trimmed.match(/^PROJECT-(\d+)-(\d+)$/i);
   if (projectTaskMatch) {
     return {
-      projectId: parseInt(projectTaskMatch[1], 10),
+      projectId: parseInt(projectTaskMatch[1], 10) as ProjectId,
       uniqueIndex: parseInt(projectTaskMatch[2], 10),
     };
   }
@@ -46,7 +46,7 @@ export function parseTaskReference(
   const simpleProjectTaskMatch = trimmed.match(/^(\d+)-(\d+)$/);
   if (simpleProjectTaskMatch) {
     return {
-      projectId: parseInt(simpleProjectTaskMatch[1], 10),
+      projectId: parseInt(simpleProjectTaskMatch[1], 10) as ProjectId,
       uniqueIndex: parseInt(simpleProjectTaskMatch[2], 10),
     };
   }
@@ -83,7 +83,7 @@ export function parseTaskReference(
 
 export function extractTaskReferences(
   text: string,
-  defaultProjectId?: number
+  defaultProjectId?: ProjectId
 ): ParsedTaskReference[] {
   const references: ParsedTaskReference[] = [];
   

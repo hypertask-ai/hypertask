@@ -57,7 +57,7 @@ export function includedAllowanceError(error: unknown) {
   return null;
 }
 
-export async function normalizeProviderAuthError(error: unknown, userId: UserId | number) {
+export async function normalizeProviderAuthError(error: unknown, userId: UserId) {
   let current: unknown = error;
   const visited = new Set<unknown>();
   for (let depth = 0; depth < 8 && current && !visited.has(current); depth += 1) {
@@ -184,7 +184,7 @@ export function userFacingErrorMessage(
   return "Sorry, something went wrong while generating a response. Please try again.";
 }
 
-export function userFacingErrorDetails(error: unknown, teamId: TeamId | string | null) {
+export function userFacingErrorDetails(error: unknown, teamId: TeamId | null) {
   const periodKey = includedAllowanceError(error)?.periodKey;
   if (!periodKey) return {};
   return {

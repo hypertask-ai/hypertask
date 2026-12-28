@@ -24,6 +24,7 @@ import {
   parseAiThinkingPreference,
   type TAiThinkingPreference,
 } from "@/lib/aiThinkingPreference";
+import type { TeamId } from "@/lib/ids";
 import type { TAiModal } from "@/models/AI_Task_writer_model";
 import { currentProjectAtom } from "@/store";
 import {
@@ -64,7 +65,7 @@ export function useAiModelPreference(
   const teamFeatureModels = useQuery<
     Record<string, { model: string | null; effectiveModel: string | null }>
   >({
-    queryKey: teamAiFeatureModelsQueryKey(currentTeamId, haiku55Enabled, haikuDefaultEnabled),
+    queryKey: teamAiFeatureModelsQueryKey(currentTeamId as TeamId | null | undefined, haiku55Enabled, haikuDefaultEnabled),
     enabled: Boolean(currentTeamId),
     queryFn: async () =>
       getJson<Record<string, { model: string | null; effectiveModel: string | null }>>(
@@ -77,7 +78,7 @@ export function useAiModelPreference(
   const storedOptionIds = getAiModelPreferenceIds(
     userPreferences.aiModelPreferences,
     surface,
-    currentTeamId,
+    currentTeamId as TeamId | null | undefined,
   );
   const defaultContext = useAiDefaultModelContext(currentTeamId == null ? null : String(currentTeamId));
   const planDefaultFor = (context: typeof defaultContext) => haikuDefaultEnabled || haiku55Enabled
@@ -170,7 +171,7 @@ export function useAiModelPreference(
           aiModelPreferences: mergeAiModelPreferenceUpdates(
             previous?.aiModelPreferences ?? userPreferences.aiModelPreferences,
             { [surface]: validOption.id },
-            currentTeamId,
+            currentTeamId as TeamId,
           ),
         }),
       );

@@ -1,4 +1,4 @@
-import type { ProjectId, UserId } from '@/lib/ids'
+import type { ProjectId, UserId, AgentId } from '@/lib/ids'
 import { NextRequest, NextResponse } from 'next/server'
 
 import type { McpAuthContext } from '@/lib/mcp/auth'
@@ -26,7 +26,7 @@ function parseProjectId(raw: string): ProjectId | null {
 
 async function scopeRefusal(ctx: McpAuthContext, projectId: ProjectId) {
   if (!ctx.agentId) return null
-  const access = await validateProjectAccess(projectId, ctx.user.id, ctx.agentId, ctx.teamScope)
+  const access = await validateProjectAccess(projectId as ProjectId, ctx.user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope)
   if (!access.error) return null
   return NextResponse.json({ success: false, error: access.error.message }, { status: access.error.status })
 }

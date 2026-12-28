@@ -28,7 +28,7 @@ const DUPLICATE_RECHECK_DELAY_MS = 250;
 export type BudgetAlertEmail = "not-needed" | "sent" | "already-sent" | "failed";
 
 export interface FiledVercelBudgetAlert {
-  taskId: TaskId | number;
+  taskId: TaskId;
   created: boolean;
   email: BudgetAlertEmail;
 }
@@ -62,7 +62,7 @@ async function findTicket(marker: string) {
     where: { projectId: BOARD_PROJECT_ID, description_: { is: { content: { contains: marker } } } },
     select: { id: true },
   });
-  return existing ? existing.id : null;
+  return existing ? existing.id as TaskId : null;
 }
 
 async function createTicket(alert: VercelBudgetAlert) {
@@ -95,12 +95,12 @@ async function createTicket(alert: VercelBudgetAlert) {
     labelIds: project.labels.map((label) => label.id),
     createDrafts: false,
   });
-  const taskId = Number(task.id);
+  const taskId = Number(task.id) as TaskId;
   if (!Number.isInteger(taskId) || taskId <= 0) throw new Error("Vercel budget ticket was not created");
   return taskId;
 }
 
-async function addComment(taskId: TaskId | number, alert: VercelBudgetAlert) {
+async function addComment(taskId: TaskId, alert: VercelBudgetAlert) {
   await prisma.comment.create({
     data: {
       taskId,
@@ -150,7 +150,7 @@ async function waitForTicket(marker: string) {
   return null;
 }
 
-async function recordSpendOnce(taskId: TaskId | number, alert: VercelBudgetAlert) {
+async function recordSpendOnce(taskId: TaskId, alert: VercelBudgetAlert) {
   const key = spendKey(alert);
   const claim = await reserveSpend(key);
   if (claim === "written") return;
@@ -165,7 +165,7 @@ async function recordSpendOnce(taskId: TaskId | number, alert: VercelBudgetAlert
 }
 
 async function deliverOwnerEmail(
-  taskId: TaskId | number,
+  taskId: TaskId,
   alert: VercelBudgetAlert,
   marker: string,
 ): Promise<BudgetAlertEmail> {
