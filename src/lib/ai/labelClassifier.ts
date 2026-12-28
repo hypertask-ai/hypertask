@@ -466,14 +466,7 @@ export async function classifyTaskAiLabels(
   labelIdsLeftToCreator: ReadonlySet<string> = new Set(),
   trigger?: { agentId?: AgentId | string | null; skipAgentCreated?: boolean },
 ) {
-  if (trigger?.agentId || trigger?.skipAgentCreated) {
-    const authored = await prisma.task.findFirst({
-      where: { id: taskId, projectId, status: "Normal" },
-      select: { userId: true, agentId: true },
-    });
-    const agentId = trigger.agentId || (trigger.skipAgentCreated ? authored?.agentId : null);
-    if (typeof agentId === "string" && agentId.length > 0) return;
-  }
+  if (trigger?.agentId) return;
   const labels = await prisma.label.findMany({
     where: { projectId, ai_prompt: { not: null } },
     select: { id: true, ai_prompt: true },
@@ -499,6 +492,7 @@ export async function classifyTaskAiLabels(
     },
   });
   if (!task?.updatedAt) return;
+  if (trigger?.skipAgentCreated && task.agentId) return;
 
   await classifyTaskWithDefinitions({
     task,
