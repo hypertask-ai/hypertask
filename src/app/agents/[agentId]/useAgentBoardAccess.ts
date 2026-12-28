@@ -3,8 +3,6 @@
 import type { TAgentBoardAccess } from "@/lib/agents/boardAccess";
 import { isWorking } from "@/lib/agents/registerView";
 import { notifyError } from "@/lib/errors/userError";
-import { HTPR_9869_AUTH_ACCESS_ERROR_HANDLER_FLAG } from "@/lib/flags/keys";
-import { useFlag } from "@/hooks/useFlag";
 import toast from "react-hot-toast";
 import { healthDotClass, healthLabel } from "./AgentDetailParts";
 import { runtimeStateKey } from "./runtimeStateKey";
@@ -41,13 +39,8 @@ export function useAgentBoardAccess({
   agent, pendingBoardId, setPendingBoardId, setBoardErrors, fetchAgentRefresh, setBoardToRemove,
   archiving, setArchiving, patchAgent, setAgent, router, deleting, setDeleting, agentId, isMbl,
 }: Props) {
-  const useSharedErrorHandler = useFlag(HTPR_9869_AUTH_ACCESS_ERROR_HANDLER_FLAG);
   const reportAgentError = (error: unknown, action: string, fallback: string) => {
-    if (useSharedErrorHandler) {
-      notifyError(error, { action, fallback });
-    } else {
-      toast.error(error instanceof Error ? error.message : fallback);
-    }
+    notifyError(error, { action, fallback });
   };
   const changeBoardMembership = async (
     board: TAgentBoardAccess,
