@@ -22,6 +22,7 @@ async function withStubbedGithubRoute(stubbedModules, run) {
     ...Object.keys(stubbedModules),
     "src/lib/github/boardRepositoryRouting.ts",
     "src/utils/controllers/assignees/assign.ts",
+    "src/utils/controllers/assignees/assignmentTransaction.ts",
     "src/utils/controllers/agents/boardMembers.ts",
     "src/lib/agents/visibility.ts",
     "src/lib/pullRequests/syncTaskPullRequests.ts",

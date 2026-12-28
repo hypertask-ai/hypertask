@@ -6,6 +6,12 @@ import prisma from "@/lib/prisma";
 import { HTPR_11154_MERGE_ASSIGNEE_REMOVERS_FLAG, isFeatureEnabled } from "@/lib/flags";
 import createAssignedActivity from "../activities/createAssignedActivity";
 import { assigneeInclude, assigneeRemovalWhere, type AssigneeRemovalTarget, type AssigneeRow } from "./assigneeRows";
+import {
+  isAssignmentTaskStale,
+  persistAssignedWebhooks,
+  persistUnassignedWebhooks,
+  type ICreateAssigneeProps,
+} from "./assignmentTransaction";
 import checkReminderAndCreateNotification from "../notifications/creation-service/check-reminder_create-notification";
 import { shouldSkipSelfAssign } from "../notifications/agentActionRecipients";
 import { sendAssignEmail } from "../notifications/sendAssignEmail";
@@ -14,16 +20,8 @@ import { isAgentOnBoard } from "@/utils/controllers/agents/boardMembers";
 import { validateProjectMemberIds } from "@/lib/mcp/tasks/services";
 import { publicAgentSelect } from "@/lib/agents/publicAgent";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
-import {
-  persistAgentRunTriggerWebhooks,
-  persistAgentWebhookEvent,
-  publishAgentWebhookDeliveries,
-} from "@/lib/agentWebhooks/outbox";
-import {
-  persistBoardWebhookEvent,
-  publishBoardWebhookDeliveries,
-} from "@/lib/mcp/webhooks/outbox";
-import type { WebhookDelivery } from "@/lib/mcp/webhooks/events";
+import { publishAgentWebhookDeliveries } from "@/lib/agentWebhooks/outbox";
+import { publishBoardWebhookDeliveries } from "@/lib/mcp/webhooks/outbox";
 import {
   AgentMutationLeaseConflictError,
   assertAgentAssignmentChangeAllowed,
@@ -297,27 +295,6 @@ const assigneesAssign = async (
 
 export default assigneesAssign;
 
-interface ICreateAssigneeProps {
-  afterAppDomain: string;
-  devices: any;
-  taskId: number;
-  userId: UserId;
-  task: {
-    id: number;
-    projectId: number;
-    title: string;
-    ticketNumber: string | null;
-  };
-  currentUser: IUserActor;
-  agentId?: AgentId;
-  agentAssignerId?: AgentId;
-  assigneeIntent: "Assigned" | "Unassigned";
-  expectedProjectId?: number;
-  expectedSectionId?: number | null;
-  allowHumanOverride?: boolean;
-  teamScope?: AgentTokenTeamScope | null;
-  allowNonNormalLeaseAdoption?: boolean;
-}
 const createAssignee = async ({
   afterAppDomain,
   devices,
@@ -364,18 +341,7 @@ const createAssignee = async ({
     }
 
     if (expectedProjectId !== undefined || expectedSectionId !== undefined) {
-      const currentTask = await tx.task.findUnique({
-        where: { id: taskId },
-        select: { projectId: true, sectionId: true, status: true },
-      });
-      if (
-        !currentTask ||
-        currentTask.status !== "Normal" ||
-        (expectedProjectId !== undefined &&
-          currentTask.projectId !== expectedProjectId) ||
-        (expectedSectionId !== undefined &&
-          currentTask.sectionId !== expectedSectionId)
-      ) {
+      if (await isAssignmentTaskStale(tx, { taskId, expectedProjectId, expectedSectionId, requireNormal: true })) {
         return {
           assign: null,
           outcome: "stale-task" as const,
@@ -407,43 +373,8 @@ const createAssignee = async ({
       await tx.follower.delete({ where: { id: follower.id } });
     }
 
-    const webhookDeliveryIds = agentId
-      ? await persistAgentRunTriggerWebhooks(tx, {
-          event: "task.assigned",
-          agentId,
-          projectId: task.projectId,
-          taskId,
-          ticketNumber: task.ticketNumber,
-          taskTitle: task.title,
-          actor: {
-            userId: currentUser.id,
-            agentId: agentAssignerId ?? null,
-            displayName:
-              assign.agentAssigner?.displayName?.trim() ||
-              currentUser.displayName?.trim() ||
-              "Hypertask user",
-          },
-        })
-      : [];
-    const assignedEvent: WebhookDelivery = {
-      event: "task.assigned",
-      data: {
-        task: {
-          id: taskId,
-          ticketNumber: task.ticketNumber,
-          projectId: task.projectId,
-          title: task.title,
-        },
-        action: "assigned",
-        assignee: { userId, agentId: agentId ?? null },
-        actor: { userId: currentUser.id, agentId: agentAssignerId ?? null },
-      },
-    };
-    const boardWebhookDeliveryIds = await persistBoardWebhookEvent(
-      tx,
-      task.projectId,
-      assignedEvent,
-    );
+    const { webhookDeliveryIds, boardWebhookDeliveryIds } =
+      await persistAssignedWebhooks(tx, { task, taskId, userId, agentId, assign, currentUser, agentAssignerId });
     return {
       assign,
       outcome: "created" as const,
@@ -583,17 +514,7 @@ export const removeMatchingAssignees = async ({
       { allowHumanOverride, allowNonNormalLeaseAdoption, teamScope }
     );
     if (expectedProjectId !== undefined || expectedSectionId !== undefined) {
-      const currentTask = await tx.task.findUnique({
-        where: { id: taskId },
-        select: { projectId: true, sectionId: true, status: true },
-      });
-      if (
-        !currentTask ||
-        (expectedProjectId !== undefined &&
-          currentTask.projectId !== expectedProjectId) ||
-        (expectedSectionId !== undefined &&
-          currentTask.sectionId !== expectedSectionId)
-      ) {
+      if (await isAssignmentTaskStale(tx, { taskId, expectedProjectId, expectedSectionId })) {
         return {
           removed: [] as IRemoveAssigneeProps["assign"][],
           staleTask: true as const,
@@ -625,43 +546,16 @@ export const removeMatchingAssignees = async ({
     const agentWebhookDeliveryIds: (string | null)[] = [];
     const boardWebhookDeliveryIds: string[] = [];
     for (const assign of liveAssigns) {
-      agentWebhookDeliveryIds.push(
-        assign.agentId
-          ? await persistAgentWebhookEvent(tx, {
-              event: "task.unassigned",
-              agentId: assign.agentId,
-              projectId: task.projectId,
-              taskId,
-              ticketNumber: task.ticketNumber,
-              taskTitle: task.title,
-              actor: {
-                userId: currentUser.id,
-                agentId: agentAssignerId ?? null,
-                displayName:
-                  assign.agentAssigner?.displayName?.trim() ||
-                  currentUser.displayName?.trim() ||
-                  "Hypertask user",
-              },
-            })
-          : null
-      );
-      const unassignedEvent: WebhookDelivery = {
-        event: "task.unassigned",
-        data: {
-          task: {
-            id: taskId,
-            ticketNumber: task.ticketNumber,
-            projectId: task.projectId,
-            title: task.title,
-          },
-          action: "unassigned",
-          assignee: { userId: assign.userId, agentId: assign.agentId ?? null },
-          actor: { userId: currentUser.id, agentId: agentAssignerId ?? null },
-        },
-      };
-      boardWebhookDeliveryIds.push(
-        ...(await persistBoardWebhookEvent(tx, task.projectId, unassignedEvent))
-      );
+      const deliveries = await persistUnassignedWebhooks(tx, {
+        task,
+        taskId,
+        userId: assign.userId,
+        assign,
+        currentUser,
+        agentAssignerId,
+      });
+      agentWebhookDeliveryIds.push(deliveries.agentWebhookDeliveryId);
+      boardWebhookDeliveryIds.push(...deliveries.boardWebhookDeliveryIds);
     }
 
     return { removed: liveAssigns, agentWebhookDeliveryIds, boardWebhookDeliveryIds };
@@ -731,17 +625,7 @@ const removeAssignee = async ({
       { allowHumanOverride, allowNonNormalLeaseAdoption, teamScope }
     );
     if (expectedProjectId !== undefined || expectedSectionId !== undefined) {
-      const currentTask = await tx.task.findUnique({
-        where: { id: taskId },
-        select: { projectId: true, sectionId: true, status: true },
-      });
-      if (
-        !currentTask ||
-        (expectedProjectId !== undefined &&
-          currentTask.projectId !== expectedProjectId) ||
-        (expectedSectionId !== undefined &&
-          currentTask.sectionId !== expectedSectionId)
-      ) {
+      if (await isAssignmentTaskStale(tx, { taskId, expectedProjectId, expectedSectionId })) {
         return {
           removed: false,
           staleTask: true,
@@ -771,44 +655,9 @@ const removeAssignee = async ({
     await tx.assignees.deleteMany({
       where: { id: { in: current.map(({ id }) => id) } },
     });
-    const webhookDeliveryId = assign.agentId
-      ? await persistAgentWebhookEvent(tx, {
-          event: "task.unassigned",
-          agentId: assign.agentId,
-          projectId: task.projectId,
-          taskId,
-          ticketNumber: task.ticketNumber,
-          taskTitle: task.title,
-          actor: {
-            userId: currentUser.id,
-            agentId: agentAssignerId ?? null,
-            displayName:
-              assign.agentAssigner?.displayName?.trim() ||
-              currentUser.displayName?.trim() ||
-              "Hypertask user",
-          },
-        })
-      : null;
-    const unassignedEvent: WebhookDelivery = {
-      event: "task.unassigned",
-      data: {
-        task: {
-          id: taskId,
-          ticketNumber: task.ticketNumber,
-          projectId: task.projectId,
-          title: task.title,
-        },
-        action: "unassigned",
-        assignee: { userId, agentId: assign.agentId ?? null },
-        actor: { userId: currentUser.id, agentId: agentAssignerId ?? null },
-      },
-    };
-    const boardWebhookDeliveryIds = await persistBoardWebhookEvent(
-      tx,
-      task.projectId,
-      unassignedEvent,
-    );
-    return { removed: true, webhookDeliveryId, boardWebhookDeliveryIds };
+    const { agentWebhookDeliveryId, boardWebhookDeliveryIds } =
+      await persistUnassignedWebhooks(tx, { task, taskId, userId, assign, currentUser, agentAssignerId });
+    return { removed: true, webhookDeliveryId: agentWebhookDeliveryId, boardWebhookDeliveryIds };
   });
   if ("staleTask" in removal && removal.staleTask) {
     return { outcome: "stale-task" as const, activityCommentIds: [] as number[] };
@@ -1007,30 +856,15 @@ export const clearHumanAssignees = async (
               for (const removedUserId of [
                 ...new Set(current.map((assign) => assign.userId)),
               ]) {
-                const unassignedEvent: WebhookDelivery = {
-                  event: "task.unassigned",
-                  data: {
-                    task: {
-                      id: taskId,
-                      ticketNumber: task.ticketNumber,
-                      projectId: task.projectId,
-                      title: task.title,
-                    },
-                    action: "unassigned",
-                    assignee: { userId: removedUserId, agentId: null },
-                    actor: {
-                      userId: currentUser.id,
-                      agentId: agentAssignerId ?? null,
-                    },
-                  },
-                };
-                boardWebhookDeliveryIds.push(
-                  ...(await persistBoardWebhookEvent(
-                    tx,
-                    task.projectId,
-                    unassignedEvent,
-                  )),
-                );
+                const deliveries = await persistUnassignedWebhooks(tx, {
+                  task,
+                  taskId,
+                  userId: removedUserId,
+                  assign: { agentId: null, agentAssigner: null },
+                  currentUser: actor,
+                  agentAssignerId,
+                });
+                boardWebhookDeliveryIds.push(...deliveries.boardWebhookDeliveryIds);
               }
               const remaining = await tx.assignees.findMany({
                 where: { taskId },
