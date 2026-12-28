@@ -37,22 +37,22 @@ function memoryRedis() {
   };
 }
 
-function harness(t, { redis = memoryRedis(), dueDateRows = [], notify = async () => {}, onAutoArchive } = {}) {
+function harness(t, { redis = memoryRedis(), dueDateRows = [], notify = async () => "invoked", onAutoArchive } = {}) {
   t.mock.method(console, "log", () => {});
   const noop = async () => 0;
   const executeRaw = [];
   const notified = [];
   const state = {
     dueDateRows,
-    notify: async (taskId, projectId, userId) => {
-      notified.push(taskId);
-      return notify(taskId, projectId, userId);
+    notify: async (job) => {
+      notified.push(job);
+      return notify(job);
     },
   };
   const db = {
     reminder: { findMany: async () => [] },
     chatSession: { findMany: async () => [] },
-    $queryRaw: async (sql) => (sql.join("").includes("UPDATE") ? state.dueDateRows : []),
+    $queryRaw: async (sql) => (sql.join("").includes("dueDateNotifiedAt") ? state.dueDateRows : []),
     $executeRaw: async (sql, ...values) => {
       executeRaw.push({ sql: sql.join("?"), values });
       return 1;
@@ -65,7 +65,7 @@ function harness(t, { redis = memoryRedis(), dueDateRows = [], notify = async ()
     "@/lib/qstash": { withQstashSignature: (run) => run },
     "@/lib/prisma": { default: db },
     "@/utils/controllers/reminders/invokeReminder": { invokeDueReminder: noop },
-    "@/utils/controllers/tasks/invokeDueDate": { createDueDateOverdueNotifications: (...args) => state.notify(...args) },
+    "@/utils/controllers/tasks/invokeDueDate": { default: (job) => state.notify(job) },
     "@/utils/controllers/tasks/invokeTaskDelete": { claimAndInvokeTaskDelete: noop, HARD_DELETE_PROCESSING_TIMEOUT_MINUTES: 10 },
     "@/utils/controllers/ai-chat/invokeChatSessionExpiry": { CHAT_SESSION_EXPIRY_DAYS: 30, recreateSessionIfEmpty: noop },
     "@/utils/controllers/tasks/sweepAutoArchive": { sweepAutoArchives: async () => { if (onAutoArchive) await onAutoArchive(); return 0; } },
@@ -118,23 +118,24 @@ test("a sweep that still owns the lock releases it with a compare-and-delete", a
   assert.equal(redis.values.get(LOCK), undefined);
 });
 
-test("a failed overdue notification unstamps only its own row and is not counted", async (t) => {
-  const first = new Date("2026-10-09T10:00:00.000Z");
-  const second = new Date("2026-10-09T11:30:00.000Z");
+test("a failed overdue notice is not counted, does not stop later rows and needs no cleanup write", async (t) => {
   const h = harness(t, {
     dueDateRows: [
-      { id: 11, userId: 7, projectId: 15, dueDateNotifiedAt: first },
-      { id: 12, userId: 7, projectId: 15, dueDateNotifiedAt: second },
+      { id: 11, projectId: 15 },
+      { id: 12, projectId: 15 },
+      { id: 13, projectId: 16 },
     ],
-    notify: async (taskId) => {
-      if (taskId === 12) throw new Error("overdue notification failed");
+    notify: async ({ taskId }) => {
+      if (taskId === 11) throw new Error("overdue notification failed");
+      return taskId === 12 ? "skipped" : "invoked";
     },
   });
   const summary = await h.run();
-  assert.deepEqual(h.notified, [11, 12]);
+  assert.deepEqual(h.notified, [
+    { taskId: 11, projectId: 15 },
+    { taskId: 12, projectId: 15 },
+    { taskId: 13, projectId: 16 },
+  ]);
   assert.equal(summary.dueDates, 1);
-  assert.equal(h.executeRaw.length, 1);
-  assert.deepEqual(h.executeRaw[0].values, [12, second]);
-  assert.match(h.executeRaw[0].sql, /SET "dueDateNotifiedAt" = NULL/);
-  assert.ok(!h.executeRaw.some((row) => row.values.includes(11)));
+  assert.deepEqual(h.executeRaw, []);
 });
