@@ -1,5 +1,7 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const test = require("node:test");
+const ts = require("typescript");
 const { NextRequest } = require("next/server");
 const { loadModule } = require("./helpers/loadModule.cjs");
 const { stubFlags } = require("./helpers/flags.cjs");
@@ -21,7 +23,9 @@ function stubs({ prisma = {}, assertProjectAccess = async () => ({ id: 15 }) } =
   const auth = { validateMcpAuth: async () => context, checkMcpRateLimit: async () => null, createUnauthorizedResponse: () => Response.json({}, { status: 401 }) };
   const customInstructions = { assertProjectAccess, withScopedProjectWrite: async (_principal, _projectId, write) => write(prisma) };
   const inert = [
-    "@/lib/auth/agentScope", "@/lib/db/softDeleteReads",
+    "@/lib/auth/agentScope", "@/lib/auth/sessionUserRecord", "@/lib/db/softDeleteReads", "@/lib/agents/writingEnforcement", "@/lib/mcp/agents", "@/lib/mcp/comments/visibleReactionAgents", "@/lib/mcp/views/services",
+    "@/lib/media/inlineAgentImages.server", "@/lib/mcp/normalizeBlockHtml", "@/utils/helperFunctions/sanitizeRichHtml", "@/utils/helperFunctions/multiPages", "@/utils/helperFunctions/markdownToHtml", "@/utils/controllers/comments/deleteCommentService", "@/utils/controllers/comments/processMentions", "@/utils/controllers/comments/updateCommentService", "@/utils/controllers/projects/update",
+    "@/utils/controllers/projects/views/viewsHelperAPIfunctions", "@/utils/controllers/tasks/assertTaskAccess", "@/utils/controllers/urls/extractUrlsFromContent", "@/utils/helperFunctions/Views/BoardFilterSanitizer",
     "@/lib/github/boardRepositories", "@/lib/mcp/agents/delegatedAccess", "@/lib/mcp/agents/scopes",
     "@/lib/mcp/idempotency/idempotentResponse", "@/lib/mcp/projects/addMemberTarget", "@/lib/mcp/sections/services", "@/lib/mcp/tasks/services", "@/lib/realtime/server",
     "@/pages/api/invite/createInviteLink", "@/utils/controllers/agents/boardMembers", "@/utils/controllers/members/addExistingUserToProject",
@@ -156,4 +160,44 @@ test("the public spec advertises the database limit for ids and leaves other int
   assert.equal(parameter("/api/mcp/skills", "project_id").maximum, INT4_MAX);
   assert.equal(parameter("/api/mcp/tasks", "task_id").maximum ?? INT4_MAX, INT4_MAX);
   assert.equal(parameter("/api/mcp/tasks/next", "limit").maximum, Number.MAX_SAFE_INTEGER);
+});
+
+test("comment, board, view, page, time and form ids are refused before any database call", async () => {
+  const load = (file) => loadModule(`src/${file}.ts`, stubs());
+  const schemas = [
+    [load("lib/mcp/registry/drafts").draftsUpdateOperation.restPath, "draft_id"], [load("lib/mcp/registry/custom-fields").customFieldsCreateOperation.restRequest, "project_id"],
+    [load("app/api/mcp/ai/improve/schema").requestSchema, "project_id"], [load("lib/mcp/registry/inbox").inboxListIdsSchema, "project_id"], [load("lib/mcp/registry/inbox").inboxListIdsSchema, "task_id"],
+  ];
+  const { readEntryId } = load("lib/mcp/operations/time/helpers");
+  const { rejectUnknownRouteQuery } = load("lib/mcp/routeQuery");
+  for (const id of [...TOO_BIG, "0", "-1", "15abc", "2147483000abc"]) {
+    for (const method of ["PATCH", "DELETE"]) assert.equal((await call(`${OPS}/comments/[comment_id]/operation.ts`, method, { params: { comment_id: id }, body: { text: "x" } })).status, 400, id);
+    assert.equal((await call(`${BOARD}/operation.ts`, "PATCH", { params: { projectId: id }, body: { title: "x" } })).status, 400, id);
+    assert.equal((await call(`${OPS}/view/operation.ts`, "POST", { body: { project_id: id, title: "x" } })).status, 400, id);
+    assert.equal(readEntryId({ entry_id: id }).response.status, 400, id);
+    assert.equal(rejectUnknownRouteQuery(new NextRequest(`https://app.hypertask.ai/api/mcp/inbox/list?task_id=${id}`)).status, 400, id);
+    for (const [schema, field] of schemas) assert.ok(schema.safeParse({ [field]: id }).error.issues.some(({ path }) => path[0] === field), `${field} ${id}`);
+  }
+  assert.equal((await call(`${OPS}/pages/get/operation.ts`, "GET", { query: "id=%00" })).status, 400);
+  for (const query of ["offset=-1", "offset=1x", "offset=2147483648", "limit=1x", "limit=2147483648"]) assert.equal((await call(`${OPS}/view/operation.ts`, "GET", { query })).status, 400, query);
+  const masked = load("lib/mcp/views/viewRefusal").plainViewError(databaseError());
+  assert.deepEqual([masked.status, await masked.json()], [500, { success: false, error: "Internal server error" }]);
+});
+
+test("no MCP schema accepts ids above the database limit", () => {
+  const checkedDownstream = ["src/lib/mcp/registry/attachments.ts", "src/lib/mcp/registry/list-params.ts"];
+  const files = ["src/app/api/mcp", "src/lib/mcp"].flatMap((folder) => fs.readdirSync(folder, { recursive: true }).map((name) => `${folder}/${name}`));
+  const unbounded = [];
+  for (const file of files.filter((name) => name.endsWith(".ts") && !checkedDownstream.includes(name))) {
+    const visit = (node) => {
+      if (ts.isPropertyAccessExpression(node) && node.name.text === "positive") {
+        let chain = node;
+        while (ts.isPropertyAccessExpression(chain.parent) || (ts.isCallExpression(chain.parent) && chain.parent.expression === chain)) chain = chain.parent;
+        if (![".max(", ".refine(", ".catch(", "z.int32("].some((bound) => chain.getText().includes(bound))) unbounded.push(`${file}: ${chain.getText()}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true));
+  }
+  assert.deepEqual(unbounded, []);
 });

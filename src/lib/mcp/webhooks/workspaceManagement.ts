@@ -3,6 +3,7 @@ import { RefusalError } from '@/lib/api/refusal'
 import { sealWebhookSigningKey, webhookSigningKeyHint } from '@/lib/webhooks/signingKeyStore'
 import crypto from 'crypto'
 import { Prisma } from '@prisma/client'
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import prisma from '@/lib/prisma'
 import { assertSafeWebhookTarget } from './ssrfGuard'
 import {
@@ -398,7 +399,7 @@ export async function createWorkspaceWebhook(input: {
       throw new WorkspaceWebhookError('Select a valid board', 400, 'projectId')
     }
   }
-  if (projectId !== null && (!Number.isSafeInteger(projectId) || projectId <= 0)) {
+  if (projectId !== null && parseInt32Id(projectId) === null) {
     throw new WorkspaceWebhookError('Select a valid board', 400, 'projectId')
   }
 

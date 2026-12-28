@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { DATABASE_INT_MAX } from '@/lib/ids';
 import { REPORT_BODY_MAX, REPORT_CAPABILITIES, REPORT_SLUG_RE } from '@/utils/controllers/reports/reportLimits';
 import { responseObject } from './list-fields';
+import { databaseIdRange } from './list-params';
 
 const REPORT_SLUG_MAX_LENGTH = 64;
 const REPORT_TITLE_MAX_LENGTH = 200;
@@ -10,7 +12,7 @@ const emptySlugMessage = 'slug must be a non-empty string';
 export const reportsRequestSchema = z.strictObject({
   action: z.enum(['list', 'get', 'velocity', 'status_update', 'create', 'update', 'delete']),
   range: z.string().max(8).optional(),
-  project_id: z.coerce.number().int().positive(projectIdMessage).optional(),
+  project_id: z.coerce.number().int().positive(projectIdMessage).max(DATABASE_INT_MAX, projectIdMessage).optional(),
   slug: z
     .string()
     .max(REPORT_SLUG_MAX_LENGTH, `slug cannot exceed ${REPORT_SLUG_MAX_LENGTH} characters`)
@@ -35,7 +37,7 @@ const projectIdParam = z
   .string(projectIdMessage)
   .regex(/^\d+$/, projectIdMessage)
   .transform(Number)
-  .pipe(z.int(projectIdMessage).positive(projectIdMessage));
+  .pipe(z.int(projectIdMessage).positive(projectIdMessage).refine(...databaseIdRange('project_id')));
 
 const reportSchema = z.object({
   id: z.number(),
@@ -92,7 +94,7 @@ export const reportsDeleteOperation = {
   path: '/api/mcp/reports/delete',
   request: reportsRequestSchema,
   restRequest: z.object({
-    project_id: z.int(projectIdMessage).positive(projectIdMessage),
+    project_id: z.int(projectIdMessage).positive(projectIdMessage).max(DATABASE_INT_MAX, projectIdMessage),
     slug: z.string('slug must be a string'),
   } satisfies RestFields),
   response: z.object({

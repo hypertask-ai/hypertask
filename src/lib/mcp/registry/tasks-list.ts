@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DATABASE_INT_MAX } from '@/lib/ids';
 import type { TaskListItem } from '@/lib/mcp/operations/tasks/operation';
 import { assignedToFilterSchema, labelsFilterSchema, priorityFilterNoNoneSchema, statusFilterSchema } from '@/lib/mcp-server/validations/common/filters';
 import { listFilterSchema, withListQuerySchema } from '@/lib/mcp-server/validations/common/listQuery';
@@ -9,8 +10,8 @@ import { blankAsMissing, strictBooleanParam, strictIdParam, strictSortParam } fr
 const taskSortFields = ['createdAt', 'updatedAt', 'dueDate', 'priority', 'title', 'id'] as const;
 
 const listTasksBaseSchema = z.object({
-  project_id: z.number().int().positive().optional(),
-  section_id: z.coerce.number().int().positive().optional(),
+  project_id: z.number().int().positive().max(DATABASE_INT_MAX).optional(),
+  section_id: z.coerce.number().int().positive().max(DATABASE_INT_MAX).optional(),
   section: z.string().min(1).optional(),
   assigned_to: assignedToFilterSchema,
   priority: priorityFilterNoNoneSchema,
@@ -19,7 +20,7 @@ const listTasksBaseSchema = z.object({
   due_date_after: z.string().datetime().optional(),
   status: statusFilterSchema,
   labels: labelsFilterSchema,
-  created_by: z.number().int().positive().optional(),
+  created_by: z.number().int().positive().max(DATABASE_INT_MAX).optional(),
   updated_since: z.string().datetime().optional(),
   created_since: z.string().datetime().optional(),
   has_comments: z.boolean().optional(),

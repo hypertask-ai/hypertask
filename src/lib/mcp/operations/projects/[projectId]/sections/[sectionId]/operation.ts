@@ -125,7 +125,7 @@ export async function PATCH(
       autoAssignProvided &&
       autoAssign !== null &&
       !(
-        (typeof autoAssign === 'number' && Number.isInteger(autoAssign) && autoAssign > 0) ||
+        (typeof autoAssign === 'number' && !Number.isNaN(parseInt32IdOrNaN(autoAssign))) ||
         (typeof autoAssign === 'string' && autoAssign.trim().length > 0)
       )
     ) {

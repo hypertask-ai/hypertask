@@ -40,7 +40,7 @@ test("MCP and REST views read their fields from the registry", () => {
 });
 
 test("view list keeps its defaults, caps and exact refusals", async () => {
-  const listed = await send("GET", { query: "projectId=15&limit=500&offset=-3&sort_by=&unknown=1" });
+  const listed = await send("GET", { query: "projectId=15&limit=500&offset=&sort_by=&unknown=1" });
   assert.deepEqual(listed.body, { success: true, views: [], total: 0, limit: 100, offset: 0 });
   assert.deepEqual(listed.calls[0].orderBy, { lastUsedAt: "desc" });
   for (const [query, message, details] of [

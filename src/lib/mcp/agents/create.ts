@@ -187,7 +187,7 @@ export async function createAgentForUser(
     if (
       !Array.isArray(body.project_ids) ||
       !body.project_ids.every(
-        (projectId) => Number.isSafeInteger(projectId) && projectId > 0
+        (projectId) => Number.isSafeInteger(projectId) && projectId > 0 && projectId <= 2_147_483_647
       )
     ) {
       return fieldError(

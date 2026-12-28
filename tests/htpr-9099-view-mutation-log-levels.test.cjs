@@ -82,7 +82,7 @@ for (const [method, label] of [['update', 'Error updating view'], ['delete', 'Er
     const failure = new Error('database unavailable');
     const route = fixture({ [method === 'update' ? 'update' : 'remove']: async () => { throw failure; } });
     const { calls, result } = await capture(() => route[method]());
-    assert.equal(result.status, 400);
+    assert.equal(result.status, 500);
     assert.deepEqual(calls, []);
     assert.equal(route.reports.length, 1);
     assert.equal(route.reports[0][1], failure);
@@ -104,7 +104,7 @@ test('create reports an unexpected failure through the shared crash reporter', a
   const failure = new Error('database unavailable');
   const route = fixture({ create: async () => { throw failure; } });
   const { calls, result } = await capture(() => route.create());
-  assert.equal(result.status, 400);
+  assert.equal(result.status, 500);
   assert.deepEqual(calls, []);
   assert.equal(route.reports.length, 1);
   assert.equal(route.reports[0][1], failure);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DATABASE_INT_MAX } from '@/lib/ids';
 import type { HelpDocsSearchResponse } from '@/lib/help-docs/searchHelpDocs';
 import type { ProjectListItem } from '@/lib/mcp/operations/projects/operation';
 import type { BoardKnowledgeSearchResponse } from '@/lib/rag/retrieveBoardKnowledge';
@@ -96,7 +97,7 @@ export const helpDocsSearchOperation = {
 export const ragRetrievalOperation = {
   request: z.object({
     query: z.string().min(1).max(500),
-    project_id: z.coerce.number().int().positive().optional(),
+    project_id: z.coerce.number().int().positive().max(DATABASE_INT_MAX).optional(),
     metadata_filters: z.record(z.string(), z.unknown()).optional(),
     limit: z.coerce.number().int().min(1).max(25).default(10),
   }),
