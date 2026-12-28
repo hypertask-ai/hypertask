@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("./refactored-module-source.cjs");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(__filename, {
@@ -10,6 +10,13 @@ const jiti = require("jiti")(__filename, {
   alias: { "@": path.join(root, "src") },
 });
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+
+function loadTimeTracking(name, globals) {
+  const source = read("src/lib/timeTracking.ts");
+  const start = source.indexOf(`export async function ${name}(`);
+  const end = source.indexOf("\nexport async function updateEntry(", start);
+  return loadSource(source.slice(start, end), {}, { globals });
+}
 
 const {
   shouldHydrateTimeQuickLog,
@@ -198,29 +205,10 @@ test("running timers are pinned before the 1000-row report cap", () => {
 });
 
 test("admin time reports retain archived history and the requested user filter", async () => {
-  const source = read("src/lib/timeTracking.ts");
-  const start = source.indexOf("export async function listReport(");
-  const end = source.indexOf("\nexport async function updateEntry(", start);
-  const javascript = ts.transpileModule(source.slice(start, end), {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const loaded = { exports: {} };
   let reportWhere;
 
-  new Function(
-    "module",
-    "exports",
-    "prisma",
-    "getProjectWhere",
-    "elapsedSeconds",
-    javascript
-  )(
-    loaded,
-    loaded.exports,
-    {
+  const loaded = loadTimeTracking("listReport", {
+    prisma: {
       timeEntry: {
         findMany: async ({ where }) => {
           reportWhere = where;
@@ -228,11 +216,11 @@ test("admin time reports retain archived history and the requested user filter",
         },
       },
     },
-    (userId) => ({ OR: [{ ownerId: userId }] }),
-    () => 0
-  );
+    getProjectWhere: (userId) => ({ OR: [{ ownerId: userId }] }),
+    elapsedSeconds: () => 0,
+  });
 
-  await loaded.exports.listReport(6, {
+  await loaded.listReport(6, {
     filterUserId: 7,
     adminProjectIds: [16],
   });
@@ -249,16 +237,6 @@ test("admin time reports retain archived history and the requested user filter",
 });
 
 test("time reports limit plain members to their own entries (HTPR-4228)", async () => {
-  const source = read("src/lib/timeTracking.ts");
-  const start = source.indexOf("export async function listReport(");
-  const end = source.indexOf("\nexport async function updateEntry(", start);
-  const javascript = ts.transpileModule(source.slice(start, end), {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const loaded = { exports: {} };
   let reportWhere;
   const day = (offset) => new Date(Date.UTC(2026, 8, 9, 10, offset));
   const row = (id, userId, projectId) => ({
@@ -280,20 +258,8 @@ test("time reports limit plain members to their own entries (HTPR-4228)", async 
   });
   const rows = [row(1, 6, 15), row(2, 7, 15), row(3, 7, 16)];
 
-  new Function(
-    "module",
-    "exports",
-    "prisma",
-    "getProjectWhere",
-    "elapsedSeconds",
-    "recordAgentBoardScopeMiss",
-    "isFeatureEnabled",
-    "HTPR_11134_WITH_PROJECT_ACCESS_FLAG",
-    javascript
-  )(
-    loaded,
-    loaded.exports,
-    {
+  const loaded = loadTimeTracking("listReport", {
+    prisma: {
       timeEntry: {
         findMany: async ({ where }) => {
           reportWhere = where;
@@ -309,14 +275,14 @@ test("time reports limit plain members to their own entries (HTPR-4228)", async 
       },
       project: { findMany: async () => [{ id: 16 }] },
     },
-    () => ({}),
-    () => 0,
-    () => {},
-    async () => false,
-    "htpr-11134-with-project-access"
-  );
+    getProjectWhere: () => ({}),
+    elapsedSeconds: () => 0,
+    recordAgentBoardScopeMiss: () => {},
+    isFeatureEnabled: async () => false,
+    HTPR_11134_WITH_PROJECT_ACCESS_FLAG: "htpr-11134-with-project-access",
+  });
 
-  const visible = await loaded.exports.listReport(6);
+  const visible = await loaded.listReport(6);
 
   assert.deepEqual(visible.map((entry) => entry.id), [3, 1]);
   assert.equal(visible[0].canManage, true);
@@ -328,31 +294,10 @@ test("time reports limit plain members to their own entries (HTPR-4228)", async 
 });
 
 test("without other-user scope the report query is pinned to the caller", async () => {
-  const source = read("src/lib/timeTracking.ts");
-  const start = source.indexOf("export async function listReport(");
-  const end = source.indexOf("\nexport async function updateEntry(", start);
-  const javascript = ts.transpileModule(source.slice(start, end), {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const loaded = { exports: {} };
   let reportWhere;
 
-  new Function(
-    "module",
-    "exports",
-    "prisma",
-    "getProjectWhere",
-    "elapsedSeconds",
-    "isFeatureEnabled",
-    "HTPR_11134_WITH_PROJECT_ACCESS_FLAG",
-    javascript
-  )(
-    loaded,
-    loaded.exports,
-    {
+  const loaded = loadTimeTracking("listReport", {
+    prisma: {
       timeEntry: {
         findMany: async ({ where }) => {
           reportWhere = where;
@@ -361,43 +306,22 @@ test("without other-user scope the report query is pinned to the caller", async 
       },
       project: { findMany: async () => [] },
     },
-    () => ({}),
-    () => 0,
-    async () => false,
-    "htpr-11134-with-project-access"
-  );
+    getProjectWhere: () => ({}),
+    elapsedSeconds: () => 0,
+    isFeatureEnabled: async () => false,
+    HTPR_11134_WITH_PROJECT_ACCESS_FLAG: "htpr-11134-with-project-access",
+  });
 
-  await loaded.exports.listReport(6, { filterUserId: 7 });
+  await loaded.listReport(6, { filterUserId: 7 });
 
   assert.deepEqual(reportWhere.userId, 6);
 });
 
 test("administered boards come from the report scope", async () => {
-  const source = read("src/lib/timeTracking.ts");
-  const start = source.indexOf("export async function administeredProjectIds(");
-  const end = source.indexOf("\nexport async function updateEntry(", start);
-  const javascript = ts.transpileModule(source.slice(start, end), {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const loaded = { exports: {} };
   let capturedWhere;
 
-  new Function(
-    "module",
-    "exports",
-    "prisma",
-    "getProjectWhere",
-    "withProjectAccess",
-    "isFeatureEnabled",
-    "HTPR_11134_WITH_PROJECT_ACCESS_FLAG",
-    javascript
-  )(
-    loaded,
-    loaded.exports,
-    {
+  const loaded = loadTimeTracking("administeredProjectIds", {
+    prisma: {
       project: {
         findMany: async ({ where }) => {
           capturedWhere = where;
@@ -405,14 +329,14 @@ test("administered boards come from the report scope", async () => {
         },
       },
     },
-    () => ({ OR: [{ id: 15 }] }),
-    (access, extra) => ({ access, extra }),
-    async () => true,
-    "htpr-11134-with-project-access"
-  );
+    getProjectWhere: () => ({ OR: [{ id: 15 }] }),
+    withProjectAccess: (access, extra) => ({ access, extra }),
+    isFeatureEnabled: async () => true,
+    HTPR_11134_WITH_PROJECT_ACCESS_FLAG: "htpr-11134-with-project-access",
+  });
 
   assert.deepEqual(
-    await loaded.exports.administeredProjectIds(6, { teamId: "t1" }),
+    await loaded.administeredProjectIds(6, { teamId: "t1" }),
     [15, 16]
   );
   assert.deepEqual(capturedWhere.access, { OR: [{ id: 15 }] });
@@ -426,17 +350,14 @@ test("administered boards come from the report scope", async () => {
     },
   ]);
 
-  const empty = { exports: {} };
-  new Function("module", "exports", "prisma", "getProjectWhere", "withProjectAccess", "isFeatureEnabled", "HTPR_11134_WITH_PROJECT_ACCESS_FLAG", javascript)(
-    empty,
-    empty.exports,
-    { project: { findMany: async () => [] } },
-    () => ({}),
-    (access, extra) => ({ access, extra }),
-    async () => true,
-    "htpr-11134-with-project-access"
-  );
-  assert.deepEqual(await empty.exports.administeredProjectIds(6), []);
+  const empty = loadTimeTracking("administeredProjectIds", {
+    prisma: { project: { findMany: async () => [] } },
+    getProjectWhere: () => ({}),
+    withProjectAccess: (access, extra) => ({ access, extra }),
+    isFeatureEnabled: async () => true,
+    HTPR_11134_WITH_PROJECT_ACCESS_FLAG: "htpr-11134-with-project-access",
+  });
+  assert.deepEqual(await empty.administeredProjectIds(6), []);
 });
 
 for (const adminProjectIds of [[], [16]]) {
