@@ -100,16 +100,22 @@ test("team requests answer 500 when the database or Stripe fails", async () => {
 test("resending an invite that no longer exists answers 404 and sends nothing", async () => {
   const effects = [];
   const record = (name) => async () => { effects.push(name); };
-  const handler = load("invite/reSendInvite", {
-    user: { findUnique: async () => ({ id: 7, displayName: "A", email: "a@example.test", userPicture: null }) },
-    invite: { findFirst: async () => null, create: record("create") },
-  }, {
-    "./cancelInvite": { cancelInvite: record("cancel") },
-    "./createInviteLink": { createNotification: record("notification"), generateInviteLink: record("link"), setViewSlug: () => undefined },
+  const handler = callAppRoute(loadModule("src/app/api/invite/reSendInvite/route.ts", {
+    "@/lib/prisma": { default: {
+      user: { findUnique: async () => ({ id: 7, displayName: "A", email: "a@example.test", userPicture: null }) },
+      invite: { findFirst: async () => null, create: record("create") },
+    } },
+    "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
+    "@/lib/auth/unverifiedEmailAccount": { unverifiedEmailAccount: async () => "allowed" },
+    "@/utils/controllers/getMemberAndOwnerForBoard": { default: async () => [7] },
+    "@/utils/controllers/projects/getAll": { getProjectViewInclude: () => ({}) },
+    "@/utils/helperFunctions/Views/ViewsHelperFunctions": { getViewFromProject: () => undefined },
+    "@/pages/api/invite/cancelInvite": { cancelInvite: record("cancel") },
+    "@/pages/api/invite/createInviteLink": { createNotification: record("notification"), generateInviteLink: record("link"), setViewSlug: () => undefined },
     "@/utils/controllers/notifications/sendNotification": { sendEmailNotification: record("email") },
     "@/lib/telemetry/analyticsIntents": { enqueueOutsideSaveAndProcessSoon: record("analytics") },
     "@/lib/telemetry/inviteAnalytics": { enqueueInviteSent: record("analytics") },
-  });
+  }));
   assert.deepEqual(await send(handler, { projectId: 20, email: "gone@example.test" }), { status: 404, body: { message: "Invite not found" } });
   assert.deepEqual(effects, []);
 });
