@@ -78,12 +78,23 @@ export function createAddCommentTool(context: ToolContext) {
           return { success: false, error: AGENT_LOG_NO_FILES, field: "kind" };
         }
         const targets = resolveBulkTaskTargets(input);
-        const resolvedTargets = await Promise.all(
-          targets.map(async (identifier) => ({
-            identifier,
-            resolution: await resolveTaskForTool(user, identifier),
-          }))
-        );
+        const settledValue = <T,>(result: PromiseSettledResult<T>): T => {
+          if (result.status === "rejected") throw result.reason;
+          return result.value;
+        };
+        const [resolvedTargetsRead, userRead] = await Promise.allSettled([
+          Promise.all(
+            targets.map(async (identifier) => ({
+              identifier,
+              resolution: await resolveTaskForTool(user, identifier),
+            }))
+          ),
+          (async () => prisma.user.findUnique({
+            where: { id: user.id },
+            select: { id: true, email: true, displayName: true, photoURL: true },
+          }))(),
+        ]);
+        const resolvedTargets = settledValue(resolvedTargetsRead);
         const seenTaskIds = new Set<number>();
         const operationTargets = resolvedTargets.filter(({ resolution }) => {
           const taskId = resolution.task?.id;
@@ -152,10 +163,7 @@ export function createAddCommentTool(context: ToolContext) {
           }
         }
 
-        const userObj = await prisma.user.findUnique({
-          where: { id: user.id },
-          select: { id: true, email: true, displayName: true, photoURL: true },
-        });
+        const userObj = settledValue(userRead);
         if (!userObj) return { success: false, error: "User not found" };
 
         const addCommentToTask = async ({

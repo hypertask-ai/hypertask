@@ -713,7 +713,7 @@
       }
     }
   },
-  "src/pages/api/tasks/(un)archive.ts": {
+  "src/app/api/tasks/(un)archive/route.ts": {
     "POST": {
       "status": 401,
       "body": {

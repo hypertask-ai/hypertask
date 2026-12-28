@@ -107,11 +107,11 @@ export async function validateAgentWebhookProject(input: {
   principal?: BoardKnowledgePrincipal;
   projectId: ProjectId | number | null;
 }) {
-  if (!await webhookCredentialAllows(input.agentId, { event: "webhook.test", projectId: input.projectId }, { projectId: input.projectId }, prisma, input.principal)) throw new AgentWebhookInputError("Project not found or access denied", "projectId", 404);
-  if (input.projectId == null) return;
-  if (!Number.isSafeInteger(input.projectId) || input.projectId <= 0) {
+  if (input.projectId != null && (!Number.isSafeInteger(input.projectId) || input.projectId <= 0 || input.projectId > 2_147_483_647)) {
     throw new AgentWebhookInputError("projectId must be a positive integer or null", "projectId");
   }
+  if (!await webhookCredentialAllows(input.agentId, { event: "webhook.test", projectId: input.projectId }, { projectId: input.projectId }, prisma, input.principal)) throw new AgentWebhookInputError("Project not found or access denied", "projectId", 404);
+  if (input.projectId == null) return;
   const [project, onBoard] = await Promise.all([
     prisma.project.findFirst({
       where: { id: input.projectId, ...getProjectWhere(input.userId, input.principal?.agentId, input.principal?.teamScope) },

@@ -28,7 +28,7 @@ export function parsePageIdentifier(value: unknown): PageIdentifier | null {
   if (typeof value !== 'string') return null
 
   const identifier = value.trim()
-  if (!identifier) return null
+  if (!identifier || identifier.includes('\0')) return null
 
   if (/^\d+$/.test(identifier)) {
     const id = parsePositiveInteger(Number(identifier))

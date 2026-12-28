@@ -1,4 +1,5 @@
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import { NextRequest, NextResponse } from 'next/server'
 
 import {
@@ -8,9 +9,7 @@ import {
 } from '@/lib/mcp/tasks/myTasksSummary'
 
 function parsePositiveInteger(raw: string | null): number | null {
-  if (raw === null || !/^\d+$/.test(raw.trim())) return null
-  const value = Number(raw.trim())
-  return Number.isSafeInteger(value) && value > 0 ? value : null
+  return parseInt32Id(raw?.trim())
 }
 
 export async function GET(request: NextRequest) {

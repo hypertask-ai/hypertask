@@ -162,7 +162,7 @@ export async function updateSection(
     autoAssign !== undefined &&
     autoAssign !== null &&
     !(
-      (typeof autoAssign === 'number' && Number.isInteger(autoAssign) && autoAssign > 0) ||
+      (typeof autoAssign === 'number' && Number.isInteger(autoAssign) && autoAssign > 0 && autoAssign <= 2_147_483_647) ||
       (typeof autoAssign === 'string' && autoAssign.trim().length > 0)
     )
   ) {

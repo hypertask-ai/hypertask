@@ -13,6 +13,7 @@ import { validateProjectAccess } from '@/lib/mcp/tasks/services'
 import { getViewUrl } from '@/utils/controllers/projects/views/viewsHelperAPIfunctions'
 import { sanitizeBoardFilters, projectVisibleViewRelations } from '@/utils/helperFunctions/Views/BoardFilterSanitizer'
 import { isViewCallerError, plainViewError, viewInputRefusal, viewListRefusal, viewMutationRefusal } from '@/lib/mcp/views/viewRefusal'
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import { readQueryParams } from '@/lib/mcp/registry/list-fields'
 import { viewsCreateOperation, viewsListOperation, type CreateViewResponse, type CreateViewRestBody, type ListViewsResponse } from '@/lib/mcp/registry/views'
 
@@ -232,9 +233,11 @@ export async function POST(request: NextRequest) {
     const parsedBody = await readJsonBody<CreateViewRestBody>(request)
     if (!parsedBody.ok) return parsedBody.response
     const body = parsedBody.body
-    const projectId = Number(body.project_id ?? body.projectId)
+    const rawProjectId = body.project_id ?? body.projectId
+    const projectId = parseInt32Id(rawProjectId)
     const title = typeof body.title === 'string' ? body.title.trim() : ''
 
+    if (rawProjectId && projectId === null) return viewInputRefusal('project_id must be a positive integer', 'project_id')
     if (!projectId || !title) {
       return NextResponse.json(
         { success: false, error: 'project_id and title are required' },

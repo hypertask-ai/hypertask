@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DATABASE_INT_MAX } from '@/lib/ids';
 import {
   MCP_ATTACHMENT_MAX_BASE64_INPUT_CHARACTERS,
   MCP_ATTACHMENT_MAX_FILES,
@@ -29,7 +30,7 @@ export const attachmentFileFieldsSchema = z.strictObject({
 });
 
 const attachmentsUploadExtraShape = {
-  comment_id: z.coerce.number().int().positive().optional(),
+  comment_id: z.coerce.number().int().positive().max(DATABASE_INT_MAX).optional(),
   inline_images: z.boolean().optional().describe("Images embed inline by default. Set false only for an explicit attachment only or link only request."),
   files: z.array(attachmentFileFieldsSchema).min(1).max(MCP_ATTACHMENT_MAX_FILES),
 };

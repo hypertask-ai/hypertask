@@ -3,6 +3,7 @@ import { RefusalError } from '@/lib/api/refusal'
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import type { Prisma } from '@prisma/client'
 import { getAgentBoardScope, selfBoardAccessRefusal } from '@/lib/mcp/agents/delegatedAccess'
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import { guardedWrite } from '@/lib/db/guardedWrite'
 import { allowAgentSelfJoin, type SelfJoinReads } from '@/lib/mcp/agents/selfJoin'
 
@@ -111,7 +112,7 @@ function projectIds(value: unknown, field: string): number[] {
   if (
     !Array.isArray(value) ||
     value.length > MAX_PROJECT_UPDATES ||
-    !value.every((id) => Number.isSafeInteger(id) && id > 0)
+    !value.every((id) => typeof id === 'number' && parseInt32Id(id) !== null)
   ) {
     throw new AgentBoardUpdateError(
       `${field} must be an array of at most ${MAX_PROJECT_UPDATES} positive integers`,

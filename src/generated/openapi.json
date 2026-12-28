@@ -4466,7 +4466,7 @@
                     "type": "array",
                     "items": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
+                      "exclusiveMinimum": 0,
                       "maximum": 2147483647
                     }
                   },
@@ -10058,6 +10058,16 @@
               "maximum": 2147483647
             },
             "example": 4201
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "description": "ID of the user to match",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d+$"
+            },
+            "example": "7"
           },
           {
             "name": "waiting_on",

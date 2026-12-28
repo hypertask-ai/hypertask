@@ -1,12 +1,9 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const Module = require("node:module");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
+const { withStubs } = require("./helpers/stub-map.cjs");
 const { loadSharedRoute } = require("./helpers/groupb-route.cjs");
 
-const root = path.resolve(__dirname, "..");
 const MEMBER_USER_ID = 6;
 const OTHER_USER_ID = 99;
 const MEMBER_PROJECT = 15;
@@ -20,36 +17,8 @@ const OTHER_AGENT_ID = "agent-forged-6376";
 process.env.SESSION_SECRET =
   process.env.SESSION_SECRET || "htpr-6376-agent-actor-test-secret";
 
-function compile(relativePath) {
-  return ts.transpileModule(fs.readFileSync(path.join(root, relativePath), "utf8"), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-}
-
-function execute(javascript, stubs) {
-  stubs = require("./helpers/stub-map.cjs").withStubs({ "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertProjectTicketRoom: async () => {} } }, stubs);
-  const originalLoad = Module._load;
-  Module._load = (request, parent, isMain) =>
-    stubs[request] ?? originalLoad(request, parent, isMain);
-  try {
-    const mod = { exports: {} };
-    new Function("module", "exports", "require", javascript)(
-      mod,
-      mod.exports,
-      (request) => stubs[request] ?? require(request),
-    );
-    return mod.exports;
-  } finally {
-    Module._load = originalLoad;
-  }
-}
-
 function loadTs(relativePath, stubs = {}) {
-  return execute(compile(relativePath), stubs);
+  return loadModule(relativePath, withStubs({ "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertProjectTicketRoom: async () => {} } }, stubs));
 }
 
 function cookieValue(header, name) {
@@ -70,7 +39,7 @@ const {
   assertAgentMayLeaveDoneForTasks,
   AgentDoneLifecycleDeniedError,
 } = loadTs("src/lib/mcp/tasks/agentDoneLifecycle.ts", {
-  "@/lib/api/refusal": require("./helpers/loadModule.cjs").loadModule("src/lib/api/refusal.ts", { "@/lib/planLimits": { isPlanLimitReachedError: () => false } }),
+  "@/lib/api/refusal": loadModule("src/lib/api/refusal.ts", { "@/lib/planLimits": { isPlanLimitReachedError: () => false } }),
   "@/lib/mcp/boards/columnRole": loadTs("src/lib/mcp/boards/columnRole.ts"),
 });
 
@@ -213,7 +182,7 @@ function loadArchiveHandler({
     },
   };
 
-  const archive = execute(compile("src/lib/api/task-writes/archive.ts"), stubs);
+  const archive = loadTs("src/lib/api/task-writes/archive.ts", stubs);
   const handler = sharedRoute.taskWriteHandler({ POST: async () => archive.POST });
   return { handler, sideEffects };
 }

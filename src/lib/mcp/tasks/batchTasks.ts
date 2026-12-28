@@ -6,6 +6,7 @@ import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { NextRequest, NextResponse } from 'next/server'
 import type { McpAuthContext } from '@/lib/mcp/auth'
 import { buildFieldError } from '@/lib/mcp/fieldError'
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import {
   mapTaskToMcpGetResponse,
   taskMcpGetInclude,
@@ -67,7 +68,7 @@ function fieldErrorResponse(
 }
 
 function isPositiveInteger(value: unknown): value is number {
-  return Number.isSafeInteger(value) && (value as number) > 0
+  return typeof value === 'number' && parseInt32Id(value) !== null
 }
 
 async function assignBatchTaskUsers(input: {

@@ -3,6 +3,7 @@ import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpR
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import prisma from '@/lib/prisma'
 import { broadcastInboxChange } from '@/lib/realtime/server'
 
@@ -23,7 +24,7 @@ const inboxSeenBodySchema = z.object(
                 ? Number(value)
                 : Number.NaN
             )
-            .filter((id) => Number.isSafeInteger(id) && id > 0)
+            .filter((id) => parseInt32Id(id) !== null)
         ),
       ])
       .refine(

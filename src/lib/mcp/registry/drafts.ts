@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import { DATABASE_INT_MAX } from '@/lib/ids';
 import { getConfig } from '@/lib/mcp-server/config/index';
 import { createTaskIdentificationBaseSchema } from '@/lib/mcp-server/validations/common/task-identification';
 import { responseObject } from './list-fields';
+import { positiveIdParam } from './rest-fields';
 
 const { commentTextMaxLength } = getConfig().limits;
 
@@ -32,6 +34,7 @@ export const draftsRequestSchema = createTaskIdentificationBaseSchema()
       .number()
       .int()
       .positive('draft_id must be a positive integer')
+      .max(DATABASE_INT_MAX, 'draft_id must be a positive integer')
       .optional()
       .describe('Draft ID. Required for update, publish, and delete.'),
     draft_type: draftTypeWithDefaultSchema.optional(),
@@ -89,10 +92,7 @@ const draftsUpdateRestRequestSchema = z.object(
 
 const draftIdMessage = 'draft_id must be a positive integer';
 const draftPathSchema = z.object({
-  draft_id: z.coerce
-    .string()
-    .transform((value) => parseInt(value))
-    .pipe(z.int(draftIdMessage).positive(draftIdMessage)),
+  draft_id: z.coerce.string().pipe(positiveIdParam(draftIdMessage)),
 });
 
 const savedDraftResponseSchema = z.object({ success: z.literal(true), draft: responseObject(), message: z.string() });
