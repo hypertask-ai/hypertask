@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 
 
 import prisma from "@/lib/prisma";
@@ -171,11 +171,11 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
     const providerError = outcome === "failed" && turnError instanceof Error ? providerErrorDetails(turnError) : null;
     const observation = recordAiChatTurn({
       event: "ai_chat_turn",
-      userId: dbUser.id,
-      teamId: gatewayTags.teamId ?? null,
-      projectId: usageProjectId,
-      taskId: contextTaskId,
-      agentId: state.observedAgentId,
+      userId: dbUser.id as UserId,
+      teamId: gatewayTags.teamId as TeamId | null | undefined ?? null,
+      projectId: usageProjectId as ProjectId | null,
+      taskId: contextTaskId as TaskId | null,
+      agentId: state.observedAgentId as AgentId | null,
       model: state.observedModel,
       provider: state.observedProvider,
       traceId: streamId,

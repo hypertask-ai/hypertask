@@ -25,7 +25,7 @@ import {
 } from "../turbopuffer/turbopufferHelper";
 import { autoAssignForSection } from "../assignees/autoAssignForSection";
 import { scheduleClassifyTaskAiLabels } from "@/lib/ai/labelClassifier";
-import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import { sectionIsDone, spawnNextRecurrence } from "./spawnRecurrence";
 import { scheduleAgentFirstTaskEmail } from "../notifications/agentFirstTaskEmail";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -544,7 +544,7 @@ export async function updateTaskSingle(
               updatedEvent,
             )
           : [];
-        const analyticsKey = await enqueueAgentTaskCompletion(tx, currentState, updatedTask, agentId);
+        const analyticsKey = await enqueueAgentTaskCompletion(tx, currentState as typeof currentState & { projectId: ProjectId; sectionId: SectionId | null }, updatedTask as typeof updatedTask & { projectId: ProjectId; sectionId: SectionId | null }, agentId as AgentId | null | undefined);
         budget.remaining();
         return {
           analyticsKey,

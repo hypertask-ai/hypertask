@@ -1,3 +1,4 @@
+import type { ProjectId } from '@/lib/ids'
 import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { NextRequest } from 'next/server'
 
@@ -36,7 +37,7 @@ export class RagRetrievalService {
     return retrieveBoardKnowledge(
       {
         query: input.query,
-        projectId: input.project_id,
+        projectId: input.project_id as ProjectId | undefined,
         metadataFilters: input.metadata_filters,
         limit: input.limit,
       },
