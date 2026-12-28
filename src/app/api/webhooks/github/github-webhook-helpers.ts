@@ -119,9 +119,9 @@ export interface GithubCheckSuitePayload {
 
 export type WebhookTask = {
   id: number;
-  projectId: ProjectId | number;
-  userId: UserId | number;
-  sectionId: SectionId | number | null;
+  projectId: ProjectId;
+  userId: UserId;
+  sectionId: SectionId | null;
   riskLevel: "Low" | "Medium" | "High" | null;
 };
 
@@ -215,8 +215,8 @@ export function closedUnmergedSectionName(input: {
 }
 
 export async function closedUnmergedTargetSection(input: {
-  taskId: TaskId | number;
-  sectionId: SectionId | number | null;
+  taskId: TaskId;
+  sectionId: SectionId | null;
 }): Promise<"In Progress" | null> {
   if (input.sectionId === null) return null;
   try {
