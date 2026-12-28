@@ -61,6 +61,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
   }, []);
   useEffect(() => {
     if (historyDestination?.pathname === "/project") return showNewPicture;
+    return undefined;
   }, [historyDestination]);
   useEffect(() => {
     if (accountId === null || currentUser?.id !== accountId) return;

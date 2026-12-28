@@ -163,7 +163,7 @@ export async function hasSubscription(teamId: any, deps: HasSubscriptionDeps = h
 
   if (!activeSubscription) {
     if (team.activeSubscriptionPlanId || team.subscriptionPlan.length > 0)
-      activeSubscription = await expireTeamWithoutStripeSubscription(team.id, customerId, ownerUserId, deps);
+      activeSubscription = await expireTeamWithoutStripeSubscription(team.id, customerId, ownerUserId, deps) as Stripe.Subscription | undefined;
     if (!activeSubscription) return freeSubscriptionState();
   }
 
@@ -361,7 +361,7 @@ export async function createInvoiceAndPay(
 }
 
 const expireTeamWithoutStripeSubscription = (teamId: TeamId | string, customerId: string, ownerUserId: UserId | number, deps: HasSubscriptionDeps) =>
-  deps.withTeamSeatBillingLock(teamId, async (assertHeld) => {
+  deps.withTeamSeatBillingLock(teamId, async (assertHeld): Promise<Stripe.Subscription | void> => {
     assertHeld();
     const team = await deps.prisma.team.findFirst({ where: { id: teamId }, select: { stripe_customer_id: true } });
     if (team?.stripe_customer_id !== customerId) return;
