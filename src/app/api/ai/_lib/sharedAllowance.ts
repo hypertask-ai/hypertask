@@ -17,7 +17,6 @@ import { isSystemAiFeature } from "@/lib/aiUsageClassification";
 
 import {
   BILLED_ALLOWANCE_SCOPE_INDEX,
-  GATEWAY_BASE_URL,
   GATEWAY_REPORT_DELAY_WINDOW_MS,
   MICRO_USD_PER_USD,
   RESERVATION_TTL_MS,
@@ -38,24 +37,20 @@ import {
   type HoldReleaseReason,
 } from "./billedAllowance";
 import { INITIALIZE_SPLIT_SCRIPT, RECONCILE_LEGACY_SCRIPT, RENEW_HOLD_SCRIPT, RESERVE_SCOPES_SCRIPT, RESERVE_SCRIPT, RESYNC_TO_GATEWAY_SCRIPT,
-  SETTLE_AND_REMEMBER_SCRIPT, SETTLE_SCOPES_SCRIPT, dailySnapshotScript } from "./sharedAllowanceScripts";
+  SETTLE_AND_REMEMBER_SCRIPT, SETTLE_SCOPES_SCRIPT, VISIBLE_SNAPSHOT_SCRIPT, dailySnapshotScript, planSnapshotScript } from "./sharedAllowanceScripts";
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   allowanceLaneFromProviderOptions,
   estimateReservationMicroUsd,
-  gatewayPricingFromPayload,
-  gatewayPricingLookupSlugs,
-  haiku55Pricing,
   inputOnlyMicroUsd,
+  modelPricing,
   settledUsageMicroUsd,
   teamTagFromProviderOptions,
-  tierFloorPricing,
   userIdFromProviderOptions,
   type AllowanceDriftContext,
   type AllowanceReservation,
   type AllowanceScope,
   type GatewayUsage,
-  type ModelPricing,
   type DailyOutputBoundArgs,
   type ImageAllowanceMiddlewareArgs,
   type PlanAllowanceReservation,
@@ -72,6 +67,8 @@ export {
   estimateReservationMicroUsd,
   gatewayCatalogModelSlug,
   modelCostUsd,
+  modelPricing,
+  resetGatewayPricingCacheForTests,
 } from "./sharedAllowanceHelpers";
 export type { AllowanceDriftContext, PlanAllowanceReservation } from "./sharedAllowanceHelpers";
 export { SharedAiAllowanceExceededError };
@@ -95,7 +92,6 @@ export async function recordDirectAnthropicTeamSpend(args: { teamId?: TeamId | s
   }
 }
 
-const PRICING_CACHE_MS = 15 * 60 * 1000;
 const MIN_DAILY_OUTPUT_TOKENS = 256;
 const LEGACY_RECONCILIATION_WINDOW_MS = 15 * 60 * 1000;
 const LEGACY_RECONCILIATION_INTERVAL_SECONDS = 60;
@@ -119,24 +115,13 @@ export async function teamAllowanceSnapshot(
       await initializeTeamMonth({ teamId, gatewayApiKey: context.gatewayApiKey });
       if (policy?.mode !== "plan") {
         const prefix = `ai-allowance:${aiAllowancePeriod().key}:${teamId}`;
-        const total = await redis.eval(`
-if redis.call("EXISTS", KEYS[3]) == 0 then return nil end
-local visible = redis.call("GET", KEYS[1])
-if not visible then return nil end
-return tonumber(visible) + tonumber(redis.call("GET", KEYS[2]) or "0")
-`, 3, `${prefix}:committed`, `${prefix}:legacy-pending`, `${prefix}:system-split-v1`);
+        const total = await redis.eval(VISIBLE_SNAPSHOT_SCRIPT, 3, `${prefix}:committed`, `${prefix}:legacy-pending`, `${prefix}:system-split-v1`);
         return total == null ? null : { allowanceUsd, usedUsd: Number(total) / MICRO_USD_PER_USD };
       }
     }
     if (policy?.mode === "plan") {
       const prefix = `ai-allowance:${aiAllowancePeriod().key}:${teamId}`;
-      const total = await redis.eval(`
-local visible = redis.call("GET", KEYS[1])
-local system = redis.call("GET", KEYS[2])
-${billed ? `if redis.call("EXISTS", KEYS[4]) == 0 or not visible or not system then return nil end` : ""}
-if not visible and not system then return nil end
-return tonumber(visible or "0") + tonumber(system or "0") + tonumber(redis.call("GET", KEYS[3]) or "0")
-`, billed ? 4 : 3, `${prefix}:committed`, `${prefix}:system:committed`, `${prefix}:legacy-pending`, ...(billed ? [`${prefix}:system-split-v1`] : []));
+      const total = await redis.eval(planSnapshotScript(billed), billed ? 4 : 3, `${prefix}:committed`, `${prefix}:system:committed`, `${prefix}:legacy-pending`, ...(billed ? [`${prefix}:system-split-v1`] : []));
       return total == null ? null : { allowanceUsd: policy.monthlyUsd, usedUsd: Number(total) / MICRO_USD_PER_USD };
     }
     const committed = await redis.get(
@@ -151,53 +136,6 @@ return tonumber(visible or "0") + tonumber(system or "0") + tonumber(redis.call(
 
 export function sharedAiAllowanceErrorMessage(error: unknown): string | null {
   return findSharedAiAllowanceError(error)?.message ?? null;
-}
-
-let pricingCache:
-  { expiresAt: number; models: Map<string, ModelPricing> } | undefined;
-let pricingPromise: Promise<Map<string, ModelPricing>> | undefined;
-
-export function resetGatewayPricingCacheForTests() {
-  pricingCache = undefined;
-  pricingPromise = undefined;
-}
-
-async function loadGatewayPricing(): Promise<Map<string, ModelPricing>> {
-  if (pricingCache && pricingCache.expiresAt > Date.now()) {
-    return pricingCache.models;
-  }
-  if (pricingPromise) return pricingPromise;
-
-  pricingPromise = (async () => {
-    const response = await fetch(`${GATEWAY_BASE_URL}/models`, {
-      cache: "no-store",
-    });
-    if (!response.ok) {
-      throw new Error(`AI Gateway model pricing returned ${response.status}`);
-    }
-    const payload = (await response.json()) as { data?: unknown };
-    const models = gatewayPricingFromPayload(payload);
-    pricingCache = { expiresAt: Date.now() + PRICING_CACHE_MS, models };
-    return models;
-  })();
-
-  try {
-    return await pricingPromise;
-  } finally {
-    pricingPromise = undefined;
-  }
-}
-
-export async function modelPricing(modelSlug: string): Promise<ModelPricing> {
-  if (isHaiku55Model(modelSlug)) return haiku55Pricing();
-  const models = await loadGatewayPricing();
-  for (const slug of gatewayPricingLookupSlugs(modelSlug)) {
-    const pricing = models.get(slug);
-    if (pricing) return pricing;
-  }
-  const floor = tierFloorPricing(modelSlug, models);
-  if (floor) return floor;
-  throw new Error(`AI Gateway pricing is unavailable for ${modelSlug}`);
 }
 
 async function resyncToGatewaySpend(args: ResyncToGatewayArgs): Promise<boolean> {

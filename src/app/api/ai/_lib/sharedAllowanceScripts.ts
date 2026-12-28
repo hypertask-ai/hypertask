@@ -170,3 +170,18 @@ for _, member in ipairs(redis.call("ZRANGE", KEYS[2], 0, -1)) do
 end
 ${billed ? `return {remaining, committed, tonumber(ARGV[1]) - committed - remaining, mode, #expiredBilled == 0 and "[]" or cjson.encode(expiredBilled)}` : "return remaining"}
 `;
+
+export const VISIBLE_SNAPSHOT_SCRIPT = `
+if redis.call("EXISTS", KEYS[3]) == 0 then return nil end
+local visible = redis.call("GET", KEYS[1])
+if not visible then return nil end
+return tonumber(visible) + tonumber(redis.call("GET", KEYS[2]) or "0")
+`;
+
+export const planSnapshotScript = (billed: boolean): string => `
+local visible = redis.call("GET", KEYS[1])
+local system = redis.call("GET", KEYS[2])
+${billed ? `if redis.call("EXISTS", KEYS[4]) == 0 or not visible or not system then return nil end` : ""}
+if not visible and not system then return nil end
+return tonumber(visible or "0") + tonumber(system or "0") + tonumber(redis.call("GET", KEYS[3]) or "0")
+`;
