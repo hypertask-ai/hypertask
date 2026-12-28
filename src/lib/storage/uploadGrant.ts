@@ -9,13 +9,13 @@ export type UploadGrantFile = {
 };
 
 export type UploadGrant = {
-  userId: UserId | number;
+  userId: UserId;
   keys: string[];
   taskLinkFiles?: UploadGrantFile[];
 };
 
 export type TaskAttachmentLinkReceipt = {
-  userId: UserId | number;
+  userId: UserId;
   key: string;
   fileName: string;
   contentType: string;
@@ -119,7 +119,7 @@ export function verifyUploadGrant(token: unknown): UploadGrant | null {
   }
 
   return {
-    userId: payload.userId,
+    userId: payload.userId as UserId,
     keys,
     ...(taskLinkFiles
       ? { taskLinkFiles: taskLinkFiles as UploadGrantFile[] }
@@ -155,7 +155,7 @@ export function verifyTaskAttachmentLinkReceipt(
     return null;
   }
   return {
-    userId: payload.userId,
+    userId: payload.userId as UserId,
     key: payload.key,
     fileName: payload.fileName,
     contentType: payload.contentType,

@@ -9,6 +9,7 @@ import { getActiveEmptySectionSettingFromProject } from "@/utils/helperFunctions
 import { TOUR_IDS } from "@/lib/tours/types";
 import { isSettingsSectionId } from "./Modals/Settings/settingsNavigation";
 import { getLastFocusedTiptapEditor, putSnippetDraftHandoff, openSnippetPicker } from "@/lib/snippets";
+import type { UserId } from "@/lib/ids";
 import { timeQuickLogTaskUrl } from "@/lib/timeQuickLog";
 import { buildFullScreenChatPath } from "@/lib/aiChatDisplayMode";
 import { taskCommandHandlers } from "./taskCommandHandlers";
@@ -445,7 +446,7 @@ function dispatchCommandGroup2(context: Context, mode?: CommandMode, action?: st
       case CommandMode.CreateSnippet:
       case CommandMode.CreateSnippetFromDraft:
         putSnippetDraftHandoff(
-          currentUser?.id,
+          currentUser?.id as UserId | undefined,
           mode === CommandMode.CreateSnippetFromDraft
             ? getLastFocusedTiptapEditor()?.getHTML() ?? ""
             : ""

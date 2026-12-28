@@ -19,7 +19,7 @@ export type SlackLinkConfirmation = {
   issuedAt: number;
   nonce: string;
   slackUserId: string;
-  userId: UserId | number;
+  userId: UserId;
   version: 2;
 };
 
@@ -50,7 +50,7 @@ export function createSlackLinkState(
 }
 
 export function createSlackLinkConfirmation(
-  input: { installId: string; slackUserId: string; userId: UserId | number },
+  input: { installId: string; slackUserId: string; userId: UserId },
   secret: string,
   nowMs = Date.now(),
   nonce = randomBytes(18).toString("base64url"),

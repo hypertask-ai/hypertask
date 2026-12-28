@@ -13,7 +13,7 @@ export const OPEN_COMMENT_SNIPPET_EVENT = "hypertask:open-comment-snippet";
 const SNIPPET_DRAFT_HANDOFF_KEY = "snippet-draft-handoff";
 
 export const putSnippetDraftHandoff = (
-  userId: UserId | number | undefined,
+  userId: UserId | undefined,
   html: string
 ) => {
   try {
@@ -30,7 +30,7 @@ export const putSnippetDraftHandoff = (
   }
 };
 
-export const takeSnippetDraftHandoff = (userId: UserId | number | undefined) => {
+export const takeSnippetDraftHandoff = (userId: UserId | undefined) => {
   try {
     const stored = sessionStorage.getItem(SNIPPET_DRAFT_HANDOFF_KEY);
     if (!stored) return "";

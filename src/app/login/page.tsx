@@ -3,6 +3,7 @@ import UTMCookieHandler from "@/components/analytics/StoreUTM";
 import LoginComponent from "./LoginComponent";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
+import type { UserId } from "@/lib/ids";
 import { isActivationEligible } from "@/lib/telemetry/activationAnalytics";
 import SignupPageViewed from "./SignupPageViewed";
 
@@ -32,7 +33,7 @@ const Login = async () => {
 	const userId = analyticsSession?.id ?? null;
 	let enabled = false;
 	try {
-		enabled = userId === null ? true : await isActivationEligible(userId);
+		enabled = userId === null ? true : await isActivationEligible(userId as UserId);
 	} catch {
 		enabled = false;
 	}
