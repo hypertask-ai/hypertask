@@ -1,23 +1,17 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
 require("tsx/cjs");
 let state = require("../src/lib/state.tsx");
 let atoms = require("../src/store/index.ts");
 const config = require("../src/lib/configs/style.config.ts");
 const { useStore } = require("jotai");
 const { loader } = require("./helpers/htpr-7260-ui.cjs");
+const { loadModule, reloadModule } = require("./helpers/loadModule.cjs");
 
 function handle() {
-  const source = fs.readFileSync(path.join(__dirname, "../src/components/AI_CHAT/AiChatSidebarResizeHandle.tsx"), "utf8");
-  const js = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
-  }).outputText;
   const dependencies = {
     react: React,
     "react/jsx-runtime": require("react/jsx-runtime"),
@@ -26,12 +20,14 @@ function handle() {
     "@/lib/configs/style.config": config,
     "@/utils/undoActions/helperFuncs": { cn: (...parts) => parts.filter(Boolean).join(" ") },
   };
-  const exports = {};
-  new Function("require", "exports", js)((name) => {
-    assert.ok(Object.hasOwn(dependencies, name), `Unexpected dependency ${name}`);
-    return dependencies[name];
-  }, exports);
-  return exports.AiChatSidebarResizeHandle;
+  const stubs = new Proxy(dependencies, {
+    has: () => true,
+    get: (target, name) => {
+      assert.ok(Object.hasOwn(target, name), `Unexpected dependency ${name}`);
+      return target[name];
+    },
+  });
+  return loadModule("src/components/AI_CHAT/AiChatSidebarResizeHandle.tsx", stubs).AiChatSidebarResizeHandle;
 }
 
 async function fixture(t, mobileSidebar = false, pendingPanel = false) {
@@ -39,8 +35,8 @@ async function fixture(t, mobileSidebar = false, pendingPanel = false) {
   const previous = { window: global.window, document: global.document, IS_REACT_ACT_ENVIRONMENT: global.IS_REACT_ACT_ENVIRONMENT };
   Object.assign(global, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
   window.innerWidth = mobileSidebar ? 390 : 1440;
-  delete require.cache[require.resolve("../src/lib/state.tsx")];
-  delete require.cache[require.resolve("../src/store/index.ts")];
+  reloadModule("src/lib/state.tsx");
+  reloadModule("src/store/index.ts");
   state = require("../src/lib/state.tsx");
   atoms = require("../src/store/index.ts");
   let root = createRoot(document.getElementById("root"));
@@ -108,8 +104,8 @@ async function fixture(t, mobileSidebar = false, pendingPanel = false) {
       window.dispatchEvent(new window.Event("pagehide"));
       const saved = JSON.parse(localStorageValue());
       await React.act(async () => root.unmount());
-      delete require.cache[require.resolve("../src/lib/state.tsx")];
-      delete require.cache[require.resolve("../src/store/index.ts")];
+      reloadModule("src/lib/state.tsx");
+      reloadModule("src/store/index.ts");
       state = require("../src/lib/state.tsx");
       atoms = require("../src/store/index.ts");
       Handle = handle();
