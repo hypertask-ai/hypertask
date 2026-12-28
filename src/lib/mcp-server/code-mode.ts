@@ -50,13 +50,7 @@ redis.call('PEXPIRE', KEYS[1], ARGV[3])
 return 1
 `
 
-const activeScriptCallers = new Map<string, number>()
-
-function leaveLocalSlot(caller: string): void {
-  const remaining = (activeScriptCallers.get(caller) ?? 1) - 1
-  if (remaining > 0) activeScriptCallers.set(caller, remaining)
-  else activeScriptCallers.delete(caller)
-}
+const activeScriptCallers: string[] = []
 
 function sharedSlotFailed(step: 'claim' | 'release', error: unknown): void {
   console.warn(`[code-mode] shared script slot ${step} failed`, { errorName: error instanceof Error ? error.name : 'unknown' })
@@ -98,9 +92,8 @@ function tooManyScripts(): Error {
 }
 
 async function withScriptSlot<T>(caller: string, run: () => Promise<T>): Promise<T> {
-  const held = activeScriptCallers.get(caller) ?? 0
-  if (held >= CODE_MODE_LIMITS.maxScriptsPerCaller) throw tooManyScripts()
-  activeScriptCallers.set(caller, held + 1)
+  if (activeScriptCallers.filter((active) => active === caller).length >= CODE_MODE_LIMITS.maxScriptsPerCaller) throw tooManyScripts()
+  activeScriptCallers.push(caller)
   const key = `mcp:code-mode:scripts:${caller}`
   const slot = randomUUID()
   try {
@@ -112,7 +105,7 @@ async function withScriptSlot<T>(caller: string, run: () => Promise<T>): Promise
       if (claim === 'granted') await releaseSharedSlot(key, slot)
     }
   } finally {
-    leaveLocalSlot(caller)
+    activeScriptCallers.splice(activeScriptCallers.indexOf(caller), 1)
   }
 }
 
