@@ -1,5 +1,5 @@
 import type { Agent, User } from "@prisma/client";
-import { parseAgentId, parseUserId } from "@/lib/ids";
+import { parseAgentId, parseUserId, type ProjectId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { randomUUID } from "node:crypto";
 import { accessibleAgentWhere } from "@/lib/agents/visibility";
@@ -22,7 +22,7 @@ export async function openAgentChat({ userId: viewerId, agentId: requestedAgentI
   const userId = parsedUserId.value;
   const agentId = parsedAgentId.value;
   const [sidebarAgent, agent] = await Promise.all([
-    sidebarProjectId !== undefined ? loadSidebarChatAgent(userId, sidebarProjectId, agentId, actingAgentId) : Promise.resolve(true),
+    sidebarProjectId !== undefined ? loadSidebarChatAgent(userId, sidebarProjectId as ProjectId, agentId, actingAgentId) : Promise.resolve(true),
     prisma.agent.findFirst({
       where: {
         id: agentId,

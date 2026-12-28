@@ -1,4 +1,4 @@
-import type { AgentId, UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { AGENT_STATUS_MAX_AGE_MS } from "@/lib/agentStatus/chip";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   const agentId = request.nextUrl.searchParams.get("agentId");
   const before = request.nextUrl.searchParams.get("before");
   const [board, agents, teamIds] = await Promise.all([
-    loadSidebarChatBoard(viewer.userId, projectId, viewer.agentId),
+    loadSidebarChatBoard(viewer.userId as UserId, projectId as ProjectId, viewer.agentId),
     Number.isInteger(projectId) && projectId > 0
       ? prisma.agent.findMany({
           where: {
@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
           relationLoadStrategy: "join",
         })
       : Promise.resolve([]),
-    userTeamIds(viewer.userId),
+    userTeamIds(viewer.userId as UserId),
   ]);
   if (!board) return respond({ error: "Board not found" }, 404);
   if (before && !agentId) return respond({ error: "Agent sessions unavailable" }, 404);
@@ -84,14 +84,14 @@ export async function GET(request: NextRequest) {
     const session = defaultSessionByKey.get(`${agent.userId}:${agent.id}`) ?? null;
     if (session) {
       const access = await loadUserAgentChatSession({
-        sessionId: session.id, userId: viewer.userId, sidebarProjectId: projectId,
+        sessionId: session.id, userId: viewer.userId as UserId, sidebarProjectId: projectId,
         actingAgentId: viewer.agentId, select: {},
       });
       if (!access.ok) return null;
     } else if (agent.userId !== viewer.userId &&
       !teamIds.includes(agentTeamIds.get(agent.id) ?? "")) return null;
     if (before) {
-      const access = await loadUserAgentChatSession({ sessionId: before, userId: viewer.userId,
+      const access = await loadUserAgentChatSession({ sessionId: before, userId: viewer.userId as UserId,
         sidebarProjectId: projectId, actingAgentId: viewer.agentId, select: {} });
       if (!access.ok || access.agentId !== agent.id) return null;
     }
