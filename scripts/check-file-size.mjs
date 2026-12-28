@@ -6,9 +6,7 @@ export const MAX_LINES = 800;
 
 export const STATIC_DATA = new Set(["src/lib/constants/emojiData.ts"]);
 
-export const LEGACY_MAX_LINES = {
-  "src/utils/controllers/stripe/createAuthorizedCheckoutSession.ts": 819,
-};
+export const LEGACY_MAX_LINES = {};
 
 const SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 
@@ -18,16 +16,16 @@ export function countLines(text) {
   return text.endsWith("\n") ? lines - 1 : lines;
 }
 
-export function evaluateSizes(entries) {
+export function evaluateSizes(entries, legacyMaxLines = LEGACY_MAX_LINES) {
   const linesByFile = new Map(entries.map(({ file, lines }) => [file, lines]));
   const violations = [];
 
   for (const { file, lines } of entries) {
-    const limit = LEGACY_MAX_LINES[file] ?? MAX_LINES;
+    const limit = legacyMaxLines[file] ?? MAX_LINES;
     if (lines > limit) violations.push({ file, lines, limit });
   }
 
-  for (const [file, limit] of Object.entries(LEGACY_MAX_LINES)) {
+  for (const [file, limit] of Object.entries(legacyMaxLines)) {
     const lines = linesByFile.get(file);
     if (lines === undefined || lines <= MAX_LINES || limit <= MAX_LINES) {
       violations.push({ file, lines: lines ?? 0, limit: MAX_LINES, stale: true });
