@@ -139,3 +139,24 @@ test("evlog writes one JSON line and keeps the token counts", async () => {
   assert.equal(JSON.stringify(event).includes("sk-live-9f8e7d6c5b4a"), false);
   assert.equal(JSON.stringify(event).includes("owner@example.com"), false);
 });
+
+test("an included allowance refusal is logged as a warning and keeps its error story", async () => {
+  const calls = [];
+  const original = { error: console.error, warn: console.warn, info: console.info, log: console.log };
+  for (const level of Object.keys(original)) console[level] = (...args) => calls.push(args);
+  try {
+    await writer.writeAiChatRequestLog({
+      ...turn,
+      outcome: "failed",
+      error: named("SharedAiAllowanceExceededError", "Included AI allowance used up."),
+    });
+  } finally {
+    Object.assign(console, original);
+  }
+  const lines = calls.map((args) => args.filter((arg) => typeof arg === "string").join("")).filter((line) => line.includes("ai_chat_request"));
+  assert.equal(lines.length, 1);
+  const event = JSON.parse(lines[0]);
+  assert.equal(event.level, "warn");
+  assert.equal(event.outcome, "failed");
+  assert.equal(event.error.name, "SharedAiAllowanceExceededError");
+});
