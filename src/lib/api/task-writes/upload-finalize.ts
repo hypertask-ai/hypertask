@@ -99,7 +99,7 @@ const route = taskWriteRoute({
       try {
         const attachment = await linkTaskAttachment(taskId as TaskId, session.userId, receipt);
         try {
-          await broadcastTaskChange(taskId, { originUserId: session.userId as UserId });
+          await broadcastTaskChange(taskId as TaskId, { originUserId: session.userId as UserId });
         } catch (error) {
           console.warn("[uploadFinalize] task realtime delivery failed", error);
         }
