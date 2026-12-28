@@ -9,6 +9,7 @@ import {
   mcpRouteUnauthorizedResponse,
   withMcpRouteMutationLease,
 } from "@/lib/mcp/routeWrapper";
+import type { AgentId, UserId } from "@/lib/ids";
 import { findIdParamOutOfRange, idOutOfRangeMessage } from "@/lib/mcp/listParams";
 import { setTaskWaitingOn } from "@/lib/tasks/setWaitingOn";
 import { loadSessionUserRecord } from "@/lib/auth/sessionUserRecord";
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
       const currentUser = await loadSessionUserRecord(ctx.user.id);
       const result = await withMcpRouteMutationLease(
         prisma,
-        { agentId: ctx.agentId, userId: ctx.user.id },
+        { agentId: ctx.agentId as AgentId | null, userId: ctx.user.id as UserId },
         () => setTaskWaitingOn({
           taskId: body.taskId,
           userId: body.userId,
