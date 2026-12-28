@@ -107,19 +107,7 @@ async function buildAssigneesFilterEntry(
         (assigneeId): assigneeId is string => typeof assigneeId === 'string'
     );
 
-    const { invalidIds, error } = await validateProjectMemberIds(projectId, userIds);
-    if (error) throw new RefusalError({ status: error.status as ForwardedRefusalStatus, reason: error.status === 403 ? 'forbidden' : 'not_found', message: error.message, forwarded: true });
-    if (invalidIds.length) {
-        throw new RefusalError({ status: 400, reason: 'invalid_value', message: `assignee ${invalidIds[0]} is neither a project member nor an agent on this board`, forwarded: true });
-    }
-
-    const [members, agents] = await Promise.all([
-        userIds.length
-            ? prisma.user.findMany({
-                where: { id: { in: userIds } },
-                select: { id: true, uid: true, displayName: true, photoURL: true },
-            })
-            : Promise.resolve([]),
+    const agentLookup = Promise.allSettled([
         agentIds.length
             ? prisma.agent.findMany({
                 where: {
@@ -131,6 +119,21 @@ async function buildAssigneesFilterEntry(
             })
             : Promise.resolve([]),
     ]);
+    const { invalidIds, error } = await validateProjectMemberIds(projectId, userIds);
+    if (error) throw new RefusalError({ status: error.status as ForwardedRefusalStatus, reason: error.status === 403 ? 'forbidden' : 'not_found', message: error.message, forwarded: true });
+    if (invalidIds.length) {
+        throw new RefusalError({ status: 400, reason: 'invalid_value', message: `assignee ${invalidIds[0]} is neither a project member nor an agent on this board`, forwarded: true });
+    }
+
+    const members = userIds.length
+        ? await prisma.user.findMany({
+            where: { id: { in: userIds } },
+            select: { id: true, uid: true, displayName: true, photoURL: true },
+        })
+        : [];
+    const [agentResult] = await agentLookup;
+    if (agentResult.status === 'rejected') throw agentResult.reason;
+    const agents = agentResult.value;
     const membersById = new Map(members.map((member) => [member.id, member]));
     const missingUserId = userIds.find((userId) => !membersById.has(userId));
     if (missingUserId !== undefined) {
@@ -209,6 +212,9 @@ async function applyLegacyFiltersToBoardFilters(
         return previous === 'ALL' || previous === 'ANY' ? { ...entry, match: previous } : entry;
     };
 
+    const assigneesLookup = Promise.allSettled([
+        buildAssigneesFilterEntry(projectId, filters.assignee_ids),
+    ]);
     const labelsEntry = filters.label_names === undefined
         ? withLabelMatch(storedEntry('Labels'), filters.label_match, storedEntry('Labels')?.match)
         : withLabelMatch(
@@ -216,12 +222,11 @@ async function applyLegacyFiltersToBoardFilters(
               filters.label_match,
               storedEntry('Labels')?.match,
           );
+    const [assigneesResult] = await assigneesLookup;
+    if (assigneesResult.status === 'rejected') throw assigneesResult.reason;
     const assigneesEntry = filters.assignee_ids === undefined
         ? storedEntry('Assignees')
-        : keepMatch(
-              await buildAssigneesFilterEntry(projectId, filters.assignee_ids),
-              'Assignees',
-          );
+        : keepMatch(assigneesResult.value, 'Assignees');
     const existingMatchFilters =
         base.matchFilters === 'ALL' || base.matchFilters === 'ANY' ? base.matchFilters : undefined;
 
