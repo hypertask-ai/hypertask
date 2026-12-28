@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const next = { NextResponse: { json: (body, init) => Response.json(body, init) } };
@@ -62,7 +63,7 @@ function preferences(method) {
     "@prisma/client": {},
     "@/lib/ai/htpr7038ModelReset": { ensureHtpr7038ModelReset: () => calls.call("reset") },
     "@/lib/auth/currentUser": { loadCurrentUser: async () => ({ userId: 7 }) },
-    "@/lib/flags": { isFeatureEnabled: async () => false },
+    "@/lib/flags": stubFlags({ "htpr-9004-thinking-effort": false }),
     "@/lib/prisma": {
       default: {
         userSetting: {
