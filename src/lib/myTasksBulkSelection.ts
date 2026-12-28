@@ -2,19 +2,19 @@ import type { ProjectId, TaskId } from "@/lib/ids";
 
 
 export type TaskProjectRef = {
-  id: TaskId | number;
-  projectId?: ProjectId | number | null;
-  project?: { id?: ProjectId | number | null } | null;
+  id: TaskId;
+  projectId?: ProjectId | null;
+  project?: { id?: ProjectId | null } | null;
 };
 
-export function taskBoardId(task: TaskProjectRef): ProjectId | number | null {
+export function taskBoardId(task: TaskProjectRef): ProjectId | null {
   const projectId = task.projectId ?? task.project?.id;
   return projectId == null ? null : projectId;
 }
 
 export function sharedProjectId(
   tasks: readonly TaskProjectRef[],
-): ProjectId | number | null {
+): ProjectId | null {
   if (tasks.length === 0) return null;
   const first = taskBoardId(tasks[0]);
   if (first == null) return null;
@@ -27,7 +27,7 @@ export function sharedProjectId(
 export const MIXED_BOARD_MESSAGE =
   "Select tasks from one board for assign, label, or move";
 
-export function visibleTasksFromRows<T extends { id: TaskId | number }>(
+export function visibleTasksFromRows<T extends { id: TaskId }>(
   rows: readonly { type: string; task?: T }[],
 ): T[] {
   const tasks: T[] = [];

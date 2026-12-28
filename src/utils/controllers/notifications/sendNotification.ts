@@ -61,7 +61,7 @@ export const sendEmailNotification = async (
           : undefined,
       subject,
       html,
-      headers: unsubscribeHeaders(body.userId, body.recipient),
+      headers: unsubscribeHeaders(body.userId as UserId | undefined, body.recipient),
     });
     console.log(`🚀 ~ emailResponse ~ ${type}:`, emailResponse);
     return true;

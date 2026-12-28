@@ -1,3 +1,4 @@
+import type { TaskId } from "@/lib/ids";
 import { includeSavedContentComment } from "@/utils/controllers/savedContent/helper";
 import { withTaskStarWriteLock } from "@/lib/taskCardActions/writeLocks";
 
@@ -19,7 +20,7 @@ export async function toggleSavedContent({ userId, agentId = null, taskId, proje
     ...(type === "Private" ? { userId, agentId } : {}),
   };
 
-  return withTaskStarWriteLock(taskId, async (tx) => {
+  return withTaskStarWriteLock(taskId as TaskId, async (tx) => {
     const checkSave = await tx.savedContent.findFirst({ where: whereClause, select: { id: true } });
     if (checkSave) {
       await tx.savedContent.deleteMany({ where: whereClause });

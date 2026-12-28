@@ -17,7 +17,7 @@ function sign(payload: string): string {
     .digest("base64url");
 }
 
-export function createUnsubscribeToken(userId: UserId | number, email: string): string {
+export function createUnsubscribeToken(userId: UserId, email: string): string {
   const payload = Buffer.from(
     JSON.stringify({ uid: userId, email: email.trim().toLowerCase() })
   ).toString("base64url");
@@ -26,7 +26,7 @@ export function createUnsubscribeToken(userId: UserId | number, email: string): 
 
 export function verifyUnsubscribeToken(
   token: string | null | undefined
-): { userId: UserId | number; email: string } | null {
+): { userId: UserId; email: string } | null {
   if (!token) return null;
 
   const parts = token.split(SEPARATOR);
@@ -43,7 +43,7 @@ export function verifyUnsubscribeToken(
 
   try {
     const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    const userId = Number(decoded?.uid);
+    const userId = Number(decoded?.uid) as UserId;
     const email = typeof decoded?.email === "string" ? decoded.email : null;
     if (!Number.isInteger(userId) || userId <= 0 || !email) return null;
     return { userId, email };
@@ -52,7 +52,7 @@ export function verifyUnsubscribeToken(
   }
 }
 
-export function unsubscribeUrl(userId: UserId | number, email: string): string {
+export function unsubscribeUrl(userId: UserId, email: string): string {
   const base = process.env.NEXT_PUBLIC_BASEURL ?? "https://app.hypertask.ai";
   return `${base}/api/notifications/unsubscribe?token=${encodeURIComponent(
     createUnsubscribeToken(userId, email)
@@ -60,7 +60,7 @@ export function unsubscribeUrl(userId: UserId | number, email: string): string {
 }
 
 export function unsubscribeHeaders(
-  userId: UserId | number | null | undefined,
+  userId: UserId | null | undefined,
   email: string | null | undefined
 ): Record<string, string> | undefined {
   if (typeof userId !== "number" || !email) return undefined;
