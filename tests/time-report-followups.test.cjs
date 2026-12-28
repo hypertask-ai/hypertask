@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("./refactored-module-source.cjs");
 const path = require("node:path");
 const { loadSource } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(__filename, {
@@ -278,7 +279,7 @@ test("time reports limit plain members to their own entries (HTPR-4228)", async 
     getProjectWhere: () => ({}),
     elapsedSeconds: () => 0,
     recordAgentBoardScopeMiss: () => {},
-    isFeatureEnabled: async () => false,
+    ...stubFlags({ "htpr-11134-with-project-access": false }),
     HTPR_11134_WITH_PROJECT_ACCESS_FLAG: "htpr-11134-with-project-access",
   });
 
@@ -308,7 +309,7 @@ test("without other-user scope the report query is pinned to the caller", async 
     },
     getProjectWhere: () => ({}),
     elapsedSeconds: () => 0,
-    isFeatureEnabled: async () => false,
+    ...stubFlags({ "htpr-11134-with-project-access": false }),
     HTPR_11134_WITH_PROJECT_ACCESS_FLAG: "htpr-11134-with-project-access",
   });
 
@@ -331,7 +332,7 @@ test("administered boards come from the report scope", async () => {
     },
     getProjectWhere: () => ({ OR: [{ id: 15 }] }),
     withProjectAccess: (access, extra) => ({ access, extra }),
-    isFeatureEnabled: async () => true,
+    ...stubFlags({ "htpr-11134-with-project-access": true }),
     HTPR_11134_WITH_PROJECT_ACCESS_FLAG: "htpr-11134-with-project-access",
   });
 
@@ -354,7 +355,7 @@ test("administered boards come from the report scope", async () => {
     prisma: { project: { findMany: async () => [] } },
     getProjectWhere: () => ({}),
     withProjectAccess: (access, extra) => ({ access, extra }),
-    isFeatureEnabled: async () => true,
+    ...stubFlags({ "htpr-11134-with-project-access": true }),
     HTPR_11134_WITH_PROJECT_ACCESS_FLAG: "htpr-11134-with-project-access",
   });
   assert.deepEqual(await empty.administeredProjectIds(6), []);
