@@ -15,6 +15,7 @@ import { taskDetailInclude } from "@/lib/mcp/tasks/mappers";
 import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server";
 import { buildMcpTaskUrl } from "@/lib/mcp/boards/links";
 
+import type { SectionId } from "@/lib/ids";
 import { ResolveTaskForToolResult, resolveTaskForTool } from "@/lib/ai/tools/execution";
 import { buildActivityUser, applyPriorityUpdate, applyEstimateUpdate, sanitizeForJson, mapTaskToDetail } from "@/lib/ai/tools/helpers";
 
@@ -22,11 +23,6 @@ import type { ToolContext } from "./context";
 import { updateTaskSchema } from "./updateTaskSchema";
 
 type TaskWriteGuards = Pick<NonNullable<Parameters<typeof updateTaskSingle>[3]>, "expectedTitle" | "expectedDescription" | "expectedProjectId" | "expectedStatus">;
-
-function settledValue<T>(result: PromiseSettledResult<T>): T {
-  if (result.status === "rejected") throw result.reason;
-  return result.value;
-}
 
 export function createTaskUpdater(context: ToolContext, input: z.infer<typeof updateTaskSchema>, expected?: TaskWriteGuards) {
   const { user, actingAgentId, body } = context;
@@ -65,7 +61,11 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
       ? { expectedTitle: provisional.title, expectedDescription: provisional.description, expectedProjectId: provisional.projectId, expectedStatus: "Normal" }
       : undefined);
 
-    const loadLastTaskRank = (sectionId: number) =>
+    const settledValue = <T,>(result: PromiseSettledResult<T>): T => {
+      if (result.status === "rejected") throw result.reason;
+      return result.value;
+    };
+    const loadLastTaskRank = (sectionId: SectionId | number) =>
       prisma.task.findFirst({
         where: { sectionId, projectId: task.projectId, status: "Normal" },
         orderBy: { ranking: "desc" },
