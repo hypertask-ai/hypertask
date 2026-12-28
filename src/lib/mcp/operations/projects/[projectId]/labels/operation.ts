@@ -14,6 +14,11 @@ import { broadcastBoardChange } from '@/lib/realtime/server'
 import { describeLabelNameIssue, labelsCreateOperation, type ListLabelsResponse } from '@/lib/mcp/registry/management'
 import { readListQuery, tryApplyCollectionQuery } from '@/lib/mcp/readListQuery'
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === 'rejected') throw result.reason
+  return result.value
+}
+
 export async function GET(request: NextRequest, props: { params: Promise<{ projectId: `${ProjectId}` | string }> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
@@ -107,7 +112,11 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       )
     }
 
-    const access = await validateProjectAccess(projectId, user.id, ctx.agentId, ctx.teamScope)
+    const [accessResult, parsedBodyResult] = await Promise.allSettled([
+      validateProjectAccess(projectId, user.id, ctx.agentId, ctx.teamScope),
+      readJsonBody<{ name?: unknown }>(request),
+    ])
+    const access = settledValue(accessResult)
     if (access.error) {
       return NextResponse.json(
         {
@@ -118,7 +127,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       )
     }
 
-    const parsedBody = await readJsonBody<{ name?: unknown }>(request)
+    const parsedBody = settledValue(parsedBodyResult)
     if (!parsedBody.ok) return parsedBody.response
     const input = labelsCreateOperation.restRequest.safeParse(parsedBody.body)
     if (!input.success) {

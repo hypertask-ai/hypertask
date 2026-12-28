@@ -36,6 +36,11 @@ async function flagRefusal(userId: UserId | number) {
   return NextResponse.json({ success: false, error: 'not_found' }, { status: 404 })
 }
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === 'rejected') throw result.reason
+  return result.value
+}
+
 function settingsRefusal(error: BoardGithubSettingsError) {
   return NextResponse.json({
     success: false,
@@ -56,14 +61,18 @@ export async function GET(
       const ctx = await validateMcpAuth(request)
       if (!ctx) return unauthorized()
 
-      const refusal = await flagRefusal(ctx.user.id)
+      const projectId = parseProjectId(rawId)
+      const [refusalResult, outOfScopeResult] = await Promise.allSettled([
+        flagRefusal(ctx.user.id),
+        projectId !== null ? scopeRefusal(ctx, projectId) : Promise.resolve(null),
+      ])
+      const refusal = settledValue(refusalResult)
       if (refusal) return refusal
 
-      const projectId = parseProjectId(rawId)
       if (projectId === null) {
         return NextResponse.json({ success: false, error: 'Invalid project ID', code: 'invalid_field' }, { status: 400 })
       }
-      const outOfScope = await scopeRefusal(ctx, projectId)
+      const outOfScope = settledValue(outOfScopeResult)
       if (outOfScope) return outOfScope
 
       const settings = await getBoardGithubSettings(
@@ -94,14 +103,18 @@ export async function PUT(
       const roleRefusal = await requireAgentWriteRole(ctx)
       if (roleRefusal) return roleRefusal
 
-      const refusal = await flagRefusal(ctx.user.id)
+      const projectId = parseProjectId(rawId)
+      const [refusalResult, outOfScopeResult] = await Promise.allSettled([
+        flagRefusal(ctx.user.id),
+        projectId !== null ? scopeRefusal(ctx, projectId) : Promise.resolve(null),
+      ])
+      const refusal = settledValue(refusalResult)
       if (refusal) return refusal
 
-      const projectId = parseProjectId(rawId)
       if (projectId === null) {
         return NextResponse.json({ success: false, error: 'Invalid project ID', code: 'invalid_field' }, { status: 400 })
       }
-      const outOfScope = await scopeRefusal(ctx, projectId)
+      const outOfScope = settledValue(outOfScopeResult)
       if (outOfScope) return outOfScope
 
       let body: unknown
