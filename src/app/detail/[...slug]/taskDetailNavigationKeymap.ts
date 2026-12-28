@@ -1,3 +1,4 @@
+import type { TaskId, UserId } from "@/lib/ids";
 import { notifyError } from "@/lib/errors/userError";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import { shouldRunArchiveShortcut } from "@/lib/keyboard/archiveShortcutGuard";
@@ -249,7 +250,7 @@ export function taskDetailNavigationKeymap(context: TaskDetailKeyboardContext & 
       matches: () => e.keyCode === KeyCodes.F && !e.altKey && !e.shiftKey && !cmdControl,
       run: () => {
       e.preventDefault();
-      return { stop: true, value: PostFollower(Number(currentUser?.id), Number(currentTask?.id)) };
+      return { stop: true, value: PostFollower(Number(currentUser?.id) as UserId, Number(currentTask?.id) as TaskId) };
     },
     },
 

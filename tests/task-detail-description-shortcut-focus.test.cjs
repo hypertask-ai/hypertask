@@ -49,7 +49,7 @@ test("Ctrl+D owns the browser shortcut and enters description edit mode", () => 
     shortcut,
     /setEditMode\(taskDetailConfig\.editModes\.description\)/,
   );
-  assert.match(shortcut, /requestDescriptionFocus\(currentTask\.id\)/);
+  assert.match(shortcut, /requestDescriptionFocus\(currentTask\.id as TaskId\)/);
   assert.match(shortcut, /focusOn\("description", false\)/);
 });
 

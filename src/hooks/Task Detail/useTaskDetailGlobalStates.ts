@@ -1,4 +1,5 @@
 "use client";
+import type { TaskId } from "@/lib/ids";
 import type { NavigationHistoryLike } from "@/lib/navigation/pageReturn";
 import {
   IAllCommands,
@@ -122,10 +123,10 @@ const useTaskDetailGlobalStates = (
     _parsedTask?.description_?.content ?? ""
   );
   const [descriptionFocusRequest, setDescriptionFocusRequest] = useState<{
-    taskId: number;
+    taskId: TaskId;
     nonce: number;
   } | null>(null);
-  const requestDescriptionFocus = useCallback((taskId: number) => {
+  const requestDescriptionFocus = useCallback((taskId: TaskId) => {
     setDescriptionFocusRequest((previous) => ({
       taskId,
       nonce: (previous?.nonce ?? 0) + 1,

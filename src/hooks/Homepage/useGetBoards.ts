@@ -610,7 +610,7 @@ export const useGetAllBoards = (
       return;
     }
 
-    discardEarlyBoardBootstrap(user.id, projectId, "projectsAll");
+    discardEarlyBoardBootstrap(user.id as UserId, projectId as ProjectId, "projectsAll");
   }, [
     query.data,
     query.isFetching,
