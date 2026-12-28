@@ -5,6 +5,7 @@ import { useRecoilValue } from "@/lib/state";
 import styles from "@/styles/linksModal.module.scss";
 import { currentUserAtom } from "@/store";
 import { IAgent, IProject, IUser } from "@/models/model";
+import type { TaskId } from "@/lib/ids";
 import { currentProjectAtom } from "@/store";
 import { useGetAllMembersForAssign } from "@/hooks/MultiPages/useGetMembersForAssignees";
 import {
@@ -153,7 +154,7 @@ const AssignModal = ({
       setFilteredUsers(flip);
       onClose(completeAssigneeRows(optimistic), true);
       const request = (lastRequest.current += 1);
-      const finishAssigneeWrite = beginTaskAssigneeWrite(task.id);
+      const finishAssigneeWrite = beginTaskAssigneeWrite(task.id as TaskId);
       try {
         const updatedAssignees = await assignTaskUser(user, task.id, intent);
         if (request === lastRequest.current) onClose(updatedAssignees, true);
