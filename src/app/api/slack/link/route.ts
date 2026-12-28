@@ -2,7 +2,6 @@ import type { UserId } from "@/lib/ids";
 import { NextRequest, NextResponse } from "next/server";
 
 import { getServerCookieUser } from "@/lib/auth/serverUser";
-import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import {
   createSlackLinkConfirmation,
