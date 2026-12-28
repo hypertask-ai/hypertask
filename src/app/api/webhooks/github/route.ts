@@ -564,7 +564,7 @@ export async function POST(request: NextRequest) {
         ) {
           targetSectionName = chooseReviewSectionName(task.riskLevel);
         } else if (pullRequest.merged) {
-          targetSectionName = (await isTaskInDoneColumn(task as WebhookTask))
+          targetSectionName = (await isTaskInDoneColumn(task as unknown as WebhookTask))
             ? null
             : MERGED_PULL_REQUEST_SECTION;
         } else if (pullRequestPayload.action === "closed") {
@@ -662,7 +662,7 @@ export async function POST(request: NextRequest) {
       commentLead = "Pull request opened:";
       commentText = `<p><strong>${commentLead}</strong> <a href="${pullRequest.html_url}">#${pullRequest.number} ${escapedTitle}</a></p><p>Linked to <a href="${ticketUrl}">${ticketId}</a>.</p>`;
     } else if (pullRequest.merged) {
-      targetSectionName = (await isTaskInDoneColumn(task as WebhookTask))
+      targetSectionName = (await isTaskInDoneColumn(task as unknown as WebhookTask))
         ? null
         : MERGED_PULL_REQUEST_SECTION;
       commentLead = "Pull request merged:";
@@ -704,7 +704,7 @@ export async function POST(request: NextRequest) {
       commented = true;
     }
 
-    const moved = await moveTaskForPullRequest(task as WebhookTask, targetSectionName);
+    const moved = await moveTaskForPullRequest(task as unknown as WebhookTask, targetSectionName);
     if (moved) {
       try {
         await broadcastBoardChange(task.projectId, {
@@ -719,7 +719,7 @@ export async function POST(request: NextRequest) {
     }
 
     const assignmentsChanged = pullRequest.merged
-      ? await reconcileMergedPullRequestAssignees(task as WebhookTask)
+      ? await reconcileMergedPullRequestAssignees(task as unknown as WebhookTask)
       : false;
     if (assignmentsChanged && moved) {
       try {
