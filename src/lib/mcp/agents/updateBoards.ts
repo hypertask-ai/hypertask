@@ -184,7 +184,7 @@ export async function updateOwnedAgentBoards(
           if (!selfJoin) return
           const decision = await allowAgentSelfJoin(tx, userId, input.agentId, input.addProjectIds)
           if (!decision.ok) {
-            throw new AgentBoardUpdateError(selfBoardAccessRefusal(decision.projectId, input.agentId), 403, 'add_project_ids')
+            throw new AgentBoardUpdateError(selfBoardAccessRefusal(decision.projectId as ProjectId, input.agentId), 403, 'add_project_ids')
           }
         },
         async (tx) => {

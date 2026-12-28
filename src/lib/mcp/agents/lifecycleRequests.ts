@@ -268,7 +268,7 @@ export async function handlePatchAgentRequest(
       const selfJoin = ctx.agentId === agentId &&
         input.addProjectIds.length > 0 &&
         input.removeProjectIds.length === 0
-      const delegationError = selfJoin ? null : await checkAgentBoardDelegation(ctx, agentId, {
+      const delegationError = selfJoin ? null : await checkAgentBoardDelegation(ctx, agentId as AgentId, {
         addProjectIds: input.addProjectIds,
         removeProjectIds: input.removeProjectIds,
       })

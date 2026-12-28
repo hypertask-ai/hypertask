@@ -1,4 +1,5 @@
 import { AgentBoardInviteScopeError, assertAgentBoardInviteScope } from "@/lib/mcp/agents/delegatedAccess";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { processAnalyticsIntentSoon } from "@/lib/telemetry/analyticsIntents";
 import { LogType, Status, type Prisma } from "@prisma/client";
 
@@ -143,7 +144,7 @@ export async function addExistingUserToProject(
         assertHeld();
         try {
           const joined = await prisma.$transaction(async (tx) => {
-            await assertAgentBoardInviteScope(tx.member, projectId, inviterUserId!, actingAgentId);
+            await assertAgentBoardInviteScope(tx.member, projectId as ProjectId, inviterUserId! as UserId, actingAgentId as AgentId | null | undefined);
             assertHeld();
             const { member: memberTeam, created } = await ensureTeamMembership(
               {
@@ -293,7 +294,7 @@ export async function addExistingUserToProject(
 
   await withTeamSeatBillingLock(teamId, async (assertHeld) => {
     const joined = await prisma.$transaction(async (tx) => {
-      await assertAgentBoardInviteScope(tx.member, projectId, inviterUserId!, actingAgentId);
+      await assertAgentBoardInviteScope(tx.member, projectId as ProjectId, inviterUserId! as UserId, actingAgentId as AgentId | null | undefined);
       const result = await ensureProjectMemberRow(tx, {
         assertHeld,
         projectId,
@@ -408,7 +409,7 @@ async function expirePendingInvites(
   });
   if (actingAgentId) {
     await prisma.$transaction(async (tx) => {
-      await assertAgentBoardInviteScope(tx.member, projectId, inviterUserId!, actingAgentId);
+      await assertAgentBoardInviteScope(tx.member, projectId as ProjectId, inviterUserId! as UserId, actingAgentId as AgentId | null | undefined);
       await expire(tx);
     }, { isolationLevel: "Serializable" });
   } else {

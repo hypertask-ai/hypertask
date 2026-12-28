@@ -1,5 +1,6 @@
 import { assertAgentBoardInviteScope, selfBoardAccessRefusal } from "@/lib/mcp/agents/delegatedAccess";
 import { allowAgentSelfJoin, type SelfJoinReads } from "@/lib/mcp/agents/selfJoin";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { guardedWrite } from "@/lib/db/guardedWrite";
@@ -274,7 +275,7 @@ async function addAgentToBoardTransaction(
   }
 
   if (actingAgentId) {
-    await assertAgentBoardInviteScope(database.member, projectId, requestingUserId, actingAgentId);
+    await assertAgentBoardInviteScope(database.member, projectId as ProjectId, requestingUserId as UserId, actingAgentId as AgentId);
   }
   const expandsTeams = homeTeamId !== project.teamId || !belongsToTargetTeam;
   const markExpanded = !agent.crossTeamHomeTeamId && expandsTeams;
@@ -350,7 +351,7 @@ async function addAgentToBoardSaving(
       );
     } catch (error) {
       if (error instanceof AgentSelfJoinRefused) {
-        return { ok: false, status: 403, message: selfBoardAccessRefusal(projectId, agentId) };
+        return { ok: false, status: 403, message: selfBoardAccessRefusal(projectId as ProjectId, agentId as AgentId) };
       }
       const serializationConflict =
         typeof error === "object" && error !== null &&

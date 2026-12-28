@@ -4,6 +4,7 @@ import { manageAgentWebhook, type AgentWebhookManagementAction } from "@/lib/age
 import { withToolErrors } from "@/lib/ai/tools/execution";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
 
+import type { AgentId, UserId } from "@/lib/ids";
 import type { ToolContext } from "./context";
 
 export function createAgentWebhookTool(context: ToolContext) {
@@ -42,7 +43,7 @@ export function createAgentWebhookTool(context: ToolContext) {
       execute: withToolErrors(async ({ confirmed, ...input }) => {
         sendStatus("hypertask_agent_webhook");
         const agentId =
-          input.agent_id === "self" ? actingAgentId : input.agent_id;
+          input.agent_id === "self" ? actingAgentId as AgentId | null | undefined : input.agent_id as AgentId;
         if (!agentId) {
           return {
             success: false,
@@ -66,7 +67,7 @@ export function createAgentWebhookTool(context: ToolContext) {
         }
         return sanitizeForJson(
           await manageAgentWebhook({
-            userId: user.id,
+            userId: user.id as UserId,
             agentId,
             action: input.action as AgentWebhookManagementAction,
             url: input.url,
