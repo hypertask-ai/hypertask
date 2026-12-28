@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DATABASE_INT_MAX } from '@/lib/ids';
 import { AGENT_WEBHOOK_EVENTS } from '@/lib/agentWebhooks/events';
 import { responseObject } from './list-fields';
 import { databaseIdRange } from './list-params';
@@ -16,7 +17,7 @@ export const agentWebhookRequestSchema = z
     action: agentWebhookActionSchema.default('get'),
     agent_id: agentWebhookIdSchema,
     url: z.string().trim().url().max(2000).optional(),
-    project_id: z.number().int().positive().nullable().optional(),
+    project_id: z.number().int().positive().max(DATABASE_INT_MAX).nullable().optional(),
     events: z.array(z.enum(AGENT_WEBHOOK_EVENTS)).min(1).optional(),
     active: z.boolean().optional(),
     delivery_id: z.string().uuid().optional(),

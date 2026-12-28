@@ -35,6 +35,7 @@ function loadCreateModule({
         }),
       };
     }
+    if (request === "@/lib/mcp/parseInt32Id") return require("./task-route-loader.cjs").load("src/lib/mcp/parseInt32Id.ts", {});
     if (request === "@/lib/mcp/managementPermissions") {
       return { hasManagementWritePermission };
     }

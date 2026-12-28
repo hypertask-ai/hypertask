@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DATABASE_INT_MAX } from '@/lib/ids';
 import type { createCustomField, getCustomFieldsForProject, upsertCustomFieldValue } from '@/utils/controllers/customFields';
 import { responseObject } from './list-fields';
 import { strictIdParam } from './list-params';
@@ -6,11 +7,11 @@ import { strictIdParam } from './list-params';
 const customFieldTypes = ['Number', 'Text', 'Select', 'Date'] as const;
 const positiveIdSchema = (field: 'project_id' | 'task_id') => {
   const message = `${field} must be a positive integer`;
-  return z.int(message).positive(message);
+  return z.int(message).positive(message).max(DATABASE_INT_MAX, message);
 };
 
 const customFieldsListRequestSchema = z.object({
-  project_id: z.coerce.number().int().positive('project_id must be a positive integer')
+  project_id: z.coerce.number().int().positive('project_id must be a positive integer').max(DATABASE_INT_MAX, 'project_id must be a positive integer')
     .describe('Numeric ID of the board/project whose fields should be listed.'),
 }).strict();
 
@@ -62,7 +63,7 @@ const oneFieldIdentifier = ({ field_id, field_name }: { field_id?: string; field
 const oneFieldIdentifierMessage = 'Provide exactly one of field_id or field_name';
 
 const customFieldValueSetFieldsSchema = z.object({
-  task_id: z.coerce.number().int().positive('task_id must be a positive integer')
+  task_id: z.coerce.number().int().positive('task_id must be a positive integer').max(DATABASE_INT_MAX, 'task_id must be a positive integer')
     .describe('Numeric ID of the task that receives the field value.'),
   field_id: z.string().trim().min(1).optional().describe("ID of an existing custom field on the task's board."),
   field_name: z.string().trim().min(1).optional()

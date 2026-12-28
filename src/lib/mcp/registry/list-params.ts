@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DATABASE_INT_MAX } from '@/lib/ids';
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams';
 
 export const blankAsMissing = (value: unknown) => value || undefined;
@@ -16,8 +17,16 @@ const positiveIntegerParam = (name: string) => {
 
 export const strictIdParam = (name: string) => positiveIntegerParam(name).refine(...databaseIdRange(name));
 
-export const strictLimitParam = (fallback: number, max: number) =>
-  z.preprocess(blankAsMissing, positiveIntegerParam('limit').optional())
+const offsetMessage = `offset must be an integer from 0 to ${DATABASE_INT_MAX}`;
+
+export const strictOffsetParam = z.preprocess(
+  blankAsMissing,
+  z.string(offsetMessage).trim().regex(/^\d+$/, offsetMessage).transform(Number)
+    .pipe(z.int(offsetMessage).max(DATABASE_INT_MAX, offsetMessage)).default(0),
+);
+
+export const strictLimitParam = (fallback: number, max: number, ceiling = Number.MAX_SAFE_INTEGER) =>
+  z.preprocess(blankAsMissing, positiveIntegerParam('limit').refine((limit) => limit <= ceiling, `limit must be at most ${ceiling}`).optional())
     .transform((limit) => Math.min(limit ?? fallback, max));
 
 export const strictBooleanParam = (name: string) =>

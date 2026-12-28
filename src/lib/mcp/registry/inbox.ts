@@ -1,16 +1,19 @@
 import { z } from 'zod';
+import { DATABASE_INT_MAX } from '@/lib/ids';
 import type { InboxStructuredDataCompact } from '@/utils/helperFunctions/helperFunctions';
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id';
 import { responseObject } from './list-fields';
+import { strictIdParam } from './list-params';
 
 const MAX_NOTIFICATION_IDS = 100;
 const MAX_REMINDER_DELAY_MS = 366 * 24 * 60 * 60 * 1000;
 
 const inboxListRequestFieldsSchema = z
   .object({
-    user_id: z.number().int().positive().optional(),
+    user_id: z.number().int().positive().max(DATABASE_INT_MAX).optional(),
     composition: z.boolean().optional(),
-    project_id: z.number().int().positive().optional().describe('Required when composition is true.'),
-    waiting_on: z.union([z.literal('me'), z.number().int().positive()]).optional().describe('me or a user id: tickets waiting on that user.'),
+    project_id: z.number().int().positive().max(DATABASE_INT_MAX).optional().describe('Required when composition is true.'),
+    waiting_on: z.union([z.literal('me'), z.number().int().positive().max(DATABASE_INT_MAX)]).optional().describe('me or a user id: tickets waiting on that user.'),
   })
   .strict();
 
@@ -48,7 +51,12 @@ export const inboxListOperation = {
   ]),
 } as const;
 
-const positiveIntegerParam = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().positive());
+const positiveIntegerParam = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().positive().max(DATABASE_INT_MAX));
+export const inboxListIdsSchema = z.object({
+  user_id: strictIdParam('user_id').optional(),
+  project_id: strictIdParam('project_id').optional(),
+  task_id: strictIdParam('task_id').optional(),
+});
 const nullableId = z.number().nullable();
 
 export const inboxAgentInvocationsOperation = {
@@ -83,7 +91,7 @@ export const inboxSeenOperation = {
           ...new Set(
             rawIds
               .map((value) => (typeof value === 'number' || typeof value === 'string' ? Number(value) : Number.NaN))
-              .filter((id) => Number.isSafeInteger(id) && id > 0),
+              .filter((id) => parseInt32Id(id) !== null),
           ),
         ])
         .refine((ids) => ids.length > 0, `Provide between 1 and ${MAX_NOTIFICATION_IDS} valid notification ids.`),
@@ -93,13 +101,10 @@ export const inboxSeenOperation = {
   response: z.object({ success: z.literal(true), seen_count: z.number() }),
 } as const;
 
-const notificationIdsRequestSchema = z.object({ notification_ids: z.array(z.number().int().positive()).min(1) }).strict();
+const notificationIdsRequestSchema = z.object({ notification_ids: z.array(z.number().int().positive().max(DATABASE_INT_MAX)).min(1) }).strict();
 
 function notificationId(value: unknown): number | null {
-  if (typeof value === 'number') return Number.isSafeInteger(value) && value > 0 ? value : null;
-  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) return null;
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) ? parsed : null;
+  return typeof value === 'string' && value.startsWith('0') ? null : parseInt32Id(value);
 }
 
 function withinReminderWindow(remindAt: Date) {
@@ -160,7 +165,7 @@ export const inboxUnarchiveOperation = {
       .array(z.unknown(), EMPTY_IDS_ERROR)
       .min(1, EMPTY_IDS_ERROR)
       .transform((rawIds) =>
-        rawIds.map((id) => (typeof id === 'number' ? id : parseInt(String(id), 10))).filter((id) => !isNaN(id) && id > 0),
+        rawIds.map((id) => parseInt32Id(id)).filter((id) => id !== null),
       )
       .refine((ids) => ids.length > 0, 'No valid notification ids provided.'),
   } satisfies Record<keyof typeof notificationIdsRequestSchema.shape, z.ZodType>),

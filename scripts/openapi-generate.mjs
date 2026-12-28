@@ -21,7 +21,6 @@ const CATCH_ALL_ROUTE = /\/\[\.\.\.[^\]]+\]$/;
 const OWN_QUERY_CHECK = /\brejectUnknownQueryParams\(/;
 const IGNORED_CLIENT_QUERY = {
   "/api/mcp/agents": ["project_id"],
-  "/api/mcp/inbox/list": ["user_id"],
   "/api/mcp/tasks/next": ["cursor"],
 };
 const JSON_OBJECT = { "application/json": { schema: { type: "object" } } };

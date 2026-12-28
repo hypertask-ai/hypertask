@@ -110,8 +110,8 @@ test('unexpected database errors reach the shared crash reporter', async t => {
   const failure = new Error('Database unavailable');
   const f = fixture({ failure });
   const response = await f.patch();
-  assert.equal(response.status, 400);
-  assert.deepEqual(await response.json(), { success: false, error: 'Database unavailable' });
+  assert.equal(response.status, 500);
+  assert.deepEqual(await response.json(), { success: false, error: 'Internal server error' });
   assert.deepEqual(logged, []);
   assert.equal(f.reports.length, 1);
   assert.equal(f.reports[0][1], failure);

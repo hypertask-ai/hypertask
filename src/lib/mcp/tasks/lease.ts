@@ -33,7 +33,7 @@ export function canManageLease(
 }
 
 export function isValidTaskId(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value > 0;
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 2_147_483_647;
 }
 
 export function isValidLeaseToken(value: unknown): value is string {

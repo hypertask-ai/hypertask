@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { AgentId, ProjectId, UserId } from "@/lib/ids";
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id';
 
 export type AiSessionPayload = Record<string, unknown>;
 
@@ -125,7 +126,7 @@ export function createAiSessionsCollectionHandlers<TContext>(
       if (!title || title.length > 120) {
         return NextResponse.json({ success: false, error: 'title must be 1-120 characters.' }, { status: 400 });
       }
-      if (projectId !== null && (!Number.isSafeInteger(projectId) || projectId <= 0)) {
+      if (projectId !== null && parseInt32Id(projectId) === null) {
         return NextResponse.json({ success: false, error: 'project_id must be a positive integer.' }, { status: 400 });
       }
       const userId = dependencies.actorUserId(resolved.context);

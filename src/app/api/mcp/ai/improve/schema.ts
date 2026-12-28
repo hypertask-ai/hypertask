@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DATABASE_INT_MAX } from "@/lib/ids";
 
 const NAMED_COMMANDS = [
   "ImproveReadability",
@@ -13,8 +14,8 @@ const TRANSLATE_COMMAND_RE = /^Translate:[A-Za-z][A-Za-z -]{0,39}$/;
 
 export const requestSchema = z
   .object({
-    project_id: z.coerce.number().int().positive(),
-    task_id: z.coerce.number().int().positive().optional(),
+    project_id: z.coerce.number().int().positive().max(DATABASE_INT_MAX),
+    task_id: z.coerce.number().int().positive().max(DATABASE_INT_MAX).optional(),
     text: z.string().min(1),
     command: z
       .union([

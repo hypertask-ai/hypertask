@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DATABASE_INT_MAX } from '@/lib/ids';
 import type { SectionListItem } from '@/lib/mcp/operations/projects/[projectId]/sections/operation';
 import { withListQuerySchema } from '@/lib/mcp-server/validations/common/listQuery';
 import { paginationSchema } from '@/lib/mcp-server/validations/common/pagination';
@@ -7,12 +8,12 @@ import { responseObject } from './list-fields';
 const LABEL_NAME_MAX_LENGTH = 100;
 const SECTION_TITLE_MAX_LENGTH = 200;
 
-const idSchema = z.number().int().positive();
+const idSchema = z.number().int().positive().max(DATABASE_INT_MAX);
 const labelNameSchema = z.string().min(1).max(LABEL_NAME_MAX_LENGTH).describe('Label name');
 const sectionTitleSchema = z.string().min(1).max(SECTION_TITLE_MAX_LENGTH);
 
 const labelsListRequestSchema = withListQuerySchema(
-  z.object({ project_id: z.coerce.number().int().positive('project_id must be a positive integer') }),
+  z.object({ project_id: z.coerce.number().int().positive('project_id must be a positive integer').max(DATABASE_INT_MAX, 'project_id must be a positive integer') }),
 ).merge(paginationSchema).strict();
 
 export const labelsListOperation = {
@@ -90,8 +91,8 @@ export const sectionsCreateOperation = {
   request: sectionsCreateRequestSchema,
   restRequest: z.object({
     title: z.string().trim().pipe(sectionTitleSchema),
-    after_section_id: z.unknown().transform((value) => (value == null ? undefined : parseInt(String(value))))
-      .pipe(z.number().positive().optional()).optional(),
+    after_section_id: z.unknown().transform((value) => (value == null ? undefined : typeof value === 'number' ? Math.trunc(value) : Number(String(value))))
+      .pipe(z.number().int().positive().max(DATABASE_INT_MAX).optional()).optional(),
   } satisfies Partial<Record<keyof typeof sectionsCreateRequestSchema.shape, z.ZodType>>),
   response: z.object({
     success: z.literal(true),

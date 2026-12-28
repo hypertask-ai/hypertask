@@ -16,6 +16,10 @@ export function parsePositiveInt32(raw: string | null, name = 'project_id'): Par
     : { ok: true, value }
 }
 
+export function parseInt32Id(raw: unknown): number | null {
+  return parsePositiveInt(raw, { max: DATABASE_INT_MAX })
+}
+
 export function parseInt32IdOrNaN(raw: unknown): number {
-  return parsePositiveInt(raw, { max: DATABASE_INT_MAX }) ?? NaN
+  return parseInt32Id(raw) ?? NaN
 }

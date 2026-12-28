@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client'
 import { NextResponse } from 'next/server'
 
 import { PROBLEM_CONTENT_TYPE, problemFields } from '@/lib/api/problemDetails'
-import type { TaskId } from '@/lib/ids'
+import { DATABASE_INT_MAX, type TaskId } from '@/lib/ids'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { parseUpdatedSince, projectRows, unknownProjectionFields } from '@/lib/mcp/listQuery'
 
@@ -98,7 +98,7 @@ function parseNonNegativeIntegerParam(searchParams: URLSearchParams, name: strin
   if (raw === null) return { ok: true, value: defaultValue }
 
   const value = parseIntegerParam(raw)
-  if (value === null) {
+  if (value === null || value > DATABASE_INT_MAX) {
     return { ok: false, response: validationError(`${name} must be a non-negative integer`) }
   }
 

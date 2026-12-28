@@ -1,5 +1,6 @@
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams'
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
 
     const { task_id, ticket_number, unique_index, project_id, user_id } = body
 
-    if (!user_id || !Number.isInteger(user_id) || user_id <= 0) {
+    if (typeof user_id !== 'number' || parseInt32Id(user_id) === null) {
       return NextResponse.json(
         { success: false, error: 'user_id (positive integer) is required - the member whose inbox receives the task.' },
         { status: 400 }

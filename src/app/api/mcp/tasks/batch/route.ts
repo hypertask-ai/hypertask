@@ -1,11 +1,12 @@
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
+import { DATABASE_INT_MAX } from '@/lib/ids'
 
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { handleBatchBody } from '@/lib/mcp/tasks/batchTasks'
 
-const positiveId = z.number().int().positive()
+const positiveId = z.number().int().positive().max(DATABASE_INT_MAX)
 const ticketNumber = z.string().min(1)
 
 const batchBodySchema = z.looseObject({

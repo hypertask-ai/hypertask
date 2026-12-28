@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DATABASE_INT_MAX } from '@/lib/ids';
 import { ticketNumberSchema } from '../../mcp-server/validations/common/task-identification';
 import { buildFieldError } from '../fieldError';
 import { responseObject } from './list-fields';
@@ -7,7 +8,7 @@ const PAGE_SEARCH_QUERY_MAX_LENGTH = 200;
 const PAGE_SEARCH_SNIPPET_LENGTH = 200;
 
 export const pageIdentifierSchema = z.union([
-  z.coerce.number().int().positive('id must be a positive integer or page publicId'),
+  z.coerce.number().int().positive('id must be a positive integer or page publicId').max(DATABASE_INT_MAX, 'id must be a positive integer or page publicId'),
   z.string().trim().min(1, 'id cannot be empty').max(100, 'id cannot exceed 100 characters'),
 ]);
 
@@ -44,10 +45,10 @@ export const pagesGetOperation = {
 } as const;
 
 const pagesListRequestSchema = z.strictObject({
-  task_id: z.coerce.number().int().positive('task_id must be a positive integer').optional(),
+  task_id: z.coerce.number().int().positive('task_id must be a positive integer').max(DATABASE_INT_MAX, 'task_id must be a positive integer').optional(),
   ticket_number: ticketNumberSchema.optional(),
-  unique_index: z.coerce.number().int().positive('unique_index must be a positive integer').optional(),
-  project_id: z.coerce.number().int().positive('project_id must be a positive integer').optional(),
+  unique_index: z.coerce.number().int().positive('unique_index must be a positive integer').max(DATABASE_INT_MAX, 'unique_index must be a positive integer').optional(),
+  project_id: z.coerce.number().int().positive('project_id must be a positive integer').max(DATABASE_INT_MAX, 'project_id must be a positive integer').optional(),
 });
 
 export const pagesListOperation = {
@@ -84,7 +85,7 @@ export const pagesRestoreOperation = {
   request: z.strictObject({
     action: z.enum(['versions', 'restore', 'archive']),
     ...pageIdentifierFields,
-    version_id: z.coerce.number().int().positive('version_id must be a positive integer').optional()
+    version_id: z.coerce.number().int().positive('version_id must be a positive integer').max(DATABASE_INT_MAX, 'version_id must be a positive integer').optional()
       .describe('Required when action is restore.'),
   }),
   restRequest: z.object({
