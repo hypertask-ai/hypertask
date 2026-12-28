@@ -234,7 +234,7 @@ const route = taskWriteRoute({
         }
       );
 
-      await prisma.view_Last_Used.upsert({
+      const lastUsedWrite = prisma.view_Last_Used.upsert({
         create: {
           userId: updatedView.userId,
           viewId: viewId,
@@ -251,7 +251,7 @@ const route = taskWriteRoute({
         },
       });
 
-      const updatedUserProjectView = await prisma.user_Project_View.upsert({
+      const userProjectViewWrite = prisma.user_Project_View.upsert({
         create: {
           userId: userId,
           project_view_id: projectView.id,
@@ -265,6 +265,7 @@ const route = taskWriteRoute({
           },
         },
       });
+      const [, updatedUserProjectView] = await Promise.all([lastUsedWrite, userProjectViewWrite]);
       if (updatedUserProjectView.unsavedViewId)
         await prisma.view.delete({
           where: {
