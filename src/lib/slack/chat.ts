@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { TeamId, UserId } from "@/lib/ids";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { generateText, Output } from "ai";
 import { z } from "zod";
@@ -21,9 +21,11 @@ import {
   postSlackEphemeralMessage,
   postSlackMessage,
 } from "@/lib/slack/api";
-import { resolveSlackActor } from "@/lib/slack/userLink";
+import { resolveSlackActor, type SlackActor } from "@/lib/slack/userLink";
 import { claimSlackActionCapacity } from "@/lib/slack/rateLimit";
 import { resolveSystemModel } from "@/lib/systemModelLadder";
+
+type SlackChatActor = SlackActor & { teamId: TeamId; user: { id: UserId } };
 
 const slackActionNames = [
   "create_task",
@@ -100,7 +102,7 @@ export async function handleSlackChat(input: {
       }
       return;
     }
-    const actor = await resolveSlackActor(input.slackTeamId, input.slackUserId);
+    const actor = await resolveSlackActor(input.slackTeamId, input.slackUserId) as SlackChatActor | null;
     const authorized = await runAsLinkedSlackUser(actor, async (linkedActor) => {
       const message = extractSlackMentionText(input.text, install.botUserId);
       if (!message) return textBlock(SLACK_CHAT_HELP);
@@ -170,7 +172,7 @@ export async function postSlackAssistantWelcome(input: {
 
 async function parseSlackIntent(
   message: string,
-  actor: NonNullable<Awaited<ReturnType<typeof resolveSlackActor>>>,
+  actor: SlackChatActor,
   context = "",
 ): Promise<SlackAction | null> {
   const defaultContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ trustedTeamId: actor.teamId, userId: actor.user.id as UserId }) : { haiku55Enabled: false, byok: undefined };

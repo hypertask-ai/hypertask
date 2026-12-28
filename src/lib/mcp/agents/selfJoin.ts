@@ -6,7 +6,7 @@ import { HTPR_10265_AGENT_SELF_JOIN_FLAG } from '@/lib/flags/definitions/htpr-10
 import { HTPR_9625_AGENTS_JOIN_BOARDS_FLAG } from '@/lib/flags/definitions/htpr-9625-agents-join-boards'
 import type { AgentId, ProjectId, TeamId, UserId } from "@/lib/ids"
 
-export type AgentSelfJoinDecision = { ok: true } | { ok: false; projectId: ProjectId | number }
+export type AgentSelfJoinDecision = { ok: true } | { ok: false; projectId: ProjectId }
 
 const SELF_JOIN_AGENT_SELECT = {
   boardHomeTeamId: true,
@@ -31,7 +31,7 @@ export type SelfJoinReads = {
       credentialTeamAccessBinding: string | null
       devicePairingId: string | null
       issuedDevicePairing: { id: string } | null
-      members: Array<{ project: { teamId: TeamId | string | null } }>
+      members: Array<{ project: { teamId: TeamId | null } }>
     } | null>
   }
   project: Pick<Prisma.TransactionClient['project'], 'findFirst'>
@@ -39,12 +39,12 @@ export type SelfJoinReads = {
 
 export async function allowAgentSelfJoin(
   tx: GuardClient<SelfJoinReads>,
-  userId: UserId | number,
-  agentId: AgentId | string,
-  projectIds: number[],
+  userId: UserId,
+  agentId: AgentId,
+  projectIds: ProjectId[],
 ): Promise<AgentSelfJoinDecision> {
-  const refused = (projectId: ProjectId | number): AgentSelfJoinDecision => ({ ok: false, projectId })
-  if (projectIds.length === 0) return refused(0)
+  const refused = (projectId: ProjectId): AgentSelfJoinDecision => ({ ok: false, projectId })
+  if (projectIds.length === 0) return refused(0 as ProjectId)
   const expanded = await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, userId)
   if (!expanded && !(await isFeatureEnabled(HTPR_9625_AGENTS_JOIN_BOARDS_FLAG, userId))) {
     return refused(projectIds[0])

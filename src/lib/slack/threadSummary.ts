@@ -58,10 +58,10 @@ export type SlackThreadSummaryContext = {
   aiProviderSettings: unknown;
   botToken: string;
   channelId: string;
-  installedByUserId: number;
-  projectId: ProjectId | number | null;
-  taskId?: TaskId | number | null;
-  teamId: TeamId | string;
+  installedByUserId: UserId;
+  projectId: ProjectId | null;
+  taskId?: TaskId | null;
+  teamId: TeamId;
   threadTs: string;
   userNameCache: Map<string, Promise<string>>;
 };

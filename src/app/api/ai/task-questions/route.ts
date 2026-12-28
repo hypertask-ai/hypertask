@@ -1,4 +1,4 @@
-import type { ProjectId, UserId } from "@/lib/ids";
+import type { ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { warnIfAllowanceRefused } from "@/app/api/ai/_lib/allowanceRefusal";
 import { taskWriterSkillsSchema, MAX_SKILL_INPUT_LENGTH } from "@/lib/ai/taskWriterSkills";
@@ -307,16 +307,16 @@ async function taskQuestions(request: NextRequest, actionChipsFlag: boolean) {
     }
     const { defaultContext, systemModel, gatewayApiKey, instructions } = modelPrep;
     const gatewayTags: AiGatewayTags = {
-      teamId: task.project.teamId,
-      projectId: task.projectId,
+      teamId: task.project.teamId as TeamId | null,
+      projectId: task.projectId as ProjectId,
     };
     const haikuByok = systemModel.model === "anthropic/claude-haiku-5.5" ? defaultContext.byok : undefined;
     const model = defaultContext.haiku55Enabled ? resolveAutomaticAiModel(haikuByok?.provider === "claude" ? "claude" : haikuByok?.provider === "openrouter" ? "openrouter" : "gateway", haikuByok?.provider === "claude" ? "claude-haiku-5-5" : systemModel.model, haikuByok?.credential ?? gatewayApiKey, { haiku55Enabled: defaultContext.haiku55Enabled, lookup: { trustedTeamId: task.project.teamId, projectId: task.projectId as ProjectId, userId: viewer.id as UserId }, feature: "task-questions" }) : resolveLegacyAiModel("gateway", systemModel.model, gatewayApiKey);
     configureAiModelUsage(model, {
-      userId: viewer.id,
-      teamId: task.project.teamId,
-      projectId: task.projectId,
-      taskId: task.id,
+      userId: viewer.id as UserId,
+      teamId: task.project.teamId as TeamId | null,
+      projectId: task.projectId as ProjectId,
+      taskId: task.id as TaskId,
       provider: haikuByok ? aiUsageProviderForCredential(haikuByok.provider, haikuByok.credential) : systemModel.provider,
       feature: "task-questions",
       reasoningFeature: "suggested-questions",

@@ -228,7 +228,7 @@ async function hyperMention(request: NextRequest) {
         projectId: body.projectId,
         userId: requestUser.id,
       }),
-      getProjectTeamProviderContext(body.projectId, requestUser.id),
+      getProjectTeamProviderContext(body.projectId as ProjectId, requestUser.id as UserId),
     ]);
     const usageTaskId = settledValue(usageTaskResult);
     if (usageTaskId === null) {
@@ -365,10 +365,10 @@ async function hyperMention(request: NextRequest) {
     });
 
     configureAiModelUsage(selected.model, {
-      userId: requestUser.id,
+      userId: requestUser.id as UserId,
       teamId: selected.teamId,
-      projectId: body.projectId,
-      taskId: usageTaskId,
+      projectId: body.projectId as ProjectId,
+      taskId: usageTaskId as TaskId,
       provider: selected.usageProvider,
       feature: "hyper-mentioned",
       reasoningFeature: "hyper-mentioned",

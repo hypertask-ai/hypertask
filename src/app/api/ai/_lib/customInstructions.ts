@@ -97,10 +97,10 @@ export async function uploadCustomInstructionFiles(args: {
   urls: string[];
 }) {
   const project = await assertProjectAccess(args.userId, args.projectId);
-  const teamId = project.teamId || "";
+  const teamId = project.teamId as TeamId | null || "" as TeamId;
   const gatewayTags: AiGatewayTags = {
     teamId,
-    projectId: project.id,
+    projectId: project.id as ProjectId,
     userId: args.userId,
   };
   const uniqueUrls = Array.from(new Set(args.urls.filter(Boolean)));

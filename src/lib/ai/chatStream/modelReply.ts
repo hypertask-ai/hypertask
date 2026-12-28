@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { TaskId, UserId } from "@/lib/ids";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { backgroundClaudeModelEnabled, haiku55ModelEnabled } from "@/app/api/ai/_lib/planGate";
 import { resolveAiFallbackCredential, getByokOrTeamGatewayApiKeyForModelOption, resolveForcedTeamKey, ForcedTeamKeyError } from "@/app/api/ai/_lib/byokKeys";
@@ -99,10 +99,10 @@ export async function generateModelReply(state: StreamState, inputs: { instructi
     reachedStepLimit = false;
     let fallbackError: unknown;
     configureAiModelUsage(state.selected.model, {
-      userId: dbUser.id,
+      userId: dbUser.id as UserId,
       teamId: gatewayTags.teamId ?? null,
       projectId: usageProjectId,
-      taskId: contextTaskId,
+      taskId: contextTaskId as TaskId | null,
       agentId: actingAgent?.id ?? null,
       provider: state.selected.usageProvider,
       feature: "chat",

@@ -103,14 +103,14 @@ function originalError(error: unknown) {
   return current;
 }
 
-export async function probeModelCanary(option: TAiModelOption, lane: string, credential: string | undefined, teamId: TeamId | string, signal: AbortSignal) {
+export async function probeModelCanary(option: TAiModelOption, lane: string, credential: string | undefined, teamId: TeamId, signal: AbortSignal) {
   const started = Date.now();
   let stage: Stage = lane === "gateway" ? "gateway" : "provider";
   try {
     if (!credential || (lane === "gateway" ? credential !== modelCanaryGatewayKey() : isVercelAiGatewayKey(credential))) {
       return { outcome: "skipped" as const, stage: null, statusCode: null, safeError: "skipped_no_test_key", latencyMs: Date.now() - started };
     }
-    const selected = selectModel(option.source, option.model, credential, option, { teamId, userId: FEATURE_FLAG_QA_USER_ID });
+    const selected = selectModel(option.source, option.model, credential, option, { teamId, userId: FEATURE_FLAG_QA_USER_ID as UserId });
     if (selected.resolvedModelId !== option.model) throw new Error("Requested model was replaced before inference");
     const gatewayModel = typeof selected.model !== "string" && selected.model.provider === "gateway";
     if (lane.startsWith("byok:") ? selected.usageProvider !== lane || gatewayModel : selected.usageProvider.startsWith("byok:") || !gatewayModel) {
@@ -119,7 +119,7 @@ export async function probeModelCanary(option: TAiModelOption, lane: string, cre
     const gatewaySlug = option.source === "gateway" ? option.model : `${option.source === "claude" ? "anthropic" : option.source}/${option.model}`;
     const expectedModel = lane === "gateway" ? gatewayCatalogModelSlug(gatewaySlug) : option.directModel ?? (option.source === "gateway" ? option.model.slice(option.model.indexOf("/") + 1) : option.model);
     if (typeof selected.model === "string" || selected.model.modelId !== expectedModel) throw new Error("Requested model was replaced before inference");
-    configureAiModelUsage(selected.model, { feature: "model-canary", teamId, userId: FEATURE_FLAG_QA_USER_ID, provider: selected.usageProvider });
+    configureAiModelUsage(selected.model, { feature: "model-canary", teamId, userId: FEATURE_FLAG_QA_USER_ID as UserId, provider: selected.usageProvider });
     const providerOptions = selected.providerOptions;
     if (providerOptions?.gateway) {
       providerOptions.gateway = { ...providerOptions.gateway, tags: [...(providerOptions.gateway.tags ?? []), "model-canary"] };
@@ -269,7 +269,7 @@ async function executeModelCanary(signal: AbortSignal): Promise<ModelCanaryCount
             const timeout = new Promise<never>((_, reject) => {
               timer = setTimeout(() => { controller.abort(); reject(new Error("Model probe timed out")); }, PROBE_MS);
             });
-            Object.assign(row, await Promise.race([probeModelCanary(target.option!, lane, credentials.get(lane), team.id, AbortSignal.any([signal, controller.signal])), timeout]));
+            Object.assign(row, await Promise.race([probeModelCanary(target.option!, lane, credentials.get(lane), team.id as TeamId, AbortSignal.any([signal, controller.signal])), timeout]));
           } catch {
             Object.assign(row, { outcome: "fail", stage: lane === "gateway" ? "gateway" : "provider", safeError: "Model probe timed out", latencyMs: PROBE_MS });
           } finally {

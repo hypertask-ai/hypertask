@@ -1,8 +1,8 @@
 import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 
 export type McpAddMemberTarget =
-  | { kind: "agent"; agentId: AgentId | string }
-  | { kind: "user_id"; userId: UserId | number }
+  | { kind: "agent"; agentId: AgentId }
+  | { kind: "user_id"; userId: UserId }
   | { kind: "email"; email: string }
   | { kind: "invalid"; reason: string };
 
@@ -23,11 +23,11 @@ export function resolveMcpAddMemberTarget(userToAdd: unknown): McpAddMemberTarge
     isNonEmptyString(userToAdd) &&
     UUID_PATTERN.test(userToAdd.trim())
   ) {
-    return { kind: "agent", agentId: userToAdd.trim() };
+    return { kind: "agent", agentId: userToAdd.trim() as AgentId };
   }
 
   if (isPositiveInteger(userToAdd)) {
-    return { kind: "user_id", userId: userToAdd };
+    return { kind: "user_id", userId: userToAdd as UserId };
   }
 
   if (isNonEmptyString(userToAdd) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userToAdd.trim())) {
@@ -41,7 +41,7 @@ export function resolveMcpAddMemberTarget(userToAdd: unknown): McpAddMemberTarge
   };
 }
 
-export function mcpPendingInviteResponse(projectId: ProjectId | number, inviteId: string | null) {
+export function mcpPendingInviteResponse(projectId: ProjectId, inviteId: string | null) {
   return {
     success: true as const,
     projectId,
@@ -51,11 +51,11 @@ export function mcpPendingInviteResponse(projectId: ProjectId | number, inviteId
 }
 
 export function mcpAddedMemberResponse(
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   outcome: "added" | "already_member",
   member: {
     id: number | null;
-    userId: UserId | number;
+    userId: UserId;
     displayName: string | null;
     email: string | null;
   },

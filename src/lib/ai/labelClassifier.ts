@@ -104,7 +104,7 @@ export async function classifyTaskAgainstLabels(
     feature: "smart-label",
   });
   configureAiModelUsage(model, {
-    userId: tags?.userId ?? 0,
+    userId: tags?.userId ?? 0 as UserId,
     teamId: tags?.teamId,
     projectId: tags?.projectId,
     taskId: tags?.taskId,

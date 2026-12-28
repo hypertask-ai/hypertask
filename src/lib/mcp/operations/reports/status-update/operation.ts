@@ -1,4 +1,4 @@
-import type { ProjectId, UserId } from '@/lib/ids'
+import type { ProjectId, UserId } from "@/lib/ids";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'

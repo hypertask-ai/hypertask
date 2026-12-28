@@ -205,8 +205,8 @@ async function generateAndStoreTaskSummaryWithLease(
     return null;
   }
   const gatewayTags: AiGatewayTags = {
-    teamId: task.project.teamId,
-    projectId: task.projectId,
+    teamId: task.project.teamId as TeamId,
+    projectId: task.projectId as ProjectId,
   };
   const comments = await redactSharedPrivateWaitingActivities(task.comments, task.projectId as ProjectId);
   const sources = comments
