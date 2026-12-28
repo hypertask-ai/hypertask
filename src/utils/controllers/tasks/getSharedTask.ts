@@ -182,30 +182,27 @@ export const processSharedComments = (comments: IComment[]) => {
 export const checkIfBoardMember = async (userId: number, projectId: number) => {
   try {
     const project = await prisma.project.findFirst({
+      relationLoadStrategy: "join",
       where: {
         id: projectId,
         status: "Normal",
       },
-      select: { id: true, ownerId: true },
+      select: {
+        id: true,
+        ownerId: true,
+        members: {
+          where: { userId, agentId: null },
+          select: { id: true },
+          take: 1,
+        },
+      },
     });
 
     if (!project) {
       return 400;
     }
 
-    if (project.ownerId === userId) {
-      return 200;
-    }
-
-    let member = await prisma.member.findFirst({
-      where: {
-        userId: userId,
-        projectId: projectId,
-        agentId: null,
-      },
-      select: { id: true },
-    });
-    if (member) {
+    if (project.ownerId === userId || project.members.length > 0) {
       return 200;
     }
 
