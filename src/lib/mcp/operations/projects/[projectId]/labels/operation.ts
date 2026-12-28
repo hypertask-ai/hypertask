@@ -1,4 +1,4 @@
-import type { ProjectId } from '@/lib/ids'
+import type { ProjectId, UserId } from '@/lib/ids'
 import { internalServerProblem } from '@/lib/api/problemDetails'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
@@ -167,7 +167,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       },
     })
 
-    void broadcastBoardChange(projectId, { originUserId: user.id })
+    void broadcastBoardChange(projectId as ProjectId, { originUserId: user.id as UserId })
 
     return NextResponse.json(
       {

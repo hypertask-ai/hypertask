@@ -1,4 +1,4 @@
-import type { CommentId } from '@/lib/ids';
+import type { CommentId, TaskId } from '@/lib/ids';
 import { assertUploadAllowedForProject, isPlanLimitsEnabled } from '@/lib/planLimits';
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams';
 import { refusalOf, refusalResponse } from '@/lib/api/refusal';
@@ -203,7 +203,7 @@ export async function POST(request: NextRequest) {
     if (commentId !== null) {
       void broadcastTaskComment(task.id);
     } else {
-      void broadcastTaskChange(task.id);
+      void broadcastTaskChange(task.id as TaskId);
     }
 
     return NextResponse.json({
@@ -237,7 +237,7 @@ export async function POST(request: NextRequest) {
       if (commentId !== null) {
         void broadcastTaskComment(task.id);
       } else {
-        void broadcastTaskChange(task.id);
+        void broadcastTaskChange(task.id as TaskId);
       }
     }
     return NextResponse.json(

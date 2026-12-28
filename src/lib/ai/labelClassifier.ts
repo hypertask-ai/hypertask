@@ -361,7 +361,7 @@ export async function applyAiLabelVerdict({
     } catch (error) {
       console.warn("[labelClassifier] agent task.updated queue publish failed; outbox sweep will retry", error);
     }
-    void broadcastBoardChange(projectId, { originUserId: actor.id });
+    void broadcastBoardChange(projectId, { originUserId: actor.id as UserId });
   }
   return undefined;
 }

@@ -88,8 +88,8 @@ export const PUT = taskWriteRoute({
           status: response.status,
         });
       }
-      void broadcastBoardChange(projectId, { originUserId: userObj.id });
-      void broadcastTaskChange(taskId, { originUserId: userObj.id as UserId });
+      void broadcastBoardChange(projectId as ProjectId, { originUserId: userObj.id as UserId });
+      void broadcastTaskChange(taskId as TaskId, { originUserId: userObj.id as UserId });
       return NextResponse.json({
         ...response.json,
         ...(response.moveActivity?.newComment && { newComment: response.moveActivity.newComment }),

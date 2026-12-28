@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { z } from "zod";
 import { taskWriteRoute } from "@/lib/api/task-writes/route";
 import { viewWriteJson } from "./response";
@@ -251,7 +252,7 @@ const route = taskWriteRoute({
         updatedProjectView
       );
       const project_view_updated = await getProjectView(projectId, userId);
-      broadcastBoardChange(projectId, { originUserId: userId });
+      broadcastBoardChange(projectId as ProjectId, { originUserId: userId as UserId });
 
       return viewWriteJson({
         view: setAsDefault ? undefined : newSlug ?? view.slug,

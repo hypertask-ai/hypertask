@@ -134,7 +134,7 @@ const route = taskWriteRoute({
       );
     }
 
-    void broadcastBoardChange(updatedTask?.projectId, { originUserId: user.id });
+    void broadcastBoardChange(updatedTask?.projectId, { originUserId: user.id as UserId });
     void broadcastTaskChange(updatedTask?.id ?? taskId, {
       originUserId: user.id as UserId,
     });

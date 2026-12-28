@@ -222,7 +222,7 @@ async function updatePlanning(request: NextRequest) {
     return invalid("Unknown planning action");
   }
 
-  broadcastBoardChange(projectId, { originUserId: session.userId });
+  broadcastBoardChange(projectId as ProjectId, { originUserId: session.userId as UserId });
   const planning = await planningResponse(projectId, session.userId, session.agentId);
   return NextResponse.json({ success: true, planning });
 }

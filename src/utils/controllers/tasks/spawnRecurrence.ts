@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { isPlanLimitReachedError } from "@/lib/planLimits";
 import { notifyPlanLimitOwner } from "@/lib/planLimitNotifications";
 import prisma from "@/lib/prisma";
@@ -121,7 +122,7 @@ export async function spawnNextRecurrence(
       : Promise.resolve(),
     scheduleDueDateJob({ taskId: newTask.id, projectId: task.projectId }, nextDue),
   ]);
-  void broadcastBoardChange(task.projectId);
+  void broadcastBoardChange(task.projectId as ProjectId);
   return newTask.id;
 }
 

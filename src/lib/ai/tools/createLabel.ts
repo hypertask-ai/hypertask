@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { validateProjectAccess } from "@/lib/mcp/tasks/services";
@@ -50,7 +51,7 @@ export function createCreateLabelTool(context: ToolContext) {
           },
         });
 
-        void broadcastBoardChange(input.project_id, { originUserId: user.id });
+        void broadcastBoardChange(input.project_id as ProjectId, { originUserId: user.id as UserId });
 
         return sanitizeForJson({
           success: true,

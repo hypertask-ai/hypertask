@@ -117,7 +117,7 @@ export const PUT = taskWriteRoute({
         const written = taskIdentityFromJson(response.json);
         committedResponse = NextResponse.json(response.json, { status: response.status });
         void broadcastBoardChange(written.projectId ?? newTask?.projectId, {
-          originUserId: currentUser?.id,
+          originUserId: currentUser?.id as UserId | undefined,
         });
         void recordHumanBoardActivity(written.projectId ?? taskToUpdate?.projectId, {
           agentId: actingAgentId, source: session.source,

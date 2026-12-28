@@ -1,3 +1,4 @@
+import type { Task, User } from "@prisma/client";
 import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import Pusher from "pusher";
 import { waitUntil } from "@vercel/functions";
@@ -89,15 +90,15 @@ export function socketIdFromHeader(
 }
 
 export async function broadcastBoardChange(
-  projectId: ProjectId | number | null | undefined,
-  payload?: { originUserId?: UserId | number }
+  projectId: ProjectId | null | undefined,
+  payload?: { originUserId?: UserId }
 ): Promise<void> {
   if (projectId == null) return;
   await broadcast(boardChannel(projectId), BOARD_EVENT, payload);
 }
 
 export async function broadcastTaskChange(
-  taskId: TaskId | number | null | undefined,
+  taskId: TaskId | null | undefined,
   payload?: { originUserId?: UserId }
 ): Promise<void> {
   if (taskId == null) return;
@@ -105,11 +106,11 @@ export async function broadcastTaskChange(
 }
 
 export async function broadcastTaskComment(
-  taskId: TaskId | number | null | undefined,
-  payload?: { originUserId?: UserId | number; comment?: unknown }
+  taskId: Task["id"] | null | undefined,
+  payload?: { originUserId?: User["id"]; comment?: unknown }
 ): Promise<void> {
   if (taskId == null) return;
-  await broadcast(taskChannel(taskId), COMMENT_EVENT, payload as Record<string, unknown>);
+  await broadcast(taskChannel(taskId as TaskId), COMMENT_EVENT, payload as Record<string, unknown>);
 }
 
 export async function broadcastTimeChange(

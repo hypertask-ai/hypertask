@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { NextRequest, NextResponse } from "next/server";
 
 import { getRequestBaseUrl } from "@/lib/auth/requestBaseUrl";
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest) {
 
   const requestedTeamId = request.nextUrl.searchParams.get("teamId");
   const teamId = await resolveSlackInstallTeamId(
-    user.id,
+    user.id as UserId,
     requestedTeamId,
     hasTeamMembershipAccess,
     findSoleAccessibleTeamId,

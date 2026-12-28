@@ -216,7 +216,7 @@ export async function createRuntimeAgentRun(
     }).catch((error) =>
       console.warn("[agent-run] runtime run task broadcast failed", error),
     );
-    void broadcast(userChannel(principal.userId), AGENT_CHAT_EVENT, {
+    void broadcast(userChannel(principal.userId as UserId), AGENT_CHAT_EVENT, {
       agentId,
     }).catch((error) =>
       console.warn("[agent-run] runtime run agent broadcast failed", error),
@@ -466,7 +466,7 @@ async function broadcastActivityChange(
     void broadcastTaskComment(run.taskId, { originUserId }).catch((error) =>
       console.warn("[agent-run] task activity broadcast failed", error),
     );
-    void broadcast(userChannel(originUserId), AGENT_CHAT_EVENT, {
+    void broadcast(userChannel(originUserId as UserId), AGENT_CHAT_EVENT, {
       agentId: run.agentId,
     }).catch((error) =>
       console.warn("[agent-run] Agent Chat activity broadcast failed", error),

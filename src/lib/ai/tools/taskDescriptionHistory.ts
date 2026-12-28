@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { UserId, ProjectId, TaskId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { validateProjectAccess } from "@/lib/mcp/tasks/services";
@@ -130,8 +130,8 @@ export function createTaskDescriptionHistoryTool(context: ToolContext) {
           actingUserId: user.id,
         });
 
-        void broadcastBoardChange(task.projectId, { originUserId: user.id });
-        void broadcastTaskChange(task.id, { originUserId: user.id as UserId });
+        void broadcastBoardChange(task.projectId as ProjectId, { originUserId: user.id as UserId });
+        void broadcastTaskChange(task.id as TaskId, { originUserId: user.id as UserId });
 
         return {
           success: true,

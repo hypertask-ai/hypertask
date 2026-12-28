@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { UserId, ProjectId, TaskId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import createArchiveActivity from "@/utils/controllers/activities/createArchiveActivity";
 import sendNotificationForTask from "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove";
@@ -89,7 +89,7 @@ export async function sweepAutoArchives(): Promise<number> {
         newStatus: "Archive",
       });
       sendNotificationForTask(actor.id, "TaskArchived", task.id, task.projectId, null);
-      void broadcastTaskChange(task.id, { originUserId: actor.id as UserId });
+      void broadcastTaskChange(task.id as TaskId, { originUserId: actor.id as UserId });
       touchedProjects.add(task.projectId);
       archived += 1;
     } catch (error) {
@@ -98,7 +98,7 @@ export async function sweepAutoArchives(): Promise<number> {
   }
 
   for (const projectId of touchedProjects) {
-    void broadcastBoardChange(projectId, { originUserId: actor.id });
+    void broadcastBoardChange(projectId as ProjectId, { originUserId: actor.id as UserId });
   }
 
   return archived;
