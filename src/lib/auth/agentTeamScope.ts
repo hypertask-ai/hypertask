@@ -12,7 +12,7 @@ export async function resolveAgentTeamScope(
   if (typeof teamId !== 'string' || !teamId.trim() || typeof accessBinding !== 'string' || !accessBinding.trim()) {
     throw new Error('Invalid agent credential team binding')
   }
-  const team = await getManagementKeyTeam(userId, teamId, prisma)
+  const team = await getManagementKeyTeam(userId as UserId, teamId as TeamId, prisma)
   if (!team || team.id !== teamId || team.accessBinding !== accessBinding) {
     throw new Error('Agent credential team grant is no longer valid')
   }

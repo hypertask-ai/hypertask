@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { ProjectId, UserId } from "../src/lib/ids";
 import {
   mcpAddedMemberResponse,
   mcpPendingInviteResponse,
@@ -41,7 +42,7 @@ describe("resolveMcpAddMemberTarget", () => {
 
 describe("mcp member response shapes", () => {
   it("marks email invites as pending_invite so success is not mistaken for membership", () => {
-    assert.deepEqual(mcpPendingInviteResponse(15, "invite-1"), {
+    assert.deepEqual(mcpPendingInviteResponse(15 as ProjectId, "invite-1"), {
       success: true,
       projectId: 15,
       status: "pending_invite",
@@ -51,9 +52,9 @@ describe("mcp member response shapes", () => {
 
   it("returns member details for direct adds", () => {
     assert.deepEqual(
-      mcpAddedMemberResponse(15, "added", {
+      mcpAddedMemberResponse(15 as ProjectId, "added", {
         id: 99,
-        userId: 2343,
+        userId: 2343 as UserId,
         displayName: "QA Two",
         email: "qa2@example.com",
       }),
