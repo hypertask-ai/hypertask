@@ -18,7 +18,7 @@ import {
   timeNoteSchema,
   timezoneOffsetMinutesSchema,
 } from "../_lib/schemas";
-import type { UserId } from "@/lib/ids";
+import type { TaskId, UserId } from "@/lib/ids";
 
 const manualEntryBodySchema = z.object({
   taskId: positiveIntegerId("taskId"),
@@ -79,7 +79,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const result = await listEntries(auth.userId, taskId);
+  const result = await listEntries(auth.userId, taskId as TaskId);
   if (!result) return notFoundResponse();
 
   return NextResponse.json({
@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
   try {
     const entry = await createManualEntry(
       auth.userId,
-      taskId,
+      taskId as TaskId,
       date,
       minutes,
       timezoneOffsetMinutes,

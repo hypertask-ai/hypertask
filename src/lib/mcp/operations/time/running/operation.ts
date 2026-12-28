@@ -2,6 +2,7 @@ import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRat
 
 import { elapsedSeconds, listRunning } from "@/lib/timeTracking";
 import { NextRequest, NextResponse } from "next/server";
+import type { AgentId, UserId } from "@/lib/ids";
 
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -16,7 +17,7 @@ export async function GET(request: NextRequest) {
   }
 
   const now = new Date();
-  const entries = await listRunning(ctx.user.id, ctx.agentId, ctx.teamScope);
+  const entries = await listRunning(ctx.user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope);
   const timers = entries.map((entry) => ({
     id: entry.id,
     startedAt: entry.startedAt,

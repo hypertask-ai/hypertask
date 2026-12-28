@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getTimeRequestUser, validateTimeTaskAccess } from "../_lib";
 import { positiveIntegerId } from "../_lib/schemas";
+import type { TaskId } from "@/lib/ids";
 
 const timerBodySchema = z.object({ taskId: positiveIntegerId("taskId") });
 
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest) {
   if (accessError) return accessError;
 
   try {
-    const entry = await stopTimer(auth.userId, taskId);
+    const entry = await stopTimer(auth.userId, taskId as TaskId);
     return NextResponse.json({ success: true, entry });
   } catch (error) {
     if (error instanceof TimeTrackingDisabledError) {

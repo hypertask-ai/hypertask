@@ -1,9 +1,9 @@
 import type { UserId, TeamId, TaskId } from "@/lib/ids";
 
 export interface TimeReportFilters {
-  teamId?: TeamId | string;
+  teamId?: TeamId;
   boardIds?: number[];
-  taskId?: TaskId | number;
+  taskId?: TaskId;
   filterUserIds?: number[];
   from?: Date;
   to?: Date;
@@ -112,7 +112,7 @@ export function parseTimeReportFilters(
   const fromParam = params.get("from");
   const toParam = params.get("to");
   const runningParam = params.get("running")?.trim().toLowerCase();
-  const taskId = parsePositiveInteger(taskParam);
+  const taskId = parsePositiveInteger(taskParam) as TaskId | undefined;
   const from = parseDate(fromParam);
   const to = parseDate(toParam, true);
 
@@ -138,7 +138,7 @@ export function parseTimeReportFilters(
   return {
     success: true,
     filters: {
-      teamId: params.get("team")?.trim() || undefined,
+      teamId: params.get("team")?.trim() as TeamId | undefined || undefined,
       boardIds: boardIds.length ? boardIds : undefined,
       taskId,
       filterUserIds: filterUserIds.length ? filterUserIds : undefined,

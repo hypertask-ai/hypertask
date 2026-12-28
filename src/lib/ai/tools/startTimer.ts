@@ -4,6 +4,7 @@ import { startTimer, TimeTrackingDisabledError } from "@/lib/timeTracking";
 import { TOOL_TASK_ID_DESCRIPTION } from "@/lib/ai/tools/constants";
 import { withToolErrors, resolveTaskForTool } from "@/lib/ai/tools/execution";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
+import type { TaskId, UserId } from "@/lib/ids";
 
 import type { ToolContext } from "./context";
 
@@ -37,7 +38,7 @@ export function createStartTimerTool(context: ToolContext) {
         }
 
         try {
-          const entry = await startTimer(user.id, task.id);
+          const entry = await startTimer(user.id as UserId, task.id as TaskId);
           return sanitizeForJson({ success: true, entry });
         } catch (error) {
           if (error instanceof TimeTrackingDisabledError) {
