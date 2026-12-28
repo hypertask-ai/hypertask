@@ -61,7 +61,7 @@ export async function removeTaskAgents(context: TaskUpdateFieldContext, task: Ta
     const result = await removeMatchingAssignees({
         taskId: task.id, task: currentTask, currentUser, userId: userIdSchema.parse(userObj.id),
         agentAssignerId: ctx.agentId == null ? undefined : agentIdSchema.parse(ctx.agentId), teamScope: ctx.teamScope,
-        agentIds, assigns: [], devices: [], afterAppDomain: `${taskBaseUri}project-${task.projectId}/${currentTask.uniqueIndex}`, assigneeIntent: 'Unassigned',
+        target: { kind: 'agents', agentIds }, devices: [], afterAppDomain: `${taskBaseUri}project-${task.projectId}/${currentTask.uniqueIndex}`, assigneeIntent: 'Unassigned',
         expectedProjectId: task.projectId, expectedSectionId: task.sectionId,
         allowHumanOverride: !ctx.agentId,
     });
