@@ -195,6 +195,7 @@ export async function validateProjectMemberIds(
     }
 
     const project = await prisma.project.findFirst({
+        relationLoadStrategy: 'join',
         where: { id: projectId, status: 'Normal' },
         select: {
             ownerId: true,
@@ -483,15 +484,18 @@ export async function createTask(data: {
         throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'Project identifier is required', forwarded: true });
     }
 
+    const [labelsResult, userResult, lastTaskResult] = await Promise.allSettled([
+        labelIds && labelIds.length > 0
+            ? prisma.label.findMany({ where: { id: { in: labelIds.map(id => String(id)) }, projectId }, select: { id: true } })
+            : Promise.resolve([]),
+        prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, displayName: true, photoURL: true } }),
+        prisma.task.findFirst({ where: { sectionId, projectId, status: 'Normal' }, orderBy: { ranking: 'desc' }, select: { ranking: true } }),
+    ]);
+
+    if (labelsResult.status === 'rejected') throw labelsResult.reason;
     let tags: { id: string }[] = [];
     if (labelIds && labelIds.length > 0) {
-        const validLabels = await prisma.label.findMany({
-            where: {
-                id: { in: labelIds.map(id => String(id)) },
-                projectId
-            },
-            select: { id: true }
-        });
+        const validLabels: { id: string }[] = labelsResult.value;
         const validIds = new Set(validLabels.map(l => l.id));
         const invalidIds = labelIds.filter(id => !validIds.has(String(id)));
         if (invalidIds.length > 0) {
@@ -500,19 +504,13 @@ export async function createTask(data: {
         tags = validLabels.map(l => ({ id: l.id }));
     }
 
-    const user = await prisma.user.findUnique({
-        where: { id: userId },
-        select: {
-            id: true,
-            email: true,
-            displayName: true,
-            photoURL: true
-        }
-    });
-
+    if (userResult.status === 'rejected') throw userResult.reason;
+    const user = userResult.value;
     if (!user) {
         throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'User not found', forwarded: true });
     }
+    if (lastTaskResult.status === 'rejected') throw lastTaskResult.reason;
+    const lastTask = lastTaskResult.value;
 
     const priority = priorityIndex > 0 
         ? PriorityConstants.find(p => p.priority_index === priorityIndex)
@@ -521,16 +519,6 @@ export async function createTask(data: {
     const estimate = estimateIndex > 0
         ? EstimateConstants.find(e => e.estimate_index === estimateIndex)
         : undefined;
-
-    const lastTask = await prisma.task.findFirst({
-        where: {
-            sectionId,
-            projectId,
-            status: 'Normal'
-        },
-        orderBy: { ranking: 'desc' },
-        select: { ranking: true }
-    });
 
     const generateRank = (await import('@/utils/generateRank')).default;
     const ranking = generateRank(lastTask?.ranking, undefined);
@@ -585,27 +573,23 @@ export async function createTask(data: {
 
     let assigneesMinimal: any[] | undefined = undefined
     if (assigneeIds && assigneeIds.length > 0) {
-        const memberCheck = await validateProjectMemberIds(projectId, assigneeIds);
+        const [memberCheckResult, assigneesResult] = await Promise.allSettled([
+            validateProjectMemberIds(projectId, assigneeIds),
+            prisma.user.findMany({
+                where: { id: { in: assigneeIds } },
+                select: { id: true, displayName: true, photoURL: true, email: true, uid: true },
+            }),
+        ]);
+        if (memberCheckResult.status === 'rejected') throw memberCheckResult.reason;
+        const memberCheck = memberCheckResult.value;
         if (memberCheck.error) {
             throw new RefusalError({ status: 400, reason: 'invalid_field', message: memberCheck.error.message, forwarded: true });
         }
         if (memberCheck.invalidIds.length > 0) {
             throw new RefusalError({ status: 400, reason: 'invalid_field', message: `User(s) ${memberCheck.invalidIds.join(', ')} are not members of this project and cannot be assigned.`, forwarded: true });
         }
-        assigneesMinimal = await prisma.user.findMany({
-            where: {
-                id: {
-                    in: assigneeIds,
-                },
-            },
-            select: {
-                id: true,
-                displayName: true,
-                photoURL: true,
-                email: true,
-                uid: true,
-            },
-        });
+        if (assigneesResult.status === 'rejected') throw assigneesResult.reason;
+        assigneesMinimal = assigneesResult.value;
     }
 
     const response = await fetch(apiUrl, {
