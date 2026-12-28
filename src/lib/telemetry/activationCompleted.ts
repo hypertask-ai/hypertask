@@ -16,7 +16,7 @@ export async function captureActivationCompleted(userId: UserId | number, occurr
   if (!user || isGuestUser(user)) return;
   const elapsedMs = occurredAt.getTime() - user.joinedAt.getTime();
   if (elapsedMs >= ACTIVATION_WINDOW_MS) return;
-  const activation = await computeActivationForUser(userId);
+  const activation = await computeActivationForUser(userId, user.joinedAt);
   if (!activation) return;
   const { boardId, teamId, signupAt, activatedAt, taskIds, version } = activation;
   await captureAnalyticsOccurrence(userId, "activation_completed", "analytics:activation_completed", {
