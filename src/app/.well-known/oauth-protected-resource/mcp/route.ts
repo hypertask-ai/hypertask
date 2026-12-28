@@ -1,1 +1,1 @@
-export { DELETE, GET, OPTIONS, PATCH, POST, PUT } from '../route'
+export { GET, OPTIONS } from '../route'

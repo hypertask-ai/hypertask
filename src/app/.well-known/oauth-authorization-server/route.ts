@@ -3,6 +3,7 @@ import { FEATURE_FLAG_OWNER_USER_ID, isFeatureEnabled, isFeatureEnabledForEveryo
 import { HTPR_10709_MCP_OAUTH_REFRESH_FLAG } from '@/lib/flags/definitions/htpr-10709-mcp-oauth-refresh'
 import { HTPR_11067_OAUTH_METADATA_EVERYONE_FLAG } from '@/lib/flags/definitions/htpr-11067-oauth-metadata-everyone'
 import { HTPR_11241_OAUTH_METADATA_CORS_FLAG } from '@/lib/flags/definitions/htpr-11241-oauth-metadata-cors'
+import { HTPR_11255_OAUTH_DISCOVERY_405_FLAG } from '@/lib/flags/definitions/htpr-11255-oauth-discovery-405'
 import { methodNotAllowedProblem } from '@/lib/api/problemDetails'
 import { withOpenCors } from '@/lib/net/publicFormEndpoint'
 
@@ -44,13 +45,31 @@ export async function OPTIONS() {
 }
 
 async function refuseMethod(request: Request): Promise<NextResponse> {
-  return withDiscoveryCors(methodNotAllowedProblem(request, ALLOWED_METHODS))
+  try {
+    if (await isFeatureEnabled(HTPR_11255_OAUTH_DISCOVERY_405_FLAG, 0)) {
+      return await withDiscoveryCors(methodNotAllowedProblem(request, ALLOWED_METHODS))
+    }
+  } catch (error) {
+    console.warn('[OAuth Metadata] 405 flag check failed, sending an empty refusal:', error)
+  }
+  return new NextResponse(null, { status: 405 })
 }
 
-export const POST = refuseMethod
-export const PUT = refuseMethod
-export const PATCH = refuseMethod
-export const DELETE = refuseMethod
+export async function POST(request: Request) {
+  return refuseMethod(request)
+}
+
+export async function PUT(request: Request) {
+  return refuseMethod(request)
+}
+
+export async function PATCH(request: Request) {
+  return refuseMethod(request)
+}
+
+export async function DELETE(request: Request) {
+  return refuseMethod(request)
+}
 
 export async function GET() {
   const metadata = {
