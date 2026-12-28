@@ -9,11 +9,6 @@ import { sanitizeForJson, assertAccessibleProject } from "@/lib/ai/tools/helpers
 
 import type { ToolContext } from "./context";
 
-function settledValue<T>(result: PromiseSettledResult<T>): T {
-  if (result.status === "rejected") throw result.reason;
-  return result.value;
-}
-
 export function createSectionTool(context: ToolContext) {
   const { sendStatus, user, actingAgentId, confirmationSessionId, bulkPreviewsIssued } = context;
   return {
@@ -35,6 +30,10 @@ export function createSectionTool(context: ToolContext) {
           ),
       }),
       execute: withToolErrors(async (input) => {
+        const settledValue = <T,>(result: PromiseSettledResult<T>): T => {
+          if (result.status === "rejected") throw result.reason;
+          return result.value;
+        };
         sendStatus("hypertask_section");
         if (input.action === "create") {
           const title = input.title?.trim();
