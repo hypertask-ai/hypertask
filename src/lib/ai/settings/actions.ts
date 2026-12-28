@@ -6,6 +6,7 @@ import setMemberRole from "@/utils/controllers/projects/setMemberRole";
 import { notificationCategories, notificationCellValue, updateNotificationMatrix } from "@/utils/controllers/notifications/updateNotificationMatrix";
 import { broadcastBoardChange } from "@/lib/realtime/server";
 import { assertSettingPage, isTeamSettingChange, type SettingChange, type SettingProposal, type SettingsScope, type SettingValue } from "./catalog";
+import { settledValue } from "./settledReads";
 import { applyTeamSettingChange, readTeamSettingChange, readTeamSettingsPage } from "./team";
 import { applyTeamArea, readTeamArea, readTeamAreaPage } from "./teamAreas";
 
@@ -36,24 +37,28 @@ export async function readSettingsPage(userId: UserId | number, scope: SettingsS
   }
   if (scope.section === "members" || scope.section === "board-members") {
     if (!scope.projectId) throw new Error("Select a board first.");
-    const project = await prisma.project.findFirst({
-      relationLoadStrategy: "join",
-      where: {
-        id: scope.projectId,
-        status: { not: "Deleted" },
-        OR: [{ ownerId: userId }, { members: { some: { userId, agentId: null, status: "Accepted" } } }],
-      },
-      select: {
-        title: true,
-        ownerId: true,
-        members: {
-          where: { agentId: null, status: "Accepted" },
-          select: { userId: true, role: true, user: { select: { displayName: true, email: true } } },
+    const [projectRead, teamRead] = await Promise.allSettled([
+      prisma.project.findFirst({
+        relationLoadStrategy: "join",
+        where: {
+          id: scope.projectId,
+          status: { not: "Deleted" },
+          OR: [{ ownerId: userId }, { members: { some: { userId, agentId: null, status: "Accepted" } } }],
         },
-      },
-    });
+        select: {
+          title: true,
+          ownerId: true,
+          members: {
+            where: { agentId: null, status: "Accepted" },
+            select: { userId: true, role: true, user: { select: { displayName: true, email: true } } },
+          },
+        },
+      }),
+      readTeamSettingsPage(userId, scope),
+    ]);
+    const project = settledValue(projectRead);
     if (!project) throw new Error("Board not found or access denied.");
-    return { board: project.title, ownerId: project.ownerId, canChangeRoles: project.ownerId === userId, members: project.members, ...(await readTeamSettingsPage(userId, scope)) };
+    return { board: project.title, ownerId: project.ownerId, canChangeRoles: project.ownerId === userId, members: project.members, ...settledValue(teamRead) };
   }
   const teamPage = await readTeamAreaPage(userId, scope);
   if (teamPage) return teamPage;
