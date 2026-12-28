@@ -221,14 +221,20 @@ const fetchInboxPayload = async (
         const { readInboxReadModel } =
           await import("@/lib/inboxSync/indexedDbReadModel");
         return readInboxReadModel(userId);
-      })().catch(() => null)
+      })().catch((error: unknown) => {
+        console.warn("[inbox] Could not read the local inbox copy", error instanceof Error ? error.message : String(error));
+        return null;
+      })
     : Promise.resolve(null);
   const fenceConnectionPromise = enabled
     ? (async () => {
         const { openInboxReadModelConnection } =
           await import("@/lib/inboxSync/indexedDbReadModel");
         return openInboxReadModelConnection();
-      })().catch(() => null)
+      })().catch((error: unknown) => {
+        console.warn("[inbox] Could not open the local inbox connection", error instanceof Error ? error.message : String(error));
+        return null;
+      })
     : Promise.resolve(null);
   let response: InboxQueryPayload;
   try {
@@ -295,7 +301,8 @@ const fetchInboxPayload = async (
         userId,
         await fenceConnectionPromise,
       );
-    } catch {
+    } catch (error) {
+      console.warn("[inbox] Could not read the local inbox revision", error instanceof Error ? error.message : String(error));
       persistedRevisionFence = null;
     }
     if (persistedRevisionFence) {
@@ -600,7 +607,8 @@ export const useGetNotifications = (userId: number) => {
           localOutcome: "none",
           latch: readinessLatch,
         });
-      } catch {
+      } catch (error) {
+        console.warn("[inbox] Could not hydrate the inbox from the local copy", error instanceof Error ? error.message : String(error));
         if (cancelled) return;
         readinessLocalOutcome.current = "error";
       }
@@ -621,4 +629,6 @@ export const prefetchInboxQuery = (queryClient: QueryClient, userId: number) =>
       queryFn: () => fetchInboxPayload(userId, queryClient),
       staleTime: INBOX_QUERY_STALE_TIME_MS,
     })
-    .catch(() => undefined);
+    .catch((error: unknown) => {
+      console.warn("[inbox] Could not prefetch the inbox", error instanceof Error ? error.message : String(error));
+    });
