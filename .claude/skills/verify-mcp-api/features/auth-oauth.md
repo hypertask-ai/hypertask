@@ -3,7 +3,6 @@
 ## Sub-features
 - Protected resource metadata: `GET /.well-known/oauth-protected-resource` returns `resource`, `authorization_servers`, `scopes_supported` and `bearer_methods_supported`.
 - Challenge: `/mcp` without a valid bearer returns 401 with `WWW-Authenticate: Bearer realm="hypertask-mcp", error="invalid_token", resource_metadata="..."`.
-- Authorization server metadata: `GET` and `OPTIONS /.well-known/oauth-authorization-server` send `Access-Control-Allow-Origin: *`; `GET /oauth/token` returns 405 `application/problem+json` with `Allow: OPTIONS, POST`.
 
 ## How to get to it (user POV)
 An MCP client that connects without a token reads the challenge, then follows `resource_metadata` to start OAuth against `https://app.hypertask.ai`.

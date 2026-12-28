@@ -82,11 +82,12 @@ test("the build writes a method table that covers every export shape", async () 
   assert.equal(Object.keys(table).some((route) => route.startsWith("/api/mcp/") || route.includes("[")), false);
 });
 
-test("a tool and the actions behind it agree on the open-world hint", () => {
+test("a tool and the actions behind it agree on their hints", () => {
   const { TOOL_ANNOTATIONS, resolveToolAnnotations } = loadModule("src/lib/mcp-server/tool-annotations.ts");
   const { CONSOLIDATED_TOOL_DESCRIPTIONS } = loadModule("src/lib/mcp-server/config/consolidated-descriptions.ts");
   for (const { name, actions } of CONSOLIDATED_TOOL_DESCRIPTIONS) {
     const behind = Object.values(actions).some(({ tool }) => TOOL_ANNOTATIONS[tool].openWorldHint);
     assert.equal(behind, resolveToolAnnotations(name).openWorldHint, name);
+    if (TOOL_ANNOTATIONS[name]) assert.deepEqual({ ...TOOL_ANNOTATIONS[name] }, resolveToolAnnotations(name), name);
   }
 });
