@@ -38,6 +38,7 @@ import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/Ap
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useRecoilValue } from "@/lib/state";
 import { appShellRailAtom, currentProjectAtom } from "@/store";
+import { TextButton, TimeEntryActions } from "./TimeEntryActions";
 import { useStableCanViewOthers } from "./useStableCanViewOthers";
 import {
   buildRanges,
@@ -69,6 +70,7 @@ import {
   boardOption,
   defaultScopeUpdate,
   entryBoardHint,
+  type EntryDraft,
   entryEndLabel,
   entryRefs,
   handleEntryKey,
@@ -104,61 +106,36 @@ function TimeEntryRow({
   currentUserId,
   hideTask,
   hideUser,
-  onPause,
-  onResume,
-  onStop,
-  isPausing,
-  isResuming,
-  isStopping,
   selected,
   onSelect,
   onOpenTimeLog,
+  ...timerControls
 }: TimeEntryRowProps) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [editDate, setEditDate] = useState("");
-  const [editHours, setEditHours] = useState("");
-  const [editMinutes, setEditMinutes] = useState("");
   const updateEntry = useUpdateTimeEntry(entry.taskId);
   const deleteEntry = useDeleteTimeEntry(entry.taskId);
-  const isOwnEntry = currentUserId === entry.userId;
-  const canManageEntry = isOwnEntry || entry.canManage;
   const seconds = entrySeconds(entry, now);
 
-  const startEditing = () => {
-    const minutes = Math.max(1, Math.round(seconds / 60));
-    setEditDate(localDayKey(new Date(entry.startedAt)));
-    setEditHours(String(Math.floor(minutes / 60)));
-    setEditMinutes(String(minutes % 60));
-    setIsEditing(true);
-  };
-
-  const cancelEditing = () => {
-    setIsEditing(false);
-    setEditDate("");
-    setEditHours("");
-    setEditMinutes("");
-  };
-
-  const save = async () => {
-    const minutes = hoursMinutesToMinutes(editHours, editMinutes);
-    if (!editDate) {
+  const save = async (draft: EntryDraft) => {
+    const minutes = hoursMinutesToMinutes(draft.hours, draft.minutes);
+    if (!draft.date) {
       notifyError(new Error("Pick a date"), { action: "validate-time-entry-date", fallback: "Pick a date", bucket: "user" });
-      return;
+      return false;
     }
     if (!isValidEntryMinutes(minutes)) {
       notifyError(new Error("Enter a duration from 1 minute to 24 hours"), { action: "validate-time-entry-duration", fallback: "Enter a duration from 1 minute to 24 hours", bucket: "user" });
-      return;
+      return false;
     }
 
     try {
       await updateEntry.mutateAsync({
         entryId: entry.id,
         minutes,
-        ...changedEntryDate(entry.startedAt, editDate),
+        ...changedEntryDate(entry.startedAt, draft.date),
       });
-      cancelEditing();
+      return true;
     } catch (error) {
       notifyError(error, { action: "edit-time-entry", fallback: "Unable to edit time entry" });
+      return false;
     }
   };
 
@@ -204,107 +181,16 @@ function TimeEntryRow({
       <span className="shrink-0 tabular-nums text-text-light-gray">
         {timeFormatter.format(new Date(entry.startedAt))} – {entryEndLabel(entry)}
       </span>
-      {isEditing ? (
-        <div className="flex items-center gap-2">
-          <input
-            autoFocus
-            aria-label="Hours for time entry"
-            type="number"
-            inputMode="numeric"
-            min="0"
-            step="1"
-            value={editHours}
-            onChange={(event) => setEditHours(event.target.value)}
-            onKeyDown={(event) => handleEntryKey(event.key, save, cancelEditing)}
-            className="w-16 border-x-0 border-t-0 border-b border-border bg-transparent px-1.5 py-0.5 text-white-black outline-none"
-            placeholder="Hours"
-          />
-          <input
-            aria-label="Minutes for time entry"
-            type="number"
-            inputMode="numeric"
-            min="0"
-            max="59"
-            step="1"
-            value={editMinutes}
-            onChange={(event) => setEditMinutes(event.target.value)}
-            onKeyDown={(event) => handleEntryKey(event.key, save, cancelEditing)}
-            className="w-16 border-x-0 border-t-0 border-b border-border bg-transparent px-1.5 py-0.5 text-white-black outline-none"
-            placeholder="Minutes"
-          />
-          <input
-            aria-label="Date for time entry"
-            type="date"
-            value={editDate}
-            onChange={(event) => setEditDate(event.target.value)}
-            onClick={(event) => event.currentTarget.showPicker?.()}
-            onKeyDown={(event) => handleEntryKey(event.key, save, cancelEditing)}
-            className="w-32 border-x-0 border-t-0 border-b border-border bg-transparent px-1.5 py-0.5 text-white-black outline-none dark:[&::-webkit-calendar-picker-indicator]:invert"
-          />
-          <button
-            type="button"
-            className="text-text-light-gray hover:text-white-black"
-            disabled={updateEntry.isPending}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => void save()}
-          >
-            Save
-          </button>
-          <button
-            type="button"
-            className="text-text-light-gray hover:text-white-black"
-            onClick={cancelEditing}
-          >
-            Cancel
-          </button>
-        </div>
-      ) : (
-        canManageEntry && (
-          <div className="flex items-center gap-3">
-            {!entry.endedAt && isOwnEntry && (
-              <>
-                <button
-                  type="button"
-                  className="text-text-light-gray hover:text-white-black"
-                  disabled={entry.pausedAt ? isResuming : isPausing}
-                  onClick={() =>
-                    void (entry.pausedAt
-                      ? onResume(entry.taskId)
-                      : onPause(entry.taskId))
-                  }
-                >
-                  {entry.pausedAt ? "Resume" : "Pause"}
-                </button>
-                <button
-                  type="button"
-                  className="text-text-light-gray hover:text-white-black"
-                  disabled={isStopping}
-                  onClick={() => void onStop(entry.taskId)}
-                >
-                  Stop
-                </button>
-              </>
-            )}
-            {entry.endedAt && (
-              <button
-                type="button"
-                className="text-text-light-gray hover:text-white-black"
-                onClick={startEditing}
-              >
-                Edit
-              </button>
-            )}
-            <button
-              type="button"
-              className="text-text-light-gray hover:text-white-black"
-              disabled={deleteEntry.isPending}
-              onClick={() => void remove()}
-            >
-              Delete
-            </button>
-          </div>
-        )
-      )}
+      <TimeEntryActions
+        entry={entry}
+        seconds={seconds}
+        currentUserId={currentUserId}
+        isSaving={updateEntry.isPending}
+        isDeleting={deleteEntry.isPending}
+        onSave={save}
+        onRemove={remove}
+        {...timerControls}
+      />
     </div>
   );
 }
@@ -898,21 +784,9 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
               <div className="sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 bg-containerBackground px-3 py-2 text-[14px] shadow-md">
                 <span>{selectedEntryIds.size} selected</span>
                 <span className="text-text-light-gray">·</span>
-                <button
-                  type="button"
-                  className="text-text-light-gray hover:text-white-black"
-                  onClick={() => exportCsv(selectedEntries)}
-                >
-                  Export CSV
-                </button>
+                <TextButton onClick={() => exportCsv(selectedEntries)}>Export CSV</TextButton>
                 <span className="text-text-light-gray">·</span>
-                <button
-                  type="button"
-                  className="text-text-light-gray hover:text-white-black"
-                  onClick={requestBulkDelete}
-                >
-                  Delete
-                </button>
+                <TextButton onClick={requestBulkDelete}>Delete</TextButton>
                 <span className="text-text-light-gray">· Esc clears</span>
               </div>
             )}
