@@ -1,7 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
-const { stubFlags } = require("./helpers/flags.cjs");
 
 const makeResponse = () => ({ statusCode: 0, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } });
 
@@ -44,8 +43,6 @@ test("reminders getAll joins relations", async () => {
   const handler = loadModule("src/pages/api/reminders/getAll.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6 }) },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({ ownerId: 6 }) },
-    "@/lib/flags": stubFlags({ "htpr-10381-reminders-trash-filter": false }),
-    "@/lib/flags/definitions/htpr-10381-reminders-trash-filter": { HTPR_10381_REMINDERS_TRASH_FILTER_FLAG: "htpr-10381-reminders-trash-filter" },
     "@/lib/prisma": { default: { reminder: { findMany: async (args) => { query = args; return []; } } } },
   }).default;
   const res = makeResponse();

@@ -36,6 +36,7 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-10381-reminders-trash-filter",
   "htpr-10382-cycle-delete-guard",
   "htpr-10378-stale-agent-run-cleanup",
   "htpr-10313-disable-verify-code-stats",
