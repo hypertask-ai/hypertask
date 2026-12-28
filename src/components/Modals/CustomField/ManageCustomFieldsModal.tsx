@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
+import { getJson, patchJson, postJson } from "@/lib/httpClient";
 import { notifyError } from "@/lib/errors/userError";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -47,8 +48,8 @@ const ManageCustomFieldsModal = ({ closeHandler, projectId }: Props) => {
   const { data } = useQuery<FieldRow[]>({
     queryKey,
     enabled: Boolean(projectId),
-    queryFn: async () =>
-      (await axios.get(`/api/customFields?projectId=${projectId}`)).data,
+    queryFn: () =>
+      getJson<FieldRow[]>(`/api/customFields?projectId=${projectId}`),
   });
   const fields = data ?? [];
 
@@ -81,7 +82,7 @@ const ManageCustomFieldsModal = ({ closeHandler, projectId }: Props) => {
       current.map((f) => (f.id === field.id ? { ...f, name: nextName } : f))
     );
     try {
-      await axios.patch("/api/customFields", { fieldId: field.id, name: nextName });
+      await patchJson("/api/customFields", { fieldId: field.id, name: nextName });
     } catch (error) {
       setFields((current) =>
         current.map((f) => (f.id === field.id ? { ...f, name: field.name } : f))
@@ -100,7 +101,7 @@ const ManageCustomFieldsModal = ({ closeHandler, projectId }: Props) => {
       current.map((f) => (f.id === field.id ? { ...f, [key]: nextValue } : f))
     );
     try {
-      await axios.patch("/api/customFields", { fieldId: field.id, [key]: nextValue });
+      await patchJson("/api/customFields", { fieldId: field.id, [key]: nextValue });
     } catch (error) {
       setFields((current) =>
         current.map((f) => (f.id === field.id ? { ...f, [key]: field[key] } : f))
@@ -122,7 +123,7 @@ const ManageCustomFieldsModal = ({ closeHandler, projectId }: Props) => {
     queryClient.setQueryData(queryKey, reordered);
 
     try {
-      const { data: updated } = await axios.post("/api/customFields/reorder", {
+      const updated = await postJson("/api/customFields/reorder", {
         projectId,
         orderedFieldIds: reordered.map((f) => f.id),
       });

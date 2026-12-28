@@ -6,6 +6,7 @@ import { ModalBody, ModalFooter } from "reactstrap";
 import toast from "react-hot-toast";
 import { setClientCookie, destroyClientCookie } from "@/lib/clientCookies";
 import { notifyError } from "@/lib/errors/userError";
+import { patchJson, postJson } from "@/lib/httpClient";
 
 import {
   ModalContainerCustom,
@@ -81,10 +82,10 @@ const SmartSplitModal = ({ projectId, view, label, onClose }: Props) => {
         prompt: trimmedPrompt,
       };
       if (editing) {
-        const response = await axios.patch("/api/projects/views/smart-split", body);
-        updateActiveViewUrl(response.data.slug);
+        const updated = await patchJson<{ slug?: string | null }>("/api/projects/views/smart-split", body);
+        updateActiveViewUrl(updated.slug);
       } else {
-        await axios.post("/api/projects/views/smart-split", body);
+        await postJson("/api/projects/views/smart-split", body);
       }
       toast.success(editing ? "Smart split updated" : "Smart split created");
       await refreshAndClose();
