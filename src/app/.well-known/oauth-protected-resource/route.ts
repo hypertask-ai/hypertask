@@ -1,3 +1,8 @@
+import { NextResponse } from 'next/server'
+import { isFeatureEnabled } from '@/lib/flags'
+import { HTPR_11255_OAUTH_DISCOVERY_405_FLAG } from '@/lib/flags/definitions/htpr-11255-oauth-discovery-405'
+import { methodNotAllowedProblem } from '@/lib/api/methodNotAllowedProblem'
+import { withOpenCors } from '@/lib/net/publicFormEndpoint'
 import { getMcpRequestOrigin, MCP_RESOURCE_URL } from '@/lib/mcp-server/resource-url'
 
 const corsHeaders = {
@@ -15,6 +20,33 @@ export async function GET(request: Request): Promise<Response> {
     },
     { headers: corsHeaders }
   )
+}
+
+async function refuseMethod(request: Request): Promise<Response> {
+  try {
+    if (await isFeatureEnabled(HTPR_11255_OAUTH_DISCOVERY_405_FLAG, 0)) {
+      return withOpenCors(methodNotAllowedProblem(request, 'GET, HEAD, OPTIONS'), 'GET')
+    }
+  } catch (error) {
+    console.warn('[OAuth Metadata] 405 flag check failed, sending an empty refusal:', error)
+  }
+  return new NextResponse(null, { status: 405 })
+}
+
+export async function POST(request: Request) {
+  return refuseMethod(request)
+}
+
+export async function PUT(request: Request) {
+  return refuseMethod(request)
+}
+
+export async function PATCH(request: Request) {
+  return refuseMethod(request)
+}
+
+export async function DELETE(request: Request) {
+  return refuseMethod(request)
 }
 
 export function OPTIONS(): Response {

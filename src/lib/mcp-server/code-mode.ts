@@ -9,6 +9,7 @@ import { buildCodeActionIndex, searchCodeCatalog } from './code-search'
 import { jsonSchemaFor } from './deferred-tools'
 import { CODE_MODE_LIMITS } from './code-sandbox'
 import { executeCodeWorker } from './code-sandbox-host'
+import { resolveToolAnnotations } from './tool-annotations'
 import { executeToolResult, redactModelFacingMessage } from './tool-response'
 import type { PortableTool } from './stateless-http'
 
@@ -178,16 +179,14 @@ type ScriptMode = 'execute' | 'query'
 
 const SCRIPT_CALLS_IN_FLIGHT: Record<ScriptMode, number> = { execute: 1, query: CODE_MODE_LIMITS.maxParallelReads }
 
-const SCRIPT_TOOLS: Record<ScriptMode, Pick<PortableTool, 'name' | 'description' | 'annotations'>> = {
+const SCRIPT_TOOLS: Record<ScriptMode, Pick<PortableTool, 'name' | 'description'>> = {
   execute: {
     name: CODE_EXECUTE_NAME,
-    description: 'Run an async JavaScript body with only hypertask.call(name, args), or hypertask.tasks.list(input, { limit }) for short. Return JSON. No Node, files, network or imports. Limits: 25 serialized calls, 5 seconds, 250 ms of script CPU, 16 MiB, 2 scripts at once. Uses caller permissions; cannot call Code Mode. Await every call; a failed call that is not awaited fails the run. Returns { result, calls, logs }. Writes are not rolled back on error or timeout; check before retrying.',
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    description: 'Run an async JavaScript body with only hypertask.call(name, args), or hypertask.tasks.list(input, { limit }) for short. Return JSON. No Node, files, network or imports. Limits: 25 serialized calls, 5 seconds, 250 ms of script CPU, 16 MiB, 2 scripts at once. Uses caller permissions; cannot call Code Mode. Await every call; a failed call that is not awaited fails the run. Writes are not rolled back on error or timeout; check before retrying.',
   },
   query: {
     name: CODE_QUERY_NAME,
-    description: 'Read-only hypertask_code_execute: writes are refused before they start. Use it for reads. Runs 4 reads at once: return Promise.all([15, 16].map((project_id) => hypertask.tasks.list({ project_id })))',
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    description: 'Read-only hypertask_code_execute: writes are refused before they start. Runs 4 reads at once: return Promise.all([15, 16].map((project_id) => hypertask.tasks.list({ project_id })))',
   },
 }
 
@@ -202,6 +201,7 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
   const caller = `${userId}:${options.agentId ?? ''}`
   const scriptTool = (mode: ScriptMode): PortableTool => ({
     ...SCRIPT_TOOLS[mode],
+    annotations: resolveToolAnnotations(SCRIPT_TOOLS[mode].name),
     parameters: executeParameters,
     inputSchema: jsonSchemaFor(executeParameters),
     outputSchema: { type: 'object', properties: { result: {}, error: { type: 'string' }, warning: { type: 'string' }, calls: { type: 'array', items: { type: 'object' } }, logs: { type: 'array' } }, required: ['calls'] },
@@ -237,7 +237,7 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
       `Tools (without hypertask_) and actions, some may need more access:\n${buildCodeActionIndex()}`,
     parameters: searchParameters,
     inputSchema: jsonSchemaFor(searchParameters),
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    annotations: resolveToolAnnotations(CODE_SEARCH_NAME),
     outputSchema: { type: 'object', properties: { tools: { type: 'array', items: { type: 'object' } }, guidance: { type: 'string' } }, required: ['tools'] },
     execute: async (args) => {
       if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId).catch(flagLookupFailed)) throw new Error('Code Mode is unavailable')
