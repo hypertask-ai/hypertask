@@ -62,7 +62,7 @@ function serializeMessage(message: MessageRecord & { context?: Prisma.JsonValue 
 }
 
 async function accessibleSessionWhere(ctx: McpAuthContext, db: Pick<Prisma.TransactionClient, "project" | "task"> = prisma): Promise<Prisma.ChatSessionWhereInput> {
-  const contentScope = await chatContentScopeWhere({ userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }, db);
+  const contentScope = await chatContentScopeWhere({ userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope }, db);
   if (!ctx.agentId) return { userId: ctx.user.id, ...contentScope };
   const projects = await db.project.findMany({
     where: { status: 'Normal', ...getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope) },

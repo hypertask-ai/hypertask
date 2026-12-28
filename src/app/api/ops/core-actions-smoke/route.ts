@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -160,7 +161,7 @@ export async function POST(request: NextRequest) {
 
   let result;
   try {
-    await silenceCoreSmokeEmail(user.id, prisma);
+    await silenceCoreSmokeEmail(user.id as UserId, prisma);
     result = await withCoreSmokeLock(`${projectId}:${taskId}`, async (signal) => {
         const runPrune = async () => {
           try {

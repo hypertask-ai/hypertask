@@ -1,4 +1,5 @@
-import type { BoardKnowledgePrincipal } from "@/lib/rag/retrieveBoardKnowledge";
+import type { Agent, User } from "@prisma/client";
+import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 import prisma from "@/lib/prisma";
 import { lockTaskTeamScope, TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -6,6 +7,12 @@ import { parse, HTMLElement } from 'node-html-parser';
 import { IUrl } from '@/models/model';
 import addIntoTask from '@/utils/controllers/urls/addIntoTask';
 import addIntoTaskDesc from '@/utils/controllers/urls/addIntoTaskDesc';
+
+type UrlPrincipal = {
+  userId: User["id"];
+  agentId?: Agent["id"] | null;
+  teamScope?: AgentTokenTeamScope | null;
+};
 
 const PLAIN_TEXT_URL_REGEX = /https?:\/\/[^\s<>"']+/g;
 
@@ -169,7 +176,7 @@ export async function persistUrlsForComment(
   commentId: number,
   method: 'POST' | 'PUT',
   extraUrls: IUrl[] = [],
-  principal?: BoardKnowledgePrincipal,
+  principal?: UrlPrincipal,
 ): Promise<void> {
   const planLimitContext = principal ? {
     actorUserId: principal.userId, agentId: principal.agentId, entryPoint: "task-content.attachments",
@@ -194,7 +201,7 @@ export async function persistUrlsForDescription(
   text: string,
   taskId: number,
   extraUrls: IUrl[] = [],
-  principal?: BoardKnowledgePrincipal,
+  principal?: UrlPrincipal,
 ): Promise<void> {
   const planLimitContext = principal ? {
     actorUserId: principal.userId, agentId: principal.agentId, entryPoint: "task-content.attachments",

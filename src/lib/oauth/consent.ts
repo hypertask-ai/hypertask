@@ -5,11 +5,11 @@ import type { UserId, AgentId } from '@/lib/ids'
 export const CONSENT_TOKEN_TTL_SECONDS = 300
 
 export type ConsentRequest = {
-  userId: UserId | number
+  userId: UserId
   clientId: string
   redirectUri: string
   codeChallenge: string
-  agentId?: AgentId | string | null
+  agentId?: AgentId | null
   devicePairingId?: string | null
 }
 

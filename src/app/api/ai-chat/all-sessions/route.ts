@@ -158,7 +158,7 @@ export async function GET(request: NextRequest) {
       relationLoadStrategy: "join",
       where: {
         userId,
-        ...chatAudienceWhere({ userId, agentId: currentUser?.agentId }),
+        ...chatAudienceWhere({ userId, agentId: currentUser?.agentId } as Parameters<typeof chatAudienceWhere>[0]),
         OR: [{ agentId: null }, { agent: { runtimeType: { not: "EXTERNAL" } } }],
         ...({ messages: { some: {} } }),
       },

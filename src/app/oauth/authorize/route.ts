@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from '@/lib/ids'
 import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { SESSION_COOKIE, verifySession } from '@/lib/auth/session'
@@ -228,11 +229,11 @@ export async function GET(request: NextRequest) {
       consentUrl.searchParams.set(
         'consent_token',
         signConsentToken({
-          userId: user.id,
+          userId: user.id as UserId,
           clientId: validated.clientId,
           redirectUri: validated.redirectUri,
           codeChallenge: validated.codeChallenge,
-          agentId: agent.agentId,
+          agentId: agent.agentId as AgentId | null,
         })
       )
 
@@ -279,11 +280,11 @@ export async function POST(request: NextRequest) {
     const approved = verifyConsentToken(
       typeof consentToken === 'string' ? consentToken : null,
       {
-        userId: user.id,
+        userId: user.id as UserId,
         clientId: validated.clientId,
         redirectUri: validated.redirectUri,
         codeChallenge: validated.codeChallenge,
-        agentId: agent.agentId,
+        agentId: agent.agentId as AgentId | null,
         ...(devicePairingId ? { devicePairingId } : {}),
       }
     )

@@ -111,7 +111,7 @@ export async function PUT(
       }
     }
 
-    const instruction = await withScopedProjectWrite({ userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }, projectId as ProjectId, async (db) => {
+    const instruction = await withScopedProjectWrite({ userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope }, projectId as ProjectId, async (db) => {
       const existing = await db.aI_Custom_Instructions.findFirst({
         where: { projectId },
         select: { id: true },

@@ -6,7 +6,7 @@ import { chatContentScopeWhere } from "@/lib/agents/chatContentScope";
 import prisma from "@/lib/prisma";
 import { agentChatContextPayload, readableAgentChatContextIds } from "@/lib/agents/chatContext";
 import { refreshAgentChatHeartbeat } from "@/lib/agents/chatHeartbeat";
-import type { UserId } from "@/lib/ids";
+import type { AgentId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
         { status: 401 },
       );
     }
-    const agentId = ctx.agentId;
+    const agentId = ctx.agentId as AgentId | null;
     if (!agentId) {
       return NextResponse.json(
         { success: false, error: "Agent Chat requires an agent token" },
@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
       }
 
       const allowedSessions = ctx.teamScope != null ? await tx.chatSession.findMany({
-        where: { agentId, ...await chatContentScopeWhere({ userId: ctx.user.id, agentId, teamScope: ctx.teamScope }, tx) }, select: { id: true },
+        where: { agentId, ...await chatContentScopeWhere({ userId: ctx.user.id as UserId, agentId, teamScope: ctx.teamScope }, tx) }, select: { id: true },
       }) : null;
       const sessionScope = allowedSessions === null ? Prisma.empty : allowedSessions.length ? Prisma.sql`AND session.id IN (${Prisma.join(allowedSessions.map(({ id }) => id))})` : Prisma.sql`AND FALSE`;
       const messages = await tx.$queryRaw<PendingChatMessage[]>`
