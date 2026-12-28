@@ -21,6 +21,49 @@ function git(cwd, args) {
   return command('git', ['-C', cwd, ...args]);
 }
 
+const BRANCH = 'feature/5106';
+const realFlock = command('sh', ['-c', 'command -v flock']);
+let templateRoot;
+let template;
+
+test.after(() => {
+  if (templateRoot) fs.rmSync(templateRoot, { recursive: true, force: true });
+});
+
+function getTemplate() {
+  if (template) return template;
+  templateRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'htpr-5106-template-'));
+  const repo = path.join(templateRoot, 'repo');
+  const remote = path.join(templateRoot, 'remote.git');
+  const worktree = path.join(templateRoot, 'worktree');
+
+  command('git', ['init', '--bare', remote]);
+  command('git', ['init', repo]);
+  for (const gitDir of [remote, repo]) {
+    git(gitDir, ['config', 'gc.auto', '0']);
+    git(gitDir, ['config', 'maintenance.auto', 'false']);
+  }
+  git(repo, ['config', 'user.email', 'qa@example.test']);
+  git(repo, ['config', 'user.name', 'QA Test']);
+  fs.writeFileSync(path.join(repo, 'README.md'), 'base\n');
+  git(repo, ['add', 'README.md']);
+  git(repo, ['commit', '-m', 'base']);
+  git(repo, ['branch', '-M', 'staging']);
+  git(repo, ['remote', 'add', 'origin', remote]);
+  git(repo, ['push', '-u', 'origin', 'staging']);
+  git(repo, ['checkout', '-b', BRANCH]);
+  fs.appendFileSync(path.join(repo, 'README.md'), 'feature\n');
+  git(repo, ['commit', '-am', 'feature']);
+  git(repo, ['push', '-u', 'origin', BRANCH]);
+  git(repo, ['checkout', 'staging']);
+  git(repo, ['worktree', 'add', worktree, BRANCH]);
+  git(repo, ['merge', '--ff-only', BRANCH]);
+  git(repo, ['push', 'origin', 'staging']);
+
+  template = { remote, repo, worktree };
+  return template;
+}
+
 function createFixture(tempRoot = os.tmpdir()) {
   const root = fs.mkdtempSync(path.join(tempRoot, 'htpr-5106-'));
   const repo = path.join(root, 'repo');
@@ -38,28 +81,19 @@ function createFixture(tempRoot = os.tmpdir()) {
   const flockCount = path.join(root, 'flock-count');
   const log = path.join(root, 'cleanup.log');
   const procRoot = path.join(root, 'proc');
-  const branch = 'feature/5106';
+  const branch = BRANCH;
 
   fs.mkdirSync(procRoot);
 
-  command('git', ['init', '--bare', remote]);
-  command('git', ['init', repo]);
-  git(repo, ['config', 'user.email', 'qa@example.test']);
-  git(repo, ['config', 'user.name', 'QA Test']);
-  fs.writeFileSync(path.join(repo, 'README.md'), 'base\n');
-  git(repo, ['add', 'README.md']);
-  git(repo, ['commit', '-m', 'base']);
-  git(repo, ['branch', '-M', 'staging']);
-  git(repo, ['remote', 'add', 'origin', remote]);
-  git(repo, ['push', '-u', 'origin', 'staging']);
-  git(repo, ['checkout', '-b', branch]);
-  fs.appendFileSync(path.join(repo, 'README.md'), 'feature\n');
-  git(repo, ['commit', '-am', 'feature']);
-  git(repo, ['push', '-u', 'origin', branch]);
-  git(repo, ['checkout', 'staging']);
-  git(repo, ['worktree', 'add', worktree, branch]);
-  git(repo, ['merge', '--ff-only', branch]);
-  git(repo, ['push', 'origin', 'staging']);
+  const source = getTemplate();
+  fs.cpSync(source.remote, remote, { recursive: true });
+  fs.cpSync(source.repo, repo, { recursive: true });
+  fs.cpSync(source.worktree, worktree, { recursive: true });
+  const worktreeGitDir = path.join(repo, '.git', 'worktrees', 'worktree');
+  const repoConfig = path.join(repo, '.git', 'config');
+  fs.writeFileSync(path.join(worktree, '.git'), `gitdir: ${worktreeGitDir}\n`);
+  fs.writeFileSync(path.join(worktreeGitDir, 'gitdir'), `${path.join(worktree, '.git')}\n`);
+  fs.writeFileSync(repoConfig, fs.readFileSync(repoConfig, 'utf8').replaceAll(source.remote, remote));
 
   fs.writeFileSync(response, '[]');
   fs.writeFileSync(openResponse, '[]');
@@ -126,7 +160,6 @@ fi
 exec "${'$'}REAL_GIT" "${'$'}@"
 `);
   fs.chmodSync(fakeGit, 0o755);
-  const realFlock = command('sh', ['-c', 'command -v flock']);
   fs.writeFileSync(fakeFlock, `#!/bin/sh
 REAL_FLOCK=${realFlock}
 count=0
