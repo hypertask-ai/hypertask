@@ -19,7 +19,7 @@ import {
   verifyGithubInstallState,
   type GithubInstallState,
 } from "@/lib/github/oauthState";
-import type { ProjectId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const admin = await findBoardGithubAdmin(principal.userId, state.projectId);
+  const admin = await findBoardGithubAdmin(principal.userId as UserId, state.projectId as ProjectId);
   if (!admin || admin.teamId !== state.teamId) {
     return finishAttempt(request, state.projectId, { error: "board_access_denied" });
   }

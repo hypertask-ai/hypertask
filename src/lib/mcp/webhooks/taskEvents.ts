@@ -14,8 +14,8 @@ type TaskCreatedDb = Pick<Prisma.TransactionClient, "agent" | "project" | "task"
 type TaskCreatedRootDb = Pick<PrismaClient, '$transaction'>
 
 interface TaskCreatedActor {
-  userId: UserId | number | null
-  agentId: AgentId | string | null
+  userId: UserId | null
+  agentId: AgentId | null
   actingUserId?: number
   actingAgentId?: string | null
 }
@@ -23,18 +23,18 @@ interface TaskCreatedActor {
 export interface WebhookTaskSnapshot {
   id: number
   ticketNumber: string | null
-  projectId: ProjectId | number
+  projectId: ProjectId
   title: string
   status: WebhookTaskStatus
   dueDate: Date | null
   startDate: Date | null
-  sectionId: SectionId | number | null
+  sectionId: SectionId | null
   section: string
   priority: { id: string; priority_index: number; Priority_Value: string } | null
 }
 
 interface CreatedTaskResult<T> {
-  taskId: TaskId | number
+  taskId: TaskId
   result: T
   webhookTask: WebhookTaskSnapshot
   firstTaskPointerTaskId: number | null
@@ -104,7 +104,7 @@ export async function persistTaskCreatedWebhook(
       task: {
         id: task.id,
         ticketNumber: task.ticketNumber,
-        projectId: task.projectId as ProjectId,
+        projectId: task.projectId,
         title: task.title,
       },
       state: {
@@ -126,5 +126,5 @@ export async function persistTaskCreatedWebhook(
       actor: { userId: actorUserId as UserId | null, agentId: actorAgentId as AgentId | null },
     },
   }
-  return persistBoardWebhookEvent(tx, task.projectId as ProjectId, createdEvent)
+  return persistBoardWebhookEvent(tx, task.projectId, createdEvent)
 }
