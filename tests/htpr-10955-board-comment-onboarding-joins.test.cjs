@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const { NextRequest } = require("next/server");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadWithQuery(file, model, method, result, stubs = {}) {
@@ -112,7 +113,7 @@ test("completeOnboardingStep1 POST joins settings and provisions the session use
   const workspace = { Team: { id: "team-1" }, Project: null };
   const provisioned = [];
   const userQueries = [];
-  const { default: subject } = loadModule("src/pages/api/users/completeOnboardingStep1.ts", {
+  const { POST } = loadModule("src/app/api/users/completeOnboardingStep1/route.ts", {
     "@/lib/prisma": {
       default: {
         user: {
@@ -132,19 +133,15 @@ test("completeOnboardingStep1 POST joins settings and provisions the session use
       },
     },
   });
-  const response = createResponse();
-
-  await subject(
-    {
+  const response = await POST(
+    new NextRequest("https://example.invalid/api/users/completeOnboardingStep1", {
       method: "POST",
-      headers: {},
-      body: { teamTitle: "Team", companySize: "Just me", companyRole: "Freelancer" },
-    },
-    response,
+      body: JSON.stringify({ teamTitle: "Team", companySize: "Just me", companyRole: "Freelancer" }),
+    }),
   );
 
-  assert.equal(response.statusCode, 200);
-  assert.deepEqual(response.body, { response: workspace });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { response: workspace });
   assert.equal(provisioned.length, 1);
   assert.equal(provisioned[0][0], user);
   assert.deepEqual(userQueries, [

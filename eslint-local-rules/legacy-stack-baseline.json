@@ -85,10 +85,8 @@
     "src/pages/api/urls/addIntoTask.ts",
     "src/pages/api/urls/fetchUrls.ts",
     "src/pages/api/users/addDevice.ts",
-    "src/pages/api/users/completeOnboardingStep1.ts",
     "src/pages/api/users/getByEmails.ts",
-    "src/pages/api/users/update.ts",
-    "src/pages/api/users/updateProfilePicture.ts"
+    "src/pages/api/users/update.ts"
   ],
   "axios": [
     "src/app/cli-auth/page.tsx",
