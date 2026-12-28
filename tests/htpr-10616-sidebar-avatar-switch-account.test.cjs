@@ -2,7 +2,6 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const FLAG = "htpr-10616-sidebar-account-avatar";
 const LONG_EMAIL = "a.very.long.account.name.for.a.household@subdomain.example-company.com";
 const ACCOUNTS = [
   { id: 1, sessionToken: "t1", name: "Ada", email: LONG_EMAIL, image: null },
@@ -11,13 +10,13 @@ const ACCOUNTS = [
 const noop = () => {};
 const passThrough = (props) => React.createElement(React.Fragment, null, props.children);
 
-async function openSwitcher(on = true) {
+async function openSwitcher() {
   const calls = { switched: [], opened: [], closed: 0 };
   const view = mount();
   Object.assign(window.HTMLElement.prototype, { attachEvent: noop, detachEvent: noop, scrollIntoView: noop });
   const load = loader({
     reactstrap: { Modal: passThrough, ModalBody: passThrough, ModalHeader: passThrough, ModalFooter: passThrough },
-    "@/hooks/useFlag": { useFlag: (key) => key === FLAG && on },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/MultiPages/useClickOutside": { default: noop },
     "@/lib/state": { useSetRecoilState: () => (value) => calls.opened.push(value.paletteTab) },
     "@/store": { showCommandsAtom: {} },
@@ -82,15 +81,7 @@ test("filtering matches emails and actions and keeps each account's own number",
   } finally { view.close(); }
 });
 
-test("flag off keeps the previous window and records no confirmation", async () => {
-  const { view, press, calls, confirmation } = await openSwitcher(false);
-  try {
-    assert.equal(view.container.querySelector("input"), null); assert.match(view.container.innerHTML, /Press 1-9 to switch/);
-    await press({ key: "2" }); assert.deepEqual(calls.switched, ["t2"]); assert.equal(confirmation(), null);
-  } finally { view.close(); }
-});
-
-function renderRail({ on = true, wide = false, guest = false } = {}) {
+function renderRail({ wide = false, guest = false } = {}) {
   const opened = [];
   const view = mount();
   const Rail = loader({
@@ -108,7 +99,7 @@ function renderRail({ on = true, wide = false, guest = false } = {}) {
     "@/lib/demo/isGuestClient": { isGuestCookieUser: () => guest },
     "@/components/Modals/Settings/settingsNavigation": { useSettingsNavigation: () => ({}) },
     "@/store/currentPageActions": {},
-    "@/hooks/useFlag": { useFlag: (key) => key === FLAG && on },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/Inbox/useGetNotifications": {},
   })("src/components/PageComponents/Kanban/HeaderComponents/AppShellRail.tsx").default;
   view.render(React.createElement(Rail, { variant: "global", currentUser: { id: 1, displayName: "Ada Owner", email: LONG_EMAIL } }));
@@ -119,7 +110,6 @@ function renderRail({ on = true, wide = false, guest = false } = {}) {
 for (const [name, options, text] of [
   ["collapsed rail shows only the avatar", {}, "AO"],
   ["expanded rail adds the account name", { wide: true }, "AOAda Owner"],
-  ["flag off keeps the Settings gear", { on: false }, null],
   ["guests keep the Settings gear", { guest: true }, null],
 ]) test(name, () => {
   const { view, opened, account, settings } = renderRail(options);
