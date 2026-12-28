@@ -113,53 +113,51 @@ async function resolveTeamForUser(
   const teamId = requestedTeamId?.trim();
 
   if (teamId) {
-    const team = await prisma.team.findUnique({
+    const joinedTeam = await prisma.team.findUnique({
+      relationLoadStrategy: "join",
       where: { id: teamId },
-      select,
-    });
-    if (!team) return null;
-
-    const ownsTeam = user.accountId != null && user.accountId === team.googleAccountId;
-    const membership = ownsTeam
-      ? null
-      : await prisma.member_Team.findFirst({
-          where: {
-            userId: user.id,
-            teamId: team.id,
-            status: "Accepted",
-          },
+      select: {
+        ...select,
+        members: {
+          where: { userId: user.id, status: "Accepted" },
           select: { id: true },
-        });
+          take: 1,
+        },
+      },
+    });
+    if (!joinedTeam) return null;
 
-    return ownsTeam || membership ? team : null;
+    const { members, ...team } = joinedTeam;
+    const ownsTeam = user.accountId != null && user.accountId === team.googleAccountId;
+    return ownsTeam || members.length > 0 ? team : null;
   }
 
-  const ownedTeam = await prisma.team.findFirst({
-    where: {
-      googleAccount: {
+  const [ownedTeam, membership] = await Promise.all([
+    prisma.team.findFirst({
+      where: {
+        googleAccount: {
+          userId: user.id,
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      select,
+    }),
+    prisma.member_Team.findFirst({
+      relationLoadStrategy: "join",
+      where: {
         userId: user.id,
+        status: "Accepted",
       },
-    },
-    orderBy: { createdAt: "desc" },
-    select,
-  });
-  if (ownedTeam) return ownedTeam;
-
-  const membership = await prisma.member_Team.findFirst({
-    relationLoadStrategy: "join",
-    where: {
-      userId: user.id,
-      status: "Accepted",
-    },
-    orderBy: { acceptedAt: "desc" },
-    select: {
-      team: {
-        select,
+      orderBy: { acceptedAt: "desc" },
+      select: {
+        team: {
+          select,
+        },
       },
-    },
-  });
+    }),
+  ]);
 
-  return membership?.team ?? null;
+  return ownedTeam ?? membership?.team ?? null;
 }
 
 async function selectOnboardingBoardModel(team: ResolvedTeam, userId: UserId | number) {
