@@ -17,7 +17,7 @@ export interface UpdateTaskResponse {
     task?: TaskDetail;
     agent?: McpAgentSummary;
     message?: string;
-    failed_tasks?: Array<{ taskId: TaskId | number; error: string; status?: number; code?: string }>;
+    failed_tasks?: Array<{ taskId: TaskId; error: string; status?: number; code?: string }>;
 }
 
 export interface UpdateTaskErrorResponse {
@@ -39,10 +39,10 @@ export class UpdateTaskPersistenceError extends ServerError {
 }
 
 export type TaskUpdateResult =
-    | { success: true; taskId: TaskId | number }
+    | { success: true; taskId: TaskId }
     | {
           success: false
-          taskId: TaskId | number
+          taskId: TaskId
           error: string
           status?: number
           code?: string
@@ -63,7 +63,7 @@ export interface UpdateTaskBody {
     content_type?: 'html' | 'markdown';
     inline_images?: boolean;
     title?: string;
-    sectionId?: SectionId | number;
+    sectionId?: SectionId;
     expected_section_id?: number;
     expected_updated_at?: string;
     status?: typeof VALID_STATUSES[number];
@@ -87,8 +87,8 @@ export interface TaskUpdateExecutionResult {
 }
 
 export type TaskUpdateAssigneeHandler = (input: {
-    taskId: TaskId | number;
-    projectId: ProjectId | number;
+    taskId: TaskId;
+    projectId: ProjectId;
     userIds: number[];
     intent: 'assign' | 'unassign';
     user: {
@@ -97,19 +97,19 @@ export type TaskUpdateAssigneeHandler = (input: {
         displayName: string | null;
         photoURL: string | null;
     };
-    agentId: AgentId | string | null;
+    agentId: AgentId | null;
     teamScope?: McpAuthContext["teamScope"];
 }) => Promise<void>;
 
 export type TaskClearAssigneesHandler = (input: {
-    taskId: TaskId | number;
+    taskId: TaskId;
     user: {
         id: number;
         email: string;
         displayName: string | null;
         photoURL: string | null;
     };
-    agentId: AgentId | string | null;
+    agentId: AgentId | null;
     teamScope?: McpAuthContext["teamScope"];
 }) => Promise<void>;
 
@@ -136,7 +136,7 @@ export interface TaskUpdateFieldContext {
     userObj: Parameters<NonNullable<ExecuteTaskUpdateOptions['assignAssignees']>>[0]['user'];
     baseUrl: string;
     authCookieHeader: string;
-    sectionInfo: { section_title: string; projectId: ProjectId | number } | undefined;
+    sectionInfo: { section_title: string; projectId: ProjectId } | undefined;
     priorityConstant: typeof PriorityConstants[number] | null | undefined;
     estimateConstant: typeof EstimateConstants[number] | null | undefined;
     hasDueDate: boolean;
@@ -157,5 +157,5 @@ export interface TaskUpdateFieldContext {
     strictSideEffectFailures: boolean;
 }
 
-export type TaskUpdateTarget = { id: number; sectionId: SectionId | number | null; projectId: ProjectId | number; status: string };
+export type TaskUpdateTarget = { id: TaskId; sectionId: SectionId | null; projectId: ProjectId; status: string };
 export type TaskUpdateActingAgent = ActingAgent | null;

@@ -61,8 +61,8 @@ export function mapTaskAssignees(
         agent?: Parameters<typeof mapVisibleMcpAgent>[0];
         agentAssigner?: Parameters<typeof mapVisibleMcpAgent>[0];
     }[] | null | undefined,
-    userId: UserId | number,
-    projectId: ProjectId | number,
+    userId: CoreUserId,
+    projectId: ProjectId,
 ): McpTaskAssignee[] {
     return (rows ?? []).flatMap((row) => {
         const mapped = mapTaskAssignee(row, userIdSchema.parse(userId), projectId);
@@ -73,8 +73,8 @@ export function mapTaskAssignees(
 export function mapTaskCreatedBy(
     user: { id: number; email: string; displayName: string | null } | null | undefined,
     agent: Parameters<typeof mapVisibleMcpAgent>[0],
-    userId: UserId | number,
-    projectId: ProjectId | number,
+    userId: CoreUserId,
+    projectId: ProjectId,
 ): NonNullable<TaskDetail['createdBy']> | undefined {
     if (!user) return undefined;
     const createdBy: NonNullable<TaskDetail['createdBy']> = {
@@ -101,7 +101,7 @@ export function mapMcpTaskLabel(taskLabel: {
     };
 }
 
-export function taskDetailInclude(userId: UserId | number) {
+export function taskDetailInclude(userId: CoreUserId) {
     return {
     project: {
         select: {
@@ -124,7 +124,7 @@ export function taskDetailInclude(userId: UserId | number) {
         where: {
             OR: [
                 { agentId: null },
-                { agent: accessibleAgentWhere(userId as CoreUserId) },
+                { agent: accessibleAgentWhere(userId) },
             ],
         },
         include: {
@@ -196,9 +196,9 @@ export function taskDetailInclude(userId: UserId | number) {
     };
 }
 
-export function taskMcpGetInclude(userId: UserId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
+export function taskMcpGetInclude(userId: CoreUserId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
     return {
-    ...taskDetailInclude(userId),
+    ...taskDetailInclude(userId as CoreUserId),
     attachments: {
         select: {
             id: true,
@@ -243,21 +243,21 @@ export function taskMcpGetInclude(userId: UserId | number, agentId?: AgentId | s
 }
 
 function waitingOnForReader<T extends {
-    projectId?: ProjectId | number;
+    projectId?: ProjectId;
     waitingOnAgentId?: string | null;
     waitingOnAgent?: {
-        userId?: UserId | number;
+        userId?: CoreUserId;
         visibility?: "PRIVATE" | "TEAM";
-        members?: readonly { projectId: ProjectId | number }[];
+        members?: readonly { projectId: ProjectId }[];
     } | null;
-}>(task: T, userId: UserId | number): T {
+}>(task: T, userId: CoreUserId): T {
     const agent = task.waitingOnAgent;
     if (!agent || agent.userId == null || agent.visibility == null || task.projectId == null) return task;
     if (isAgentVisibleToUser({
         userId: agent.userId,
         visibility: agent.visibility,
         members: agent.members ?? [],
-    }, userId as CoreUserId, task.projectId as ProjectId)) return task;
+    }, userId, task.projectId)) return task;
     return { ...task, waitingOnAgentId: null, waitingOnAgent: null };
 }
 
@@ -285,7 +285,7 @@ export function mapTaskWaitingOn(task: {
     };
 }
 
-export function mapTaskToMcpGetResponse(task: any, userId: UserId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
+export function mapTaskToMcpGetResponse(task: any, userId: CoreUserId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
     recordAgentBoardScopeMiss(task.projectId);
     task = stripForeignTaskRelations(task);
     const subTasks = Array.isArray(task.subTasks)
@@ -313,7 +313,7 @@ export function mapTaskToMcpGetResponse(task: any, userId: UserId | number, agen
         section: task.section,
         sectionId: task.sectionId || undefined,
         blockerCommentId: task.blockerCommentId ?? null,
-        ...mapTaskWaitingOn(waitingOnForReader(task, userId)),
+        ...mapTaskWaitingOn(waitingOnForReader(task, userId as CoreUserId)),
         description: mapTaskDescriptionContent(task),
         boardId: task.projectId,
         boardTitle: task.project.title || '',
@@ -347,7 +347,7 @@ export function mapTaskToMcpGetResponse(task: any, userId: UserId | number, agen
         riskLevel: task.riskLevel ? (task.riskLevel.toLowerCase() as 'low' | 'medium' | 'high') : undefined,
         acceptanceCriteria: task.acceptanceCriteria || undefined,
         verifyCommand: task.verifyCommand || undefined,
-        assignees: mapTaskAssignees(task.assignees, userId, task.projectId),
+        assignees: mapTaskAssignees(task.assignees, userId as CoreUserId, task.projectId),
         followers: (task.followers ?? []).map((f: { user: { id: number; email: string; displayName: string | null } }) => ({
             id: f.user.id,
             email: f.user.email,
@@ -397,7 +397,7 @@ export function mapTaskToMcpGetResponse(task: any, userId: UserId | number, agen
             warnDays: task.project?.staleWarnDays,
             hotDays: task.project?.staleHotDays,
         }),
-        createdBy: mapTaskCreatedBy(task.user, task.agent, userId, task.projectId),
+        createdBy: mapTaskCreatedBy(task.user, task.agent, userId as CoreUserId, task.projectId),
     };
 
     const agent = mapVisibleMcpAgent(task.agent, userId, task.projectId);
@@ -405,7 +405,7 @@ export function mapTaskToMcpGetResponse(task: any, userId: UserId | number, agen
     return agent ? { ...withAssigneeCount, agent } : withAssigneeCount;
 }
 
-export function mapTaskToDetail(task: any, userId: UserId | number): TaskDetail {
+export function mapTaskToDetail(task: any, userId: CoreUserId): TaskDetail {
     recordAgentBoardScopeMiss(task.projectId);
     const descriptionContent = mapTaskDescriptionContent(task);
     const taskAgent = mapVisibleMcpAgent(task.agent, userId, task.projectId);

@@ -514,10 +514,10 @@ async function patchAgent(
         return NextResponse.json({ success: false, error: "Agent team grant is no longer valid" }, { status: 403 })
       }
       reenabledToken = createMcpToken(
-        user.id,
+        user.id as UserId,
         owner.email,
         undefined,
-        existing.id,
+        existing.id as AgentId,
         teamScope ?? undefined,
       );
     }

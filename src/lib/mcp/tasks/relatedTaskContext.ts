@@ -72,7 +72,7 @@ export async function mapRelatedTaskContext(task: RelatedTask, userId: UserId | 
     title: task.title,
     uniqueIndex: task.uniqueIndex,
     section: task.section,
-    assignees: mapTaskAssignees(task.assignees, userId, task.projectId),
+    assignees: mapTaskAssignees(task.assignees, userId as UserId, task.projectId as ProjectId),
     agentActivities: await loadTaskAgentActivities(task, userId, access),
   };
 }

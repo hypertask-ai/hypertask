@@ -97,7 +97,7 @@ export function createMoveTaskBetweenBoardsTool(context: ToolContext) {
         const finalTask = await prisma.task.findUnique({
           relationLoadStrategy: "join",
           where: { id: task.id },
-          include: taskDetailInclude(user.id),
+          include: taskDetailInclude(user.id as UserId),
         });
         if (!finalTask && !result.task) {
           return { success: false, error: "Task moved but could not be retrieved" };

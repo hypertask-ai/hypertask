@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from '@/lib/ids'
 import assert from 'node:assert/strict'
 import { NextRequest } from 'next/server'
 
@@ -49,7 +50,7 @@ async function demo() {
     displayName: 'Valentin',
     mcpTokensRevokedAt: null,
   }
-  const agentToken = createMcpToken(user.id, user.email, undefined, 'owned-agent')
+  const agentToken = createMcpToken(user.id as UserId, user.email, undefined, 'owned-agent' as AgentId)
 
   const request = (token: string) =>
     new NextRequest('http://localhost/api/mcp/admin/agents?teamId=15', {

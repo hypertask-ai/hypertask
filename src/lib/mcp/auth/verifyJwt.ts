@@ -20,7 +20,7 @@ const AGENT_TEAM_ID_CLAIM = 'agentTeamId'
 const AGENT_TEAM_ACCESS_BINDING_CLAIM = 'agentTeamAccessBinding'
 export const MCP_TOKEN_ISSUED_AT_MS_CLAIM = 'mcpIssuedAtMs'
 
-export const scopedTokenRevocationJti = (userId: UserId | number, jti: string) =>
+export const scopedTokenRevocationJti = (userId: UserId, jti: string) =>
   `user:${userId}:${jti}`
 
 export function legacyTokenRevocationJti(token: string): string {
@@ -32,7 +32,7 @@ export function legacyTokenRevocationJti(token: string): string {
 }
 
 export function tokenRevocationJtis(
-  userId: UserId | number,
+  userId: UserId,
   token: string,
   decoded: jwt.JwtPayload
 ): string[] {
@@ -232,7 +232,7 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
     : undefined
 
   try {
-    const userId: UserId | number | null = decoded.userId && typeof decoded.userId === 'number' ? decoded.userId : null
+    const userId: UserId | null = decoded.userId && typeof decoded.userId === 'number' ? decoded.userId as UserId : null
     const email: string | null = !userId && decoded.sub && typeof decoded.sub === 'string' ? decoded.sub.toLowerCase() : null
     if (!userId && !email) return null
 
@@ -241,18 +241,18 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
       where: { client_id: clientId },
       select: { client_id: true },
     })
-    const revocationJtisFor = (ownerId: number) => {
+    const revocationJtisFor = (ownerId: UserId) => {
       const jtis = tokenRevocationJtis(ownerId, token, decoded)
       if (isOAuthAccessToken && oauthClientId === undefined) jtis.push(oauthLegacyRevocationJti(ownerId))
       return jtis
     }
-    const readRevokedToken = async (ownerId: number) => prisma.revokedToken.findFirst({
+    const readRevokedToken = async (ownerId: UserId) => prisma.revokedToken.findFirst({
       where: {
         user_id: ownerId,
         jti: { in: revocationJtisFor(ownerId) },
       },
     })
-    const readAgent = async (ownerId: number, id: string, agentTeamId?: TeamId | string, deviceUnpinEnabled = false) => prisma.agent.findFirst({
+    const readAgent = async (ownerId: UserId, id: string, agentTeamId?: TeamId, deviceUnpinEnabled = false) => prisma.agent.findFirst({
       where: {
         id,
         userId: ownerId,
@@ -327,7 +327,7 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
 
     const revokedToken = batch
       ? settledValue(batch[2])
-      : await timeDbRead(options, () => readRevokedToken(user.id))
+      : await timeDbRead(options, () => readRevokedToken(user.id as UserId))
 
     if (options.failureSnapshot) options.failureSnapshot.revokedToken = revokedToken
     if (revokedToken) {
@@ -354,7 +354,7 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
     }
 
     let teamScope: AgentTokenTeamScope | null = null
-    let agentId: AgentId | string | null = null
+    let agentId: AgentId | null = null
     let agentDisplayName: string | undefined
     let agentRuntimeGeneration: number | null = null
     let agentRole: AgentRole | undefined
@@ -374,7 +374,7 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
       return null
     }
     if (typeof rawAgentId === 'string' && rawAgentId.length > 0) {
-      const agentTeamId = rawAgentTeamId as string | undefined
+      const agentTeamId = rawAgentTeamId as TeamId | undefined
       if (agentTeamId) {
         if (
           !(await isFeatureEnabled(
@@ -396,7 +396,7 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
       }
       const agent = batch && !agentTeamId
         ? settledValue(batch[3])
-        : await timeDbRead(options, () => readAgent(user.id, rawAgentId, agentTeamId, deviceUnpinEnabled))
+        : await timeDbRead(options, () => readAgent(user.id as UserId, rawAgentId, agentTeamId, deviceUnpinEnabled))
       if (!agent) {
         log('[MCP Auth] Invalid or revoked agent on token:', rawAgentId)
         return null
@@ -437,7 +437,7 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
         await acknowledgeDevicePairing(agent.id as AgentId, storedGeneration);
       }
       if (deviceUnpinEnabled && teamScope && (agent.devicePairingId || agent.issuedDevicePairing)) teamScope = null
-      agentId = agent.id
+      agentId = agent.id as AgentId
       agentDisplayName = agent.displayName
       agentRuntimeGeneration = agent.runtimeGeneration
       agentRole = (agent.permissions as AgentScopes | null)?.role ?? 'write'
@@ -482,10 +482,10 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
 }
 
 export function createMcpToken(
-  userId: UserId | number,
+  userId: UserId,
   email: string,
   expiresIn: NonNullable<jwt.SignOptions['expiresIn']> = '30d',
-  agentId?: AgentId | string,
+  agentId?: AgentId,
   agentTeamScope?: AgentTokenTeamScope
 ): string {
   if (!JWT_SECRET) {
@@ -527,11 +527,11 @@ const MCP_OAUTH_TOKEN_EXPIRY = 90 * 24 * 60 * 60;
 
 export function createOAuthToken(
   subject: string,
-  userId: UserId | number,
+  userId: UserId,
   email: string,
   clientId: string,
   expiresIn: number = MCP_OAUTH_TOKEN_EXPIRY,
-  agentId?: AgentId | string | null,
+  agentId?: AgentId | null,
   agentTokenJti?: string | null,
   agentTeamScope?: AgentTokenTeamScope
 ): string {
@@ -580,7 +580,7 @@ export function createOAuthToken(
   } as jwt.SignOptions)
 }
 
-export async function revokeTokenByJti(jti: string, userId: UserId | number, expiresAt: Date): Promise<void> {
+export async function revokeTokenByJti(jti: string, userId: UserId, expiresAt: Date): Promise<void> {
   try {
     await prisma.revokedToken.upsert({
       where: { jti },
@@ -602,7 +602,7 @@ export async function revokeTokenByJti(jti: string, userId: UserId | number, exp
 
 export async function claimTokenRotation(
   jti: string,
-  userId: UserId | number,
+  userId: UserId,
   expiresAt: Date
 ): Promise<boolean> {
   try {
@@ -628,7 +628,7 @@ export async function claimTokenRotation(
 
 export async function revokeOwnedTokenByJti(
   jti: string,
-  userId: UserId | number,
+  userId: UserId,
   expiresAt: Date
 ): Promise<void> {
   return revokeTokenByJti(

@@ -1,4 +1,4 @@
-import type { UserId } from '@/lib/ids';
+import type { AgentId, UserId } from '@/lib/ids';
 import { forwardedRefusal, RefusalError, ServerError } from '@/lib/api/refusal';
 import { agentIdSchema } from "@/lib/identity";
 import prisma from "@/lib/prisma";
@@ -13,7 +13,7 @@ export async function updateTaskAssignees(context: TaskUpdateFieldContext, task:
                 await clearAssignees({
                     taskId: task.id,
                     user: userObj,
-                    agentId: ctx.agentId, teamScope: ctx.teamScope,
+                    agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope,
                 });
             } else {
                 const clearResult = await clearHumanAssignees(
@@ -45,7 +45,7 @@ export async function updateTaskAssignees(context: TaskUpdateFieldContext, task:
                         userIds,
                         intent,
                         user: userObj,
-                        agentId: ctx.agentId, teamScope: ctx.teamScope,
+                        agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope,
                     });
                     return;
                 }

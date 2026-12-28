@@ -256,7 +256,7 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
     const finalTask = await prisma.task.findUnique({
       where: { id: task.id },
       relationLoadStrategy: "join",
-      include: taskDetailInclude(user.id),
+      include: taskDetailInclude(user.id as UserId),
     });
     if (!finalTask) {
       return { success: false, error: "Task updated but could not be retrieved" };

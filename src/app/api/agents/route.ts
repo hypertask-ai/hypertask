@@ -20,7 +20,7 @@ import {
   ensureDefaultTeamAgent,
   lockTeamAgentSeed,
 } from "@/utils/controllers/agents/ensureDefaultTeamAgent";
-import type { AgentId } from "@/lib/ids";
+import type { AgentId, UserId } from "@/lib/ids";
 
 const createAgentSchema = z.object({
   displayName: z.string(),
@@ -397,7 +397,7 @@ export async function POST(request: NextRequest) {
     const mcpToken =
       runtimeType === "NATIVE"
         ? null
-        : createMcpToken(currentUserId, dbUser.email, "30d", createdAgent.id);
+        : createMcpToken(currentUserId as UserId, dbUser.email, "30d", createdAgent.id as AgentId);
 
     await Promise.all([
       mcpToken

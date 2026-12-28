@@ -1,3 +1,4 @@
+import type { SectionId } from '@/lib/ids'
 import assert from 'node:assert/strict'
 import { generateKeyPairSync } from 'node:crypto'
 import { NextRequest } from 'next/server'
@@ -41,7 +42,7 @@ async function main() {
         user: { id: 6, email: 'valentin@example.com' },
         agentId: null,
       },
-      requestBody: { task_id: 1, sectionId: 5511 },
+      requestBody: { task_id: 1, sectionId: 5511 as SectionId },
     })
 
   try {

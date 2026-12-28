@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { mock } from 'node:test'
@@ -75,7 +76,7 @@ async function demo() {
     cookieValues.nookies_user = JSON.stringify(user)
     cookieValues[SESSION_COOKIE] = signSession(user)
 
-    const oldToken = createMcpToken(user.id, user.email)
+    const oldToken = createMcpToken(user.id as UserId, user.email)
     assert.ok(await validateMcpAuth(bearerRequest(oldToken)))
     mock.timers.tick(100)
     const revoked = await revokeAll(request('/api/connections/revoke-all'))
