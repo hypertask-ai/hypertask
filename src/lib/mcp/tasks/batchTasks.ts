@@ -72,8 +72,8 @@ function isPositiveInteger(value: unknown): value is number {
 }
 
 async function assignBatchTaskUsers(input: {
-  taskId: TaskId | number
-  projectId: ProjectId | number
+  taskId: TaskId
+  projectId: ProjectId
   userIds: number[]
   intent: 'assign' | 'unassign'
   user: {
@@ -82,7 +82,7 @@ async function assignBatchTaskUsers(input: {
     displayName: string | null
     photoURL: string | null
   }
-  agentId: AgentId | string | null
+  agentId: AgentId | null
 }) {
   const allowedMemberIds =
     input.intent === 'unassign' ? [] : await getMemberAndOwner(input.projectId)
@@ -175,7 +175,7 @@ async function handleBatchGet(
 }
 
 function perItemFieldError(
-  taskId: TaskId | number,
+  taskId: TaskId,
   code: 'invalid_field' | 'missing_field' | 'not_found' | 'forbidden',
   field: string,
   error: string
@@ -198,8 +198,8 @@ async function handleBatchUpdateItem(
 ): Promise<BatchUpdateResult> {
   const taskId =
     isRecord(rawUpdate) && isPositiveInteger(rawUpdate.task_id)
-      ? rawUpdate.task_id
-      : 0
+      ? rawUpdate.task_id as TaskId
+      : 0 as TaskId
 
   if (!isRecord(rawUpdate)) {
     return perItemFieldError(

@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import type { TeamId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getTeamAgentPresence } from "@/lib/mcp/agents/presence";
 import { withToolErrors } from "@/lib/ai/tools/execution";
@@ -57,7 +58,7 @@ export function createAgentPresenceTool(context: ToolContext) {
           };
         }
 
-        const agents = await getTeamAgentPresence(team.id);
+        const agents = await getTeamAgentPresence(team.id as TeamId);
         return sanitizeForJson({ success: true, agents });
       }),
     }),

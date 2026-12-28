@@ -15,7 +15,9 @@ import {
   isMyTasksSnoozed,
   nearestFutureSnoozeUntil,
   omitAssigneeSnoozeUntil,
+  type MyTasksSnoozeAssignee,
 } from "@/lib/myTasksSnooze";
+import type { UserId } from "@/lib/ids";
 
 export { groupMyTasksByBoard } from "@/lib/myTasksGrouping";
 
@@ -180,7 +182,10 @@ const getMyTasks = async (
           }
         }
       }
-      const annotated = annotateMyTasksSnoozeFields(tasks, userId);
+      const annotated = annotateMyTasksSnoozeFields(
+        tasks as Array<(typeof tasks)[number] & { assignees: MyTasksSnoozeAssignee[] }>,
+        userId as UserId,
+      );
       tasks.length = 0;
       tasks.push(...(annotated as typeof tasks));
     } else {

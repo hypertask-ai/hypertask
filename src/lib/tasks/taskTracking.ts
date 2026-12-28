@@ -18,7 +18,7 @@ export type TaskTrackingAction = "follow" | "unfollow" | "star" | "unstar" | "re
 
 type TrackingContext = {
   currentUser: { id: number };
-  agentId?: AgentId | string | null;
+  agentId?: AgentId | null;
   teamScope?: AgentTokenTeamScope | null;
 };
 
@@ -33,7 +33,7 @@ export async function readTaskTracking({
   taskId,
   currentUser,
   agentId,
-}: { taskId: TaskId | number } & TrackingContext): Promise<TaskTrackingState> {
+}: { taskId: TaskId } & TrackingContext): Promise<TaskTrackingState> {
   const [follower, starred, reminder] = await Promise.all([
     prisma.follower.findFirst({
       where: { taskId, userId: currentUser.id, agentId: agentId ?? null },
@@ -57,7 +57,7 @@ export async function readTaskTracking({
   };
 }
 
-async function findTask(taskId: TaskId | number, { currentUser, agentId, teamScope }: TrackingContext) {
+async function findTask(taskId: TaskId, { currentUser, agentId, teamScope }: TrackingContext) {
   return prisma.task.findFirst({
     where: taskAccessWhere(currentUser.id, taskId, { agentId, teamScope }),
     select: { id: true, projectId: true },
@@ -71,7 +71,7 @@ export async function setTaskTracking({
   ...context
 }: {
   action: TaskTrackingAction;
-  taskId: TaskId | number;
+  taskId: TaskId;
   remindAt?: string | null;
 } & TrackingContext): Promise<{ status: number; body: Record<string, unknown> }> {
 
@@ -103,7 +103,7 @@ export async function setTaskTracking({
       type: "Private" as const,
       commentId: null,
     };
-    await withTaskStarWriteLock(taskId as TaskId, async (tx) => {
+    await withTaskStarWriteLock(taskId, async (tx) => {
       const existing = await tx.savedContent.findFirst({ where, select: { id: true } });
       if (action === "star" && !existing) {
         await tx.savedContent.create({
@@ -123,7 +123,7 @@ export async function setTaskTracking({
     }
     const userId = context.currentUser.id;
     const hideOnMyTasks = true;
-    const saved = await prisma.$transaction((tx) => withTaskReminderLock(tx, taskId as TaskId, async () => {
+    const saved = await prisma.$transaction((tx) => withTaskReminderLock(tx, taskId, async () => {
       const existing = await tx.reminder.findMany({
         where: { userId, taskId },
         orderBy: { id: "asc" },

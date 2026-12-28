@@ -5,6 +5,7 @@ import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
 import {
   annotateMyTasksSnoozeFields,
   omitAssigneeSnoozeUntil,
+  type MyTasksSnoozeAssignee,
 } from "@/lib/myTasksSnooze";
 import { myTasksDayBounds } from "@/lib/myTasksTimeZone";
 import type { ApplyMyTasksViewOptions, MyTasksTask } from "@/lib/myTasksFiltering";
@@ -243,7 +244,10 @@ export async function getMyTasksOverdueCounts(
   ]);
 
   const annotatedTasks = args.snoozeEnabled
-    ? annotateMyTasksSnoozeFields(overdueTasks, args.userId)
+    ? annotateMyTasksSnoozeFields(
+        overdueTasks as Array<(typeof overdueTasks)[number] & { assignees: MyTasksSnoozeAssignee[] }>,
+        args.userId as UserId,
+      )
     : overdueTasks.map((task) => ({
         ...task,
         assignees: (task.assignees ?? []).map(omitAssigneeSnoozeUntil),

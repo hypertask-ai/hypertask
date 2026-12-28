@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
         taskId: body.taskId,
         remindAt: body.remindAt,
         currentUser: { id: ctx.user.id },
-        agentId: ctx.agentId,
+        agentId: ctx.agentId as AgentId | null,
         teamScope: ctx.teamScope,
       });
       const result = action === "read"
