@@ -23,7 +23,7 @@ export class BoardGithubSettingsError extends Error {
   }
 }
 
-async function requireBoardAdmin(userId: UserId | number, projectId: ProjectId | number, db: BoardGithubDatabase, allowedTeamId?: string | null) {
+async function requireBoardAdmin(userId: UserId, projectId: ProjectId, db: BoardGithubDatabase, allowedTeamId?: string | null) {
   const [boardResult, adminResult] = await Promise.allSettled([
     db.project.findUnique({ where: { id: projectId }, select: { id: true, status: true } }),
     findBoardGithubAdmin(userId, projectId, db),
@@ -64,9 +64,9 @@ async function liveRepositories(installations: GithubInstallation[], fetcher: ty
 }
 
 async function readBoardSettings(
-  userId: UserId | number,
-  projectId: ProjectId | number,
-  teamId: TeamId | string,
+  userId: UserId,
+  projectId: ProjectId,
+  teamId: TeamId,
   db: BoardGithubDatabase,
   fetcher: typeof fetch,
 ) {
@@ -148,10 +148,10 @@ async function readBoardSettings(
   };
 }
 
-export async function getBoardGithubSettings(userId: UserId | number, projectId: ProjectId | number, deps: Dependencies = {}) {
+export async function getBoardGithubSettings(userId: UserId, projectId: ProjectId, deps: Dependencies = {}) {
   const db = deps.prisma ?? prisma;
   const admin = await requireBoardAdmin(userId, projectId, db, deps.allowedTeamId);
-  return readBoardSettings(userId, projectId, admin.teamId, db, deps.fetcher ?? fetch);
+  return readBoardSettings(userId, projectId, admin.teamId as TeamId, db, deps.fetcher ?? fetch);
 }
 
 function parseSelection(body: unknown): { repositoryIds: string[]; version: string } {
@@ -169,8 +169,8 @@ function parseSelection(body: unknown): { repositoryIds: string[]; version: stri
 }
 
 export async function saveBoardGithubRepositories(
-  userId: UserId | number,
-  projectId: ProjectId | number,
+  userId: UserId,
+  projectId: ProjectId,
   body: unknown,
   deps: Dependencies = {},
 ) {
