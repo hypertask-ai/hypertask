@@ -4,7 +4,6 @@ import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "reac
 import type { Editor } from "@tiptap/react";
 
 import { LoaderCircle, PencilSparkles, Sparkles, X } from "lucide-react";
-import toast from "react-hot-toast";
 
 import { SendArrow } from "@/components/Common/SendArrow";
 import { SendMessageButton } from "@/components/AI_CHAT/SendMessageButton";
@@ -28,9 +27,7 @@ import { useMobileVisualViewport } from "@/hooks/General/useMobileVisualViewport
 import {
   applyInlineDraftAiProposalIfFresh,
   canRetryInlineDraftAiRequest,
-  createInlineDraftAiSourceSnapshot,
   INLINE_DRAFT_AI_PROMPT_MAX_LENGTH,
-  inlineDraftAiLoadingMessage,
   inlineDraftAiWritePlaceholder,
   mergeInlineDraftAiDictation,
   replaceInlineDraftAiRange,
@@ -39,14 +36,14 @@ import {
   type InlineDraftAiRange,
 } from "./inlineDraftAi";
 import {
-  describeInlineDraftAiRequest,
   inlineDraftAiPromptAction,
   inlineDraftAiRetryAction,
+  inlineDraftAiRunner,
   MOBILE_EDIT_ACTIONS,
   mobileDraftInputHandlers,
+  mobileDraftRevisions,
   mobileEditableHandlers,
   mobilePromptCopy,
-  requestInlineDraftAiHtml,
   useInlineDraftAiFocusAndDismiss,
   useInlineDraftAiOpening,
   useInlineDraftAiSheet,
@@ -56,7 +53,7 @@ import {
   type LastAction,
 } from "./inlineDraftAiActions";
 import { sanitizeAiHtml } from "@/utils/helperFunctions/sanitizeHtml";
-import { insertSanitizedEditableTransfer, selectedHtml } from "@/lib/inlineDraftAiDom";
+import { insertSanitizedEditableTransfer } from "@/lib/inlineDraftAiDom";
 import type { NewTaskWriter } from "@/lib/ai/newTaskWrite";
 
 const CHIP_LINK_CLASS =
@@ -119,9 +116,8 @@ const InlineDraftAiFloat = ({
   const [audioProcessing, setAudioProcessing] = useState(false);
   const mobileDraft = useMobileDraftState();
   const {
-    mobileOpeningSource, mobileSourceDraft, setMobileSourceDraft, hasMobileDraft, setHasMobileDraft,
-    hasMobileGeneratedDraft, setHasMobileGeneratedDraft, mobileReview, dispatchMobileReview, mobileEditableInputHtmlRef,
-    mobileSourceDraftRef, mobileProposalDraftRef, mobileSourceRevisionRef, mobileProposalRevisionRef,
+    mobileOpeningSource, mobileSourceDraft, hasMobileDraft, hasMobileGeneratedDraft,
+    mobileReview, dispatchMobileReview, mobileEditableInputHtmlRef, mobileProposalDraftRef,
   } = mobileDraft;
   const requestIdRef = useRef(0);
   const toastIdRef = useRef<string | null>(null);
@@ -252,135 +248,11 @@ const InlineDraftAiFloat = ({
     setScope(replaceInlineDraftAiRange({ editor, html, range, keepSelection: suppressEditorSelectionHighlight }));
   };
 
-  const mobileRevisions = () => ({
-    source: mobileSourceRevisionRef.current,
-    proposal: mobileProposalRevisionRef.current,
+  const runAction = inlineDraftAiRunner({
+    editor, scope, prompt, isMobileAiSheet, mobileDraft, newTaskWriter, projectId, taskId, replaceScope,
+    loadingRef, requestIdRef, toastIdRef, wasEditableRef,
+    setPrompt, setIsLoading, setHasResult, setLastAction, setSelectedWriteChipKey,
   });
-
-  const runAction = async (action: LastAction) => {
-    if (loadingRef.current) return;
-
-    const range = { ...scope };
-    const selectionPresent = range.to > range.from;
-    const refiningProposal = isMobileAiSheet && mobileReview.isRefining;
-    const descriptor = describeInlineDraftAiRequest(action, {
-      refiningProposal,
-      drafts: isMobileAiSheet
-        ? { source: mobileSourceDraftRef.current, proposal: mobileProposalDraftRef.current }
-        : null,
-      revisions: mobileRevisions(),
-      readSelection: () => (selectionPresent ? selectedHtml(editor, range) : ""),
-    });
-    const content = descriptor.sourceContent;
-    const mobileSourceSnapshot = isMobileAiSheet
-      ? createInlineDraftAiSourceSnapshot(editor.state.doc, range)
-      : null;
-    if (!content && action.command !== "WriteContent") return;
-    if (
-      !isMobileAiSheet &&
-      !selectionPresent &&
-      !editor.isEmpty &&
-      !action.taskWrite &&
-      action.command === "WriteContent"
-    ) {
-      return;
-    }
-
-    const requestId = ++requestIdRef.current;
-    const toastId = `inline-draft-ai-${requestId}`;
-    const mobileDescriptor = isMobileAiSheet ? descriptor : null;
-    toastIdRef.current = toastId;
-    loadingRef.current = true;
-    setIsLoading(true);
-    setHasResult(false);
-    setLastAction(action);
-    if (mobileDescriptor) {
-      dispatchMobileReview({
-        type: "request",
-        requestId,
-        descriptor: mobileDescriptor,
-      });
-    }
-    wasEditableRef.current = editor.isEditable;
-    editor.setEditable(false);
-
-    const requestPrompt = prompt;
-    const taskWrite = action.taskWrite;
-    const writeOutcome: { applyProperties?: () => void } = {};
-    const request = (async () => {
-      if (taskWrite && newTaskWriter) {
-        const outcome = await newTaskWriter.write(
-          action.instruction ?? "",
-          taskWrite.chip,
-        );
-        writeOutcome.applyProperties = outcome.applyProperties;
-        return outcome.description;
-      }
-      return requestInlineDraftAiHtml(
-        { content, command: action.command, instruction: action.instruction, projectId, taskId },
-        isMobileAiSheet,
-      );
-    })();
-
-    try {
-      toast.loading(
-        inlineDraftAiLoadingMessage(action.command, Boolean(taskWrite)),
-        { id: toastId },
-      );
-      const html = await request;
-      if (requestId !== requestIdRef.current) {
-        toast.dismiss(toastId);
-        return;
-      }
-      if (mobileDescriptor && !canRetryInlineDraftAiRequest(mobileDescriptor, mobileRevisions())) {
-        dispatchMobileReview({ type: "reject", requestId });
-        toast.dismiss(toastId);
-        return;
-      }
-      setPrompt((current) => (current === requestPrompt ? "" : current));
-      if (isMobileAiSheet) {
-        const applied =
-          mobileSourceSnapshot !== null &&
-          applyInlineDraftAiProposalIfFresh({
-            document: editor.state.doc,
-            snapshot: mobileSourceSnapshot,
-            proposal: html,
-            apply: replaceScope,
-          });
-        if (!applied) {
-          dispatchMobileReview({ type: "reject", requestId });
-          notifyError(new Error("This comment changed while AI was working. The newer draft was preserved."), { action: "inline-draft-ai-stale-comment", fallback: "This comment changed while AI was working. The newer draft was preserved.", bucket: "user", toastId });
-          return;
-        }
-        mobileSourceDraftRef.current = html;
-        setMobileSourceDraft(html);
-        setHasMobileDraft(true);
-        setHasMobileGeneratedDraft(true);
-        mobileSourceRevisionRef.current += 1;
-        dispatchMobileReview({ type: "reset" });
-        toast.success("Draft updated", { id: toastId });
-        return;
-      }
-      replaceScope(
-        html,
-        taskWrite ? { from: 0, to: editor.state.doc.content.size } : range,
-      );
-      writeOutcome.applyProperties?.();
-      setSelectedWriteChipKey(null);
-      setHasResult(true);
-      if (!isMobileAiSheet) toast.success(taskWrite ? "Task written" : "Draft updated", { id: toastId });
-    } catch (error) {
-      if (isMobileAiSheet) dispatchMobileReview({ type: "reject", requestId });
-      const isGuidance = Boolean(error && typeof error === "object" && "isTaskWriterGuidance" in error);
-      notifyError(error, { action: "inline-draft-ai-edit", fallback: "AI edit failed", toastId, ...(isGuidance ? { bucket: "user" as const } : {}) });
-    } finally {
-      if (requestId === requestIdRef.current) {
-        loadingRef.current = false;
-        setIsLoading(false);
-        if (wasEditableRef.current) editor.setEditable(true);
-      }
-    }
-  };
 
   const submitPrompt = () => {
     const instruction = prompt.trim();
@@ -393,7 +265,7 @@ const InlineDraftAiFloat = ({
     );
   };
 
-  const canRetryMobile = canRetryInlineDraftAiRequest(mobileReview.lastRequest, mobileRevisions());
+  const canRetryMobile = canRetryInlineDraftAiRequest(mobileReview.lastRequest, mobileDraftRevisions(mobileDraft));
 
   const retry = () => {
     if (isMobileAiSheet) {

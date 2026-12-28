@@ -7,7 +7,8 @@ const ts = require("typescript");
 const root = path.resolve(__dirname, "..");
 
 const files = {
-  "src/components/RTE/Components/InlineDraftAiFloat.tsx": 3,
+  "src/components/RTE/Components/InlineDraftAiFloat.tsx": 1,
+  "src/components/RTE/Components/inlineDraftAiActions.ts": 2,
   "src/components/PageComponents/Onboarding/Screens/CreateTeamOnboardingScreen.tsx": 3,
   "src/components/PageComponents/Onboarding/Screens/OnboardingScreen5.tsx": 2,
   "src/components/PageComponents/Onboarding/Screens/GenerateBoardOnboardingScreen.tsx": 2,
