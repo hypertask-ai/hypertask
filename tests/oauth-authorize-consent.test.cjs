@@ -65,7 +65,6 @@ stubModule(path.join(root, "src/lib/prisma.ts"), {
 });
 
 stubModule(path.join(root, "src/lib/flags.ts"), stubFlags({
-  "htpr-10312-sign-oauth-success-redirect": true,
   "htpr-11126-oauth-input-cors": true,
 }));
 

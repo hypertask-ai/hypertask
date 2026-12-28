@@ -39,6 +39,7 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-10317-guest-cleanup-trashed-rows",
   "htpr-10124-atomic-task-cleanup",
   "htpr-10150-relaxed-mcp-rate-limits",
+  "htpr-10312-sign-oauth-success-redirect",
   "htpr-10381-reminders-trash-filter",
   "htpr-10382-cycle-delete-guard",
   "htpr-10378-stale-agent-run-cleanup",

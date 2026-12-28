@@ -38,7 +38,6 @@ function oauthFixture() {
     'next/headers': { cookies: async () => activeRequest.cookies },
     '@/lib/auth/devicePairingOAuth': paired,
     '@/lib/flags': stubFlags({
-      "htpr-10312-sign-oauth-success-redirect": true,
       "htpr-11126-oauth-input-cors": true,
     }),
   });
