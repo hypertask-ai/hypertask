@@ -631,7 +631,7 @@ export async function updateTaskSingle(
           becameArchived ||
           (sectionIdChanged && (await sectionIsDone(task.sectionId)))
         ) {
-          await spawnNextRecurrence(task.id, taskBeforeWrite.dueDate, currentUser.id, agentId);
+          await spawnNextRecurrence(task.id as TaskId, taskBeforeWrite.dueDate, currentUser.id, agentId);
         }
       } catch (error) {
         console.log("🤔 ~ updateTaskSingle ~ recurrence spawn error:", error);
