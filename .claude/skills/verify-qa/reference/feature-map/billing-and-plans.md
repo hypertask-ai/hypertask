@@ -192,6 +192,8 @@ Legacy board admission follows the shared paid-access policy. Active, trialing, 
 
 Live QA remains read-only: record actual plan snapshots and reload persistence. A full cancellation or failed-payment event needs an authorized Stripe test-mode fixture, never a customer subscription. If unavailable, mark those paths UNREACHABLE and cite the behavioral suite as local evidence, not live proof. QA 985 may also bypass legacy admission through the newer Free-plan rollout; record that limitation explicitly.
 
+`htpr-11122-past-due-plan-continuity` (`OWNER_AND_QA`) keeps a `past_due` plan on a status check and includes that team in seat sync and the nightly `src/app/api/cron/reconcile-seat-billing/route.ts`. Off expires the plan on a status check and skips its seat billing. A failed seat count bills nothing for everyone. `node --test tests/htpr-11122-subscription-entitlement.test.cjs tests/seat-billing-reconciliation-route.test.cjs` covers both. Never add a member to a live past-due team to prove it: that charges the card.
+
 ### Free board admission
 
 `htpr-7922-unlimited-free-boards` is retired in Bulk Sweep 17, so board admission is unlimited wherever the Free-plan rollout is on (`src/lib/planLimits.ts`). Only board admission changes: the Free-plan ticket and attachment limits stay, and existing boards are never deleted. The legacy three-board rule remains when the original rollout is Off.

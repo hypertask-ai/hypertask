@@ -49,6 +49,7 @@ Each model action stands for one call in the code:
 | `Replayed`, `ReplayDone` | `settleSeatBillingWrite`: replay before reading, with the same idempotency key; discard replaced subscriptions/items and definitive rejections |
 | `EditSeats` | the mutation callback `mutateAndSyncSeatBilling` runs while the lease is held |
 | `ReadDesired` | `adapter.resolveQuantity`, which is `resolveSeatQuantity` |
+| `ReadFailed` | `resolveSeatQuantity` throwing on a database error: the run reports `Error` and releases the lease without a write |
 | `ReadItem` | `retrieveCurrentSubscriptionItem`, a live `stripe.subscriptionItems.retrieve` |
 | `NoWrite`, `Write` | the quantity and `!exact` guards, then `ledger.begin` and `settleSeatBillingWrite` |
 | `Landed`, `Answered`, `TimedOut` | the Stripe call: the write is applied, the response arrives, or the 15 second timeout fires while the request stays in flight |
