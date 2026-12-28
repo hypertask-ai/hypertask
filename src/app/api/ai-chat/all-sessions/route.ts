@@ -24,6 +24,11 @@ const transcriptInclude = {
 };
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 async function pagedSessions(request: NextRequest, userId: UserId | User["id"], ticketRowsEnabled: () => Promise<boolean>, noEmptyChats: boolean, agentId?: AgentId | Agent["id"]) {
   const params = new URL(request.url).searchParams;
   const visible = {
@@ -136,13 +141,18 @@ export async function GET(request: NextRequest) {
     const ticketRowsEnabled = () => ticketRowsCheck ??= Promise.resolve(true);
     if (sidebarChatProjectId(request.headers) !== undefined) {
       const sessionId = new URL(request.url).searchParams.get("sessionId") ?? "";
-      const access = await loadSidebarChatRequest(request, sessionId);
-      if (!access.ok) return NextResponse.json({ success: false, error: access.error }, { status: access.status });
-      const session = await prisma.chatSession.findFirst({
+      const findSidebarSession = () => prisma.chatSession.findFirst({
         relationLoadStrategy: "join",
         where: { id: sessionId, userId, agent: { runtimeType: "NATIVE" } },
         include: transcriptInclude,
       });
+      const [accessResult, sessionResult] = await Promise.allSettled([
+        loadSidebarChatRequest(request, sessionId),
+        findSidebarSession(),
+      ]);
+      const access = settledValue(accessResult);
+      if (!access.ok) return NextResponse.json({ success: false, error: access.error }, { status: access.status });
+      const session = settledValue(sessionResult);
       return session ? NextResponse.json({ success: true, session: await hydrateChatTicketMessages(session, userId, ticketRowsEnabled) }, { headers: { "Cache-Control": "private, no-store" } })
         : NextResponse.json({ success: false, error: "Session not found" }, { status: 404 });
     }
