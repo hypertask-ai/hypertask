@@ -811,7 +811,7 @@ test("recurrence refusal retains the rule, passes the completer separately from 
   const { spawnNextRecurrence } = h.load("src/utils/controllers/tasks/spawnRecurrence.ts");
   assert.equal(await spawnNextRecurrence(900, null, 985, "acting-agent"), null);
   assert.equal(task.recurrence, "daily");
-  assert.deepEqual(mutations, [{ recurrence: null }, { recurrence: "daily" }]);
+  assert.deepEqual(mutations, []);
   assert.equal(creations[0].userId, 7);
   assert.equal(creations[0].actingUserId, 985);
   assert.equal(creations[0].actingAgentId, "acting-agent");
