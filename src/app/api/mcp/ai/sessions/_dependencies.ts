@@ -8,9 +8,8 @@ import { requireRole } from '@/lib/mcp/agents/scopes';
 import { validateProjectAccess } from '@/lib/mcp/tasks/services';
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes';
 import { deleteTaskAttachmentFromS3 } from '@/lib/storage/uploadTaskAttachmentToS3';
-import type { AgentId, UserId } from '@/lib/ids';
+import type { AgentId, UserId } from "@/lib/ids";
 import type { AiSessionHandlerDependencies } from '@/lib/mcp/ai/sessionHandler';
-import type { AgentId, UserId } from '@/lib/ids';
 
 const sessionSelect = {
   id: true,
