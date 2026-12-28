@@ -51,19 +51,23 @@ export async function setTaskWaitingOn({
     return { status: 400, body: { message: "Say why the blocker is cleared: reason is required when an agent clears it" } };
   }
 
-  const targetError = typeof waitingAgentId !== "string"
-    ? null
-    : userId != null
-      ? "Provide a person or an agent, not both"
-      : AGENT_UUID.test(waitingAgentId) ? null : "Agent id must be a UUID";
-  const [blockerComment, waitingAgent, memberCheck, waitingOnUser, actingAgent] = await Promise.all([
-    blockerCommentId != null
-      ? prisma.comment.findFirst({
-          where: { id: blockerCommentId, taskId, activity: { equals: Prisma.DbNull } },
-          select: { id: true },
-        })
-      : null,
-    typeof waitingAgentId === "string" && !targetError
+  if (blockerCommentId != null && !await prisma.comment.findFirst({
+    where: { id: blockerCommentId, taskId, activity: { equals: Prisma.DbNull } },
+    select: { id: true },
+  })) {
+    return { status: 400, body: { message: "Blocker comment must be a comment on this task" } };
+  }
+
+  if (typeof waitingAgentId === "string" && userId != null) {
+    return { status: 400, body: { message: "Provide a person or an agent, not both" } };
+  }
+
+  if (typeof waitingAgentId === "string" && !AGENT_UUID.test(waitingAgentId)) {
+    return { status: 400, body: { message: "Agent id must be a UUID" } };
+  }
+
+  const [waitingAgent, memberCheck, waitingOnUser, actingAgent] = await Promise.all([
+    typeof waitingAgentId === "string"
       ? prisma.agent.findFirst({
           where: {
             id: waitingAgentId,
@@ -74,20 +78,14 @@ export async function setTaskWaitingOn({
           select: { id: true, displayName: true, userId: true, visibility: true },
         })
       : null,
-    userId != null && !targetError ? validateProjectMemberIds(task.projectId, [userId]) : null,
-    userId != null && !targetError && userId > 0 && userId <= MAX_DATABASE_ID
+    userId != null ? validateProjectMemberIds(task.projectId, [userId]) : null,
+    userId != null && userId > 0 && userId <= MAX_DATABASE_ID
       ? prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } })
       : null,
     clearsBlocker && agentId
       ? prisma.agent.findUnique({ where: { id: agentId }, select: actingAgentSelect })
       : null,
   ]);
-  if (blockerCommentId != null && !blockerComment) {
-    return { status: 400, body: { message: "Blocker comment must be a comment on this task" } };
-  }
-  if (targetError) {
-    return { status: 400, body: { message: targetError } };
-  }
   if (typeof waitingAgentId === "string" && !waitingAgent) {
     return { status: 400, body: { message: "Agent is not a member of this project." } };
   }

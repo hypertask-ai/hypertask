@@ -38,11 +38,11 @@ function waitingOnWorld({ task = {}, results = {} } = {}) {
   return { run: (input) => setTaskWaitingOn({ taskId: 42, currentUser: { id: 9 }, ...input }), release, started, inboxes, updates };
 }
 
-test("waiting-on lookups all start before any of them resolves", async () => {
-  const world = waitingOnWorld();
-  const pending = world.run({ userId: 7, blockerCommentId: 900 });
+test("waiting-on member, user, and acting-agent lookups all start before any resolves", async () => {
+  const world = waitingOnWorld({ task: { blockerCommentId: 900 } });
+  const pending = world.run({ userId: 7, blockerCommentId: null, reason: "Resolved", agentId: AGENT_ID });
   await settle();
-  assert.deepEqual([...world.started].sort(), ["comment", "member", "user"]);
+  assert.deepEqual([...world.started].sort(), ["agent", "member", "user"]);
   assert.deepEqual(world.updates, []);
   world.release();
   assert.equal((await pending).status, 200);
