@@ -18,13 +18,13 @@ type BoardQueryClient = Pick<
 
 export const isBoardTasksQueryForProject = (
   queryKey: readonly unknown[],
-  projectId: ProjectId | number,
+  projectId: ProjectId,
 ): boolean =>
   queryKey[0] === "boardTasks" && queryKey[2] === projectId;
 
 export async function reconcileActiveBoardQuery(
   queryClient: BoardQueryClient,
-  projectId: ProjectId | number,
+  projectId: ProjectId,
 ): Promise<void> {
   await queryClient.invalidateQueries({
     predicate: (query) =>
@@ -35,8 +35,8 @@ export async function reconcileActiveBoardQuery(
 
 export async function reconcileActiveBoardTasks(
   queryClient: BoardQueryClient,
-  projectId: ProjectId | number,
-  userId: UserId | number,
+  projectId: ProjectId,
+  userId: UserId,
   options?: { background?: boolean },
 ): Promise<void> {
   let payload;

@@ -1,4 +1,4 @@
-import type { AgentId, ProjectId, TaskId } from '@/lib/ids'
+import type { AgentId, ProjectId, TaskId, UserId } from '@/lib/ids'
 import { forwardedRefusal, RefusalError, refusalOf, ServerError } from '@/lib/api/refusal'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { agentIdSchema, userIdSchema } from "@/lib/identity";
@@ -159,7 +159,7 @@ async function handleBatchGet(
   })
 
   const named = await nameMovedTicketKeys(
-    ctx.user.id,
+    ctx.user.id as UserId,
     tasks.map((task) => mapTaskToMcpGetResponse(task, ctx.user.id, ctx.agentId, ctx.teamScope)),
   )
   const tasksById = new Map(named.map((task) => [task.id, task]))

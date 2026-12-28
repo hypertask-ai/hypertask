@@ -299,7 +299,7 @@ export const KanbanBulkSelectionProvider = ({
           console.error("Kanban bulk archive failed", error);
           notifyError(error, { action: "bulk-archive-tasks", fallback: "Bulk archive could not be completed" });
           const projectId = snapshot[0]?.projectId;
-          if (projectId) void reconcileActiveBoardQuery(queryClient, projectId);
+          if (projectId) void reconcileActiveBoardQuery(queryClient, projectId as ProjectId);
         });
       return;
     }
@@ -364,7 +364,7 @@ export const KanbanBulkSelectionProvider = ({
     } finally {
       try {
         await Promise.all([
-          reconcileActiveBoardQuery(queryClient, sourceProjectId),
+          reconcileActiveBoardQuery(queryClient, sourceProjectId as ProjectId),
           queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] === "boardTasks" && query.queryKey[2] === projectId }),
         ]);
       } finally {

@@ -21,8 +21,8 @@ export const isQuestionComment = (text: string | null | undefined) =>
   toLines(text ?? "").some((line) => QUESTION_PREFIX.test(line));
 
 export type DecisionMentionComment = {
-  taskId: TaskId | number;
-  commentId: CommentId | number;
+  taskId: TaskId;
+  commentId: CommentId;
   text: string | null;
   commentText: string | null;
   createdAt: Date;
@@ -30,8 +30,8 @@ export type DecisionMentionComment = {
 
 export const pickDecisionComments = (
   mentionComments: readonly DecisionMentionComment[],
-  viewerComments: readonly { taskId: TaskId | number; createdAt: Date }[],
-  blockerClears: readonly { taskId: TaskId | number; createdAt: Date }[] = [],
+  viewerComments: readonly { taskId: TaskId; createdAt: Date }[],
+  blockerClears: readonly { taskId: TaskId; createdAt: Date }[] = [],
 ): Map<number, DecisionMentionComment> => {
   const lastReply = new Map<number, number>();
   for (const comment of [...viewerComments, ...blockerClears]) {
@@ -54,7 +54,7 @@ export const pickDecisionComments = (
 
 export const withDecisionCommentAnchor = (
   href: string,
-  commentId: CommentId | number | undefined,
+  commentId: CommentId | undefined,
   enabled: boolean,
 ): string => enabled && commentId
   ? `${href.split("#")[0]}${inboxConfig.urls.commentHash(commentId)}`

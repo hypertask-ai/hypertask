@@ -52,7 +52,7 @@ function eventForSubscription(
 
 export async function persistBoardWebhookEvent(
   tx: BoardWebhookDb,
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   delivery: WebhookDelivery,
 ): Promise<string[]> {
   const eventSelection =
@@ -83,10 +83,10 @@ export async function persistBoardWebhookEvent(
   const subscriptions: Array<{
     id: string
     supportsUnassignedEvent: boolean
-    agentId: AgentId | string | null
+    agentId: AgentId | null
     createdByAgentId: string | null
-    projectId: ProjectId | number | null
-    teamId: TeamId | string | null
+    projectId: ProjectId | null
+    teamId: TeamId | null
   }> =
     await tx.webhookSubscription.findMany({
       where: {
@@ -127,7 +127,7 @@ export async function persistBoardWebhookEvent(
 
 export async function persistBoardWebhookEvents(
   tx: BoardWebhookDb,
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   deliveries: WebhookDelivery[],
 ): Promise<string[]> {
   const deliveryIds: string[] = []
@@ -156,14 +156,14 @@ export async function publishBoardWebhookDeliveries(
 
 export async function createBoardWebhookTestDelivery(input: {
   subscriptionId: string
-  projectId: ProjectId | number | null
+  projectId: ProjectId | null
 }): Promise<string> {
   const deliveryId = crypto.randomUUID()
   const stored = persistedDelivery({
     delivery: {
       event: 'ping',
       data: {
-        projectId: input.projectId as ProjectId | null,
+        projectId: input.projectId,
         message: 'Test ping from Hypertask',
       },
     },

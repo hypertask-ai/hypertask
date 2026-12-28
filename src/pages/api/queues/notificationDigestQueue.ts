@@ -181,7 +181,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       replyTo: createNotificationReplyAddress(taskId as TaskId, userId as UserId),
       subject,
       html,
-      headers: unsubscribeHeaders(userId, recipient.email),
+      headers: unsubscribeHeaders(userId as UserId, recipient.email),
     });
 
     const newest = notifications[notifications.length - 1].createdAt;
@@ -220,7 +220,7 @@ async function sendFallback(userId: number, taskId: number, since?: string): Pro
     replyTo: createNotificationReplyAddress(taskId as TaskId, userId as UserId),
     subject,
     html,
-    headers: unsubscribeHeaders(userId, body.recipient),
+    headers: unsubscribeHeaders(userId as UserId, body.recipient),
   });
   if (since) await clearDigestFallback(userId, taskId, since);
 

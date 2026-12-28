@@ -3,7 +3,7 @@ import { RefusalError } from '@/lib/api/refusal'
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams';
-import type { Prisma } from '@prisma/client';
+import type { Prisma, Task } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { findPrefixAliasTasks } from '@/utils/controllers/projects/findPrefixAliasTasks';
 import { getProjectWhere, intersectProjectTeamScope } from '@/utils/controllers/projects/getAllIncludes';
@@ -141,8 +141,8 @@ export async function findTaskByIdentifier(
       select: { id: true, projectId: true },
       orderBy: [{ projectId: 'asc' }, { id: 'asc' }],
       take: project_id ? 1 : 2,
-    });
-  let matches: { id: number; projectId: ProjectId | number }[] = [];
+    }) as Promise<Pick<Task, 'id' | 'projectId'>[]> as Promise<{ id: number; projectId: ProjectId }[]>;
+  let matches: { id: number; projectId: ProjectId }[] = [];
   let indexedMiss = false;
   const scope = { status: { not: 'Deleted' as const }, project: projectFilter };
   if (ticket_number) {
@@ -300,7 +300,7 @@ export async function resolveTaskIdOnly(options: {
 export async function findTaskByStringIdentifier(
   user: { id: number },
   identifier: string,
-  agentId?: AgentId | string | null,
+  agentId?: AgentId | null,
   teamScope?: AgentTokenTeamScope | null,
 ) {
   const task = identifier.trim();

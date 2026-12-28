@@ -11,7 +11,7 @@ type ComposeDraftModule = typeof import('@/app/api/ai/_lib/taskWriterDraft');
 type ComposeDraft = Awaited<ReturnType<ComposeDraftModule['generateTaskWriterDraft']>>;
 
 export type ComposeRequest = {
-    projectId: ProjectId | number;
+    projectId: ProjectId;
     aiMode: 'AiTaskWriter';
     PROMPT: string;
     taskTitle: string;
@@ -21,16 +21,16 @@ export type ComposeRequest = {
 
 export type ComposeDraftRunner = (
     request: ComposeRequest,
-    userId: UserId | number,
-    agentId?: AgentId | string | null,
+    userId: UserId,
+    agentId?: AgentId | null,
     abortSignal?: AbortSignal,
     teamScope?: AgentTokenTeamScope | null
 ) => Promise<ComposeDraft>;
 
 export type ComposeCreateInput = {
-    projectId: ProjectId | number;
-    userId: UserId | number;
-    agentId?: AgentId | string | null;
+    projectId: ProjectId;
+    userId: UserId;
+    agentId?: AgentId | null;
     teamScope?: AgentTokenTeamScope | null;
     title: string;
     titleWasExplicit: boolean;

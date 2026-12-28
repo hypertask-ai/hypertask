@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { ProjectId, TaskId } from "../src/lib/ids";
 
 import {
   classifyMyTasksTimeBucket,
@@ -63,11 +64,11 @@ test("classifyMyTasksTimeBucket matches due-date filter day boundaries", () => {
 test("groupMyTasksByTime keeps fixed bucket order and omits empty buckets", () => {
   const grouped = groupMyTasksByTime(
     [
-      { id: 1, projectId: 10, dueDate: new Date(2026, 8, 13, 9, 0, 0) },
-      { id: 2, projectId: 11, dueDate: new Date(2026, 8, 14, 15, 0, 0) },
-      { id: 3, projectId: 10, dueDate: new Date(2026, 8, 17, 12, 0, 0) },
-      { id: 4, projectId: 12, dueDate: new Date(2026, 8, 30, 12, 0, 0) },
-      { id: 5, projectId: 11, dueDate: null },
+      { id: 1 as TaskId, projectId: 10 as ProjectId, dueDate: new Date(2026, 8, 13, 9, 0, 0) },
+      { id: 2 as TaskId, projectId: 11 as ProjectId, dueDate: new Date(2026, 8, 14, 15, 0, 0) },
+      { id: 3 as TaskId, projectId: 10 as ProjectId, dueDate: new Date(2026, 8, 17, 12, 0, 0) },
+      { id: 4 as TaskId, projectId: 12 as ProjectId, dueDate: new Date(2026, 8, 30, 12, 0, 0) },
+      { id: 5 as TaskId, projectId: 11 as ProjectId, dueDate: null },
     ],
     NOW,
   );
@@ -86,16 +87,16 @@ test("groupMyTasksByTime keeps board ids on tasks for split-tab filtering", () =
   const grouped = groupMyTasksByTime(
     [
       {
-        id: 1,
-        projectId: 10,
+        id: 1 as TaskId,
+        projectId: 10 as ProjectId,
         dueDate: new Date(2026, 8, 14, 15, 0, 0),
-        project: { id: 10, title: "Alpha" },
+        project: { id: 10 as ProjectId, title: "Alpha" },
       },
       {
-        id: 2,
-        projectId: 11,
+        id: 2 as TaskId,
+        projectId: 11 as ProjectId,
         dueDate: new Date(2026, 8, 14, 16, 0, 0),
-        project: { id: 11, title: "Beta" },
+        project: { id: 11 as ProjectId, title: "Beta" },
       },
     ],
     NOW,
@@ -132,25 +133,25 @@ test("countMyTasksOverdue hides zero and uses start-of-today, not now", () => {
 test("countMyTasksOverdueByBoard respects board and hides empty boards", () => {
   const { total, byBoardId } = countMyTasksOverdueByBoard(
     [
-      { id: 1, projectId: 10, dueDate: new Date(2026, 8, 13, 9, 0, 0) },
-      { id: 2, projectId: 10, dueDate: new Date(2026, 8, 14, 9, 0, 0) },
-      { id: 3, projectId: 11, dueDate: new Date(2026, 8, 12, 9, 0, 0) },
-      { id: 4, projectId: 12, dueDate: new Date(2026, 8, 15, 9, 0, 0) },
+      { id: 1 as TaskId, projectId: 10 as ProjectId, dueDate: new Date(2026, 8, 13, 9, 0, 0) },
+      { id: 2 as TaskId, projectId: 10 as ProjectId, dueDate: new Date(2026, 8, 14, 9, 0, 0) },
+      { id: 3 as TaskId, projectId: 11 as ProjectId, dueDate: new Date(2026, 8, 12, 9, 0, 0) },
+      { id: 4 as TaskId, projectId: 12 as ProjectId, dueDate: new Date(2026, 8, 15, 9, 0, 0) },
     ],
     NOW,
   );
   assert.equal(total, 2);
-  assert.equal(byBoardId.get(10), 1);
-  assert.equal(byBoardId.get(11), 1);
-  assert.equal(byBoardId.has(12), false);
+  assert.equal(byBoardId.get(10 as ProjectId), 1);
+  assert.equal(byBoardId.get(11 as ProjectId), 1);
+  assert.equal(byBoardId.has(12 as ProjectId), false);
 });
 
 test("splitTabOverdueCounts uses boards when time grouping, not time buckets", () => {
   const tasks = [
-    { id: 1, projectId: 10, dueDate: new Date(2026, 8, 13, 9, 0, 0) },
-    { id: 2, projectId: 11, dueDate: new Date(2026, 8, 13, 9, 0, 0) },
+    { id: 1 as TaskId, projectId: 10 as ProjectId, dueDate: new Date(2026, 8, 13, 9, 0, 0) },
+    { id: 2 as TaskId, projectId: 11 as ProjectId, dueDate: new Date(2026, 8, 13, 9, 0, 0) },
   ];
-  const boards = [{ id: 10 }, { id: 11 }];
+  const boards = [{ id: 10 as ProjectId }, { id: 11 as ProjectId }];
   const timeBuckets = [{ items: tasks }, { items: [] as typeof tasks }];
   assert.deepEqual(
     splitTabOverdueCounts("time", tasks, boards, timeBuckets, NOW),
