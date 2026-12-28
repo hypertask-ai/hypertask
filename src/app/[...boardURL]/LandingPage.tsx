@@ -16,6 +16,7 @@ export { type LandingPageInput } from "./LandingPageShared";
 import { useCommittedBoardRender, useLandingSectionReadiness, useLandingSurfaceReconciliation, useMissingBoardRetry, useReadyBoardRender } from "./landingBoardLifecycle";
 import { useLandingBoardSurface } from "./useLandingBoardSurface";
 export { useLandingBoardSurface };
+import type { ProjectId } from "@/lib/ids";
 import { IProject, IProjectsAll, IUser } from "@/models/model";
 import { CommandMode } from "@/models/enums";
 import { showCommandsAtom, currentProjectAtom, boardLayoutAtom, boardLayoutPreferenceAtom, aiChatAutoOpenSuppressedAtom } from "@/store";
@@ -135,7 +136,7 @@ const boardRevocationRef = useRef<{
 const revokeActiveBoard = useCallback(
   (
     accountId: number,
-    projectId: number,
+    projectId: ProjectId,
     authorization: ProjectsAuthorizationContext,
   ) => {
     const revocationKey = `${accountId}:${projectId}`

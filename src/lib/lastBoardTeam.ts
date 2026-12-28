@@ -11,7 +11,7 @@ export function getLastBoardTeam(): string | null {
   }
 }
 
-export function setLastBoardTeam(teamId: TeamId | string): void {
+export function setLastBoardTeam(teamId: TeamId): void {
   try {
     window.localStorage.setItem(LAST_BOARD_TEAM_KEY, teamId);
   } catch (error) {

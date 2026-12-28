@@ -1,5 +1,5 @@
 "use client";
-import type { TaskId } from "@/lib/ids";
+import type { TaskId, UserId } from "@/lib/ids";
 import type { NavigationHistoryLike } from "@/lib/navigation/pageReturn";
 import {
   IAllCommands,
@@ -521,7 +521,7 @@ const useTaskDetailGlobalStates = (
     currentIndex: number,
     shouldTriggerAi: boolean = false
   ) => {
-    if (isCommentCreatedByUser(comments[currentIndex], currentUser?.id)) {
+    if (isCommentCreatedByUser(comments[currentIndex], currentUser?.id as UserId | undefined)) {
       const editModeToSelect: ITaskDetailEditMode = shouldTriggerAi
         ? "edit-comment-ai"
         : "edit-comment";

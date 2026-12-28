@@ -7,7 +7,7 @@ import { FindRelatedTasksInputSchema } from '../../validations/task.validation'
 export interface RelatedTaskResult {
   ticketNumber: string
   title: string
-  projectId: ProjectId | number
+  projectId: ProjectId
   url: string
   score?: number
 }

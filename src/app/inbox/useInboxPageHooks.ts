@@ -9,6 +9,7 @@ import type { IUserDraft } from "@/hooks/General/useGetUserDrafts";
 import { getInboxDocument, type InboxDocument } from "@/lib/firstScreen/inboxDocument";
 import { inboxDataQueryKey } from "@/hooks/Inbox/useGetNotifications";
 import { inboxConfig } from "@/lib/configs/inbox.config";
+import type { ProjectId } from "@/lib/ids";
 import { resolveInboxOpeningPosition } from "@/lib/inboxKeyboardNavigation";
 import { reconcileInboxRows, resolveCreateTaskSeed, resolveSubTaskSeed, scrollInboxToInitialRow } from "@/app/inbox/inboxHelpers";
 
@@ -45,7 +46,7 @@ export const useInboxDocumentAndOpening = ({
   const inboxTab = `${preselectedProject ?? ""}|${preselectedSplit ?? ""}`;
   const [openingTab] = useState(inboxTab);
   const [inboxOpening] = useState(() => resolveInboxOpeningPosition({
-    split: preselectedSplit, projectId: preselectedProject, lastIndex: globalFocus.currIdx,
+    split: preselectedSplit, projectId: preselectedProject as `${ProjectId}` | undefined, lastIndex: globalFocus.currIdx,
   }));
   const [initialIndexReset, setInitialIndexReset] = useState<number>(inboxOpening.index);
   return { inboxDocument, seeded, inboxTab, openingTab, inboxOpening, initialIndexReset, setInitialIndexReset };

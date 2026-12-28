@@ -20,6 +20,7 @@ import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
 import Tooltip from "../Common/Tooltip";
 import { useNotificationContext } from "@/lib/contexts/NotificationContext";
 import { useMobileView } from "@/lib/contexts/mobileContext";
+import type { CommentId } from "@/lib/ids";
 import { buildInboxRowFillParts, clipInboxPreview, type InboxRowFillPartKind } from "@/lib/inbox/inboxRowFill";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import TaskRowContainer from "../Common/TaskRowComponents/TaskRowContainer";
@@ -263,7 +264,7 @@ function inboxRowFillDecor({
     const parts = buildInboxRowFillParts({
         commentText: commentLeads ? toPlain(commentText) : "",
         commentAuthor: notification.fromUser?.displayName ?? notification.fromAgent?.displayName ?? "",
-        commentId: commentLeads ? notification.commentId ?? null : null,
+        commentId: commentLeads ? notification.commentId as CommentId | undefined ?? null : null,
         latestCommentText: latestCommentText === toPlain(commentText) ? "" : latestCommentText,
         latestCommentAuthor: latestHumanComment?.creator?.displayName ?? "",
         descriptionText: toPlain(notification.task?.description_?.content ?? ""),

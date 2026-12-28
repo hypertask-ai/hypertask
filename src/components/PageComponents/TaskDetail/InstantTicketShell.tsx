@@ -1,6 +1,6 @@
 "use client";
 
-import type { TaskId } from "@/lib/ids";
+import type { TaskId, UserId } from "@/lib/ids";
 import { useContext, useLayoutEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { GitMerge, GitPullRequest, TriangleAlert } from "lucide-react";
@@ -187,7 +187,7 @@ function commentRow({ comment, files, folded, unread, firstUnread }: Thread["row
     <div className="py-1">
       {divider}
       <div className={cn("flex items-center gap-1 text-meta text-text-light-gray", comment.creator?.id === viewerId && "justify-end")}>{byline}, {when}</div>
-      <div className={cn("rounded-sm", styles.hellow, taskDetailClasses.commentCard, isCommentCreatedByUser(comment, viewerId) ? "bg-self-comment" : "bg-comment-description")}>
+      <div className={cn("rounded-sm", styles.hellow, taskDetailClasses.commentCard, isCommentCreatedByUser(comment, viewerId as UserId) ? "bg-self-comment" : "bg-comment-description")}>
         {text}
         {attachmentTiles(files, isMbl)}
         <div className="mt-2 h-[14px]" />
