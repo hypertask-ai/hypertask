@@ -8,6 +8,7 @@ import { applyColumnVisibility, isColumnVisibleInView } from "@/utils/controller
 import { withLockedTeamAiSettings } from "@/utils/controllers/teams/updateTeamAiSettingsAtomically";
 import { decryptByokSecret } from "@/lib/crypto/byokCipher";
 import { parseCustomEndpointConfig } from "@/lib/ai/customEndpoint";
+import { readWhenEnabled } from "./settledReads";
 import type { ColumnVisibilitySnapshot, SettingChange, SettingsScope } from "./catalog";
 type TeamChange = Extract<SettingChange, { kind: "team-area" }>;
 type Receipt = { id: string; userId: UserId | number; proposalId: string; action: string };
@@ -62,6 +63,8 @@ async function board(userId: UserId | number, projectId: ProjectId | number) {
   return { id: project.id, team: project.team };
 }
 async function owned(userId: UserId | number, projectId: ProjectId | number) { const project = await board(userId, projectId); if (project.team.googleAccount.userId !== userId) throw new Error("Only the team owner can change this setting."); return project; }
+function requireProjectId(scope: SettingsScope) { if (!scope.projectId) throw new Error("Select a board first."); return scope.projectId; }
+function refuseUnavailable(): never { throw new Error(unavailable); }
 function numericId(target: string) { const id = /^[1-9]\d*$/.test(target) ? Number(target) : NaN; if (!Number.isSafeInteger(id)) throw new Error("Choose a listed item."); return id; }
 function providerSettings(settings: unknown, provider: string, enabled: boolean) { const current = isRecord(settings) ? { ...settings } : {}, bag = current.providers; return isRecord(bag) ? { ...current, providers: { ...bag, [provider]: enabled } } : { ...current, [provider]: enabled }; }
 function teamAuditRow(receipt: Receipt, teamId: TeamId | string, label: string, change: TeamChange, from: boolean, to: boolean) { return { type: LogType.Team, status: Status.Normal, LoggedById: receipt.userId, log: JSON.stringify({ event: "ai_team_setting", action: receipt.action, who: receipt.userId, what: label, kind: change.kind, from, to, teamId, proposalId: receipt.proposalId }) }; }
@@ -69,9 +72,15 @@ async function record(tx: Tx, operation: Receipt, audit?: (receipt: Receipt) => 
 async function commit<T>(write: (tx: Tx) => Promise<T>, operation?: Receipt, audit?: Parameters<typeof record>[2]) { return prisma.$transaction(async (tx) => { const result = await write(tx); if (operation) await record(tx, operation, audit); return result; }); }
 async function one(write: (tx: Tx) => Promise<{ count: number }>, operation?: Receipt, audit?: Parameters<typeof record>[2]) { await commit(async (tx) => { if ((await write(tx)).count !== 1) throw new Error(stale); return true; }, operation, audit); }
 export async function readTeamAreaPage(userId: UserId | number, scope: SettingsScope) {
-  if (!listed.has(scope.section) || !(await isFeatureEnabled(HTPR_9282_TEAM_SETTINGS_CHAT_FLAG, userId)) || !scope.projectId) return null;
-  if (scope.section === "skills") return { skills: await prisma.aI_Skill.findMany({ where: { userId, projectId: null }, select: { id: true, name: true, enabled: true }, orderBy: { id: "asc" } }) };
-  const project = await board(userId, scope.projectId);
+  const projectId = scope.projectId;
+  if (!listed.has(scope.section) || !projectId) return null;
+  const enabled = isFeatureEnabled(HTPR_9282_TEAM_SETTINGS_CHAT_FLAG, userId);
+  if (scope.section === "skills") {
+    const skills = await readWhenEnabled(enabled, async () => prisma.aI_Skill.findMany({ where: { userId, projectId: null }, select: { id: true, name: true, enabled: true }, orderBy: { id: "asc" } }), () => null);
+    return skills && { skills };
+  }
+  const project = await readWhenEnabled(enabled, () => board(userId, projectId), () => null);
+  if (!project) return null;
   if (scope.section === "board-general") {
     const [columns, view] = await Promise.all([prisma.section.findMany({ where: { projectId: project.id, deleted: false }, ...sectionSelect, orderBy: { id: "asc" } }), applicableView(prisma, userId, project.id)]);
     return { columns: columns.map((column) => ({ id: column.id, title: column.section_title, visible: columnVisibleIn(view?.board_columns_view, column.id, column.visibility) })) };
@@ -84,23 +93,30 @@ export async function readTeamAreaPage(userId: UserId | number, scope: SettingsS
   return { keys: await prisma.betterAuthApiKey.findMany({ where: { teamId }, select: { id: true, name: true, enabled: true }, orderBy: { id: "asc" } }) };
 }
 export async function readTeamArea(userId: UserId | number, scope: SettingsScope, change: TeamChange) {
-  if (!(await isFeatureEnabled(HTPR_9282_TEAM_SETTINGS_CHAT_FLAG, userId))) throw new Error(unavailable);
+  const enabled = isFeatureEnabled(HTPR_9282_TEAM_SETTINGS_CHAT_FLAG, userId);
   if (change.area === "notification-default") {
-    if (change.target !== "email") throw new Error("Choose the email notification switch.");
-    const settings = await prisma.userSetting.findUnique({ where: { userId }, select: { notification: true } });
+    const settings = await readWhenEnabled(enabled, async () => {
+      if (change.target !== "email") throw new Error("Choose the email notification switch.");
+      return prisma.userSetting.findUnique({ where: { userId }, select: { notification: true } });
+    }, refuseUnavailable);
     if (!settings) throw new Error("User settings not found"); return { label: "Email notifications", value: settings.notification };
   }
-  if (!scope.projectId) throw new Error("Select a board first.");
   if (change.area === "column") {
-    const sectionId = numericId(change.target), projectId = (await board(userId, scope.projectId)).id;
+    const { sectionId, projectId } = await readWhenEnabled(enabled, async () => {
+      const openProjectId = requireProjectId(scope), sectionId = numericId(change.target);
+      return { sectionId, projectId: (await board(userId, openProjectId)).id };
+    }, refuseUnavailable);
     const [column, view] = await Promise.all([prisma.section.findFirst({ where: { id: sectionId, projectId, deleted: false }, ...sectionSelect }), applicableView(prisma, userId, projectId)]);
     if (!column) throw new Error("Column not found."); return { label: `${column.section_title} column visible`, value: columnVisibleIn(view?.board_columns_view, column.id, column.visibility) };
   }
   if (change.area === "skill") {
-    const skill = await prisma.aI_Skill.findFirst({ where: { id: numericId(change.target), userId, projectId: null }, select: { name: true, enabled: true } });
+    const skill = await readWhenEnabled(enabled, async () => {
+      requireProjectId(scope);
+      return prisma.aI_Skill.findFirst({ where: { id: numericId(change.target), userId, projectId: null }, select: { name: true, enabled: true } });
+    }, refuseUnavailable);
     if (!skill) throw new Error("Skill not found or access denied."); return { label: `${skill.name} skill`, value: skill.enabled };
   }
-  const project = await owned(userId, scope.projectId), teamId = project.team.id;
+  const project = await readWhenEnabled(enabled, async () => owned(userId, requireProjectId(scope)), refuseUnavailable), teamId = project.team.id;
   if (change.area === "ai-model") {
     if (!isAiProviderKey(change.target)) throw new Error("Unknown AI provider."); return { label: `${AI_PROVIDERS.find((provider) => provider.key === change.target)?.label ?? change.target} models`, value: resolveTeamProviderEnabled(project.team.aiProviderSettings, change.target) };
   }
