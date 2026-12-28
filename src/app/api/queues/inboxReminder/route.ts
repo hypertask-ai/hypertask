@@ -32,23 +32,39 @@ const reminderSchema = z.object({
   remindTask: z.unknown().optional(),
 });
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = appTaskWriteHandlers({
   "*": async () => async (request, session) => {
     if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     const { userId } = session;
     const body = (await request.json()) ?? {};
-    await logPersonal(userId, "inboxReminder", { taskId: body.taskId ?? null, userId, outcome: "received" }, body);
+    const [logResult, findBoardResult] = await Promise.allSettled([
+      (async () => {
+        await logPersonal(userId, "inboxReminder", { taskId: body.taskId ?? null, userId, outcome: "received" }, body);
+      })(),
+      reminderBoardFinder(session, body.projectId),
+    ]);
+    settledValue(logResult);
+    const findBoard = settledValue(findBoardResult);
 
     const required = requiredFieldsSchema.safeParse(body);
-    const findBoard = await reminderBoardFinder(session, body.projectId);
     if (!required.success || !findBoard) return NextResponse.json({ message: "Missing Required Information" }, { status: 400 });
     if (required.data.userId != null && Number(required.data.userId) !== userId) {
       return NextResponse.json({ message: "Forbidden" }, { status: 403 });
     }
-    if (!(await userCanAccessTask(userId, Number(required.data.taskId)))) {
+    const taskIdNum = Number(required.data.taskId);
+    const [accessResult, boardResult] = await Promise.allSettled([
+      userCanAccessTask(userId, taskIdNum),
+      findBoard(taskIdNum),
+    ]);
+    if (!settledValue(accessResult)) {
       return NextResponse.json({ message: "Forbidden" }, { status: 403 });
     }
-    const boardId = await findBoard(Number(required.data.taskId));
+    const boardId = settledValue(boardResult);
     if (!boardId) return NextResponse.json({ message: "Forbidden" }, { status: 403 });
 
     try {
