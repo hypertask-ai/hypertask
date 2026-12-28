@@ -42,7 +42,6 @@
     "src/pages/api/projects/delete.ts",
     "src/pages/api/projects/views/delete-rename-view.ts",
     "src/pages/api/pusher/auth.ts",
-    "src/pages/api/queues/AiSummary/NewTaskActivityQueue.ts",
     "src/pages/api/queues/AiSummary/generateSummaryAfterUpsertionReminder.ts",
     "src/pages/api/queues/FAST/generateCommentSummary.ts",
     "src/pages/api/queues/FAST/generateSummary.ts",
@@ -71,15 +70,12 @@
     "src/pages/api/tasks/n8nUpload.ts",
     "src/pages/api/teams/aiFeatureModels.ts",
     "src/pages/api/teams/byokKeys.ts",
-    "src/pages/api/teams/changeTeamName.ts",
     "src/pages/api/teams/create.ts",
     "src/pages/api/teams/getTeam.ts",
     "src/pages/api/teams/updateAllowedDomains.ts",
-    "src/pages/api/urls/addIntoTask.ts",
     "src/pages/api/urls/fetchUrls.ts",
     "src/pages/api/users/addDevice.ts",
-    "src/pages/api/users/getByEmails.ts",
-    "src/pages/api/users/update.ts"
+    "src/pages/api/users/getByEmails.ts"
   ],
   "axios": [
     "src/app/cli-auth/page.tsx",

@@ -5,6 +5,7 @@
     "unreferenced-candidate": "No reference in src/ or vercel.json. Requires a production log check before deletion."
   },
   "cutovers": {
+    "src/pages/api/queues/AiSummary/NewTaskActivityQueue.ts": "Same URL, now served by the App Router; no provider change.",
     "src/pages/api/queues/AiSummary/generateSummaryAfterUpsertionQueue.ts": "Same URL, now served by the App Router; no provider change.",
     "src/pages/api/queues/inboxQueue.ts": "Same URL, now served by the App Router; no provider change."
   },
@@ -51,7 +52,6 @@
     "src/pages/api/projects/delete.ts": "active-internal",
     "src/pages/api/projects/views/delete-rename-view.ts": "active-internal",
     "src/pages/api/pusher/auth.ts": "active-internal",
-    "src/pages/api/queues/AiSummary/NewTaskActivityQueue.ts": "external-webhook-or-queue",
     "src/pages/api/queues/AiSummary/generateSummaryAfterUpsertionReminder.ts": "external-webhook-or-queue",
     "src/pages/api/queues/FAST/generateCommentSummary.ts": "external-webhook-or-queue",
     "src/pages/api/queues/FAST/generateSummary.ts": "external-webhook-or-queue",
@@ -80,14 +80,11 @@
     "src/pages/api/tasks/n8nUpload.ts": "active-internal",
     "src/pages/api/teams/aiFeatureModels.ts": "active-internal",
     "src/pages/api/teams/byokKeys.ts": "active-internal",
-    "src/pages/api/teams/changeTeamName.ts": "active-internal",
     "src/pages/api/teams/create.ts": "active-internal",
     "src/pages/api/teams/getTeam.ts": "active-internal",
     "src/pages/api/teams/updateAllowedDomains.ts": "active-internal",
-    "src/pages/api/urls/addIntoTask.ts": "active-internal",
     "src/pages/api/urls/fetchUrls.ts": "active-internal",
     "src/pages/api/users/addDevice.ts": "active-internal",
-    "src/pages/api/users/getByEmails.ts": "active-internal",
-    "src/pages/api/users/update.ts": "active-internal"
+    "src/pages/api/users/getByEmails.ts": "active-internal"
   }
 }

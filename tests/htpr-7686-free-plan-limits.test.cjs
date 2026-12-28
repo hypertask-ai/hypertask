@@ -972,7 +972,7 @@ function uiAttachmentFixture(options = {}) {
   const url = { TaskId: 900, urlString: source, Attachment: true, title: "composer.bin", fileSize: 1 };
   async function request(kind) {
     const routes = {
-      comment: ["src/pages/api/urls/addIntoTask.ts", "POST", { commentId: 44, urlsToAdd: [url] }],
+      comment: ["src/app/api/urls/addIntoTask/route.ts", "POST", { commentId: 44, urlsToAdd: [url] }],
       description: ["src/app/api/urls/addIntoTaskDesc/route.ts", "PUT", { taskId: 900, urlsToAdd: [url] }],
       edit: ["src/pages/api/comments/updateComment.ts", "PUT", {
         commentId: 44, creatorId: 985, taskId: 900, text: "Edited text", replaceAttachments: true,
