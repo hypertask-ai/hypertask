@@ -16,9 +16,9 @@ import { lockAgentMutationFence, lockTaskTeamScope, TaskTeamScopeError } from '@
 import type { AgentId, TaskId } from '@/lib/ids';
 
 type LeaseRow = {
-  taskId: TaskId | number;
+  taskId: TaskId;
   holder: number;
-  agentId: AgentId | string | null;
+  agentId: AgentId | null;
   token: string | null;
   expiresAt: Date;
   heartbeatAt: Date;
@@ -211,7 +211,7 @@ export async function POST(request: NextRequest) {
           );
         }
       }
-      const conflictingLeases = await prisma.$queryRaw<Array<{ holder: number; agentId: AgentId | string | null }>>`
+      const conflictingLeases = await prisma.$queryRaw<Array<{ holder: number; agentId: AgentId | null }>>`
         SELECT "holder", "agentId"
         FROM "TaskLease"
         WHERE "taskId" = ${task.id} AND "expiresAt" > now()

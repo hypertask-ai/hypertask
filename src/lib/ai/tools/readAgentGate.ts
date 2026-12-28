@@ -63,6 +63,6 @@ export async function refuseReadAgentToolCall(
   input: unknown
 ): Promise<Record<string, unknown> | null> {
   if (isNativeReadOnlyCall(toolName, input)) return null;
-  const refusal = await requireAgentWriteRole({ agentId: actor.agentId });
+  const refusal = await requireAgentWriteRole({ agentId: actor.agentId as AgentId });
   return refusal ? ((await refusal.json()) as Record<string, unknown>) : null;
 }

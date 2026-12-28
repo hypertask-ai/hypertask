@@ -1,3 +1,4 @@
+import type { AgentId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { handleRelatedTasksGet } from "@/lib/mcp/tasks/relatedTasks";
@@ -26,7 +27,7 @@ export function createFindRelatedTasksTool(context: ToolContext) {
         sendStatus("hypertask_find_related_tasks");
         const response = await handleRelatedTasksGet(
           new NextRequest("http://localhost/api/mcp/tasks/related"),
-          { user, agentId: actingAgentId, teamScope },
+          { user, agentId: actingAgentId as AgentId | null, teamScope },
           { taskId: input.task_id, limit: input.limit }
         );
         const payload = (await response.json()) as Record<string, unknown>;

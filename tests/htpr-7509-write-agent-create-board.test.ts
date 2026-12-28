@@ -4,6 +4,7 @@ import type { TestContext } from 'node:test'
 import path from 'node:path'
 import { createJiti } from 'jiti'
 import { NextRequest } from 'next/server'
+import type { AgentId } from '../src/lib/ids'
 import type { McpAuthContext } from '../src/lib/mcp/auth/types'
 import type { AgentRole } from '../src/lib/mcp/agents/scopes'
 import { stubModule } from './helpers/loadModule.cjs'
@@ -17,7 +18,7 @@ const jiti = createJiti(__filename, {
   fsCache: false,
 })
 const user = { id: 42, email: 'owner@example.invalid', displayName: 'Owner' }
-const ctx: McpAuthContext = { user, agentId: 'writer', teamScope: null }
+const ctx: McpAuthContext = { user, agentId: 'writer' as AgentId, teamScope: null }
 let role: AgentRole | undefined = 'write'
 let memberTeamIds: Array<string | null> = ['team']
 let memberStatus = 'Accepted'
@@ -70,7 +71,7 @@ const { POST } = jiti(path.join(root, 'src/lib/mcp/operations/teams/[teamId]/boa
 const { checkAgentBoardDelegation } = jiti(path.join(root, 'src/lib/mcp/agents/delegatedAccess.ts')) as any
 
 function reset() {
-  ctx.agentId = 'writer'
+  ctx.agentId = 'writer' as AgentId
   role = 'write'
   memberTeamIds = ['team']
   memberStatus = 'Accepted'

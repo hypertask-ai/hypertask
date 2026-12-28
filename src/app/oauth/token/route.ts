@@ -1,4 +1,4 @@
-import type { AgentId, UserId } from '@/lib/ids'
+import type { AgentId, TeamId, UserId } from '@/lib/ids'
 import { processAnalyticsIntentSoon } from "@/lib/telemetry/analyticsIntents";
 import { enqueueAgentConnection } from "@/lib/telemetry/activationOccurrences";
 import { NextRequest, NextResponse } from 'next/server'
@@ -43,7 +43,7 @@ async function resolveAgentGrantInTx(tx: Prisma.TransactionClient, agentId: stri
   const agentTokenJti = storedAgentTokenGeneration(agent) ?? undefined
   if (!agentTokenJti) throw new OAuthGrantValidationError('The selected agent does not have an active token.')
   if (!agent?.credentialTeamId || !agent.credentialTeamAccessBinding) return { agentTokenJti }
-  const agentTeamScope: AgentTokenTeamScope = { teamId: agent.credentialTeamId, accessBinding: agent.credentialTeamAccessBinding }
+  const agentTeamScope: AgentTokenTeamScope = { teamId: agent.credentialTeamId as TeamId, accessBinding: agent.credentialTeamAccessBinding }
   if (!(await isFeatureEnabled(HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG, userId, tx))) throw new OAuthGrantValidationError('Team-scoped agent access is disabled.')
   const scopedAgent = await tx.agent.findFirst({ where: { id: agentId, userId, revokedAt: null, ...agentWithinTeamWhere(agentTeamScope.teamId) }, select })
   const currentTeam = await getManagementKeyTeam(userId, agentTeamScope.teamId, tx)
@@ -470,7 +470,7 @@ async function exchangeToken(request: NextRequest, strictInput: boolean) {
       }
       if (agent?.credentialTeamId && agent.credentialTeamAccessBinding) {
         agentTeamScope = {
-          teamId: agent.credentialTeamId,
+          teamId: agent.credentialTeamId as TeamId,
           accessBinding: agent.credentialTeamAccessBinding,
         }
       }

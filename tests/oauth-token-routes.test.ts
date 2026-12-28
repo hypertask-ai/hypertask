@@ -4,6 +4,7 @@ import type { TestContext } from 'node:test'
 import path from 'node:path'
 import { createJiti } from 'jiti'
 import { NextRequest, NextResponse } from 'next/server'
+import type { AgentId, TeamId } from '../src/lib/ids'
 import type { McpAuthContext } from '../src/lib/mcp/auth/types'
 import { encodeOAuthToken, OAUTH_TOKEN_PREFIX } from '../src/lib/auth/oauthTokenCipher'
 import { oauthTokenPrisma } from './helpers/oauth-token-prisma'
@@ -70,9 +71,9 @@ for (const authorization of [null, 'Bearer synthetic-agent-token-5df78863', 'Bea
 for (const denied of ['invalid', 'agent-context', 'session-context', 'team-scoped', 'wrong-id', 'wrong-email']) {
   test(`now refused: admin rejects ${denied} management context with zero account reads`, async () => {
     if (denied === 'invalid') context = null
-    else if (denied === 'agent-context') context!.agentId = 'synthetic-agent'
+    else if (denied === 'agent-context') context!.agentId = 'synthetic-agent' as AgentId
     else if (denied === 'session-context') delete context!.management
-    else if (denied === 'team-scoped') context!.management!.teamId = 'synthetic-team'
+    else if (denied === 'team-scoped') context!.management!.teamId = 'synthetic-team' as TeamId
     else if (denied === 'wrong-id') context!.user.id = 42
     else context!.user.email = 'non-admin@example.invalid'
     const response = await admin()

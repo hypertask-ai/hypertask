@@ -291,7 +291,7 @@ export async function validateManagementApiKey(token: string): Promise<McpAuthCo
       return null
     }
 
-    let teamId: TeamId | string | undefined
+    let teamId: TeamId | undefined
     let teamAccessBinding: string | undefined
     if (keyPrefix === TEAM_MANAGEMENT_KEY_PREFIX) {
       if (
@@ -324,7 +324,7 @@ export async function validateManagementApiKey(token: string): Promise<McpAuthCo
         })
         return null
       }
-      teamId = team.id
+      teamId = team.id as TeamId
       teamAccessBinding = team.accessBinding
     }
 

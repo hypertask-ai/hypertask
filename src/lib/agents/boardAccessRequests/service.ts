@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { AgentId, ProjectId, UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, TeamId, UserId } from "@/lib/ids";
 import type { AgentBoardAccessRequest, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { FEATURE_FLAG_MODE_LOCK_NAMESPACE, isFeatureEnabled } from "@/lib/flags";
@@ -94,7 +94,7 @@ async function currentState(db: Database, row: AgentBoardAccessRequest) {
       agent.mcpTokenJti !== row.tokenGeneration || agent.credentialTeamId !== row.credentialTeamId || agent.credentialTeamAccessBinding !== row.credentialTeamAccessBinding) {
     return { invalid: "agent_changed" as const };
   }
-  const scope = row.credentialTeamId && row.credentialTeamAccessBinding ? { teamId: row.credentialTeamId, accessBinding: row.credentialTeamAccessBinding } : null;
+  const scope = row.credentialTeamId && row.credentialTeamAccessBinding ? { teamId: row.credentialTeamId as TeamId, accessBinding: row.credentialTeamAccessBinding } : null;
   if (scope && (await getManagementKeyTeam(row.ownerUserIdAtRequest, scope.teamId, db))?.accessBinding !== scope.accessBinding) return { invalid: "credential_changed" as const };
   const board = row.projectId ? await getAccessibleAgentBoard(row.projectId, row.ownerUserIdAtRequest, null, scope, db) : null;
   if (!board?.teamId || board.teamId !== row.targetTeamIdAtRequest || (scope && scope.teamId !== board.teamId)) return { invalid: "board_unavailable" as const };
