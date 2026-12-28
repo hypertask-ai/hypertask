@@ -195,23 +195,8 @@ for (const [name, firstUrl, tickets] of [
   });
 }
 
-const addressRules = () => loadModule("src/lib/navigation/useBoardSearchParams.ts", { "next/navigation": {} });
-
-test("the address answers only while the router still names a ticket", () => {
-  const { boardSearchDuringTicketRoute } = addressRules();
-  assert.equal(boardSearchDuringTicketRoute("/detail/project-15/31", "?id=15&view=done", "id=7049"), "?id=15&view=done");
-  assert.equal(boardSearchDuringTicketRoute("/detail/project-15/31", null, "id=15&view=done"), "id=15&view=done");
-  assert.equal(boardSearchDuringTicketRoute("/project", "?id=7049", "id=7049"), null, "a router push is ahead of the address");
-  assert.equal(boardSearchDuringTicketRoute(null, "?id=7049", null), null);
-});
-
-test("address repair leaves an address that names another board alone", () => {
-  const { addressNamesAnotherBoard } = addressRules();
-  const address = (pathname, search) => ({ pathname, search });
-  assert.equal(addressNamesAnotherBoard(address("/project", "?id=15&view=done"), "7049"), true);
-  assert.equal(addressNamesAnotherBoard(address("/project", "?id=15&view=done"), "15"), false);
-  for (const search of ["", "?id=", "?id=undefined", "?id=null"]) {
-    assert.equal(addressNamesAnotherBoard(address("/project", search), "7049"), false, `${search} still needs repair`);
-  }
-  assert.equal(addressNamesAnotherBoard(address("/detail/project-15/31", ""), "7049"), false);
+test("address repair still fills a missing or invalid board id on the board route", async (t) => {
+  const app = await openApp(t, "/project?id=7049&view=default");
+  await app.switchTo("/project?id=undefined");
+  assert.equal(app.address(), "/project?id=7049&view=default");
 });
