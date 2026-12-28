@@ -65,7 +65,6 @@
     "src/pages/api/queues/agentWebhookDelivery.ts": "external-webhook-or-queue",
     "src/pages/api/queues/boardWebhookDelivery.ts": "external-webhook-or-queue",
     "src/pages/api/queues/duedateQueue.ts": "external-webhook-or-queue",
-    "src/pages/api/queues/inboxReminder.ts": "active-internal",
     "src/pages/api/queues/notificationDigestQueue.ts": "external-webhook-or-queue",
     "src/pages/api/queues/sweep.ts": "external-webhook-or-queue",
     "src/pages/api/queues/taskDeleteQueue.ts": "external-webhook-or-queue",

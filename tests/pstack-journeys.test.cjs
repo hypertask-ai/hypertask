@@ -18,7 +18,7 @@ const pages = [
   },
   {
     name: "inbox",
-    text: "Notifications land here from `src/pages/api/queues/inboxReminder.ts`.\n",
+    text: "Notifications land here from `src/app/api/queues/inboxReminder/route.ts`.\n",
   },
 ];
 
@@ -48,7 +48,7 @@ test("a shared src directory scores nothing", () => {
 
 test("a named source path and a named API path both select the page", () => {
   assert.deepEqual(pagesForFiles({ files: ["src/app/[...boardURL]/page.tsx"], pages }).map((item) => item.page), ["boards-and-views"]);
-  assert.deepEqual(pagesForFiles({ files: ["src/pages/api/queues/inboxReminder.ts"], pages }).map((item) => item.page), ["inbox"]);
+  assert.deepEqual(pagesForFiles({ files: ["src/app/api/queues/inboxReminder/route.ts"], pages }).map((item) => item.page), ["inbox"]);
   assert.deepEqual(pagesForFiles({ files: ["src/pages/api/invite/reSendInvite.ts"], pages }).map((item) => item.page), ["boards-and-views"]);
 });
 
@@ -76,7 +76,7 @@ test("a feature-named component file selects its page by name", () => {
 });
 
 test("pages carry a score and are ordered by it, then by name", () => {
-  const chosen = pagesForFiles({ files: ["src/lib/flags/definitions/htpr-9101-calendar-control-state.ts", "src/pages/api/queues/inboxReminder.ts"], pages });
+  const chosen = pagesForFiles({ files: ["src/lib/flags/definitions/htpr-9101-calendar-control-state.ts", "src/app/api/queues/inboxReminder/route.ts"], pages });
   assert.deepEqual(chosen.map((item) => item.page), ["boards-and-views", "inbox"]);
 });
 
@@ -89,9 +89,9 @@ test("a test file alone never selects a page", () => {
 });
 
 test("a page that names a test keeps working when the source beside it changes", () => {
-  const tested = [{ name: "inbox", text: "Notifications land here from `src/pages/api/queues/inboxReminder.ts`.\n`tests/inbox.test.cjs` covers it.\n" }];
+  const tested = [{ name: "inbox", text: "Notifications land here from `src/app/api/queues/inboxReminder/route.ts`.\n`tests/inbox.test.cjs` covers it.\n" }];
   assert.deepEqual(pagesForFiles({ files: ["tests/inbox.test.cjs"], pages: tested }), []);
-  assert.deepEqual(pagesForFiles({ files: ["src/pages/api/queues/inboxReminder.ts"], pages: tested }).map((item) => item.page), ["inbox"]);
+  assert.deepEqual(pagesForFiles({ files: ["src/app/api/queues/inboxReminder/route.ts"], pages: tested }).map((item) => item.page), ["inbox"]);
 });
 
 test("a change to script paths matches no area", () => {
@@ -120,7 +120,7 @@ test("a mixed app and tooling change selects only the app area", () => {
   ];
   const files = ["scripts/task-writer-eval.cjs", "scripts/lib/pstack-journeys.cjs", "scripts/lib/unrelated.cjs", "tests/inbox.test.cjs"];
   assert.deepEqual(pagesForFiles({ files, pages: mapped }), []);
-  assert.deepEqual(pagesForFiles({ files: [...files, "src/pages/api/queues/inboxReminder.ts"], pages: mapped }), [{ page: "inbox", score: 3 }]);
+  assert.deepEqual(pagesForFiles({ files: [...files, "src/app/api/queues/inboxReminder/route.ts"], pages: mapped }), [{ page: "inbox", score: 3 }]);
 });
 
 test("a flag-looking test filename is not a flag key, a changed flag line still is", () => {
