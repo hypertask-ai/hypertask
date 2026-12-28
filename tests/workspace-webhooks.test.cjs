@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
+const fs = require("./refactored-module-source.cjs");
 const path = require("node:path");
 const { NextRequest } = require("next/server");
 const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
@@ -355,6 +355,10 @@ test("new mention and unassignment events are persisted at their domain transact
 
   assert.equal(
     (assignments.match(/const unassignedEvent: WebhookDelivery = \{\s*event: "task\.unassigned"/g) ?? []).length,
+    1,
+  );
+  assert.equal(
+    (assignments.match(/await persistUnassignedWebhooks\(tx,/g) ?? []).length,
     3,
   );
   assert.match(
