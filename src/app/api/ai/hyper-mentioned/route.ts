@@ -14,7 +14,7 @@ import { generateText, stepCountIs } from "ai";
 import { z } from "zod";
 
 import prisma from "@/lib/prisma";
-import type { AgentId, ProjectId, TeamId, UserId } from "@/lib/ids";
+import type { AgentId, CommentId, ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 import { isUneditedHyperAiComment } from "@/lib/ai/hyperAiConfirmation";
 import {
   createTaskWriterUserContent,
@@ -210,10 +210,10 @@ async function hyperMention(request: NextRequest) {
         );
       }
       sourceMessageImmutable = await isUneditedHyperAiComment({
-        commentId: sourceComment.id,
-        userId: requestUser.id,
-        taskId: body.taskId,
-        agentId: sourceComment.agentId,
+        commentId: sourceComment.id as CommentId,
+        userId: requestUser.id as UserId,
+        taskId: body.taskId as TaskId,
+        agentId: sourceComment.agentId as AgentId | null,
         text: sourceComment.text,
         createdAt: sourceComment.createdAt,
       });

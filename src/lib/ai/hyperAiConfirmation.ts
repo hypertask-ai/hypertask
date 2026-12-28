@@ -19,7 +19,7 @@ type ConfirmationRedis = {
 };
 
 type HyperAiConfirmationInput = {
-  userId: UserId | number;
+  userId: UserId;
   sessionId: string;
   operationKey: string;
   sourceMessageId: string;
@@ -32,21 +32,21 @@ type HyperAiConfirmationInput = {
 };
 
 type HyperAiCommentOriginInput = {
-  commentId: CommentId | number;
-  userId: UserId | number;
-  taskId: TaskId | number;
-  agentId: AgentId | string | null;
+  commentId: CommentId;
+  userId: UserId;
+  taskId: TaskId;
+  agentId: AgentId | null;
   text: string;
   createdAt: Date;
   getRedisClient?: () => Promise<ConfirmationRedis>;
 };
 
-function commentOriginKey(commentId: CommentId | number) {
+function commentOriginKey(commentId: CommentId) {
   return `hyperai_comment_origin:${commentId}`;
 }
 
 export async function invalidateHyperAiCommentOrigin(
-  commentId: CommentId | number,
+  commentId: CommentId,
   getRedisClient: () => Promise<ConfirmationRedis> = getRedis,
 ): Promise<void> {
   const redis = await getRedisClient();
