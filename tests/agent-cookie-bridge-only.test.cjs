@@ -10,11 +10,11 @@ const tuples = [
 ]
 const refused = [
   ['GET', '/api/tasks/createGlobally'], ['GET', '/api/tasks/single'], ['DELETE', '/api/tasks/single'],
-  ['GET', '/api/app-shell/bootstrap'], ['GET', '/api/mcp/token'], ['POST', '/api/mcp/token'],
+  ['POST', '/api/app-shell/bootstrap'], ['GET', '/api/mcp/token'], ['POST', '/api/mcp/token'],
   ['POST', '/api/users/api-keys'], ['POST', '/api/cli/generate-code'], ['GET', '/oauth/authorize'],
   ['POST', '/api/pusher/auth'], ['GET', '/api/v1/anything'], ['GET', '/inbox'],
   ['GET', '/detail/project-15/7495.json'], ['POST', '/api/auth/bridge-session'],
-  ['GET', '/api/errors'], ['GET', '/developers'], ['GET', '/mcp'], ['GET', '/sse'],
+  ['POST', '/api/errors'], ['GET', '/developers'], ['GET', '/mcp'], ['GET', '/sse'],
   ['POST', '/message'], ['GET', '/mcp-health'], ['POST', '/oauth/token'],
   ['POST', '/oauth/register'], ['POST', '/oauth/revoke'], ['GET', '/.well-known/oauth-authorization-server'],
   ['GET', '/detail/project-15'], ['GET', '/'],

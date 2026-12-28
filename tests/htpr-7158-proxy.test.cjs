@@ -49,12 +49,12 @@ function harness() {
   return { proxy, writer, redis, calls }
 }
 
-function request(route, token, { user = true, bearer = false } = {}) {
+function request(route, token, { user = true, bearer = false, method = 'GET' } = {}) {
   const cookie = [
     ...(token ? [`ht_session=${token}`] : []),
     ...(user ? [`nookies_user=${encodeURIComponent(JSON.stringify({ id: 7, UserSetting: { onboardingTourStatus: true } }))}`] : []),
   ].join('; ')
-  return new NextRequest(`http://localhost${route}`, { headers: { cookie, ...(bearer ? { Authorization: 'Bearer fake-independent-credential' } : {}) } })
+  return new NextRequest(`http://localhost${route}`, { method, headers: { cookie, ...(bearer ? { Authorization: 'Bearer fake-independent-credential' } : {}) } })
 }
 
 test('revoked cookies get SESSION_REQUIRED on API requests with or without unsigned identity', async () => {
@@ -92,7 +92,7 @@ test('cookie-free machine endpoints are not blocked by a revoked incidental cook
   const token = session.signSession({ id: 7 })
   await h.writer.revokeSessionToken(token)
   for (const route of ['/oauth/token', '/oauth/register', '/oauth/revoke', '/mcp', '/sse', '/message', '/mcp-health', '/.well-known/oauth-authorization-server']) {
-    const response = await h.proxy(request(route, token))
+    const response = await h.proxy(request(route, token, { method: route.startsWith('/oauth') ? 'POST' : 'GET' }))
     assert.equal(response.headers.get('x-middleware-next'), '1', route)
   }
 })
@@ -161,6 +161,6 @@ test('auth cleanup and independently credentialed logins remain reachable with a
   const token = session.signSession({ id: 7 })
   await h.writer.revokeSessionToken(token)
   for (const route of ['/api/auth/sign-out', '/api/auth/force-signout', '/api/auth/verify-code', '/api/auth/verify-email-token', '/api/auth/sign-in/email', '/api/auth/bridge-session']) {
-    assert.equal((await h.proxy(request(route, token))).headers.get('x-middleware-next'), '1')
+    assert.equal((await h.proxy(request(route, token, { method: 'POST' }))).headers.get('x-middleware-next'), '1')
   }
 })

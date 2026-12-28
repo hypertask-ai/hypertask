@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { TOOL_ANNOTATIONS } from './config/tool-annotations'
+import { TOOL_ANNOTATIONS } from './tool-annotations'
 import {
   DESCRIBE_TOOL_NAME,
   SEARCH_TOOLS_NAME,

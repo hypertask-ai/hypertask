@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { FEATURE_FLAG_OWNER_USER_ID, isFeatureEnabled, isFeatureEnabledForEveryone } from '@/lib/flags'
 import { HTPR_10709_MCP_OAUTH_REFRESH_FLAG } from '@/lib/flags/definitions/htpr-10709-mcp-oauth-refresh'
 import { HTPR_11067_OAUTH_METADATA_EVERYONE_FLAG } from '@/lib/flags/definitions/htpr-11067-oauth-metadata-everyone'
+import { HTPR_11241_OAUTH_METADATA_CORS_FLAG } from '@/lib/flags/definitions/htpr-11241-oauth-metadata-cors'
+import { withOpenCors } from '@/lib/net/publicFormEndpoint'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,6 +25,21 @@ async function supportedGrantTypes(): Promise<string[]> {
   return ['authorization_code']
 }
 
+async function withDiscoveryCors(response: NextResponse): Promise<NextResponse> {
+  try {
+    if (await isFeatureEnabled(HTPR_11241_OAUTH_METADATA_CORS_FLAG, 0)) {
+      return withOpenCors(response, 'GET')
+    }
+  } catch (error) {
+    console.warn('[OAuth Metadata] CORS flag check failed, omitting CORS headers:', error)
+  }
+  return response
+}
+
+export async function OPTIONS() {
+  return withDiscoveryCors(new NextResponse(null, { status: 204, headers: { Allow: 'GET, HEAD, OPTIONS' } }))
+}
+
 export async function GET() {
   const metadata = {
     issuer: OAUTH_ISSUER,
@@ -36,10 +53,10 @@ export async function GET() {
     scopes_supported: ['mcp:full'],
   }
 
-  return NextResponse.json(metadata, {
+  return withDiscoveryCors(NextResponse.json(metadata, {
     headers: {
       'Content-Type': 'application/json',
       'Cache-Control': 'public, max-age=3600',
     },
-  })
+  }))
 }

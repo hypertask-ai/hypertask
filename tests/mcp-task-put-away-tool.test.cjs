@@ -75,7 +75,7 @@ test("consolidated archive and delete are write actions: hidden from read agents
 });
 
 test("archive and delete are annotated as destructive writes", () => {
-  const { TOOL_ANNOTATIONS } = load("src/lib/mcp-server/config/tool-annotations.ts", {});
+  const { TOOL_ANNOTATIONS } = load("src/lib/mcp-server/tool-annotations.ts", {});
   for (const name of ["hypertask_archive_task", "hypertask_delete_task"]) {
     assert.equal(TOOL_ANNOTATIONS[name].readOnlyHint, false, name);
     assert.equal(TOOL_ANNOTATIONS[name].destructiveHint, true, name);
