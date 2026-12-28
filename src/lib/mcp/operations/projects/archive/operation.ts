@@ -1,6 +1,7 @@
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
+import { parseInt32IdOrNaN } from '@/lib/mcp/parseInt32Id'
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes"
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
@@ -36,10 +37,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const projectId = Number(body.project_id)
+    const projectId = parseInt32IdOrNaN(body.project_id)
     if (!Number.isInteger(projectId) || projectId < 1) {
       return NextResponse.json(
-        { success: false, error: 'project_id must be a positive integer' },
+        { success: false, error: 'project_id must be a positive integer', code: 'invalid_field' },
         { status: 400 }
       )
     }

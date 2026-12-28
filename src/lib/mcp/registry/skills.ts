@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DATABASE_INT_MAX } from '@/lib/ids';
 import { responseObject } from './list-fields';
 
 const skillScopeValuesSchema = z.enum(['user', 'project']);
@@ -11,9 +12,10 @@ const skillIdSchema = z.coerce
   .number()
   .int()
   .positive('skill_id must be a positive integer')
+  .max(DATABASE_INT_MAX, 'skill_id is too large')
   .describe('Skill ID returned by list_skills');
 
-const projectIdSchema = z.coerce.number().int().positive('project_id must be a positive integer');
+const projectIdSchema = z.coerce.number().int().positive('project_id must be a positive integer').max(DATABASE_INT_MAX, 'project_id is too large');
 const textSchema = z.string();
 const nonEmptyTextSchema = z.string().min(1, 'Value cannot be empty');
 const enabledSchema = z.boolean().optional().describe('Whether the skill is enabled');
@@ -65,7 +67,7 @@ const skillsCreateRequestSchema = z.strictObject({
 
 const skillsCreateRestRequestSchema = z.object({
   scope: skillScopeSchema,
-  project_id: z.coerce.number().int().positive().optional(),
+  project_id: projectIdSchema.optional(),
   ...skillRestTextFields,
   enabled: enabledSchema.default(true),
 });
@@ -132,7 +134,7 @@ export const skillsImportOperation = {
   restRequest: z.object({
     url: z.string().url(),
     scope: skillScopeValuesSchema,
-    project_id: z.coerce.number().int().positive().optional(),
+    project_id: projectIdSchema.optional(),
     dry_run: dryRunSchema.default(false),
     slugs: z.array(textSchema).optional(),
   } satisfies Record<keyof typeof skillsImportRequestSchema.shape, z.ZodType>),

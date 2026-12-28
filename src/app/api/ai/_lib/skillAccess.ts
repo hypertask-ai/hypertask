@@ -3,6 +3,8 @@ import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import prisma from "@/lib/prisma";
+import { internalServerProblem } from "@/lib/api/problemDetails";
+import { isDatabaseError } from "@/lib/errors/isDatabaseError";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 
 import { assertProjectAccess } from "./customInstructions";
@@ -54,6 +56,7 @@ export async function getAccessibleSkill(userId: UserId | number, id: number, pr
 export function skillErrorResponse(error: unknown, principal?: BoardKnowledgePrincipal) {
   const conflict =
     error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+  if (!conflict && isDatabaseError(error)) return internalServerProblem(error, undefined, "Skill request failed");
   const message = error instanceof Error ? error.message : "Skill request failed";
   const status = conflict ? 409 : principal?.teamScope != null && message.includes("access denied") ? 403 : 400;
   return NextResponse.json(

@@ -1,6 +1,7 @@
 import type { ProjectId } from '@/lib/ids'
 import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
+import { parseInt32IdOrNaN } from '@/lib/mcp/parseInt32Id'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRole } from '@/lib/mcp/agents/scopes'
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest, props: { params: Promise<Record
       if (roleError) return roleError
     }
     const user = ctx.user;
-    const projectId: ProjectId | number = parseInt(params.projectId)
+    const projectId: ProjectId | number = parseInt32IdOrNaN(params.projectId)
 
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
@@ -59,7 +60,8 @@ export async function POST(request: NextRequest, props: { params: Promise<Record
           success: false,
           error: 'Validation error',
           message: 'projectId must be a positive integer',
-          details: { field: 'projectId', code: 'invalid_format' }
+          details: { field: 'projectId', code: 'invalid_format' },
+          code: 'invalid_field'
         },
         { status: 400 }
       )
@@ -180,13 +182,14 @@ export async function GET(request: NextRequest, props: { params: Promise<Record<
       )
     }
     const user = ctx.user;
-    const projectId: ProjectId | number = parseInt(params.projectId)
+    const projectId: ProjectId | number = parseInt32IdOrNaN(params.projectId)
 
     if (isNaN(projectId)) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Invalid project ID'
+          error: 'Invalid project ID',
+          code: 'invalid_field'
         },
         { status: 400 }
       )

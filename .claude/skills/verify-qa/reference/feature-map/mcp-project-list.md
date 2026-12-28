@@ -20,9 +20,11 @@
 6. Request `sort_order=DESC` and `limit=1000`. Both succeed; the page limit stays capped at 100.
 7. Without authentication, require HTTP 401. Project visibility must remain scoped to the authenticated caller.
 8. With `htpr-8413-board-team-id` on, list projects with no `fields` parameter. Every project has `teamId` as a string or null, and no other new field. `fields=id,title` omits `teamId`. `fields=id,teamId` keeps it. Flag off omits `teamId` on the unfiltered list. Do not switch the flag on production. Read-only.
+9. Request `cursor=2147483648`, `/api/mcp/projects/2147483648/sections` and `/api/mcp/projects/15abc/sections`. Each returns HTTP 400. The two board paths answer Problem Details with `code: invalid_field`. Repeat a board path with `instructions`, `labels`, `manifest`, `members` or `playbook`. Read-only.
 
 ## Gotchas
 
+- Board, section, page and skill ids stop at 2147483647, the largest id the database stores. `src/lib/mcp/parseInt32Id.ts` checks path ids, and the OpenAPI spec advertises the same maximum.
 - Unchecked pagination reaches the database as zero, NaN, or oversized integers.
 - Empty zero-sized pages dereference a missing last project while creating a cursor.
 - Invalid sort values reach the database instead of returning a readable validation error.
