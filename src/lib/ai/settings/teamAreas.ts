@@ -13,7 +13,7 @@ import type { ColumnVisibilitySnapshot, SettingChange, SettingsScope } from "./c
 type TeamChange = Extract<SettingChange, { kind: "team-area" }>;
 type Receipt = { id: string; userId: UserId | number; proposalId: string; action: string };
 type Tx = Prisma.TransactionClient;
-type TeamAreaState = { label: string; value: boolean; teamId?: TeamId | string };
+export type TeamAreaState = { label: string; value: boolean; teamId?: TeamId | string };
 type ColumnStore = Pick<Tx, "project" | "section" | "view" | "user_Project_View">;
 type ViewColumnEntry = { id?: number; sectionId?: SectionId | number; section_title?: string; title?: string; ranking?: string; visibility?: boolean };
 const stale = "This setting changed since the preview. Ask for a fresh proposal.", unavailable = "These team settings are not available for your account.";
@@ -93,7 +93,7 @@ export async function readTeamAreaPage(userId: UserId | number, scope: SettingsS
   if (scope.section === "webhooks") return { webhooks: await prisma.webhookSubscription.findMany({ where: webhookWhere(teamId), select: { id: true, active: true }, orderBy: { id: "asc" } }) };
   return { keys: await prisma.betterAuthApiKey.findMany({ where: { teamId }, select: { id: true, name: true, enabled: true }, orderBy: { id: "asc" } }) };
 }
-async function readTeamAreaState(userId: UserId | number, scope: SettingsScope, change: TeamChange): Promise<TeamAreaState> {
+export async function readTeamAreaState(userId: UserId | number, scope: SettingsScope, change: TeamChange): Promise<TeamAreaState> {
   const enabled = isFeatureEnabled(HTPR_9282_TEAM_SETTINGS_CHAT_FLAG, userId);
   if (change.area === "notification-default") {
     const settings = await readWhenEnabled(enabled, async () => {
@@ -142,8 +142,8 @@ export async function readTeamArea(userId: UserId | number, scope: SettingsScope
   const { label, value } = await readTeamAreaState(userId, scope, change);
   return { label, value };
 }
-export async function applyTeamArea(userId: UserId | number, scope: SettingsScope, change: TeamChange, expected: boolean, next: boolean, operation?: Receipt, restore?: ColumnVisibilitySnapshot): Promise<ColumnVisibilitySnapshot | undefined> {
-  const current = await readTeamAreaState(userId, scope, change); if (current.value !== expected) throw new Error(stale);
+export async function applyTeamArea(userId: UserId | number, scope: SettingsScope, change: TeamChange, expected: boolean, next: boolean, operation?: Receipt, restore?: ColumnVisibilitySnapshot, preRead?: TeamAreaState): Promise<ColumnVisibilitySnapshot | undefined> {
+  const current = preRead ?? await readTeamAreaState(userId, scope, change); if (current.value !== expected) throw new Error(stale);
   if (change.area === "notification-default") { await one((tx) => tx.userSetting.updateMany({ where: { userId, notification: expected }, data: { notification: next } }), operation); return undefined; }
   const projectId = scope.projectId; if (!projectId) throw new Error("Select a board first.");
   if (change.area === "column") return applyColumnChange(userId, projectId, numericId(change.target), expected, next, operation, restore);
