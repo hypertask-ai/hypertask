@@ -54,6 +54,7 @@ function fixture({ access = true, muted = false, existing = false } = {}) {
       },
     },
     task: {
+      findUnique: async () => ({ projectId: 15 }),
       findFirst: async ({ where, select }) => {
         assert.deepEqual(where, {
           id: 99,
@@ -74,7 +75,7 @@ function fixture({ access = true, muted = false, existing = false } = {}) {
   };
   stub("src/lib/prisma.ts", { default: database });
   stub("src/lib/auth/getSessionUser.ts", { getSessionUser: async () => ({ userId: 7 }) });
-  stub("src/lib/flags.ts", stubFlags({}));
+  stub("src/lib/flags.ts", { HTPR_11137_DIGEST_REMINDER_FIX_FLAG: "htpr-11137-digest-reminder-fix", ...stubFlags({ "htpr-11137-digest-reminder-fix": true }) });
   stub("src/utils/controllers/tasks/assertTaskAccess.ts", { userCanAccessTask: async () => access });
   stub("src/utils/controllers/tasks/myTasksSnooze.ts", { syncMyTasksSnoozeFromReminder: async () => {} });
   stub("src/lib/taskCardActions/writeLocks.ts", {
@@ -90,7 +91,7 @@ function fixture({ access = true, muted = false, existing = false } = {}) {
   stub("src/utils/controllers/notifications/creation-service/check-reminder_create-notification.ts", {
     default: async (_userId, _projectId, _taskId, payload) => database.notification.create({ data: payload }),
   });
-  for (const relativePath of ["src/app/api/queues/inboxReminder/route.ts", "src/lib/api/task-writes/appRoute.ts", "src/utils/controllers/reminders/invokeReminder.ts"]) {
+  for (const relativePath of ["src/app/api/queues/inboxReminder/route.ts", "src/lib/api/task-writes/appRoute.ts", "src/utils/controllers/reminders/reminderBoard.ts", "src/utils/controllers/reminders/invokeReminder.ts"]) {
     reloadModule(relativePath);
   }
   const jiti = require("jiti")(path.join(root, `tests/jiti-remind-7061-${++entryId}.cjs`), {

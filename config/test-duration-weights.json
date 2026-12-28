@@ -1719,7 +1719,7 @@
   "tests/htpr-9362-hide-active-view.test.cjs": 53,
   "tests/htpr-9364-agent-self-profile.test.cjs": 35,
   "tests/htpr-9365-remove-agent.test.cjs": 1296,
-  "tests/htpr-9367-feedback-reopen-friction.test.cjs": 169,
+  "tests/htpr-9367-feedback-reopen.test.cjs": 169,
   "tests/htpr-9381-app-smoke-trusted-flag-index.test.cjs": 1784,
   "tests/htpr-9383-area-click-scripts.test.cjs": 317,
   "tests/htpr-9387-ticket-nav-arrows.test.cjs": 37,

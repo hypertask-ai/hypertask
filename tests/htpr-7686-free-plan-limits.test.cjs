@@ -811,7 +811,7 @@ test("recurrence refusal retains the rule, passes the completer separately from 
   const { spawnNextRecurrence } = h.load("src/utils/controllers/tasks/spawnRecurrence.ts");
   assert.equal(await spawnNextRecurrence(900, null, 985, "acting-agent"), null);
   assert.equal(task.recurrence, "daily");
-  assert.deepEqual(mutations, [{ recurrence: null }, { recurrence: "daily" }]);
+  assert.deepEqual(mutations, []);
   assert.equal(creations[0].userId, 7);
   assert.equal(creations[0].actingUserId, 985);
   assert.equal(creations[0].actingAgentId, "acting-agent");
@@ -974,7 +974,7 @@ function uiAttachmentFixture(options = {}) {
     const routes = {
       comment: ["src/app/api/urls/addIntoTask/route.ts", "POST", { commentId: 44, urlsToAdd: [url] }],
       description: ["src/app/api/urls/addIntoTaskDesc/route.ts", "PUT", { taskId: 900, urlsToAdd: [url] }],
-      edit: ["src/pages/api/comments/updateComment.ts", "PUT", {
+      edit: ["src/app/api/comments/updateComment/route.ts", "PUT", {
         commentId: 44, creatorId: 985, taskId: 900, text: "Edited text", replaceAttachments: true,
         attachments: [{ fileSource: source, fileType: "application/octet-stream", fileName: "composer.bin", fileSize: "1" }],
       }],

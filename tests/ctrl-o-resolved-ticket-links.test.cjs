@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { load } = require('./task-route-loader.cjs');
+const { load, loadEndpoint } = require('./task-route-loader.cjs');
 
 const source = [
   { TaskId: 99, urlString: 'https://app.hypertask.ai/detail/project-15/1074?comment=7#comment-7', title: 'Bare label' },
@@ -43,7 +43,7 @@ function harness({ allowed = true, userId = 42, lookupFails = false, status = 20
   };
   const controller = load('src/utils/controllers/urls/fetchUrls.ts', mocks);
   mocks['@/utils/controllers/urls/fetchUrls'] = { ...controller, default: async () => ({ status, json: source.map(row => ({ ...row })) }) };
-  const handler = load('src/pages/api/urls/fetchUrls.ts', mocks).default;
+  const handler = loadEndpoint('urls/fetchUrls', mocks);
   async function request() {
     const res = { status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
     await handler({ method: 'GET', headers: {}, query: { taskId: '99', commentId: '' } }, res);

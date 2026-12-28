@@ -1,5 +1,5 @@
 const test = require("node:test"), assert = require("node:assert/strict");
-const { load } = require("./task-route-loader.cjs"), prismaClient = require("@prisma/client");
+const { load } = require("./task-route-loader.cjs"), prismaClient = require("@prisma/client"), { stubFlags } = require("./helpers/flags.cjs");
 const noop = async () => {};
 function loadMover(prisma, extra = {}) {
   return load("src/utils/controllers/tasks/moveToDifferentBoard.ts", {
@@ -102,7 +102,7 @@ test("moving strips non-member humans and agents and clears non-member waitingOn
   await mover.unAssignMembersNotInNewBoard(7, 20);
   assert.deepEqual(kept, []);
 });
-test("duplicateTags creates one destination label per value across the moved tree", async () => {
+test("with the label flag off, duplicateTags creates one destination label per value across the moved tree", async () => {
   const labels = [], taskLabelCreates = [], taskLabelDeletes = []; let labelId = 100;
   const taskLabels = new Map([[1, [{ id: 11, label: { value: "bug" } }, { id: 12, label: { value: "ui" } }]], [2, [{ id: 21, label: { value: "bug" } }]], [3, [{ id: 31, label: { value: "ui" } }, { id: 32, label: { value: "bug" } }]]]), prisma = {
     project: { findUnique: async () => ({ ownerId: 1 }) }, member: { findMany: async () => [] }, task: { findUnique: async () => null },
@@ -111,8 +111,8 @@ test("duplicateTags creates one destination label per value across the moved tre
     taskLabel: { findMany: async ({ where }) => taskLabels.get(where.taskId) ?? [], delete: async ({ where }) => taskLabelDeletes.push(where.id), create: async ({ data }) => taskLabelCreates.push(data) },
     label: { findFirst: async () => null, create: async ({ data }) => { labels.push(data); return { id: labelId++, value: data.value, projectId: data.projectId }; } },
   };
-  const mover = loadMover(prisma);
-  await mover.cleanupTaskAndNestedSubtasks({ id: 1, subTasks: [{ id: 2, subTasks: [{ id: 3, subTasks: [] }] }] }, 20);
+  const flag = "htpr-11158-board-move-labels", mover = loadMover(prisma, { "@/lib/flags": { HTPR_11158_BOARD_MOVE_LABELS_FLAG: flag, ...stubFlags({ [flag]: false }) } });
+  await mover.cleanupTaskAndNestedSubtasks({ id: 1, subTasks: [{ id: 2, subTasks: [{ id: 3, subTasks: [] }] }] }, 20, 7);
   assert.deepEqual(labels.map((label) => label.value), ["bug", "ui"]);
   assert.ok(labels.every((label) => label.projectId === 20));
   assert.equal(taskLabelDeletes.length, 5); assert.equal(taskLabelCreates.length, 3);

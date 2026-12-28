@@ -38,8 +38,9 @@ export async function openAgentChat({ userId: viewerId, agentId: requestedAgentI
     return denied;
   }
 
+  const needsTeamId = agent.userId !== userId || !sessionId;
   const [agentTeamIds, teamIds] = await Promise.all([
-    getAgentTeamIds([agent.id]),
+    needsTeamId ? getAgentTeamIds([agent.id]) : Promise.resolve(new Map<string, string | null>()),
     agent.userId !== userId ? userTeamIds(userId) : Promise.resolve([]),
   ]);
   const teamId = agentTeamIds.get(agent.id) ?? null;
@@ -65,6 +66,10 @@ export async function openAgentChat({ userId: viewerId, agentId: requestedAgentI
     if (existing) {
       const access = await loadUserAgentChatSession({ sessionId: existing.id, userId, sidebarProjectId, actingAgentId, select: {} });
       if (!access.ok) return denied;
+      if (!newSession) {
+        await ensureChatParticipant(existing.id, userId);
+        return { ok: true as const, session: { id: existing.id } };
+      }
     }
   }
   const agentSessionKey = newSession ? randomUUID() : "default";
