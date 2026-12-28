@@ -384,7 +384,7 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
         ) {
           return null
         }
-        const team = await getManagementKeyTeam(user.id, agentTeamId)
+        const team = await getManagementKeyTeam(user.id as UserId, agentTeamId)
         if (!team || team.id !== agentTeamId || team.accessBinding !== rawAgentTeamAccessBinding) {
           return null
         }

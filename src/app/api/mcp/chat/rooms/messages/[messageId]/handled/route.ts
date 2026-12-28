@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 
 import { loadAgentTokenRoom } from "@/lib/agents/roomAccess";
+import type { AgentId } from "@/lib/ids";
 import { markAgentRoomMessageHandled } from "@/lib/agents/roomService";
 import type { AgentId } from "@/lib/ids";
 
@@ -39,7 +40,7 @@ export async function POST(
   });
   if (
     !delivery ||
-    !(await loadAgentTokenRoom(delivery.message.roomId, ctx.agentId, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }))
+    !(await loadAgentTokenRoom(delivery.message.roomId, ctx.agentId as AgentId, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }))
   ) {
     return NextResponse.json(
       { success: false, error: "Pending room message not found" },

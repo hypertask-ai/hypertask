@@ -1,12 +1,12 @@
-import type { ProjectId } from "@/lib/ids";
+import type { Project } from "@prisma/client";
 
 type TaskRelations = {
-  projectId: ProjectId | number;
+  projectId: Project["id"];
   parentTask?: {
-    projectId: ProjectId | number;
-    subTasks?: { projectId: ProjectId | number }[];
+    projectId: Project["id"];
+    subTasks?: { projectId: Project["id"] }[];
   } | null;
-  subTasks?: { projectId: ProjectId | number }[];
+  subTasks?: { projectId: Project["id"] }[];
 };
 
 export function stripForeignTaskRelations<T extends TaskRelations>(task: T): T {

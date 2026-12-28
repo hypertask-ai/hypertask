@@ -1,4 +1,5 @@
 import type { useLandingSectionReadiness } from "./landingBoardLifecycle";
+import type { ProjectId } from "@/lib/ids";
 
 import { useLandingSectionState } from "./useLandingSectionState";
 import { useCommittedBoardReadinessTrace } from "./LandingPageShared";
@@ -213,6 +214,6 @@ export type SectionCompProps = {
   _localDatabasePilotEnabled:boolean,
   _boardLayout:"board" | "table",
   _readinessSource:"indexeddb" | "network" | "unknown",
-  _readinessProjectId:number,
+  _readinessProjectId:ProjectId,
   _readinessRouteEntryId:number,
 };

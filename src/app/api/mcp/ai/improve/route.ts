@@ -75,8 +75,8 @@ export async function POST(request: NextRequest) {
     }
 
     const teamContext = await getProjectTeamProviderContext(
-      input.project_id,
-      userId, ctx.agentId, ctx.teamScope
+      input.project_id as ProjectId,
+      userId, ctx.agentId as AgentId | null, ctx.teamScope
     ) as { projectId: ProjectId | null; teamId: TeamId | null; settings: unknown };
     if (!isAiFeatureEnabled("improveWriting", teamContext.settings)) {
       return NextResponse.json(

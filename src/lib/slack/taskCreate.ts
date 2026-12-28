@@ -126,7 +126,7 @@ export async function createSlackTaskFromThread(
       {
         botToken,
         channelId: event.channelId,
-        teamId: install.teamId,
+        teamId: install.teamId as TeamId,
         threadTs: event.threadTs,
         userNameCache: new Map(),
       },
@@ -135,11 +135,11 @@ export async function createSlackTaskFromThread(
     if (!source.transcript) throw new Error("Slack thread had no readable messages");
 
     const draft = await writeSlackTaskDraft({
-      actorUserId: actor.user.id,
+      actorUserId: actor.user.id as UserId,
       aiProviderSettings: install.team.aiProviderSettings,
       permalink: source.permalink,
-      projectId: project.id,
-      teamId: install.teamId,
+      projectId: project.id as ProjectId,
+      teamId: install.teamId as TeamId,
       transcript: source.transcript,
     });
     destinationProjectId = project.id;
@@ -212,11 +212,11 @@ export async function createSlackTaskFromThread(
 }
 
 async function writeSlackTaskDraft(input: {
-  actorUserId: number;
+  actorUserId: UserId;
   aiProviderSettings: unknown;
   permalink: string;
-  projectId: ProjectId | number;
-  teamId: TeamId | string;
+  projectId: ProjectId;
+  teamId: TeamId;
   transcript: string;
 }): Promise<{ description: string; title: string }> {
   const defaultContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ trustedTeamId: input.teamId, userId: input.actorUserId }) : { haiku55Enabled: false, byok: undefined };

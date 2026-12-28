@@ -8,8 +8,15 @@ export type MyTasksSnoozeAnnotation = {
   currentUserSnoozeUntil: string | null;
 };
 
+export type MyTasksSnoozeAssignee = {
+  id: number;
+  userId: UserId;
+  agentId?: AgentId | null;
+  snoozeUntil?: Date | string | null;
+};
+
 export function myTasksActiveSnoozeWhere(
-  userId: UserId | number,
+  userId: UserId,
   now: Date = new Date(),
 ): Prisma.TaskWhereInput {
   return {
@@ -67,16 +74,11 @@ export function omitAssigneeSnoozeUntil<T extends { snoozeUntil?: unknown }>(
 
 export function annotateMyTasksSnoozeFields<
   T extends {
-    assignees?: Array<{
-      id: number;
-      userId: UserId | number;
-      agentId?: AgentId | string | null;
-      snoozeUntil?: Date | string | null;
-    }>;
+    assignees?: MyTasksSnoozeAssignee[];
   },
 >(
   tasks: T[],
-  userId: UserId | number,
+  userId: UserId,
 ): Array<T & MyTasksSnoozeAnnotation> {
   return tasks.map((task) => {
     const assignees = task.assignees ?? [];

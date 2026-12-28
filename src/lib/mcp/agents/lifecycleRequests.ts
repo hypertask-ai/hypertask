@@ -133,7 +133,7 @@ export async function handleArchiveAgentRequest(
   }
 
   const agentScope = ctx.management?.teamId
-    ? agentWithinTeamWhere(ctx.management.teamId)
+    ? agentWithinTeamWhere(ctx.management.teamId as TeamId)
     : {}
 
   try {
@@ -206,7 +206,7 @@ export async function handlePatchAgentRequest(
   }
 
   const agentScope = ctx.management?.teamId
-    ? agentWithinTeamWhere(ctx.management.teamId)
+    ? agentWithinTeamWhere(ctx.management.teamId as TeamId)
     : {}
 
   let body: AgentPatchBody
