@@ -40,7 +40,7 @@ import { getProjectTeamProviderContext } from "@/app/api/ai/_lib/providerGate";
 import { isAiFeatureEnabled } from "@/lib/systemModelLadder";
 import type { JevDuplicateDraft } from "@/lib/ai/jevDuplicateCheck";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
-import { doneColumnTitles } from "@/lib/doneColumns";
+import { doneColumnTitles, type DoneColumnInput } from "@/lib/doneColumns";
 import prisma from "@/lib/prisma";
 import { BOARD_TEMPLATE_LIMIT } from "@/app/api/ai/_lib/boardTemplateContext";
 import { authorizeIndexedRows } from "@/lib/rag/authorizeIndexedRows";
@@ -301,6 +301,12 @@ export async function prepareTaskWriterRun(
         topK: 50,
       })
     : null;
+  const boardMetadata = boardResearchEnabled
+    ? loadTaskWriterBoardMetadata(body.projectId, customFieldDefinitions, boardLabels, { userId, agentId, teamScope }).catch((error) => {
+        console.error("[ai/task-writer] board vocabulary failed", error);
+        return null;
+      })
+    : Promise.resolve(null);
   const [
     currentTaskContext,
     relatedTaskContext,
@@ -332,17 +338,12 @@ export async function prepareTaskWriterRun(
       ? relatedTicketCandidates(ticketSearch, userId, agentId, teamScope, body.taskIds, jevDuplicate)
       : Promise.resolve(""),
     boardResearchEnabled
-      ? loadTaskWriterStyleExamples(body.projectId, { userId, agentId, teamScope }).catch((error) => {
+      ? boardMetadata.then((board) => loadTaskWriterStyleExamples(body.projectId, { userId, agentId, teamScope }, board?.sections)).catch((error) => {
           console.error("[ai/task-writer] style examples failed", error);
           return "";
         })
       : Promise.resolve(""),
-    boardResearchEnabled
-      ? loadTaskWriterBoardVocabulary(body.projectId, customFieldDefinitions, boardLabels, { userId, agentId, teamScope }).catch((error) => {
-          console.error("[ai/task-writer] board vocabulary failed", error);
-          return "";
-        })
-      : Promise.resolve(""),
+    boardMetadata.then((board) => board?.vocabulary ?? ""),
     Promise.resolve(
       createDocumentAttachmentSummary([...body.pdfs64, ...body.docx64])
     ),
@@ -472,36 +473,38 @@ export async function prepareTaskWriterRun(
   };
 }
 
-async function loadTaskWriterBoardVocabulary(projectId: ProjectId | number, customFields?: TaskWriterCustomFieldDefinition[], boardLabels?: { id: string; value: string | null }[], principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
+async function loadTaskWriterBoardMetadata(projectId: ProjectId | number, customFields?: TaskWriterCustomFieldDefinition[], boardLabels?: { id: string; value: string | null }[], principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
   const project = await prisma.project.findFirst({
     relationLoadStrategy: "join",
     where: { id: projectId, ...(principal?.teamScope != null ? projectContentAccessWhere(principal.userId, principal.agentId, principal.teamScope) : {}) },
     select: {
       title: true,
       description: true,
-      labels: { select: { value: true } },
+      ...(boardLabels === undefined ? { labels: { select: { value: true } } } : {}),
       section: {
         where: { deleted: false },
-        select: { section_title: true },
+        select: { section_title: true, isDone: true },
         orderBy: { ranking: "asc" },
       },
     },
   });
-  if (!project) return "";
-  return formatBoardVocabulary({
+  if (!project) return null;
+  const labelRows = boardLabels ?? (project as { labels?: { value: string | null }[] }).labels ?? [];
+  const vocabulary = formatBoardVocabulary({
     customFields,
     labels: boardLabels?.map(({ id, value }) => ({ id, name: value ?? "" })),
     projectTitle: project.title,
     projectDescription: project.description,
     sectionTitles: project.section.map((row) => row.section_title),
-    labelNames: project.labels
+    labelNames: labelRows
       .map((row) => row.value)
       .filter((value): value is string => Boolean(value)),
   });
+  return { vocabulary, sections: project.section };
 }
 
-async function loadTaskWriterStyleExamples(projectId: ProjectId | number, principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
-  const sections = await prisma.section.findMany({
+async function loadTaskWriterStyleExamples(projectId: ProjectId | number, principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal, loadedSections?: DoneColumnInput[]) {
+  const sections = loadedSections ?? await prisma.section.findMany({
     where: { projectId, deleted: false },
     select: { section_title: true, isDone: true },
   });
