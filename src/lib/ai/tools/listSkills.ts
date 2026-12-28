@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { assertProjectAccess } from "@/app/api/ai/_lib/customInstructions";
@@ -31,7 +32,7 @@ export function createListSkillsTool(context: ToolContext) {
           throw new Error("Account-global skills access denied");
         }
         if (input.project_id) {
-          await assertProjectAccess(user.id, input.project_id, actingAgentId, teamScope);
+          await assertProjectAccess(user.id as UserId, input.project_id as ProjectId, actingAgentId as AgentId | null | undefined, teamScope);
         }
         const skills = await prisma.aI_Skill.findMany({
           where: {

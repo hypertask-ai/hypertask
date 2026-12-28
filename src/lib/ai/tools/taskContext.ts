@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { findTaskByIdentifier } from "@/lib/mcp/tasks/resolveTask";
@@ -115,7 +116,7 @@ export function createTaskContextTool(context: ToolContext) {
           return { success: false, error: "Task not found or access denied" };
         }
 
-        const mappedTask = mapTaskToMcpGetResponse(task, user.id);
+        const mappedTask = mapTaskToMcpGetResponse(task, user.id as UserId);
         const comments = recentComments.reverse().map((comment) => {
           const agent = mapVisibleMcpAgent(
             comment.agent,

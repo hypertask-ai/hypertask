@@ -16,6 +16,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import generateRanking from "@/utils/generateRank";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
+import type { ProjectId, TaskId } from "@/lib/ids";
 import {
   LEARN_TUTORIAL_COLUMN_MOVE_EVENT,
   type LearnTutorialColumnMoveDetail,
@@ -199,8 +200,8 @@ const MoveToColumn: React.FC<Props> = ({ mode = "Others", moveTaskToColumnHandle
             {
               detail: {
                 fromSectionId: taskIdentity.sectionId,
-                projectId: taskIdentity.projectId,
-                taskId: taskIdentity.taskId,
+                projectId: taskIdentity.projectId as ProjectId,
+                taskId: taskIdentity.taskId as TaskId,
                 toSectionId: section.id,
                 title: section.section_title,
               },

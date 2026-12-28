@@ -1,3 +1,4 @@
+import type { TaskId } from "@/lib/ids";
 
 import { useRef } from "react";
 import { IAiCustomInstructions, IProject, IProjectsAll, IProjectView, ISection, ITask } from "@/models/model";
@@ -330,7 +331,7 @@ const UpdateKanban = () => {
     sectionId: number | null | undefined,
     _currentProject?: IProject | null,
   ) {
-    if (_currentUser?.id && taskId) refreshTaskDetailReadAfterWrite(queryClient, _currentUser.id, taskId, taskToReturn);
+    if (_currentUser?.id && taskId) refreshTaskDetailReadAfterWrite(queryClient, _currentUser.id, taskId as TaskId, taskToReturn);
 
     if (!taskId || !projectId || !sectionId) return;
     const { allData, projectToUpdateIndex } = getProjectIdxAndAllData(projectId)
@@ -545,7 +546,7 @@ const UpdateKanban = () => {
       if (_currentUser?.id) {
         if (status !== "Move") queryClient.removeQueries({ predicate: (query) => query.queryKey[0] === "boardTasks" && query.queryKey[2] === projectId });
         for (const id of tasksToDelete?.length ? tasksToDelete : [taskId]) {
-          refreshTaskDetailReadAfterWrite(queryClient, _currentUser.id, id, status === "Move" ? {} : { status });
+          refreshTaskDetailReadAfterWrite(queryClient, _currentUser.id, id as TaskId, status === "Move" ? {} : { status });
         }
       }
       console.timeEnd("refetchProject")
@@ -623,7 +624,7 @@ const UpdateKanban = () => {
     if (destinationSecIdx === -1) return;
 
     const destinationSection = sectionsToUpdate[destinationSecIdx];
-    if (_currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, _currentUser.id, itemId, { sectionId: destinationSectionId, section: destinationSection.section_title });
+    if (_currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, _currentUser.id, itemId as TaskId, { sectionId: destinationSectionId, section: destinationSection.section_title });
     ranking = options.insertAtEnd
       ? generateRanking(
           destinationSection.items[destinationSection.items.length - 1]?.ranking,

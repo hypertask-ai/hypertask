@@ -1,3 +1,4 @@
+import type { TaskId } from "@/lib/ids";
 import { z } from "zod";
 import { withQstashSignatureAppRouter } from "@/lib/qstash";
 import {
@@ -18,7 +19,7 @@ const POST = withQstashSignatureAppRouter(async (request) => {
     const job = parsed.data;
     console.log("🚀 ~ executing job:", job)
 
-    const result = await generateAndStoreTaskSummary(job.taskId);
+    const result = await generateAndStoreTaskSummary(job.taskId as TaskId);
     if (!result) {
       console.log("generateAndStoreTaskSummary returned empty");
       return Response.json({ skipped: true });

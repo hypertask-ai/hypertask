@@ -1,4 +1,4 @@
-import type { ProjectId } from '@/lib/ids'
+import type { AgentId, ProjectId, SectionId, UserId } from '@/lib/ids'
 import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { parseInt32IdOrNaN } from '@/lib/mcp/parseInt32Id'
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest, props: { params: Promise<Record
       if (roleError) return roleError
     }
     const user = ctx.user;
-    const projectId: ProjectId | number = parseInt32IdOrNaN(params.projectId)
+    const projectId = parseInt32IdOrNaN(params.projectId) as ProjectId
 
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
@@ -90,7 +90,7 @@ export async function POST(request: NextRequest, props: { params: Promise<Record
         { status: 400 }
       )
     }
-    const { title, after_section_id: afterSectionId } = input.data
+    const { title, after_section_id: afterSectionId } = input.data as { title: string; after_section_id?: SectionId }
 
     return await withIdempotentResponse(
       { request, operation: 'create_section', ctx, projectId, requestBody: body },
@@ -99,10 +99,10 @@ export async function POST(request: NextRequest, props: { params: Promise<Record
       {
         projectId,
         title,
-        userId: user.id,
+        userId: user.id as UserId,
         afterSectionId,
       },
-      ctx.agentId, ctx.teamScope
+      ctx.agentId as AgentId | null, ctx.teamScope
     )
 
     if (!result.success) {

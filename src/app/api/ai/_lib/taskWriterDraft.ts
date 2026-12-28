@@ -31,7 +31,7 @@ export async function generateTaskWriterDraft(
     boardLabelIds,
     brainLabels,
     urgentNote,
-  } = await prepareTaskWriterRun(body, userId, agentId, teamScope);
+  } = await prepareTaskWriterRun(body, userId as UserId, agentId as AgentId | null | undefined, teamScope);
   const preparedAt = Date.now();
 
   configureAiModelUsage(selected.model, {

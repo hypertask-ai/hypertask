@@ -1,4 +1,4 @@
-import type { ProjectId, TeamId, UserId } from "@/lib/ids";
+import type { ProjectId, SectionId, TeamId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
 import { createTask, validateProjectAccess } from "@/lib/mcp/tasks/services";
@@ -88,7 +88,7 @@ function ticketDescription(report: ErrorReport, firstSeen: string) {
   );
 }
 
-async function getBoardTarget(projectId: ProjectId | number, userId: UserId | number) {
+async function getBoardTarget(projectId: ProjectId, userId: UserId) {
   const configuredSectionTitle = process.env.ERROR_BOARD_SECTION_TITLE?.trim();
 
   const projectResult = await validateProjectAccess(projectId, userId);
@@ -118,7 +118,7 @@ async function getBoardTarget(projectId: ProjectId | number, userId: UserId | nu
 
   const target = {
     projectId,
-    sectionId: section.id,
+    sectionId: section.id as SectionId,
     sectionTitle: section.section_title,
     projectUniqueIdentifier,
     teamId: projectResult.project.teamId,
@@ -210,8 +210,8 @@ async function reportErrorTicket(report: ErrorReport) {
       return;
     }
 
-    const projectId = positiveEnvInt("ERROR_BOARD_PROJECT_ID", 1534);
-    const userId = positiveEnvInt("ERROR_REPORTER_USER_ID", 6);
+    const projectId = positiveEnvInt("ERROR_BOARD_PROJECT_ID", 1534) as ProjectId;
+    const userId = positiveEnvInt("ERROR_REPORTER_USER_ID", 6) as UserId;
     const target = await getBoardTarget(projectId, userId);
     const firstSeen = new Date().toISOString();
     trace("creating", {

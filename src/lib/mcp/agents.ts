@@ -23,7 +23,7 @@ export function mcpVisibleAgentSelect(userId: UserId | number, projectId?: Proje
     userId: true,
     visibility: true,
     members: {
-      where: accessibleAgentMembershipWhere(userId, projectId),
+      where: accessibleAgentMembershipWhere(userId as UserId, projectId as ProjectId | undefined),
       select: { projectId: true },
       ...(projectId === undefined ? {} : { take: 1 }),
     },
@@ -56,7 +56,7 @@ export function mapVisibleMcpAgent(
   userId: UserId | number,
   projectId: ProjectId | number,
 ): McpAgentSummary | undefined {
-  return agent && isAgentVisibleToUser(agent, userId, projectId)
+  return agent && isAgentVisibleToUser(agent, userId as UserId, projectId as ProjectId)
     ? mapMcpAgent(agent)
     : undefined;
 }

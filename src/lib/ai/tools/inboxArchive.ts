@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
@@ -32,13 +33,13 @@ export function createInboxArchiveTool(context: ToolContext) {
       execute: withToolErrors(async (input: z.infer<typeof inboxArchiveSchema>) => {
         sendStatus("hypertask_inbox_archive");
         {
-          const pending = input.confirmed ? await readPendingInboxArchive(user.id, context.confirmationSessionId) : null;
+          const pending = input.confirmed ? await readPendingInboxArchive(user.id as UserId, context.confirmationSessionId) : null;
           const notificationIds = input.notification_ids ?? pending?.notification_ids;
           if (!notificationIds) return { success: false, error: "No batch is pending. List and preview the intended messages first." };
           const ids = [...new Set(notificationIds)].sort((left, right) => left - right);
           const matchesPending = pending && JSON.stringify(ids) === JSON.stringify(pending.notification_ids);
           const listTokens = input.list_tokens ?? (matchesPending ? pending.list_tokens : []);
-          if (!await inboxListCoversBatch(user.id, context.confirmationSessionId, listTokens, ids)) {
+          if (!await inboxListCoversBatch(user.id as UserId, context.confirmationSessionId, listTokens, ids)) {
             return { success: false, error: "List this exact batch again and supply its list_tokens. Nothing was archived." };
           }
           const result = await prisma.$transaction(async (tx) => {
@@ -72,7 +73,7 @@ export function createInboxArchiveTool(context: ToolContext) {
               previewsIssuedThisRequest: context.bulkPreviewsIssued,
             });
             if (outcome === "preview") {
-              await recordPendingInboxArchive(user.id, context.confirmationSessionId, { notification_ids: ids, list_tokens: listTokens });
+              await recordPendingInboxArchive(user.id as UserId, context.confirmationSessionId, { notification_ids: ids, list_tokens: listTokens });
               return {
                 success: false,
                 confirmation_required: true,
@@ -96,7 +97,7 @@ export function createInboxArchiveTool(context: ToolContext) {
             };
           }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
           if (result.success) {
-            void broadcastInboxChange(user.id, { originUserId: user.id });
+            void broadcastInboxChange(user.id as UserId, { originUserId: user.id as UserId });
           }
           return sanitizeForJson(result);
         }
@@ -129,7 +130,7 @@ export function createInboxArchiveTool(context: ToolContext) {
           data: { status: "Archive", archivedAt },
         });
 
-        void broadcastInboxChange(user.id, { originUserId: user.id });
+        void broadcastInboxChange(user.id as UserId, { originUserId: user.id as UserId });
 
         return sanitizeForJson({ success: true, archived_count: result.count });
       }),

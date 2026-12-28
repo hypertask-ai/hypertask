@@ -7,7 +7,7 @@ import { AI_CHIP_EVENTS, AI_CHIP_MAX_CHIPS, AI_CHIP_SURFACES, AI_CHIP_TEXT_LIMIT
 import prisma from "@/lib/prisma";
 import { recordAiChipEvent } from "@/lib/telemetry/aiChatObservability";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
-import type { ProjectId, TaskId } from "@/lib/ids";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,21 +38,21 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
   const actingAgentId = (await getSessionUser(request.headers))?.agentId;
-  let projectId: ProjectId | number | null = null;
-  let taskId: TaskId | number | null = null;
+  let projectId: ProjectId | null = null;
+  let taskId: TaskId | null = null;
   if (parsed.data.taskId) {
     const task = await prisma.task.findFirst({ where: { id: parsed.data.taskId, project: getProjectWhere(viewer.id, actingAgentId) }, select: { id: true, projectId: true } });
     if (task) {
-      taskId = task.id;
-      projectId = task.projectId;
+      taskId = task.id as TaskId;
+      projectId = task.projectId as ProjectId;
     }
   } else if (parsed.data.projectId) {
     const project = await prisma.project.findFirst({ where: { id: parsed.data.projectId, AND: [getProjectWhere(viewer.id, actingAgentId)] }, select: { id: true } });
-    projectId = project?.id ?? null;
+    projectId = project?.id as ProjectId | undefined ?? null;
   }
 
   await recordAiChipEvent({
-    userId: viewer.id,
+    userId: viewer.id as UserId,
     event: parsed.data.event,
     surface: parsed.data.surface,
     chipType: parsed.data.chipType,

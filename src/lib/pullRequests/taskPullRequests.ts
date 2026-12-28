@@ -68,15 +68,15 @@ export interface PublicTaskPullRequest {
 }
 
 interface LinkTaskPullRequestInput {
-  taskId: TaskId | number;
-  userId: UserId | number;
-  agentId?: AgentId | string | null;
+  taskId: TaskId;
+  userId: UserId;
+  agentId?: AgentId | null;
   teamScope?: AgentTokenTeamScope | null;
   url: string;
   boardAuthorization?: (
-    projectId: ProjectId | number,
+    projectId: ProjectId,
     parsed: ParsedGithubPullRequestUrl,
-    userId: UserId | number,
+    userId: UserId,
   ) => Promise<string | null>;
   fetchMetadata?: (
     parsed: ParsedGithubPullRequestUrl,
@@ -86,9 +86,9 @@ interface LinkTaskPullRequestInput {
 }
 
 interface UnlinkTaskPullRequestsInput {
-  taskId: TaskId | number;
-  userId: UserId | number;
-  agentId?: AgentId | string | null;
+  taskId: TaskId;
+  userId: UserId;
+  agentId?: AgentId | null;
   teamScope?: AgentTokenTeamScope | null;
   db?: typeof prisma;
 }
@@ -325,7 +325,7 @@ export async function refreshTaskPullRequests(
   }: Pick<LinkTaskPullRequestInput, "db" | "fetchMetadata" | "boardAuthorization"> & { now?: Date; projectId?: ProjectId | number; userId?: UserId | number } = {},
 ): Promise<RefreshableTaskPullRequest[]> {
   const resolveBoardAuth = boardAuthorization ?? (projectId !== undefined && userId !== undefined
-    ? (boardId: ProjectId | number, parsed: ParsedGithubPullRequestUrl, reader: number) => boardPullRequestAuthorization(boardId, parsed, reader, { db })
+    ? (boardId: ProjectId, parsed: ParsedGithubPullRequestUrl, reader: UserId) => boardPullRequestAuthorization(boardId, parsed, reader, { db })
     : undefined);
   return Promise.all(pullRequests.map(async (pullRequest) => {
     if (
@@ -344,7 +344,7 @@ export async function refreshTaskPullRequests(
     try {
       const metadata = await fetchMetadata(
         parsed,
-        resolveBoardAuth && projectId !== undefined && userId !== undefined ? () => resolveBoardAuth(projectId, parsed, userId) : undefined,
+        resolveBoardAuth && projectId !== undefined && userId !== undefined ? () => resolveBoardAuth(projectId as ProjectId, parsed, userId as UserId) : undefined,
       );
       const checkState = metadata.checkState
         ?? (pullRequest.headSha === metadata.headSha
@@ -448,7 +448,7 @@ export async function linkTaskPullRequest({
   }
 
   const metadata = await fetchMetadata(parsed, () =>
-    boardAuthorization(authorizedTask.projectId, parsed, userId));
+    boardAuthorization(authorizedTask.projectId as ProjectId, parsed, userId));
 
   try {
     return await db.$transaction(async (transaction) => {

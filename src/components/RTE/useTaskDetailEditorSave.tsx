@@ -8,6 +8,7 @@ import { cancelPendingDraftUpdates } from "@/utils/api/Task Detail";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
 import { shouldSkipUnchangedMobileDescriptionSave } from "./draftSync";
+import type { TaskId, UserId } from "@/lib/ids";
 import { getLearnTutorialStorageKey, parseLearnTutorialState, shouldPreserveLearnTutorialInboxOnComment } from "@/lib/tutorial/learnTutorialState";
 import { snapshotDescriptionAttachments } from "@/lib/ai/autoDescriptionSuggestion";
 
@@ -162,13 +163,13 @@ export function useTaskDetailEditorSave(getContext: () => TaskDetailEditorContex
     const tutorialState = currentUser?.id
       ? parseLearnTutorialState(
           window.sessionStorage.getItem(
-            getLearnTutorialStorageKey(currentUser.id),
+            getLearnTutorialStorageKey(currentUser.id as UserId),
           ),
         )
       : null;
     const preserveTutorialInbox = shouldPreserveLearnTutorialInboxOnComment(
       tutorialState,
-      currentTask?.id,
+      currentTask?.id as TaskId | undefined,
     );
     return handleCallback(
       !preserveTutorialInbox &&

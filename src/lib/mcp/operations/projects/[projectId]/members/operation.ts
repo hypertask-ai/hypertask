@@ -1,4 +1,4 @@
-import type { ProjectId } from "@/lib/ids";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { reportMcpOperationCrash } from "@/lib/mcp/operationCrashReport";
 import { parseInt32IdOrNaN } from "@/lib/mcp/parseInt32Id";
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
@@ -127,7 +127,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       );
     }
     const user = ctx.user;
-    const projectId = parseInt32IdOrNaN(params.projectId);
+    const projectId = parseInt32IdOrNaN(params.projectId) as ProjectId;
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
         {
@@ -193,9 +193,9 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     if (ctx.agentId && !selfJoin) {
       const [delegationResult, scopeResult] = await Promise.allSettled([
         target.kind === "agent"
-          ? checkAgentBoardDelegation(ctx, target.agentId, { projectId })
+          ? checkAgentBoardDelegation(ctx, target.agentId as AgentId, { projectId })
           : requireRole(ctx, "admin"),
-        assertAgentBoardInviteScope(prisma.member, projectId, user.id, ctx.agentId),
+        assertAgentBoardInviteScope(prisma.member, projectId, user.id as UserId, ctx.agentId as AgentId),
       ]);
       const delegationError = settledValue(delegationResult);
       if (delegationError) return delegationError;

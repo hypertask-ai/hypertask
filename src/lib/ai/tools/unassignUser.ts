@@ -71,7 +71,7 @@ export function createUnassignUserTool(context: ToolContext) {
         ),
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_unassign_user");
-        return mutateTaskAssignees(input, "unassign");
+        return mutateTaskAssignees(input as typeof input & Parameters<typeof mutateTaskAssignees>[0], "unassign");
       }),
     }),
   };

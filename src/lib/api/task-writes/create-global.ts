@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId } from "@/lib/ids";
 import { verifyTaskAttachmentLinks } from "@/lib/storage/verifyTaskAttachmentLinks";
 import { isPlanLimitReachedError, isPlanLimitsEnabled, planLimitResponse } from "@/lib/planLimits";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
@@ -195,10 +196,10 @@ const route = (requestStartedAt: number) => taskWriteRoute({
           select: { id: true, userId: true, displayName: true, photoURL: true },
         }) : null;
         const labelActor = { id: userId, email: currentUser.email ?? "", displayName: currentUser.displayName, photoURL: currentUser.photoURL };
-        await mutateTaskLabels(taskId, projectId, { add: writerLabelIds, skipIfPresent: boardLabelIds }, labelActor, actingAgent);
+        await mutateTaskLabels(taskId as TaskId, projectId as ProjectId, { add: writerLabelIds, skipIfPresent: boardLabelIds }, labelActor, actingAgent);
         const writerBrainIds = writerBrain ? writerLabelIds.filter((id) => writerBrain!.ids.has(id)) : [];
         if (writerBrain && writerBrainIds.length) {
-          await mutateTaskLabels(taskId, projectId, { add: writerBrainIds, skipIfPresent: [...writerBrain.ids] }, labelActor, actingAgent);
+          await mutateTaskLabels(taskId as TaskId, projectId as ProjectId, { add: writerBrainIds, skipIfPresent: [...writerBrain.ids] }, labelActor, actingAgent);
         }
         result.json.taskLabels = await prisma.taskLabel.findMany({ where: { taskId }, include: { label: true }, relationLoadStrategy: "join" });
       }
@@ -489,7 +490,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
             ),
           );
         }
-        await persistAgentTaskCreatedPending(tx, task.id);
+        await persistAgentTaskCreatedPending(tx, task.id as TaskId);
         return {
           taskId: task.id,
           firstTaskPointerTaskId: currentProject?.firstTaskPointerTaskId ?? null,
@@ -520,7 +521,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
           },
         };
       }, creationChannelFromHeader(request.headers.get(CREATION_CHANNEL_HEADER)), analyticsAgentId, projectId);
-      newTask = created.result.task as TaskCreatedGlobally;
+      newTask = created.result.task as typeof created.result.task & TaskCreatedGlobally;
       boardWebhookDeliveryIds = created.boardWebhookDeliveryIds;
       priorityCreated = created.result.priority;
       estimateCreated = created.result.estimate;

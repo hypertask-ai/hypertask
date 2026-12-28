@@ -9,6 +9,7 @@ import {
   withMcpRouteMutationLease,
 } from "@/lib/mcp/routeWrapper";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
+import type { AgentId, UserId } from "@/lib/ids";
 import { findIdParamOutOfRange, idOutOfRangeMessage } from "@/lib/mcp/listParams";
 import { loadSessionUserRecord } from "@/lib/auth/sessionUserRecord";
 import { readTaskShare, shareTaskWithLink } from "@/lib/tasks/taskSharing";
@@ -84,7 +85,7 @@ export async function POST(request: NextRequest) {
       const currentUser = await loadSessionUserRecord(ctx.user.id);
       const result = await withMcpRouteMutationLease(
         prisma,
-        { agentId: ctx.agentId, userId: ctx.user.id },
+        { agentId: ctx.agentId as AgentId | null, userId: ctx.user.id as UserId },
         () => shareTaskWithLink({
           taskId: body.taskId,
           currentUser,

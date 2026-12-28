@@ -3,12 +3,13 @@ import type { IAgent, IEstimate, ITask, IUser, IPriority } from "@/models/model"
 import type { ITaskAssignedActivity, ITaskEstimateActivity, ITaskPriorityActivity } from "@/models/ActivityModels";
 import { waitUntil } from "@vercel/functions";
 import type { AgentId, CommentId, ProjectId, TaskId, UserId } from "@/lib/ids";
+import type { AgentWebhookActorInput } from "@/lib/agentWebhooks/outbox";
 import prisma from "@/lib/prisma";
 import { assignmentActivityUserSelect } from "@/utils/controllers/activities/createAssignedActivity";
 
 type TaskCreatedGlobally = Prisma.TaskGetPayload<{
   include: { project: true; parentTask: true; description_: true };
-}>;
+}> & { id: TaskId };
 
 type NormalizedTaskAssignee = {
   userId: UserId | number;
@@ -59,7 +60,7 @@ function schedulePostCreateWork({
           const result = await recoverPendingAgentTaskCreatedWebhook(task.id, {
             userId,
             agentId: agentId ?? null,
-          });
+          } as AgentWebhookActorInput);
           return result === "pending" ? "pending" as const : "ready" as const;
         },
       );
@@ -89,7 +90,7 @@ function schedulePostCreateWork({
     await markAgentTaskCreatedReady(task.id);
     await emitAgentTaskCreatedWebhook({
       taskId: task.id,
-      actor: { userId: originUserId, agentId: agentId ?? null },
+      actor: { userId: originUserId as UserId, agentId: agentId as AgentId | null | undefined ?? null },
     });
   }).catch((error) => {
     console.error("[task-create-global] agent task.created webhook failed", {
@@ -137,7 +138,7 @@ function schedulePostCreateWork({
         scheduleTaskSummaryGeneration({ taskId: task.id, agentId: agentId ?? null, ownerUserId: task.userId ?? userId }),
     ),
     import("@/lib/ai/labelClassifier").then(({ classifyNewTaskAiLabels }) =>
-      classifyNewTaskAiLabels(task.id, task.projectId),
+      classifyNewTaskAiLabels(task.id as TaskId, task.projectId as ProjectId),
     ),
     autoAssignWork.then(async () => {
       const { broadcastBoardChange } = await import("@/lib/realtime/server");

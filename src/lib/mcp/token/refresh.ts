@@ -1,4 +1,4 @@
-import type { AgentId } from '@/lib/ids'
+import type { AgentId, UserId } from '@/lib/ids'
 import { ServerError } from '@/lib/api/refusal'
 import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
@@ -138,7 +138,7 @@ export async function handleMcpTokenRefresh(
     revocationJti = legacyTokenRevocationJti(oldToken)
   }
 
-  const token = dependencies.createToken(user.id, user.email, '30d')
+  const token = dependencies.createToken(user.id as UserId, user.email, '30d')
   const decoded = jwt.decode(token) as jwt.JwtPayload | null
   if (!decoded?.exp) {
     throw new ServerError('Failed to decode refreshed MCP token expiration')
@@ -146,7 +146,7 @@ export async function handleMcpTokenRefresh(
 
   const claimed = await dependencies.claimRotation(
     revocationJti,
-    user.id,
+    user.id as UserId,
     new Date(oldDecoded.exp * 1000)
   )
   if (!claimed) {

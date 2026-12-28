@@ -15,7 +15,7 @@ import { taskDetailInclude } from "@/lib/mcp/tasks/mappers";
 import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server";
 import { buildMcpTaskUrl } from "@/lib/mcp/boards/links";
 
-import type { SectionId } from "@/lib/ids";
+import type { ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import { ResolveTaskForToolResult, resolveTaskForTool } from "@/lib/ai/tools/execution";
 import { buildActivityUser, applyPriorityUpdate, applyEstimateUpdate, sanitizeForJson, mapTaskToDetail } from "@/lib/ai/tools/helpers";
 
@@ -211,9 +211,9 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
 
     if (input.priority !== undefined) {
       const priorityResult = await applyPriorityUpdate(
-        task.id,
+        task.id as TaskId,
         input.priority,
-        user.id,
+        user.id as UserId,
         activityUser,
         { onlyIfUnchangedDefault: guards !== undefined },
       );
@@ -224,9 +224,9 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
 
     if (input.estimate !== undefined) {
       const estimateResult = await applyEstimateUpdate(
-        task.id,
+        task.id as TaskId,
         input.estimate,
-        user.id,
+        user.id as UserId,
         activityUser,
         { onlyIfUnchangedDefault: guards !== undefined },
       );
@@ -242,12 +242,12 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
       photoURL: userObj.photoURL,
     };
     if (input.labels !== undefined) {
-      await setTaskLabels(task.id, task.projectId, input.labels, labelActor);
+      await setTaskLabels(task.id as TaskId, task.projectId as ProjectId, input.labels, labelActor);
     }
     if (input.add_labels !== undefined || input.remove_labels !== undefined) {
       await mutateTaskLabels(
-        task.id,
-        task.projectId,
+        task.id as TaskId,
+        task.projectId as ProjectId,
         { add: input.add_labels, remove: input.remove_labels, ...(guards ? { onlyIfUnedited: true } : {}) },
         labelActor
       );
@@ -256,14 +256,14 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
     const finalTask = await prisma.task.findUnique({
       where: { id: task.id },
       relationLoadStrategy: "join",
-      include: taskDetailInclude(user.id),
+      include: taskDetailInclude(user.id as UserId),
     });
     if (!finalTask) {
       return { success: false, error: "Task updated but could not be retrieved" };
     }
 
     void broadcastBoardChange(finalTask.projectId, { originUserId: user.id });
-    void broadcastTaskChange(finalTask.id, { originUserId: user.id });
+    void broadcastTaskChange(finalTask.id, { originUserId: user.id as UserId });
 
     if (context.provisionalTickets?.has(task.id)) {
       context.provisionalTickets.set(task.id, {
@@ -275,7 +275,7 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
 
     return sanitizeForJson({
       success: true,
-      task: mapTaskToDetail(finalTask, user.id),
+      task: mapTaskToDetail(finalTask, user.id as UserId),
       url: buildMcpTaskUrl(finalTask.projectId, finalTask.uniqueIndex),
       ...(sectionWarning ? { warning: sectionWarning } : {}),
     });

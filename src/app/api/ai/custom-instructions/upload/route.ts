@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { reportError } from "@/lib/errors/reportError";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -26,8 +27,8 @@ export async function POST(request: NextRequest) {
   try {
     const body = uploadRequestSchema.parse(await request.json());
     const result = await uploadCustomInstructionFiles({
-      userId: cookieUser.id,
-      projectId: body.projectId,
+      userId: cookieUser.id as UserId,
+      projectId: body.projectId as ProjectId,
       urls: body.URLs,
     });
 

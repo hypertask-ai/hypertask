@@ -1,6 +1,7 @@
 import type { Agent, Task } from "@prisma/client";
 import { scheduleJobById } from "@/lib/qstash";
 import { markTaskSummaryStale, resolveTaskSummaryOwner, taskSummaryOnViewEnabled } from "@/app/api/ai/_lib/taskSummaryFreshness";
+import type { TaskId } from "@/lib/ids";
 
 export interface IReq {
   taskId: Task["id"];
@@ -22,8 +23,8 @@ function buildJobId(taskId: Task["id"]) {
 
 export default async function scheduleTaskSummaryGeneration(req: IReq) {
   const { taskId, agentId } = req;
-  const summaryOnView = await taskSummaryOnViewEnabled(await resolveTaskSummaryOwner(taskId));
-  if (summaryOnView && (await markTaskSummaryStale(taskId))) return;
+  const summaryOnView = await taskSummaryOnViewEnabled(await resolveTaskSummaryOwner(taskId as TaskId));
+  if (summaryOnView && (await markTaskSummaryStale(taskId as TaskId))) return;
   if (!(typeof agentId === "string" && agentId.length > 0)) {
     if (req.activityOnlyOwnerId) {
       return;

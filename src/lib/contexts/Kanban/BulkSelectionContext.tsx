@@ -35,24 +35,24 @@ interface KanbanBulkSelectionContextValue {
   selectedCount: number;
   failedIds: Set<number>;
   isProcessing: boolean;
-  isSelected: (taskId: TaskId | number) => boolean;
+  isSelected: (taskId: TaskId) => boolean;
   toggleTaskSelection: (
-    taskId: TaskId | number,
-    sectionId?: SectionId | number,
+    taskId: TaskId,
+    sectionId?: SectionId,
     withRange?: boolean,
   ) => void;
   clearSelection: () => void;
   selectAll: () => void;
-  selectColumn: (sectionId?: SectionId | number) => void;
+  selectColumn: (sectionId?: SectionId) => void;
   openBulkCommand: (mode?: CommandMode) => void;
   archiveSelected: () => Promise<void>;
   moveSelected: (section: ISection) => Promise<void>;
-  moveSelectedToBoard: (projectId: ProjectId | number, sectionId: SectionId | number) => Promise<void>;
+  moveSelectedToBoard: (projectId: ProjectId, sectionId: SectionId) => Promise<void>;
   assignSelected: (assignee: Assignee, intent?: AssigneeIntent) => Promise<void>;
   labelSelected: (label: ILabel) => Promise<void>;
   handleBulkKeyDown: (
     event: KeyboardEvent,
-    focusedTaskId?: TaskId | number,
+    focusedTaskId?: TaskId,
     sequencePending?: boolean,
   ) => boolean;
 }
@@ -111,7 +111,7 @@ export const KanbanBulkSelectionProvider = ({
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [failedIds, setFailedIds] = useState<Set<number>>(new Set());
   const [isProcessing, setIsProcessing] = useState(false);
-  const anchorRef = useRef<{ sectionId: SectionId | number; taskId: TaskId | number } | null>(null);
+  const anchorRef = useRef<{ sectionId: SectionId; taskId: TaskId } | null>(null);
   const setShowCommands = useSetRecoilState(showCommandsAtom);
 
   const taskIdsBySection = useMemo(() => {
@@ -160,7 +160,7 @@ export const KanbanBulkSelectionProvider = ({
     setFailedIds(new Set());
   }, [items]);
 
-  const selectColumn = useCallback((sectionId?: SectionId | number) => {
+  const selectColumn = useCallback((sectionId?: SectionId) => {
     const latestTask = items.find((task) => task.id === latestTaskIdRef.current)
       ?? selectedTasks.at(-1);
     const targetSectionId = sectionId
@@ -174,7 +174,7 @@ export const KanbanBulkSelectionProvider = ({
 
   const toggleTaskSelection = useCallback(
     (
-      taskId: TaskId | number,
+      taskId: TaskId,
       sectionId = items.find((task) => task.id === taskId)?.sectionId,
       withRange = false,
     ) => {
@@ -194,7 +194,7 @@ export const KanbanBulkSelectionProvider = ({
         range.forEach((id) => next.add(id));
         return next;
       });
-      if (!range) anchorRef.current = { sectionId, taskId };
+      if (!range) anchorRef.current = { sectionId, taskId } as { sectionId: SectionId; taskId: TaskId };
       setFailedIds((current) => {
         if (!current.has(taskId)) return current;
         const next = new Set(current);
@@ -332,7 +332,7 @@ export const KanbanBulkSelectionProvider = ({
     [onMoveTask, runTaskOperation, selectedTasks.length],
   );
 
-  const moveSelectedToBoard = useCallback(async (projectId: ProjectId | number, sectionId: SectionId | number) => {
+  const moveSelectedToBoard = useCallback(async (projectId: ProjectId, sectionId: SectionId) => {
     if (isProcessing || selectedTasks.length === 0) return;
     const snapshot = selectedTasks;
     if (snapshot.length > BULK_MOVE_BOARD_LIMIT) {
@@ -404,7 +404,7 @@ export const KanbanBulkSelectionProvider = ({
   const handleBulkKeyDown = useCallback(
     (
       event: KeyboardEvent,
-      focusedTaskId?: TaskId | number,
+      focusedTaskId?: TaskId,
       sequencePending = false,
     ) => {
       if (event.defaultPrevented || returnIfModalOrInputActive()) return false;

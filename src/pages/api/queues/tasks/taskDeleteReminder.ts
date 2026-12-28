@@ -9,6 +9,7 @@ import Sugar from "sugar";
 import prisma from "@/lib/prisma";
 import { anyStatus } from "@/lib/db/softDeleteReads";
 import { stripForeignTaskRelations } from "@/lib/tasks/sameBoardRelations";
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
 import globalConstants from "@/lib/constants";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import {
@@ -175,7 +176,7 @@ async function updateTaskTreeStatus(
     if (taskIds.length === 0) throw new Error("Task not found")
 
     for (const id of taskIds) {
-      await assertAgentAssignmentChangeAllowed(tx, id, actingAgentId, actingUserId, {
+      await assertAgentAssignmentChangeAllowed(tx, id as TaskId, actingAgentId as AgentId | null, actingUserId as UserId | null, {
         allowHumanOverride: actingAgentId == null && actingUserId != null,
       })
     }
@@ -211,7 +212,7 @@ async function updateTaskTreeStatus(
     }
     if (isHumanOverride) {
       for (const id of taskIds) {
-        await cancelAgentMutationLeaseForHumanOverride(tx, id, actingUserId)
+        await cancelAgentMutationLeaseForHumanOverride(tx, id as TaskId, actingUserId as UserId)
       }
     }
     if (status === "Deleted") {

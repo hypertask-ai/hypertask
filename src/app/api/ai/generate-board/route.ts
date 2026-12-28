@@ -160,14 +160,14 @@ async function resolveTeamForUser(
   return ownedTeam ?? membership?.team ?? null;
 }
 
-async function selectOnboardingBoardModel(team: ResolvedTeam, userId: UserId | number) {
+async function selectOnboardingBoardModel(team: ResolvedTeam, userId: UserId) {
   return selectTaskWriterModel({
     teamId: team.id,
     userId,
     feature: "onboarding-board",
     aiFeature: "boardGeneration",
     teamContext: {
-      teamId: team.id,
+      teamId: team.id as TeamId,
       settings: team.aiProviderSettings,
     },
   });
@@ -224,7 +224,7 @@ async function generateBoardManifest({
   user: DbUser;
   abortSignal: AbortSignal;
 }) {
-  const selected = await selectOnboardingBoardModel(team, user.id);
+  const selected = await selectOnboardingBoardModel(team, user.id as UserId);
   const priorityList = priorityValues.join(", ");
 
   const { output } = await generateText({

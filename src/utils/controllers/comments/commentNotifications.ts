@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import type { CommentDependencies, CreateCommentParams } from './commentCreationTypes';
 
@@ -174,7 +175,7 @@ export async function createNotificationForComment(
     })),
   });
   for (const a of newAgents) {
-    void broadcastInboxChange(a.userId, { originUserId: creatorId });
+    void broadcastInboxChange(a.userId as UserId, { originUserId: creatorId as UserId });
   }
 }
 

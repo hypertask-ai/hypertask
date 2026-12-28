@@ -1,11 +1,11 @@
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
 import { type ToolSet } from "ai";
-import type { AgentId, UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import { withAdoptedAgentMutationLease } from "@/lib/mcp/tasks/agentMutationLeaseAdoption";
 import prisma from "@/lib/prisma";
 import { findTaskByIdentifier, validateTaskIdentifier, TaskIdentifierAmbiguityError } from "@/lib/mcp/tasks/resolveTask";
-import { type ToolTaskIdentifierInput, decideTaskIdentifierMatch } from "@/app/api/ai/chat/stream/bulkTools";
+import { type TaskIdentifierMatch, type ToolTaskIdentifierInput, decideTaskIdentifierMatch } from "@/app/api/ai/chat/stream/bulkTools";
 import { ToolExecutionRecorder, ToolStartRecorder, AuthedUser } from "@/lib/ai/chatStream/types";
 import { errorMessage } from "@/lib/ai/chatStream/errors";
 import { refuseReadAgentToolCall } from "@/lib/ai/tools/readAgentGate";
@@ -34,7 +34,7 @@ export function trackToolSetExecutions(
       try {
         const result = await withAdoptedAgentMutationLease(
           prisma,
-          leaseActor ?? {},
+          leaseActor as { agentId: AgentId; userId: UserId } | null ?? {},
           async () => execute(...args)
         );
         recordToolExecution({ name, result });
@@ -96,9 +96,14 @@ export type ResolveTaskForToolResult =
   | { task: ResolvedToolTask; error?: never }
   | { task: null; error?: string };
 
+type RawToolTaskIdentifierInput = Omit<ToolTaskIdentifierInput, "task_id" | "project_id"> & {
+  task_id?: number;
+  project_id?: number;
+};
+
 export async function resolveTaskForTool(
   user: AuthedUser,
-  input: ToolTaskIdentifierInput
+  input: RawToolTaskIdentifierInput
 ): Promise<ResolveTaskForToolResult> {
   function settledValue<T>(result: PromiseSettledResult<T>): T {
     if (result.status === "rejected") throw result.reason;
@@ -147,16 +152,16 @@ export async function resolveTaskForTool(
           })
           : Promise.resolve(null),
       ]);
-      const ticketMatch = settledValue(ticketMatchResult);
-      const taskMatch = settledValue(taskMatchResult);
+      const ticketMatch = settledValue(ticketMatchResult) as TaskIdentifierMatch | null;
+      const taskMatch = settledValue(taskMatchResult) as TaskIdentifierMatch | null;
       const unscopedTaskMatch =
         hasTaskId && hasProjectId && !taskMatch
-          ? await findTaskByIdentifier(user, { task_id: input.task_id })
+          ? await findTaskByIdentifier(user, { task_id: input.task_id }) as TaskIdentifierMatch | null
           : null;
       const decision = decideTaskIdentifierMatch({
-        taskId: hasTaskId ? input.task_id : undefined,
+        taskId: hasTaskId ? input.task_id as TaskId | undefined : undefined,
         ticketNumber,
-        projectId: hasProjectId ? input.project_id : undefined,
+        projectId: hasProjectId ? input.project_id as ProjectId | undefined : undefined,
         taskMatch,
         ticketMatch,
         unscopedTaskMatch,

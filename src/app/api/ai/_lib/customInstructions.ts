@@ -53,7 +53,7 @@ export class ProjectAccessError extends Error {
   }
 }
 
-export async function loadCustomInstructionText(projectId: ProjectId | number) {
+export async function loadCustomInstructionText(projectId: ProjectId) {
   const instruction = await prisma.aI_Custom_Instructions.findFirst({
     where: { projectId },
     select: { customInstruction: true },
@@ -61,7 +61,7 @@ export async function loadCustomInstructionText(projectId: ProjectId | number) {
   return instruction?.customInstruction ?? "";
 }
 
-export async function assertProjectAccess(userId: UserId | number, projectId: ProjectId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null, db: Pick<Prisma.TransactionClient, "project"> = prisma) {
+export async function assertProjectAccess(userId: UserId, projectId: ProjectId, agentId?: AgentId | null, teamScope?: AgentTokenTeamScope | null, db: Pick<Prisma.TransactionClient, "project"> = prisma) {
   const project = await db.project.findFirst({
     where: {
       id: projectId,
@@ -79,21 +79,21 @@ export async function assertProjectAccess(userId: UserId | number, projectId: Pr
 
 export async function withScopedProjectWrite<T>(
   principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal,
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   write: (db: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
   if (principal.teamScope == null) return write(prisma);
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId} FOR UPDATE`;
-    await assertProjectAccess(principal.userId, projectId, principal.agentId, principal.teamScope, tx);
+    await assertProjectAccess(principal.userId as UserId, projectId, principal.agentId as AgentId | null | undefined, principal.teamScope, tx);
     return write(tx);
   });
 }
 
 export async function uploadCustomInstructionFiles(args: {
-  userId: UserId | number;
-  projectId: ProjectId | number;
-  teamId?: TeamId | string | null;
+  userId: UserId;
+  projectId: ProjectId;
+  teamId?: TeamId | null;
   urls: string[];
 }) {
   const project = await assertProjectAccess(args.userId, args.projectId);
@@ -123,8 +123,8 @@ export async function uploadCustomInstructionFiles(args: {
         gatewayTags,
         {
           userId: args.userId,
-          teamId: project.teamId,
-          projectId: project.id,
+          teamId: project.teamId as TeamId | null,
+          projectId: project.id as ProjectId,
         }
       );
       const rows = buildCustomInstructionFileRows({
@@ -160,8 +160,8 @@ export async function uploadCustomInstructionFiles(args: {
 }
 
 export async function deleteCustomInstructionFile(args: {
-  userId: UserId | number;
-  projectId: ProjectId | number;
+  userId: UserId;
+  projectId: ProjectId;
   sourceUrl: string;
   fileIdToRemove?: number | null;
 }) {
@@ -192,11 +192,11 @@ export async function deleteCustomInstructionFile(args: {
 }
 
 export async function retrieveCustomInstructionFileContext(args: {
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   prompt: string;
   principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal;
 }) {
-  if (args.principal?.teamScope != null) await assertProjectAccess(args.principal.userId, args.projectId, args.principal.agentId, args.principal.teamScope);
+  if (args.principal?.teamScope != null) await assertProjectAccess(args.principal.userId as UserId, args.projectId, args.principal.agentId as AgentId | null | undefined, args.principal.teamScope);
   let boardMemoryEnabled = false;
   try {
     const configRows = await listCustomInstructionFileRows({
@@ -234,9 +234,9 @@ async function extractCustomInstructionText(
   gatewayApiKey?: string,
   gatewayTags?: AiGatewayTags,
   usageContext?: {
-    userId: UserId | number;
-    teamId?: TeamId | string | null;
-    projectId?: ProjectId | number | null;
+    userId: UserId;
+    teamId?: TeamId | null;
+    projectId?: ProjectId | null;
   }
 ) {
   const fileName = getFileNameFromUrl(url);
@@ -286,9 +286,9 @@ async function extractBinaryDocumentTextWithOpenAI(
   gatewayApiKey?: string,
   gatewayTags?: AiGatewayTags,
   usageContext?: {
-    userId: UserId | number;
-    teamId?: TeamId | string | null;
-    projectId?: ProjectId | number | null;
+    userId: UserId;
+    teamId?: TeamId | null;
+    projectId?: ProjectId | null;
   }
 ) {
   if (!gatewayApiKey && !isAiGatewayEnabled()) {

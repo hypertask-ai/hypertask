@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
 import { createTeam } from "@/utils/api/Homepage";
 import { markAsUnseen } from "@/utils/api/Inbox";
+import type { ProjectId } from "@/lib/ids";
 import { LEARN_TUTORIAL_COLUMN_CREATED_EVENT, type LearnTutorialColumnCreatedDetail } from "@/lib/tutorial/learnTutorialState";
 import globalConstants from "@/lib/constants";
 import { getActiveColumnsViewFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
@@ -314,7 +315,7 @@ export function createGeneralCommandActions(context: Context) {
               {
                 detail: {
                   columnId: createdSection.id,
-                  projectId: createdSection.projectId,
+                  projectId: createdSection.projectId as ProjectId,
                   title: createdSection.section_title,
                 },
               }

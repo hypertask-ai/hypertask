@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { broadcastInboxChange } from "@/lib/realtime/server";
@@ -82,8 +83,8 @@ export async function sweepStaleNudges(): Promise<number> {
         userIds,
       });
       for (const userId of userIds) {
-        void broadcastInboxChange(userId, {
-          originUserId: generalConfig.hyperAiId,
+        void broadcastInboxChange(userId as UserId, {
+          originUserId: generalConfig.hyperAiId as UserId,
         });
       }
     } catch (error) {

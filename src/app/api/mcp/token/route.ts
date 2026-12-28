@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids'
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 import { cookies, headers } from 'next/headers';
@@ -136,14 +137,14 @@ export async function POST(request: NextRequest) {
       try {
         const decoded = jwt.decode(mcpTokenCookie.value) as jwt.JwtPayload | null
         if (decoded?.jti && decoded.exp) {
-          await revokeTokenByJti(decoded.jti, user.id, new Date(decoded.exp * 1000))
+          await revokeTokenByJti(decoded.jti, user.id as UserId, new Date(decoded.exp * 1000))
         }
       } catch (error) {
         console.error('Error revoking previous token:', error)
       }
     }
 
-    const token = createMcpToken(user.id, dbUser.email, '30d')
+    const token = createMcpToken(user.id as UserId, dbUser.email, '30d')
 
     const decoded = jwt.decode(token) as jwt.JwtPayload
     const expiresAt = decoded.exp ? new Date(decoded.exp * 1000) : null
@@ -222,7 +223,7 @@ export async function DELETE(request: NextRequest) {
     } else if (decoded?.jti) {
       await revokeTokenByJti(
         decoded.jti,
-        ctx.user.id,
+        ctx.user.id as UserId,
         getTokenRevocationExpiry(decoded)
       )
     } else {

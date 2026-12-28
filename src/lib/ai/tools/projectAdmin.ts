@@ -14,6 +14,7 @@ import { PROJECT_ADMIN_MEMBER_UUID_PATTERN } from "@/lib/ai/tools/constants";
 import { withToolErrors } from "@/lib/ai/tools/execution";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
 
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import type { ToolContext } from "./context";
 
 export function createProjectAdminTool(context: ToolContext) {
@@ -152,13 +153,13 @@ export function createProjectAdminTool(context: ToolContext) {
         };
         const ctx = { user, agentId: actingAgentId, teamScope };
         const checkInviteScope = () =>
-          assertAgentBoardInviteScope(prisma.member, input.project_id, user.id, actingAgentId);
+          assertAgentBoardInviteScope(prisma.member, input.project_id as ProjectId, user.id as UserId, actingAgentId as AgentId);
         const agentChecks = actingAgentId
           ? await Promise.allSettled([
             validateProjectAccess(input.project_id, user.id, actingAgentId, teamScope),
             isProjectAdmin(user.id, input.project_id),
             typeof input.userToAdd === "string" && PROJECT_ADMIN_MEMBER_UUID_PATTERN.test(input.userToAdd)
-              ? checkAgentBoardDelegation(ctx, input.userToAdd, { projectId: input.project_id })
+              ? checkAgentBoardDelegation(ctx, input.userToAdd as AgentId, { projectId: input.project_id as ProjectId })
               : requireRole(ctx, "admin"),
             checkInviteScope(),
           ])

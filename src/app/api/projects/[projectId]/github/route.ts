@@ -8,7 +8,7 @@ import {
   getBoardGithubSettings,
   saveBoardGithubRepositories,
 } from "@/lib/github/boardRepositories";
-import type { ProjectId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -47,8 +47,8 @@ async function handle(request: NextRequest, context: RouteContext, mutation: boo
   }
   try {
     const settings = mutation
-      ? await saveBoardGithubRepositories(principal.userId, projectId, selection)
-      : await getBoardGithubSettings(principal.userId, projectId);
+      ? await saveBoardGithubRepositories(principal.userId as UserId, projectId as ProjectId, selection)
+      : await getBoardGithubSettings(principal.userId as UserId, projectId as ProjectId);
     return noStore(settings, 200);
   } catch (error) {
     if (error instanceof BoardGithubSettingsError) {

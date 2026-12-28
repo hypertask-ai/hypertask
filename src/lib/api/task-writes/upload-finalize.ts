@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -98,7 +99,7 @@ const route = taskWriteRoute({
       try {
         const attachment = await linkTaskAttachment(taskId, session.userId, receipt);
         try {
-          await broadcastTaskChange(taskId, { originUserId: session.userId });
+          await broadcastTaskChange(taskId, { originUserId: session.userId as UserId });
         } catch (error) {
           console.warn("[uploadFinalize] task realtime delivery failed", error);
         }

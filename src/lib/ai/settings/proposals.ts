@@ -34,7 +34,7 @@ export async function createSettingProposal(userId: UserId | number, sessionId: 
   if (!session) throw new Error("Open a personal AI chat first.");
   const current = await readSettingChange(userId, scope, change);
   if (current.value === change.value) throw new Error("That setting already has the requested value.");
-  const teamGrant = isTeamSettingChange(change) ? await issueTeamGrant(userId, scope, change, TTL_SECONDS) : undefined;
+  const teamGrant = isTeamSettingChange(change) ? await issueTeamGrant(userId as UserId, scope, change, TTL_SECONDS) : undefined;
   const proposal: SettingProposal = {
     id: randomUUID(), userId, sessionId, scope, change, label: current.label,
     before: current.value, after: change.value, status: "pending", ...(teamGrant ? { teamGrant } : {}),
@@ -51,7 +51,7 @@ export async function loadSettingProposal(userId: UserId | number, id: string) {
   if (!raw) throw new Error("This change expired or is not yours. Ask for a fresh proposal.");
   const proposal = JSON.parse(raw) as StoredProposal;
   if (proposal.userId !== userId || proposal.id !== id) throw new Error("Setting change not found.");
-  if (isTeamSettingChange(proposal.change)) await assertTeamSettingsEnabled(userId);
+  if (isTeamSettingChange(proposal.change)) await assertTeamSettingsEnabled(userId as UserId);
   const session = await prisma.chatSession.findFirst({ where: { id: proposal.sessionId, userId, agentId: null }, select: { id: true } });
   if (!session) throw new Error("Chat no longer available.");
   return proposal;

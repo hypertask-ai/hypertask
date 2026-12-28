@@ -16,7 +16,7 @@ import {
 } from "@/app/api/ai/_lib/sharedAllowance";
 import { isHaiku55Model } from "@/lib/aiModelOptions";
 import { identifyPrompt } from "@/lib/ai/prompts/registry";
-import { recordAiChatTurn } from "@/lib/telemetry/aiChatObservability";
+import { recordAiChatTurn, type AiChatTurnRecord } from "@/lib/telemetry/aiChatObservability";
 import { reportError } from "@/lib/errors/reportError";
 import { logAiUsage, type AiUsageRecord } from "./aiUsage";
 import type { ModelUsageContext, RuntimeProvider } from "./modelProviderTypes";
@@ -205,8 +205,8 @@ export function createUsageTracingMiddleware(
             ? [recordAnthropicMonthlySpend(row.costUsd)]
             : []),
           recordAiChatTurn({
-            ...row, traceId, latencyMs: row.latencyMs!, outcome,
-            teamId: row.teamId,
+            ...row as typeof row & Pick<AiChatTurnRecord, "userId" | "projectId" | "taskId" | "agentId">, traceId, latencyMs: row.latencyMs!, outcome,
+            teamId: row.teamId as AiChatTurnRecord["teamId"],
             teamAllowanceUsd: allowanceSnapshot?.allowanceUsd ?? null,
             teamAllowanceUsedUsd: allowanceSnapshot?.usedUsd ?? null,
             providerError: details,

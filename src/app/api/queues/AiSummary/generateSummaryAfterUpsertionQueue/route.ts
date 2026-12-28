@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { teamIdSchema, type TeamId } from "@/lib/ids";
+import { teamIdSchema, type TaskId, type TeamId } from "@/lib/ids";
 import { withQstashSignatureAppRouter } from "@/lib/qstash";
 import prisma from "@/lib/prisma"
 import { logPersonal } from "@/utils/controllers/logs/quietPersonalLog"
@@ -69,7 +69,7 @@ async function generateBatchSummaries(tasksBatch: ITaskLocal[], run: SummaryRun)
     await logPersonal(null, "processBatch", { count: tasksBatch.length, taskIds: tasksBatch.map((task) => task.id), }, tasksBatch)
     for (const task of tasksBatch) {
         try {
-            const summary = await generateAndStoreTaskSummary(task.id);
+            const summary = await generateAndStoreTaskSummary(task.id as TaskId);
             if (summary) run.done += 1;
             else run.skipped += 1;
         } catch (error) {

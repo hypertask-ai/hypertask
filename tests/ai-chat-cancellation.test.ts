@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { UserId } from "../src/lib/ids";
 
 import {
   acquireAiChatStreamLease,
@@ -99,7 +100,7 @@ function fakeRedis() {
 
 test("Stop is scoped to the exact user, chat, and stream attempt", async () => {
   const fake = fakeRedis();
-  await requestAiChatCancellation(6, "session-a", "assistant-a", "stream-a", async () => fake.redis);
+  await requestAiChatCancellation(6 as UserId, "session-a", "assistant-a", "stream-a", async () => fake.redis);
   assert.equal(fake.values.get("ai-chat:cancel:user:6:session:session-a:stream:stream-a"), "1");
   assert.equal(fake.values.get("ai-chat:cancel:user:6:session:session-a:stream:stream-b"), undefined);
 });
@@ -108,7 +109,7 @@ test("stream acquisition atomically registers the exact cancellable identity", a
   const fake = fakeRedis();
   fake.values.clear();
   const lease = await acquireAiChatStreamLease(
-    6,
+    6 as UserId,
     { sessionId: "session-a", streamId: "stream-a" },
     async () => fake.redis,
   );
@@ -124,11 +125,11 @@ test("stream acquisition atomically registers the exact cancellable identity", a
 test("an active stream observes Stop and the watcher can be closed", async () => {
   const fake = fakeRedis();
   let cancellations = 0;
-  const close = watchAiChatCancellation(fake.redis, 6, "session-a", "stream-a", () => {
+  const close = watchAiChatCancellation(fake.redis, 6 as UserId, "session-a", "stream-a", () => {
     cancellations += 1;
   }, 5);
 
-  await requestAiChatCancellation(6, "session-a", "assistant-a", "stream-a", async () => fake.redis);
+  await requestAiChatCancellation(6 as UserId, "session-a", "assistant-a", "stream-a", async () => fake.redis);
   await new Promise((resolve) => setTimeout(resolve, 20));
   close();
   assert.ok(cancellations >= 1);
@@ -152,14 +153,14 @@ test("no later tool can begin after Stop is observed", () => {
 test("the Redis fence atomically orders Stop before tool start", async () => {
   const fake = fakeRedis();
   const release = await acquireAiChatToolFence(
-    fake.redis, 6, "session-a", "stream-a",
+    fake.redis, 6 as UserId, "session-a", "stream-a",
   );
   assert.equal(fake.values.get("ai-chat:tool-active:user:6:session:session-a:stream:stream-a"), "1");
   await release();
 
-  await requestAiChatCancellation(6, "session-a", "assistant-a", "stream-a", async () => fake.redis);
+  await requestAiChatCancellation(6 as UserId, "session-a", "assistant-a", "stream-a", async () => fake.redis);
   await assert.rejects(
-    acquireAiChatToolFence(fake.redis, 6, "session-a", "stream-a"),
+    acquireAiChatToolFence(fake.redis, 6 as UserId, "session-a", "stream-a"),
     /cancelled before tool execution/,
   );
 });
@@ -167,27 +168,27 @@ test("the Redis fence atomically orders Stop before tool start", async () => {
 test("Stop and final persistence have one atomic winner", async () => {
   const stopped = fakeRedis();
   assert.equal(
-    await requestAiChatCancellation(6, "session-a", "assistant-a", "stream-a", async () => stopped.redis),
+    await requestAiChatCancellation(6 as UserId, "session-a", "assistant-a", "stream-a", async () => stopped.redis),
     "cancelling",
   );
   assert.equal(
-    await acquireAiChatCompletionFence(stopped.redis, 6, "session-a", "stream-a", "assistant-a"),
+    await acquireAiChatCompletionFence(stopped.redis, 6 as UserId, "session-a", "stream-a", "assistant-a"),
     null,
   );
 
   const completed = fakeRedis();
   const completionToken = await acquireAiChatCompletionFence(
-    completed.redis, 6, "session-a", "stream-a", "assistant-a",
+    completed.redis, 6 as UserId, "session-a", "stream-a", "assistant-a",
   );
   assert.ok(completionToken);
   assert.equal(
     await finishAiChatCompletionFence(
-      completed.redis, 6, "session-a", "assistant-a", completionToken,
+      completed.redis, 6 as UserId, "session-a", "assistant-a", completionToken,
     ),
     true,
   );
   assert.equal(
-    await requestAiChatCancellation(6, "session-a", "assistant-a", "stream-a", async () => completed.redis),
+    await requestAiChatCancellation(6 as UserId, "session-a", "assistant-a", "stream-a", async () => completed.redis),
     "completed",
   );
 });
@@ -195,16 +196,16 @@ test("Stop and final persistence have one atomic winner", async () => {
 test("a cancelled attempt does not cancel a retry with the same assistant UUID", async () => {
   const fake = fakeRedis();
   await requestAiChatCancellation(
-    6, "session-a", "assistant-a", "stream-a", async () => fake.redis,
+    6 as UserId, "session-a", "assistant-a", "stream-a", async () => fake.redis,
   );
 
   const retryFence = await acquireAiChatToolFence(
-    fake.redis, 6, "session-a", "stream-b",
+    fake.redis, 6 as UserId, "session-a", "stream-b",
   );
   await retryFence();
   assert.ok(
     await acquireAiChatCompletionFence(
-      fake.redis, 6, "session-a", "stream-b", "assistant-a",
+      fake.redis, 6 as UserId, "session-a", "stream-b", "assistant-a",
     ),
   );
 });
@@ -212,15 +213,15 @@ test("a cancelled attempt does not cancel a retry with the same assistant UUID",
 test("a failed persistence releases its claim for an idempotent retry", async () => {
   const fake = fakeRedis();
   const token = await acquireAiChatCompletionFence(
-    fake.redis, 6, "session-a", "stream-a", "assistant-a",
+    fake.redis, 6 as UserId, "session-a", "stream-a", "assistant-a",
   );
   assert.ok(token);
   await releaseAiChatCompletionFence(
-    fake.redis, 6, "session-a", "assistant-a", token,
+    fake.redis, 6 as UserId, "session-a", "assistant-a", token,
   );
   assert.ok(
     await acquireAiChatCompletionFence(
-      fake.redis, 6, "session-a", "stream-b", "assistant-a",
+      fake.redis, 6 as UserId, "session-a", "stream-b", "assistant-a",
     ),
   );
 });
@@ -228,12 +229,12 @@ test("a failed persistence releases its claim for an idempotent retry", async ()
 test("Stop waits for persistence to finalize before reporting completed", async () => {
   const fake = fakeRedis();
   const token = await acquireAiChatCompletionFence(
-    fake.redis, 6, "session-a", "stream-a", "assistant-a",
+    fake.redis, 6 as UserId, "session-a", "stream-a", "assistant-a",
   );
   assert.ok(token);
   let result: string | undefined;
   const stop = requestAiChatCancellation(
-    6, "session-a", "assistant-a", "stream-a", async () => fake.redis,
+    6 as UserId, "session-a", "assistant-a", "stream-a", async () => fake.redis,
   ).then((value) => {
     result = value;
   });
@@ -241,7 +242,7 @@ test("Stop waits for persistence to finalize before reporting completed", async 
   await new Promise((resolve) => setTimeout(resolve, 10));
   assert.equal(result, undefined);
   await finishAiChatCompletionFence(
-    fake.redis, 6, "session-a", "assistant-a", token,
+    fake.redis, 6 as UserId, "session-a", "assistant-a", token,
   );
   await stop;
   assert.equal(result, "completed");
@@ -250,17 +251,17 @@ test("Stop waits for persistence to finalize before reporting completed", async 
 test("the completion lease renews until persistence reaches a durable outcome", async () => {
   const fake = fakeRedis();
   const token = await acquireAiChatCompletionFence(
-    fake.redis, 6, "session-a", "stream-a", "assistant-a",
+    fake.redis, 6 as UserId, "session-a", "stream-a", "assistant-a",
   );
   assert.ok(token);
   const stopRenewal = keepAiChatCompletionFenceAlive(
-    fake.redis, 6, "session-a", "assistant-a", token, 2,
+    fake.redis, 6 as UserId, "session-a", "assistant-a", token, 2,
   );
   await new Promise((resolve) => setTimeout(resolve, 10));
   await stopRenewal();
   assert.equal(
     await finishAiChatCompletionFence(
-      fake.redis, 6, "session-a", "assistant-a", token,
+      fake.redis, 6 as UserId, "session-a", "assistant-a", token,
     ),
     true,
   );
@@ -269,11 +270,11 @@ test("the completion lease renews until persistence reaches a durable outcome", 
 test("Stop waits for a tool that won the fence before acknowledging", async () => {
   const fake = fakeRedis();
   const release = await acquireAiChatToolFence(
-    fake.redis, 6, "session-a", "stream-a",
+    fake.redis, 6 as UserId, "session-a", "stream-a",
   );
   let acknowledged: string | undefined;
   const stop = requestAiChatCancellation(
-    6, "session-a", "assistant-a", "stream-a", async () => fake.redis,
+    6 as UserId, "session-a", "assistant-a", "stream-a", async () => fake.redis,
   ).then((result) => {
     acknowledged = result;
   });
@@ -281,7 +282,7 @@ test("Stop waits for a tool that won the fence before acknowledging", async () =
   await new Promise((resolve) => setTimeout(resolve, 10));
   assert.equal(acknowledged, undefined);
   await assert.rejects(
-    acquireAiChatToolFence(fake.redis, 6, "session-a", "stream-a"),
+    acquireAiChatToolFence(fake.redis, 6 as UserId, "session-a", "stream-a"),
     /cancelled before tool execution/,
   );
   await release();
@@ -293,7 +294,7 @@ test("unknown and excessive Stop identities cannot allocate cancellation keys", 
   const fake = fakeRedis();
   assert.equal(
     await requestAiChatCancellation(
-      6, "session-a", "assistant-a", "unknown-a", async () => fake.redis,
+      6 as UserId, "session-a", "assistant-a", "unknown-a", async () => fake.redis,
     ),
     "unknown",
   );
@@ -304,12 +305,12 @@ test("unknown and excessive Stop identities cannot allocate cancellation keys", 
 
   for (let index = 1; index < 30; index += 1) {
     await requestAiChatCancellation(
-      6, "session-a", "assistant-a", `unknown-${index}`, async () => fake.redis,
+      6 as UserId, "session-a", "assistant-a", `unknown-${index}`, async () => fake.redis,
     );
   }
   assert.equal(
     await requestAiChatCancellation(
-      6, "session-a", "assistant-a", "unknown-over-limit", async () => fake.redis,
+      6 as UserId, "session-a", "assistant-a", "unknown-over-limit", async () => fake.redis,
     ),
     "limited",
   );
@@ -320,7 +321,7 @@ test("a registered stream must still own the active user lease", async () => {
   fake.values.set("ai-chat:stream-active:user:6", "lease-b");
   assert.equal(
     await requestAiChatCancellation(
-      6, "session-a", "assistant-a", "stream-a", async () => fake.redis,
+      6 as UserId, "session-a", "assistant-a", "stream-a", async () => fake.redis,
     ),
     "unknown",
   );

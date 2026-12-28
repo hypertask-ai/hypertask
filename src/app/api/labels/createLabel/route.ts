@@ -12,7 +12,7 @@ import {
   publishAgentWebhookDeliveries,
 } from '@/lib/agentWebhooks/outbox';
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-import type { ProjectId, TaskId } from "@/lib/ids";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import type { IUser } from "@/models/model";
 
 export const runtime = "nodejs";
@@ -77,14 +77,14 @@ const createLabel: TaskWriteRoute = async (request) => {
         const createdLabel= await prisma.label.create({
             data: { value, projectId, ai_prompt: aiPrompt },
         })
-        if (aiPrompt) scheduleBackfillAiLabel(createdLabel.id, userRow.id)
+        if (aiPrompt) scheduleBackfillAiLabel(createdLabel.id, userRow.id as UserId)
         void broadcastBoardChange(projectId, { originUserId: userObj.id })
         return NextResponse.json(createdLabel)
     }
     if (body.taskId == null) {
       return NextResponse.json({ message: "taskId is required" }, { status: 400 });
     }
-    const taskId = taskIdSchema.parse(body.taskId);
+    const taskId = taskIdSchema.parse(body.taskId) as TaskId;
     const { createdLabel, taskLabels, agentWebhookDeliveryIds } =
       await prisma.$transaction(async (tx) => {
         const lockedTasks = await tx.$queryRaw<Array<{ id: TaskId | number; projectId: ProjectId | number }>>`
@@ -128,7 +128,7 @@ const createLabel: TaskWriteRoute = async (request) => {
         });
         const agentWebhookDeliveryIds = await persistAgentTaskUpdatedWebhook(tx, {
           taskId,
-          actor: { userId: userObj.id, displayName: userObj.displayName },
+          actor: { userId: userObj.id as UserId, displayName: userObj.displayName },
           changes: {
             labels: {
               from: labelsBefore.map(({ label }) => ({ id: label.id, value: label.value })),
@@ -139,7 +139,7 @@ const createLabel: TaskWriteRoute = async (request) => {
         return { createdLabel, taskLabels, agentWebhookDeliveryIds };
       });
 
-    if (aiPrompt) scheduleBackfillAiLabel(createdLabel.id, userRow.id)
+    if (aiPrompt) scheduleBackfillAiLabel(createdLabel.id, userRow.id as UserId)
 
     try {
       await publishAgentWebhookDeliveries(agentWebhookDeliveryIds);

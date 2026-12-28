@@ -1,4 +1,5 @@
 import type { CommentDependencies, CreateCommentParams } from './commentCreationTypes';
+import type { AgentId, CommentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import type { WebhookDelivery } from "@/lib/mcp/webhooks/events";
 import { findCommentWebhookAgentIds } from './agentCommentFanout';
 
@@ -66,7 +67,7 @@ export async function persistComment(
     agentRunSelection,
     agentRunReplayComment,
     extraBoardWebhookEvents = [],
-  } = params;
+  } = params as CreateCommentParams & { taskId: TaskId };
   return prisma.$transaction(async (tx) => {
     if (agentRunReplayComment && teamScope == null) {
       return loadAgentRunReplayComment(tx.comment, {
@@ -284,7 +285,7 @@ export async function persistComment(
         task: {
           id: taskId,
           ticketNumber: currentTask.ticketNumber,
-          projectId: currentTask.projectId,
+          projectId: currentTask.projectId as ProjectId,
           title: currentTask.title,
         },
         comment: {
@@ -292,7 +293,7 @@ export async function persistComment(
           text: comment.text,
           createdAt: comment.createdAt.toISOString(),
         },
-        actor: { userId: creatorIdNum, agentId: agentId ?? null },
+        actor: { userId: creatorIdNum as UserId, agentId: agentId as AgentId | null | undefined ?? null },
       },
     };
     const boardEvents: WebhookDelivery[] = [
@@ -321,7 +322,7 @@ export async function persistComment(
       ...(await persistAgentWebhookEvents(tx, {
         event: "comment.created",
         agentIds: assignedAgentIds,
-        projectId: currentTask.projectId,
+        projectId: currentTask.projectId as ProjectId,
         taskId,
         ticketNumber: currentTask.ticketNumber,
         taskTitle: currentTask.title,
@@ -343,11 +344,11 @@ export async function persistComment(
     if (!agentId) {
       webhookDeliveryIds.push(
         ...(await persistAgentTaskRunPromptWebhooks(tx, {
-          projectId: currentTask.projectId,
+          projectId: currentTask.projectId as ProjectId,
           taskId,
           ticketNumber: currentTask.ticketNumber,
           taskTitle: currentTask.title,
-          commentId: comment.id,
+          commentId: comment.id as CommentId,
           commentHtml: text,
           actor: agentWebhookActor,
           excludeAgentIds: [

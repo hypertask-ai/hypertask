@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { reportError } from "@/lib/errors/reportError";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -55,7 +56,7 @@ export async function GET(request: NextRequest) {
       throw new Error("projectId must be a positive integer");
     }
     const [projectAccessResult, teamAccessResult] = await Promise.allSettled([
-      projectId ? assertProjectAccess(user.id, projectId) : Promise.resolve(),
+      projectId ? assertProjectAccess(user.id as UserId, projectId as ProjectId) : Promise.resolve(),
       teamId ? hasTeamMembershipAccess(user.id, teamId) : Promise.resolve(true),
     ]);
     settledValue(projectAccessResult);

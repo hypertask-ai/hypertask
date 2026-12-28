@@ -1,3 +1,4 @@
+import type { ProjectId, SectionId, UserId } from "@/lib/ids";
 import { z } from "zod";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
@@ -27,7 +28,7 @@ async function confirmProposal(
 ) {
   try {
     const sessionUser = await getSessionUser(request.headers);
-    const userId = sessionUser?.userId;
+    const userId = sessionUser?.userId as UserId | undefined;
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -188,8 +189,8 @@ async function confirmProposal(
       return fail("This agent may only read, so it cannot create tickets", 403);
     }
     const sectionCheck = await getSectionForTask(
-      proposal.targetProjectId,
-      proposal.targetSectionId,
+      proposal.targetProjectId as ProjectId,
+      proposal.targetSectionId as SectionId,
       userId
     );
     if (sectionCheck.error) {

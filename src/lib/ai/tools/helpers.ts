@@ -1,5 +1,6 @@
 import { mcpVisibleAgentSelect, mapVisibleMcpAgent } from "@/lib/mcp/agents";
 import { Prisma } from "@prisma/client";
+import type { Member } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { resolveAgentTeamScope } from "@/lib/auth/agentTeamScope";
@@ -16,7 +17,7 @@ import { normalizeMime } from "@/lib/mcp/attachments/constants";
 import { getViewUrl } from "@/utils/controllers/projects/views/viewsHelperAPIfunctions";
 import { sanitizeBoardFilters } from "@/utils/helperFunctions/Views/BoardFilterSanitizer";
 
-export const commentInclude = (userId: UserId | number, projectId: ProjectId | number) => ({
+export const commentInclude = (userId: UserId, projectId: ProjectId) => ({
   creator: {
     select: {
       id: true,
@@ -57,7 +58,7 @@ export function sanitizeForJson<T>(value: T): T {
   ) as T;
 }
 
-export async function getAccessibleProjectIds(userId: UserId | number) {
+export async function getAccessibleProjectIds(userId: UserId) {
   const projects = await prisma.project.findMany({
     where: {
       status: "Normal",
@@ -68,7 +69,7 @@ export async function getAccessibleProjectIds(userId: UserId | number) {
   return projects.map((project) => project.id);
 }
 
-export async function assertAccessibleProject(userId: UserId | number, projectId: ProjectId | number) {
+export async function assertAccessibleProject(userId: UserId, projectId: ProjectId) {
   const project = await prisma.project.findFirst({
     where: {
       id: projectId,
@@ -101,7 +102,7 @@ export function buildActivityUser(userObj: {
 
 export async function loadActingAgent(
   sessionId: string | undefined,
-  userId: UserId | number
+  userId: UserId
 ): Promise<{
   id: string;
   displayName: string;
@@ -142,9 +143,9 @@ export async function loadActingAgent(
 }
 
 export async function applyPriorityUpdate(
-  taskId: TaskId | number,
+  taskId: TaskId,
   priorityValue: string,
-  userId: UserId | number,
+  userId: UserId,
   activityUser: IUser,
   options: { onlyIfUnchangedDefault?: boolean } = {},
 ): Promise<{ error: string | null }> {
@@ -244,9 +245,9 @@ export async function applyPriorityUpdate(
 }
 
 export async function applyEstimateUpdate(
-  taskId: TaskId | number,
+  taskId: TaskId,
   estimateIndex: number,
-  userId: UserId | number,
+  userId: UserId,
   activityUser: IUser,
   options: { onlyIfUnchangedDefault?: boolean } = {},
 ): Promise<{ error: string | null }> {
@@ -342,7 +343,7 @@ export function normalizePriorityInput(priority?: string | string[]) {
   return Array.isArray(priority) ? priority : [priority];
 }
 
-export function mapTaskToMcpGetResponse(task: any, userId: UserId | number) {
+export function mapTaskToMcpGetResponse(task: any, userId: UserId) {
   const mapped = mapTaskToMcpGetResponseBase(task, userId);
   type TaskReference = { id: number } & Record<string, unknown>;
   const parentTask = (mapped as { parent_task?: TaskReference }).parent_task;
@@ -361,14 +362,14 @@ export function mapTaskToMcpGetResponse(task: any, userId: UserId | number) {
   };
 }
 
-export function mapTaskToDetail(task: any, userId: UserId | number) {
+export function mapTaskToDetail(task: any, userId: UserId) {
   return {
     ...mapTaskToDetailBase(task, userId),
     task_id: task.id,
   };
 }
 
-export function mapTaskSearchItem(task: any, userId: UserId | number) {
+export function mapTaskSearchItem(task: any, userId: UserId) {
   const agent = mapVisibleMcpAgent(task.agent, userId, task.projectId);
   return {
     id: task.id,
@@ -393,7 +394,7 @@ export const stripInlineDataUris = (html: string) =>
     ? html.replace(/\bdata:[^;,\s"')]+;base64,[A-Za-z0-9+/=]+/g, "[inline image]")
     : html;
 
-export function mapCommentToResponse(comment: any, userId: UserId | number, projectId: ProjectId | number) {
+export function mapCommentToResponse(comment: any, userId: UserId, projectId: ProjectId) {
   const agent = mapVisibleMcpAgent(comment.agent, userId, projectId);
   const hasAgentAttribution = Boolean(comment.agent || comment.agentDisplayName);
   const text = stripInlineDataUris(comment.text);
@@ -437,8 +438,8 @@ export function mapCommentToResponse(comment: any, userId: UserId | number, proj
 export function applyDurableCommentAttribution<T extends object>(
   mapped: T,
   comment: any,
-  userId: UserId | number,
-  projectId: ProjectId | number
+  userId: UserId,
+  projectId: ProjectId
 ): T {
   return overlayDurableAgentDisplayName(mapped, {
     hasAgentRow: Boolean(comment.agent),
@@ -468,8 +469,8 @@ export function mapDraftToResponse(draft: any) {
 }
 
 export function userHasProjectAccess(
-  project: { ownerId?: number | null; members?: { userId: UserId | number }[] } | null | undefined,
-  userId: UserId | number
+  project: { ownerId?: number | null; members?: Pick<Member, "userId">[] } | null | undefined,
+  userId: UserId
 ) {
   return Boolean(
     project &&
@@ -499,7 +500,7 @@ export async function findDraftWithAccess(draftId: number) {
 }
 
 export async function validateMentionUsers(
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   mentions:
     | {
       user_id: number;
@@ -514,7 +515,7 @@ export async function validateMentionUsers(
   );
 }
 
-export async function validateMentionUserIds(projectId: ProjectId | number, userIds: number[]) {
+export async function validateMentionUserIds(projectId: ProjectId, userIds: number[]) {
   if (userIds.length === 0) return null;
   const allowedMemberIds = await getMemberAndOwner(projectId);
   if (typeof allowedMemberIds === "string") {
