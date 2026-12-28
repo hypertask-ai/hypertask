@@ -146,7 +146,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       | null
       | undefined,
       body.aiFeature as TAiModelPreferenceSurface,
-      gatewayTags.teamId,
+      gatewayTags.teamId as TeamId | null | undefined,
     );
     const personalModelOptionId =
       personalIds.teamScoped ?? personalIds.global ?? null;

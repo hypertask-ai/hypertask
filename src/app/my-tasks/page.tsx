@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import ServerDrawnBoundary from "@/components/Common/ServerDrawnBoundary";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import type { UserId } from "@/lib/ids";
 import { savedCardParts } from "@/lib/kanban/savedCardParts";
 import { effectiveMyTasksScopes } from "@/lib/myTasksScopes";
 import { IUser } from "@/models/model";
@@ -82,7 +83,7 @@ export default async function Page({
         boards={myTasks.boards}
         accessibleProjectIds={accessibleProjectIds}
         nearestSnoozeUntil={myTasks.nearestSnoozeUntil ?? null}
-        currentUser={userObj}
+        currentUser={userObj as IUser & { id: UserId }}
         initialViews={views}
         initialViewId={initialViewId}
         cardParts={cardParts}

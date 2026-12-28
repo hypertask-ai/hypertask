@@ -12,6 +12,6 @@ export const detailsCardProjectSelect = {
 } satisfies Prisma.ProjectSelect;
 
 export const detailsCardAssignees = (userId: UserId | number) => ({
-  where: { OR: [{ agentId: null }, { agent: boardAgentVisibilityWhere(userId) }] },
+  where: { OR: [{ agentId: null }, { agent: boardAgentVisibilityWhere(userId as UserId) }] },
   select: { id: true, userId: true, agentId: true, user: { select: nameAndPhoto }, agent: { select: nameAndPhoto } },
 }) satisfies Prisma.Task$assigneesArgs;

@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import { reportMcpOperationCrash } from "@/lib/mcp/operationCrashReport";
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
@@ -71,9 +72,9 @@ export async function GET(request: NextRequest) {
 
     const [accessResult, customFieldsResult] = await Promise.allSettled([
       validateProjectAccess(
-        projectId,
-        auth.ctx.user.id,
-        auth.ctx.agentId, auth.ctx.teamScope
+        projectId as ProjectId,
+        auth.ctx.user.id as UserId,
+        auth.ctx.agentId as AgentId | null, auth.ctx.teamScope
       ),
       getCustomFieldsForProject(projectId),
     ]);
@@ -132,9 +133,9 @@ export async function POST(request: NextRequest) {
     const { project_id, name, type, options } = parsed.data;
 
     const access = await validateProjectAccess(
-      project_id,
-      auth.ctx.user.id,
-      auth.ctx.agentId, auth.ctx.teamScope
+      project_id as ProjectId,
+      auth.ctx.user.id as UserId,
+      auth.ctx.agentId as AgentId | null, auth.ctx.teamScope
     );
     if (access.error) {
       return NextResponse.json(

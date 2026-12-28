@@ -432,7 +432,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
       if (skillFollowupEnabled && !writerFailed && skills?.length) {
         setPendingFollowup({ taskId: task.id });
         void (async () => {
-          const result = await requestComposeSkillFollowup(task.id, skills, text);
+          const result = await requestComposeSkillFollowup(task.id as TaskId, skills, text);
           if (result) queryClient.setQueryData(["task-questions", "new-ticket", task.id], { questions: result.questions });
           const enriched = result
             ? composeTaskAssistantMessage(task.ticketNumber ?? `${project.uniqueIdentifier ?? "TASK"}-${task.uniqueIndex}`, false, Boolean(existingTaskId), splitResult ? { tasks: splitResult, failedTitles } : undefined, undefined, result.followup)
