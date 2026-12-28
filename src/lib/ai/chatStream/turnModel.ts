@@ -26,7 +26,7 @@ import { AuthedUser, ProviderId } from "@/lib/ai/chatStream/types";
 import { loadActingAgent } from "@/lib/ai/tools/helpers";
 import { resolveModelSelection, selectionFromModelOption, ModelSelection, defaultModelSelection, selectModel } from "@/lib/ai/chatStream/models";
 import type { AutoModelShadowTurn } from "@/lib/ai/jevAutoModelShadow";
-import type { UserId } from "@/lib/ids";
+import type { UserId, ProjectId } from "@/lib/ids";
 
 const autoModelShadowAllowed = (userId: UserId | number) => import("@/app/api/ai/_lib/autoModelShadow").then(({ autoModelShadowEnabled }) => autoModelShadowEnabled(userId)).catch((error: unknown) => {
   console.warn("[ai/chat/stream] Could not check the auto model shadow flag", error instanceof Error ? error.name : "unknown");
@@ -74,7 +74,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
     projectId: null,
     userId: dbUser.id,
   };
-  let usageProjectId: number | null = null;
+  let usageProjectId: ProjectId | null = null;
   let actingAgent: Awaited<ReturnType<typeof loadActingAgent>> = null;
   let teamProviderSettings: unknown;
   let trustedChatSessionId: string | null = null;
@@ -101,7 +101,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       sessionId: body.session_id,
     });
     const providerContext = buildChatProviderContext(
-      dbUser.id,
+      dbUser.id as UserId,
       chatTeamContext,
       requestedProjectId,
       body.teamId ?? undefined,

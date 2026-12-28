@@ -1,4 +1,4 @@
-import type { ProjectId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import { withScopedProjectWrite } from "@/app/api/ai/_lib/customInstructions";
@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const input = skillsImportOperation.restRequest.parse(await request.json());
-    const scope = await assertSkillScopeAccess(userId, input.scope, input.project_id, { userId, agentId: ctx.agentId, teamScope: ctx.teamScope });
+    const scope = await assertSkillScopeAccess(userId as UserId, input.scope, input.project_id as ProjectId | undefined, { userId, agentId: ctx.agentId, teamScope: ctx.teamScope });
     const parsed = await importSkillsFromGitHub(input.url);
     const selected = input.slugs
       ? parsed.filter((skill) => input.slugs?.includes(skill.slug))

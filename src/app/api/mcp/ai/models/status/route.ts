@@ -10,7 +10,7 @@ import prisma from "@/lib/prisma";
 import { providerRows } from "@/utils/controllers/teams/aiProviderSettingsView";
 import { getTeamAiSettingsForViewer } from "@/utils/controllers/teams/getTeamAiSettingsForViewer";
 import { reportAiRequestError } from "@/app/api/ai/_lib/aiErrorReport";
-import type { UserId } from "@/lib/ids";
+import type { UserId, AgentId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -71,8 +71,8 @@ async function readSettings(ctx: AuthContext, request: NextRequest) {
     const funding = await getTeamGatewayFunding({
       trustedTeamId: teamId,
       projectId: null,
-      userId: ctx.user.id,
-      agentId: ctx.agentId,
+      userId: ctx.user.id as UserId,
+      agentId: ctx.agentId as AgentId | null,
       teamScope: ctx.teamScope,
     }).catch((error: unknown) => {
       console.warn("[mcp ai models status] Could not read gateway funding", error instanceof Error ? error.name : "unknown");

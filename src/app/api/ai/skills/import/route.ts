@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { reportError } from "@/lib/errors/reportError";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -38,7 +39,7 @@ export async function POST(request: NextRequest) {
     const input = importSchema.parse(await request.json());
     const [teamAccessResult, scopeResult] = await Promise.allSettled([
       input.teamId ? hasTeamMembershipAccess(userId, input.teamId) : Promise.resolve(true),
-      assertSkillScopeAccess(userId, input.scope, input.projectId),
+      assertSkillScopeAccess(userId as UserId, input.scope, input.projectId as ProjectId | undefined),
     ]);
     if (!settledValue(teamAccessResult)) return NextResponse.json({ error: "Team access denied" }, { status: 403 });
     const scope = settledValue(scopeResult);

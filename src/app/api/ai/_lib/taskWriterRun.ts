@@ -148,7 +148,7 @@ function relatedTicketCandidates(
   return indexedRows.then(async (found) => {
     const { taskRows: rows } = await authorizeIndexedRows(found, [], { userId, agentId, teamScope });
     const loaded = new Set(taskIds.map(String));
-    const candidates = rows.filter((row) => !loaded.has(row.id)).slice(0, TASK_WRITER_RELATED_CANDIDATE_LIMIT);
+    const candidates = rows.filter((row) => !loaded.has(row.id)).slice(0, TASK_WRITER_RELATED_CANDIDATE_LIMIT) as Array<(typeof rows)[number] & { projectId: ProjectId }>;
     const block = formatRelatedTicketCandidates(candidates);
     const { jevDuplicateHint } = await import("@/lib/ai/jevDuplicateHint");
     const duplicateHint = await jevDuplicateHint({
@@ -253,7 +253,7 @@ export async function prepareTaskWriterRun(
     loadBoardFormat(),
     resolveSkills(body.PROMPT, {
       userId, agentId, teamScope,
-      projectId: body.projectId,
+      projectId: body.projectId as ProjectId,
     }),
   ]);
   const brainTools = boardLabels
@@ -269,7 +269,7 @@ export async function prepareTaskWriterRun(
     const [description, ...retrievalTexts] = await Promise.all(
       [body.taskDescription, ...body.userRetrievalTexts].map((text) => resolveSkills(
         text,
-        { userId, agentId, teamScope, projectId: body.projectId },
+        { userId, agentId, teamScope, projectId: body.projectId as ProjectId },
         async () => skillResolution.skills,
       )),
     );
@@ -535,7 +535,7 @@ async function loadTaskWriterStyleExamples(projectId: ProjectId, principal?: imp
 
   return formatStyleExamples(
     tasks.map((task) => ({
-      projectId: task.projectId,
+      projectId: task.projectId as ProjectId,
       uniqueIndex: task.uniqueIndex,
       ticketNumber: task.ticketNumber,
       title: task.title,

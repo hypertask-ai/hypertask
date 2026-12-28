@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { warnIfAllowanceRefused } from "@/app/api/ai/_lib/allowanceRefusal";
 import { taskWriterSkillsSchema, MAX_SKILL_INPUT_LENGTH } from "@/lib/ai/taskWriterSkills";
@@ -144,8 +145,8 @@ async function taskQuestions(request: NextRequest, actionChipsFlag: boolean) {
       return NextResponse.json({ error: "Task not found" }, { status: 404 });
     }
 
-    const viewerId = viewer.id;
-    const taskProjectId = task.projectId;
+    const viewerId = viewer.id as UserId;
+    const taskProjectId = task.projectId as ProjectId;
     const taskProject = task.project;
     const description = convertHtmlToText(task.description_?.content ?? "");
     let skillContext: string | undefined;
@@ -170,7 +171,7 @@ async function taskQuestions(request: NextRequest, actionChipsFlag: boolean) {
         return skill.id === written.id && skill.slug === written.slug && skill.updatedAt.toISOString() === written.updatedAt;
       });
       if (!matchesWriter) return NextResponse.json({ questions: [] });
-      const cleaned = await resolveSkills(followupRequest.originalInput, { userId: viewer.id, projectId: task.projectId }, async () => resolved.skills);
+      const cleaned = await resolveSkills(followupRequest.originalInput, { userId: viewer.id as UserId, projectId: task.projectId as ProjectId }, async () => resolved.skills);
       skillContext = JSON.stringify({
         skills: resolved.skills.map(({ slug, name, body }) => ({ slug, name, body })),
         originalInput: cleaned.cleanedText,
@@ -310,7 +311,7 @@ async function taskQuestions(request: NextRequest, actionChipsFlag: boolean) {
       projectId: task.projectId,
     };
     const haikuByok = systemModel.model === "anthropic/claude-haiku-5.5" ? defaultContext.byok : undefined;
-    const model = defaultContext.haiku55Enabled ? resolveAutomaticAiModel(haikuByok?.provider === "claude" ? "claude" : haikuByok?.provider === "openrouter" ? "openrouter" : "gateway", haikuByok?.provider === "claude" ? "claude-haiku-5-5" : systemModel.model, haikuByok?.credential ?? gatewayApiKey, { haiku55Enabled: defaultContext.haiku55Enabled, lookup: { trustedTeamId: task.project.teamId, projectId: task.projectId, userId: viewer.id }, feature: "task-questions" }) : resolveLegacyAiModel("gateway", systemModel.model, gatewayApiKey);
+    const model = defaultContext.haiku55Enabled ? resolveAutomaticAiModel(haikuByok?.provider === "claude" ? "claude" : haikuByok?.provider === "openrouter" ? "openrouter" : "gateway", haikuByok?.provider === "claude" ? "claude-haiku-5-5" : systemModel.model, haikuByok?.credential ?? gatewayApiKey, { haiku55Enabled: defaultContext.haiku55Enabled, lookup: { trustedTeamId: task.project.teamId, projectId: task.projectId as ProjectId, userId: viewer.id as UserId }, feature: "task-questions" }) : resolveLegacyAiModel("gateway", systemModel.model, gatewayApiKey);
     configureAiModelUsage(model, {
       userId: viewer.id,
       teamId: task.project.teamId,

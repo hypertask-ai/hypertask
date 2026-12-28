@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const input = skillsCreateOperation.restRequest.parse(await request.json());
-    const scope = await assertSkillScopeAccess(userId, input.scope, input.project_id, { userId, agentId: ctx.agentId, teamScope: ctx.teamScope });
+    const scope = await assertSkillScopeAccess(userId as UserId, input.scope, input.project_id as ProjectId | undefined, { userId, agentId: ctx.agentId, teamScope: ctx.teamScope });
     const parsed = parseCreateInput(input);
     const write = (db: import("@prisma/client").Prisma.TransactionClient) => db.aI_Skill.create({
       data: {

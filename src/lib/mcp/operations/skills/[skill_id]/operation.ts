@@ -107,7 +107,7 @@ async function authenticate(request: NextRequest, requiresWrite = false) {
 async function loadSkill(userId: UserId | number, context: RouteContext, principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
   const params = skillsGetOperation.restRequest.safeParse(await context.params);
   if (!params.success) throw new RefusalError({ status: 400, reason: "invalid_field", field: "skill_id", message: "Invalid skill id" });
-  return getAccessibleSkill(userId, params.data.skill_id, principal);
+  return getAccessibleSkill(userId as UserId, params.data.skill_id, principal);
 }
 
 function parseUpdateFields(input: SkillsUpdateRestRequest, currentSlug: string) {

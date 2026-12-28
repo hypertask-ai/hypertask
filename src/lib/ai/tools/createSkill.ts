@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { assertSkillScopeAccess } from "@/app/api/ai/_lib/skillAccess";
@@ -32,9 +33,9 @@ export function createCreateSkillTool(context: ToolContext) {
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_create_skill");
         const scope = await assertSkillScopeAccess(
-          user.id,
+          user.id as UserId,
           input.scope,
-          input.project_id
+          input.project_id as ProjectId | undefined
         );
         const markdown = input.markdown ?? input.raw_markdown;
         let parsed;

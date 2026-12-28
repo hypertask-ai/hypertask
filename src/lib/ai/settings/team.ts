@@ -41,7 +41,7 @@ async function openTeam(userId: UserId, scope: SettingsScope, change: TeamSettin
 
 export async function issueTeamGrant(userId: UserId, scope: SettingsScope, change: TeamSettingChange, ttlSeconds: number): Promise<TeamSettingGrant> {
   const team = await openTeam(userId, scope, change);
-  return { teamId: team.id, accessBinding: team.accessBinding, expiresAt: Date.now() + ttlSeconds * 1000 };
+  return { teamId: team.id as TeamId, accessBinding: team.accessBinding, expiresAt: Date.now() + ttlSeconds * 1000 };
 }
 
 async function teamBoard(userId: UserId, teamId: TeamId, projectId: ProjectId | undefined) {

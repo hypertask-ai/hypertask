@@ -245,7 +245,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
         db: prisma,
         messageId: body.assistant_message_id,
         sessionId: body.session_id,
-        userId: dbUser.id,
+        userId: dbUser.id as UserId,
         content: chunks.join(""),
         linkify: linkifyTicketRefs,
         ...(ticketGroups && ticketRowsAllowed ? { ticketGroups } : {}),

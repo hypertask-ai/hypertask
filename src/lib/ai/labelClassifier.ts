@@ -100,7 +100,7 @@ export async function classifyTaskAgainstLabels(
 
   const model = resolveAutomaticAiModel("gateway", "anthropic/claude-haiku-5.5", gatewayApiKey, {
     haiku55Enabled: true,
-    lookup: { trustedTeamId: tags.teamId, projectId: tags.projectId, userId: tags.userId ?? 0 },
+    lookup: { trustedTeamId: tags.teamId, projectId: tags.projectId, userId: tags.userId ?? 0 as UserId },
     feature: "smart-label",
   });
   configureAiModelUsage(model, {

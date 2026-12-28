@@ -119,7 +119,7 @@ async function loadSkill(userId: UserId | number, context: RouteContext) {
   const { id: rawId } = await context.params;
   const id = Number(rawId);
   if (!Number.isInteger(id) || id <= 0) throw new Error("Invalid skill id");
-  return getAccessibleSkill(userId, id);
+  return getAccessibleSkill(userId as UserId, id);
 }
 
 function parseUpdateFields(input: z.infer<typeof updateSchema>, currentSlug: string) {

@@ -1,4 +1,4 @@
-import type { TeamId } from "@/lib/ids";
+import type { TeamId, UserId } from "@/lib/ids";
 import { randomUUID } from "node:crypto";
 import { streamText } from "ai";
 import { selectModel } from "@/lib/ai/chatStream/models";
@@ -218,7 +218,7 @@ async function executeModelCanary(signal: AbortSignal): Promise<ModelCanaryCount
       const definition = targets.find((target) => target.provider === provider)?.option;
       const info = definition && getAiModelDefinition(definition.modelKey);
       if (!info || info.provider === "custom" || !resolveTeamProviderEnabled(team.aiProviderSettings, info.provider)) continue;
-      const credential = await resolveTeamByokApiKey(provider, { trustedTeamId: team.id, userId: FEATURE_FLAG_QA_USER_ID });
+      const credential = await resolveTeamByokApiKey(provider, { trustedTeamId: team.id, userId: FEATURE_FLAG_QA_USER_ID as UserId });
       if (credential && !isVercelAiGatewayKey(credential)) credentials.set(`byok:${provider}`, credential);
     }
     if (credentials.size === 0) {

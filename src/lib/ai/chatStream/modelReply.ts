@@ -28,7 +28,7 @@ import { writeToolNames } from "@/lib/ai/tools/metadata";
 import type { StreamState } from "./streamState";
 
 export async function generateModelReply(state: StreamState, inputs: { instructions: string; messages: ModelMessage[]; tools: ToolSet; toolExecutions: ToolExecution[]; onContent?: (content: string) => void }) {
-  const { dbUser, heartbeatExecutionId, contextTaskId, streamCredential, streamModelOption, gatewayTags, usageProjectId, actingAgent } = state;
+  const { dbUser, heartbeatExecutionId, contextTaskId, streamCredential, streamModelOption, gatewayTags, usageProjectId, actingAgent } = state as StreamState & { dbUser: { id: UserId } };
   const { instructions, messages, tools, toolExecutions } = inputs;
   const heartbeatStepCapEnabled = Boolean(heartbeatExecutionId);
   const maxToolSteps = heartbeatStepCapEnabled ? 4 : MAX_TOOL_STEPS;
