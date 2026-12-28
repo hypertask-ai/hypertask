@@ -55,7 +55,7 @@ type AgentPatchBody = {
 export const agentLifecycleDeps: AgentLifecycleDeps = {
   mintToken: (userId, email, agentId, teamScope) =>
     createMcpToken(userId as number as UserId, email, undefined, agentId as string as AgentId, teamScope),
-  clearRuntime: (agentId) => clearAgentRuntimeSnapshot(agentId),
+  clearRuntime: (agentId) => clearAgentRuntimeSnapshot(agentId as string as AgentId),
   credentialFields: (token) => agentTokenCredentialFields(token),
   resolveTeamScope: (userId, agent) => resolveAgentTeamScope(userId, agent),
 }
