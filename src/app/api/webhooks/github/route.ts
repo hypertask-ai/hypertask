@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { agentIdSchema, userIdSchema } from "@/lib/identity";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
@@ -290,7 +291,7 @@ async function broadcastPullRequestChanges(
     }),
     ...[...taskIds].map((taskId) =>
       broadcastTaskChange(taskId, {
-        originUserId: generalConfig.hyperAiId,
+        originUserId: generalConfig.hyperAiId as UserId,
       }),
     ),
   ]);
@@ -710,7 +711,7 @@ export async function POST(request: NextRequest) {
           originUserId: generalConfig.hyperAiId,
         });
         await broadcastTaskChange(task.id, {
-          originUserId: generalConfig.hyperAiId,
+          originUserId: generalConfig.hyperAiId as UserId,
         });
       } catch (error) {
         console.warn("[GitHub webhook] Task moved, but a follow-up side effect failed", { taskId: task.id, error });
@@ -723,7 +724,7 @@ export async function POST(request: NextRequest) {
     if (assignmentsChanged && moved) {
       try {
         await broadcastTaskChange(task.id, {
-          originUserId: generalConfig.hyperAiId,
+          originUserId: generalConfig.hyperAiId as UserId,
         });
       } catch (error) {
         console.warn("[GitHub webhook] Task assignments changed, but realtime delivery failed", { taskId: task.id, error });
@@ -735,7 +736,7 @@ export async function POST(request: NextRequest) {
           originUserId: generalConfig.hyperAiId,
         });
         await broadcastTaskChange(task.id, {
-          originUserId: generalConfig.hyperAiId,
+          originUserId: generalConfig.hyperAiId as UserId,
         });
       } catch (error) {
         console.warn("[GitHub webhook] Task assignments changed, but realtime delivery failed", { taskId: task.id, error });

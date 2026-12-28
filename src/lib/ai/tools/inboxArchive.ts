@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
@@ -96,7 +97,7 @@ export function createInboxArchiveTool(context: ToolContext) {
             };
           }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
           if (result.success) {
-            void broadcastInboxChange(user.id, { originUserId: user.id });
+            void broadcastInboxChange(user.id as UserId, { originUserId: user.id as UserId });
           }
           return sanitizeForJson(result);
         }
@@ -129,7 +130,7 @@ export function createInboxArchiveTool(context: ToolContext) {
           data: { status: "Archive", archivedAt },
         });
 
-        void broadcastInboxChange(user.id, { originUserId: user.id });
+        void broadcastInboxChange(user.id as UserId, { originUserId: user.id as UserId });
 
         return sanitizeForJson({ success: true, archived_count: result.count });
       }),

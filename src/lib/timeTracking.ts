@@ -145,7 +145,7 @@ function notifyTimeChange(taskId: TaskId, projectId?: ProjectId) {
           select: { projectId: true },
         })
       )?.projectId;
-    await broadcastTimeChange(taskId, project);
+    await broadcastTimeChange(taskId, project as ProjectId | undefined);
   })().catch((error: unknown) => {
     console.warn("[timeTracking] Could not broadcast the time change", error instanceof Error ? error.message : "unknown");
   });

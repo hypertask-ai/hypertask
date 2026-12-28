@@ -298,7 +298,7 @@ export function createDraftTool(context: ToolContext) {
 
           await persistUrlsForDescription(draft.content, taskId);
           void broadcastBoardChange(draft.projectId, { originUserId: user.id });
-          void broadcastTaskChange(taskId, { originUserId: user.id });
+          void broadcastTaskChange(taskId, { originUserId: user.id as UserId });
 
           return sanitizeForJson({
             success: true,

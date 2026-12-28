@@ -263,7 +263,7 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
     }
 
     void broadcastBoardChange(finalTask.projectId, { originUserId: user.id });
-    void broadcastTaskChange(finalTask.id, { originUserId: user.id });
+    void broadcastTaskChange(finalTask.id, { originUserId: user.id as UserId });
 
     if (context.provisionalTickets?.has(task.id)) {
       context.provisionalTickets.set(task.id, {

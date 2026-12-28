@@ -4,7 +4,7 @@ import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { loadCurrentUser } from "@/lib/auth/currentUser";
 import { jsonError, unauthorized } from "@/lib/api/response";
-import type { AgentId, TaskId, UserId } from "@/lib/ids";
+import type { AgentId, TaskId, UserId, ProjectId } from "@/lib/ids";
 import { readJsonBody } from "@/lib/mcp/readJsonBody";
 import { parsePositiveInt } from "@/lib/parsePositiveInt";
 import { getProjectCycleOverview } from "@/lib/cycleService";
@@ -83,7 +83,7 @@ async function getTaskCycle(request: NextRequest) {
         take: 21,
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       }),
-      getProjectCycleOverview(task.projectId),
+      getProjectCycleOverview(task.projectId as ProjectId),
     ]);
     const page = cycles.slice(0, 20);
     const assignableIds = new Set(
@@ -136,7 +136,7 @@ async function setTaskCycle(request: NextRequest) {
       if (!task.project.cyclesEnabled) {
         return jsonError("Cycles are disabled for this board", 409);
       }
-      const overview = await getProjectCycleOverview(task.projectId);
+      const overview = await getProjectCycleOverview(task.projectId as ProjectId);
       if (cycleId !== overview?.current?.id && cycleId !== overview?.next?.id) {
         return jsonError("Only the current or next cycle can be assigned", 400);
       }
@@ -155,7 +155,7 @@ async function setTaskCycle(request: NextRequest) {
 
     const broadcasts = await Promise.allSettled([
       broadcastBoardChange(task.projectId, { originUserId: session.userId }),
-      broadcastTaskChange(task.id, { originUserId: session.userId }),
+      broadcastTaskChange(task.id, { originUserId: session.userId as UserId }),
     ]);
     for (const broadcast of broadcasts) {
       if (broadcast.status === "rejected") {

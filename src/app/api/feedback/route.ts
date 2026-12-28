@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { userIdSchema } from "@/lib/identity";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import prisma from "@/lib/prisma";
@@ -299,7 +300,7 @@ export async function POST(request: NextRequest) {
               fromUserId: user.id,
             },
           });
-          void broadcastInboxChange(user.id, { originUserId: user.id });
+          void broadcastInboxChange(user.id as UserId, { originUserId: user.id as UserId });
         }
       })
     );
