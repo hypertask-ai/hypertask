@@ -4,7 +4,7 @@ export type InboxSplitKey = `project:${number}` | `system:${string}`;
 
 export type InboxSplitIdentity = {
   project: string;
-  projectId?: ProjectId | number | null;
+  projectId?: ProjectId | null;
 };
 
 export const getInboxSplitKey = ({
@@ -22,7 +22,7 @@ export const getInitialInboxSplitIndex = ({
 }: {
   tabs: readonly InboxSplitIdentity[];
   split?: string;
-  projectId?: `${ProjectId}` | string;
+  projectId?: `${ProjectId}`;
   urlSelectionProcessed: boolean;
   defaultSelectionProcessed: boolean;
 }): number | null => {

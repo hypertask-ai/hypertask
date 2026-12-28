@@ -1,5 +1,6 @@
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js'
 import { observeFeedbackTools } from '@/lib/aiFeedback/automatic'
+import type { AgentId, UserId } from '@/lib/ids'
 import { getAgentRole } from '@/lib/mcp/agents/scopes'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import type { ManagementPermissions } from '@/lib/mcp/managementPermissions'
@@ -31,5 +32,5 @@ export async function buildCallerCatalog(
     ...(ctx && actAsAgentAvailable(ctx) ? { actAsAgent: true } : {}),
   }, CALLER_CATALOG_OPTIONS)
   const withChat = await appendAgentChatTools(selected, ctx)
-  return appendCodeModeTools(observeFeedbackTools(withChat, userId), userId, { ...options, agentId: ctx?.agentId })
+  return appendCodeModeTools(observeFeedbackTools(withChat, userId), userId as UserId, { ...options, agentId: ctx?.agentId as AgentId | null | undefined })
 }

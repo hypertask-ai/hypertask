@@ -141,10 +141,10 @@ export const fetchBoardTasks = async (
 }
 
 export const prefetchBoard = async (queryClient:any, projectId:number, userId:number):Promise<void> => {
-    if (isBoardTasksPayload(queryClient.getQueryData(BOARD_TASKS_KEY(projectId, userId)))) return
+    if (isBoardTasksPayload(queryClient.getQueryData(BOARD_TASKS_KEY(projectId as ProjectId, userId as UserId)))) return
     try {
         await queryClient.prefetchQuery({
-            queryKey: BOARD_TASKS_KEY(projectId, userId),
+            queryKey: BOARD_TASKS_KEY(projectId as ProjectId, userId as UserId),
             queryFn: () => fetchBoardTasks(projectId, userId),
             staleTime: 1000 * 60 * 5,
         })
@@ -186,7 +186,7 @@ export const loadBoardIntoCache = async (queryClient:any, projectId:number, user
     const existing = allData.updatedProjects[idx]
     if (isBoardPayloadHydrated(existing)) return existing
 
-    const warm = queryClient.getQueryData(BOARD_TASKS_KEY(projectId, userId))
+    const warm = queryClient.getQueryData(BOARD_TASKS_KEY(projectId as ProjectId, userId as UserId))
     const boardPayload = isBoardTasksPayload(warm) ? warm : await fetchBoardTasks(projectId, userId)
     return patchProjectIntoCache(queryClient, projectId, boardPayload, userId)
 }

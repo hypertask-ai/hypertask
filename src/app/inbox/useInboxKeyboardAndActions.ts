@@ -9,7 +9,7 @@ import { type InboxQueryPayload, type InboxTabMeta, isAIChatElementFocused } fro
 import { shouldPreserveNativeInboxTab } from "@/lib/inboxKeyboardNavigation";
 import { getInitialInboxSplitIndex } from "@/lib/inboxSplitSettings";
 import { matchesInboxSearch, resolveInboxGoTarget, resolveInboxTabTarget } from "@/app/inbox/inboxHelpers";
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { getLearnTutorialStorageKey, LEARN_TUTORIAL_STATE_UPDATED_EVENT, parseLearnTutorialState } from "@/lib/tutorial/learnTutorialState";
 import { updateInboxOptimistically } from "@/lib/inboxSync/optimistic";
 import type { Pages } from "@/hooks/MultiPages/Route/useHypertasksNavigate";
@@ -80,7 +80,7 @@ export const createUpdateUnseenNotification = ({ notifications, queryClient, acc
   async (notificationId: string) => {
     const notification = notifications?.notifications.find((item) => item.id === notificationId);
     if (!notification) return;
-    const cachePayload = updateInboxOptimistically({ queryClient, queryKey: inboxDataQueryKey(accountId), accountId,
+    const cachePayload = updateInboxOptimistically({ queryClient, queryKey: inboxDataQueryKey(accountId as UserId), accountId,
       mutation: { type: "set_seen", notificationId, seen: !notification.seen } });
     if (!cachePayload) return;
     setRows(cachePayload.structuredData.data);
@@ -126,8 +126,8 @@ export const useInitialInboxSplitSelection = ({
 }: InitialSplitDeps) => {
   useEffect(() => {
     if (window.location.pathname.startsWith("/detail/") && window.history.state?.cachedTaskDetail) return;
-    const initialSplitIndex = getInitialInboxSplitIndex({ tabs: tabs ?? [], split: preselectedSplit,
-      projectId: preselectedProject, urlSelectionProcessed: urlSelectionProcessed.current,
+    const initialSplitIndex = getInitialInboxSplitIndex({ tabs: tabs as Array<InboxTabMeta & { projectId: ProjectId | null }> | undefined ?? [], split: preselectedSplit,
+      projectId: preselectedProject as `${ProjectId}` | undefined, urlSelectionProcessed: urlSelectionProcessed.current,
       defaultSelectionProcessed: defaultSelectionProcessed.current });
     if (initialSplitIndex === null) return;
     if (preselectedProject || preselectedSplit) urlSelectionProcessed.current = true;

@@ -29,6 +29,7 @@ const SeededInboxSplit = dynamic(() => import("@/components/notifications/inboxS
 const ManageSplitsModal = dynamic(() => import("@/components/notifications/ManageSplitsModal"), { ssr: false });
 const RemindMeInbox = dynamic(() => import("@/components/notifications/inboxSplit/RemindMeInbox"), { ssr: false });
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
+import type { UserId } from "@/lib/ids";
 import FirstScreenMobileChrome from "@/components/Global/FirstScreenMobileChrome";
 
 import Link from "next/link";
@@ -103,7 +104,7 @@ const Inbox = ({
 }) => {
   const [archiveSafeRules, setArchiveSafeRules] = useState<InboxZeroRules | null>(null);
   const bulkBlockedInbox = true;
-  const snapshot = useFirstScreenSurface(currentUser.id);
+  const snapshot = useFirstScreenSurface(currentUser.id as UserId);
   const queryClient = useQueryClient();
   const [globalFocus, setGlobalFocus] = useRecoilState(globalNotificationFocusAtom);
   const preselectedProject = queryParams?.projectId;
@@ -208,7 +209,7 @@ const Inbox = ({
     toast(`${response.status === 200 ? "Starred" : "Unstarred"} Task ${notification.task?.ticketNumber?.toUpperCase()}`);
     const cachePayload = updateInboxOptimistically({
       queryClient,
-      queryKey: inboxDataQueryKey(currentUser.id),
+      queryKey: inboxDataQueryKey(currentUser.id as UserId),
       accountId: currentUser.id,
       mutation: {
         type: "set_saved_content",
@@ -218,12 +219,12 @@ const Inbox = ({
     });
     if (!cachePayload) return;
     _setNotifications(cachePayload.structuredData.data);
-    await queryClient.invalidateQueries({ queryKey: inboxDataQueryKey(currentUser.id), exact: true });
+    await queryClient.invalidateQueries({ queryKey: inboxDataQueryKey(currentUser.id as UserId), exact: true });
   };
 
   const undoHandler = async (data: any, toastId: string) => {
     await undoAction("UNDO_INBOX_ARCHIVE", data);
-    const undoQueryKey = data.queryKey ?? inboxDataQueryKey(currentUser.id);
+    const undoQueryKey = data.queryKey ?? inboxDataQueryKey(currentUser.id as UserId);
     await restoreInboxAfterUndo({
       queryClient,
       queryKey: undoQueryKey,

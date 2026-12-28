@@ -12,7 +12,7 @@ export function projectInboxFirstScreen({
   now: string;
   locale: string;
   split?: string;
-  projectId?: `${ProjectId}` | string;
+  projectId?: `${ProjectId}`;
 }) {
   const rows = notifications.map((row) => ({ ...row }));
   const nowMs = new Date(now).getTime();
@@ -20,7 +20,7 @@ export function projectInboxFirstScreen({
   const compact = getInboxTabs(rows, splitsNoImportant, showImportantSplit, nowMs, locale);
   const structuredData = resolveInboxStructuredData(rows, compact);
   const selectedSplit = getInitialInboxSplitIndex({
-    tabs: structuredData.tabs, split, projectId,
+    tabs: structuredData.tabs as Array<(typeof structuredData.tabs)[number] & { projectId: ProjectId | null }>, split, projectId,
     urlSelectionProcessed: false, defaultSelectionProcessed: false,
   });
   return { notifications: rows, structuredData, selectedSplit };
