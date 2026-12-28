@@ -93,7 +93,7 @@ const uniqueSlug = async (
   return candidate;
 };
 
-const requireProjectAccess = async (projectId: ProjectId | number, userId: UserId | number) => {
+const requireProjectAccess = async (projectId: ProjectId, userId: UserId) => {
   const project = await prisma.project.findFirst({
     where: {
       id: projectId,
@@ -107,7 +107,7 @@ const requireProjectAccess = async (projectId: ProjectId | number, userId: UserI
 
 const requireUniqueNames = async (
   tx: Prisma.TransactionClient,
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   name: string,
   excluding?: { viewId: string; labelId: string }
 ) => {
@@ -136,7 +136,7 @@ const requireUniqueNames = async (
 
 const requireSmartLabelForView = async (
   tx: Prisma.TransactionClient,
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   view: { id: string; project_view_id: string; board_filters: unknown }
 ) => {
   const references = getLabelReferences(view.board_filters);
@@ -184,7 +184,7 @@ const requireSmartLabelForView = async (
 const updateLabelPayloads = async (
   tx: Prisma.TransactionClient,
   projectViewId: string,
-  userId: UserId | number,
+  userId: UserId,
   labelId: string,
   operation: { renameTo: string } | { remove: true },
   excludingViewId?: string
@@ -246,8 +246,8 @@ const updateLabelPayloads = async (
 };
 
 const createSmartSplit = async (
-  projectId: ProjectId | number,
-  userId: UserId | number,
+  projectId: ProjectId,
+  userId: UserId,
   name: string,
   prompt: string
 ) => {
@@ -324,8 +324,8 @@ const createSmartSplit = async (
 };
 
 const editSmartSplit = async (
-  projectId: ProjectId | number,
-  userId: UserId | number,
+  projectId: ProjectId,
+  userId: UserId,
   viewId: string,
   name: string,
   prompt: string
@@ -385,8 +385,8 @@ const editSmartSplit = async (
   });
 
 const deleteSmartSplit = async (
-  projectId: ProjectId | number,
-  userId: UserId | number,
+  projectId: ProjectId,
+  userId: UserId,
   viewId: string
 ) =>
   runSerializableTransaction(async (tx) => {
@@ -471,8 +471,8 @@ const route = (method: string) => taskWriteRoute({
   allowNullBody: true,
   operation: async (body, session) => {
     const req = { body, method };
-    const userId = session.userId;
-    const projectId = Number(req.body?.projectId);
+    const userId = session.userId as UserId;
+    const projectId = Number(req.body?.projectId) as ProjectId;
     if (!Number.isInteger(projectId) || projectId <= 0) {
       return viewWriteJson({ message: "A valid board is required" }, 400);
     }
@@ -483,7 +483,7 @@ const route = (method: string) => taskWriteRoute({
       if (req.method === "POST") {
         const { name, prompt } = validateFields(req.body);
         const result = await createSmartSplit(projectId, userId, name, prompt);
-        scheduleBackfillAiLabel(result.label.id, userId as UserId);
+        scheduleBackfillAiLabel(result.label.id, userId);
         void broadcastBoardChange(projectId, { originUserId: userId });
         return viewWriteJson(result, 201);
       }
@@ -493,7 +493,7 @@ const route = (method: string) => taskWriteRoute({
         if (!viewId) throw new SmartSplitError("Smart split view is required");
         const { name, prompt } = validateFields(req.body);
         const result = await editSmartSplit(projectId, userId, viewId, name, prompt);
-        if (result.promptChanged) scheduleBackfillAiLabel(result.labelId, userId as UserId);
+        if (result.promptChanged) scheduleBackfillAiLabel(result.labelId, userId);
         void broadcastBoardChange(projectId, { originUserId: userId });
         return viewWriteJson({ success: true, slug: result.slug }, 200);
       }
