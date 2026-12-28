@@ -1,6 +1,7 @@
 "use client";
 
 import { type SerializedChatTicketProposal } from "@/lib/agents/chatTicketProposal";
+import type { ProjectId } from "@/lib/ids";
 import { IProject, IUser } from "@/models/model";
 export const AWAITING_POLL_MS = 4000;
 export const ACTIVITY_POLL_MS = 5000;
@@ -26,7 +27,7 @@ export type TAgentChatSession = { id: string; agentId: string };
 export interface IProp {
   currentUser: IUser;
   roomsEnabled: boolean;
-  embedded?: { projectId: number; agent: import("../AgentsRegister").TAgent; active: boolean; requestId?: number; sessionId?: string; draftKey?: string; routedDraft?: { text: string; requestId: number }; onRoutedDraftConsumed?: (requestId: number) => void };
+  embedded?: { projectId: ProjectId; agent: import("../AgentsRegister").TAgent; active: boolean; requestId?: number; sessionId?: string; draftKey?: string; routedDraft?: { text: string; requestId: number }; onRoutedDraftConsumed?: (requestId: number) => void };
 }
 
 export type SidebarChatAgent = {

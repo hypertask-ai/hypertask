@@ -35,11 +35,11 @@ type ContextReader = Pick<Prisma.TransactionClient, "project" | "task">;
 
 export async function readableAgentChatContextIds(
   db: ContextReader,
-  recipient: { userId: UserId | number; agentId: AgentId | string | null; teamScope?: AgentTokenTeamScope | null },
+  recipient: { userId: UserId; agentId: AgentId | null; teamScope?: AgentTokenTeamScope | null },
   messages: Array<{ id: string; context?: Prisma.JsonValue | null }>,
 ): Promise<Set<string>> {
   const readable = new Set<string>();
-  const targets = new Map<string, { projectId: ProjectId | number; taskId: TaskId | number | null }>();
+  const targets = new Map<string, { projectId: ProjectId; taskId: TaskId | null }>();
   for (const message of messages) {
     const context = message.context;
     if (!context || typeof context !== "object" || Array.isArray(context)) {
@@ -52,8 +52,8 @@ export async function readableAgentChatContextIds(
       continue;
     }
     targets.set(message.id, {
-      projectId: stored.project_id,
-      taskId: typeof stored.task_id === "number" ? stored.task_id : null,
+      projectId: stored.project_id as ProjectId,
+      taskId: typeof stored.task_id === "number" ? stored.task_id as TaskId : null,
     });
   }
   if (targets.size === 0) return readable;
