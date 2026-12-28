@@ -326,7 +326,7 @@ function assertRelayOwnsHostPort(log) {
   assert.equal(lines.some((line) => line.startsWith("network connect ht-smoke-net-") && line.includes(" ht-smoke-relay-")), true);
 }
 
-function runCandidateSmoke(t, installed) {
+function runCandidateSmoke(t, installed, nextCacheDir) {
   const dir = mkdtempSync(join(tmpdir(), "pstack-candidate-deps-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const bin = join(dir, "bin");
@@ -353,6 +353,7 @@ function runCandidateSmoke(t, installed) {
       RUNNER_TEMP: dir,
       CORE_SMOKE_TRUSTED_DEPENDENCIES: "true",
       TMPDIR: dir,
+      ...(nextCacheDir ? { CORE_SMOKE_NEXT_CACHE_DIR: nextCacheDir(app) } : {}),
     },
   });
   return { result, dockerLog, app };
@@ -370,6 +371,54 @@ test("a candidate checkout reuses dependencies only when they are installed", (t
   const log = readFileSync(dockerLog, "utf8");
   assert.equal(log.includes("run --rm --name ht-smoke-install-"), false);
   assert.equal(log.includes(`${join(app, "node_modules")}:/app/node_modules:ro`), true);
+});
+
+test("each app drive restores the production Next.js build cache and hands it to the isolated build", () => {
+  const producer = read(".github/workflows/ci-tests.yml").jobs["browser-build"].steps.find((step) => step.id === "restore-nextjs-cache");
+  for (const name of ["drive", "drive-base", "judge"]) {
+    const steps = trusted.jobs[name].steps;
+    const restore = steps.find((step) => step.name === "Restore Next.js build cache");
+    const drive = steps.find((step) => String(step.run ?? "").includes("pstack-verifier-job.sh"));
+    assert.equal(restore.uses, "actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830", name);
+    assert.deepEqual(restore.with, { ...producer.with, key: producer.with.key.replace("github.sha", "needs.resolve.outputs.sha") }, name);
+    assert.equal(restore.if, name === "judge" ? "steps.base-plan.outputs.needed == 'true'" : undefined, name);
+    assert.equal(drive.env.CORE_SMOKE_NEXT_CACHE_DIR, "${{ github.workspace }}/.next/cache", name);
+    assert.equal(steps.indexOf(restore) < steps.indexOf(drive), true, name);
+  }
+  assert.match(readFileSync("scripts/pstack-verifier-job.sh", "utf8"), /CORE_SMOKE_NEXT_CACHE_DIR="\$\{CORE_SMOKE_NEXT_CACHE_DIR:-\}"/);
+});
+
+test("the isolated build is seeded from a read-only cache mount without network or privileges", (t) => {
+  const { result, dockerLog, app } = runCandidateSmoke(t, true, (checkout) => {
+    const cache = join(checkout, ".next", "cache");
+    mkdirSync(cache, { recursive: true });
+    return cache;
+  });
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  const log = readFileSync(dockerLog, "utf8");
+  const seedAt = log.indexOf("run --rm --name ht-smoke-next-cache-seed-");
+  const buildAt = log.indexOf("run --rm --name ht-smoke-builder-");
+  assert.equal(seedAt >= 0 && seedAt < buildAt, true);
+  const seed = log.slice(seedAt, buildAt);
+  for (const flag of ["--network none", "--cap-drop ALL", "--security-opt no-new-privileges", "--read-only", `-v ${join(app, ".next", "cache")}:/next-cache:ro`, ":/app/.next "]) assert.equal(seed.includes(flag), true, flag);
+  assert.equal(log.slice(buildAt).includes("/next-cache"), false);
+});
+
+for (const [name, nextCacheDir] of [
+  ["unset", undefined],
+  ["missing", (app) => join(app, ".next", "cache")],
+  ["outside the trusted checkout", (app) => dirname(app)],
+  ["a symlink", (app) => {
+    mkdirSync(join(app, ".next"));
+    symlinkSync(dirname(app), join(app, ".next", "cache"));
+    return join(app, ".next", "cache");
+  }],
+]) test(`the isolated build starts cold when the cache directory is ${name}`, (t) => {
+  const { result, dockerLog } = runCandidateSmoke(t, true, nextCacheDir);
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  const log = readFileSync(dockerLog, "utf8");
+  assert.equal(log.includes("/next-cache:ro"), false);
+  assert.equal(log.includes("run --rm --name ht-smoke-builder-"), true);
 });
 
 test("the held smoke publishes the relay on the host and fails closed when the preview check fails", (t) => {
