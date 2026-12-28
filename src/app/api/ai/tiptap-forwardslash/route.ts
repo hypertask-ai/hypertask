@@ -30,17 +30,26 @@ export async function POST(request: NextRequest) {
   return withAgentScopeRequest(request, () => tiptapForwardslash(request));
 }
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 async function tiptapForwardslash(request: NextRequest) {
   const cookieUser = await getCurrentUserFromCookies();
   if (!cookieUser?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const actingAgentId = (await getSessionUser(request.headers))?.agentId;
+  const [sessionResult, bodyResult] = await Promise.allSettled([
+    getSessionUser(request.headers),
+    request.json(),
+  ]);
+  const actingAgentId = settledValue(sessionResult)?.agentId;
 
   try {
     const parsedBody = tiptapForwardSlashRequestSchema.safeParse(
-      await request.json()
+      settledValue(bodyResult)
     );
     if (!parsedBody.success) {
       return NextResponse.json(
@@ -69,15 +78,16 @@ async function tiptapForwardslash(request: NextRequest) {
       );
     }
     const usageProjectId = project?.id ?? null;
-    const teamContext = await getProjectTeamProviderContext(
-      usageProjectId,
-      cookieUser.id,
-    );
-    const usageTaskId = await resolveAiUsageTaskId({
-      taskId: body.taskId,
-      projectId: usageProjectId,
-      userId: cookieUser.id,
-    });
+    const [teamContextResult, usageTaskResult] = await Promise.allSettled([
+      getProjectTeamProviderContext(usageProjectId, cookieUser.id),
+      resolveAiUsageTaskId({
+        taskId: body.taskId,
+        projectId: usageProjectId,
+        userId: cookieUser.id,
+      }),
+    ]);
+    const teamContext = settledValue(teamContextResult);
+    const usageTaskId = settledValue(usageTaskResult);
     if (!isAiFeatureEnabled("improveWriting", teamContext.settings)) {
       return NextResponse.json(
         { error: "This AI feature is turned off for your team" },
