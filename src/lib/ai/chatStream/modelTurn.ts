@@ -1,4 +1,4 @@
-import type { AgentId, ProjectId, UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import { hydrateTicketGroups } from "./ticketGroups";
 import { TICKET_ROWS_PROMPT } from "@/lib/ai/tools/showTicketRows";
 import type { ChatTicketGroupReferences } from "@/models/model";
@@ -46,7 +46,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
   }
 
   configureAiModelUsage(state.selected.model, {
-    initiatingUserId: dbUser.id,
+    initiatingUserId: dbUser.id as UserId,
     trustedChatSessionId: state.trustedChatSessionId,
     feature: "chat",
   });
@@ -308,9 +308,9 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
       titleByokApiKey,
       gatewayTags,
       {
-        userId: dbUser.id,
+        userId: dbUser.id as UserId,
         projectId: usageProjectId,
-        taskId: contextTaskId,
+        taskId: contextTaskId as TaskId | null,
         agentId: actingAgent?.id ?? null,
       },
       state.providerAbort.signal,

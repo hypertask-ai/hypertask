@@ -72,9 +72,9 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
   const gatewayTags: AiGatewayTags = {
     teamId: null,
     projectId: null,
-    userId: dbUser.id,
+    userId: dbUser.id as UserId,
   };
-  let usageProjectId: number | null = null;
+  let usageProjectId: ProjectId | null = null;
   let actingAgent: Awaited<ReturnType<typeof loadActingAgent>> = null;
   let teamProviderSettings: unknown;
   let trustedChatSessionId: string | null = null;
