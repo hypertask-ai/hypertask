@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma";
 import { publicAgentSelect } from "@/lib/agents/publicAgent";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
+import type { UserId } from "@/lib/ids";
 
 const assigneesGetAll = async (
   taskId: string | string[],
@@ -12,7 +13,7 @@ const assigneesGetAll = async (
         taskId: parseInt(taskId as string),
         OR: [
           { agentId: null },
-          { agent: boardAgentVisibilityWhere(requestingUserId) },
+          { agent: boardAgentVisibilityWhere(requestingUserId as UserId) },
         ],
       },
       include: {

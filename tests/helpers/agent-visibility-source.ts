@@ -121,7 +121,7 @@ export async function assertAgentVisibilitySources() {
   assert.match(assignRoute, /isAgentOnBoard\(task\.projectId, targetAgentId\)/);
   assert.match(
     assignRoute,
-    /\.\.\.boardAgentVisibilityWhere\(ctx\.user\.id\)/,
+    /\.\.\.boardAgentVisibilityWhere\(ctx\.user\.id as LeaseUserId\)/,
   );
   assert.doesNotMatch(
     assignRoute,

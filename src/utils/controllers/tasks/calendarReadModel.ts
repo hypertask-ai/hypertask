@@ -1,6 +1,6 @@
 import prisma from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
-import type { ProjectId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { buildCalendarAuthorizationRevision } from "@/lib/calendarSync/access";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
 import type {
@@ -133,7 +133,7 @@ export const getCalendarReadModel = async ({
           where: {
             OR: [
               { agentId: null },
-              { agent: boardAgentVisibilityWhere(userId) },
+              { agent: boardAgentVisibilityWhere(userId as UserId) },
             ],
           },
           select: {

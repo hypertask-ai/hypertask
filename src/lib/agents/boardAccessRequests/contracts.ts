@@ -18,10 +18,10 @@ export type BoardAccessReceipt = {
   nextStep: string;
 };
 export type BoardAccessSummary = BoardAccessReceipt & {
-  agentId: AgentId | string;
+  agentId: AgentId;
   agentName: string;
   agentPhotoURL: string | null;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   boardName: string;
   sameTeam: boolean;
   reason: string;

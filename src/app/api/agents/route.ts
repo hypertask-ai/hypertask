@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
   const loadAgents = () => prisma.agent.findMany({
     where: {
       AND: [
-        boardAgentVisibilityWhere(currentUserId),
+        boardAgentVisibilityWhere(currentUserId as UserId),
         ...(crossTeamEnabled ? [{ OR: [
           { credentialTeamId: teamId },
           { credentialTeamId: null, credentialTeamAccessBinding: null },
