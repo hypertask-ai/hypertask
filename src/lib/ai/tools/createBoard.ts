@@ -157,8 +157,12 @@ export function createCreateBoardTool(context: ToolContext) {
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_create_board");
 
+        const settledValue = <T,>(result: PromiseSettledResult<T>): T => {
+          if (result.status === "rejected") throw result.reason;
+          return result.value;
+        };
         const teamId = input.team_id.trim();
-        const [dbUser, team, membership] = await Promise.all([
+        const [userRead, teamRead, membershipRead, boardLimitRead, planLimitsRead] = await Promise.allSettled([
           prisma.user.findUnique({
             where: { id: user.id },
             select: {
@@ -180,10 +184,14 @@ export function createCreateBoardTool(context: ToolContext) {
             },
             select: { id: true },
           }),
+          (async () => isBoardLimitReached(user.id))(),
+          (async () => isPlanLimitsEnabled(user.id))(),
         ]);
+        const dbUser = settledValue(userRead);
         if (!dbUser) {
           return { success: false, error: "User not found" };
         }
+        const team = settledValue(teamRead);
         if (!team) {
           return {
             success: false,
@@ -193,6 +201,7 @@ export function createCreateBoardTool(context: ToolContext) {
           };
         }
 
+        const membership = settledValue(membershipRead);
         const ownsTeam =
           dbUser.accountId != null && dbUser.accountId === team.googleAccountId;
 
@@ -215,7 +224,7 @@ export function createCreateBoardTool(context: ToolContext) {
           };
         }
 
-        if (await isBoardLimitReached(user.id)) {
+        if (settledValue(boardLimitRead)) {
           return {
             success: false,
             error: "board_limit_reached",
@@ -224,6 +233,7 @@ export function createCreateBoardTool(context: ToolContext) {
           };
         }
 
+        const planLimitsEnabled = settledValue(planLimitsRead);
         let result;
         try {
           result = await createBoardFromManifest({
@@ -233,7 +243,7 @@ export function createCreateBoardTool(context: ToolContext) {
             userId: user.id,
             userEmail: dbUser.email,
             userDisplayName: dbUser.displayName,
-            creation: { method: "agent", channel: "agent", agentId: await isPlanLimitsEnabled(user.id) ? context.actingAgentId : undefined },
+            creation: { method: "agent", channel: "agent", agentId: planLimitsEnabled ? context.actingAgentId : undefined },
           });
         } catch (error) {
           if (isPlanLimitReachedError(error)) return planLimitResponse(error).body;
