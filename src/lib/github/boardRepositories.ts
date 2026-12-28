@@ -24,9 +24,15 @@ export class BoardGithubSettingsError extends Error {
 }
 
 async function requireBoardAdmin(userId: UserId | number, projectId: ProjectId | number, db: BoardGithubDatabase, allowedTeamId?: string | null) {
-  const board = await db.project.findUnique({ where: { id: projectId }, select: { id: true, status: true } });
+  const [boardResult, adminResult] = await Promise.allSettled([
+    db.project.findUnique({ where: { id: projectId }, select: { id: true, status: true } }),
+    findBoardGithubAdmin(userId, projectId, db),
+  ]);
+  if (boardResult.status === "rejected") throw boardResult.reason;
+  const board = boardResult.value;
   if (!board || board.status !== "Normal") throw new BoardGithubSettingsError(404, "not_found");
-  const admin = await findBoardGithubAdmin(userId, projectId, db);
+  if (adminResult.status === "rejected") throw adminResult.reason;
+  const admin = adminResult.value;
   if (!admin) throw new BoardGithubSettingsError(403, "board_access_denied");
   if (allowedTeamId && admin.teamId !== allowedTeamId) throw new BoardGithubSettingsError(403, "board_access_denied");
   return admin;
@@ -41,14 +47,20 @@ function repositoryVersion(rows: BoardGithubRepository[]): string {
 }
 
 async function liveRepositories(installations: GithubInstallation[], fetcher: typeof fetch) {
-  const repositories: LiveRepository[] = [];
-  const uninstalledIds: string[] = [];
-  let githubUnavailable = false;
-  for (const installation of installations) {
-    try { repositories.push(...(await listInstallationRepositories(installation.id, fetcher)).map((r) => ({ ...r, installationId: installation.id }))); }
-    catch (error) { if (error instanceof GithubRequestError && error.status === 404) uninstalledIds.push(installation.id); else githubUnavailable = true; }
-  }
-  return { repositories, uninstalledIds, githubUnavailable };
+  const results = await Promise.all(installations.map(async ({ id }) => {
+    try {
+      const repositories: LiveRepository[] = (await listInstallationRepositories(id, fetcher)).map((r) => ({ ...r, installationId: id }));
+      return { id, repositories, outcome: "listed" as const };
+    } catch (error) {
+      const uninstalled = error instanceof GithubRequestError && error.status === 404;
+      return { id, repositories: [], outcome: uninstalled ? "uninstalled" as const : "unavailable" as const };
+    }
+  }));
+  return {
+    repositories: results.flatMap((result) => result.repositories),
+    uninstalledIds: results.filter((result) => result.outcome === "uninstalled").map((result) => result.id),
+    githubUnavailable: results.some((result) => result.outcome === "unavailable"),
+  };
 }
 
 async function readBoardSettings(
@@ -58,9 +70,11 @@ async function readBoardSettings(
   db: BoardGithubDatabase,
   fetcher: typeof fetch,
 ) {
-  let rows = await db.boardGithubRepository.findMany({ where: { projectId } });
+  let [rows, installations] = await Promise.all([
+    db.boardGithubRepository.findMany({ where: { projectId } }),
+    db.githubInstallation.findMany({ where: { teamId, revokedAt: null }, orderBy: { id: "asc" } }),
+  ]);
   let connected = rows.filter((row) => row.revokedAt === null);
-  let installations = await db.githubInstallation.findMany({ where: { teamId, revokedAt: null }, orderBy: { id: "asc" } });
   let mine = installations.filter((installation) => installation.installedByUserId === userId);
   const needed = installations.filter((installation) =>
     installation.installedByUserId === userId || connected.some((row) => row.installationId === installation.id),
@@ -69,8 +83,10 @@ async function readBoardSettings(
   if (uninstalledIds.length > 0) {
     const revokedAt = new Date();
     const dead = new Set(uninstalledIds);
-    await db.githubInstallation.updateMany?.({ where: { id: { in: uninstalledIds }, revokedAt: null }, data: { revokedAt } });
-    await db.boardGithubRepository.updateMany?.({ where: { installationId: { in: uninstalledIds }, provenance: "installed", revokedAt: null }, data: { revokedAt } });
+    await Promise.all([
+      db.githubInstallation.updateMany?.({ where: { id: { in: uninstalledIds }, revokedAt: null }, data: { revokedAt } }),
+      db.boardGithubRepository.updateMany?.({ where: { installationId: { in: uninstalledIds }, provenance: "installed", revokedAt: null }, data: { revokedAt } }),
+    ]);
     installations = installations.filter((installation) => !dead.has(installation.id));
     mine = installations.filter((installation) => installation.installedByUserId === userId);
     rows = rows.map((row) => row.provenance === "installed" && row.revokedAt === null && row.installationId && dead.has(row.installationId) ? { ...row, revokedAt } : row);
