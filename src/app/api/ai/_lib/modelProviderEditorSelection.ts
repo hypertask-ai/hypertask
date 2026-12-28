@@ -165,7 +165,7 @@ export async function getPersonalModelOptionId(
   const ids = getAiModelPreferenceIds(
     userSetting?.aiModelPreferences as TAiModelPreferences | null | undefined,
     surface,
-    teamId
+    teamId as TeamId | null
   );
   return ids.teamScoped ?? ids.global ?? null;
 }
