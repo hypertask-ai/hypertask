@@ -3,6 +3,7 @@
 import { type AgentChatActivity } from "@/lib/agents/chatActivityFeed";
 import { readDraft, writeDraft } from "@/lib/agents/chatDrafts";
 import { markChatRead, saveDraftToServer, } from "@/lib/agents/chatViewerState";
+import type { AgentId, UserId } from "@/lib/ids";
 import { useCallback, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import { notifyError } from "@/lib/errors/userError";
@@ -98,7 +99,7 @@ export function useAgentChatSession({
           draftRef.current = stored;
           setDraft(stored);
           if (selectedIdRef.current)
-            writeDraft(currentUser.id, embedded?.draftKey ?? selectedIdRef.current, stored);
+            writeDraft(currentUser.id as UserId, (embedded?.draftKey ?? selectedIdRef.current) as AgentId, stored);
         }
       }
       if (activeRef.current && data.viewer && data.viewer.unreadCount > 0) {
@@ -180,7 +181,7 @@ export function useAgentChatSession({
 
   const clearSelectionState = () => {
     if (selectedIdRef.current) {
-      writeDraft(currentUser.id, embedded?.draftKey ?? selectedIdRef.current, draftRef.current);
+      writeDraft(currentUser.id as UserId, (embedded?.draftKey ?? selectedIdRef.current) as AgentId, draftRef.current);
     }
     selectedIdRef.current = null;
     sessionIdRef.current = null;
@@ -208,7 +209,7 @@ export function useAgentChatSession({
     (agent: TAgent) => {
       const leaving = selectedIdRef.current;
       if (leaving && leaving !== agent.id) {
-        writeDraft(currentUser.id, embedded?.draftKey ?? leaving, draftRef.current);
+        writeDraft(currentUser.id as UserId, (embedded?.draftKey ?? leaving) as AgentId, draftRef.current);
       }
       selectedIdRef.current = agent.id;
       sessionIdRef.current = null;
@@ -217,7 +218,7 @@ export function useAgentChatSession({
         setSending(false);
       }
       draftHydratedRef.current = null;
-      const restored = readDraft(currentUser.id, embedded?.draftKey ?? agent.id);
+      const restored = readDraft(currentUser.id as UserId, (embedded?.draftKey ?? agent.id) as AgentId);
       draftRef.current = restored;
       restoredDraftRef.current = restored;
       messageQueueRef.current = [];

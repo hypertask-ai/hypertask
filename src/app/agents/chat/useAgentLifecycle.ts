@@ -3,6 +3,7 @@
 import { writeDraft } from "@/lib/agents/chatDrafts";
 import { AGENT_CHAT_COMMAND_EVENT, type TAgentChatCommand, } from "@/lib/agents/chatPaletteCommands";
 import { saveDraftToServer } from "@/lib/agents/chatViewerState";
+import type { AgentId, UserId } from "@/lib/ids";
 import { useEffect } from "react";
 import { notifyError } from "@/lib/errors/userError";
 import { DETAILS_COLLAPSED_KEY } from "./agentChatTypes";
@@ -172,7 +173,7 @@ export function useAgentLifecycle({
 
   useEffect(() => {
     draftRef.current = draft;
-    if (selectedId) writeDraft(currentUser.id, embedded?.draftKey ?? selectedId, draft);
+    if (selectedId) writeDraft(currentUser.id as UserId, (embedded?.draftKey ?? selectedId) as AgentId, draft);
     const activeSessionId = sessionIdRef.current;
     if (activeSessionId && draftHydratedRef.current === activeSessionId) {
       saveDraftToServer(activeSessionId, draft, embedded?.projectId);

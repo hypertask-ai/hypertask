@@ -2,7 +2,7 @@ import type { AgentId, UserId } from "@/lib/ids";
 
 const PREFIX = "agentChat.draft";
 
-function key(userId: UserId | number, agentId: AgentId | string): string {
+function key(userId: UserId, agentId: AgentId): string {
   return `${PREFIX}.${userId}.${agentId}`;
 }
 
@@ -15,7 +15,7 @@ function storage(): Storage | null {
   }
 }
 
-export function readDraft(userId: UserId | number, agentId: AgentId | string): string {
+export function readDraft(userId: UserId, agentId: AgentId): string {
   try {
     return storage()?.getItem(key(userId, agentId)) ?? "";
   } catch (error) {
@@ -24,7 +24,7 @@ export function readDraft(userId: UserId | number, agentId: AgentId | string): s
   }
 }
 
-export function writeDraft(userId: UserId | number, agentId: AgentId | string, text: string): void {
+export function writeDraft(userId: UserId, agentId: AgentId, text: string): void {
   const store = storage();
   if (!store) return;
   try {
