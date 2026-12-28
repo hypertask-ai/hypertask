@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import { hydrateChatTicketMessages } from "@/lib/ai/chatStream/ticketGroups";
 import { loadSidebarChatRequest } from "@/lib/agents/chatAccess";
 import { loadTurnModel } from "@/lib/ai/chatStream/turnModel";
@@ -203,10 +204,10 @@ export async function POST(request: NextRequest) {
   const streamId = body.stream_id ?? randomUUID();
   const isolateAgentLease = !!actingAgent;
   const streamLease = await acquireAiChatStreamLease(
-    dbUser.id,
+    dbUser.id as UserId,
     body.session_id ? { sessionId: body.session_id, streamId } : undefined,
     undefined,
-    actingAgent?.id,
+    actingAgent?.id as AgentId | undefined,
     isolateAgentLease,
     true,
   );

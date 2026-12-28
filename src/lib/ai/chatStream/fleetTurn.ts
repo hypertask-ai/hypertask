@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 
 
 import prisma from "@/lib/prisma";
@@ -119,7 +120,7 @@ export async function routeAgentMention(state: StreamState, resolvedBody: ChatRe
         if (streamId) {
           completionFenceToken = await acquireAiChatCompletionFence(
             streamLease.redis,
-            dbUser.id,
+            dbUser.id as UserId,
             body.session_id,
             streamId,
             body.assistant_message_id,
@@ -154,7 +155,7 @@ export async function routeAgentMention(state: StreamState, resolvedBody: ChatRe
               if (assistantPersisted) {
                 await finishAiChatCompletionFence(
                   streamLease.redis,
-                  dbUser.id,
+                  dbUser.id as UserId,
                   body.session_id,
                   body.assistant_message_id,
                   completionFenceToken,
@@ -162,7 +163,7 @@ export async function routeAgentMention(state: StreamState, resolvedBody: ChatRe
               } else {
                 await releaseAiChatCompletionFence(
                   streamLease.redis,
-                  dbUser.id,
+                  dbUser.id as UserId,
                   body.session_id,
                   body.assistant_message_id,
                   completionFenceToken,

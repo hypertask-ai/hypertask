@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { AgentId, UserId } from "@/lib/ids";
 import { loadSidebarChatRequest } from "@/lib/agents/chatAccess";
 import { reportError } from "@/lib/errors/reportError";
 import { NextRequest, NextResponse } from "next/server";
@@ -34,12 +34,12 @@ export async function POST(request: NextRequest) {
   try {
     const actingAgent = await loadActingAgent(parsed.data.session_id, user.id as UserId);
     const cancellationResult = await requestAiChatCancellation(
-      user.id,
+      user.id as UserId,
       parsed.data.session_id,
       parsed.data.assistant_message_id,
       parsed.data.stream_id,
       undefined,
-      actingAgent?.id,
+      actingAgent?.id as AgentId | undefined,
     );
     if (cancellationResult === "limited") {
       return NextResponse.json(
