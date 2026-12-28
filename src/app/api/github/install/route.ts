@@ -13,7 +13,6 @@ import { getGithubAppConfig } from "@/lib/github/appConfig";
 import { findBoardGithubAdmin } from "@/lib/github/installAuthority";
 import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import { createGithubInstallAttempt } from "@/lib/github/oauthState";
-import type { ProjectId, UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
