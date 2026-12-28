@@ -47,6 +47,7 @@ import {
 } from "./kanbanTaskHelpers";
 import type { BlockerUser } from "./BlockerChip";
 import { splitAssignees } from "@/lib/assignees";
+import type { SectionId, TaskId } from "@/lib/ids";
 import { useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionContext";
 import type { DraggableProvided, DraggableStateSnapshot } from "@hello-pangea/dnd";
 
@@ -361,7 +362,7 @@ const TaskContent = ({
     if (
       handleBulkKeyDown(
         e,
-        task.id,
+        task.id as TaskId,
         Boolean(lastgPress.current),
       )
     ) {
@@ -693,8 +694,8 @@ const TaskContent = ({
           : (_id, event) => {
               updateActiveItemAndItemInView(task);
               toggleTaskSelection(
-                task.id,
-                sectionId,
+                task.id as TaskId,
+                sectionId as SectionId,
                 Boolean(event?.shiftKey),
               );
             }

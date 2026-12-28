@@ -1,6 +1,7 @@
 import { getLearnTutorialBoardMove } from "./learnTutorialSteps";
 import { canOpenLearnTutorialTask } from "@/lib/tutorial/learnTutorialState";
 import type { LearnTutorialContext } from "./learnTutorialActions";
+import type { TaskId } from "@/lib/ids";
 import { getRenderedTutorialInboxTargetAtIndex } from "./learnTutorialDom";
 
 export const createLearnTutorialBoardKeyHandler = (
@@ -358,7 +359,7 @@ export const createLearnTutorialInboxKeyHandler = (
           tutorialState.lastInboxTaskId !== null
           ? {
             notificationId: tutorialState.lastInboxNotificationId,
-            taskId: tutorialState.lastInboxTaskId,
+            taskId: tutorialState.lastInboxTaskId as TaskId,
           }
           : null;
       if (target === null || tutorialState.learnBoardId === null) return;

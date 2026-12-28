@@ -18,6 +18,7 @@ import { ReminderConditions } from "@prisma/client";
 import { realtimeEchoHeaders } from "@/lib/realtime/client";
 import { inboxConfig } from "@/lib/configs/inbox.config";
 import { inboxDataQueryKey } from "./useGetNotifications";
+import type { TaskId } from "@/lib/ids";
 import {
   LEARN_TUTORIAL_INBOX_ARCHIVED_EVENT,
   LEARN_TUTORIAL_INBOX_ARCHIVE_FAILED_EVENT,
@@ -117,7 +118,7 @@ const useGlobalFocusHandler = (queryKey?: readonly unknown[]) => {
           await queryClient.refetchQueries({ queryKey: resolvedQueryKey });
           const detail: LearnTutorialInboxArchivedDetail = {
             notificationId,
-            taskId: notification_reminder.taskId,
+            taskId: notification_reminder.taskId as TaskId,
             source: pathname?.startsWith("/detail") ? "detail" : "inbox",
           };
           window.dispatchEvent(
@@ -139,7 +140,7 @@ const useGlobalFocusHandler = (queryKey?: readonly unknown[]) => {
       ) {
         const detail: LearnTutorialInboxArchivedDetail = {
           notificationId,
-          taskId: notification_reminder.taskId,
+          taskId: notification_reminder.taskId as TaskId,
           source: pathname?.startsWith("/detail") ? "detail" : "inbox",
         };
         window.dispatchEvent(

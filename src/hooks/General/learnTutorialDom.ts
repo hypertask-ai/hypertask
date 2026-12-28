@@ -1,3 +1,4 @@
+import type { SectionId, TaskId } from "@/lib/ids";
 import {
   LEARN_TUTORIAL_DISMISS_TASK_MODAL_EVENT,
   type LearnTutorialBoardPosition,
@@ -35,7 +36,7 @@ export const getRenderedBoardPosition = (
 
   const sectionId = Number(
     section.id.slice("droppable-section-container-".length),
-  );
+  ) as SectionId;
   const index = Array.from(taskList.children).indexOf(task);
   return Number.isSafeInteger(sectionId) && sectionId > 0 && index >= 0
     ? { sectionId, index }
@@ -61,7 +62,7 @@ export const parseTutorialInboxTargets = (
   (serialized ?? "").split(",").flatMap((pair) => {
     const parts = pair.split(":");
     const notificationId = Number(parts[0]);
-    const taskId = Number(parts[1]);
+    const taskId = Number(parts[1]) as TaskId;
     return parts.length === 2 &&
       Number.isSafeInteger(notificationId) &&
       notificationId > 0 &&
@@ -80,7 +81,7 @@ export const getRenderedTutorialInboxTargetAtIndex = (
     ),
   ).find((candidate) => candidate.offsetParent !== null);
   const notificationId = Number(element?.dataset.tutorialInboxNotificationId);
-  const taskId = Number(element?.dataset.tutorialInboxTaskId);
+  const taskId = Number(element?.dataset.tutorialInboxTaskId) as TaskId;
   return Number.isSafeInteger(notificationId) &&
     notificationId > 0 &&
     Number.isSafeInteger(taskId) &&
