@@ -182,7 +182,7 @@ export function createCreateTaskTool(context: ToolContext) {
           const savedLink = (task: Awaited<ReturnType<typeof createTask>>) => `<p><a href="${escapeHtml(buildMcpTaskUrl(task.projectId, task.uniqueIndex))}">${escapeHtml(task.ticketNumber || task.title)}</a></p>`;
           const savedResult = (task: Awaited<ReturnType<typeof createTask>>, warning?: string) => sanitizeForJson({
             success: true,
-            task: mapTaskToDetail(task, user.id),
+            task: mapTaskToDetail(task, user.id as UserId),
             url: buildMcpTaskUrl(task.projectId, task.uniqueIndex),
             ...(warning ? { warning } : {}),
           });

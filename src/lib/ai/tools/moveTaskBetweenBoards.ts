@@ -105,8 +105,8 @@ export function createMoveTaskBetweenBoardsTool(context: ToolContext) {
 
         const [mappedTask] = await nameMovedTicketKeys(user.id, [
           finalTask
-            ? mapTaskToDetail(finalTask, user.id)
-            : mapTaskToDetail(result.task, user.id),
+            ? mapTaskToDetail(finalTask, user.id as UserId)
+            : mapTaskToDetail(result.task, user.id as UserId),
         ]);
 
         return sanitizeForJson({

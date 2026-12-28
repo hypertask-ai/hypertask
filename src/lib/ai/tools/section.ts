@@ -121,7 +121,7 @@ export function createSectionTool(context: ToolContext) {
             _count: { _all: true },
           });
           const [accessRead, sectionRead, taskGroupsRead] = await Promise.allSettled([
-            assertAccessibleProject(user.id, input.project_id),
+            assertAccessibleProject(user.id as UserId, input.project_id as ProjectId),
             sectionPromise,
             taskGroupsPromise,
           ]);
@@ -219,7 +219,7 @@ export function createSectionTool(context: ToolContext) {
           _count: { _all: true },
         });
         const [accessRead, sectionsRead, taskCountRowsRead] = await Promise.allSettled([
-          assertAccessibleProject(user.id, input.project_id),
+          assertAccessibleProject(user.id as UserId, input.project_id as ProjectId),
           sectionsPromise,
           taskCountRowsPromise,
         ]);

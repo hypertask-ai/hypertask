@@ -1,4 +1,4 @@
-import type { AgentId, ProjectId } from "@/lib/ids";
+import type { AgentId, ProjectId, UserId as CoreUserId } from "@/lib/ids";
 import { agentIdSchema, userIdSchema, type UserId } from "@/lib/identity";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
@@ -124,7 +124,7 @@ export function taskDetailInclude(userId: UserId | number) {
         where: {
             OR: [
                 { agentId: null },
-                { agent: accessibleAgentWhere(userId) },
+                { agent: accessibleAgentWhere(userId as CoreUserId) },
             ],
         },
         include: {
@@ -257,7 +257,7 @@ function waitingOnForReader<T extends {
         userId: agent.userId,
         visibility: agent.visibility,
         members: agent.members ?? [],
-    }, userId, task.projectId)) return task;
+    }, userId as CoreUserId, task.projectId as ProjectId)) return task;
     return { ...task, waitingOnAgentId: null, waitingOnAgent: null };
 }
 

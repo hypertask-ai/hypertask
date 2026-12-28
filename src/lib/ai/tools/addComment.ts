@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { tool } from "ai";
 import { inlineAgentImageFields } from "./schemas";
@@ -251,7 +252,7 @@ export function createAddCommentTool(context: ToolContext) {
           const commentWithAttachments = await prisma.comment.findUnique({
             where: { id: comment.id },
             relationLoadStrategy: "join",
-            include: commentInclude(user.id, taskWithOwner.projectId),
+            include: commentInclude(user.id as UserId, taskWithOwner.projectId as ProjectId),
           });
 
           void broadcastTaskComment(task.id, { originUserId: user.id });
@@ -266,8 +267,8 @@ export function createAddCommentTool(context: ToolContext) {
             comment: commentWithAttachments
               ? mapCommentToResponse(
                 commentWithAttachments,
-                user.id,
-                taskWithOwner.projectId
+                user.id as UserId,
+                taskWithOwner.projectId as ProjectId
               )
               : { id: comment.id, text: sanitizedText },
             url: buildMcpTaskUrl(taskWithOwner.projectId, taskWithOwner.uniqueIndex),
@@ -276,8 +277,8 @@ export function createAddCommentTool(context: ToolContext) {
             createdCommentPayload.comment = applyDurableCommentAttribution(
               createdCommentPayload.comment,
               commentWithAttachments,
-              user.id,
-              taskWithOwner.projectId
+              user.id as UserId,
+              taskWithOwner.projectId as ProjectId
             );
           }
           return sanitizeForJson(createdCommentPayload);
