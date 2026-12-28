@@ -170,7 +170,7 @@ function loadFanout(database) {
       __esModule: true,
       default: async () => [],
     },
-    "src/pages/api/queues/FAST/generateSummary.ts": {
+    "src/lib/queues/generateSummary.ts": {
       __esModule: true,
       default: async () => {},
     },

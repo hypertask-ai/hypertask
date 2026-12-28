@@ -36,7 +36,6 @@
     "src/pages/api/projects/views/delete-rename-view.ts",
     "src/pages/api/pusher/auth.ts",
     "src/pages/api/queues/AiSummary/generateSummaryAfterUpsertionReminder.ts",
-    "src/pages/api/queues/FAST/generateSummary.ts",
     "src/pages/api/queues/agentNudgeEmailQueue.ts",
     "src/pages/api/queues/notificationDigestQueue.ts",
     "src/pages/api/queues/sweep.ts",

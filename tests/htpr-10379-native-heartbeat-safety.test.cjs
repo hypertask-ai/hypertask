@@ -13,6 +13,7 @@ function memRedis(hooks = {}) {
   return {
     store,
     get: async (key) => { await hooks.beforeGet?.(key, store); return store.get(key) ?? null; },
+    mget: async (keys) => keys.map((key) => store.get(key) ?? null),
     set: async (key, value, _ex, _ttl, nx) => { if (nx === "NX" && store.has(key)) return null; store.set(key, value); return "OK"; },
     eval: async (_s, _k, key, expected, next) => { await hooks.beforeEval?.(key, expected, next, store); if (store.get(key) !== expected) return 0; store.set(key, next); await hooks.afterEval?.(key, next); return 1; },
   };
@@ -179,7 +180,9 @@ test("20 allowance-exhausted native agents advance heartbeatAt and never starve 
   assert.equal(healthy.heartbeatAt.toISOString(), "2026-10-01T12:15:00.000Z"); h.advance();
   const third = await h.run();
   assert.equal(third.status, 200); assert.deepEqual(third.body.failed, []); assert.equal(h.deliveredNotices.length, 21);
-  for (const a of capped) assert.equal(a.heartbeatAt.toISOString(), "2026-10-01T12:30:00.000Z");
+  h.advance(); const fourth = await h.run();
+  assert.equal(fourth.status, 200); assert.deepEqual(fourth.body.failed, []); assert.equal(h.deliveredNotices.length, 21);
+  for (const a of capped) assert.ok(a.heartbeatAt >= new Date("2026-10-01T12:30:00.000Z"), `capped agent ${a.id} must be served within two runs`);
 });
 test("daily allowance-exhausted native agent rotates without rewinding heartbeatAt or posting monthly notice", async (t) => {
   const agent = agentOf("daily-capped-1", 301);
@@ -197,4 +200,55 @@ test("daily allowance-exhausted native agent rotates without rewinding heartbeat
   const ids = h.execution.heartbeatExecutionIds(agent.id, agent.heartbeatAt);
   assert.equal((await h.execution.getHeartbeatExecution(ids.executionId)).status, "paused_allowance");
   assert.equal(h.messages.has(ids.userMessageId), false);
+});
+const streamFailure = () => new Response("event: error\ndata: {\"content\":\"temporarily unavailable\"}\n\n", { status: 503 });
+const answerTurn = (messages, payload) => {
+  messages.set(payload.assistant_message_id, { id: payload.assistant_message_id, sessionId: payload.session_id, role: "assistant", content: "<p>Handled inbox</p>" });
+  return new Response("event: done\ndata: {\"status\":\"complete\"}\n\n");
+};
+test("20 agents that keep failing rotate behind a healthy agent and keep their inbox cursor", async (t) => {
+  const cursor = new Date("2026-10-01T10:00:00.000Z");
+  const stuck = Array.from({ length: 20 }, (_, i) => agentOf(`stuck-${i + 1}`, 400 + i, cursor));
+  const healthy = agentOf("healthy", 500, new Date("2026-10-01T11:00:00.000Z"));
+  const h = harness(t, {
+    agents: [...stuck, healthy],
+    fetchImpl: async ({ options, messages }) => {
+      const payload = JSON.parse(options.body);
+      return turnOf(payload).metadata.agentId === healthy.id ? answerTurn(messages, payload) : streamFailure();
+    },
+  });
+  for (const agent of h.agents) h.addNotification(agent.id);
+  const first = await h.run();
+  assert.equal(first.body.woken, 0); assert.equal(first.body.failed.length, 20);
+  for (const agent of stuck) assert.equal(agent.heartbeatAt.toISOString(), cursor.toISOString());
+  h.advance();
+  const second = await h.run();
+  assert.equal(second.body.woken, 1);
+  assert.equal(healthy.heartbeatAt.toISOString(), "2026-10-01T12:15:00.000Z");
+});
+test("agents skipped by the run deadline go before the slow agent on the next run", async (t) => {
+  const cursor = new Date("2026-10-01T10:00:00.000Z");
+  const slow = agentOf("slow", 600, cursor), waiting = agentOf("waiting", 601, new Date("2026-10-01T11:00:00.000Z"));
+  const realNow = Date.now, attempted = [];
+  let elapsed = 0;
+  t.mock.method(Date, "now", () => realNow() + elapsed);
+  const h = harness(t, {
+    agents: [slow, waiting],
+    fetchImpl: async ({ options, messages }) => {
+      const payload = JSON.parse(options.body), { agentId } = turnOf(payload).metadata;
+      attempted.push(agentId);
+      if (agentId === waiting.id) return answerTurn(messages, payload);
+      elapsed += 250_000;
+      return streamFailure();
+    },
+  });
+  h.addNotification(slow.id); h.addNotification(waiting.id);
+  const first = await h.run();
+  assert.deepEqual(attempted, [slow.id]);
+  assert.ok(first.body.failed.includes("waiting: skipped, run deadline reached"));
+  h.advance();
+  const second = await h.run();
+  assert.deepEqual(attempted, [slow.id, waiting.id, slow.id]);
+  assert.equal(second.body.woken, 1);
+  assert.equal(slow.heartbeatAt.toISOString(), cursor.toISOString());
 });

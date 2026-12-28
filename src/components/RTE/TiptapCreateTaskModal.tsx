@@ -10,17 +10,11 @@ import { showCommandsAtom ,
 } from "@/store";
 import { CommandMode } from "@/models/enums";
 import { isComposePaletteShortcut } from "@/lib/constants/commandCenterShortcut";
-import React, {
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import useTiptap from "./Tiptap";
 import { runCreateTaskEditorShortcut } from "./createTaskEditorShortcuts";
-import { useOpeningSectionId, usePopoverMinHeight } from "./useCreateTaskModalEffects";
+import { createNewTaskWriter, createTaskDivIds, createTaskEditorId, insertDictation, insertDroppedImages, markGuestWriterSeen, resolveOpeningAiPrompt } from "./createTaskModalHelpers";
+import { useCreateTaskAttachmentsRef, useCreateTaskBoardOptions, useDescriptionUpdateEvent, useEditorRecordingLock, useOpeningSectionId, usePopoverMinHeight } from "./useCreateTaskModalEffects";
 import styles from "@/styles/tiptap.module.scss";
 
 import TiptapBubbleMenu from "./Components/TiptapBubbleMenu";
@@ -39,40 +33,24 @@ import { AITaskWriterWithProvider as AITaskWriterContainer } from "../PageCompon
 import DragHandle from "@tiptap/extension-drag-handle-react";
 import { GripVertical } from "lucide-react";
 import FileDragOverlay from "../Common/FileDragAndDrop";
-import { TIPTAPUPDATECREATETASK } from "@/lib/constants/constants";
 import { aiTaskWriterConfig } from "@/lib/configs/aiTaskWriter.config";
-import { isGuestCookieUser } from "@/lib/demo/isGuestClient";
-import {
-  GUEST_DEMO_TASK_PROMPT,
-  GUEST_WRITER_SEEN_KEY,
-  shouldShowGuestWriterIntro,
-} from "@/lib/demo/guestBoardBuild";
 import { DIV_ID_CONSTANTS } from "@/lib/configs/general.config";
 import { useTourContext } from "@/lib/tours/context/TourContext";
 import { usePathname } from "next/navigation";
 import { closeBackDismissBeforeNavigation } from "@/lib/mobile/backDismiss";
 import { cn } from "@/utils/undoActions/helperFuncs";
-import { useGetAllProjectLabels } from "@/hooks/MultiPages/useGetAllProjectLabels";
-import { useGetAllMembersForAssign } from "@/hooks/MultiPages/useGetMembersForAssignees";
 import type {
   ITaskWriterAttachment,
   ITaskWriterResult,
 } from "@/models/AI_Task_writer_model";
-import { extractTaskProperties, mergeMobileCreateTaskWriterResult } from "@/utils/aiWriterUtils";
+import { mergeMobileCreateTaskWriterResult } from "@/utils/aiWriterUtils";
 import InlineDraftAiFloat from "@/components/RTE/Components/InlineDraftAiFloat";
-import {
-  isNewTaskCtrlJ,
-  requestNewTaskWrite,
-  shapeNewTaskWriteResult,
-  type NewTaskWriter,
-} from "@/lib/ai/newTaskWrite";
+import { isNewTaskCtrlJ } from "@/lib/ai/newTaskWrite";
 import { useNewTaskWriteChips } from "@/hooks/MultiPages/Tasks/useNewTaskWriteChips";
-import { getActiveColumnsViewFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import {
   applyChangedFormProperties,
   applyTaskWriterProperties,
   describeMobileCreateForm,
-  listAssignableMembers,
   readAiStepMs,
   resolveCreateTaskWriterSeed,
   startAiStepTimer,
@@ -88,7 +66,6 @@ import {
 } from "@/lib/analytics/productPerformance";
 import {
   createTaskUploadCount,
-  discardUnboundCreateTaskUploads,
   releaseCreateTaskUploadReservations,
   reserveCreateTaskUploads,
 } from "@/lib/createTaskAttachmentUploads";
@@ -179,10 +156,7 @@ const TiptapCreateTaskModal = () => {
     pending.failed = true;
     pending.reject(error ?? new Error(`Could not upload "${fileName}". Please try again.`));
   };
-  const createTaskAttachmentsRef = useRef(newCommentAttachments);
-  useEffect(() => {
-    createTaskAttachmentsRef.current = newCommentAttachments;
-  }, [newCommentAttachments]);
+  const createTaskAttachmentsRef = useCreateTaskAttachmentsRef(newCommentAttachments);
   const [canSave, setUploadingStateCreateTaskModal] = useRecoilState(
     uploadingStateCreateTaskModalAtom
   );
@@ -202,17 +176,7 @@ const TiptapCreateTaskModal = () => {
   const openingSectionIdRef = useOpeningSectionId(formValues);
   const [_currentProject, __] = useRecoilState(currentProjectAtom);
   const [createTaskModal] = useRecoilState(showCreateTaskModalAtom);
-  const isPlainOpening =
-    !createTaskModal.duplicate &&
-    !createTaskModal.column_payload?.createTaskFromComment &&
-    !createTaskModal.column_payload?.prefilledTitle &&
-    !createTaskModal.column_payload?.prefilledDescription;
-  const aiPromptRef = useRef(
-    createTaskModal.defaultEditFocus?.aiPrompt ??
-      (isPlainOpening && shouldShowGuestWriterIntro()
-        ? GUEST_DEMO_TASK_PROMPT
-        : undefined)
-  );
+  const aiPromptRef = useRef(resolveOpeningAiPrompt(createTaskModal));
   const shouldShowAiTaskWriter = writerOpen && !newTaskWindow;
   const closeAiTaskWriter = () => {
     aiPromptRef.current = undefined;
@@ -238,12 +202,7 @@ const TiptapCreateTaskModal = () => {
   useEffect(() => {
     if (!shouldShowAiTaskWriter) return;
     enableAutoTitleGeneration();
-    if (isGuestCookieUser()) {
-      try {
-        window.localStorage.setItem(GUEST_WRITER_SEEN_KEY, "true");
-      } catch {
-      }
-    }
+    markGuestWriterSeen();
   }, [enableAutoTitleGeneration, shouldShowAiTaskWriter]);
   const pathname = usePathname();
   const projectForContext =
@@ -275,18 +234,7 @@ const TiptapCreateTaskModal = () => {
     window.addEventListener("keydown", toggleInlineWrite, true);
     return () => window.removeEventListener("keydown", toggleInlineWrite, true);
   }, [newTaskWindow, isMbl, isApple, showCommands.show, showAssignModal]);
-  const { data: projectLabels } = useGetAllProjectLabels(
-    projectId ?? undefined,
-  );
-  const { data: membersAndOwner } = useGetAllMembersForAssign(
-    ["create-task-writer-assignees", projectId],
-    projectId ?? 0,
-  );
-  const projectAssignees = React.useMemo(() => listAssignableMembers(membersAndOwner), [membersAndOwner]);
-  const projectSections = React.useMemo(
-    () => getActiveColumnsViewFromProject(projectForContext) ?? [],
-    [projectForContext],
-  );
+  const { projectLabels, projectSections, projectAssignees } = useCreateTaskBoardOptions(projectForContext);
   useEffect(() => {
     if (!editor) return;
     descriptionPlaceholderRef.current = newTaskWindow && !isMbl
@@ -295,80 +243,22 @@ const TiptapCreateTaskModal = () => {
     editor.view.dispatch(editor.state.tr);
   }, [editor, newTaskWindow, isMbl, isApple]);
   const writeChips = useNewTaskWriteChips(projectId, inlineAiOpen);
-  const newTaskWriter = React.useMemo<NewTaskWriter>(
-    () => ({
+  const newTaskWriter = React.useMemo(
+    () => createNewTaskWriter({
       chips: writeChips,
-      write: async (instruction, chip) => {
-        if (!projectForContext) {
-          throw new Error("Choose a board before writing a task.");
-        }
-        const html = await requestNewTaskWrite({
-          project: projectForContext,
-          instruction,
-          chip,
-          currentTitle: getCurrentTitle(),
-        });
-        if (latestProjectIdRef.current !== projectForContext.id) {
-          throw new Error("The board changed while writing. Please write again.");
-        }
-        const result = shapeNewTaskWriteResult(
-          extractTaskProperties(html, projectLabels, projectSections, projectAssignees),
-          chip,
-          projectLabels,
-        );
-        if (!result.description.trim()) {
-          throw new Error("The task writer returned nothing. Please try again.");
-        }
-        return {
-          description: result.description,
-          applyProperties: () => {
-            if (result.title && !getCurrentTitle().trim()) {
-              applyTaskWriterTitle(result.title);
-            }
-            applyTaskWriterProperties(result, handleChange);
-          },
-        };
-      },
-    }),
-    [
+      project: projectForContext,
+      projectLabels,
+      projectSections,
+      projectAssignees,
+      hasBoardChanged: () => projectForContext !== undefined && latestProjectIdRef.current !== projectForContext.id,
       applyTaskWriterTitle,
       getCurrentTitle,
       handleChange,
-      projectAssignees,
-      projectForContext,
-      projectLabels,
-      projectSections,
-      writeChips,
-    ],
+    }),
+    [applyTaskWriterTitle, getCurrentTitle, handleChange, projectAssignees, projectForContext, projectLabels, projectSections, writeChips],
   );
-  const id = "create-task-tiptap-description";
-  const divIds = {
-    popoverContainer: "popover-wrapper-" + id,
-    wrapperId: "main-wrapper-create-task-" + id,
-    popoverId: "popoverId-" + id,
-    popoverTriggerButtonId: "popover-button-" + id,
-  };
-
-  const addImage = (data: DataTransfer) => {
-    const { files } = data;
-    console.log(files);
-
-    if (files && files.length > 0) {
-      for (const file of Array.from(files)) {
-        const [mime] = file.type.split("/");
-
-        if (mime === "image") {
-          const url = URL.createObjectURL(file);
-          console.log("IMAGE URL  " + url);
-          editor
-            ?.chain()
-            .focus()
-            .setMedia({ "media-type": "img", src: url })
-            .run();
-        }
-      }
-    }
-  };
+  const id = createTaskEditorId;
+  const divIds = createTaskDivIds;
 
   const toggleHighlightHandler = (state: boolean) => {
     setToggleHighlight(state);
@@ -377,7 +267,7 @@ const TiptapCreateTaskModal = () => {
   const onDropHandler = (e: any) => {
     e.preventDefault();
     e.stopPropagation();
-    addImage(e.dataTransfer);
+    insertDroppedImages(editor, e.dataTransfer);
   };
   const handleFocus = (forceFocus?: boolean) => {
     if (editor?.isFocused || inlineAiOpen || (shouldShowAiTaskWriter && !forceFocus)) return false;
@@ -416,14 +306,8 @@ const TiptapCreateTaskModal = () => {
     }
   };
 
-  const audioTiptapCallback = (text: string, setContent: boolean = false) => {
-    if (editor) {
-      if (setContent) {
-        editor.chain().setContent(text).focus("end").run();
-        handleChange("description", editor?.getHTML());
-      } else editor.chain().focus().insertContent(text).run();
-    }
-  };
+  const audioTiptapCallback = (text: string, setContent: boolean = false) =>
+    insertDictation(editor, text, setContent, handleChange);
 
   const resetDropFiles = () => setFilesDropped([]);
 
@@ -446,13 +330,6 @@ const TiptapCreateTaskModal = () => {
     editor?.on("update", onChangeHandler);
   }, [editor, scheduleTitleGeneration]);
 
-  useEffect(
-    () => () => {
-      discardUnboundCreateTaskUploads(createTaskAttachmentsRef.current);
-    },
-    [],
-  );
-
   const resetComposerAfterCreate = () => {
     attachmentComposerEpochRef.current += 1;
     setAttachmentComposerEpoch(attachmentComposerEpochRef.current);
@@ -474,19 +351,7 @@ const TiptapCreateTaskModal = () => {
     setUploadingStateCreateTaskModal(undefined);
   };
 
-  useLayoutEffect(() => {
-    const handleEventTrigger = (event: CustomEvent) => onChangeHandler();
-
-    window.addEventListener(
-      TIPTAPUPDATECREATETASK,
-      handleEventTrigger as EventListener
-    );
-    return () =>
-      window.removeEventListener(
-        TIPTAPUPDATECREATETASK,
-        handleEventTrigger as EventListener
-      );
-  }, [editor]);
+  useDescriptionUpdateEvent(editor, onChangeHandler);
 
   const CtrlEnterHandler = async (
     param?: TSendBackButtonParam,
@@ -856,13 +721,7 @@ const TiptapCreateTaskModal = () => {
 
   usePopoverMinHeight(divIds.popoverId, divIds.wrapperId, shouldShowAiTaskWriter);
 
-  useEffect(() => {
-    if (isRecording && editor) {
-      editor.setEditable(false);
-    } else if (!isRecording && editor) {
-      editor.setEditable(true);
-    }
-  }, [editor, isRecording]);
+  useEditorRecordingLock(editor, isRecording);
 
   return (
     <>

@@ -28,7 +28,7 @@ import {
 } from "@/lib/slack/blocks";
 import type { SlackActor } from "@/lib/slack/userLink";
 import { cancelDueDateJob, scheduleDueDateJob } from "@/utils/controllers/tasks/duedateQueue";
-import scheduleTaskSummaryGeneration from "@/pages/api/queues/FAST/generateSummary";
+import scheduleTaskSummaryGeneration from "@/lib/queues/generateSummary";
 import createArchiveActivity from "@/utils/controllers/activities/createArchiveActivity";
 import createPriorityActivity from "@/utils/controllers/activities/CreatePriorityActivity";
 import createTaskDueDateActivity from "@/utils/controllers/activities/createTaskDueDateActivity";

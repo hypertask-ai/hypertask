@@ -179,7 +179,7 @@ test("a failed inbound reply resumes its comment without repeating durable effec
       includeSenderInRecipients: () => false,
       shouldNotifyTaskOwnerForComment: () => false,
     },
-    "src/pages/api/queues/FAST/generateSummary.ts": {
+    "src/lib/queues/generateSummary.ts": {
       __esModule: true,
       default: async () => {},
     },
