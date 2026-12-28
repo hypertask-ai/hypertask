@@ -38,7 +38,10 @@ const db = {
   project: {
     findFirst: async (query) => { projectQuery = query; assert.equal(query.select.ownerId, undefined); assert.deepEqual(query.select.section.where, { deleted: false, visibility: true, id: 34534 }); return configured ? { get ownerId() { throw new Error('Board owner must not author feedback') }, uniqueIdentifier: 'HTPR', section: [{ id: 34534, section_title: 'Todo' }] } : null },
   },
-  section: { findMany: async () => [{ id: 222, section_title: 'Done' }, { id: 333, section_title: 'Shipped' }] },
+  section: { findMany: async ({ where }) => {
+    const done = [{ id: 222, section_title: 'Done', isDone: true }, { id: 333, section_title: 'Shipped', isDone: true }]
+    return where.OR ? done : [...done, { id: 111, section_title: 'Bugs', isDone: false }]
+  } },
   label: {
     findFirst: async (query) => { assert.deepEqual(query.where, { projectId: 12057, value: 'ai-feedback' }); return labelCreated ? { id: 'label-ai' } : null },
     create: async (query) => { assert.deepEqual(query.data, { projectId: 12057, value: 'ai-feedback' }); if (labelRace && labelCreated) throw Object.assign(new Error('label already exists'), { code: 'P2002' }); labelCreated++; if (labelError) throw labelError; return { id: 'label-ai' } },
@@ -62,8 +65,8 @@ const db = {
     },
   },
   description: { findUnique: async ({ where }) => ({ content: rows.find((row) => row.id === where.taskId).description_.content }) },
-  task: { findFirst: async (query) => {
-    taskQuery = query
+  task: { update: async ({ where, data }) => Object.assign(rows.find((row) => row.id === where.id), data), findFirst: async (query) => {
+    if (query.where.AND) taskQuery = query
     const row = rows.find((row) => row.status === query.where.status && ![222, 333].includes(row.sectionId) && !['Done', 'Shipped'].includes(row.section) && row.description_.content.includes(query.where.description_.is.content.contains))
     return row ? { ...row, description_: { ...row.description_ } } : null
   } },
@@ -202,16 +205,29 @@ test('tally comment is created with the ticket then edited in place by the creat
   assert.equal(descriptionWrites, 0)
 })
 
-test('archived and Done reports do not absorb new reports, including isDone columns with other titles', async () => {
-  for (const closed of [{ status: 'Archived' }, { sectionId: 222, section: 'Done' }, { sectionId: 333, section: 'Shipped' }]) {
+test('an archived report does not absorb a new report', async () => {
+  await fileAiFeedback(input, 42)
+  rows[0].status = 'Archived'
+  const result = await fileAiFeedback(input, 42)
+  assert.equal(result.deduped, false)
+  assert.equal(created.length, 2)
+  assert.equal(result.count, 1)
+  assert.match(comments.at(-1).text, /Seen 1 times/)
+})
+
+test('a repeat of a closed report reopens its ticket, including isDone columns with other titles', async () => {
+  for (const closed of [{ sectionId: 222, section: 'Done' }, { sectionId: 333, section: 'Shipped' }]) {
     rows = []; created = []; updates = []; comments = []
     await fileAiFeedback(input, 42)
     Object.assign(rows[0], closed)
     const result = await fileAiFeedback(input, 42)
-    assert.equal(result.deduped, false)
-    assert.equal(created.length, 2)
-    assert.equal(result.count, 1)
-    assert.match(comments.at(-1).text, /Seen 1 times/)
+    assert.equal(result.deduped, true)
+    assert.equal(created.length, 1)
+    assert.equal(result.count, 2)
+    assert.equal(comments.length, 1)
+    assert.match(comments[0].text, /Seen 2 times/)
+    assert.equal(rows[0].sectionId, 111)
+    assert.equal(rows[0].section, 'Bugs')
   }
   assert.equal(taskQuery.where.projectId, 12057)
   assert.equal(taskQuery.where.status, 'Normal')
@@ -558,17 +574,19 @@ test('a changed new-vs-bump decision charges the correct quota bucket inside the
   assert.equal(comments.length, 1)
 })
 
-test('a ticket closed before the locked lookup charges only the new-ticket bucket and resets tally', async () => {
+test('a ticket closed before the locked lookup charges only the new-ticket bucket, reopens and keeps its tally', async () => {
   await fileAiFeedback(input, 42)
   await fileAiFeedback(input, 42)
   onLock = () => { rows[0].sectionId = 222; rows[0].section = 'Done'; onLock = undefined }
   const result = await fileAiFeedback(input, 43)
-  assert.equal(result.deduped, false)
-  assert.equal(result.count, 1)
+  assert.equal(result.deduped, true)
+  assert.equal(result.count, 3)
+  assert.equal(created.length, 1)
+  assert.equal(rows[0].section, 'Bugs')
   assert.equal(bucketCounts.has('ai-feedback:quota:43:bump'), false)
   assert.equal(bucketCounts.get('ai-feedback:quota:43:new').length, 1)
-  assert.match(comments[0].text, /Seen 2 times/)
-  assert.match(comments[1].text, /Seen 1 times/)
+  assert.equal(comments.length, 1)
+  assert.match(comments[0].text, /Seen 3 times/)
 })
 
 test('corrected quota rejection leaves the holder tally unchanged', async () => {
