@@ -164,7 +164,7 @@ export async function getMyTasksOverdueCounts(
         where: {
           OR: [
             { agentId: null },
-            { agent: boardAgentVisibilityWhere(args.userId) },
+            { agent: boardAgentVisibilityWhere(args.userId as UserId) },
           ],
         },
         include: {

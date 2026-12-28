@@ -4,6 +4,7 @@ import { groupMyTasksByBoard } from "@/lib/myTasksGrouping";
 import type { MyTasksBoardTask } from "@/lib/myTasksGrouping";
 import type { MyTasksBoardMetadata } from "@/models/MyTasksView";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
+import type { UserId } from "@/lib/ids";
 import {
   buildMyTasksScopeOr,
   DEFAULT_MY_TASKS_SCOPES,
@@ -106,7 +107,7 @@ const getMyTasks = async (
           where: {
             OR: [
               { agentId: null },
-              { agent: boardAgentVisibilityWhere(userId) },
+              { agent: boardAgentVisibilityWhere(userId as UserId) },
             ],
           },
           include: {

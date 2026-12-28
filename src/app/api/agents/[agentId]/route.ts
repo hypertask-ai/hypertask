@@ -42,7 +42,7 @@ import {
   isVisibilityOnlyBody,
   setOwnedAgentVisibility,
 } from "@/lib/agents/visibility";
-import type { AgentId, UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 
 const patchAgentBodySchema = z.looseObject({
   displayName: z.unknown().optional(),
@@ -204,7 +204,7 @@ async function getAgentDetails(
     crossTeamHomeTeamId: _crossTeamHomeTeamId,
     crossTeamAccessGranted: _crossTeamAccessGranted,
     ...agentFields
-  } = agent;
+  } = agent as typeof agent & { userId: UserId };
   const boardIds = members.map(({ project }) => project.id);
   const visibleBoardIds = new Set(boardIds);
   const runtimeSnapshot = filterRuntimeSnapshotToBoards(
@@ -345,7 +345,11 @@ async function getAgentDetails(
           },
         })
       : [];
-  const inferredQueue = buildInferredAgentQueue({ runtimeIsCurrent, inferredTasks, working });
+  const inferredQueue = buildInferredAgentQueue({ runtimeIsCurrent, inferredTasks, working } as {
+    runtimeIsCurrent: typeof runtimeIsCurrent;
+    inferredTasks: ((typeof inferredTasks)[number] & { projectId: ProjectId })[];
+    working: typeof working;
+  });
   const operations = selectAgentOperationsQueue({ snapshot: runtimeSnapshot, inferredQueue, health: runtimeHealth, enabled: !agent.revokedAt });
   const boardAccess = buildAgentBoardAccess(
     accessibleBoards.map((project) => ({

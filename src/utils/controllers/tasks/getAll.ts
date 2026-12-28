@@ -4,6 +4,7 @@ import {  PrismaClient } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
+import type { UserId } from "@/lib/ids";
 
 
 const tasksGetAll = async (
@@ -52,7 +53,7 @@ const tasksGetAll = async (
                             OR: [
                                 { agentId: null },
                                 {
-                                    agent: boardAgentVisibilityWhere(userIdNum),
+                                    agent: boardAgentVisibilityWhere(userIdNum as UserId),
                                 },
                             ],
                         },
