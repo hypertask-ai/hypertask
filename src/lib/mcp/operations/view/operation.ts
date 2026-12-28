@@ -101,11 +101,6 @@ export async function GET(request: NextRequest) {
     let total: number
 
     if (projectId !== undefined) {
-      const board = await prisma.project.findFirst({
-        where: { id: projectId, ...savedViewBoardAccessWhere(user.id, ctx.agentId, ctx.teamScope) },
-        select: { id: true },
-      })
-      if (!board) return NextResponse.json({ success: false, error: 'Project not found' }, { status: 404 })
       const viewWhere: any = {
         project_view: { projectId, project: savedViewBoardAccessWhere(user.id, ctx.agentId, ctx.teamScope) },
         OR: [
@@ -115,7 +110,11 @@ export async function GET(request: NextRequest) {
         ...(visibility ? { visibility } : {}),
       }
 
-      const [count, views] = await Promise.all([
+      const [board, count, views] = await Promise.all([
+        prisma.project.findFirst({
+          where: { id: projectId, ...savedViewBoardAccessWhere(user.id, ctx.agentId, ctx.teamScope) },
+          select: { id: true },
+        }),
         prisma.view.count({ where: viewWhere }),
         prisma.view.findMany({
           relationLoadStrategy: 'join',
@@ -139,6 +138,7 @@ export async function GET(request: NextRequest) {
           skip: offset,
         }),
       ])
+      if (!board) return NextResponse.json({ success: false, error: 'Project not found' }, { status: 404 })
 
       total = count
       viewList = views.map(v => {
@@ -147,21 +147,9 @@ export async function GET(request: NextRequest) {
         return toViewItem(v, v.project_view, includeSettings, appliedViewId)
       })
     } else {
-      const userProjects = await prisma.project.findMany({
-        where: { status: 'Normal', ...savedViewBoardAccessWhere(user.id, ctx.agentId, ctx.teamScope) },
-        select: { id: true },
-      })
-      const projectIds = userProjects.map(p => p.id)
-
-      if (projectIds.length === 0) {
-        return NextResponse.json({
-          success: true, views: [], total: 0, limit, offset,
-        } satisfies ListViewsResponse)
-      }
-
       const allProjectViews = await prisma.project_View.findMany({
         relationLoadStrategy: 'join',
-        where: { projectId: { in: projectIds } },
+        where: { project: { status: 'Normal', ...savedViewBoardAccessWhere(user.id, ctx.agentId, ctx.teamScope) } },
         select: {
           id: true,
           default_view_id: true,
@@ -174,6 +162,12 @@ export async function GET(request: NextRequest) {
           project: { select: { id: true, name: true, title: true } },
         },
       })
+
+      if (allProjectViews.length === 0) {
+        return NextResponse.json({
+          success: true, views: [], total: 0, limit, offset,
+        } satisfies ListViewsResponse)
+      }
 
       const allResolved = allProjectViews.flatMap(raw => {
         const pv = projectVisibleViewRelations(raw, user.id)
