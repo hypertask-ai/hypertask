@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 const response = () => {
   const result = { statusCode: 200, body: undefined };
@@ -32,13 +33,13 @@ test("concurrent first autosaves use the atomic draft upsert key", async () => {
     },
   };
 
-  const handler = loadModule("src/pages/api/drafts/updateDraft.ts", {
+  const handler = callAppRoute(loadModule("src/app/api/drafts/updateDraft/route.ts", {
     "@/lib/prisma": { default: prisma },
     "@/lib/auth/getSessionUser": {
       getSessionUser: async () => ({ userId: 6, source: "legacy", needsBridge: true }),
     },
     "@/utils/controllers/projects/getAllIncludes": { taskWriteAccessWhere: () => ({}) },
-  }).default;
+  }));
 
   const request = (content) => ({
     method: "POST",

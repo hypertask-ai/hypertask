@@ -1,10 +1,11 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 function draftRoute({ task = null, existing = null } = {}) {
   const upserts = [];
-  const handler = loadModule("src/pages/api/drafts/updateDraft.ts", {
+  const handler = callAppRoute(loadModule("src/app/api/drafts/updateDraft/route.ts", {
     "@/lib/prisma": {
       default: {
         task: { findFirst: async () => task, findUnique: async () => task },
@@ -19,7 +20,7 @@ function draftRoute({ task = null, existing = null } = {}) {
     },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
     "@/utils/controllers/projects/getAllIncludes": { taskWriteAccessWhere: () => ({}) },
-  }).default;
+  }));
   const send = async (body, method = "POST") => {
     const result = { status: 200, body: undefined };
     await handler({ method, headers: {}, body }, {
@@ -76,6 +77,23 @@ test("a non-POST draft write is rejected", async () => {
   const route = draftRoute();
   assert.deepEqual(await route.send({}, "GET"), { status: 405, body: { message: "Method not allowed" } });
   assert.equal(route.upserts.length, 0);
+});
+
+test("a draft with missing fields or a bad timestamp is rejected", async () => {
+  const route = draftRoute({ task: { id: 101, status: "Normal", updatedAt: null } });
+  const rejected = (message) => ({ status: 400, body: { message } });
+  for (const field of ["content", "taskId", "type"]) {
+    assert.deepEqual(await route.send(draft({ [field]: undefined })), rejected("Missing Required Information"));
+  }
+  assert.deepEqual(await route.send(draft({ baseTaskUpdatedAt: "nope" })), rejected("Invalid baseTaskUpdatedAt"));
+  assert.deepEqual(await route.send(draft({ clientUpdatedAt: true })), rejected("Invalid clientUpdatedAt"));
+  assert.equal(route.upserts.length, 0);
+});
+
+test("null timestamps are treated as absent", async () => {
+  const route = draftRoute({ task: { id: 101, projectId: 15, status: "Normal", updatedAt: new Date() } });
+  assert.equal((await route.send(draft({ baseTaskUpdatedAt: null, clientUpdatedAt: null }))).status, 200);
+  assert.equal("updatedAt" in route.upserts[0].update, false);
 });
 
 test("description and comment draft saves keep their own cancel scope", async (t) => {
