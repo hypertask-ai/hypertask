@@ -9,7 +9,7 @@ import Sugar from "sugar";
 import prisma from "@/lib/prisma";
 import { anyStatus } from "@/lib/db/softDeleteReads";
 import { stripForeignTaskRelations } from "@/lib/tasks/sameBoardRelations";
-import type { AgentId, TaskId, UserId } from "@/lib/ids";
+import type { AgentId, SectionId, TaskId, UserId } from "@/lib/ids";
 import globalConstants from "@/lib/constants";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import {
@@ -144,7 +144,7 @@ type TaskTreeRow = { id: number }
 type LockedTaskTreeRow = {
   id: number
   status: string
-  sectionId: number | null
+  sectionId: SectionId | null
   hardDeleteProcessingAt: Date | null
 }
 
@@ -220,7 +220,7 @@ async function updateTaskTreeStatus(
         tx,
         lockedRows,
         status,
-        actingAgentId,
+        actingAgentId as AgentId | null,
       )
     }
     await tx.task.updateMany({
