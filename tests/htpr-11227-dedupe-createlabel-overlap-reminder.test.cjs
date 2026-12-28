@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
 const { pagesHandlerForAppRoute } = require("./helpers/app-route-pages.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -100,6 +101,7 @@ function reminderWorld() {
   };
   const { POST } = loadModule("src/app/api/queues/inboxReminder/route.ts", {
     "@/lib/prisma": { default: { $transaction: async (run) => run(tx) } },
+    "@/lib/flags": { HTPR_11137_DIGEST_REMINDER_FIX_FLAG: "htpr-11137-digest-reminder-fix", ...stubFlags({ "htpr-11137-digest-reminder-fix": false }) },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
     "@/utils/controllers/tasks/assertTaskAccess": { userCanAccessTask: async () => true },
     "@/utils/controllers/tasks/myTasksSnooze": { syncMyTasksSnoozeFromReminder: async () => {} },
