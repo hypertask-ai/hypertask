@@ -35,16 +35,18 @@ async function setReaction(
   active: boolean,
   agentId: AgentId | string | null
 ): Promise<CommentReactionResult> {
-  const agent = await reactionAgent(agentId);
   const webhookInput = {
     commentId: target.commentId,
     reactorUserId: userId,
-    reactorIsAgent: Boolean(agent),
-    reactorAgentId: agent?.id ?? null,
+    reactorIsAgent: Boolean(agentId),
+    reactorAgentId: agentId ?? null,
     emoji,
     added: active,
   };
-  const preparedWebhook = await prepareCommentReactionWebhook(webhookInput);
+  const [agent, preparedWebhook] = await Promise.all([
+    reactionAgent(agentId),
+    active ? prepareCommentReactionWebhook(webhookInput) : Promise.resolve(null),
+  ]);
   let deliveryIds: string[] = [];
   const result = await prisma.$transaction(async (tx) => {
     await lockCommentReactions(tx, target.commentId);
