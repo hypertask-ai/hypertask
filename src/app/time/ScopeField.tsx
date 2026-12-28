@@ -11,7 +11,7 @@ export function ScopeField({
 }) {
   const content = (
     <>
-      <span className="text-[12px] font-medium text-text-light-gray">{label}</span>
+      <span className="text-meta font-medium text-text-light-gray">{label}</span>
       {children}
     </>
   );

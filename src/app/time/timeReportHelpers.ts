@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { BoardTaskSearchResult, TimeReportEntry } from "@/hooks/Task Detail/useTimeTracking";
 import type { IProject } from "@/models/model";
 
@@ -188,8 +189,7 @@ export interface TimeEntryRowProps {
   isPausing: boolean;
   isResuming: boolean;
   isStopping: boolean;
-  selected: boolean;
-  onSelect: (entryId: number, selected: boolean) => void;
+  selectionControl: ReactNode;
   onOpenTimeLog: (entry: TimeReportEntry) => void;
 }
 

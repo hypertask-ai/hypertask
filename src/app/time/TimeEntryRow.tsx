@@ -19,8 +19,7 @@ export function TimeEntryRow({
   currentUserId,
   hideTask,
   hideUser,
-  selected,
-  onSelect,
+  selectionControl,
   onOpenTimeLog,
   ...timerControls
 }: TimeEntryRowProps) {
@@ -61,14 +60,8 @@ export function TimeEntryRow({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border py-3 text-[14px]">
-      <input
-        type="checkbox"
-        aria-label={`Select time entry by ${entry.userName}`}
-        checked={selected}
-        onChange={(event) => onSelect(entry.id, event.target.checked)}
-        className="h-4 w-4 shrink-0 accent-hypertasks-purple"
-      />
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border py-3 text-content">
+      {selectionControl}
       <button
         type="button"
         aria-haspopup="dialog"

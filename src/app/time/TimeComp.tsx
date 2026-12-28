@@ -293,6 +293,16 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
     });
   };
 
+  const renderEntrySelection = (entry: TimeReportEntry) => (
+    <input
+      type="checkbox"
+      aria-label={`Select time entry by ${entry.userName}`}
+      checked={selectedEntryIds.has(entry.id)}
+      onChange={(event) => selectEntry(entry.id, event.target.checked)}
+      className="h-4 w-4 shrink-0 accent-hypertasks-purple"
+    />
+  );
+
   const addEntry = async () => {
     const minutes = hoursMinutesToMinutes(entryHours, entryMinutes);
     if (!selectedTask) {
@@ -695,8 +705,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                     isPausing={pauseTimer.isPending}
                     isResuming={resumeTimer.isPending}
                     isStopping={stopTimer.isPending}
-                    selected={selectedEntryIds.has(entry.id)}
-                    onSelect={selectEntry}
+                    selectionControl={renderEntrySelection(entry)}
                     onOpenTimeLog={openTimeLog}
                   />
                 ))}
@@ -736,8 +745,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                     isPausing={pauseTimer.isPending}
                     isResuming={resumeTimer.isPending}
                     isStopping={stopTimer.isPending}
-                    selected={selectedEntryIds.has(entry.id)}
-                    onSelect={selectEntry}
+                    selectionControl={renderEntrySelection(entry)}
                     onOpenTimeLog={openTimeLog}
                   />
                 ))}
