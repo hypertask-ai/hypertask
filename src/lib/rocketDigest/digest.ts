@@ -105,13 +105,22 @@ async function recordRun(now: Date): Promise<void> {
   }
 }
 
+async function readLastDigestRunFromRedis(): Promise<string | null> {
+  try {
+    const redis = await getRedis();
+    return await redis.get(LAST_RUN_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export async function lastDigestRunAt(): Promise<Date | null> {
   const [rows, recorded] = await Promise.all([
     prisma.announcments.findMany({
       where: { createdAt: { gte: new Date(Date.now() - BACKFILL_DAYS * DAY_MS) } },
       select: { body: true },
     }),
-    getRedis().then((redis) => redis.get(LAST_RUN_KEY)).catch(() => null),
+    readLastDigestRunFromRedis(),
   ]);
   const runAt = rows
     .map((row) => announcementDigest(row.body)?.runAt)

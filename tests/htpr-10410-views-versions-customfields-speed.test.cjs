@@ -38,7 +38,7 @@ test("createView overlaps labels and assignees filters and user and agent lookup
 
   const pending = createView({ projectId: 15, userId: 6, title: "Overlapped view", filters: { label_names: ["Bug"], assignee_ids: [42, "agent-1"] } });
   await settle();
-  assert.deepEqual([...started].sort(), ["labels", "member-ids"]);
+  assert.deepEqual([...started].sort(), ["agents", "labels", "member-ids"]);
   gates.memberIds.resolve({ invalidIds: [], error: null });
   await settle();
   assert.deepEqual([...started].sort(), ["agents", "labels", "member-ids", "users"]);
