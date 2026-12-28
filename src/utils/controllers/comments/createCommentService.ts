@@ -1,3 +1,5 @@
+import type { Comment } from '@prisma/client'
+import type { AgentId, UserId } from '@/lib/ids'
 import { AgentWritingError } from '@/lib/agents/writing'
 import { agentWritingPolicyEnabled, enforceAgentWriting, peopleCommentWholeCheckEnabled } from '@/lib/agents/writingEnforcement'
 import prisma from "@/lib/prisma";
@@ -84,6 +86,9 @@ export async function createNotificationForComment(
   return createCommentNotification(commentDependencies, task, comment, creatorId, recipientUserIds, fromAgentId, directReplyUserId, dedupeByComment);
 }
 
+type CreatedComment = Comment & { editedByUserId: UserId | null; editedByAgentId: AgentId | null };
+
+export function createCommentService(params: CreateCommentParams): Promise<CreatedComment>;
 export async function createCommentService(params: CreateCommentParams) {
   const {
     text: inputText,
