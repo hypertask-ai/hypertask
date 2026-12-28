@@ -62,7 +62,13 @@ export async function sweepAutoArchives(): Promise<number> {
         where: {
           id: task.id,
           status: "Normal",
-          updatedAt: { lte: cutoff },
+          parentTaskId: null,
+          createdAt: { lte: cutoff },
+          AND: [
+            { OR: [{ updatedAt: null }, { updatedAt: { lte: cutoff } }] },
+            { OR: [{ lastCommentAt: null }, { lastCommentAt: { lte: cutoff } }] },
+            { OR: [{ dueDate: null }, { dueDate: { lte: now } }] },
+          ],
         },
         data: {
           status: "Archive",

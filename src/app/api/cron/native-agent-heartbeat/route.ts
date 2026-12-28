@@ -16,7 +16,9 @@ import {
   heartbeatExecutionIds,
   markHeartbeatExecutionNeedsReconciliation,
   markHeartbeatNotificationDelivered,
+  orderByOldestHeartbeatAttempt,
   pauseHeartbeatExecutionForAllowance,
+  recordHeartbeatAttempt,
   reserveHeartbeatExecution,
   type HeartbeatRecoveryOutcome,
   type HeartbeatExecutionState,
@@ -435,12 +437,15 @@ async function runHeartbeat(request: NextRequest) {
     );
   }
 
-  const agents: AgentCandidate[] = await prisma.agent.findMany({
+  const candidates: AgentCandidate[] = await prisma.agent.findMany({
     where: { runtimeType: "NATIVE", revokedAt: null },
     select: { id: true, userId: true, displayName: true, heartbeatAt: true },
     orderBy: [{ heartbeatAt: { sort: "asc", nulls: "first" } }],
-    take: MAX_AGENTS_PER_RUN,
   });
+  const agents = (await orderByOldestHeartbeatAttempt(candidates)).slice(
+    0,
+    MAX_AGENTS_PER_RUN,
+  );
 
   let woken = 0;
   const failures: string[] = [];
@@ -453,6 +458,7 @@ async function runHeartbeat(request: NextRequest) {
     }
 
     try {
+      await recordHeartbeatAttempt(agent.id);
       const recovery = await recoverPriorExecution(agent, failures);
       if (recovery === "delivered") {
         woken += 1;

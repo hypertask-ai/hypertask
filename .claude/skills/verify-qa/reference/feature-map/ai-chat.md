@@ -695,6 +695,9 @@ The scheduled entry point is `GET /api/cron/native-agent-heartbeat`. An
 unchanged inbox already advances the scan watermark without opening a chat
 stream. It always runs the database probe now that
 `htpr-7042-neon-work-avoidance` is retired, so keep that behavior.
+Each run takes the 20 agents with the oldest attempt time, kept in Redis and
+stamped when an attempt starts. `heartbeatAt` is only the scan watermark, so a failed attempt
+can leave it unchanged while the agent still rotates to the back.
 Use `node --test tests/htpr-7846-idle-heartbeat.test.cjs` for an isolated day
 of 96 idle ticks, one new inbox item, replay, scan boundaries, probe failure,
 active execution recovery, and rejected cron authorization. External persistence
