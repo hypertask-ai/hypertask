@@ -7,6 +7,7 @@ import { getManagementKeyTeam, type ManagementKeyTeamGrant } from "@/lib/mcp/man
 import setMemberRole from "@/utils/controllers/projects/setMemberRole";
 import { leaveTeam } from "@/utils/controllers/teams/leave";
 import { broadcastBoardChange } from "@/lib/realtime/server";
+import { readWhenEnabled, settledValue } from "./settledReads";
 import type { SettingProposal, SettingsScope, SettingValue, TeamSettingChange, TeamSettingGrant } from "./catalog";
 
 export const NO_LABEL = "No label";
@@ -24,10 +25,12 @@ const boardAccessWhere = (userId: UserId | number): Prisma.ProjectWhereInput => 
 });
 
 async function openTeam(userId: UserId | number, scope: SettingsScope, change: TeamSettingChange): Promise<ManagementKeyTeamGrant> {
-  await assertTeamSettingsEnabled(userId);
-  const board = scope.projectId
-    ? await prisma.project.findFirst({ where: { id: scope.projectId, status: { not: "Deleted" } }, select: { teamId: true } })
+  const readBoard = async () => scope.projectId
+    ? prisma.project.findFirst({ where: { id: scope.projectId, status: { not: "Deleted" } }, select: { teamId: true } })
     : null;
+  const [enabledResult, boardResult] = await Promise.allSettled([assertTeamSettingsEnabled(userId), readBoard()]);
+  settledValue(enabledResult);
+  const board = settledValue(boardResult);
   if (!board?.teamId) throw new Error("Open a team's board in Settings first.");
   if (change.teamId && change.teamId !== board.teamId) throw new Error("This chat can change only the team open in Settings. Switch teams there first.");
   const team = await getManagementKeyTeam(userId, board.teamId);
@@ -52,9 +55,10 @@ async function teamBoard(userId: UserId | number, teamId: TeamId | string, proje
 }
 
 export async function readTeamSettingsPage(userId: UserId | number, scope: SettingsScope) {
-  const enabled = await isFeatureEnabled(HTPR_7769_AI_TEAM_SETTINGS_FLAG, userId);
-  if (!enabled || !scope.projectId) return {};
-  const board = await prisma.project.findFirst({ where: { id: scope.projectId, ...boardAccessWhere(userId) }, select: { teamId: true } });
+  const readBoard = async () => scope.projectId
+    ? prisma.project.findFirst({ where: { id: scope.projectId, ...boardAccessWhere(userId) }, select: { teamId: true } })
+    : null;
+  const board = await readWhenEnabled(isFeatureEnabled(HTPR_7769_AI_TEAM_SETTINGS_FLAG, userId), readBoard, () => null);
   const team = board?.teamId ? await getManagementKeyTeam(userId, board.teamId) : null;
   if (!team) return {};
   const [members, labels] = await Promise.all([
@@ -81,14 +85,18 @@ export async function readTeamSettingChange(userId: UserId | number, scope: Sett
     return { label: `${who} — member of ${team.title || "this team"}`, value: member ? "Member" : "Removed" };
   }
   if (change.kind === "team-role") {
-    const board = await teamBoard(userId, team.id, scope.projectId);
+    const readMember = async () => scope.projectId && change.targetUserId !== userId
+      ? prisma.member.findFirst({
+        relationLoadStrategy: "join",
+        where: { projectId: scope.projectId, userId: change.targetUserId, agentId: null, status: "Accepted" },
+        select: { role: true, user: { select: { displayName: true, email: true } } },
+      })
+      : null;
+    const [boardResult, memberResult] = await Promise.allSettled([teamBoard(userId, team.id, scope.projectId), readMember()]);
+    const board = settledValue(boardResult);
     if (board.ownerId !== userId) throw new Error("Only the board owner can change roles on this board.");
     if (change.targetUserId === userId || change.targetUserId === board.ownerId) throw new Error("You cannot change your own role or the board owner's role.");
-    const member = await prisma.member.findFirst({
-      relationLoadStrategy: "join",
-      where: { projectId: board.id, userId: change.targetUserId, agentId: null, status: "Accepted" },
-      select: { role: true, user: { select: { displayName: true, email: true } } },
-    });
+    const member = settledValue(memberResult);
     if (!member) throw new Error("Accepted human board member not found on the team open in Settings.");
     return { label: `${member.user.displayName || member.user.email} — role on ${board.title || `board ${board.id}`}`, value: member.role };
   }
@@ -101,8 +109,12 @@ export async function readTeamSettingChange(userId: UserId | number, scope: Sett
     if (!label) throw new Error("Label not found on the board open in Settings.");
     return { label: `Label name on ${label.project?.title || "this board"}`, value: label.value ?? "" };
   }
-  const board = await teamBoard(userId, team.id, scope.projectId);
-  const existing = await prisma.label.findFirst({ where: { projectId: board.id, value: change.value }, select: { id: true } });
+  const readExisting = async () => scope.projectId
+    ? prisma.label.findFirst({ where: { projectId: scope.projectId, value: change.value }, select: { id: true } })
+    : null;
+  const [boardResult, existingResult] = await Promise.allSettled([teamBoard(userId, team.id, scope.projectId), readExisting()]);
+  const board = settledValue(boardResult);
+  const existing = settledValue(existingResult);
   return { label: `New label on ${board.title || `board ${board.id}`}`, value: existing ? change.value : NO_LABEL };
 }
 
