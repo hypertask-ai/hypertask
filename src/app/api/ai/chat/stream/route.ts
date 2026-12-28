@@ -78,27 +78,30 @@ export async function POST(request: NextRequest) {
   }
   const requestMessage = heartbeatTurn?.prompt ?? body.message;
 
-  let dbUser: AuthedUser | null;
-  try {
-    dbUser = await prisma.user.findUnique({
+  const settledValue = <T>(result: PromiseSettledResult<T>): T => {
+    if (result.status === "rejected") throw result.reason;
+    return result.value;
+  };
+  const [dbUserResult, contextTaskIdResult] = await Promise.allSettled([
+    prisma.user.findUnique({
       where: { id: requestUser.id },
       select: { id: true, email: true, displayName: true },
-    });
-  } catch (error) {
-    await reportHandledChatError(error, "load-user");
-    return createSseErrorResponse(errorMessage(error));
+    }),
+    resolveAiUsageTaskId({
+      taskId: body.default_context?.task_id,
+      projectId: body.default_context?.project_id,
+      userId: requestUser.id,
+    }),
+  ]);
+  if (dbUserResult.status === "rejected") {
+    await reportHandledChatError(dbUserResult.reason, "load-user");
+    return createSseErrorResponse(errorMessage(dbUserResult.reason));
   }
+  const dbUser: AuthedUser | null = dbUserResult.value;
   if (!dbUser) {
     return createSseErrorResponse("Unauthorized", 401);
   }
-
-  if (body.default_context?.scope === "ticket") {
-  }
-  const contextTaskId = await resolveAiUsageTaskId({
-    taskId: body.default_context?.task_id,
-    projectId: body.default_context?.project_id,
-    userId: dbUser.id,
-  });
+  const contextTaskId = settledValue(contextTaskIdResult);
   if (body.default_context?.scope === "ticket") {
     if (contextTaskId === null) {
       return createSseErrorResponse("Ticket not found or access denied", 403);
@@ -171,33 +174,26 @@ export async function POST(request: NextRequest) {
   }
 
   const contextProjectId = body.default_context?.project_id;
-  if (body.session_id && typeof contextProjectId === "number") {
-    try {
-      await prisma.chatSession.updateMany({
-        where: {
-          id: body.session_id,
-          userId: dbUser.id,
-          projectId: null,
-        },
-        data: { projectId: contextProjectId },
-      });
-    } catch (error) {
-      console.error("[ai/chat/stream] session projectId stamp failed:", error);
+  if (body.session_id) {
+    const [projectStampResult, taskStampResult] = await Promise.allSettled([
+      typeof contextProjectId === "number"
+        ? prisma.chatSession.updateMany({
+            where: { id: body.session_id, userId: dbUser.id, projectId: null },
+            data: { projectId: contextProjectId },
+          })
+        : undefined,
+      contextTaskId !== null
+        ? prisma.chatSession.updateMany({
+            where: { id: body.session_id, userId: dbUser.id, taskId: null },
+            data: { taskId: contextTaskId },
+          })
+        : undefined,
+    ]);
+    if (projectStampResult.status === "rejected") {
+      console.error("[ai/chat/stream] session projectId stamp failed:", projectStampResult.reason);
     }
-  }
-
-  if (body.session_id && contextTaskId !== null) {
-    try {
-      await prisma.chatSession.updateMany({
-        where: {
-          id: body.session_id,
-          userId: dbUser.id,
-          taskId: null,
-        },
-        data: { taskId: contextTaskId },
-      });
-    } catch (error) {
-      console.error("[ai/chat/stream] session taskId stamp failed:", error);
+    if (taskStampResult.status === "rejected") {
+      console.error("[ai/chat/stream] session taskId stamp failed:", taskStampResult.reason);
     }
   }
   const turnModel = await loadTurnModel(body, dbUser);
