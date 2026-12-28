@@ -45,7 +45,10 @@ export async function PATCH(request: NextRequest) {
   if (auth.source !== "cli-bearer" && !trustedMutationOrigin(request))
     return noStore({ error: "Forbidden" }, 403);
   const parsed = calendarSyncSchema.safeParse(
-    await request.json().catch(() => null),
+    await request.json().catch((error: unknown) => {
+      console.warn("[google-calendar/connection] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
+      return null;
+    }),
   );
   if (!parsed.success) return noStore({ error: "Invalid request" }, 400);
   try {

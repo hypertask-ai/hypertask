@@ -345,11 +345,17 @@ const readBoundedGatewayBody = async (
   const chunks: Uint8Array[] = [];
   let totalBytes = 0;
   const cancelOnAbort = () => {
-    void reader.cancel().catch(() => undefined);
+    void reader.cancel().catch((error: unknown) => {
+      console.warn("[settings/ai-usage] gateway response cancel failed", error instanceof Error ? error.name : "unknown");
+      return undefined;
+    });
   };
   signal.addEventListener("abort", cancelOnAbort, { once: true });
   if (signal.aborted) {
-    await reader.cancel().catch(() => undefined);
+    await reader.cancel().catch((error: unknown) => {
+      console.warn("[settings/ai-usage] gateway response cancel failed", error instanceof Error ? error.name : "unknown");
+      return undefined;
+    });
     throw new Error("AI Gateway request aborted");
   }
 
@@ -361,7 +367,10 @@ const readBoundedGatewayBody = async (
 
       const nextTotalBytes = totalBytes + value.byteLength;
       if (nextTotalBytes > maxBytes) {
-        await reader.cancel().catch(() => undefined);
+        await reader.cancel().catch((error: unknown) => {
+          console.warn("[settings/ai-usage] gateway response cancel failed", error instanceof Error ? error.name : "unknown");
+          return undefined;
+        });
         throw new Error("AI Gateway response is too large");
       }
       chunks.push(value);
