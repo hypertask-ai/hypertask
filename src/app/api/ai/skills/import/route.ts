@@ -24,6 +24,11 @@ const importSchema = z.object({
   slugs: z.array(z.string()).optional(),
 });
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 export async function POST(request: NextRequest) {
   const user = await getCurrentUserFromCookies();
   if (!user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -31,13 +36,12 @@ export async function POST(request: NextRequest) {
 
   try {
     const input = importSchema.parse(await request.json());
-    if (
-      input.teamId &&
-      !(await hasTeamMembershipAccess(userId, input.teamId))
-    ) {
-      return NextResponse.json({ error: "Team access denied" }, { status: 403 });
-    }
-    const scope = await assertSkillScopeAccess(userId, input.scope, input.projectId);
+    const [teamAccessResult, scopeResult] = await Promise.allSettled([
+      input.teamId ? hasTeamMembershipAccess(userId, input.teamId) : Promise.resolve(true),
+      assertSkillScopeAccess(userId, input.scope, input.projectId),
+    ]);
+    if (!settledValue(teamAccessResult)) return NextResponse.json({ error: "Team access denied" }, { status: 403 });
+    const scope = settledValue(scopeResult);
     const parsed = await importSkillsFromGitHub(input.url);
     const selected = input.slugs
       ? parsed.filter((skill) => input.slugs?.includes(skill.slug))
