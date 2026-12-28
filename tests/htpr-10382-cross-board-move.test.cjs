@@ -1,5 +1,5 @@
 const test = require("node:test"), assert = require("node:assert/strict");
-const { load } = require("./task-route-loader.cjs"), prismaClient = require("@prisma/client");
+const { load } = require("./task-route-loader.cjs"), prismaClient = require("@prisma/client"), { stubFlags } = require("./helpers/flags.cjs");
 const noop = async () => {};
 function loadMover(prisma, extra = {}) {
   return load("src/utils/controllers/tasks/moveToDifferentBoard.ts", {

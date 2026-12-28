@@ -83,7 +83,7 @@ function recurrence({ autoAssign = async () => "ready" } = {}) {
     "@/lib/recurrence": { isRecurrenceRule: () => true, nextOccurrence: () => new Date("2026-12-02T00:00:00Z") },
     "@/lib/mcp/boards/columnRole": { columnRoleFor: () => "todo" },
     "@/lib/realtime/server": { broadcastBoardChange: noop },
-    "@/pages/api/queues/duedateQueue": { scheduleDueDateJob: noop },
+    "@/utils/controllers/tasks/duedateQueue": { scheduleDueDateJob: noop },
     "@vercel/functions": { waitUntil: () => {} },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertTaskToTurbopuffer: noop },
     "@/lib/aiFeedback/slackLine": { announceFeedbackTicket: noop },
@@ -142,7 +142,7 @@ function labels(links, extraLabels = []) {
   const { duplicateTags } = load("src/utils/controllers/tasks/moveToDifferentBoard.ts", {
     "@/lib/prisma": { default: db.client }, "@prisma/client": prismaClient,
     "@/utils/generateRank": { default: () => "rank" }, "./getNextUniqueTaskIndex": {}, "date-fns": {},
-    "@/pages/api/queues/duedateQueue": {}, "@/utils/controllers/tasks/single": {}, "@/lib/api/errorMessage": {},
+    "@/utils/controllers/tasks/duedateQueue": {}, "@/utils/controllers/tasks/single": {}, "@/lib/api/errorMessage": {},
     "@/utils/controllers/assignees/autoAssignForSection": {}, "@/utils/controllers/projects/getAllIncludes": {},
     "@/utils/controllers/projects/archivedBoardTickets": {}, "../turbopuffer/turbopufferHelper": {},
     "@/lib/flags": { HTPR_11158_BOARD_MOVE_LABELS_FLAG: labelFlag, ...stubFlags({ [labelFlag]: (_key, userId) => userId === 6 }) },
