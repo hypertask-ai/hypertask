@@ -33,19 +33,35 @@ export async function createSection(input: CreateSectionInput): Promise<CreateSe
   if (!Number.isSafeInteger(projectId) || projectId <= 0 || !Number.isSafeInteger(userId) || userId <= 0) {
     return { status: 403, json: { message: 'User does not have permission to add a section to this project' } }
   }
-  const project = await prisma.project.findFirst({ where: { id: projectId, status: 'Normal', ...savedViewBoardAccessWhere(userId, agentId, teamScope) }, select: { id: true } })
-  if (!project) {
+  const [projectResult, orderedSectionsResult, lastSectionResult] = await Promise.allSettled([
+    prisma.project.findFirst({ where: { id: projectId, status: 'Normal', ...savedViewBoardAccessWhere(userId, agentId, teamScope) }, select: { id: true } }),
+    !explicitRanking && afterSectionId != null
+      ? prisma.section.findMany({
+          where: { projectId, deleted: false },
+          select: { id: true, ranking: true },
+          orderBy: { ranking: 'asc' }
+        })
+      : null,
+    !explicitRanking && afterSectionId == null
+      ? prisma.section.findFirst({
+          where: { projectId, deleted: false },
+          select: { ranking: true },
+          orderBy: { ranking: 'desc' }
+        })
+      : null
+  ])
+  if (projectResult.status === 'rejected') throw projectResult.reason
+  if (!projectResult.value) {
     return { status: 403, json: { message: 'User does not have permission to add a section to this project' } }
   }
+
+  if (orderedSectionsResult.status === 'rejected') throw orderedSectionsResult.reason
+  if (lastSectionResult.status === 'rejected') throw lastSectionResult.reason
 
   let ranking = explicitRanking
   if (!ranking) {
     if (afterSectionId != null) {
-      const sections = await prisma.section.findMany({
-        where: { projectId, deleted: false },
-        select: { id: true, ranking: true },
-        orderBy: { ranking: 'asc' }
-      })
+      const sections = orderedSectionsResult.value ?? []
       const afterIndex = sections.findIndex((s) => s.id === afterSectionId)
       if (afterIndex === -1) {
         return { status: 404, json: { message: `Section with ID ${afterSectionId} not found in project ${projectId}` } }
@@ -54,12 +70,7 @@ export async function createSection(input: CreateSectionInput): Promise<CreateSe
       const next = sections[afterIndex + 1]
       ranking = generateRank(prev.ranking, next?.ranking)
     } else {
-      const last = await prisma.section.findFirst({
-        where: { projectId, deleted: false },
-        select: { ranking: true },
-        orderBy: { ranking: 'desc' }
-      })
-      ranking = generateRank(last?.ranking, undefined)
+      ranking = generateRank(lastSectionResult.value?.ranking, undefined)
     }
   }
 
@@ -278,22 +289,29 @@ export interface DeleteSectionResult {
 export async function deleteSection(input: DeleteSectionInput): Promise<DeleteSectionResult> {
   const { sectionId, projectId, userId, agentId, teamScope } = input
 
-  const section = await prisma.section.findFirst({
-    where: { id: sectionId, projectId }
-  })
+  const [sectionResult, accessResult, firstSectionResult] = await Promise.allSettled([
+    prisma.section.findFirst({
+      where: { id: sectionId, projectId }
+    }),
+    canAccessProject(projectId, userId, agentId, teamScope),
+    prisma.section.findFirst({
+      where: { projectId, deleted: false, id: { not: sectionId } },
+      orderBy: { ranking: 'asc' }
+    })
+  ])
+  if (sectionResult.status === 'rejected') throw sectionResult.reason
+  const section = sectionResult.value
   if (!section) {
     return { status: 404 }
   }
 
-  const hasAccess = await canAccessProject(section.projectId, userId, agentId, teamScope)
-  if (!hasAccess) {
+  if (accessResult.status === 'rejected') throw accessResult.reason
+  if (!accessResult.value) {
     return { status: 403 }
   }
 
-  const firstSection = await prisma.section.findFirst({
-    where: { projectId, deleted: false, id: { not: sectionId } },
-    orderBy: { ranking: 'asc' }
-  })
+  if (firstSectionResult.status === 'rejected') throw firstSectionResult.reason
+  const firstSection = firstSectionResult.value
 
   if (!firstSection) {
     const taskCount = await prisma.task.count({
