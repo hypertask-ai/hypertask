@@ -15,7 +15,7 @@ test("createCommentService joins its task lookup", async () => {
     "@/lib/realtime/server": { broadcastBoardChange: noop, broadcastInboxChange: noop, broadcastTaskComment: noop },
     "@/utils/controllers/notifications/creation-service/check-reminder_create-notification": { checkRemindersAndCreateNotifications: noop },
     "@/utils/controllers/notifications/agentActionRecipients": { includeSenderInRecipients: () => false, shouldNotifyTaskOwnerForComment: () => false },
-    "@/pages/api/queues/FAST/generateSummary": { default: noop },
+    "@/lib/queues/generateSummary": { default: noop },
     "@/utils/controllers/tasks/single": { updateTaskSingle: noop },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertCommentToTurbopuffer: noop },
     "@/utils/controllers/comments/processMentions": { getMentionedUserIdsFromCommentText: () => [], getMentionedAgentIdsFromCommentText: () => [], processMentionsFromCommentText: noop },

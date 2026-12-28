@@ -1043,7 +1043,7 @@ function loadAtomicCommentService(
       includeSenderInRecipients: () => false,
       shouldNotifyTaskOwnerForComment: () => false,
     },
-    "src/pages/api/queues/FAST/generateSummary.ts": { default: noop },
+    "src/lib/queues/generateSummary.ts": { default: noop },
     "src/utils/controllers/tasks/single.ts": { updateTaskSingle },
     "src/utils/controllers/turbopuffer/turbopufferHelper.ts": {
       upsertCommentToTurbopuffer: noop,

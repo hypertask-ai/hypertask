@@ -68,7 +68,7 @@ function serviceFixture() {
     '@/lib/prisma': { default: prisma, __esModule: true },
     '@/utils/controllers/projects/getAllIncludes': { projectContentAccessWhere: () => ({}) },
     '@/utils/controllers/turbopuffer/turbopufferHelper': { upsertCommentToTurbopuffer: () => {} },
-    '@/pages/api/queues/FAST/generateSummary': { default: async () => {}, __esModule: true },
+    '@/lib/queues/generateSummary': { default: async () => {}, __esModule: true },
     '@/utils/controllers/comments/scheduleCommentSummary': { default: async () => {}, __esModule: true },
     './processMentions': { processMentionsFromCommentText: async () => {} },
     './readReceipts': { omitCommentSeen: (comment) => comment },

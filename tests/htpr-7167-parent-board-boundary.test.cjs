@@ -69,7 +69,7 @@ function updateHarness(initial = {}, parents = []) {
     "../activities/sendTaskMoveNotification": { sendTaskMoveNotificationIfNeeded: noop },
     "../notifications/creation-service/createAndSendNotificationTaskMove": { __esModule: true, default: noop },
     "../description/common-description-create": { __esModule: true, default: noop },
-    "@/pages/api/queues/FAST/generateSummary": { __esModule: true, default: noop },
+    "@/lib/queues/generateSummary": { __esModule: true, default: noop },
     "../turbopuffer/turbopufferHelper": { upsertAllCommentsToTurbopuffer: noop, upsertTaskToTurbopuffer: noop },
     "../assignees/autoAssignForSection": { autoAssignForSection: noop },
     "@/lib/ai/labelClassifier": { scheduleClassifyTaskAiLabels: noop },

@@ -14,7 +14,7 @@ import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server
 import { persistBoardWebhookEvent, publishBoardWebhookDeliveries } from "@/lib/mcp/webhooks/outbox";
 import { persistAgentTaskUpdatedWebhook, publishAgentWebhookDeliveries } from "@/lib/agentWebhooks/outbox";
 import type { WebhookTaskChanges } from "@/lib/mcp/webhooks/events";
-import scheduleTaskSummaryGeneration from "@/pages/api/queues/FAST/generateSummary";
+import scheduleTaskSummaryGeneration from "@/lib/queues/generateSummary";
 
 const positiveId = z.number().int().positive();
 export const POST = taskWriteRoute({
