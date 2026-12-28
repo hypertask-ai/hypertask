@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import jwt from "jsonwebtoken";
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || "x".repeat(32);
@@ -8,7 +9,7 @@ import { createMcpToken, createOAuthToken } from "../lib/mcp/auth";
 const AGENT_ID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 const AGENT_TOKEN_JTI = "agent-token-generation";
 
-const mcpAgent = createMcpToken(1, "t@example.com", "1h", AGENT_ID);
+const mcpAgent = createMcpToken(1 as UserId, "t@example.com", "1h", AGENT_ID as AgentId);
 const mcpAgentDecoded = jwt.decode(mcpAgent) as jwt.JwtPayload;
 if (mcpAgentDecoded.agentId !== AGENT_ID) {
   throw new Error("createMcpToken should embed agentId");
@@ -17,7 +18,7 @@ if (mcpAgentDecoded.exp !== undefined) {
   throw new Error("createMcpToken with agentId should not set exp");
 }
 
-const mcpPlain = createMcpToken(2, "u@example.com", "1h");
+const mcpPlain = createMcpToken(2 as UserId, "u@example.com", "1h");
 const plainDecoded = jwt.decode(mcpPlain) as jwt.JwtPayload;
 if (plainDecoded.agentId !== undefined) {
   throw new Error("createMcpToken without agent should omit agentId");
@@ -28,11 +29,11 @@ if (plainDecoded.exp === undefined) {
 
 const oauthAgent = createOAuthToken(
   "firebase-uid",
-  3,
+  3 as UserId,
   "o@example.com",
   "agent-oauth-client",
   3600,
-  AGENT_ID,
+  AGENT_ID as AgentId,
   AGENT_TOKEN_JTI
 );
 const oauthAgentDecoded = jwt.decode(oauthAgent) as jwt.JwtPayload;
@@ -51,7 +52,7 @@ if (typeof oauthAgentDecoded.jti !== "string" || oauthAgentDecoded.jti === AGENT
 
 const oauthUser = createOAuthToken(
   "firebase-uid-2",
-  4,
+  4 as UserId,
   "u@example.com",
   "user-oauth-client",
   3600,

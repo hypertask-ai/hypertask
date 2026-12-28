@@ -214,7 +214,7 @@ export async function approveDevicePairing(ownerId: UserId, browserSecret: strin
       },
       select: { id: true },
     });
-    const credential = createMcpToken(ownerId, user.email, undefined, agent.id, teamScope ?? undefined);
+    const credential = createMcpToken(ownerId, user.email, undefined, agent.id as AgentId, teamScope ?? undefined);
     const fields = agentTokenCredentialFields(credential);
     await tx.agent.update({ where: { id: agent.id }, data: { ...fields, mcpTokenExpiresAt: null } });
     const updated = await tx.devicePairing.update({

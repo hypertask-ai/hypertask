@@ -130,7 +130,7 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
     const updatedTasks = await prisma.task.findMany({
         relationLoadStrategy: "join",
         where: { id: { in: updatedTaskIds }, ...(ctx.teamScope == null ? {} : { project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope) }) },
-        include: taskDetailInclude(user.id)
+        include: taskDetailInclude(user.id as UserId)
     })
 
     if (updatedTasks.length === 0) {
@@ -145,7 +145,7 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
 
     await broadcastTaskUpdates(updatedTasks, user.id)
 
-    const mappedTasks = updatedTasks.map((task) => mapTaskToDetail(task, user.id))
+    const mappedTasks = updatedTasks.map((task) => mapTaskToDetail(task, user.id as UserId))
     
     let message = `${updatedTasks.length} task(s) updated successfully`
     if (failedTasks.length > 0) {
