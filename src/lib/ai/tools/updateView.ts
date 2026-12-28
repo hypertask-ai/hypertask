@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { SORTING_MODES, SUBTASK_SETTINGS } from "@/models/Views/model";
@@ -69,7 +70,7 @@ export function createUpdateViewTool(context: ToolContext) {
           input.label_match !== undefined;
         const updated = await updateView({
           viewId: input.view_id,
-          userId: user.id,
+          userId: user.id as UserId,
           title: input.title,
           visibility: input.visibility,
           filters: filtersProvided

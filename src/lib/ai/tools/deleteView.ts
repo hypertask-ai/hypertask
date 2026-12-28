@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { deleteView } from "@/lib/mcp/views/services";
@@ -17,7 +18,7 @@ export function createDeleteViewTool(context: ToolContext) {
       }),
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_delete_view");
-        const deleted = await deleteView(input.view_id, user.id);
+        const deleted = await deleteView(input.view_id, user.id as UserId);
         return sanitizeForJson({ success: true, view: deleted });
       }),
     }),
