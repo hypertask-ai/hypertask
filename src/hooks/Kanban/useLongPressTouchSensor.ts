@@ -9,6 +9,7 @@ import {
   getMobileDragDelay,
   MOBILE_TASK_DRAG_TOLERANCE_PX,
 } from "./mobileBoardGestures";
+import type { TaskId } from "@/lib/ids";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionContext";
 
@@ -156,7 +157,7 @@ export const useLongPressTouchSensor: Sensor = (api) => {
         if (decision !== "open") event.preventDefault();
         finish("cancel");
         if (decision === "select" || decision === "toggle") {
-          selectionRef.current.toggleTaskSelection(taskId);
+          selectionRef.current.toggleTaskSelection(taskId as TaskId);
         }
       } else if (phase.type === "dragging") {
         event.preventDefault();
