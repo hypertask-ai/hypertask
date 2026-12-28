@@ -92,3 +92,9 @@ test("a batch read projects every ticket it returns", async () => {
   assert.equal(response.status, 200);
   assert.deepEqual(response.body.tasks, [{ ticketNumber: "HTPR-8535" }, { ticketNumber: "HTPR-8536" }]);
 });
+
+test("a single ticket read takes ticket as a name for the ticket number", async () => {
+  const response = await read()({ ticket_number: "HTPR-8535", fields: "ticket,title" });
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body.tasks, [{ ticket: "HTPR-8535", title: task.title }]);
+});

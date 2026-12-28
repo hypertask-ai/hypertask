@@ -747,7 +747,7 @@ export async function POST(request: NextRequest) {
           }
         }
       },
-      ctx.teamScope != null ? ctx.agentId : undefined,
+      ctx.agentId,
       ctx.teamScope
     )
 

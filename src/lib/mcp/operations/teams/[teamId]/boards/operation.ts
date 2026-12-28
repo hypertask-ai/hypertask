@@ -2,7 +2,7 @@ import type { TeamId } from '@/lib/ids'
 import { internalServerProblem } from '@/lib/api/problemDetails'
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { IdempotencyAccessError } from "@/lib/mcp/idempotency/idempotencyStore"
-import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
+import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { getMcpOperationContext } from '@/lib/mcp/operationContext'
@@ -250,7 +250,7 @@ export async function POST(
         clientIdempotencyKey,
         { teamId: team.id, manifest: validated.data },
         produceResponseBody,
-        ctx.agentId && (ctx.teamScope != null || agentScopeEnforced()) ? ctx.agentId : undefined,
+        ctx.agentId,
         ctx.teamScope
       )
     } catch (error) {

@@ -1,37 +1,14 @@
 import { z } from 'zod'
 import { TOOL_METADATA } from './config/tool-metadata'
 import { ListQueryParseError, assertKnownProjectionFields, parseFields, readProjectionField } from '@/lib/mcp/listQuery'
-
-const SHARED_TASK_FIELDS = [
-  'id', 'ticketNumber', 'previousTicketNumbers', 'uniqueIndex', 'title', 'description', 'section',
-  'boardId', 'boardTitle', 'projectId', 'dueDate', 'createdAt', 'agent', 'url',
-]
-
-const TASK_READ_FIELDS = [
-  ...SHARED_TASK_FIELDS, 'sectionId', 'status', 'priority', 'assignees', 'assigneeCount', 'labels',
-  'updatedAt', 'permanentlyDeleteAt', 'parent_id', 'parent_task', 'sub_tasks', 'blockerCommentId',
-  'waitingOnUserId', 'savedContent',
-]
+import { TASK_DETAIL_FIELDS, TASK_LIST_FIELDS, TASK_SEARCH_FIELDS } from '@/lib/mcp/tasks/readFields'
 
 type Projection = { rows: string; known?: readonly string[] }
 
 const PROJECTIONS: Record<string, Projection> = {
-  [TOOL_METADATA.LIST_TASKS.name]: {
-    rows: 'tasks',
-    known: [...TASK_READ_FIELDS, 'link', 'sectionIsDone', 'blockingTasks', 'labelCount', 'commentCount'],
-  },
-  [TOOL_METADATA.GET_TASKS.name]: {
-    rows: 'tasks',
-    known: [
-      ...TASK_READ_FIELDS, 'waitingOnSetAt', 'waitingOnAgentId', 'waitingOnAgent', 'estimate', 'riskLevel',
-      'acceptanceCriteria', 'verifyCommand', 'followers', 'attachments', 'customFieldValues', 'pullRequests',
-      'totalComments', 'staleness', 'createdBy', 'skill_context', 'ai_summary',
-    ],
-  },
-  [TOOL_METADATA.SEARCH_TASKS.name]: {
-    rows: 'tasks',
-    known: [...SHARED_TASK_FIELDS, 'link', 'commentId', 'commentText', 'commentCreatedAt'],
-  },
+  [TOOL_METADATA.LIST_TASKS.name]: { rows: 'tasks', known: TASK_LIST_FIELDS },
+  [TOOL_METADATA.GET_TASKS.name]: { rows: 'tasks', known: TASK_DETAIL_FIELDS },
+  [TOOL_METADATA.SEARCH_TASKS.name]: { rows: 'tasks', known: TASK_SEARCH_FIELDS },
   [TOOL_METADATA.LIST_PROJECTS.name]: {
     rows: 'projects',
     known: [
