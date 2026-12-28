@@ -43,14 +43,14 @@ export class TaskProjectScopeError extends RefusalError {
 
 async function emitAgentLabelChangeWebhook(
     tx: Prisma.TransactionClient,
-    taskId: TaskId | number,
+    taskId: TaskId,
     userObj: { id: number; displayName?: string | null },
     before: Array<{ label: { id: string; value: string | null } }>,
     after: Array<{ label: { id: string; value: string | null } }>,
 ): Promise<string[]> {
     return persistAgentTaskUpdatedWebhook(tx, {
         taskId,
-        actor: { userId: userObj.id, displayName: userObj.displayName },
+        actor: { userId: userObj.id as UserId, displayName: userObj.displayName },
         changes: {
             labels: {
                 from: agentLabelRefs(before),
@@ -354,7 +354,7 @@ export async function setTaskLabels(
         });
         return emitAgentLabelChangeWebhook(
             tx,
-            taskId,
+            taskId as TaskId,
             userObj,
             existingTaskLabels,
             finalTaskLabels,
@@ -442,7 +442,7 @@ export async function mutateTaskLabels(
         });
         return emitAgentLabelChangeWebhook(
             tx,
-            taskId,
+            taskId as TaskId,
             userObj,
             existing,
             finalTaskLabels,

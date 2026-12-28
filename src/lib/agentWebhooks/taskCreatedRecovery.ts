@@ -22,7 +22,7 @@ const pendingTaskSelect = {
 } as const;
 
 export async function recoverPendingAgentTaskCreatedWebhook(
-  taskId: TaskId | number,
+  taskId: TaskId,
   actor?: AgentWebhookActorInput,
 ): Promise<AgentTaskCreatedRecoveryResult> {
   const currentTask = await prisma.$transaction(async (tx) => {
@@ -86,7 +86,7 @@ export async function sweepPendingAgentTaskCreatedWebhooks(limit = 100): Promise
   for (const task of pending) {
     try {
       if (
-        (await recoverPendingAgentTaskCreatedWebhook(task.id)) === "recovered"
+        (await recoverPendingAgentTaskCreatedWebhook(task.id as TaskId)) === "recovered"
       ) {
         recovered += 1;
       }

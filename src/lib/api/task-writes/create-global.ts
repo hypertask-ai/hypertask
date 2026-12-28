@@ -17,6 +17,7 @@ import generateRank from "@/utils/generateRank";
 import { createTaskWithBoardWebhookOutbox } from "@/lib/mcp/webhooks/taskEvents";
 import { publishBoardWebhookDeliveries } from "@/lib/mcp/webhooks/outbox";
 import { persistAgentTaskCreatedPending } from "@/lib/agentWebhooks/outbox";
+import type { TaskId } from "@/lib/ids";
 import { CREATION_AGENT_HEADER, CREATION_CHANNEL_HEADER, creationChannelFromHeader } from "@/lib/telemetry/savedWork";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
@@ -489,7 +490,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
             ),
           );
         }
-        await persistAgentTaskCreatedPending(tx, task.id);
+        await persistAgentTaskCreatedPending(tx, task.id as TaskId);
         return {
           taskId: task.id,
           firstTaskPointerTaskId: currentProject?.firstTaskPointerTaskId ?? null,
@@ -520,7 +521,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
           },
         };
       }, creationChannelFromHeader(request.headers.get(CREATION_CHANNEL_HEADER)), analyticsAgentId, projectId);
-      newTask = created.result.task as TaskCreatedGlobally;
+      newTask = created.result.task as typeof created.result.task & TaskCreatedGlobally;
       boardWebhookDeliveryIds = created.boardWebhookDeliveryIds;
       priorityCreated = created.result.priority;
       estimateCreated = created.result.estimate;

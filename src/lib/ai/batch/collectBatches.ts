@@ -289,7 +289,7 @@ async function applyLabelBatch(batch: BatchRow, items: Record<string, unknown>, 
         continue;
       }
       const result = await applyAiLabelVerdict({
-        taskId: item.taskId,
+        taskId: item.taskId as TaskId,
         projectId: item.projectId,
         definitions: action.definitions,
         matchingLabelIds: action.matchingLabelIds,

@@ -25,7 +25,7 @@ import {
 } from "../turbopuffer/turbopufferHelper";
 import { autoAssignForSection } from "../assignees/autoAssignForSection";
 import { scheduleClassifyTaskAiLabels } from "@/lib/ai/labelClassifier";
-import type { AgentId, ProjectId, TaskId } from "@/lib/ids";
+import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import { sectionIsDone, spawnNextRecurrence } from "./spawnRecurrence";
 import { scheduleAgentFirstTaskEmail } from "../notifications/agentFirstTaskEmail";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -527,10 +527,10 @@ export async function updateTaskSingle(
         const { changes, agentChanges } = taskFieldChanges(currentState, updatedTask, sections);
         const agentWebhookDeliveryIds = Object.keys(agentChanges).length
           ? await persistAgentTaskUpdatedWebhook(tx, {
-              taskId: updatedTask.id,
+              taskId: updatedTask.id as TaskId,
               actor: {
-                userId: currentUser.id,
-                agentId: agentId ?? null,
+                userId: currentUser.id as UserId,
+                agentId: agentId as AgentId | null | undefined ?? null,
                 displayName: currentUser.displayName,
               },
               changes: agentChanges,

@@ -8,7 +8,7 @@ import prisma from "@/lib/prisma";
 import { logPersonal } from "@/utils/controllers/logs/quietPersonalLog";
 import { waitUntil } from "@vercel/functions";
 import { scheduleClassifyNewTaskAiLabels } from "@/lib/ai/labelClassifier";
-import type { ProjectId, TaskId } from "@/lib/ids";
+import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import { getNextUniqueTaskIndex } from "./getNextUniqueTaskIndex";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { ArchivedBoardTicketError, assertBoardTakesNewTickets } from "@/utils/controllers/projects/archivedBoardTickets";
@@ -171,10 +171,10 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                     },
                     relationLoadStrategy: "join",
                   })
-                  await persistAgentTaskCreatedPending(tx, row.id)
+                  await persistAgentTaskCreatedPending(tx, row.id as TaskId)
                   return { taskId: row.id, firstTaskPointerTaskId: getProject?.firstTaskPointerTaskId ?? null, result: row, webhookTask: buildWebhookTaskSnapshot(row, sectionExists.section_title) }
                 }, "web", null, projectId)
-                task = created.result
+                task = created.result as typeof created.result & { id: TaskId }
                 boardWebhookDeliveryIds = created.boardWebhookDeliveryIds
             }
             else{
@@ -195,10 +195,10 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                     },
                     relationLoadStrategy: "join",
                   })
-                  await persistAgentTaskCreatedPending(tx, row.id)
+                  await persistAgentTaskCreatedPending(tx, row.id as TaskId)
                   return { taskId: row.id, firstTaskPointerTaskId: getProject?.firstTaskPointerTaskId ?? null, result: row, webhookTask: buildWebhookTaskSnapshot(row, sectionExists.section_title) }
                 }, "web", null, projectId)
-                task = created.result
+                task = created.result as typeof created.result & { id: TaskId }
                 boardWebhookDeliveryIds = created.boardWebhookDeliveryIds
             }
             await Promise.all([
@@ -236,8 +236,8 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                         "@/lib/agentWebhooks/taskCreatedRecovery"
                     );
                     const recoveryResult = await recoverPendingAgentTaskCreatedWebhook(task.id, {
-                        userId: currentUser.id,
-                        agentId: agentId ?? null,
+                        userId: currentUser.id as UserId,
+                        agentId: agentId as AgentId | null | undefined ?? null,
                     });
                     if (recoveryResult === "recovered") {
                     } else if (recoveryResult === "pending") {
@@ -268,8 +268,8 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                     await emitAgentTaskCreatedWebhook({
                         taskId: task.id,
                         actor: {
-                            userId: currentUser.id,
-                            agentId: agentId ?? null,
+                            userId: currentUser.id as UserId,
+                            agentId: agentId as AgentId | null | undefined ?? null,
                         },
                     });
                 } catch (error) {

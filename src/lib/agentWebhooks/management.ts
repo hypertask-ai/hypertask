@@ -388,8 +388,8 @@ export async function manageAgentWebhook(input: {
     }
     const deliveryId = await createAgentWebhookTestDelivery({
       subscriptionId: subscription.id,
-      agentId: input.agentId,
-      projectId: subscription.projectId,
+      agentId: input.agentId as AgentId,
+      projectId: subscription.projectId as ProjectId | null,
     });
     return {
       success: true,
