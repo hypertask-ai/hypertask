@@ -16,6 +16,12 @@ const inboxArchiveSchema = z.object({
   confirmed: z.boolean().optional(),
 });
 
+const batchSelect = {
+  id: true, taskId: true, type: true, createdAt: true, message: true,
+  comment: { select: { id: true, text: true } },
+  task: { select: { id: true, title: true, ticketNumber: true, projectId: true, uniqueIndex: true } },
+} satisfies Prisma.NotificationSelect;
+
 export function createInboxArchiveTool(context: ToolContext) {
   const { sendStatus, user } = context;
   return {
@@ -38,23 +44,22 @@ export function createInboxArchiveTool(context: ToolContext) {
           const result = await prisma.$transaction(async (tx) => {
             const scope = { type: { not: "AgentBoardAccessRequest" }, userId: user.id, agentId: context.actingAgentId, status: "Normal", archivedAt: null } satisfies Prisma.NotificationWhereInput;
             const selected = await tx.notification.findMany({
+              relationLoadStrategy: "join",
               where: { ...scope, id: { in: ids } },
-              select: { id: true, taskId: true },
+              select: batchSelect,
+              orderBy: { id: "asc" },
             });
             if (selected.length !== ids.length) {
               return { success: false, error: "The listed batch changed. List it again. Nothing was archived." };
             }
-            const taskIds = selected.flatMap(({ taskId }) => taskId === null ? [] : [taskId]);
-            const batch = await tx.notification.findMany({
+            const taskIds = [...new Set(selected.flatMap(({ taskId }) => taskId === null ? [] : [taskId]))];
+            const siblings = taskIds.length === 0 ? [] : await tx.notification.findMany({
               relationLoadStrategy: "join",
-              where: { ...scope, OR: [{ id: { in: ids } }, { taskId: { in: taskIds } }] },
-              select: {
-                id: true, taskId: true, type: true, createdAt: true, message: true,
-                comment: { select: { id: true, text: true } },
-                task: { select: { id: true, title: true, ticketNumber: true, projectId: true, uniqueIndex: true } },
-              },
+              where: { ...scope, id: { notIn: ids }, taskId: { in: taskIds } },
+              select: batchSelect,
               orderBy: { id: "asc" },
             });
+            const batch = [...selected, ...siblings].sort((a, b) => a.id - b.id);
             const notifications = batch.map((notification) => ({
               ...notification,
               sibling: !ids.includes(notification.id),
