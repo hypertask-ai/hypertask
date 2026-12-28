@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { agentChatContextPayload } from "@/lib/agents/chatContext";
@@ -30,7 +31,7 @@ export async function POST(
 ) {
   try {
     const sessionUser = await getSessionUser(request.headers);
-    const userId = sessionUser?.userId;
+    const userId = sessionUser?.userId as UserId | undefined;
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

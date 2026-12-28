@@ -1,4 +1,4 @@
-import type { ProjectId, SectionId, UserId } from '@/lib/ids'
+import type { AgentId, ProjectId, SectionId, UserId } from '@/lib/ids'
 import { internalServerProblem } from '@/lib/api/problemDetails'
 import { chatContentScopeWhere } from "@/lib/agents/chatContentScope"
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes"
@@ -53,7 +53,7 @@ export async function GET(
     }
     const agentGate = requireAgentToken(ctx.agentId)
     if (agentGate) return agentGate
-    const tokenAgentId = ctx.agentId as string
+    const tokenAgentId = ctx.agentId as AgentId
 
     const { sessionId } = await params
     const access = await loadAgentTokenChatSession({
@@ -157,7 +157,7 @@ export async function POST(
     }
     const agentGate = requireAgentToken(ctx.agentId)
     if (agentGate) return agentGate
-    const tokenAgentId = ctx.agentId as string
+    const tokenAgentId = ctx.agentId as AgentId
 
     const { sessionId } = await params
     const rawBody: unknown = await request.json().catch(() => {

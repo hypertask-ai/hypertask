@@ -28,7 +28,7 @@ async function confirmProposal(
 ) {
   try {
     const sessionUser = await getSessionUser(request.headers);
-    const userId = sessionUser?.userId;
+    const userId = sessionUser?.userId as UserId | undefined;
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -191,7 +191,7 @@ async function confirmProposal(
     const sectionCheck = await getSectionForTask(
       proposal.targetProjectId as ProjectId,
       proposal.targetSectionId as SectionId,
-      userId as UserId
+      userId
     );
     if (sectionCheck.error) {
       return fail(sectionCheck.error.message, sectionCheck.error.status);
