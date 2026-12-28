@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import type { McpAuthContext } from '@/lib/mcp/auth'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
+import { parseInt32IdOrNaN } from '@/lib/mcp/parseInt32Id'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { validateProjectAccess } from '@/lib/mcp/tasks/services'
 import { isFeatureEnabled } from '@/lib/flags'
@@ -19,8 +20,8 @@ function unauthorized() {
 }
 
 function parseProjectId(raw: string): number | null {
-  const id = parseInt(raw, 10)
-  return Number.isSafeInteger(id) && id > 0 ? id : null
+  const id = parseInt32IdOrNaN(raw)
+  return Number.isNaN(id) ? null : id
 }
 
 async function scopeRefusal(ctx: McpAuthContext, projectId: ProjectId | number) {
@@ -60,7 +61,7 @@ export async function GET(
 
       const projectId = parseProjectId(rawId)
       if (projectId === null) {
-        return NextResponse.json({ success: false, error: 'Invalid project ID' }, { status: 400 })
+        return NextResponse.json({ success: false, error: 'Invalid project ID', code: 'invalid_field' }, { status: 400 })
       }
       const outOfScope = await scopeRefusal(ctx, projectId)
       if (outOfScope) return outOfScope
@@ -98,7 +99,7 @@ export async function PUT(
 
       const projectId = parseProjectId(rawId)
       if (projectId === null) {
-        return NextResponse.json({ success: false, error: 'Invalid project ID' }, { status: 400 })
+        return NextResponse.json({ success: false, error: 'Invalid project ID', code: 'invalid_field' }, { status: 400 })
       }
       const outOfScope = await scopeRefusal(ctx, projectId)
       if (outOfScope) return outOfScope

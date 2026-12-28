@@ -7,8 +7,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
 import {
   getAccessibleSkill,
-  skillErrorResponse,
 } from "@/app/api/ai/_lib/skillAccess";
+import { mcpSkillErrorResponse } from "../skillError";
 import {
   MAX_SKILL_BODY_BYTES,
   parseSkillMarkdown,
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
   } catch (error) {
     const refusal = refusalOf(error);
     if (refusal) return refusalResponse(refusal);
-    return skillErrorResponse(error, auth);
+    return mcpSkillErrorResponse(error, auth);
   }
 
   })(request)
@@ -66,7 +66,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   } catch (error) {
     const refusal = refusalOf(error);
     if (refusal) return refusalResponse(refusal);
-    return skillErrorResponse(error, auth);
+    return mcpSkillErrorResponse(error, auth);
   }
 
   })(request)
@@ -86,7 +86,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
   } catch (error) {
     const refusal = refusalOf(error);
     if (refusal) return refusalResponse(refusal);
-    return skillErrorResponse(error, auth);
+    return mcpSkillErrorResponse(error, auth);
   }
 
   })(request)

@@ -7,8 +7,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
 import {
   assertSkillScopeAccess,
-  skillErrorResponse,
 } from "@/app/api/ai/_lib/skillAccess";
+import { mcpSkillErrorResponse } from "../skillError";
 import { importSkillsFromGitHub } from "@/app/api/ai/_lib/skillImport";
 import { skillsImportOperation } from "@/lib/mcp/registry/skills";
 import prisma from "@/lib/prisma";
@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const refusal = refusalOf(error);
     if (refusal) return refusalResponse(refusal);
-    return skillErrorResponse(error, { userId, agentId: ctx.agentId, teamScope: ctx.teamScope });
+    return mcpSkillErrorResponse(error, { userId, agentId: ctx.agentId, teamScope: ctx.teamScope });
   }
 
   })(request)

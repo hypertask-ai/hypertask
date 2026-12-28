@@ -1,4 +1,4 @@
-import type { ProjectId } from '@/lib/ids'
+import { DATABASE_INT_MAX, type ProjectId } from '@/lib/ids'
 import { RefusalError } from '@/lib/api/refusalError'
 
 export const LIST_FILTER_KEYS = [
@@ -218,7 +218,7 @@ export function parseNumericCursor(cursor?: string | null): number | null {
   const trimmed = cursor.trim()
   if (!/^\d+$/.test(trimmed)) return null
   const id = Number(trimmed)
-  return Number.isSafeInteger(id) && id > 0 ? id : null
+  return id > 0 && id <= DATABASE_INT_MAX ? id : null
 }
 
 function assertKnownFilters(filter: ListFilter): void {
