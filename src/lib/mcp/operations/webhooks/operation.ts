@@ -1,4 +1,4 @@
-import type { ProjectId } from '@/lib/ids'
+import type { AgentId, ProjectId, UserId } from '@/lib/ids'
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { openWebhookSigningKey, sealWebhookSigningKey, webhookSigningKeyHint } from '@/lib/webhooks/signingKeyStore'
@@ -43,10 +43,10 @@ function startQuery<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-function targetAgentId(value: unknown, sessionAgentId: string | null | undefined): string | null {
+function targetAgentId(value: unknown, sessionAgentId: string | null | undefined): AgentId | null {
   const requested = agentWebhookIdSchema.safeParse(value)
   if (!requested.success) return null
-  return requested.data === 'self' ? sessionAgentId ?? null : requested.data
+  return requested.data === 'self' ? sessionAgentId as AgentId | null | undefined ?? null : requested.data as AgentId
 }
 
 function validationError(message: string, field?: string) {
@@ -113,7 +113,7 @@ export async function GET(request: NextRequest) {
       try {
         return NextResponse.json(
           await manageAgentWebhook({
-            userId: ctx.user.id,
+            userId: ctx.user.id as UserId,
             principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope },
             agentId,
             action: 'get',
@@ -210,7 +210,7 @@ export async function POST(request: NextRequest) {
       const { action } = parsed.data
       try {
         const result = await manageAgentWebhook({
-          userId: ctx.user.id,
+          userId: ctx.user.id as UserId,
           principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope },
           agentId,
           action,
@@ -351,7 +351,7 @@ export async function DELETE(request: NextRequest) {
       try {
         return NextResponse.json(
           await manageAgentWebhook({
-            userId: ctx.user.id,
+            userId: ctx.user.id as UserId,
             principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope },
             agentId,
             action: 'delete',
@@ -389,7 +389,7 @@ export async function DELETE(request: NextRequest) {
         )
       }
       try {
-        await manageAgentWebhook({ userId: ctx.user.id, agentId: agentSubscription.agentId, action: 'delete', principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope } })
+        await manageAgentWebhook({ userId: ctx.user.id as UserId, agentId: agentSubscription.agentId as AgentId, action: 'delete', principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope } })
       } catch (error) {
         if (error instanceof AgentWebhookInputError) return NextResponse.json({ success: false, error: error.message }, { status: error.status })
         throw error

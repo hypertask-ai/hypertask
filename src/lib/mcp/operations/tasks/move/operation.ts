@@ -358,7 +358,7 @@ export async function POST(request: NextRequest) {
 
     const result = await withAdoptedAgentMutationLease(
       prisma,
-      { agentId: ctx.agentId, userId: currentUser.id },
+      { agentId: ctx.agentId as AgentId | null, userId: currentUser.id as UserId },
       () =>
         moveTaskToDifferentBoard({
           taskId: taskRef.id,
@@ -388,7 +388,7 @@ export async function POST(request: NextRequest) {
     const fullTaskRead = prisma.task.findUnique({
       relationLoadStrategy: "join",
       where: { id: taskRef.id, project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope) },
-      include: taskDetailInclude(user.id),
+      include: taskDetailInclude(user.id as UserId),
     });
 
     const [fullTask, sessionAgent] = await Promise.all([
@@ -396,7 +396,7 @@ export async function POST(request: NextRequest) {
       getMcpSessionAgentSummary(ctx.agentId, user.id),
     ]);
     const agentField = sessionAgent ? { agent: sessionAgent } : {};
-    const mapped = mapTaskToDetail(fullTask ?? result.task!, user.id);
+    const mapped = mapTaskToDetail(fullTask ?? result.task!, user.id as UserId);
     const [task] = await nameMovedTicketKeys(user.id, [mapped]);
 
     return NextResponse.json(

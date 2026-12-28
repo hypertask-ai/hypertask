@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { stripForeignTaskRelations } from "@/lib/tasks/sameBoardRelations";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { Prisma, PrismaClient, Status } from "@prisma/client";
@@ -220,7 +221,7 @@ export async function findTaskByTicketNumber(ticketNumber: string, userId: numbe
   }
 }
 
-export function taskDetailInclude(userId: number, projectId: number, relatedTaskWhere = liveTaskWhere()) {
+export function taskDetailInclude(userId: UserId, projectId: ProjectId, relatedTaskWhere = liveTaskWhere()) {
   return {
     user: { select: userSelect },
     waitingOnAgent: {
@@ -463,7 +464,7 @@ export async function fetchTaskDetail(
   const [task, pageLinks, agentPulseEnabled] = await Promise.all([
     prisma.task.findFirst({
       where,
-      include: taskDetailInclude(userId, slug.projectId, hideTrashed ? liveTaskWhere() : {}),
+      include: taskDetailInclude(userId as UserId, slug.projectId as ProjectId, hideTrashed ? liveTaskWhere() : {}),
       relationLoadStrategy: "join",
     }),
     linkedPages(where, userId),

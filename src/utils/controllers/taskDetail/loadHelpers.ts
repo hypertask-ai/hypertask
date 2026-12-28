@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import type { PrismaClient } from "@prisma/client";
 import type { IComment } from "@/models/model";
 import { projectPublicAgent, type PublicAgent } from "@/lib/agents/publicAgent";
@@ -17,7 +18,7 @@ export function publicWaitingAgent(
   userId: number,
   projectId: number,
 ) {
-  if (!agent || !isAgentVisibleToUser(agent, userId, projectId)) return null;
+  if (!agent || !isAgentVisibleToUser(agent, userId as UserId, projectId as ProjectId)) return null;
   return { id: agent.id, displayName: agent.displayName, photoURL: agent.photoURL };
 }
 
@@ -31,7 +32,7 @@ export function projectVisibleTaskAgent(
   userId: number,
   projectId: number,
 ): PublicAgent | null {
-  if (!agent || !isAgentVisibleToUser(agent, userId, projectId)) return null;
+  if (!agent || !isAgentVisibleToUser(agent, userId as UserId, projectId as ProjectId)) return null;
   return projectPublicAgent(agent) as PublicAgent;
 }
 

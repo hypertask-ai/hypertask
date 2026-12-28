@@ -313,7 +313,7 @@ export async function POST(request: NextRequest) {
 
                 return {
                     success: true,
-                    task: mapTaskToDetail(task, user.id),
+                    task: mapTaskToDetail(task, user.id as UserId),
                     message: 'Task created successfully',
                     ...(sessionAgent ? { agent: sessionAgent } : {}),
                     ...(composition ? {

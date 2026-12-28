@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { useEffect, useRef } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -123,10 +124,10 @@ export function useTaskCommentsRealtime(
           const task = await refreshTaskDetailQueryCache({
             queryClient,
             taskId,
-            readQueryKey: currentUserId ? taskDetailReadKey(currentUserId, taskId) : undefined,
+            readQueryKey: currentUserId ? taskDetailReadKey(currentUserId as UserId, taskId as TaskId) : undefined,
             ...(refreshSatellites ? {} : { refreshSatellites: false }),
             fetchTask: (signal) => currentUserId
-              ? fetchScopedTaskDetail(taskId, taskProjectId, Number(taskUniqueIndex), signal, { cache: TASK_DETAIL_REALTIME_FETCH_CACHE, credentials: "same-origin", cacheBust: true })
+              ? fetchScopedTaskDetail(taskId as TaskId, taskProjectId as ProjectId, Number(taskUniqueIndex), signal, { cache: TASK_DETAIL_REALTIME_FETCH_CACHE, credentials: "same-origin", cacheBust: true })
               : fetchTaskDetailForRealtime(taskProjectId, taskUniqueIndex, signal),
           });
 
@@ -221,7 +222,7 @@ export function useTaskCommentsRealtime(
         fallbackWarningLogged = true;
       }
       const initialRead = !wasConnected.current && reason === "unavailable" && currentUserId
-        ? queryClient.getQueryState(taskDetailReadKey(currentUserId, activeTaskId)) : undefined;
+        ? queryClient.getQueryState(taskDetailReadKey(currentUserId as UserId, activeTaskId as TaskId)) : undefined;
       if (!initialRead || !(initialRead.fetchStatus === "fetching" ||
         (initialRead.status === "success" && !shouldRefetchDetailOnMount({ state: initialRead })))) {
         skipInitialSatelliteRefresh = !wasConnected.current && reason === "unavailable" && canReconcile();

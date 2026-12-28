@@ -1,4 +1,4 @@
-import type { ProjectId } from "@/lib/ids";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { internalServerProblem } from "@/lib/api/problemDetails";
 import { isDatabaseError } from "@/lib/errors/isDatabaseError";
@@ -59,7 +59,7 @@ export async function GET(
     const { projectId: rawProjectId } = await props.params;
     const projectId = parseProjectId(rawProjectId);
     const [, haiku55Enabled] = await Promise.all([
-      assertProjectAccess(ctx.user.id, projectId, ctx.agentId, ctx.teamScope),
+      assertProjectAccess(ctx.user.id as UserId, projectId as ProjectId, ctx.agentId as AgentId | null | undefined, ctx.teamScope),
       haiku55ModelEnabled(ctx.user.id),
     ]);
 
@@ -94,7 +94,7 @@ export async function PUT(
   try {
     const { projectId: rawProjectId } = await props.params;
     const projectId = parseProjectId(rawProjectId);
-    await assertProjectAccess(ctx.user.id, projectId, ctx.agentId, ctx.teamScope);
+    await assertProjectAccess(ctx.user.id as UserId, projectId as ProjectId, ctx.agentId as AgentId | null | undefined, ctx.teamScope);
 
     const input = updateSchema.parse(await request.json());
     const modelOption = getAiModelOptionById(input.model_selected);
@@ -111,7 +111,7 @@ export async function PUT(
       }
     }
 
-    const instruction = await withScopedProjectWrite({ userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }, projectId, async (db) => {
+    const instruction = await withScopedProjectWrite({ userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }, projectId as ProjectId, async (db) => {
       const existing = await db.aI_Custom_Instructions.findFirst({
         where: { projectId },
         select: { id: true },

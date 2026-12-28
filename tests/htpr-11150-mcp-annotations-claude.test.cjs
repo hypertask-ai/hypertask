@@ -45,6 +45,7 @@ const stubs = {
   'server-only': {},
   '@/lib/prisma': { __esModule: true, default: {} },
   '@/lib/auth/getSessionUser': { getSessionUser: async () => null },
+  '@/lib/flags': stubFlags({ 'htpr-9816-mcp-code-mode': true }),
 }
 const options = { cache: new Map() }
 const load = (file) => loadModule(file, stubs, options)
@@ -53,6 +54,8 @@ const { resolvePortableTools } = load('src/lib/mcp-server/listQueryContract.ts')
 const { selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
 const { CONSOLIDATED_TOOL_DESCRIPTIONS: definitions } = load('src/lib/mcp-server/config/consolidated-descriptions.ts')
 const { READ_ONLY_ACTIONS_BY_TOOL, isConsolidatedActionReadOnly, resolveToolAnnotations } = load('src/lib/mcp-server/tool-annotations.ts')
+const { appendAgentChatTools } = load('src/lib/mcp-server/tools/chat-inbox.tool.ts')
+const { appendCodeModeTools } = load('src/lib/mcp-server/code-mode.ts')
 const { mcpHandler } = loader({
   'server-only': {},
   './tools': { MCP_TOOLS },
@@ -135,6 +138,20 @@ test('discovery tools are read-only and Code Mode execution is open-world', () =
   assert.deepEqual({ ...resolveToolAnnotations('hypertask_code_execute') }, { ...DESTRUCTIVE, openWorldHint: true })
 })
 
+test('every served tool, chat and Code Mode included, takes all four hints from the one table', async () => {
+  const served = await appendCodeModeTools(await appendAgentChatTools(visibleTools({}), { agentId: 'agent-a' }), 7)
+  const names = served.map(({ name }) => name)
+  const extras = ['chat_inbox', 'chat_reply', 'code_search', 'code_execute', 'code_query'].map((name) => `hypertask_${name}`)
+  assert.deepEqual(names.toSorted(), [...Object.keys(EXPECTED), ...extras].sort())
+  for (const { name, annotations } of served) {
+    assert.deepEqual(Object.keys(annotations).sort(), HINTS, name)
+    assert.deepEqual({ ...annotations }, { ...resolveToolAnnotations(name) }, name)
+  }
+  for (const name of ['hypertask_chat_inbox', 'hypertask_chat_reply']) {
+    assert.deepEqual({ ...resolveToolAnnotations(name) }, { ...ADDITIVE, idempotentHint: true }, name)
+  }
+})
+
 test('the served catalog fits Claude Tool Search and stays under 60 KB', async (context) => {
   const { bytes, tools } = await listCatalog()
   context.diagnostic(`tools/list: ${bytes} bytes, ${tools.length} tools`)
@@ -146,9 +163,7 @@ test('the served catalog fits Claude Tool Search and stays under 60 KB', async (
     assert.equal(inputSchema.type, 'object', name)
     for (const keyword of ['anyOf', 'oneOf', 'allOf']) assert.equal(keyword in inputSchema, false, `${name} has a top-level ${keyword}`)
     assert.doesNotThrow(() => ajv.compile(inputSchema), name)
-    if (name in EXPECTED) {
-      assert.deepEqual(Object.keys(annotations).sort(), HINTS, name)
-      assert.deepEqual(annotations, EXPECTED[name], name)
-    }
+    assert.deepEqual(Object.keys(annotations).sort(), HINTS, name)
+    if (name in EXPECTED) assert.deepEqual(annotations, EXPECTED[name], name)
   }
 })

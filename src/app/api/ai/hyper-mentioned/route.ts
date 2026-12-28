@@ -14,6 +14,7 @@ import { generateText, stepCountIs } from "ai";
 import { z } from "zod";
 
 import prisma from "@/lib/prisma";
+import type { AgentId, ProjectId, TeamId, UserId } from "@/lib/ids";
 import { isUneditedHyperAiComment } from "@/lib/ai/hyperAiConfirmation";
 import {
   createTaskWriterUserContent,
@@ -235,7 +236,7 @@ async function hyperMention(request: NextRequest) {
         { status: 400 },
       );
     }
-    const teamContext = settledValue(teamContextResult);
+    const teamContext = settledValue(teamContextResult) as { projectId: ProjectId | null; teamId: TeamId | null; settings: unknown };
     if (teamContext.projectId !== body.projectId) {
       return NextResponse.json(
         { error: "Task not found in this project" },
@@ -267,9 +268,9 @@ async function hyperMention(request: NextRequest) {
         modelSelected: requestedMention?.modelOption.id,
         modelOptionId: requestedMention?.modelOption.id,
         byokProviderFlags: body.byokProviderFlags,
-        projectId: body.projectId,
-        userId: requestUser.id,
-        agentId: bearerContext?.agentId ?? null,
+        projectId: body.projectId as ProjectId,
+        userId: requestUser.id as UserId,
+        agentId: bearerContext?.agentId as AgentId | null | undefined ?? null,
         feature: "hyper-mentioned",
         aiFeature: useFeatureDefault ? "hyperAi" : undefined,
         teamContext,
@@ -324,7 +325,7 @@ async function hyperMention(request: NextRequest) {
         }),
         loadCurrentTaskImages([body.taskId], requestUser.id),
         retrieveTaskWriterContext({
-          projectId: body.projectId,
+          projectId: body.projectId as ProjectId,
           projectIds:
             accessibleProjectIds.length > 0
               ? accessibleProjectIds

@@ -2,6 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { NextRequest } = require('next/server')
 const { loader } = require('./htpr-6927-fixtures.cjs')
+const { stubFlags } = require('./helpers/flags.cjs')
 const {
   discoverOAuthProtectedResourceMetadata,
   selectResourceURL,
@@ -24,6 +25,7 @@ test.after(() => {
 function fixture(mode = null) {
   const calls = []
   const load = loader({
+    '@/lib/flags': stubFlags(),
     '@/lib/prisma': { __esModule: true, default: {
       featureFlag: { findUnique: async ({ where }) => {
         assert.equal(where.key, key)

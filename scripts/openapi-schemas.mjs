@@ -148,25 +148,28 @@ const describeResponseNode = ({ zodSchema, jsonSchema }) => {
 export const operationKey = (method, route) => `${method} ${route.replace(/\[[^\]]+\]|\{[^}]+\}/g, "{}")}`;
 
 const DATABASE_INT_MAX = 2_147_483_647;
-const ID_FIELD = /(?:^|_)ids?$|Ids?$|^(?:\w+_)?unique_index$|^(?:assignee|assigned_to|auto_assign|boardNumber|created_by|userToAdd)$/;
+const DATABASE_INT_MIN = -2_147_483_648;
 const SCHEMA_KEYWORD = new Set(["items", "anyOf", "oneOf", "allOf"]);
 
-function capIdMaximums(node, field = "") {
-  if (Array.isArray(node)) return node.map((child) => capIdMaximums(child, field));
+function capIntegerBounds(node) {
+  if (Array.isArray(node)) return node.map(capIntegerBounds);
   if (!node || typeof node !== "object") return node;
   const capped = Object.fromEntries(Object.entries(node).map(([key, child]) => {
-    if (key === "properties") return [key, Object.fromEntries(Object.entries(child).map(([name, property]) => [name, capIdMaximums(property, name)]))];
-    return [key, SCHEMA_KEYWORD.has(key) ? capIdMaximums(child, field) : child];
+    if (key === "properties") return [key, Object.fromEntries(Object.entries(child).map(([name, property]) => [name, capIntegerBounds(property)]))];
+    return [key, SCHEMA_KEYWORD.has(key) ? capIntegerBounds(child) : child];
   }));
-  return capped.type === "integer" && capped.maximum === Number.MAX_SAFE_INTEGER && ID_FIELD.test(field)
-    ? { ...capped, maximum: DATABASE_INT_MAX }
-    : capped;
+  if (capped.type !== "integer") return capped;
+  return {
+    ...capped,
+    ...(capped.minimum === Number.MIN_SAFE_INTEGER ? { minimum: DATABASE_INT_MIN } : {}),
+    ...(capped.maximum === Number.MAX_SAFE_INTEGER ? { maximum: DATABASE_INT_MAX } : {}),
+  };
 }
 
 function toJsonSchema(validator, options = {}) {
   const { $schema: _dialect, ...schema } = z.toJSONSchema(validator, { io: "input", unrepresentable: "any", reused: "inline", ...options });
   if (JSON.stringify(schema).includes('"#/')) throw new Error("A validator produced a local $ref that OpenAPI cannot resolve");
-  return capIdMaximums(schema);
+  return capIntegerBounds(schema);
 }
 
 const withoutDefaults = (properties) => Object.fromEntries(Object.entries(properties).map(([key, { default: _default, ...property }]) => [key, property]));

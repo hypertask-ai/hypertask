@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { standalonePagesEnabled } from "@/utils/controllers/pages/standalonePagesEnabled";
 import { tool } from "ai";
 import { z } from "zod";
@@ -18,7 +19,7 @@ export function createSearchPagesTool(context: ToolContext) {
       }),
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_search_pages");
-        const projectIds = await getAccessibleProjectIds(user.id);
+        const projectIds = await getAccessibleProjectIds(user.id as UserId);
         const matches = await searchPages({
           query: input.query,
           projectIds,

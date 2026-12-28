@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { hydrateTicketGroups } from "./ticketGroups";
 import { TICKET_ROWS_PROMPT } from "@/lib/ai/tools/showTicketRows";
 import type { ChatTicketGroupReferences } from "@/models/model";
@@ -122,7 +123,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
         const release = body.session_id && streamId
           ? await acquireAiChatToolFence(
             streamLease.redis,
-            dbUser.id,
+            dbUser.id as UserId,
             body.session_id,
             streamId,
           )
@@ -217,7 +218,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
   if (body.session_id && streamId && body.assistant_message_id) {
     completionFenceToken = await acquireAiChatCompletionFence(
       streamLease.redis,
-      dbUser.id,
+      dbUser.id as UserId,
       body.session_id,
       streamId,
       body.assistant_message_id,
@@ -230,7 +231,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
     }
     stopCompletionFenceRenewal = keepAiChatCompletionFenceAlive(
       streamLease.redis,
-      dbUser.id,
+      dbUser.id as UserId,
       body.session_id,
       body.assistant_message_id,
       completionFenceToken,
@@ -261,7 +262,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
           if (assistantPersisted) {
             await finishAiChatCompletionFence(
               streamLease.redis,
-              dbUser.id,
+              dbUser.id as UserId,
               body.session_id,
               body.assistant_message_id,
               completionFenceToken,
@@ -269,7 +270,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
           } else {
             await releaseAiChatCompletionFence(
               streamLease.redis,
-              dbUser.id,
+              dbUser.id as UserId,
               body.session_id,
               body.assistant_message_id,
               completionFenceToken,

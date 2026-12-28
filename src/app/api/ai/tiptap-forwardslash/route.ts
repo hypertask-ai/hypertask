@@ -20,6 +20,7 @@ import { isAiFeatureEnabled } from "@/lib/systemModelLadder";
 import { resolveAiUsageTaskId } from "@/app/api/ai/_lib/currentTaskContext";
 import { projectAccessWhere } from "@/app/api/ai/_lib/taskWriterRun";
 import prisma from "@/lib/prisma";
+import type { AgentId, ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 import { tiptapForwardSlashRequestSchema } from "./requestSchema";
 import { warnIfAllowanceRefused } from "@/app/api/ai/_lib/allowanceRefusal";
 
@@ -64,7 +65,7 @@ async function tiptapForwardslash(request: NextRequest) {
           where: {
             id: body.projectId,
             AND: [
-              projectAccessWhere(cookieUser.id, actingAgentId),
+              projectAccessWhere(cookieUser.id as UserId, actingAgentId as AgentId | null | undefined),
               projectContentAccessWhere(cookieUser.id),
             ],
           },
@@ -86,7 +87,7 @@ async function tiptapForwardslash(request: NextRequest) {
         userId: cookieUser.id,
       }),
     ]);
-    const teamContext = settledValue(teamContextResult);
+    const teamContext = settledValue(teamContextResult) as { projectId: ProjectId | null; teamId: TeamId | null; settings: unknown };
     const usageTaskId = settledValue(usageTaskResult);
     if (!isAiFeatureEnabled("improveWriting", teamContext.settings)) {
       return NextResponse.json(
@@ -98,9 +99,9 @@ async function tiptapForwardslash(request: NextRequest) {
     const { stripped, blocks } = extractHtmlBlocks(body.content);
 
     const selected = await selectTiptapModel({
-      projectId: usageProjectId,
-      taskId: usageTaskId,
-      userId: cookieUser.id,
+      projectId: usageProjectId as ProjectId | null,
+      taskId: usageTaskId as TaskId | null,
+      userId: cookieUser.id as UserId,
       teamContext,
     });
     const { text } = await generateText({

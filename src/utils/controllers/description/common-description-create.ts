@@ -1,5 +1,6 @@
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import prisma from "@/lib/prisma";
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
 import { assertAgentAssignmentChangeAllowed } from "@/lib/mcp/tasks/agentMutationFence";
 import type { Prisma } from "@prisma/client";
 import { normalizeBlockHtml } from "@/lib/mcp/normalizeBlockHtml";
@@ -37,9 +38,9 @@ const upsertTaskDescription = async (
   const upsert = async (tx: Prisma.TransactionClient) => {
     await assertAgentAssignmentChangeAllowed(
       tx,
-      taskId,
-      agentId,
-      actingUserId,
+      taskId as TaskId,
+      agentId as AgentId | null | undefined,
+      actingUserId as UserId,
       { teamScope: data.teamScope },
     );
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${TASK_DESCRIPTION_VERSION_LOCK_CLASS}::int, ${taskId}::int)`;

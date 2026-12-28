@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { persistBoardWebhookEvent, webhookPayloadHash } from '../../../../src/lib/mcp/webhooks/outbox'
+import type { ProjectId, UserId } from '../../../../src/lib/ids'
 import type { WebhookDelivery } from '../../../../src/lib/mcp/webhooks/events'
 import { WEBHOOK_EVENT_DEFINITIONS } from '../../../../src/lib/mcp/webhooks/events'
 import {
@@ -69,9 +70,9 @@ function fakeTx(
 const escalation: WebhookDelivery = {
   event: 'task.escalated',
   data: {
-    task: { id: 7, ticketNumber: 'HTPR-7', projectId: 15, title: 'Stuck' },
+    task: { id: 7, ticketNumber: 'HTPR-7', projectId: 15 as ProjectId, title: 'Stuck' },
     reason: 'blocked on infra',
-    actor: { userId: 6, agentId: null },
+    actor: { userId: 6 as UserId, agentId: null },
   },
 }
 
@@ -130,10 +131,10 @@ test('task.unassigned preserves legacy subscribers without duplicating new ones'
   const delivery: WebhookDelivery = {
     event: 'task.unassigned',
     data: {
-      task: { id: 7, ticketNumber: 'HTPR-7', projectId: 15, title: 'Stuck' },
+      task: { id: 7, ticketNumber: 'HTPR-7', projectId: 15 as ProjectId, title: 'Stuck' },
       action: 'unassigned',
-      assignee: { userId: 6, agentId: null },
-      actor: { userId: 6, agentId: null },
+      assignee: { userId: 6 as UserId, agentId: null },
+      actor: { userId: 6 as UserId, agentId: null },
     },
   }
 

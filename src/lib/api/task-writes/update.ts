@@ -125,7 +125,7 @@ export const PUT = taskWriteRoute({
         if (newTask?.description !== undefined || newTask?.title !== undefined || newTask?.status !== undefined) {
           try {
             await broadcastTaskChange(written.id ?? newTask?.id, {
-              originUserId: currentUser?.id,
+              originUserId: currentUser?.id as UserId | undefined,
             });
           } catch (error) {
             console.warn("[tasks/single] task realtime broadcast failed", error);

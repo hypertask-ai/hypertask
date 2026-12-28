@@ -23,7 +23,7 @@ export function findCachedTaskDetail(
   uniqueIndex: number,
   suppliedTask?: ITask,
 ): ITask | undefined {
-  if (isBoardRevocationTombstoned(accountId, projectId)) return;
+  if (isBoardRevocationTombstoned(accountId as UserId, projectId as ProjectId)) return;
   const matches = (task: ITask | undefined): task is ITask =>
     !!task && task.projectId === projectId && task.uniqueIndex === uniqueIndex &&
     task.status !== "Deleted" && (task.description_ === null || typeof task.description_?.content === "string");
@@ -82,7 +82,7 @@ export function cachedTaskDetailLocation(
   const location = state?.cachedTaskDetail;
   if (!location || accountId === null || location.accountId !== accountId) return;
   if (pathname !== `/detail/project-${location.projectId}/${location.uniqueIndex}`) return;
-  if (isBoardRevocationTombstoned(accountId, location.projectId)) return;
+  if (isBoardRevocationTombstoned(accountId as UserId, location.projectId as ProjectId)) return;
   return location;
 }
 

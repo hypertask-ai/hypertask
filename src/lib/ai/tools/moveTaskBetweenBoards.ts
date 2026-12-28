@@ -97,7 +97,7 @@ export function createMoveTaskBetweenBoardsTool(context: ToolContext) {
         const finalTask = await prisma.task.findUnique({
           relationLoadStrategy: "join",
           where: { id: task.id },
-          include: taskDetailInclude(user.id),
+          include: taskDetailInclude(user.id as UserId),
         });
         if (!finalTask && !result.task) {
           return { success: false, error: "Task moved but could not be retrieved" };
@@ -105,8 +105,8 @@ export function createMoveTaskBetweenBoardsTool(context: ToolContext) {
 
         const [mappedTask] = await nameMovedTicketKeys(user.id, [
           finalTask
-            ? mapTaskToDetail(finalTask, user.id)
-            : mapTaskToDetail(result.task, user.id),
+            ? mapTaskToDetail(finalTask, user.id as UserId)
+            : mapTaskToDetail(result.task, user.id as UserId),
         ]);
 
         return sanitizeForJson({

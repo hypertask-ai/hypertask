@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -77,8 +78,8 @@ export async function POST(request: Request) {
   if (restored.length > 0) {
     const excludeSocketId = socketIdFromHeader(request.headers.get("x-socket-id"));
     void broadcastInboxChange(
-      session.userId,
-      { originUserId: session.userId },
+      session.userId as UserId,
+      { originUserId: session.userId as UserId },
       excludeSocketId
     );
   }

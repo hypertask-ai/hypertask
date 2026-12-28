@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from '@/lib/ids'
 import {
   agentTokenCredentialFields,
   type AgentTokenTeamScope,
@@ -285,10 +286,10 @@ export async function createAgentForUser(
     })
 
     const token = createMcpToken(
-      user.id,
+      user.id as UserId,
       user.email,
       undefined,
-      createdAgent.id,
+      createdAgent.id as AgentId,
       teamScope
     )
 

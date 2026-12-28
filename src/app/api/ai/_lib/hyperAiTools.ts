@@ -168,7 +168,7 @@ export function createHyperAiTools({
 }: CreateHyperAiToolsInput): ToolSet {
   const sessionId = `hyperai:${projectId}:${taskId}`;
   const previewsIssuedThisRequest = new Set<string>();
-  const token = createMcpToken(user.id, user.email, "15m");
+  const token = createMcpToken(user.id as UserId, user.email, "15m");
   const clientFingerprint = createHash("sha256")
     .update(`hyperai:${user.id}`)
     .digest("hex");

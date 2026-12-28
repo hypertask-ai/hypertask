@@ -76,8 +76,8 @@ export async function GET(
       if (outOfScope) return outOfScope
 
       const settings = await getBoardGithubSettings(
-        ctx.user.id,
-        projectId,
+        ctx.user.id as UserId,
+        projectId as ProjectId,
         ctx.teamScope ? { allowedTeamId: ctx.teamScope.teamId } : undefined
       )
       return NextResponse.json({ success: true, ...settings })
@@ -125,8 +125,8 @@ export async function PUT(
       }
 
       const settings = await saveBoardGithubRepositories(
-        ctx.user.id,
-        projectId,
+        ctx.user.id as UserId,
+        projectId as ProjectId,
         body,
         ctx.teamScope ? { allowedTeamId: ctx.teamScope.teamId } : undefined
       )

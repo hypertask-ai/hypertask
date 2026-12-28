@@ -9,6 +9,7 @@ import notificationGetAll, { notificationInboxInclude } from "@/utils/controller
 import { recordInboxList, recordInboxCursor, readInboxCursor, recordInboxContinuation, readInboxContinuation } from "./inboxListReceipt";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
 
+import type { UserId } from "@/lib/ids";
 import type { ToolContext } from "./context";
 
 type InboxToolRow = {
@@ -44,7 +45,7 @@ export function createInboxListTool(context: ToolContext) {
         sendStatus("hypertask_inbox_list");
         const limit = input.limit;
         const cursor = (input.continue) && !input.archived
-          ? await readInboxContinuation(user.id, context.confirmationSessionId)
+          ? await readInboxContinuation(user.id as UserId, context.confirmationSessionId)
           : input.cursor;
         if ((input.continue) && !input.archived) {
           if (cursor === undefined) return { success: false, error: "Inbox continuation expired. Start a fresh read." };
@@ -52,13 +53,13 @@ export function createInboxListTool(context: ToolContext) {
         }
         const offset = (cursor?.offset ?? input.offset);
         const cursorIds = (cursor)
-          ? await readInboxCursor(user.id, context.confirmationSessionId, cursor.token)
+          ? await readInboxCursor(user.id as UserId, context.confirmationSessionId, cursor.token)
           : undefined;
         if (cursorIds === null) return { success: false, error: "Inbox cursor expired. Start a fresh read." };
         const pageResult = async (total: number, rows: InboxToolRow[]) => {
           const ids = cursorIds ?? rows.map(({ id }) => Number(id));
           const cursorToken = (!input.archived)
-            ? cursor?.token ?? await recordInboxCursor(user.id, context.confirmationSessionId, ids)
+            ? cursor?.token ?? await recordInboxCursor(user.id as UserId, context.confirmationSessionId, ids)
             : undefined;
           const byId = new Map(rows.map((row) => [Number(row.id), row]));
           const notifications = cursorToken
@@ -67,7 +68,7 @@ export function createInboxListTool(context: ToolContext) {
           const pageTotal = cursorToken ? ids.length : total;
           const nextOffset = offset + (cursorToken ? limit : notifications.length);
           const nextCursor = cursorToken && nextOffset < pageTotal ? { token: cursorToken, offset: nextOffset } : null;
-          if (!input.archived) await recordInboxContinuation(user.id, context.confirmationSessionId, nextCursor);
+          if (!input.archived) await recordInboxContinuation(user.id as UserId, context.confirmationSessionId, nextCursor);
           return sanitizeForJson({
             success: true,
             user_notifications: notifications.map((notification) => ({
@@ -100,7 +101,7 @@ export function createInboxListTool(context: ToolContext) {
               snapshot_total: pageTotal,
               next_offset: nextOffset < pageTotal ? nextOffset : null,
               next_cursor: nextCursor,
-              list_token: input.archived ? null : await recordInboxList(user.id, context.confirmationSessionId, notifications.map(({ id }) => Number(id)).filter((id) => id > 0)),
+              list_token: input.archived ? null : await recordInboxList(user.id as UserId, context.confirmationSessionId, notifications.map(({ id }) => Number(id)).filter((id) => id > 0)),
             }),
           });
         };

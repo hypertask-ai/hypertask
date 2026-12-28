@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
 import { assertAgentAssignmentChangeAllowed } from "@/lib/mcp/tasks/agentMutationFence";
 import type { TaskUpdateFieldContext, TaskUpdateTarget } from './types';
 
@@ -9,9 +10,9 @@ export async function updateTaskContract(context: TaskUpdateFieldContext, task: 
             await prisma.$transaction(async (tx) => {
                 await assertAgentAssignmentChangeAllowed(
                     tx,
-                    task.id,
-                    ctx.agentId,
-                    user.id,
+                    task.id as TaskId,
+                    ctx.agentId as AgentId | null,
+                    user.id as UserId,
                     { allowHumanOverride: !ctx.agentId, teamScope: ctx.teamScope },
                 );
                 await tx.task.update({

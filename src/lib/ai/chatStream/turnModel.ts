@@ -136,7 +136,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
         gatewayTags.teamId ? undefined : planGateProjectId,
         gatewayTags.teamId,
       ),
-      loadActingAgent(body.session_id, dbUser.id),
+      loadActingAgent(body.session_id, dbUser.id as UserId),
       haiku55ModelEnabled?.(dbUser.id) ?? Promise.resolve(false),
     ]);
     const userSetting = settledValue(userSettingResult);

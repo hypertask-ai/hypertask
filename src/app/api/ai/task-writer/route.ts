@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { selected, instructions, messages, allowedImgSrcs, usageTaskId, splitTasks, validateDraft, dueDateContext, ticketTypeEnabled, customFieldDefinitions, tasksSchema, boardLabelIds, brainLabels, urgentNote, skills, composeSkillsEnabled } =
-      await prepareTaskWriterRun(body, userId);
+      await prepareTaskWriterRun(body, userId as UserId);
     if (selected.usageProvider?.startsWith("byok:")) ownKeyProvider = selected.usageProvider;
     let titleOnly = false;
     if (body.requestKind === "auto-title") {

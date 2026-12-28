@@ -14,16 +14,16 @@ export type BoardReadModelSnapshotV1 = {
   key: string;
   contractVersion: typeof BOARD_SYNC_CONTRACT_VERSION;
   schemaVersion: typeof BOARD_READ_MODEL_SCHEMA_VERSION;
-  accountId: UserId | number;
-  projectId: ProjectId | number;
+  accountId: UserId;
+  projectId: ProjectId;
   savedAt: string;
   project: IProject;
-  taskOrder: (TaskId | number)[];
+  taskOrder: TaskId[];
   tasksById: Record<string, ITask>;
   allViews: IView[];
 };
 
-export const boardReadModelKey = (accountId: UserId | number, projectId: ProjectId | number) =>
+export const boardReadModelKey = (accountId: UserId, projectId: ProjectId) =>
   `${BOARD_READ_MODEL_SCHEMA_VERSION}:${accountId}:${projectId}`;
 
 const isPositiveInteger = (value: unknown): value is number =>
@@ -31,8 +31,8 @@ const isPositiveInteger = (value: unknown): value is number =>
 
 export const isBoardReadModelSnapshotV1 = (
   value: unknown,
-  expectedAccountId?: UserId | number,
-  expectedProjectId?: ProjectId | number,
+  expectedAccountId?: UserId,
+  expectedProjectId?: ProjectId,
 ): value is BoardReadModelSnapshotV1 => {
   if (!value || Array.isArray(value) || typeof value !== "object") return false;
   const snapshot = value as Partial<BoardReadModelSnapshotV1>;
@@ -74,8 +74,8 @@ export const createBoardReadModelSnapshot = ({
   payload,
   savedAt = new Date().toISOString(),
 }: {
-  accountId: UserId | number;
-  projectId: ProjectId | number;
+  accountId: UserId;
+  projectId: ProjectId;
   payload: BoardSyncPayloadV1;
   savedAt?: string;
 }): BoardReadModelSnapshotV1 | null => {
@@ -88,7 +88,7 @@ export const createBoardReadModelSnapshot = ({
   }
 
   const tasksById: Record<string, ITask> = {};
-  const taskOrder: (TaskId | number)[] = [];
+  const taskOrder: TaskId[] = [];
   for (const task of payload.tasks) {
     if (
       !isPositiveInteger(task?.id) ||
@@ -97,7 +97,7 @@ export const createBoardReadModelSnapshot = ({
       continue;
     }
     const taskKey = String(task.id);
-    if (!(taskKey in tasksById)) taskOrder.push(task.id);
+    if (!(taskKey in tasksById)) taskOrder.push(task.id as TaskId);
     tasksById[taskKey] = task;
   }
 
@@ -125,14 +125,14 @@ export const createBoardReadModelSnapshot = ({
 
 export type BoardReadModelRevocationV1 = {
   key: string;
-  accountId: UserId | number;
-  projectId: ProjectId | number;
+  accountId: UserId;
+  projectId: ProjectId;
   revokedAt: string;
 };
 
 export const createBoardReadModelRevocation = (
-  accountId: UserId | number,
-  projectId: ProjectId | number,
+  accountId: UserId,
+  projectId: ProjectId,
   revokedAt: string = new Date().toISOString(),
 ): BoardReadModelRevocationV1 => ({
   key: boardReadModelKey(accountId, projectId),
@@ -143,8 +143,8 @@ export const createBoardReadModelRevocation = (
 
 export const isBoardReadModelRevocationV1 = (
   value: unknown,
-  expectedAccountId?: UserId | number,
-  expectedProjectId?: ProjectId | number,
+  expectedAccountId?: UserId,
+  expectedProjectId?: ProjectId,
 ): value is BoardReadModelRevocationV1 => {
   if (!value || Array.isArray(value) || typeof value !== "object") return false;
   const revocation = value as Partial<BoardReadModelRevocationV1>;

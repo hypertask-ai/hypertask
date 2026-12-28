@@ -1,5 +1,5 @@
 import type { CommentDependencies, CreateCommentParams } from './commentCreationTypes';
-import type { CommentId, ProjectId, TaskId } from "@/lib/ids";
+import type { AgentId, CommentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import type { WebhookDelivery } from "@/lib/mcp/webhooks/events";
 import { findCommentWebhookAgentIds } from './agentCommentFanout';
 
@@ -285,7 +285,7 @@ export async function persistComment(
         task: {
           id: taskId,
           ticketNumber: currentTask.ticketNumber,
-          projectId: currentTask.projectId,
+          projectId: currentTask.projectId as ProjectId,
           title: currentTask.title,
         },
         comment: {
@@ -293,7 +293,7 @@ export async function persistComment(
           text: comment.text,
           createdAt: comment.createdAt.toISOString(),
         },
-        actor: { userId: creatorIdNum, agentId: agentId ?? null },
+        actor: { userId: creatorIdNum as UserId, agentId: agentId as AgentId | null | undefined ?? null },
       },
     };
     const boardEvents: WebhookDelivery[] = [

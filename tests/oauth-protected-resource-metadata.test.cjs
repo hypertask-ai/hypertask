@@ -1,11 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loader } = require("./htpr-6927-fixtures.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const originalMcpUrl = process.env.NEXT_PUBLIC_MCP_SERVER_URL;
 process.env.NEXT_PUBLIC_MCP_SERVER_URL = "https://mcp.hypertask.ai/mcp";
 
-const { GET } = loader()(
+const { GET } = loader({ "@/lib/flags": stubFlags() })(
   "src/app/.well-known/oauth-protected-resource/route.ts",
 );
 

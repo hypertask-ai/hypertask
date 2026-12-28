@@ -1,5 +1,6 @@
 "use client";
 
+import type { TaskId } from "@/lib/ids";
 import { useContext, useLayoutEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { GitMerge, GitPullRequest, TriangleAlert } from "lucide-react";
@@ -238,7 +239,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
   const inInbox = new URLSearchParams(query).has("inboxFlow");
   const viewer = useRecoilValue(currentUserAtom);
   const viewerId = viewer?.id;
-  const loadedTicket = useLoadedData<ITask>(taskDetailReadKey(viewerId, task.id));
+  const loadedTicket = useLoadedData<ITask>(taskDetailReadKey(viewerId, task.id as TaskId));
   const loadedComments = useLoadedData<Parameters<typeof standInThread>[0]["loaded"]>([globalConstants.CommentsTQPrefixKey, task.id]);
   const showsHistory = useRecoilValue(showTaskHistoryAtom);
   const { scrollSetting, commentsStacked } = useGetUserPreferences().data;

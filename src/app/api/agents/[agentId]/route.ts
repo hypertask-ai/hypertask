@@ -468,8 +468,8 @@ async function patchAgent(
       );
     }
     const result = await setOwnedAgentVisibility(
-      existing.id,
-      user.id,
+      existing.id as AgentId,
+      user.id as UserId,
       body.visibility,
     );
     if (!result.ok) {
@@ -514,10 +514,10 @@ async function patchAgent(
         return NextResponse.json({ success: false, error: "Agent team grant is no longer valid" }, { status: 403 })
       }
       reenabledToken = createMcpToken(
-        user.id,
+        user.id as UserId,
         owner.email,
         undefined,
-        existing.id,
+        existing.id as AgentId,
         teamScope ?? undefined,
       );
     }

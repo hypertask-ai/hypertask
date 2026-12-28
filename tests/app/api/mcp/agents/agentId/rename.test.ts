@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids'
 import assert from 'node:assert/strict'
 import { NextRequest } from 'next/server'
 
@@ -56,7 +57,7 @@ async function demo() {
     displayName: 'Valentin',
     mcpTokensRevokedAt: null,
   }
-  const humanToken = createMcpToken(user.id, user.email)
+  const humanToken = createMcpToken(user.id as UserId, user.email)
   const row = {
     id: 'owned-agent',
     displayName: 'Old display name',

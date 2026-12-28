@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { ASSIGNED_TO_FILTER_MESSAGE, parseAssigneeFilter } from "@/lib/mcp/listQuery";
 import { tool } from "ai";
 import { z } from "zod";
@@ -30,7 +31,7 @@ export function createSearchTasksTool(context: ToolContext) {
       }),
       execute: async (input) => {
         sendStatus("hypertask_search_tasks");
-        const accessibleProjectIds = await getAccessibleProjectIds(user.id);
+        const accessibleProjectIds = await getAccessibleProjectIds(user.id as UserId);
         if (accessibleProjectIds.length === 0) {
           return {
             success: true,
@@ -134,7 +135,7 @@ export function createSearchTasksTool(context: ToolContext) {
 
         return sanitizeForJson({
           success: true,
-          tasks: orderedTasks.map((task) => mapTaskSearchItem(task, user.id)),
+          tasks: orderedTasks.map((task) => mapTaskSearchItem(task, user.id as UserId)),
           ...buildSearchTotalMetadata(total, turbopufferIds.length > 0),
           boardId: targetProjectId || undefined,
         });

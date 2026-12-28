@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { agentTokenCredentialFields, createMcpToken } from "@/lib/mcp/auth";
 import { REVOKED_AGENT_ROTATION_ERROR } from "@/lib/mcp/agents/lifecycle";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-import type { AgentId } from "@/lib/ids";
+import type { AgentId, UserId } from "@/lib/ids";
 
 export async function POST(request: NextRequest, props: { params: Promise<{ agentId: AgentId | string }> }) {
   const params = await props.params;
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ agen
   } catch {
     return NextResponse.json({ success: false, error: "Agent team grant is no longer valid" }, { status: 403 })
   }
-  const token = createMcpToken(userId, user.email, undefined, agent.id, teamScope ?? undefined);
+  const token = createMcpToken(userId as UserId, user.email, undefined, agent.id as AgentId, teamScope ?? undefined);
 
   const updated = await prisma.agent.updateMany({
     where: { id: agent.id, userId, runtimeType: "EXTERNAL", runtimeGeneration: agent.runtimeGeneration },

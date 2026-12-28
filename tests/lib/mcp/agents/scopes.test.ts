@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from '@/lib/ids'
 import assert from 'node:assert/strict'
 import { NextRequest } from 'next/server'
 
@@ -64,19 +65,19 @@ async function demo() {
   const readCtx = { teamScope: null, user, agentId: 'read-agent' }
   const emptyCtx = { teamScope: null, user, agentId: 'empty-agent' }
   const nullCtx = { teamScope: null, user, agentId: 'null-agent' }
-  const humanToken = createMcpToken(user.id, user.email)
+  const humanToken = createMcpToken(user.id as UserId, user.email)
   const agentTokens = new Map([
     [
       'read-agent',
-      createMcpToken(user.id, user.email, undefined, 'read-agent'),
+      createMcpToken(user.id as UserId, user.email, undefined, 'read-agent' as AgentId),
     ],
     [
       'write-agent',
-      createMcpToken(user.id, user.email, undefined, 'write-agent'),
+      createMcpToken(user.id as UserId, user.email, undefined, 'write-agent' as AgentId),
     ],
     [
       'admin-agent',
-      createMcpToken(user.id, user.email, undefined, 'admin-agent'),
+      createMcpToken(user.id as UserId, user.email, undefined, 'admin-agent' as AgentId),
     ],
   ])
   const roles = new Map<string, 'read' | 'write' | 'admin'>([

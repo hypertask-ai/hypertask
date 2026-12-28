@@ -14,7 +14,7 @@ import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server
 import { persistBoardWebhookEvent, publishBoardWebhookDeliveries } from "@/lib/mcp/webhooks/outbox";
 import { persistAgentTaskUpdatedWebhook, publishAgentWebhookDeliveries } from "@/lib/agentWebhooks/outbox";
 import type { TaskId, UserId } from "@/lib/ids";
-import type { WebhookTaskChanges } from "@/lib/mcp/webhooks/events";
+import type { WebhookTaskChanges, WebhookTaskReference } from "@/lib/mcp/webhooks/events";
 import scheduleTaskSummaryGeneration from "@/lib/queues/generateSummary";
 
 const positiveId = z.number().int().positive();
@@ -36,7 +36,7 @@ export const POST = taskWriteRoute({
         const where = { id: { in: selected }, projectId, project: taskWriteAccessWhere(session.userId, null, session.teamScope) };
         const candidates = await tx.task.findMany({ where, select: { id: true } });
         for (const task of candidates.sort((a, b) => a.id - b.id)) {
-          await lockAgentMutationFence(tx, task.id);
+          await lockAgentMutationFence(tx, task.id as TaskId);
         }
         const tasks = await tx.task.findMany({ where: { ...where, status: { in: ["Normal", "Archive"] } } });
         const changed = tasks.filter((task) => task.status === "Normal");
@@ -64,7 +64,7 @@ export const POST = taskWriteRoute({
           const actor = { userId: user.id as UserId, agentId: null, displayName: user.displayName };
           const [board, agent] = await Promise.all([
             persistBoardWebhookEvent(tx, projectId, { event: "task.updated", data: {
-              task: { id: task.id, ticketNumber: task.ticketNumber, projectId, title: task.title }, changes, actor,
+              task: { id: task.id, ticketNumber: task.ticketNumber, projectId, title: task.title } as WebhookTaskReference, changes, actor,
             } }),
             persistAgentTaskUpdatedWebhook(tx, { taskId: task.id as TaskId, actor, changes }),
           ]);
@@ -93,7 +93,7 @@ export const POST = taskWriteRoute({
             const work = [
               cancelDueDateJob(task.id, projectId),
               broadcastInboxForTask(task.id),
-              broadcastTaskChange(task.id, { originUserId: user.id }),
+              broadcastTaskChange(task.id, { originUserId: user.id as UserId }),
               sendNotificationForTask(user.id, "TaskArchived", task.id, projectId, null),
               upsertTaskToTurbopuffer(task.id, { strict: true }),
               upsertAllCommentsToTurbopuffer(task.id, { strict: true }),

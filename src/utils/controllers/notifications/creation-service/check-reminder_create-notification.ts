@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import invokeReminder from "@/utils/controllers/reminders/invokeReminder";
 import { getUserPreferenceFromUserId } from "../get-userSettings-preference";
@@ -35,7 +36,7 @@ const checkReminderAndCreateNotification = async (
       ),
     );
     if (notification) {
-      void broadcastInboxChange(userId, { originUserId: payload.fromUserId });
+      void broadcastInboxChange(userId as UserId, { originUserId: payload.fromUserId as UserId });
     }
     return notification;
   }
@@ -209,7 +210,7 @@ const createNotificationChunk = async (
   });
 
   for (const userId of deliveredUserIds) {
-    void broadcastInboxChange(userId, { originUserId: payload.fromUserId });
+    void broadcastInboxChange(userId as UserId, { originUserId: payload.fromUserId as UserId });
   }
 };
 

@@ -111,7 +111,7 @@ export async function POST(request: NextRequest) {
     const leaseToken = lease_token ?? null;
 
     const leases = await prisma.$transaction(async (tx) => {
-      await lockAgentMutationFence(tx, task.id);
+      await lockAgentMutationFence(tx, task.id as TaskId);
       await lockTaskTeamScope(tx, task.id, ctx.user.id, ctx.agentId, ctx.teamScope);
 
       const liveTask = await tx.task.findUnique({

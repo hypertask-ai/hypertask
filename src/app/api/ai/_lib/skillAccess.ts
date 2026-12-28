@@ -6,7 +6,7 @@ import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 
 import { assertProjectAccess } from "./customInstructions";
-import type { UserId, ProjectId } from "@/lib/ids";
+import type { AgentId, UserId, ProjectId } from "@/lib/ids";
 
 export class AccountSkillAccessError extends Error {
   readonly status = 403;
@@ -26,7 +26,7 @@ export async function assertSkillScopeAccess(
     return { userId, projectId: null };
   }
   if (!projectId) throw new Error("projectId is required for project skills");
-  await assertProjectAccess(userId, projectId, principal?.agentId, principal?.teamScope);
+  await assertProjectAccess(userId as UserId, projectId as ProjectId, principal?.agentId as AgentId | null | undefined, principal?.teamScope);
   return { userId: null, projectId };
 }
 
