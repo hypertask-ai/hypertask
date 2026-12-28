@@ -6,7 +6,6 @@ import { refreshBoardForAgentRun } from "@/lib/agentStatus/boardRefresh";
 import { publishAgentWebhookDeliveries } from "@/lib/agentWebhooks/outbox";
 import { lockAgentMutationFence, lockTaskTeamScope } from "@/lib/mcp/tasks/agentMutationFence";
 import prisma from "@/lib/prisma";
-import { HTPR_10378_STALE_AGENT_RUN_CLEANUP_FLAG as FLAG, isFeatureEnabled } from "@/lib/flags";
 import { AGENT_CHAT_EVENT, broadcast, broadcastTaskComment, userChannel } from "@/lib/realtime/server";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { AGENT_TASK_RUN_EXPIRE_AFTER_MS, AgentRunActivityConflictError, NONTERMINAL_AGENT_RUN_STATUSES, agentRunActivityMatchesInput, serializeAgentRunActivity, type AgentRunActivityInput, type SerializedAgentRunActivity } from "./model";
@@ -24,12 +23,6 @@ export async function recordAgentLogThought(
 ): Promise<RecordAgentLogThoughtResult> {
   if (!principal.agentId) return { status: "unreachable" };
   const agentId = principal.agentId;
-  if (!(await isFeatureEnabled(FLAG, principal.userId))) {
-    const { createRuntimeAgentRun, createAgentRunActivity } = await import("./service");
-    const run = await createRuntimeAgentRun(principal, { taskId, title: null, source: "runtime" });
-    const legacy = run ? await createAgentRunActivity(principal, run.id, input, idempotencyKey) : null;
-    return legacy ? { status: "written", activity: legacy.activity, duplicate: legacy.duplicate } : { status: "unreachable" };
-  }
   const expiredBefore = new Date(now.getTime() - AGENT_TASK_RUN_EXPIRE_AFTER_MS);
   const outcome = await prisma.$transaction(async (tx) => {
     await lockAgentMutationFence(tx, taskId);
