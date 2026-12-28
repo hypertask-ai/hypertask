@@ -1,26 +1,24 @@
-import { NextApiHandler, NextApiRequest, NextApiResponse } from "next";
+import type { NextRequest } from "next/server";
+import { allMethods, res } from "@/lib/api/legacyRoute";
 
 import assigneesGetAll from "@/utils/controllers/assignees/getAll";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 
-const handler: NextApiHandler = async (
-  req: NextApiRequest,
-  res: NextApiResponse,
-) => {
+export const runtime = "nodejs";
+
+const handler = async (req: NextRequest) => {
   if (req.method !== "GET") {
     return res.status(405).json({ message: "Method not allowed" });
   }
 
   try {
-    const taskId = Number(req.query.taskId);
+    const taskId = Number(new URL(req.url).searchParams.getAll("taskId").join());
     if (!Number.isInteger(taskId) || taskId < 1) {
       return res.status(400).json({ message: "Missing Task Id" });
     }
-    const session = await getSessionUser(
-      new Headers(req.headers as Record<string, string>),
-    );
+    const session = await getSessionUser(req.headers);
     if (!session) return res.status(401).json({ message: "Unauthorized" });
 
     const task = await prisma.task.findFirst({
@@ -41,4 +39,4 @@ const handler: NextApiHandler = async (
   }
 };
 
-export default handler;
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = allMethods(handler);
