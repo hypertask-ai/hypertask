@@ -1,15 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let currentUser = null;
 
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  delete require.cache[filename];
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
+const mock = (name, exports) => stubModule({ after() {} }, name, exports);
 
 class NextRequest extends Request {
   constructor(url, init) {
@@ -46,15 +43,9 @@ class NextResponse {
   }
 }
 
-const nextServerPath = require.resolve("next/server");
-require.cache[nextServerPath] = {
-  id: nextServerPath,
-  filename: nextServerPath,
-  loaded: true,
-  exports: { NextRequest, NextResponse },
-};
+mock("next/server", { NextRequest, NextResponse });
 
-stubModule("src/lib/auth/betterAuth.ts", {
+mock("src/lib/auth/betterAuth.ts", {
   auth: {
     handler: async () => new Response(null, { status: 204 }),
     api: {
@@ -64,17 +55,17 @@ stubModule("src/lib/auth/betterAuth.ts", {
     },
   },
 });
-stubModule("src/lib/redis.ts", { getRedis: async () => ({ get: async () => null }) });
-stubModule("src/lib/demo/guest.ts", {
+mock("src/lib/redis.ts", { getRedis: async () => ({ get: async () => null }) });
+mock("src/lib/demo/guest.ts", {
   GUEST_SESSION_TTL_SECONDS: 86_400,
   isGuestUser: (user) => user?.uid?.startsWith("guest_") ?? false,
 });
 class DemoBoardGenerationUnavailableError extends Error {}
-stubModule("src/lib/demo/generateDemoBoard.ts", {
+mock("src/lib/demo/generateDemoBoard.ts", {
   DemoBoardGenerationUnavailableError,
 });
 const provisionCalls = [];
-stubModule("src/lib/demo/provisionGuest.ts", {
+mock("src/lib/demo/provisionGuest.ts", {
   provisionGuest: async (purpose) => {
     provisionCalls.push(purpose);
     throw new Error("a real signed-in user must never be provisioned as a guest");
@@ -83,7 +74,7 @@ stubModule("src/lib/demo/provisionGuest.ts", {
     throw new Error("a real signed-in user must never be provisioned a guest board");
   },
 });
-stubModule("src/lib/prisma.ts", {
+mock("src/lib/prisma.ts", {
   default: {
     user: { findUnique: async () => currentUser },
     project: { findFirst: async () => null },
