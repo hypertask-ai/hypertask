@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useReducer,
-  useRef,
-  useState,
-  type FormEvent,
-  type FocusEvent as ReactFocusEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from "react";
+import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { Editor } from "@tiptap/react";
 
 import { LoaderCircle, PencilSparkles, Sparkles, X } from "lucide-react";
@@ -37,41 +29,34 @@ import {
   applyInlineDraftAiProposalIfFresh,
   canRetryInlineDraftAiRequest,
   createInlineDraftAiSourceSnapshot,
-  initialInlineDraftAiReviewState,
   INLINE_DRAFT_AI_PROMPT_MAX_LENGTH,
-  inlineDraftAiCommandForInstruction,
   inlineDraftAiLoadingMessage,
-  inlineDraftAiMobileRequestLabel,
-  inlineDraftAiReviewReducer,
   inlineDraftAiWritePlaceholder,
   mergeInlineDraftAiDictation,
-  nextInlineDraftAiScope,
   replaceInlineDraftAiRange,
-  resolveInitialInlineDraftAiRange,
   shouldShowInlineDraftAiChips,
   visibleInlineDraftAiHtml,
   type InlineDraftAiRange,
 } from "./inlineDraftAi";
 import {
   describeInlineDraftAiRequest,
+  inlineDraftAiPromptAction,
   inlineDraftAiRetryAction,
   MOBILE_EDIT_ACTIONS,
+  mobileDraftInputHandlers,
   mobileEditableHandlers,
+  mobilePromptCopy,
   requestInlineDraftAiHtml,
   useInlineDraftAiFocusAndDismiss,
+  useInlineDraftAiOpening,
   useInlineDraftAiSheet,
+  useMobileDraftState,
   useMobileEditableSurface,
   useSyncedRef,
   type LastAction,
-  type MobileOpeningSource,
 } from "./inlineDraftAiActions";
 import { sanitizeAiHtml } from "@/utils/helperFunctions/sanitizeHtml";
-import {
-  insertSanitizedEditableTransfer,
-  sanitizedEditableHtml,
-  selectedHtml,
-  stripEditablePlaceholderMetadata,
-} from "@/lib/inlineDraftAiDom";
+import { insertSanitizedEditableTransfer, selectedHtml } from "@/lib/inlineDraftAiDom";
 import type { NewTaskWriter } from "@/lib/ai/newTaskWrite";
 
 const CHIP_LINK_CLASS =
@@ -132,15 +117,12 @@ const InlineDraftAiFloat = ({
   const [hasResult, setHasResult] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [audioProcessing, setAudioProcessing] = useState(false);
-  const [mobileOpeningSource, setMobileOpeningSource] =
-    useState<MobileOpeningSource | null>(null);
-  const [mobileSourceDraft, setMobileSourceDraft] = useState("");
-  const [hasMobileDraft, setHasMobileDraft] = useState(false);
-  const [hasMobileGeneratedDraft, setHasMobileGeneratedDraft] = useState(false);
-  const [mobileReview, dispatchMobileReview] = useReducer(
-    inlineDraftAiReviewReducer,
-    initialInlineDraftAiReviewState,
-  );
+  const mobileDraft = useMobileDraftState();
+  const {
+    mobileOpeningSource, mobileSourceDraft, setMobileSourceDraft, hasMobileDraft, setHasMobileDraft,
+    hasMobileGeneratedDraft, setHasMobileGeneratedDraft, mobileReview, dispatchMobileReview, mobileEditableInputHtmlRef,
+    mobileSourceDraftRef, mobileProposalDraftRef, mobileSourceRevisionRef, mobileProposalRevisionRef,
+  } = mobileDraft;
   const requestIdRef = useRef(0);
   const toastIdRef = useRef<string | null>(null);
   const loadingRef = useSyncedRef(isLoading);
@@ -155,12 +137,7 @@ const InlineDraftAiFloat = ({
   const promptRef = useSyncedRef(prompt);
   const mobilePromptInputRef = useRef<HTMLTextAreaElement>(null);
   const mobileEditableSurfaceRef = useRef<HTMLDivElement>(null);
-  const mobileEditableInputHtmlRef = useRef<string | null>(null);
   const mobileInternalDragRef = useRef(false);
-  const mobileSourceDraftRef = useRef("");
-  const mobileProposalDraftRef = useRef("");
-  const mobileSourceRevisionRef = useRef(0);
-  const mobileProposalRevisionRef = useRef(0);
 
   const isComposer = presentation === "composer";
   const isRefineFullscreen = presentation === "refine-fullscreen";
@@ -174,65 +151,10 @@ const InlineDraftAiFloat = ({
     isMobileAiSheet, mobileReview, sheetViewport, mobilePromptInputRef, closeRef,
   });
 
-  useEffect(() => {
-    if (!editor) return;
-
-    const current = editor.state.selection;
-    const initial = resolveInitialInlineDraftAiRange({
-      from: current.from,
-      to: current.to,
-      docSize: editor.state.doc.content.size,
-      isEmpty: editor.isEmpty,
-    });
-
-    if (
-      !suppressEditorSelectionHighlight &&
-      (initial.from !== current.from || initial.to !== current.to)
-    ) {
-      editor.commands.setTextSelection(initial);
-    }
-    setScope(initial);
-    if (isMobileAiSheet) {
-      const openingHtml = selectedHtml(editor, initial);
-      dispatchMobileReview({ type: "reset" });
-      setMobileOpeningSource({
-        snapshot: createInlineDraftAiSourceSnapshot(editor.state.doc, initial),
-      });
-      setMobileSourceDraft(openingHtml);
-      setHasMobileDraft(Boolean(openingHtml));
-      setHasMobileGeneratedDraft(false);
-      mobileSourceDraftRef.current = openingHtml;
-      mobileProposalDraftRef.current = "";
-      mobileSourceRevisionRef.current = 0;
-      mobileProposalRevisionRef.current = 0;
-    } else {
-      setMobileOpeningSource(null);
-      setMobileSourceDraft("");
-      setHasMobileDraft(false);
-      mobileSourceDraftRef.current = "";
-      mobileProposalDraftRef.current = "";
-    }
-
-    const syncScope = () => {
-      if (loadingRef.current) return;
-      const { from, to } = editor.state.selection;
-      setScope((previous) =>
-        previous
-          ? nextInlineDraftAiScope(previous, { from, to })
-          : { from, to },
-      );
-    };
-    editor.on("selectionUpdate", syncScope);
-
-    return () => {
-      requestIdRef.current += 1;
-      if (toastIdRef.current) toast.dismiss(toastIdRef.current);
-      editor.off("selectionUpdate", syncScope);
-      if (!editor.isEditable && wasEditableRef.current) {
-        editor.setEditable(true);
-      }
-    };
-  }, [editor, isMobileAiSheet, suppressEditorSelectionHighlight]);
+  useInlineDraftAiOpening({
+    editor, isMobileAiSheet, suppressEditorSelectionHighlight, mobileDraft, setScope,
+    loadingRef, requestIdRef, toastIdRef, wasEditableRef,
+  });
 
   const close = () => {
     requestIdRef.current += 1;
@@ -267,9 +189,8 @@ const InlineDraftAiFloat = ({
     mobileReview.phase === "review"
       ? "Nothing written yet."
       : "Nothing written yet. Describe it and AI will draft the comment.";
-  const mobileEditableSurfaceHtml =
-    sanitizeAiHtml(mobileEditableHtml) ||
-    `<p class="${styles.is_editor_empty}" data-placeholder="${mobileEditableEmptyPlaceholder}"></p>`;
+  const mobileEditableEmptyHtml = `<p class="${styles.is_editor_empty}" data-placeholder="${mobileEditableEmptyPlaceholder}"></p>`;
+  const mobileEditableSurfaceHtml = sanitizeAiHtml(mobileEditableHtml) || mobileEditableEmptyHtml;
 
   useMobileEditableSurface({
     isMobileAiSheet, mobileReview, mobileEditableHtml, mobileEditableSurfaceHtml,
@@ -297,9 +218,7 @@ const InlineDraftAiFloat = ({
   else if (isEditInline) mobileDictationPresentation = "compact";
 
   const appendDictation = (text: string, setContent?: boolean) => {
-    setPrompt((current) =>
-      mergeInlineDraftAiDictation(current, text, Boolean(setContent)),
-    );
+    setPrompt((current) => mergeInlineDraftAiDictation(current, text, Boolean(setContent)));
   };
 
   const dictationButton = toggleRecording ? (
@@ -330,14 +249,7 @@ const InlineDraftAiFloat = ({
   ) : null;
 
   const replaceScope = (html: string, range: InlineDraftAiRange) => {
-    setScope(
-      replaceInlineDraftAiRange({
-        editor,
-        html,
-        range,
-        keepSelection: suppressEditorSelectionHighlight,
-      }),
-    );
+    setScope(replaceInlineDraftAiRange({ editor, html, range, keepSelection: suppressEditorSelectionHighlight }));
   };
 
   const mobileRevisions = () => ({
@@ -473,36 +385,12 @@ const InlineDraftAiFloat = ({
   const submitPrompt = () => {
     const instruction = prompt.trim();
     if (!instruction) return;
-    if (isMobileAiSheet) {
-      const sourceContent = mobileReview.isRefining
-        ? mobileProposalDraftRef.current
-        : mobileSourceDraftRef.current;
-      void runAction({
-        command: sourceContent ? "CustomEdit" : "WriteContent",
-        instruction,
-        label: inlineDraftAiMobileRequestLabel(
-          mobileReview.isRefining,
-          hasMobileDraft,
-        ),
-        sourceContent,
-      });
-      return;
-    }
-    if (writeMode) {
-      const chip =
-        newTaskWriter?.chips.find((item) => item.key === selectedWriteChipKey) ??
-        null;
-      void runAction({
-        command: "WriteContent",
-        instruction,
-        taskWrite: { chip },
-      });
-      return;
-    }
-    void runAction({
-      command: inlineDraftAiCommandForInstruction(hasSelection),
-      instruction,
-    });
+    const chip = newTaskWriter?.chips.find((item) => item.key === selectedWriteChipKey) ?? null;
+    void runAction(
+      inlineDraftAiPromptAction(instruction, {
+        mobileDraft: isMobileAiSheet ? mobileDraft : null, writeMode, chip, hasSelection,
+      }),
+    );
   };
 
   const canRetryMobile = canRetryInlineDraftAiRequest(mobileReview.lastRequest, mobileRevisions());
@@ -646,53 +534,10 @@ const InlineDraftAiFloat = ({
     dispatchMobileReview({ type: "refine" });
   };
 
-  const syncMobileEditablePlaceholder = (
-    element: HTMLDivElement,
-    html: string,
-  ) => {
-    stripEditablePlaceholderMetadata(element);
-    if (!html) {
-      element.innerHTML = `<p class="${styles.is_editor_empty}" data-placeholder="${mobileEditableEmptyPlaceholder}"></p>`;
-    }
-  };
-
-  const handleMobileSourceInput = (event: FormEvent<HTMLDivElement>) => {
-    const sourceDraft = sanitizedEditableHtml(event);
-    syncMobileEditablePlaceholder(event.currentTarget, sourceDraft);
-    mobileEditableInputHtmlRef.current = sourceDraft;
-    mobileSourceDraftRef.current = sourceDraft;
-    setMobileSourceDraft(sourceDraft);
-    mobileSourceRevisionRef.current += 1;
-    if (scope) replaceScope(sourceDraft, scope);
-  };
-
-  const handleMobileProposalInput = (event: FormEvent<HTMLDivElement>) => {
-    const proposal = sanitizedEditableHtml(event);
-    syncMobileEditablePlaceholder(event.currentTarget, proposal);
-    mobileEditableInputHtmlRef.current = proposal;
-    mobileProposalDraftRef.current = proposal;
-    mobileProposalRevisionRef.current += 1;
-    dispatchMobileReview({
-      type: "edit-proposal",
-      proposal,
-    });
-  };
-
-  const handleMobileEditableBlur = (event: ReactFocusEvent<HTMLDivElement>) => {
-    const html = sanitizedEditableHtml(event);
-    syncMobileEditablePlaceholder(event.currentTarget, html);
-  };
-
-  let mobilePromptPlaceholder = "Describe the text you want written…";
-  if (mobileReview.isRefining) {
-    mobilePromptPlaceholder = "Tell AI how to refine this proposal…";
-  } else if (hasMobileDraft) {
-    mobilePromptPlaceholder = "Describe how to edit the text";
-  }
-
-  let mobileInputLabel = "Comment";
-  if (mobileReview.isRefining) mobileInputLabel = "AI proposal";
-  else if (hasMobileDraft) mobileInputLabel = "Your draft · tap to edit";
+  const { handleMobileSourceInput, handleMobileProposalInput, handleMobileEditableBlur } = mobileDraftInputHandlers(
+    mobileDraft, mobileEditableEmptyHtml, (html) => replaceScope(html, scope),
+  );
+  const { mobilePromptPlaceholder, mobileInputLabel } = mobilePromptCopy(mobileReview.isRefining, hasMobileDraft);
 
   const mobilePromptComposer = (
     <div
