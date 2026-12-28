@@ -147,16 +147,18 @@ await seedSessionFixtures({});`,
     '@/lib/auth/getSessionUser': { getSessionUser: async () => ({ userId: activityUserId }) },
     '@/utils/controllers/teams/hasTeamMembershipAccess': { hasTeamMembershipAccess: async () => true },
   });
-  const activity = load('src/pages/api/activity/addLastActiveAt.ts').default;
+  const activity = load('src/app/api/activity/addLastActiveAt/route.ts').POST;
   const statuses = {};
   for (const lane of ['Desktop', 'Mobile']) {
     activityUserId = records.user.find(user => user.displayName === `Sidebar ${lane}`).id;
-    let body;
-    const response = { status: code => { statuses[lane] = code; return response; }, json: value => { body = value; } };
-    await activity({ method: 'POST', headers: {}, body: { userId: activityUserId } }, response);
+    const response = await activity(new Request('https://example.invalid/api/activity/addLastActiveAt', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: activityUserId }),
+    }));
+    statuses[lane] = response.status;
+    const body = await response.json();
     assert.equal(statuses[lane], 200, `${lane} sidebar fixture must support the real board activity endpoint`);
     assert.equal(body.userId, activityUserId);
-    assert(body.lastActiveAt instanceof Date);
+    assert.ok(Date.parse(body.lastActiveAt));
     assert.equal(body.totalTeamsOwned, 0);
   }
   assert.equal(sidebar.projectId, boards[0].id);

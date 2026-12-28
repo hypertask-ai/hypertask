@@ -165,11 +165,10 @@ test('existing self-grant refusal is preserved, owner manual grant remains avail
 test('manual addAgent endpoint refuses agent sessions while human owner still succeeds', async () => {
   const f = fixture(); let actor = session({ agentId: 'agent-1' });
   const load = loader({ ...f.stubs, '@/lib/auth/getSessionUser': { getSessionUser: async () => actor }, '@/lib/demo/guestGuard': { isGuestRequest: async () => false } });
-  const route = load('src/pages/api/members/addAgent.ts').default;
-  const response = { status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
-  const req = { method: 'POST', headers: {}, body: { projectId: 15, agentId: 'agent-1' } };
-  await route(req, response); assert.equal(response.code, 403); assert.equal(f.state.grants, 0);
-  actor = session(); await route(req, response); assert.equal(response.code, 200); assert.equal(f.state.grants, 1);
+  const { POST } = load('src/app/api/members/addAgent/route.ts');
+  const add = async () => (await POST(request({ projectId: 15, agentId: 'agent-1' }, '/api/members/addAgent'))).status;
+  assert.equal(await add(), 403); assert.equal(f.state.grants, 0);
+  actor = session(); assert.equal(await add(), 200); assert.equal(f.state.grants, 1);
 });
 test('ticket flag is one access-risk Owner + QA feature definition', () => {
   const definition = loader()('src/lib/flags/definitions/' + FLAG + '.ts').default;

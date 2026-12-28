@@ -21,7 +21,7 @@ const activityWriters = [
   "src/utils/controllers/users/completeOnboardingStep.ts",
   "src/pages/api/teams/create.ts",
   "src/lib/demo/provisionGuest.ts",
-  "src/pages/api/activity/addLastActiveAt.ts",
+  "src/app/api/activity/addLastActiveAt/route.ts",
   "src/utils/controllers/tasks/create.ts",
   "src/utils/controllers/tasks/createTaskCore.ts",
   "src/lib/api/task-writes/create-global-effects.ts",
