@@ -123,7 +123,7 @@ function viewListFixture() {
   const { GET } = loadModule("src/lib/mcp/operations/view/operation.ts", {
     "@/lib/prisma": {
       default: {
-        project: { findFirst: async () => ({ id: 15 }), findMany: async () => [{ id: 15 }] },
+        project: { findFirst: async () => ({ id: 15 }) },
         view: { count: async () => 1, findMany: boardViews.read },
         project_View: { findMany: containers.read },
       },
@@ -143,7 +143,7 @@ function viewListFixture() {
     },
     "@/lib/mcp/tasks/services": {},
     "@/lib/mcp/views/services": {},
-    "@/utils/controllers/projects/getAllIncludes": { savedViewBoardAccessWhere: () => ({}) },
+    "@/utils/controllers/projects/getAllIncludes": { savedViewBoardAccessWhere: (userId) => ({ ownerId: userId }) },
     "@/utils/controllers/projects/views/viewsHelperAPIfunctions": {},
     "@/utils/helperFunctions/Views/BoardFilterSanitizer": {
       sanitizeBoardFilters: (value) => value,
@@ -184,7 +184,7 @@ test("listing views across boards joins the default and applied views", async ()
   assertListedSprint(await fixture.list(""));
 
   assertJoinedOnce(fixture.containers);
-  assert.deepEqual(fixture.containers[0].where, { projectId: { in: [15] } });
+  assert.deepEqual(fixture.containers[0].where, { project: { status: "Normal", ownerId: 6 } });
   assert.equal(fixture.boardViews.length, 0);
 });
 
