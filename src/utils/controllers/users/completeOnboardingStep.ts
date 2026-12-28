@@ -244,9 +244,13 @@ export const createOnboardingSampleBoardProject = async (
     },
   });
   const pointer = result.tasks[result.tasks.length - 1];
-  const project = await prisma.project.findUniqueOrThrow({ where: { id: result.board.id } });
+  const [projectResult, hyperAiResult] = await Promise.allSettled([
+    prisma.project.findUniqueOrThrow({ where: { id: result.board.id } }),
+    prisma.user.findUnique({ where: { id: generalConfig.hyperAiId } }),
+  ]);
+  const project = settledValue(projectResult);
   try {
-    const hyperAi = await prisma.user.findUnique({ where: { id: generalConfig.hyperAiId } });
+    const hyperAi = settledValue(hyperAiResult);
     if (hyperAi) await assigneesAssign(hyperAi as unknown as IUser, userIdSchema.parse(exist_user.id), pointer.id, undefined, undefined, { intent: "assign" });
   } catch (error) {
     console.error("Error assigning onboarding task:", error);
@@ -282,23 +286,28 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
   ).toUpperCase();
 
   let firstSection: { id: number; section_title: string } | undefined;
-  for (const sectionDef of STARTER_BOARD_SECTIONS) {
-    let section;
-    try {
-      section = await prisma.section.create({
+  const createdSections = await Promise.allSettled(
+    STARTER_BOARD_SECTIONS.map((sectionDef) =>
+      prisma.section.create({
         data: {
           section_title: sectionDef.section_title,
           ranking: sectionDef.ranking,
           project: { connect: { id: Project.id } },
         },
-      });
-    } catch (error) {
+      })
+    )
+  );
+  for (let index = 0; index < STARTER_BOARD_SECTIONS.length; index += 1) {
+    const sectionDef = STARTER_BOARD_SECTIONS[index];
+    const sectionResult = createdSections[index];
+    if (sectionResult.status === "rejected") {
       console.error(
         `Error creating onboarding starter section "${sectionDef.section_title}" (skipping):`,
-        error
+        sectionResult.reason
       );
       continue;
     }
+    const section = sectionResult.value;
     firstSection ??= section;
 
     for (const task of SEED_STARTER_TASKS ? sectionDef.tasks : []) {
@@ -345,13 +354,17 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
         createDrafts: false,
         updateTeamActivity: false,
       });
-      await prisma.project.update({
-        where: { id: Project.id },
-        data: { firstTaskPointerTaskId: task.id, firstTaskPointerSectionId: firstSection.id },
-      });
-      const hyperAi = await prisma.user.findUnique({
-        where: { id: generalConfig.hyperAiId },
-      });
+      const [pointerUpdateResult, hyperAiResult] = await Promise.allSettled([
+        prisma.project.update({
+          where: { id: Project.id },
+          data: { firstTaskPointerTaskId: task.id, firstTaskPointerSectionId: firstSection.id },
+        }),
+        prisma.user.findUnique({
+          where: { id: generalConfig.hyperAiId },
+        }),
+      ]);
+      settledValue(pointerUpdateResult);
+      const hyperAi = settledValue(hyperAiResult);
       if (hyperAi) {
         await assigneesAssign(
           hyperAi as unknown as IUser,

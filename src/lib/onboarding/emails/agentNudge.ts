@@ -15,11 +15,6 @@ import type { UserId } from "@/lib/ids";
 const QUEUE_PATH = "/api/queues/agentNudgeEmailQueue";
 const NUDGE_DELAY_MS = 24 * 60 * 60 * 1000;
 
-function settledValue<T>(result: PromiseSettledResult<T>): T {
-  if (result.status === "rejected") throw result.reason;
-  return result.value;
-}
-
 export async function maybeScheduleAgentNudge(userId: UserId | number) {
   try {
     const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -28,13 +23,10 @@ export async function maybeScheduleAgentNudge(userId: UserId | number) {
     if (reason) return reason;
     const redis = await getRedis();
     const email = user.email.trim().toLowerCase();
+    const armed = Boolean(await redis.get(`onboarding:qa-armed:${email}`));
+
     const scheduledKey = `onboarding:nudge-scheduled:${userId}`;
-    const [armedResult, scheduledResult] = await Promise.allSettled([
-      redis.get(`onboarding:qa-armed:${email}`),
-      redis.get(scheduledKey),
-    ]);
-    const armed = Boolean(settledValue(armedResult));
-    if (settledValue(scheduledResult)) return "already_scheduled";
+    if (await redis.get(scheduledKey)) return "already_scheduled";
     const claimKey = `onboarding:nudge-scheduling:${userId}`;
     if (!await redis.set(claimKey, new Date().toISOString(), "EX", 600, "NX")) return "already_scheduling";
     try {
@@ -66,16 +58,10 @@ export async function sendAgentNudgeEmail(userId: UserId | number) {
   if (reason) return skip(reason);
   const redis = await getRedis();
   const email = user.email.trim().toLowerCase();
+  const armed = Boolean(await redis.get(`onboarding:qa-armed:${email}`));
+  if (await getFirstAgentConnection(userId)) return skip("agent_connected");
   const sentKey = `onboarding:nudge-sent:${userId}`;
-  const [armedResult, agentConnectionResult, sentRedisResult, sentLogResult] = await Promise.allSettled([
-    redis.get(`onboarding:qa-armed:${email}`),
-    getFirstAgentConnection(userId),
-    redis.get(sentKey),
-    prisma.logs.findFirst({ where: { LoggedById: userId, log: "agent_nudge_email_sent" } }),
-  ]);
-  const armed = Boolean(settledValue(armedResult));
-  if (settledValue(agentConnectionResult)) return skip("agent_connected");
-  if (settledValue(sentRedisResult) || settledValue(sentLogResult)) return skip("already_sent");
+  if (await redis.get(sentKey) || await prisma.logs.findFirst({ where: { LoggedById: userId, log: "agent_nudge_email_sent" } })) return skip("already_sent");
   if (!armed && Date.now() < user.joinedAt.getTime() + NUDGE_DELAY_MS) {
     await publishJob({ path: QUEUE_PATH, body: { userId }, notBefore: Math.ceil((user.joinedAt.getTime() + NUDGE_DELAY_MS) / 1000) });
     return skip("too_early");
@@ -106,12 +92,16 @@ export async function sendAgentNudgeEmail(userId: UserId | number) {
     });
     sent = true;
     void trackActivation(userId, "lifecycle_email_sent", { type: "agent_nudge" });
-    const [logResult, markerResult] = await Promise.allSettled([
-      prisma.logs.create({ data: { log: "agent_nudge_email_sent", type: LogType.Signup, status: Status.Normal, LoggedById: userId } }),
-      redis.set(sentKey, new Date().toISOString()),
-    ]);
-    if (logResult.status === "rejected") console.error("[onboarding/agent-nudge] sent audit failed", logResult.reason);
-    if (markerResult.status === "rejected") console.error("[onboarding/agent-nudge] sent marker failed", markerResult.reason);
+    try {
+      await prisma.logs.create({ data: { log: "agent_nudge_email_sent", type: LogType.Signup, status: Status.Normal, LoggedById: userId } });
+    } catch (error) {
+      console.error("[onboarding/agent-nudge] sent audit failed", error);
+    }
+    try {
+      await redis.set(sentKey, new Date().toISOString());
+    } catch (error) {
+      console.error("[onboarding/agent-nudge] sent marker failed", error);
+    }
     return "sent";
   } catch (error) {
     if (!sent) await redis.del(claimKey);
