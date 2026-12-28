@@ -629,7 +629,7 @@ export const currentUserAtom = atom<any>({
     effects_UNSTABLE: [persistAtom],
 })
 
-interface ICreateTaskModalAtom {
+export interface ICreateTaskModalAtom {
     show: boolean;
     column_payload?: TSectionPayload
     defaultEditFocus?: TDefaultEditFocus
