@@ -1,4 +1,4 @@
-import type { AgentId, TaskId } from "@/lib/ids";
+import type { AgentId, TaskId, TeamId } from "@/lib/ids";
 import { PlanLimitRefusal, planLimitRefusalMessage } from "@/lib/planLimitsClient";
 import { hasHaikuByokProviderFlags } from "@/lib/byokSelectedProviderGate";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
@@ -115,7 +115,7 @@ export default function useSaveContent() {
   const improveWritingOptionIds = getAiModelPreferenceIds(
     userPreferences.aiModelPreferences,
     "improveWriting",
-    currentProject?.teamId,
+    currentProject?.teamId as TeamId | undefined,
   );
   const improveWritingOption =
     getAiModelOptionById(improveWritingOptionIds.teamScoped, haiku55Enabled) ??

@@ -47,6 +47,7 @@ import {
   getDefaultAiModelOptionForPlan,
   getAiModelOptionById,
 } from "@/lib/aiModelOptions";
+import type { TeamId } from "@/lib/ids";
 import { getAiModelPreferenceIds } from "@/lib/aiModelPreferences";
 import { buildTaskWriterRequestScope } from "@/lib/ai/taskWriterBoardContext";
 import { deriveCurrentBoardBilling } from "@/lib/deriveCurrentBoardBilling";
@@ -146,7 +147,7 @@ const useCreateTaskModalGlobalStates = () => {
   const improveWritingOptionIds = getAiModelPreferenceIds(
     userPreferences.aiModelPreferences,
     "improveWriting",
-    _currentProject?.teamId,
+    _currentProject?.teamId as TeamId | undefined,
   );
   const improveWritingOption =
     getAiModelOptionById(improveWritingOptionIds.teamScoped, haiku55Enabled) ??
@@ -280,7 +281,7 @@ const useCreateTaskModalGlobalStates = () => {
     const titleOptionIds = getAiModelPreferenceIds(
       aiModelPreferencesRef.current,
       "improveWriting",
-      project.teamId,
+      project.teamId as TeamId | undefined,
     );
     const titleOption =
       getAiModelOptionById(titleOptionIds.teamScoped, haiku55Enabled) ??
