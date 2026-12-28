@@ -9,6 +9,11 @@ import { sanitizeForJson, assertAccessibleProject } from "@/lib/ai/tools/helpers
 
 import type { ToolContext } from "./context";
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 export function createSectionTool(context: ToolContext) {
   const { sendStatus, user, actingAgentId, confirmationSessionId, bulkPreviewsIssued } = context;
   return {
@@ -102,10 +107,6 @@ export function createSectionTool(context: ToolContext) {
           if (!input.section_id) {
             return { success: false, error: "section_id is required to delete a section" };
           }
-          const hasAccess = await assertAccessibleProject(user.id, input.project_id);
-          if (!hasAccess) {
-            return { success: false, error: "Project not found or access denied" };
-          }
           const sectionPromise = prisma.section.findFirst({
             where: {
               id: input.section_id,
@@ -119,10 +120,17 @@ export function createSectionTool(context: ToolContext) {
             where: { projectId: input.project_id, status: "Normal" },
             _count: { _all: true },
           });
-          const [section, taskGroups] = await Promise.all([
+          const [accessRead, sectionRead, taskGroupsRead] = await Promise.allSettled([
+            assertAccessibleProject(user.id, input.project_id),
             sectionPromise,
             taskGroupsPromise,
           ]);
+          const hasAccess = settledValue(accessRead);
+          if (!hasAccess) {
+            return { success: false, error: "Project not found or access denied" };
+          }
+          const section = settledValue(sectionRead);
+          const taskGroups = settledValue(taskGroupsRead);
           if (!section) {
             return { success: false, error: "Section not found or access denied" };
           }
@@ -189,11 +197,6 @@ export function createSectionTool(context: ToolContext) {
           });
         }
 
-        const hasAccess = await assertAccessibleProject(user.id, input.project_id);
-        if (!hasAccess) {
-          return { success: false, error: "Project not found or access denied" };
-        }
-
         const sectionsPromise = prisma.section.findMany({
           where: {
             projectId: input.project_id,
@@ -215,10 +218,17 @@ export function createSectionTool(context: ToolContext) {
           where: { projectId: input.project_id, status: "Normal" },
           _count: { _all: true },
         });
-        const [sections, taskCountRows] = await Promise.all([
+        const [accessRead, sectionsRead, taskCountRowsRead] = await Promise.allSettled([
+          assertAccessibleProject(user.id, input.project_id),
           sectionsPromise,
           taskCountRowsPromise,
         ]);
+        const hasAccess = settledValue(accessRead);
+        if (!hasAccess) {
+          return { success: false, error: "Project not found or access denied" };
+        }
+        const sections = settledValue(sectionsRead);
+        const taskCountRows = settledValue(taskCountRowsRead);
         const taskCountBySection = new Map<string, number>(
           taskCountRows.map((row) => [row.section, row._count._all]),
         );
