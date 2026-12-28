@@ -1,9 +1,10 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const { once } = require("node:events");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
 const yaml = require("js-yaml");
 
@@ -83,50 +84,41 @@ function featureFlagStatus(pull, overrides = {}) {
   };
 }
 
-function runWorkflow(t, {
-  job = reconciliation, drift = false, missingHead = false, apiFailure,
-  gateScript = 'console.log("ok");\n', statuses = () => ({}), sharedHead = false,
-  refreshedPull = (pull) => pull, freshSharedHead = false, forkHead = false,
-  extraPulls = null,
-} = {}) {
-  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), "flag-gate-drift-"));
-  t.after(() => fs.rmSync(fixture, { recursive: true, force: true }));
-  const origin = path.join(fixture, "origin.git");
-  const seed = path.join(fixture, "seed");
-  const checkout = path.join(fixture, "checkout");
-  const bin = path.join(fixture, "bin");
-  fs.mkdirSync(bin);
-  fs.mkdirSync(seed);
-  const env = { ...process.env };
-  for (const key of Object.keys(env)) {
-    if (key.startsWith("GIT_")) delete env[key];
-  }
-  Object.assign(env, {
-    HOME: fixture,
+const workflowTests = [];
+const templates = new Map();
+const templateRoots = [];
+
+test.after(() => {
+  for (const root of templateRoots) fs.rmSync(root, { recursive: true, force: true });
+});
+
+function workflowTest(name, run) {
+  workflowTests.push([name, run]);
+}
+
+function gitEnvironment(home) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
+  return Object.assign(env, {
+    HOME: home,
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_AUTHOR_NAME: "Fixture",
     GIT_AUTHOR_EMAIL: "fixture@example.invalid",
     GIT_COMMITTER_NAME: "Fixture",
     GIT_COMMITTER_EMAIL: "fixture@example.invalid",
-    PATH: `${bin}:${process.env.PATH}`,
-    RUNNER_TEMP: fixture,
-    REPO: "fixture/repository",
-    RUN_URL: "https://example.invalid/actions/runs/1",
-    PR_NUMBER: "42",
-    GITHUB_STEP_SUMMARY: path.join(fixture, "summary.md"),
-    FIXTURE_PR: path.join(fixture, "pull.json"),
-    FIXTURE_STATUSES: path.join(fixture, "statuses.json"),
-    FIXTURE_CURRENT_PR: path.join(fixture, "current-pull.json"),
-    FIXTURE_SHARED_HEAD: String(sharedHead),
-    FIXTURE_FRESH_SHARED_HEAD: String(freshSharedHead),
-    FIXTURE_POSTS: path.join(fixture, "posts.jsonl"),
-    FIXTURE_API_FAILURE: JSON.stringify(apiFailure || null),
-    FIXTURE_API_CALLS: path.join(fixture, "api-calls.jsonl"),
   });
-  fs.writeFileSync(env.GITHUB_STEP_SUMMARY, "");
-  fs.writeFileSync(env.FIXTURE_POSTS, "");
-  fs.writeFileSync(env.FIXTURE_API_CALLS, "");
+}
+
+function getTemplate({ gateScript, missingHead, drift }) {
+  const key = JSON.stringify([gateScript, Boolean(missingHead), Boolean(drift)]);
+  if (templates.has(key)) return templates.get(key);
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), "flag-gate-template-"));
+  templateRoots.push(fixture);
+  const origin = path.join(fixture, "origin.git");
+  const seed = path.join(fixture, "seed");
+  const checkout = path.join(fixture, "checkout");
+  const env = gitEnvironment(fixture);
+  fs.mkdirSync(seed);
 
   function git(cwd, ...args) {
     const result = spawnSync("git", args, { cwd, env, encoding: "utf8" });
@@ -134,8 +126,15 @@ function runWorkflow(t, {
     return result.stdout.trim();
   }
 
+  function disableMaintenance(repository) {
+    git(repository, "config", "gc.auto", "0");
+    git(repository, "config", "maintenance.auto", "false");
+  }
+
   git(fixture, "init", "--bare", "--initial-branch=production", origin);
   git(seed, "init", "--initial-branch=production");
+  disableMaintenance(origin);
+  disableMaintenance(seed);
   const scripts = path.join(seed, ".github/scripts");
   const parser = path.join(scripts, "feature-flag-parser");
   fs.mkdirSync(parser, { recursive: true });
@@ -158,6 +157,7 @@ function runWorkflow(t, {
   const head = git(seed, "rev-parse", "HEAD");
   if (!missingHead) git(seed, "push", "origin", "HEAD:refs/pull/42/head");
   git(fixture, "clone", "--branch", "production", origin, checkout);
+  disableMaintenance(checkout);
   if (drift) {
     git(seed, "switch", "production");
     fs.writeFileSync(path.join(seed, "new-production.txt"), "new policy\n");
@@ -165,6 +165,52 @@ function runWorkflow(t, {
     git(seed, "commit", "-m", "production moved after checkout");
     git(seed, "push", "origin", "production");
     assert.notEqual(git(checkout, "rev-parse", "HEAD"), git(seed, "rev-parse", "HEAD"));
+  }
+  const template = { origin, seed, checkout, base, head };
+  templates.set(key, template);
+  return template;
+}
+
+async function runWorkflow(t, {
+  job = reconciliation, drift = false, missingHead = false, apiFailure,
+  gateScript = 'console.log("ok");\n', statuses = () => ({}), sharedHead = false,
+  refreshedPull = (pull) => pull, freshSharedHead = false, forkHead = false,
+  extraPulls = null,
+} = {}) {
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), "flag-gate-drift-"));
+  t.after(() => fs.rmSync(fixture, { recursive: true, force: true }));
+  const origin = path.join(fixture, "origin.git");
+  const seed = path.join(fixture, "seed");
+  const checkout = path.join(fixture, "checkout");
+  const bin = path.join(fixture, "bin");
+  fs.mkdirSync(bin);
+  const env = Object.assign(gitEnvironment(fixture), {
+    PATH: `${bin}:${process.env.PATH}`,
+    RUNNER_TEMP: fixture,
+    REPO: "fixture/repository",
+    RUN_URL: "https://example.invalid/actions/runs/1",
+    PR_NUMBER: "42",
+    GITHUB_STEP_SUMMARY: path.join(fixture, "summary.md"),
+    FIXTURE_PR: path.join(fixture, "pull.json"),
+    FIXTURE_STATUSES: path.join(fixture, "statuses.json"),
+    FIXTURE_CURRENT_PR: path.join(fixture, "current-pull.json"),
+    FIXTURE_SHARED_HEAD: String(sharedHead),
+    FIXTURE_FRESH_SHARED_HEAD: String(freshSharedHead),
+    FIXTURE_POSTS: path.join(fixture, "posts.jsonl"),
+    FIXTURE_API_FAILURE: JSON.stringify(apiFailure || null),
+    FIXTURE_API_CALLS: path.join(fixture, "api-calls.jsonl"),
+  });
+  fs.writeFileSync(env.GITHUB_STEP_SUMMARY, "");
+  fs.writeFileSync(env.FIXTURE_POSTS, "");
+  fs.writeFileSync(env.FIXTURE_API_CALLS, "");
+
+  const template = getTemplate({ gateScript, missingHead, drift });
+  const { base, head } = template;
+  fs.cpSync(template.origin, origin, { recursive: true });
+  for (const [source, target] of [[template.seed, seed], [template.checkout, checkout]]) {
+    fs.cpSync(source, target, { recursive: true });
+    const config = path.join(target, ".git/config");
+    fs.writeFileSync(config, fs.readFileSync(config, "utf8").replaceAll(template.origin, origin));
   }
   env.EVENT_HEAD_SHA = head;
   const pull = {
@@ -266,14 +312,20 @@ exit 1
 `, { mode: 0o755 });
 
   const script = job.match(/        run: \|\n([\s\S]*)/)[1].replace(/^          /gm, "");
-  const result = spawnSync("bash", ["-e", "-c", script], {
+  const child = spawn("bash", ["-e", "-c", script], {
     cwd: checkout,
     env,
-    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
     timeout: 120_000,
   });
-  assert.ifError(result.error);
+  const result = { status: null, stdout: "", stderr: "" };
+  for (const stream of ["stdout", "stderr"]) {
+    child[stream].setEncoding("utf8").on("data", (chunk) => { result[stream] += chunk; });
+  }
+  const [status, signal] = await once(child, "close");
+  result.status = status;
   const output = result.stdout + result.stderr;
+  assert.equal(signal, null, output);
   const posts = fs.readFileSync(env.FIXTURE_POSTS, "utf8").trim().split("\n").filter(Boolean)
     .map((line) => JSON.parse(line).payload);
   const calls = fs.readFileSync(env.FIXTURE_API_CALLS, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse);
@@ -281,8 +333,8 @@ exit 1
 }
 
 for (const state of ["success", "failure"]) {
-  test(`reconcile: unchanged ${state} fingerprint now skips with one batched status read and no POST`, (t) => {
-    const { result, output, posts, calls } = runWorkflow(t, {
+  workflowTest(`reconcile: unchanged ${state} fingerprint now skips with one batched status read and no POST`, async (t) => {
+    const { result, output, posts, calls } = await runWorkflow(t, {
       statuses: (pull) => ({ [pull.head.sha]: [
         { context: "another-gate", state: "pending" },
         featureFlagStatus(pull, { state }),
@@ -300,8 +352,8 @@ for (const state of ["success", "failure"]) {
   });
 }
 
-test("reconcile: a fork PR with a matching recent success is still judged and refused", (t) => {
-  const { result, output, posts } = runWorkflow(t, {
+workflowTest("reconcile: a fork PR with a matching recent success is still judged and refused", async (t) => {
+  const { result, output, posts } = await runWorkflow(t, {
     forkHead: true,
     statuses: (pull) => ({ [pull.head.sha]: [featureFlagStatus(pull)] }),
   });
@@ -313,8 +365,8 @@ test("reconcile: a fork PR with a matching recent success is still judged and re
 });
 
 for (const change of ["base", "title", "head", "error", "pending", "missing fingerprint", "old format", "red older than 30 minutes", "labels"]) {
-  test(`reconcile: ${change} still evaluates and refreshes the fingerprint without another status read`, (t) => {
-    const { result, output, posts, calls, pull } = runWorkflow(t, {
+  workflowTest(`reconcile: ${change} still evaluates and refreshes the fingerprint without another status read`, async (t) => {
+    const { result, output, posts, calls, pull } = await runWorkflow(t, {
       statuses: (pull) => {
         const prior = structuredClone(pull);
         if (change === "base") prior.base.sha = "a".repeat(40);
@@ -346,8 +398,8 @@ for (const change of ["base", "title", "head", "error", "pending", "missing fing
   });
 }
 
-test("reconcile: newest context status wins over an older matching success", (t) => {
-  const { result, output, posts } = runWorkflow(t, {
+workflowTest("reconcile: newest context status wins over an older matching success", async (t) => {
+  const { result, output, posts } = await runWorkflow(t, {
     statuses: (pull) => ({ [pull.head.sha]: [
       featureFlagStatus(pull, { state: "pending" }), featureFlagStatus(pull),
     ] }),
@@ -358,8 +410,8 @@ test("reconcile: newest context status wins over an older matching success", (t)
 });
 
 for (const state of ["success", "failure"]) {
-  test(`reconcile: shared-head PRs still refuse a matching ${state} fingerprint`, (t) => {
-    const { result, output, posts, calls } = runWorkflow(t, {
+  workflowTest(`reconcile: shared-head PRs still refuse a matching ${state} fingerprint`, async (t) => {
+    const { result, output, posts, calls } = await runWorkflow(t, {
       sharedHead: true,
       statuses: (pull) => ({ [pull.head.sha]: [featureFlagStatus(pull, { state })] }),
     });
@@ -372,8 +424,8 @@ for (const state of ["success", "failure"]) {
   });
 }
 
-test("reconcile: a now-unique head recovers from its earlier shared-head failure", (t) => {
-  const { result, output, posts } = runWorkflow(t, {
+workflowTest("reconcile: a now-unique head recovers from its earlier shared-head failure", async (t) => {
+  const { result, output, posts } = await runWorkflow(t, {
     statuses: (pull) => ({ [pull.head.sha]: [featureFlagStatus(pull, {
       state: "failure",
       description: "This head commit is shared by multiple open production pull requests; use a unique head commit.",
@@ -385,8 +437,8 @@ test("reconcile: a now-unique head recovers from its earlier shared-head failure
   assert.equal(posts[0].state, "success");
 });
 
-test("reconcile: evaluated PR still rechecks current metadata before publishing", (t) => {
-  const { result, output, posts } = runWorkflow(t, {
+workflowTest("reconcile: evaluated PR still rechecks current metadata before publishing", async (t) => {
+  const { result, output, posts } = await runWorkflow(t, {
     refreshedPull: (pull) => ({ ...pull, title: pull.title + " changed" }),
   });
   assert.equal(result.status, 0, output);
@@ -396,16 +448,16 @@ test("reconcile: evaluated PR still rechecks current metadata before publishing"
   assert.match(posts[0].description, /waiting for the updated pull request/);
 });
 
-test("reconcile: evaluated PR still rechecks fresh shared heads before publishing", (t) => {
-  const { result, output, posts } = runWorkflow(t, { freshSharedHead: true });
+workflowTest("reconcile: evaluated PR still rechecks fresh shared heads before publishing", async (t) => {
+  const { result, output, posts } = await runWorkflow(t, { freshSharedHead: true });
   assert.equal(result.status, 0, output);
   assert.equal(posts.length, 1);
   assert.equal(posts[0].state, "failure");
   assert.match(posts[0].description, /shared by multiple/);
 });
 
-test("per-PR: final verdict posts the current base/title fingerprint and unchanged description", (t) => {
-  const { result, output, posts, pull } = runWorkflow(t, { job: singlePullRequest });
+workflowTest("per-PR: final verdict posts the current base/title fingerprint and unchanged description", async (t) => {
+  const { result, output, posts, pull } = await runWorkflow(t, { job: singlePullRequest });
   assert.equal(result.status, 0, output);
   assert.equal(posts.length, 2);
   assert.equal(posts.at(-1).state, "success");
@@ -414,8 +466,8 @@ test("per-PR: final verdict posts the current base/title fingerprint and unchang
     "https://example.invalid/actions/runs/1" + new URL(featureFlagStatus(pull).target_url).hash);
 });
 
-test("reconcile drift: production moved mid-run posts pending and exits 0", (t) => {
-  const { result, output, posts } = runWorkflow(t, { drift: true });
+workflowTest("reconcile drift: production moved mid-run posts pending and exits 0", async (t) => {
+  const { result, output, posts } = await runWorkflow(t, { drift: true });
   assert.equal(result.status, 0, output);
   assert.equal(posts.length, 1);
   assert.equal(posts[0].state, "pending");
@@ -426,8 +478,8 @@ test("reconcile drift: production moved mid-run posts pending and exits 0", (t) 
   assert.ok(posts.every((post) => post.state !== "success"));
 });
 
-test("single-PR drift: production moved mid-run posts pending and exits 0", (t) => {
-  const { result, output, posts } = runWorkflow(t, { job: singlePullRequest, drift: true });
+workflowTest("single-PR drift: production moved mid-run posts pending and exits 0", async (t) => {
+  const { result, output, posts } = await runWorkflow(t, { job: singlePullRequest, drift: true });
   assert.equal(result.status, 0, output);
   assert.equal(posts.length, 2);
   assert.equal(posts.at(-1).state, "pending");
@@ -437,25 +489,25 @@ test("single-PR drift: production moved mid-run posts pending and exits 0", (t) 
   assert.ok(posts.every((post) => post.state !== "success"));
 });
 
-test("drift guard: a failed production fetch still fails the reconcile run", (t) => {
-  const { result, output, posts } = runWorkflow(t, { missingHead: true });
+workflowTest("drift guard: a failed production fetch still fails the reconcile run", async (t) => {
+  const { result, output, posts } = await runWorkflow(t, { missingHead: true });
   assert.equal(result.status, 2, output);
   assert.equal(posts.length, 1);
   assert.equal(posts[0].state, "error");
   assert.match(output, /infrastructure failure\(s\)/);
 });
 
-test("drift guard: no drift still posts success", (t) => {
-  const { result, output, posts } = runWorkflow(t);
+workflowTest("drift guard: no drift still posts success", async (t) => {
+  const { result, output, posts } = await runWorkflow(t);
   assert.equal(result.status, 0, output);
   assert.equal(posts.length, 1);
   assert.equal(posts[0].state, "success");
   assert.equal(posts[0].description, "ok");
 });
 
-test("drift guard: an unexpected gate exit code is an error, never pending", (t) => {
+workflowTest("drift guard: an unexpected gate exit code is an error, never pending", async (t) => {
   for (const job of [reconciliation, singlePullRequest]) {
-    const { result, output, posts } = runWorkflow(t, { job, gateScript: "process.exit(3);\n" });
+    const { result, output, posts } = await runWorkflow(t, { job, gateScript: "process.exit(3);\n" });
     assert.equal(result.status, 2, output);
     assert.equal(posts.at(-1).state, "error");
     assert.ok(posts.every((post) => post.description !== waitingDescription));
@@ -464,8 +516,8 @@ test("drift guard: an unexpected gate exit code is an error, never pending", (t)
 
 for (const job of [reconciliation, singlePullRequest]) {
   const name = job === reconciliation ? 'reconcile' : 'per-PR';
-  test(`${name}: long rate limit skips the pass with exit 0 and no error statuses`, (t) => {
-    const { result, output, posts, calls } = runWorkflow(t, {
+  workflowTest(`${name}: long rate limit skips the pass with exit 0 and no error statuses`, async (t) => {
+    const { result, output, posts, calls } = await runWorkflow(t, {
       job, apiFailure: { status: 403, rate: true, reset: 3600 },
     });
     assert.equal(result.status, 0, output);
@@ -475,8 +527,8 @@ for (const job of [reconciliation, singlePullRequest]) {
     assert.equal(calls.length, 1, 'exhaustion stops the whole shell, including pending publication');
   });
 
-  test(`${name}: short GET reset now allowed then publishes the ordinary verdict`, (t) => {
-    const { result, output, posts } = runWorkflow(t, {
+  workflowTest(`${name}: short GET reset now allowed then publishes the ordinary verdict`, async (t) => {
+    const { result, output, posts } = await runWorkflow(t, {
       job, apiFailure: { endpoint: '/pulls?', status: 429, rate: true, reset: 0, once: true },
     });
     assert.equal(result.status, 0, output);
@@ -485,8 +537,8 @@ for (const job of [reconciliation, singlePullRequest]) {
     assert.ok(posts.every((post) => post.state !== 'error'));
   });
 
-  test(`${name}: rate-limited verdict POST skips immediately without a second POST`, (t) => {
-    const { result, output, posts, calls } = runWorkflow(t, {
+  workflowTest(`${name}: rate-limited verdict POST skips immediately without a second POST`, async (t) => {
+    const { result, output, posts, calls } = await runWorkflow(t, {
       job, apiFailure: { method: 'POST', status: 429, rate: true, reset: 0, after: job === singlePullRequest ? 1 : 0 },
     });
     assert.equal(result.status, 0, output);
@@ -497,9 +549,9 @@ for (const job of [reconciliation, singlePullRequest]) {
   });
 
   for (const endpoint of job === singlePullRequest ? ['/pulls/42', '/pulls?', '/statuses/'] : ['/pulls?', '/statuses/']) {
-    test(`${name}: evaluation exit 2 before rate limit at ${endpoint} remains exit 2`, (t) => {
+    workflowTest(`${name}: evaluation exit 2 before rate limit at ${endpoint} remains exit 2`, async (t) => {
       const after = job === singlePullRequest || endpoint === '/pulls?' ? 1 : 0;
-      const { result, output, posts } = runWorkflow(t, {
+      const { result, output, posts } = await runWorkflow(t, {
         job, gateScript: 'process.exit(2);\n',
         apiFailure: { endpoint, after, status: 403, rate: true, reset: 3600 },
       });
@@ -510,8 +562,8 @@ for (const job of [reconciliation, singlePullRequest]) {
   }
 
   for (const status of [403, 404, 500]) {
-    test(`${name}: ordinary HTTP ${status} still refused`, (t) => {
-      const { result, output } = runWorkflow(t, { job, apiFailure: { status } });
+    workflowTest(`${name}: ordinary HTTP ${status} still refused`, async (t) => {
+      const { result, output } = await runWorkflow(t, { job, apiFailure: { status } });
       assert.equal(result.status, 2, output);
       assert.match(output, /::error::/);
       assert.doesNotMatch(output, /skipped:|waiting .*until reset/);
@@ -520,8 +572,8 @@ for (const job of [reconciliation, singlePullRequest]) {
 }
 
 for (const endpoint of ['graphql', '/pulls?', '/statuses/']) {
-  test(`reconcile: rate limit at ${endpoint} exits the parent shell without publishing an error`, (t) => {
-    const { result, output, posts } = runWorkflow(t, {
+  workflowTest(`reconcile: rate limit at ${endpoint} exits the parent shell without publishing an error`, async (t) => {
+    const { result, output, posts } = await runWorkflow(t, {
       apiFailure: { endpoint, after: endpoint === '/pulls?' ? 1 : 0, status: 403, rate: true, reset: 3600 },
     });
     assert.equal(result.status, 0, output);
@@ -573,8 +625,8 @@ function openPullFleet(pull) {
   return { pulls, statuses };
 }
 
-test("reconcile: 32 skipped and 33 evaluated pull requests list open pulls twice and do not re-read each one", (t) => {
-  const { result, output, calls } = runWorkflow(t, {
+workflowTest("reconcile: 32 skipped and 33 evaluated pull requests list open pulls twice and do not re-read each one", async (t) => {
+  const { result, output, calls } = await runWorkflow(t, {
     extraPulls: (pull) => openPullFleet(pull).pulls,
     statuses: (pull) => openPullFleet(pull).statuses,
   });
@@ -595,8 +647,8 @@ test("reconcile: 32 skipped and 33 evaluated pull requests list open pulls twice
   assert.equal(counts.posts, 33, JSON.stringify(counts));
 });
 
-test('a genuine evaluation error is not hidden by rate limiting its error-status post', (t) => {
-  const { result, output, posts } = runWorkflow(t, {
+workflowTest('a genuine evaluation error is not hidden by rate limiting its error-status post', async (t) => {
+  const { result, output, posts } = await runWorkflow(t, {
     gateScript: 'process.exit(2);\n',
     apiFailure: { endpoint: '/statuses/', status: 403, rate: true, reset: 3600 },
   });
@@ -605,7 +657,7 @@ test('a genuine evaluation error is not hidden by rate limiting its error-status
   assert.deepEqual(posts, []);
 });
 
-test("PR events evaluate only their own head; fleet reconciliation runs every fifteen minutes", (t) => {
+workflowTest("PR events evaluate only their own head; fleet reconciliation runs every fifteen minutes", async (t) => {
   const config = yaml.load(workflow);
   const selected = (event_name, action = "synchronize", number = 42) => {
     const github = { event_name, event: { action, pull_request: { number, base: { ref: "production" } } } };
@@ -624,7 +676,7 @@ test("PR events evaluate only their own head; fleet reconciliation runs every fi
   assert.equal(config.concurrency.group, "feature-flag-gate-${{ github.event.pull_request.number || github.ref }}");
   assert.equal(config.concurrency["cancel-in-progress"], true);
 
-  const { result, output, posts, calls, pull } = runWorkflow(t, {
+  const { result, output, posts, calls, pull } = await runWorkflow(t, {
     job: singlePullRequest,
     extraPulls: (pull) => Array.from({ length: 98 }, (_, index) => ({
       ...pull, number: 3000 + index,
@@ -641,4 +693,8 @@ test("PR events evaluate only their own head; fleet reconciliation runs every fi
   assert.deepEqual(calls.filter((call) => /\/pulls\/\d+$/.test(call.endpoint)).map((call) => call.endpoint), [
     "repos/fixture/repository/pulls/42", "repos/fixture/repository/pulls/42",
   ]);
+});
+
+test.describe("feature flag workflow runs", { concurrency: 4 }, () => {
+  for (const [name, run] of workflowTests) test(name, run);
 });
