@@ -21,7 +21,6 @@
     "src/pages/api/invite/cancelInvite.ts",
     "src/pages/api/invite/createInviteLink.ts",
     "src/pages/api/invite/generatePublicInvite.ts",
-    "src/pages/api/invite/reSendInvite.ts",
     "src/pages/api/labels/assignLabel.ts",
     "src/pages/api/labels/getByProject.ts",
     "src/pages/api/labels/getByTask.ts",

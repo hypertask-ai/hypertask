@@ -72,7 +72,13 @@ stubModule({ after() {} }, "next/navigation", {
 
 const jiti = createJiti(__filename, { interopDefault: true, jsx: { runtime: "automatic" }, alias: { "@": path.join(root, "src") } });
 const { generateInviteLink, addMemberController } = jiti(path.join(root, "src/pages/api/invite/createInviteLink.ts"));
-const resend = jiti(path.join(root, "src/pages/api/invite/reSendInvite.ts")).default;
+const resendRoute = jiti(path.join(root, "src/app/api/invite/reSendInvite/route.ts"));
+const resend = async ({ body }, res) => {
+  const response = await resendRoute.POST(new Request("https://app.invalid/api/invite/reSendInvite", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  }));
+  return res.status(response.status).json(await response.json());
+};
 const { sendEmailNotification } = jiti(path.join(root, "src/utils/controllers/notifications/sendNotification.ts"));
 const { renderNotificationEmail } = jiti(path.join(root, "src/utils/controllers/notifications/emailTemplates.ts"));
 const invitePage = jiti(path.join(root, "src/app/invite/page.tsx")).default;

@@ -1,10 +1,13 @@
 import { enqueueOutsideSaveAndProcessSoon } from "@/lib/telemetry/analyticsIntents";
 import { enqueueInviteSent } from "@/lib/telemetry/inviteAnalytics";
 
-import type { NextApiRequest, NextApiResponse } from 'next/dist/shared/lib/utils'
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { appTaskWriteHandlers } from "@/lib/api/task-writes/appRoute";
+import type { TaskWriteRoute } from "@/lib/api/task-writes/route";
 import prisma from "@/lib/prisma";
-import { createNotification, generateInviteLink, setViewSlug } from './createInviteLink';
-import { cancelInvite } from './cancelInvite';
+import { createNotification, generateInviteLink, setViewSlug } from "@/pages/api/invite/createInviteLink";
+import { cancelInvite } from "@/pages/api/invite/cancelInvite";
 import { getProjectViewInclude } from '@/utils/controllers/projects/getAll';
 import { getViewFromProject } from '@/utils/helperFunctions/Views/ViewsHelperFunctions';
 import { sendEmailNotification } from '@/utils/controllers/notifications/sendNotification';
@@ -12,19 +15,18 @@ import { getSessionUser } from "@/lib/auth/getSessionUser";
 import getMemberAndOwner from "@/utils/controllers/getMemberAndOwnerForBoard";
 import { unverifiedEmailAccount } from "@/lib/auth/unverifiedEmailAccount";
 
+export const runtime = "nodejs";
 
+const bodySchema = z.object({
+  projectId: z.coerce.number().int(),
+  email: z.string().min(1),
+});
 
-export default  async function handler(
-  req: NextApiRequest,
-  res: NextApiResponse
-) {
- 
+const handler: TaskWriteRoute = async (req, authenticated) => {
   try {
-    const session = await getSessionUser(
-      new Headers(req.headers as Record<string, string>)
-    );
+    const session = authenticated ?? (await getSessionUser(req.headers));
     if (!session) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     const user = await prisma.user.findUnique({
       where: { id: session.userId },
@@ -32,18 +34,18 @@ export default  async function handler(
       relationLoadStrategy: "join",
     });
     if (!user) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
-    
-    const {projectId: rawProjectId, email} = req.body;
-    const projectId = Number(rawProjectId)
-    if (!Number.isInteger(projectId) || !email) return res.status(400).json({message:"Missing required information"})
+
+    const body = bodySchema.safeParse(await req.json());
+    if (!body.success) return NextResponse.json({message:"Missing required information"}, { status: 400 })
+    const { projectId, email } = body.data;
     const [allowed, emailStatus] = await Promise.all([
       getMemberAndOwner(projectId),
       unverifiedEmailAccount(user.id),
     ])
-    if (!Array.isArray(allowed) || !allowed.includes(user.id)) return res.status(403).json({message:"Forbidden"})
-    if (emailStatus !== "allowed") return res.status(403).json({ message: "Please confirm your email before inviting people." });
+    if (!Array.isArray(allowed) || !allowed.includes(user.id)) return NextResponse.json({message:"Forbidden"}, { status: 403 })
+    if (emailStatus !== "allowed") return NextResponse.json({ message: "Please confirm your email before inviting people." }, { status: 403 });
     const userId = user.id
 
       const invite = await prisma.invite.findFirst({
@@ -62,7 +64,7 @@ export default  async function handler(
           
         }}
       })
-      if (!invite) return res.status(404).json({message:"Invite not found"})
+      if (!invite) return NextResponse.json({message:"Invite not found"}, { status: 404 })
 
       const viewSlug = setViewSlug(getViewFromProject(invite.project))
       const inviteLink = await generateInviteLink(invite.id, projectId, invite.project.title ?? "", viewSlug, user.id)
@@ -81,9 +83,13 @@ export default  async function handler(
         link: inviteLink,
       })
       if (sent) await enqueueOutsideSaveAndProcessSoon(() => enqueueInviteSent(prisma, invite, "email", invite.userId));
-      return res.status(200).json({message:"Success!"})
+      return NextResponse.json({message:"Success!"}, { status: 200 })
   } catch (error) {
       console.error("[invite/reSendInvite] request failed")
-      return res.status(500).json(error)
+      return NextResponse.json(error, { status: 500 })
   }
-}
+};
+
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = appTaskWriteHandlers({
+  "*": async () => handler,
+}, { authorizationEndpoint: "shared-session" });
