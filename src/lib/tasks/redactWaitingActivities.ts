@@ -3,7 +3,8 @@ import {
   collectWaitingTargets, concealedWaitingNames, hiddenWaitingAgents, redactWaitingOnActivity,
   replaceConcealedNames, type WaitingAgentRecord,
 } from "@/lib/tasks/waitingAgentPrivacy";
-import type { UserId, ProjectId, TaskId } from "@/lib/ids";
+import type { UserId, ProjectId } from "@/lib/ids";
+import type { Project, Task, User } from "@prisma/client";
 
 const accepted = (projectId: ProjectId) => ({ projectId, status: "Accepted" as const });
 
@@ -35,7 +36,7 @@ function applyRedaction<T extends { activity?: unknown }>(
   }));
 }
 
-export async function withPublicWaitingActivities<T extends { activity?: unknown }>(comments: T[], userId: UserId | number, projectId: ProjectId | number) {
+export async function withPublicWaitingActivities<T extends { activity?: unknown }>(comments: T[], userId: User["id"], projectId: Project["id"]) {
   const targets = collectWaitingTargets(comments);
   if (targets.ids.length === 0 && targets.names.length === 0) return comments;
   const hidden = hiddenWaitingAgents(await loadWaitingAgents(comments, projectId as ProjectId, false), userId as UserId, projectId as ProjectId);
@@ -48,7 +49,7 @@ export async function concealedWaitingDisplayNames(comments: readonly { activity
   return concealedWaitingNames(comments, hidden.hiddenIds, hidden.hiddenNames, userId);
 }
 
-export async function scrubStoredTaskSummary(content: string | null | undefined, taskId: TaskId | number, userId: UserId | number, projectId: ProjectId | number) {
+export async function scrubStoredTaskSummary(content: string | null | undefined, taskId: Task["id"], userId: User["id"], projectId: Project["id"]) {
   if (!content) return content;
   const comments = await prisma.comment.findMany({ where: { taskId, activity: { path: ["type"], equals: "TaskWaitingOn" } }, select: { activity: true } });
   const names = await concealedWaitingDisplayNames(comments, userId as UserId, projectId as ProjectId);

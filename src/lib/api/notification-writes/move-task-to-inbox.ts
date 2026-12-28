@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import type { UserId } from "@/lib/ids";
 import { taskWriteRoute, type TaskWriteRoute } from "@/lib/api/task-writes/route";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { ensureTaskMovedToInbox } from "@/lib/taskCardActions/inboxState";
@@ -10,7 +11,7 @@ const route = taskWriteRoute({
   allowNullBody: true,
   operation: async (body, session) => {
     const { taskId, projectId } = body;
-    const userId = session.userId;
+    const userId = session.userId as UserId;
     if (!taskId || !projectId)
       return NextResponse.json({ message: "Missing required data" }, { status: 400 });
     const payload = {
