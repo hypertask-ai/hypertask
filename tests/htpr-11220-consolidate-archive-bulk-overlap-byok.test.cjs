@@ -32,6 +32,7 @@ function archiveHarness(rows, session = { userId: 985 }) {
   };
   const { POST } = loadModule("src/lib/api/notification-writes/archive-bulk.ts", {
     "@/lib/prisma": { default: db },
+    "@/lib/api/task-writes/route": { taskWriteRoute: (options) => async (request) => options.operation(await request.json(), session, request) },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => session },
     "@/lib/realtime/server": { socketIdFromHeader: () => null, broadcastInboxChange: async () => {} },
     "@/lib/agents/boardAccessRequests/service": {
