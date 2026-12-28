@@ -5,7 +5,6 @@ import {
   cancelAgentMutationLeaseForHumanOverride,
 } from "@/lib/mcp/tasks/agentMutationFence";
 import { Prisma } from "@prisma/client";
-import { HTPR_10124_ATOMIC_TASK_CLEANUP_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { broadcastInboxForTask } from "@/utils/controllers/notifications/broadcastInboxForTask";
 import {
   deleteManyCommentsInTurbopuffer,
@@ -155,13 +154,7 @@ async function invokeClaimedTaskDelete(
   flagUserId: number,
 ) {
   try {
-    const atomicCleanup = await isFeatureEnabled(
-      HTPR_10124_ATOMIC_TASK_CLEANUP_FLAG,
-      flagUserId,
-    );
-    const result = atomicCleanup
-      ? await deleteClaimedTaskTreeAtomically(claim)
-      : await invokeTaskDelete(taskId, claim);
+    const result = await deleteClaimedTaskTreeAtomically(claim);
     if (result === "error") {
       await releaseHardDeleteClaim(claim);
     }

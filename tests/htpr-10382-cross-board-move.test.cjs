@@ -1,5 +1,5 @@
 const test = require("node:test"), assert = require("node:assert/strict");
-const { load } = require("./task-route-loader.cjs"), prismaClient = require("@prisma/client"), { stubFlags } = require("./helpers/flags.cjs");
+const { load } = require("./task-route-loader.cjs"), prismaClient = require("@prisma/client");
 const noop = async () => {};
 function loadMover(prisma, extra = {}) {
   return load("src/utils/controllers/tasks/moveToDifferentBoard.ts", {
@@ -56,7 +56,7 @@ test("nested task loading and subtask deletion stop on a parent cycle", async ()
   const deletion = load("src/utils/controllers/tasks/invokeTaskDelete.ts", {
     "@/lib/prisma": { __esModule: true, default: deletionPrisma }, "@/lib/db/softDeleteReads": { anyStatus: {} },
     "@/lib/mcp/tasks/agentMutationFence": { assertAgentAssignmentChangeAllowed: noop, cancelAgentMutationLeaseForHumanOverride: noop },
-    "@prisma/client": prismaClient, "@/lib/flags": { HTPR_10124_ATOMIC_TASK_CLEANUP_FLAG: "x", ...stubFlags({}) },
+    "@prisma/client": prismaClient,
     "@/utils/controllers/notifications/broadcastInboxForTask": { broadcastInboxForTask: noop },
     "../turbopuffer/turbopufferHelper": { deleteManyCommentsInTurbopuffer: noop, deleteTaskInTurbopuffer: () => {} },
   });
