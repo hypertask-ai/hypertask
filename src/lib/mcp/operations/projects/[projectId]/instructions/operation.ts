@@ -2,6 +2,7 @@ import type { ProjectId } from "@/lib/ids";
 import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { internalServerProblem } from "@/lib/api/problemDetails";
 import { isDatabaseError } from "@/lib/errors/isDatabaseError";
+import { reportMcpOperationCrash } from "@/lib/mcp/operationCrashReport";
 import { parseInt32IdOrNaN } from "@/lib/mcp/parseInt32Id";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import { haiku55ModelEnabled } from "@/app/api/ai/_lib/planGate";
@@ -40,6 +41,7 @@ function instructionsErrorResponse(error: unknown, request: NextRequest, fallbac
   if (error instanceof Error && !isDatabaseError(error) && error.message.includes("access denied")) {
     return NextResponse.json({ success: false, error: "Project not found or access denied" }, { status: 403 });
   }
+  reportMcpOperationCrash(request, error);
   return internalServerProblem(error, request, fallback);
 }
 

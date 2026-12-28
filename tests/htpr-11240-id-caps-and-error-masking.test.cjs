@@ -38,7 +38,7 @@ function stubs({ prisma = {}, assertProjectAccess = async () => ({ id: 15 }) } =
       checkMcpRouteRateLimit: auth.checkMcpRateLimit,
       readMcpRouteJsonBody: async (request) => ({ ok: true, body: await request.json() }),
     },
-    "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: (_request, error) => { throw error; } },
+    "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} },
     "@/lib/mcp/agents/readRoleGuard": { requireAgentWriteRole: async () => null },
     "@/lib/planLimits": { isPlanLimitReachedError: () => false },
     "@/lib/flags": { isFeatureEnabled: async () => true },
@@ -109,7 +109,8 @@ test("archive, page and cursor ids above the database limit return 400", async (
     assert.equal((await call(`${OPS}/pages/archive/operation.ts`, "POST", { body: { id: Number(id) } })).status, 400);
   }
   for (const cursor of [...TOO_BIG, "15abc"]) {
-    assert.equal((await call(`${OPS}/projects/operation.ts`, "GET", { query: `cursor=${cursor}` })).status, 400);
+    const result = await call(`${OPS}/projects/operation.ts`, "GET", { query: `cursor=${cursor}` });
+    assert.deepEqual([result.status, result.body.code, result.body.field], [400, "invalid_field", "cursor"]);
   }
 });
 

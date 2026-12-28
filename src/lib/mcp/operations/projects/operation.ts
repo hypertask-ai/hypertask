@@ -106,6 +106,8 @@ export async function GET(request: NextRequest) {
           success: false,
           error: 'Validation error',
           message: 'cursor must be a previous nextCursor value',
+          code: 'invalid_field',
+          field: 'cursor',
         },
         { status: 400 },
       )
