@@ -1,13 +1,10 @@
 "use client";
 
 import {
-  useCallback,
   useEffect,
-  useLayoutEffect,
   useReducer,
   useRef,
   useState,
-  type DragEvent as ReactDragEvent,
   type FormEvent,
   type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -57,9 +54,14 @@ import {
 } from "./inlineDraftAi";
 import {
   describeInlineDraftAiRequest,
-  handleInlineDraftAiKeyDown,
+  inlineDraftAiRetryAction,
   MOBILE_EDIT_ACTIONS,
+  mobileEditableHandlers,
   requestInlineDraftAiHtml,
+  useInlineDraftAiFocusAndDismiss,
+  useInlineDraftAiSheet,
+  useMobileEditableSurface,
+  useSyncedRef,
   type LastAction,
   type MobileOpeningSource,
 } from "./inlineDraftAiActions";
@@ -95,12 +97,7 @@ const EDIT_ACTIONS = [
   ["Structured", "Structured"],
 ] as const;
 
-export function hasPendingNewerMobileInput(
-  pendingInputHtml: string | null,
-  renderedInputHtml: string,
-) {
-  return pendingInputHtml !== null && pendingInputHtml !== renderedInputHtml;
-}
+export { hasPendingNewerMobileInput } from "./inlineDraftAiActions";
 
 const InlineDraftAiFloat = ({
   editor,
@@ -146,16 +143,16 @@ const InlineDraftAiFloat = ({
   );
   const requestIdRef = useRef(0);
   const toastIdRef = useRef<string | null>(null);
-  const loadingRef = useRef(false);
+  const loadingRef = useSyncedRef(isLoading);
   const wasEditableRef = useRef(true);
   const rootRef = useRef<HTMLDivElement>(null);
   const promptInputRef = useRef<HTMLTextAreaElement>(null);
   const boxShortcutsRef = useRef(false);
   const closeRef = useRef<() => void>(() => {});
-  const recordingRef = useRef(false);
-  const audioProcessingRef = useRef(false);
-  const allowSuggestReplyRef = useRef(allowSuggestReply);
-  const promptRef = useRef(prompt);
+  const recordingRef = useSyncedRef(isRecording);
+  const audioProcessingRef = useSyncedRef(audioProcessing);
+  const allowSuggestReplyRef = useSyncedRef(allowSuggestReply);
+  const promptRef = useSyncedRef(prompt);
   const mobilePromptInputRef = useRef<HTMLTextAreaElement>(null);
   const mobileEditableSurfaceRef = useRef<HTMLDivElement>(null);
   const mobileEditableInputHtmlRef = useRef<string | null>(null);
@@ -165,26 +162,6 @@ const InlineDraftAiFloat = ({
   const mobileSourceRevisionRef = useRef(0);
   const mobileProposalRevisionRef = useRef(0);
 
-  useEffect(() => {
-    allowSuggestReplyRef.current = allowSuggestReply;
-  }, [allowSuggestReply]);
-
-  useEffect(() => {
-    promptRef.current = prompt;
-  }, [prompt]);
-
-  useEffect(() => {
-    recordingRef.current = isRecording;
-  }, [isRecording]);
-
-  useEffect(() => {
-    audioProcessingRef.current = audioProcessing;
-  }, [audioProcessing]);
-
-  useEffect(() => {
-    loadingRef.current = isLoading;
-  }, [isLoading]);
-
   const isComposer = presentation === "composer";
   const isRefineFullscreen = presentation === "refine-fullscreen";
   const isEditInline = presentation === "edit-inline";
@@ -193,48 +170,9 @@ const InlineDraftAiFloat = ({
   const sheetViewport = useMobileVisualViewport(isMobileAiSheet);
   const sheetContainerStyle = getMobileOverlaySheetContainerStyle(sheetViewport);
 
-  const focusPromptInSheet = useCallback(() => {
-    if (!isMobileAiSheet || mobileReview.phase !== "input") return;
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        const input = mobilePromptInputRef.current;
-        input?.focus({ preventScroll: true });
-        input?.setSelectionRange(input.value.length, input.value.length);
-      });
-    });
-  }, [isMobileAiSheet, mobileReview.phase]);
-
-  useEffect(() => {
-    if (mobileReview.isRefining) focusPromptInSheet();
-  }, [focusPromptInSheet, mobileReview.isRefining]);
-
-  useEffect(() => {
-    const input = mobilePromptInputRef.current;
-    if (
-      !isMobileAiSheet ||
-      !input ||
-      document.activeElement !== input
-    ) {
-      return;
-    }
-    input.scrollIntoView({ block: "nearest" });
-  }, [
-    isMobileAiSheet,
-    sheetViewport?.bottomInset,
-    sheetViewport?.visibleHeight,
-  ]);
-
-  useEffect(() => {
-    if (!isMobileAiSheet) return;
-    const previous = window.__htHandleBack;
-    window.__htHandleBack = () => {
-      closeRef.current();
-      return true;
-    };
-    return () => {
-      window.__htHandleBack = previous;
-    };
-  }, [isMobileAiSheet]);
+  const focusPromptInSheet = useInlineDraftAiSheet({
+    isMobileAiSheet, mobileReview, sheetViewport, mobilePromptInputRef, closeRef,
+  });
 
   useEffect(() => {
     if (!editor) return;
@@ -316,56 +254,10 @@ const InlineDraftAiFloat = ({
   };
   closeRef.current = close;
 
-  useEffect(() => {
-    if (presentation !== "inline") return;
-    const active = document.activeElement;
-    const focusIsOurs =
-      !active ||
-      active === document.body ||
-      Boolean(rootRef.current?.contains(active)) ||
-      editor.view.dom.contains(active);
-    if (!focusIsOurs) return;
-    const target = isLoading ? rootRef.current : promptInputRef.current;
-    target?.focus({ preventScroll: true });
-  }, [editor, presentation, isLoading]);
-
-  useEffect(() => {
-    const onKeyDown = (event: globalThis.KeyboardEvent) =>
-      handleInlineDraftAiKeyDown(event, {
-        editor,
-        isApple,
-        rootRef,
-        boxShortcutsRef,
-        loadingRef,
-        recordingRef,
-        audioProcessingRef,
-        allowSuggestReplyRef,
-        promptRef,
-        closeRef,
-      });
-
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [editor, isApple]);
-
-  useEffect(() => {
-    if (isMobileAiSheet) return;
-
-    const onPointerDown = (event: PointerEvent) => {
-      if (loadingRef.current || recordingRef.current || audioProcessingRef.current) {
-        return;
-      }
-      const root = rootRef.current;
-      if (!root) return;
-      const target = event.target as Node;
-      if (root.contains(target)) return;
-      if (editor.view.dom.contains(target)) return;
-      closeRef.current();
-    };
-
-    document.addEventListener("pointerdown", onPointerDown, true);
-    return () => document.removeEventListener("pointerdown", onPointerDown, true);
-  }, [editor, isMobileAiSheet]);
+  useInlineDraftAiFocusAndDismiss({
+    editor, isApple, presentation, isLoading, isMobileAiSheet, rootRef, promptInputRef, boxShortcutsRef,
+    loadingRef, recordingRef, audioProcessingRef, allowSuggestReplyRef, promptRef, closeRef,
+  });
 
   const mobileEditableHtml = visibleInlineDraftAiHtml(
     mobileReview,
@@ -379,58 +271,18 @@ const InlineDraftAiFloat = ({
     sanitizeAiHtml(mobileEditableHtml) ||
     `<p class="${styles.is_editor_empty}" data-placeholder="${mobileEditableEmptyPlaceholder}"></p>`;
 
-  useLayoutEffect(() => {
-    if (!isMobileAiSheet) return;
-    const surface = mobileEditableSurfaceRef.current;
-    if (!surface) return;
-    if (
-      hasPendingNewerMobileInput(
-        mobileEditableInputHtmlRef.current,
-        mobileEditableHtml,
-      )
-    ) {
-      return;
-    }
-    const isUserInputRender =
-      mobileEditableInputHtmlRef.current === mobileEditableHtml;
-    mobileEditableInputHtmlRef.current = null;
-    if (isUserInputRender || surface.innerHTML === mobileEditableSurfaceHtml) {
-      return;
-    }
-    surface.innerHTML = mobileEditableSurfaceHtml;
-  }, [
-    isMobileAiSheet,
-    mobileEditableHtml,
-    mobileEditableSurfaceHtml,
-    mobileReview.isRefining,
-    mobileReview.phase,
-    mobileReview.showOriginal,
-  ]);
+  useMobileEditableSurface({
+    isMobileAiSheet, mobileReview, mobileEditableHtml, mobileEditableSurfaceHtml,
+    mobileEditableSurfaceRef, mobileEditableInputHtmlRef,
+  });
 
   usePromptFieldGrowth(promptInputRef, mobilePromptInputRef, prompt, `${isRecording}${audioProcessing}${isMobileAiSheet}`);
 
   if (!editor || !scope) return null;
 
-  const handleMobileEditableKeyDown = (
-    event: ReactKeyboardEvent<HTMLDivElement>,
-  ) => {
-    event.stopPropagation();
-  };
-  const handleMobileEditableDragStart = () => {
-    mobileInternalDragRef.current = true;
-  };
-  const handleMobileEditableDragEnd = () => {
-    mobileInternalDragRef.current = false;
-  };
-  const handleMobileEditableDrop = (
-    event: ReactDragEvent<HTMLDivElement>,
-  ) => {
-    if (mobileInternalDragRef.current) {
-      mobileInternalDragRef.current = false;
-      return;
-    }
-    insertSanitizedEditableTransfer(event);
-  };
+  const {
+    handleMobileEditableKeyDown, handleMobileEditableDragStart, handleMobileEditableDragEnd, handleMobileEditableDrop,
+  } = mobileEditableHandlers(mobileInternalDragRef);
 
   const hasSelection = scope.to > scope.from;
   const writeMode =
@@ -661,19 +513,7 @@ const InlineDraftAiFloat = ({
       void runAction(mobileReview.lastRequest);
       return;
     }
-    if (!lastAction) return;
-    if (lastAction.taskWrite) {
-      void runAction(lastAction);
-      return;
-    }
-    void runAction(
-      lastAction.instruction
-        ? {
-            command: inlineDraftAiCommandForInstruction(hasSelection),
-            instruction: lastAction.instruction,
-          }
-        : lastAction,
-    );
+    if (lastAction) void runAction(inlineDraftAiRetryAction(lastAction, hasSelection));
   };
 
   const handlePanelKeyDown = (event: ReactKeyboardEvent) => {
