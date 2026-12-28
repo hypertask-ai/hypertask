@@ -275,9 +275,15 @@ if (cjsTests.length > 0) {
   const workOfClass = (files) => files.reduce((total, file) => total + workOf(file), 0);
   const laneBudget = poolFiles.length === 0 ? width : width - 1;
   const pickLanes = () => {
+    if (poolFiles.length === 0) return laneBudget;
     const poolWeight = workOfClass(poolFiles);
     const safeWeight = workOfClass(sharedFiles);
-    return Math.min(laneBudget, Math.max(1, Math.round(width * safeWeight / Math.max(1, safeWeight + poolWeight))));
+    const makespan = (lanes) => Math.max(
+      poolWeight / Math.max(1, width - lanes),
+      safeWeight / (lanes * TEST_LANE_CONCURRENCY),
+    );
+    return Array.from({ length: laneBudget }, (_, index) => index + 1)
+      .reduce((best, lanes) => (makespan(lanes) < makespan(best) ? lanes : best));
   };
   let lanes = sharedFiles.length === 0 || laneBudget < 1 ? 0 : pickLanes();
   if (lanes === 0 && sharedFiles.length > 0) {
