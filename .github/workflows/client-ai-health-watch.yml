@@ -27,6 +27,7 @@ jobs:
           check-latest: true
       - name: Check client AI setups and file tickets for outages
         env:
+          POSTHOG_READONLY_API_KEY: ${{ secrets.POSTHOG_READONLY_API_KEY }}
           POSTHOG_FULL_API_KEY: ${{ secrets.POSTHOG_FULL_API_KEY }}
           HYPERTASK_MCP_TOKEN: ${{ secrets.HYPERTASK_MCP_TOKEN }}
         run: node .github/scripts/client-ai-health-monitor.mjs
