@@ -3,7 +3,6 @@
   "view": "admin",
   "capturedAt": "2026-12-27T01:04:21.224Z",
   "modes": {
-    "htpr-10124-atomic-task-cleanup": "EVERYONE",
     "htpr-10125-atomic-board-join": "OWNER_AND_QA",
     "htpr-10150-relaxed-mcp-rate-limits": "EVERYONE",
     "htpr-10265-agent-self-join": "OWNER_AND_QA",
