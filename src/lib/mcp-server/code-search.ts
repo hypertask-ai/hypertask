@@ -3,6 +3,7 @@ import { summaryForToolName } from './config/tool-summaries'
 import { firstSentence, jsonSchemaFor } from './deferred-tools'
 import { CONSOLIDATED_TOOL_DESCRIPTIONS } from './config/consolidated-descriptions'
 import { CODE_OUTPUTS } from './code-output-keys'
+import { WAITING_ON_ME, WAITING_ON_ME_INTENT } from './search-phrases'
 
 export const CODE_SEARCH_MAX_BYTES = 7600
 
@@ -57,11 +58,10 @@ const NEGATED_DESTRUCTION = new RegExp(
   'gi'
 )
 const UNDONE_DESTRUCTION = new RegExp(String.raw`\b(?:undo|reverse|revert)\s+(?:(?:a|an|the|this|that|my|our|last)\s+)*${DESTRUCTIVE_VERB}(?:\s+of\b)?`, 'gi')
-const WAITING_ON_ME = /^\s*(?:who|what|which\s+(?:people|teammates))(?:['’]?s|\s+(?:is|are))\s+(?:still\s+)?waiting\s+(?:on|for)\s+(?:me|us)\b(?!.*\bchats?\b).*$/i
 const RESTORE_DELETED_TICKET = /\b(?:restor(?:e|ing)|recover(?:ing)?|retriev(?:e|ing)|(?:bring|get)(?:ting|ing)?\s+back)\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:(?:recently|accidentally)\s+)?(?:deleted|trashed)\s+(?:ticket|card|task|issue)s?\b|\b(?:restor(?:e|ing)|recover(?:ing)?)\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:ticket|card|task|issue)s?\s+from\s+(?:the\s+)?trash\b/i
 const PHRASE_INTENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bto-do/gi, 'todo'],
-  [WAITING_ON_ME, 'show latest notifications'],
+  [WAITING_ON_ME, WAITING_ON_ME_INTENT],
   [/^.*\bon\s+my\s+plate\b.*$/i, 'list tickets'],
   [/^\s*(?:who\s+am\s+i\b|(?:which|what)\s+(?:account|user)\s+am\s+i\b).*$/i, 'whoami'],
   [/\bhow\s+(?:many\s+(?:hours|minutes)|much\s+time|long)\b(?=.*\b(?:log|logged|track|tracked|record|recorded)\b).*$/i, 'report time'],
