@@ -33,7 +33,7 @@ export type BatchKind = "slack-summary" | "smart-label";
 export type SlackSummaryBatchItem = {
   threadId: string;
   taskIds: number[];
-  projectId: ProjectId | number | null;
+  projectId: ProjectId | null;
   lastMessageTsAtSubmit: string;
   participants: string[];
   permalink: string;
@@ -56,7 +56,7 @@ export function labelTaskContentHash(task: { title: string; description: string 
 
 export function batchIdempotencyKey(
   kind: BatchKind,
-  teamId: TeamId | string,
+  teamId: TeamId,
   requests: Array<{ id: string; prompt: string }>,
 ): string {
   const hash = createHash("sha256");
@@ -247,10 +247,10 @@ export function isBatchStale(createdAt: Date, nowMs = Date.now()): boolean {
 
 export function buildBatchUsageRow(args: {
   kind: BatchKind;
-  userId: UserId | number;
-  teamId: TeamId | string;
-  projectId: ProjectId | number | null;
-  taskId: TaskId | number | null;
+  userId: UserId;
+  teamId: TeamId;
+  projectId: ProjectId | null;
+  taskId: TaskId | null;
   model: string;
   usage: Extract<BatchItemOutcome, { status: "succeeded" }>["usage"];
   normalCostUsd: number | null;
