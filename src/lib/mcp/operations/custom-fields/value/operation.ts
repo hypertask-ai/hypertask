@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import { reportMcpOperationCrash } from "@/lib/mcp/operationCrashReport";
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
@@ -84,9 +85,9 @@ export async function POST(request: NextRequest) {
     }
 
     const access = await validateProjectAccess(
-      task.projectId,
-      ctx.user.id,
-      ctx.agentId, ctx.teamScope
+      task.projectId as ProjectId,
+      ctx.user.id as UserId,
+      ctx.agentId as AgentId | null, ctx.teamScope
     );
     if (access.error) {
       return NextResponse.json(
