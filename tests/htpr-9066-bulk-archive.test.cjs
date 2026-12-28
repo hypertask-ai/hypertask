@@ -44,7 +44,7 @@ function fixture({ allowed = true, fail = false, paused = false, recurring = fal
       rollovers.push(id);
     } },
     '@/utils/controllers/turbopuffer/turbopufferHelper': { upsertTaskToTurbopuffer: effect, upsertAllCommentsToTurbopuffer: effect },
-    '@/pages/api/queues/FAST/generateSummary': { default: effect },
+    '@/lib/queues/generateSummary': { default: effect },
     '@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove': { default: effect },
     '@/utils/controllers/notifications/broadcastInboxForTask': { broadcastInboxForTask: effect },
     '@/lib/realtime/server': { broadcastBoardChange: async () => {}, broadcastTaskChange: effect },

@@ -1,9 +1,10 @@
+import type { Agent, Task } from "@prisma/client";
 import { scheduleJobById } from "@/lib/qstash";
 import { markTaskSummaryStale, resolveTaskSummaryOwner, taskSummaryOnViewEnabled } from "@/app/api/ai/_lib/taskSummaryFreshness";
 
 export interface IReq {
-  taskId: number;
-  agentId?: string | null;
+  taskId: Task["id"];
+  agentId?: Agent["id"] | null;
   ownerUserId?: number | null;
   activityOnlyOwnerId?: number | null;
 }
@@ -15,7 +16,7 @@ export interface IJobPayload {
 
 const QUEUE_PATH = "/api/queues/FAST/generateSummaryQueue";
 
-function buildJobId(taskId: number) {
+function buildJobId(taskId: Task["id"]) {
   return "ai-summary-for-taskId:" + taskId;
 }
 

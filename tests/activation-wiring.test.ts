@@ -30,7 +30,7 @@ function taskController(h: ReturnType<typeof activationHarness>) {
     "@/utils/controllers/activities/sendTaskMoveNotification": { sendTaskMoveNotificationIfNeeded: noop },
     "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": { default: noop },
     "@/utils/controllers/description/common-description-create": { default: noop },
-    "@/pages/api/queues/FAST/generateSummary": { default: noop },
+    "@/lib/queues/generateSummary": { default: noop },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertTaskToTurbopuffer: noop, upsertAllCommentsToTurbopuffer: noop },
     "@/utils/controllers/assignees/autoAssignForSection": { autoAssignForSection: async () => "ready" },
     "@/lib/ai/labelClassifier": { scheduleClassifyTaskAiLabels: noop },

@@ -244,7 +244,7 @@ function loadCreateRoute() {
     },
   };
 
-  stubs["@/pages/api/queues/FAST/generateSummary"] = stubs["../queues/FAST/generateSummary"];
+  stubs["@/lib/queues/generateSummary"] = stubs["../queues/FAST/generateSummary"];
   stubs["./create-global-effects"] = execute(
     compile("src/lib/api/task-writes/create-global-effects.ts"), stubs,
   );

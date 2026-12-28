@@ -96,7 +96,7 @@ function putHarness({ agentId = null, initial = {} } = {}) {
     "@/lib/mcp/tasks/agentDoneLifecycle": { assertAgentMayLeaveDone: noop, AgentDoneLifecycleDeniedError: class extends Error {} },
     "@/lib/mcp/webhooks/outbox": { persistBoardWebhookEvent: async () => [], publishBoardWebhookDeliveries: noop },
     "@/lib/agentWebhooks/outbox": { persistAgentTaskUpdatedWebhook: async () => [], publishAgentWebhookDeliveries: noop },
-    "@/pages/api/queues/FAST/generateSummary": { default: () => {} },
+    "@/lib/queues/generateSummary": { default: () => {} },
     "@/utils/controllers/projects/getAllIncludes": { taskWriteAccessWhere: () => ({}) },
     "@/utils/controllers/comments/extractTaskReferences": { extractTaskReferencesFromCommentText: () => [] },
     "@/utils/controllers/tasks/addRelatedTasks": { addRelatedTasks: noop },

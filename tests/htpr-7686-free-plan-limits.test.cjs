@@ -954,7 +954,7 @@ function uiAttachmentFixture(options = {}) {
     "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async text => text },
     "@/lib/realtime/server": { broadcastTaskComment: async () => {} },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertCommentToTurbopuffer() {} },
-    "@/pages/api/queues/FAST/generateSummary": { default() {} },
+    "@/lib/queues/generateSummary": { default() {} },
     "@/utils/controllers/comments/scheduleCommentSummary": { default: async () => {} },
     "./processMentions": { processMentionsFromCommentText: async () => {} },
     "./readReceipts": { omitCommentSeen: value => value },
