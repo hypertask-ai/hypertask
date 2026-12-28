@@ -18,12 +18,12 @@ export type EnsureTeamMembershipResult = {
   member: TeamMemberWithUser;
 };
 
-const membershipWhere = (userId: UserId | number, teamId: TeamId | string) => ({
+const membershipWhere = (userId: UserId, teamId: TeamId) => ({
   userId_teamId: { userId, teamId },
 });
 
 export async function ensureTeamMembership(
-  input: { googleAccountId: string; teamId: TeamId | string; userId: UserId | number },
+  input: { googleAccountId: string; teamId: TeamId; userId: UserId },
   store: TeamMembershipStore = prisma.member_Team as unknown as TeamMembershipStore,
 ): Promise<EnsureTeamMembershipResult> {
   const inserted = await store.createMany({

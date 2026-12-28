@@ -7,6 +7,7 @@ import type { SectionCompProps } from "./LandingPageSection";
 import FirstScreenMobileChrome from "@/components/Global/FirstScreenMobileChrome";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import BoardDocumentBoundary from "@/lib/firstScreen/BoardDocumentBoundary";
+import type { UserId } from "@/lib/ids";
 import { getBoardDocument } from "@/lib/firstScreen/boardDocument";
 import type { LandingPageInput } from "./LandingPageShared";
 import { findLocalBoardProject, isWaitingForBoardHydration, repairBoardUrlParams, resolveLocalDatabasePilot } from "./landingPageHelpers";
@@ -63,7 +64,7 @@ const [surfaceInitializedFor, setSurfaceInitializedFor] = useState<string | null
 const surfaceResolutionRef = useRef<SurfaceResolution | null>(null)
 const pendingProgrammaticSurfaceRef = useRef<"board" | "table" | null>(null)
 const requestedProjectId = normalizeRequestedProjectId(slugs)
-const document = getBoardDocument(useFirstScreenSurface(user.id), user.id, requestedProjectId);
+const document = getBoardDocument(useFirstScreenSurface(user.id), user.id as UserId, requestedProjectId);
 const isGuest = isGuestUser(user);
 const boardAccessKey = `${user.id}:${requestedProjectId ?? "none"}`
 const readinessRouteEntryId = useMemo(() => createBoardReadinessRouteEntryId(), [boardAccessKey])

@@ -11,6 +11,7 @@ import {
 import { checkRestRateLimit } from "@/lib/api/rateLimit";
 import { getGithubAppConfig } from "@/lib/github/appConfig";
 import { findBoardGithubAdmin } from "@/lib/github/installAuthority";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import { createGithubInstallAttempt } from "@/lib/github/oauthState";
 
 export const dynamic = "force-dynamic";
@@ -68,9 +69,9 @@ export async function POST(request: NextRequest) {
     {
       installationId: null,
       phase: "install",
-      projectId: admin.projectId,
-      teamId: admin.teamId,
-      userId: principal.userId,
+      projectId: admin.projectId as ProjectId,
+      teamId: admin.teamId as TeamId,
+      userId: principal.userId as UserId,
     },
     config.stateSecret,
   );
