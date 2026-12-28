@@ -16,7 +16,7 @@ import {
 import {
   KEYBOARD_SHORTCUT_TUTORIAL_ENABLED,
 } from "@/lib/tutorial/keyboardShortcutTutorial";
-import type { ProjectId } from "@/lib/ids";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -146,9 +146,9 @@ async function learnBoard(request: NextRequest) {
       }
 
       const board = await provisionLearnBoard({
-        userId: session.userId,
+        userId: session.userId as UserId,
         googleAccountId: membership.googleAccountId,
-        teamId: membership.teamId,
+        teamId: membership.teamId as TeamId,
       });
       projectId = board.projectId;
     }

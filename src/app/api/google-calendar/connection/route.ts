@@ -11,6 +11,7 @@ import {
   setGoogleCalendarSyncEnabled,
 } from "@/lib/googleCalendar/connection";
 import { calendarSyncSchema } from "@/lib/api/bodySchemas";
+import type { UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -23,7 +24,7 @@ async function principal(request: NextRequest) {
     return {
       response: noStore({ error: "Google Calendar is unavailable" }, 503),
     };
-  return { userId: result.userId, source: result.source };
+  return { userId: result.userId as UserId, source: result.source };
 }
 
 export async function GET(request: NextRequest) {

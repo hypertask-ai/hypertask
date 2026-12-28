@@ -1,14 +1,14 @@
 import type { AgentId, TaskId, UserId } from "@/lib/ids";
 
-export type CoreSmokePruneFixture = { taskId: TaskId | number; userId: UserId | number; agentId: AgentId | string };
+export type CoreSmokePruneFixture = { taskId: TaskId; userId: UserId; agentId: AgentId };
 type CountResult = Promise<{ count: number }>;
 type Row = { id: number };
 type PruneOptions = { batchSize?: number; maxNotificationBatches?: number; maxCommentBatches?: number };
 type NotificationWhere = {
-  taskId: TaskId | number; userId: UserId | number; fromUserId: UserId | number;
-  OR: ({ status: "Deleted" } | { agentId: AgentId | string; type: "AddedToFollowerInTask" })[];
+  taskId: TaskId; userId: UserId; fromUserId: UserId;
+  OR: ({ status: "Deleted" } | { agentId: AgentId; type: "AddedToFollowerInTask" })[];
 };
-type CommentWhere = { taskId: TaskId | number; creatorId: null; agentId: null; id?: { gt: number } };
+type CommentWhere = { taskId: TaskId; creatorId: null; agentId: null; id?: { gt: number } };
 export interface CoreSmokePruneDb {
   readStatus: { deleteMany: (args: { where: { notificationId: { in: number[] } } }) => CountResult };
   notification: {
