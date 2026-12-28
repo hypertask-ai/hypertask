@@ -482,7 +482,8 @@ useEffect(() => {
 useEffect(() => {
   if (!searchParams || !slugs || surfaceInitializedFor !== surfaceInitializationKey) return;
   if (window.location.pathname.startsWith("/detail/") && window.history.state?.cachedTaskDetail) return;
-  if (boardSwitchIntentHoldsAddressRepair(Number(slugs)) || addressNamesAnotherBoard(window.location, slugs)) return;
+  if (boardSwitchIntentHoldsAddressRepair(Number(slugs))) return;
+  if (addressNamesAnotherBoard(window.location, slugs)) return;
   const currentProject = data?.updatedProjects?.[projectIndex]
   const allViews = currentProject?.project_view?.allViews
   const viewMetadataReady = Boolean(currentProject && Array.isArray(allViews))

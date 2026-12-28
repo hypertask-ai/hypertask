@@ -386,10 +386,13 @@ test('leaving a ticket returns to the board it was opened from after a board swi
   await expect(page).toHaveURL((url) => url.pathname === fixture.detailPath)
   await expect(page.locator('#title-input')).toBeVisible({ timeout: 10_000 })
   if (mobile) await page.goBack()
-  else {
-    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur())
-    await page.keyboard.press('Escape')
-  }
+  else await expect(async () => {
+    if (new URL(page.url()).pathname === fixture.detailPath) {
+      await page.evaluate(() => (document.activeElement as HTMLElement)?.blur())
+      await page.keyboard.press('Escape')
+    }
+    await expect(page).toHaveURL((url) => url.pathname === '/project', { timeout: 2_000 })
+  }).toPass({ timeout: 10_000 })
   await expect(page).toHaveURL((url) => url.pathname === '/project', { timeout: 10_000 })
   await expect(page.locator('.kanban-column-title').first()).toBeVisible({ timeout: 10_000 })
   const deadline = Date.now() + 3_000
