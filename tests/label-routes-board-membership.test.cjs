@@ -23,11 +23,10 @@ const loadRoute = (relativePath, writes, userId) => {
       },
     },
     taskLabel: {
-      findMany: async () => [],
-      findFirst: async () =>
+      findMany: async () =>
         writes.includes("label.create")
-          ? { id: "tl", taskId: 1, labelId: "new-label", label: { id: "new-label", value: "x" } }
-          : null,
+          ? [{ id: "tl", taskId: 1, labelId: "new-label", label: { id: "new-label", value: "x" } }]
+          : [],
       create: async () => {
         writes.push("taskLabel.create");
         return { id: "tl", label: { id: "l", value: "x" } };

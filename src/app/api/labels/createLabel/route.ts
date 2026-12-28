@@ -101,11 +101,6 @@ const createLabel: TaskWriteRoute = async (request) => {
           throw new Error("Task does not belong to the label project");
         }
 
-        const labelsBefore = await tx.taskLabel.findMany({
-          where: { taskId },
-          select: { label: { select: { id: true, value: true } } },
-          relationLoadStrategy: "join",
-        });
         const createdLabel = await tx.label.create({
           data: {
             value,
@@ -114,18 +109,16 @@ const createLabel: TaskWriteRoute = async (request) => {
             task: { create: { taskId } },
           },
         });
-        const labelToCheck = await tx.taskLabel.findFirst({
-          where: { taskId, labelId: createdLabel.id },
-          include: { label: true },
-        });
         const taskLabels = await tx.taskLabel.findMany({
           where: { taskId },
           include: { label: true },
           relationLoadStrategy: "join",
         });
+        const labelToCheck = taskLabels.find((item) => item.labelId === createdLabel.id);
         if (!labelToCheck) {
           throw new Error("Created label was not attached to the task");
         }
+        const labelsBefore = taskLabels.filter((item) => item.labelId !== createdLabel.id);
         await createLabelActivity({
           userObj,
           toTaskLabel: labelToCheck,

@@ -110,9 +110,11 @@ export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = appTaskWriteHand
         })
         return { reminder: saved, previous }
       })
-      await cancelInboxReminderJob(userId, taskId)
-      await cancelInboxReminderRevisionJob(reminder.previous)
-      await cancelLegacyInboxReminderJobIfSafe(userId, taskId)
+      await Promise.all([
+        cancelInboxReminderJob(userId, taskId),
+        cancelInboxReminderRevisionJob(reminder.previous),
+        cancelLegacyInboxReminderJobIfSafe(userId, taskId),
+      ])
       await scheduleInboxReminderJob(reminder.reminder, remindAtDate)
       return NextResponse.json(reminder.reminder);
     } catch (error) {
