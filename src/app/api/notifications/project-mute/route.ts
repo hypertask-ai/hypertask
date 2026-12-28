@@ -63,7 +63,10 @@ export async function POST(request: NextRequest) {
   }
 
   const parsed = projectMuteBodySchema.safeParse(
-    await request.json().catch(() => null)
+    await request.json().catch((error: unknown) => {
+      console.warn("[notifications/project-mute] unreadable request body", { errorName: error instanceof Error ? error.name : "unknown" });
+      return null;
+    })
   );
   if (!parsed.success) {
     return NextResponse.json(
