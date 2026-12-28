@@ -317,17 +317,16 @@ async function processConnection(
         },
       };
       try {
-        let connection = await prisma.googleCalendarConnection.findUnique({
-          where: { userId },
-        });
+        const [connectionResult, userResult] = await Promise.allSettled([
+          prisma.googleCalendarConnection.findUnique({ where: { userId } }),
+          prisma.user.findUnique({ where: { id: userId }, select: { id: true } }),
+        ]);
+        if (connectionResult.status === "rejected") throw connectionResult.reason;
         lease.assertOwned();
+        let connection = connectionResult.value;
         if (!connection) return true;
-        const user = await prisma.user.findUnique({
-          where: { id: userId },
-          select: { id: true },
-        });
-        lease.assertOwned();
-        if (!user && !connection.disconnectRequestedAt) {
+        if (userResult.status === "rejected") throw userResult.reason;
+        if (!userResult.value && !connection.disconnectRequestedAt) {
           connection = await prisma.googleCalendarConnection.update({
             where: { userId },
             data: {
