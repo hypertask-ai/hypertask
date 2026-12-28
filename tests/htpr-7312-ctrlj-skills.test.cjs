@@ -1,10 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
-const ts = require('typescript');
 const { createJiti } = require('jiti');
 const { JSDOM } = require('jsdom');
+const { loadModule, stubModule } = require('./helpers/loadModule.cjs');
 const root = path.resolve(__dirname, '..');
 const load = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false });
 const keys = load(path.join(root, 'src/lib/flags/keys.ts'));
@@ -27,17 +26,14 @@ function instructionText(value) {
 }
 
 function moduleWithStubs(file, stubs) {
-  const code = ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function('module', 'exports', 'require', code)(mod, mod.exports, (id) => {
-    if (Object.hasOwn(stubs, id)) return stubs[id];
-    if (id === "@/lib/api/errorMessage") return moduleWithStubs("src/lib/api/errorMessage.ts", {});
-    if (!id.startsWith('@/') && !id.startsWith('.')) return require(id);
-    throw new Error(`Unexpected dependency: ${id}`);
-  });
-  return mod.exports;
+  const allowed = { "@/lib/api/errorMessage": loadModule("src/lib/api/errorMessage.ts"), ...stubs };
+  return loadModule(file, new Proxy(allowed, {
+    has: (target, id) => Object.hasOwn(target, id) || id.startsWith('@/') || id.startsWith('.'),
+    get: (target, id) => {
+      if (Object.hasOwn(target, id)) return target[id];
+      throw new Error(`Unexpected dependency: ${id}`);
+    },
+  }));
 }
 
 function harness({ skills = available, model } = {}) {
@@ -288,14 +284,9 @@ test('no resolved skills leave the model instructions free of the compose rule',
   }
 });
 
-test('compose requests opt in only when enabled and keep unknown text for server resolution', async () => {
-  const cached = new Map(Object.entries(require.cache));
+test('compose requests opt in only when enabled and keep unknown text for server resolution', async (t) => {
   const dom = new JSDOM('');
   const saved = ['DOMParser', 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]);
-  const source = (file, exports) => {
-    const filename = path.join(root, file);
-    require.cache[filename] = { id: filename, filename, loaded: true, exports };
-  };
   const writes = [];
   global.DOMParser = dom.window.DOMParser;
   global.fetch = async (_url, options) => {
@@ -303,12 +294,11 @@ test('compose requests opt in only when enabled and keep unknown text for server
     return { ok: true, headers: { get: () => 'application/json' }, text: async () => JSON.stringify({ tasks: [{ title: 'Fix checkout', description: '<p>Fix checkout</p>' }] }) };
   };
   try {
-    source('src/lib/deriveCurrentBoardBilling.ts', { deriveCurrentBoardBilling: () => ({ byokProviderFlags: [] }) });
-    source('src/lib/createTaskAttachmentUploads.ts', { bindCreateTaskUploads() {} });
-    source('src/utils/api/global/apiHelpers/createTaskGloballycontroller.ts', { default: async (body) => ({ resposne: { newTask: { id: 91, projectId: body.projectId, sectionId: body.sectionId } } }) });
-    source('src/lib/httpClient.ts', { getJson: async () => ({ sectionId: 12, section: 'Todo', ranking: 'a' }) });
-    const axiosPath = require.resolve('axios');
-    require.cache[axiosPath] = { id: axiosPath, filename: axiosPath, loaded: true, exports: { default: { get: async () => ({ data: { sectionId: 12, section: 'Todo', ranking: 'a' } }) } } };
+    stubModule(t, 'src/lib/deriveCurrentBoardBilling.ts', { deriveCurrentBoardBilling: () => ({ byokProviderFlags: [] }) });
+    stubModule(t, 'src/lib/createTaskAttachmentUploads.ts', { bindCreateTaskUploads() {} });
+    stubModule(t, 'src/utils/api/global/apiHelpers/createTaskGloballycontroller.ts', { default: async (body) => ({ resposne: { newTask: { id: 91, projectId: body.projectId, sectionId: body.sectionId } } }) });
+    stubModule(t, 'src/lib/httpClient.ts', { getJson: async () => ({ sectionId: 12, section: 'Todo', ranking: 'a' }) });
+    stubModule(t, 'axios', { default: { get: async () => ({ data: { sectionId: 12, section: 'Todo', ranking: 'a' } }) } });
     const compose = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false })(path.join(root, 'src/lib/ai/composeTask.ts')).createComposedTask;
     const input = { text: '/deeper /unknown Fix checkout', files: [], project: { id: 15, uniqueIdentifier: 'HTPR' }, userId: 985 };
     for (const invokeSkills of [true, false, undefined]) {
@@ -324,8 +314,6 @@ test('compose requests opt in only when enabled and keep unknown text for server
     assert.deepEqual(writes[0].userRetrievalTexts, [input.text]);
     assert.ok(writes[0].PROMPT.includes(input.text));
   } finally {
-    for (const key of Object.keys(require.cache)) if (!cached.has(key)) delete require.cache[key];
-    for (const [key, value] of cached) require.cache[key] = value;
     for (const [key, descriptor] of saved) descriptor ? Object.defineProperty(global, key, descriptor) : delete global[key];
     dom.window.close();
   }

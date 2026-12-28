@@ -1,5 +1,4 @@
 const assert = require("node:assert/strict");
-const Module = require("node:module");
 const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
@@ -11,6 +10,7 @@ const {
   QueryClientProvider,
 } = require("@tanstack/react-query");
 const { createJiti } = require("jiti");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const atoms = {
@@ -20,17 +20,7 @@ const atoms = {
   taskDetailNonEssentialReadyAtom: Symbol("taskDetailNonEssentialReadyAtom"),
 };
 
-const stubModule = (filename, exports) => {
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-};
-
-test("AI welcome suggestions hydrate before using browser board data", async () => {
-  const originalLoad = Module._load;
+test("AI welcome suggestions hydrate before using browser board data", async (t) => {
   const originalRandom = Math.random;
   const previousGlobals = {
     window: global.window,
@@ -108,26 +98,14 @@ test("AI welcome suggestions hydrate before using browser board data", async () 
       { taskSummaryActionFor: () => null },
     ],
   ]);
-  const previousModules = new Map(
-    [...stubbedModules.keys()].map((filename) => [
-      filename,
-      require.cache[filename],
-    ]),
-  );
   let reactRoot;
   let dom;
 
-  Module._load = (request, parent, isMain) => {
-    if (request === "next/navigation") {
-      return { usePathname: () => "/project?id=1" };
-    }
-    return originalLoad(request, parent, isMain);
-  };
-
   try {
     for (const [filename, exports] of stubbedModules) {
-      stubModule(filename, exports);
+      stubModule(t, filename, exports);
     }
+    stubModule(t, "next/navigation", { usePathname: () => "/project?id=1" });
     delete global.window;
     delete global.document;
     delete global.navigator;
@@ -182,12 +160,7 @@ test("AI welcome suggestions hydrate before using browser board data", async () 
   } finally {
     if (reactRoot) await React.act(async () => reactRoot.unmount());
     dom?.window.close();
-    Module._load = originalLoad;
     Math.random = originalRandom;
-    for (const [filename, previous] of previousModules) {
-      if (previous === undefined) delete require.cache[filename];
-      else require.cache[filename] = previous;
-    }
     if (previousGlobals.window === undefined) delete global.window;
     else global.window = previousGlobals.window;
     if (previousGlobals.document === undefined) delete global.document;
