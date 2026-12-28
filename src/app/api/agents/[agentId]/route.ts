@@ -57,7 +57,7 @@ const patchAgentBodySchema = z.looseObject({
   teamId: z.unknown().optional(),
 });
 
-async function resolveAgent(userId: UserId | number, ref: string) {
+async function resolveAgent(userId: UserId, ref: string) {
   return resolveOwnedAgent(userId, ref);
 }
 
@@ -68,14 +68,14 @@ async function getCurrentUser(request: NextRequest) {
 
 export async function GET(
   request: NextRequest,
-  props: { params: Promise<{ agentId: AgentId | string }> },
+  props: { params: Promise<Record<"agentId", string>> },
 ) {
   return withAgentScopeRequest(request, () => getAgentDetails(request, props));
 }
 
 async function getAgentDetails(
   request: NextRequest,
-  props: { params: Promise<{ agentId: AgentId | string }> },
+  props: { params: Promise<Record<"agentId", string>> },
 ) {
   const params = await props.params;
   const user = await getCurrentUser(request);
@@ -87,7 +87,7 @@ async function getAgentDetails(
   }
 
   const actingAgentId = user.agentId;
-  const resolved = await resolveAgent(user.id, params.agentId);
+  const resolved = await resolveAgent(user.id as UserId, params.agentId);
   const agent = resolved
     ? await prisma.agent.findFirst({
     relationLoadStrategy: "join",
@@ -377,14 +377,14 @@ async function getAgentDetails(
 
 export async function PATCH(
   request: NextRequest,
-  props: { params: Promise<{ agentId: AgentId | string }> },
+  props: { params: Promise<Record<"agentId", string>> },
 ) {
   return withAgentScopeRequest(request, () => patchAgent(request, props));
 }
 
 async function patchAgent(
   request: NextRequest,
-  props: { params: Promise<{ agentId: AgentId | string }> },
+  props: { params: Promise<Record<"agentId", string>> },
 ) {
   const params = await props.params;
   const user = await getCurrentUser(request);
@@ -447,7 +447,7 @@ async function patchAgent(
     ? await prisma.agent.findFirst({ where: { id: ref, userId: user.id } })
     : null;
   if (!existing) {
-    const resolved = await resolveAgent(user.id, params.agentId);
+    const resolved = await resolveAgent(user.id as UserId, params.agentId);
     existing = resolved
       ? await prisma.agent.findFirst({ where: { id: resolved.id, userId: user.id } })
       : null;
@@ -752,7 +752,7 @@ async function patchAgent(
 
 export async function DELETE(
   request: NextRequest,
-  props: { params: Promise<{ agentId: AgentId | string }> },
+  props: { params: Promise<Record<"agentId", string>> },
 ) {
   const params = await props.params;
   const user = await getCurrentUser(request);
@@ -763,7 +763,7 @@ export async function DELETE(
     );
   }
 
-  const resolved = await resolveAgent(user.id, params.agentId);
+  const resolved = await resolveAgent(user.id as UserId, params.agentId);
   const deleted = resolved
     ? await deleteOwnedAgent(
         prisma as unknown as AgentManagementDatabase,

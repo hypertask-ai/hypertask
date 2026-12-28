@@ -25,15 +25,15 @@ type PortableMcpTool = {
 };
 
 type HyperAiToolUser = {
-  id: UserId | number;
+  id: UserId;
   email: string;
 };
 
 type CreateHyperAiToolsInput = {
   user: HyperAiToolUser;
-  actingAgentId: AgentId | string | null;
-  projectId: ProjectId | number;
-  taskId: TaskId | number;
+  actingAgentId: AgentId | null;
+  projectId: ProjectId;
+  taskId: TaskId;
   sourceMessageId: string;
   sourceMessageText: string;
   sourceMessageCreatedAt: Date | null;
@@ -168,7 +168,7 @@ export function createHyperAiTools({
 }: CreateHyperAiToolsInput): ToolSet {
   const sessionId = `hyperai:${projectId}:${taskId}`;
   const previewsIssuedThisRequest = new Set<string>();
-  const token = createMcpToken(user.id as UserId, user.email, "15m");
+  const token = createMcpToken(user.id, user.email, "15m");
   const clientFingerprint = createHash("sha256")
     .update(`hyperai:${user.id}`)
     .digest("hex");

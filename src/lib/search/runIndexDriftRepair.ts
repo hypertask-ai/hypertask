@@ -1,4 +1,4 @@
-import type { TaskId } from "@/lib/ids";
+import type { ProjectId, TaskId } from "@/lib/ids";
 import { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/prisma";
@@ -117,12 +117,12 @@ export async function loadIndexDriftPage(afterId: number, take: number): Promise
     : [[], []];
   const counts = new Map(groups.map((group) => [group.taskId, group._count._all]));
   const tasks: DriftTask[] = rows.map((row) => ({
-    id: row.id,
+    id: row.id as TaskId,
     title: row.title ?? "",
     status: row.status ?? "",
     ticketNumber: row.ticketNumber,
     uniqueIndex: row.uniqueIndex,
-    projectId: row.projectId,
+    projectId: row.projectId as ProjectId,
     updatedAt: row.updatedAt?.toISOString() ?? "",
     commentCount: counts.get(row.id) ?? 0,
   }));

@@ -311,17 +311,17 @@ test("late parser request completions cannot mark a newer route trace", async ()
 test("a warm persisted board discards unused parser responses", () => {
   assert.match(
     boardsHookSource,
-    /discardEarlyBoardBootstrap\(user\.id, projectId, "projectsAll"\)/,
+    /discardEarlyBoardBootstrap\(user\.id as UserId, projectId as ProjectId, "projectsAll"\)/,
   );
   assert.match(boardsHookSource, /query\.data\.accountId !== user\.id/);
   assert.match(boardsHookSource, /query\.isFetching/);
   assert.match(
     landingSource,
-    /isBoardPayloadHydrated\(proj\)[\s\S]*discardEarlyBoardBootstrap\(user\.id, proj\.id, "boardTasks"\)/,
+    /isBoardPayloadHydrated\(proj\)[\s\S]*discardEarlyBoardBootstrap\(user\.id as UserId, proj\.id as ProjectId, "boardTasks"\)/,
   );
   assert.match(
     landingSource,
-    /isBoardTasksPayload\(warm\)[\s\S]*discardEarlyBoardBootstrap\(user\.id, proj\.id, "boardTasks"\)/,
+    /isBoardTasksPayload\(warm\)[\s\S]*discardEarlyBoardBootstrap\(user\.id as UserId, proj\.id as ProjectId, "boardTasks"\)/,
   );
 });
 

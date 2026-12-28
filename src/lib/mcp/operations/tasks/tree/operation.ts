@@ -93,11 +93,11 @@ function parseTreeQuery(searchParams: URLSearchParams):
 }
 
 async function findRootTaskId(
-  anchorTaskId: TaskId | number,
-  userId: UserId | number,
-  agentId?: AgentId | string | null,
+  anchorTaskId: TaskId,
+  userId: UserId,
+  agentId?: AgentId | null,
   teamScope?: AgentTokenTeamScope | null,
-): Promise<{ rootId: number; rootTask?: TreeTaskRow } | { error: string }> {
+): Promise<{ rootId: TaskId; rootTask?: TreeTaskRow } | { error: string }> {
   const visited = new Set<number>();
   let currentId = anchorTaskId;
 
@@ -121,22 +121,22 @@ async function findRootTaskId(
 
     if (task.parentTaskId == null) {
       return {
-        rootId: task.id,
+        rootId: task.id as TaskId,
         rootTask: typeof task.title === "string" ? task : undefined,
       };
     }
 
-    currentId = task.parentTaskId;
+    currentId = task.parentTaskId as TaskId;
   }
 
   return { error: "Parent chain exceeds maximum depth" };
 }
 
 async function buildTreeNode(
-  taskId: TaskId | number,
-  userId: UserId | number,
+  taskId: TaskId,
+  userId: UserId,
   remainingDepth: number | undefined,
-  agentId?: AgentId | string | null,
+  agentId?: AgentId | null,
   teamScope?: AgentTokenTeamScope | null,
   preloaded?: TreeTaskRow,
 ): Promise<TaskTreeNode> {
@@ -189,7 +189,7 @@ async function buildTreeNode(
   const nextDepth =
     remainingDepth === undefined ? undefined : remainingDepth - 1;
   const children = await Promise.all(
-    childrenRows.map((row) => buildTreeNode(row.id, userId, nextDepth, agentId, teamScope, row))
+    childrenRows.map((row) => buildTreeNode(row.id as TaskId, userId, nextDepth, agentId, teamScope, row))
   );
 
   return { ...node, children };
@@ -237,7 +237,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const rootResult = await findRootTaskId(anchor.id, user.id, ctx.agentId, ctx.teamScope);
+    const rootResult = await findRootTaskId(anchor.id as TaskId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope);
     if ("error" in rootResult) {
       const status =
         rootResult.error.includes("cycle") ||
@@ -252,9 +252,9 @@ export async function GET(request: NextRequest) {
 
     const tree = await buildTreeNode(
       rootResult.rootId,
-      user.id,
+      user.id as UserId,
       parsed.depth,
-      ctx.agentId, ctx.teamScope,
+      ctx.agentId as AgentId | null, ctx.teamScope,
       rootResult.rootTask
     );
 

@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import type { AgentId, CommentId, ProjectId, UserId } from "@/lib/ids";
+import type { AgentId, CommentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import type { AgentWebhookEventInput } from "./events";
 import { persistAgentWebhookEvents, resolveAgentWebhookActor } from "./outbox";
 
@@ -41,11 +41,11 @@ export function buildCommentReactionEvent(input: {
   return {
     event: "comment.reaction",
     projectId: input.task.projectId as ProjectId,
-    taskId: input.task.id,
+    taskId: input.task.id as TaskId,
     ticketNumber: input.task.ticketNumber,
     taskTitle: input.task.title,
     actor: input.actor,
-    commentId: input.commentId,
+    commentId: input.commentId as CommentId,
     emoji: input.emoji,
     commentExcerpt: commentExcerpt(input.commentText),
   };

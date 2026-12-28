@@ -1,4 +1,4 @@
-import type { TaskId } from "@/lib/ids";
+import type { ProjectId, TaskId } from "@/lib/ids";
 import crypto from "crypto";
 import { Status, type Prisma } from "@prisma/client";
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
@@ -63,7 +63,7 @@ export async function recordAgentLogThought(
   if (!outcome) return { status: "unreachable" };
   await publishAgentWebhookDeliveries(outcome.stoppedDeliveryIds);
   if (!outcome.duplicate) {
-    if (outcome.keptOpen) void refreshBoardForAgentRun(outcome.projectId, principal.userId, { lifecycle: false, taskId: outcome.taskId }).catch((e) => console.warn("[agent-run] board activity broadcast failed", e));
+    if (outcome.keptOpen) void refreshBoardForAgentRun(outcome.projectId as ProjectId, principal.userId, { lifecycle: false, taskId: outcome.taskId as TaskId }).catch((e) => console.warn("[agent-run] board activity broadcast failed", e));
     void broadcastTaskComment(outcome.taskId, { originUserId: principal.userId }).catch((e) => console.warn("[agent-run] task activity broadcast failed", e));
     void broadcast(userChannel(principal.userId), AGENT_CHAT_EVENT, { agentId }).catch((e) => console.warn("[agent-run] Agent Chat activity broadcast failed", e));
   }

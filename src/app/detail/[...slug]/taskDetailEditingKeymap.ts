@@ -1,3 +1,4 @@
+import type { TaskId } from "@/lib/ids";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import globalConstants from "@/lib/constants";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
@@ -29,7 +30,7 @@ export function taskDetailEditingKeymap(context: TaskDetailKeyboardContext & { c
       run: () => {
       e.preventDefault();
       setEditMode(taskDetailConfig.editModes.description);
-      if (currentTask?.id) requestDescriptionFocus(currentTask.id);
+      if (currentTask?.id) requestDescriptionFocus(currentTask.id as TaskId);
       focusOn("description", false);
       scrollVirtualize("edit-description");
       return { stop: true };

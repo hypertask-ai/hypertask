@@ -59,7 +59,7 @@ export async function sendAgentNudgeEmail(userId: UserId | number) {
   const redis = await getRedis();
   const email = user.email.trim().toLowerCase();
   const armed = Boolean(await redis.get(`onboarding:qa-armed:${email}`));
-  if (await getFirstAgentConnection(userId)) return skip("agent_connected");
+  if (await getFirstAgentConnection(userId as UserId)) return skip("agent_connected");
   const sentKey = `onboarding:nudge-sent:${userId}`;
   if (await redis.get(sentKey) || await prisma.logs.findFirst({ where: { LoggedById: userId, log: "agent_nudge_email_sent" } })) return skip("already_sent");
   if (!armed && Date.now() < user.joinedAt.getTime() + NUDGE_DELAY_MS) {
@@ -81,13 +81,13 @@ export async function sendAgentNudgeEmail(userId: UserId | number) {
       ],
       code: MCP_ADD_COMMAND,
       cta: { label: "Connect an agent", url: `${baseUrl}/settings/mcp` },
-      unsubscribeUrl: unsubscribeUrl(userId, email),
+      unsubscribeUrl: unsubscribeUrl(userId as UserId, email),
     });
     await sendEmail({
       to: email,
       from: "Hypertask <notifications@hypertask.ai>",
       ...message,
-      headers: unsubscribeHeaders(userId, email),
+      headers: unsubscribeHeaders(userId as UserId, email),
       idempotencyKey: `htpr-7027/user/${userId}`,
     });
     sent = true;

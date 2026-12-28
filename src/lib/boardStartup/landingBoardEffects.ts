@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { useEffect, useMemo } from "react";
 import { buildPreviousBoardCookie, hydrateCachedBoard, type useLandingBoardHydrationContext } from "@/app/[...boardURL]/landingPageHelpers";
 import type { useLandingBoardSurface } from "@/app/[...boardURL]/useLandingBoardSurface";
@@ -20,7 +21,7 @@ export function useBoardPayloadHydration({
     const proj = data?.updatedProjects?.[projectIndex]
     if (!proj) return
     if (isBoardPayloadHydrated(proj)) {
-      discardEarlyBoardBootstrap(user.id, proj.id, "boardTasks")
+      discardEarlyBoardBootstrap(user.id as UserId, proj.id as ProjectId, "boardTasks")
       delete hydrationRetryAttemptsRef.current[proj.id]
       setHydrationFailedProjectId((failedId) => failedId === proj.id ? null : failedId)
       return
@@ -31,7 +32,7 @@ export function useBoardPayloadHydration({
     ;(async () => {
       try {
         const warm = queryClient.getQueryData(BOARD_TASKS_KEY(proj.id, user.id))
-        if (isBoardTasksPayload(warm)) discardEarlyBoardBootstrap(user.id, proj.id, "boardTasks")
+        if (isBoardTasksPayload(warm)) discardEarlyBoardBootstrap(user.id as UserId, proj.id as ProjectId, "boardTasks")
         const boardPayload = isBoardTasksPayload(warm) ? warm : await fetchBoardTasks(proj.id, user.id)
         queryClient.setQueryData(BOARD_TASKS_KEY(proj.id, user.id), boardPayload)
         queryClient.setQueryData<IProjectsAll>(PROJECTS_ALL_QUERY_KEY, (old) => hydrateCachedBoard(old, proj.id, boardPayload))

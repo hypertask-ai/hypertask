@@ -1,3 +1,4 @@
+import type { AgentRunPrincipal } from '@/lib/agentRuns/service'
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types'
 import type { UserId, AgentId, TaskId } from '@/lib/ids'
 
@@ -53,7 +54,7 @@ export async function writeAgentLogEntry({ principal, taskId, text, idempotencyK
 }): Promise<AgentLogWrite> {
   const { recordAgentLogThought } = await import('@/lib/agentRuns/service')
   const { parseAgentRunActivityInput } = await import('@/lib/agentRuns/model')
-  const result = await recordAgentLogThought(principal, taskId, parseAgentRunActivityInput({ type: 'thought', text }), idempotencyKey)
+  const result = await recordAgentLogThought(principal as AgentRunPrincipal, taskId, parseAgentRunActivityInput({ type: 'thought', text }), idempotencyKey)
   if (result.status !== 'written') return result
   const { id, runId, type, text: storedText, createdAt } = result.activity
   return { status: 'written', activity: { id, runId, type, text: storedText, createdAt } }

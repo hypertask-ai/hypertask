@@ -1,4 +1,4 @@
-import type { TaskId } from "@/lib/ids";
+import type { AgentId, TaskId } from "@/lib/ids";
 import { PlanLimitRefusal, planLimitRefusalMessage } from "@/lib/planLimitsClient";
 import { hasHaikuByokProviderFlags } from "@/lib/byokSelectedProviderGate";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
@@ -277,7 +277,7 @@ export default function useSaveContent() {
         });
 
         result.agentMentions?.forEach((agentId: string) => {
-          handleAgentMention(agentId, currentTask?.id!);
+          handleAgentMention(agentId as AgentId, currentTask?.id! as TaskId);
         });
         
         if (response.status === 200) {

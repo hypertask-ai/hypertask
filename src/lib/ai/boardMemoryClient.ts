@@ -126,14 +126,14 @@ export function createTaskWriterFieldDiffTracker() {
   let pending: {
     note: string;
     draft: Required<TaskWriterFieldSnapshot>;
-    projectId: ProjectId | number | undefined;
+    projectId: ProjectId | undefined;
   } | null = null;
 
   return {
     record(
       note: string,
       draft: TaskWriterSnapshotSource,
-      projectId?: ProjectId | number,
+      projectId?: ProjectId,
     ) {
       const trimmed = note.trim().slice(0, TASK_WRITER_NOTE_MAX_LENGTH);
       pending = trimmed
@@ -145,7 +145,7 @@ export function createTaskWriterFieldDiffTracker() {
     },
     takeSignal(
       saved: TaskWriterSnapshotSource,
-      projectId?: ProjectId | number,
+      projectId?: ProjectId,
     ): BoardMemoryClientSignal | null {
       const current = pending;
       pending = null;
@@ -161,7 +161,7 @@ export function createTaskWriterFieldDiffTracker() {
 }
 
 export async function recordBoardMemorySignal(
-  projectId: ProjectId | number | null | undefined,
+  projectId: ProjectId | null | undefined,
   signal: BoardMemoryClientSignal,
   dependencies: BoardMemoryClientDependencies = {},
 ) {
