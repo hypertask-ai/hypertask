@@ -5,9 +5,9 @@ import {
 } from "@/lib/tasks/waitingAgentPrivacy";
 import type { UserId, ProjectId, TaskId } from "@/lib/ids";
 
-const accepted = (projectId: ProjectId | number) => ({ projectId, status: "Accepted" as const });
+const accepted = (projectId: ProjectId) => ({ projectId, status: "Accepted" as const });
 
-async function loadWaitingAgents(comments: readonly { activity?: unknown }[], projectId: ProjectId | number, sharedPrivate: boolean) {
+async function loadWaitingAgents(comments: readonly { activity?: unknown }[], projectId: ProjectId, sharedPrivate: boolean) {
   const targets = collectWaitingTargets(comments);
   if (targets.ids.length === 0 && targets.names.length === 0) return [];
   const ids = targets.ids.length ? [{ id: { in: targets.ids } }] : [];
@@ -23,11 +23,11 @@ async function loadWaitingAgents(comments: readonly { activity?: unknown }[], pr
       id: true, displayName: true, photoURL: true, userId: true, visibility: true,
       members: { where: accepted(projectId), select: { projectId: true } },
     },
-  }) as Promise<WaitingAgentRecord[]>;
+  }) as unknown as Promise<WaitingAgentRecord[]>;
 }
 
 function applyRedaction<T extends { activity?: unknown }>(
-  comments: T[], hiddenIds: ReadonlySet<string>, hiddenNames: ReadonlySet<string>, viewerUserId: UserId | number,
+  comments: T[], hiddenIds: ReadonlySet<string>, hiddenNames: ReadonlySet<string>, viewerUserId: UserId,
 ) {
   return comments.map((comment) => ({
     ...comment,
@@ -38,11 +38,11 @@ function applyRedaction<T extends { activity?: unknown }>(
 export async function withPublicWaitingActivities<T extends { activity?: unknown }>(comments: T[], userId: UserId | number, projectId: ProjectId | number) {
   const targets = collectWaitingTargets(comments);
   if (targets.ids.length === 0 && targets.names.length === 0) return comments;
-  const hidden = hiddenWaitingAgents(await loadWaitingAgents(comments, projectId, false), userId, projectId);
-  return applyRedaction(comments, hidden.hiddenIds, hidden.hiddenNames, userId);
+  const hidden = hiddenWaitingAgents(await loadWaitingAgents(comments, projectId as ProjectId, false), userId as UserId, projectId as ProjectId);
+  return applyRedaction(comments, hidden.hiddenIds, hidden.hiddenNames, userId as UserId);
 }
 
-export async function concealedWaitingDisplayNames(comments: readonly { activity?: unknown }[], userId: UserId | number, projectId: ProjectId | number) {
+export async function concealedWaitingDisplayNames(comments: readonly { activity?: unknown }[], userId: UserId, projectId: ProjectId) {
   const agents = await loadWaitingAgents(comments, projectId, false);
   const hidden = agents.length === 0 ? { hiddenIds: new Set<string>(), hiddenNames: new Set<string>() } : hiddenWaitingAgents(agents, userId, projectId);
   return concealedWaitingNames(comments, hidden.hiddenIds, hidden.hiddenNames, userId);
@@ -51,13 +51,13 @@ export async function concealedWaitingDisplayNames(comments: readonly { activity
 export async function scrubStoredTaskSummary(content: string | null | undefined, taskId: TaskId | number, userId: UserId | number, projectId: ProjectId | number) {
   if (!content) return content;
   const comments = await prisma.comment.findMany({ where: { taskId, activity: { path: ["type"], equals: "TaskWaitingOn" } }, select: { activity: true } });
-  const names = await concealedWaitingDisplayNames(comments, userId, projectId);
+  const names = await concealedWaitingDisplayNames(comments, userId as UserId, projectId as ProjectId);
   return names.length === 0 ? content : replaceConcealedNames(content, names);
 }
 
-export async function redactSharedPrivateWaitingActivities<T extends { activity?: unknown }>(comments: T[], projectId: ProjectId | number) {
+export async function redactSharedPrivateWaitingActivities<T extends { activity?: unknown }>(comments: T[], projectId: ProjectId) {
   const targets = collectWaitingTargets(comments);
   if (targets.ids.length === 0 && targets.names.length === 0) return comments;
   const agents = await loadWaitingAgents(comments, projectId, true);
-  return applyRedaction(comments, new Set(agents.map((agent) => agent.id)), new Set(agents.flatMap((agent) => (agent.displayName ? [agent.displayName] : []))), 0);
+  return applyRedaction(comments, new Set(agents.map((agent) => agent.id)), new Set(agents.flatMap((agent) => (agent.displayName ? [agent.displayName] : []))), 0 as UserId);
 }

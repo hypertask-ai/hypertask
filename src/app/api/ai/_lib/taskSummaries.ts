@@ -208,7 +208,7 @@ async function generateAndStoreTaskSummaryWithLease(
     teamId: task.project.teamId,
     projectId: task.projectId,
   };
-  const comments = await redactSharedPrivateWaitingActivities(task.comments, task.projectId);
+  const comments = await redactSharedPrivateWaitingActivities(task.comments, task.projectId as ProjectId);
   const sources = comments
     .map((comment): Omit<SummarySource, "index"> | null => {
       const text = convertHtmlToText(

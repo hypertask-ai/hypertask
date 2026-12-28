@@ -1,3 +1,4 @@
+import type { TaskId } from "@/lib/ids";
 import { useGetAllFollowers } from "@/hooks/Task Detail/useGetFollowers";
 import { ITask } from "@/models/model";
 import { currentUserAtom } from "@/store";
@@ -32,7 +33,7 @@ const useFollowers = (task: ITask) => {
       });
 
       if (response.status === 200) {
-        if (currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, taskId);
+        if (currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, taskId as TaskId);
         queryClient.refetchQueries({
           queryKey: ["followersFor:", task.id],
         });
@@ -83,7 +84,7 @@ const useFollowers = (task: ITask) => {
         taskId,
         mentionById: currentUser.id,
       });
-      if (response.status === 200 && currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, taskId);
+      if (response.status === 200 && currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, taskId as TaskId);
     } catch (error) {
       console.log("🚀 ~ handleAgentMention ~ error:", error);
     }

@@ -1,3 +1,4 @@
+import type { TaskId, UserId } from "@/lib/ids";
 import { IUser, IAttachment, IAssignees } from "@/models/model";
 
 import { useCallback, useRef } from "react";
@@ -50,7 +51,7 @@ export function useTaskDetailCommentActions(getContext: () => TaskDetailContext)
       });
       setCurrentTask((previous) => previous?.id === task.id ? { ...previous, ...response.data } : previous);
       updateTaskInCache(response.data, task.id, task.projectId, task.sectionId, currentProject);
-      if (currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, task.id, response.data);
+      if (currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id as UserId, task.id as TaskId, response.data);
       await queryClient.invalidateQueries({ queryKey: ["task-", task.id] });
     } catch (error) {
       notifyError(error, { action: "toggle-blocker-comment", fallback: "Unable to update blocker comment" });
