@@ -503,16 +503,16 @@ export async function linkTaskPullRequest({
 
       await assertAgentAssignmentChangeAllowed(
         transaction,
-        taskId,
-        agentId,
-        userId,
+        taskId as TaskId,
+        agentId as AgentId | null | undefined,
+        userId as UserId,
         { allowHumanOverride: !agentId },
       );
       if (!agentId) {
         await cancelAgentMutationLeaseForHumanOverride(
           transaction,
-          taskId,
-          userId,
+          taskId as TaskId,
+          userId as UserId,
         );
       }
 
@@ -659,9 +659,9 @@ export async function unlinkTaskPullRequests({
 
     await assertAgentAssignmentChangeAllowed(
       transaction,
-      taskId,
-      agentId,
-      userId,
+      taskId as TaskId,
+      agentId as AgentId | null | undefined,
+      userId as UserId,
       { allowHumanOverride: !agentId },
     );
 
@@ -680,7 +680,7 @@ export async function unlinkTaskPullRequests({
     if (links.length === 0) return { removed: 0 };
 
     if (!agentId) {
-      await cancelAgentMutationLeaseForHumanOverride(transaction, taskId, userId);
+      await cancelAgentMutationLeaseForHumanOverride(transaction, taskId as TaskId, userId as UserId);
     }
 
     await transaction.taskPullRequest.deleteMany({ where: { taskId } });

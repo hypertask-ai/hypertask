@@ -175,9 +175,9 @@ export async function updateTaskSingle(
         }
         await assertAgentAssignmentChangeAllowed(
           tx,
-          newTask.id,
-          agentId,
-          currentUser.id,
+          newTask.id as TaskId,
+          agentId as AgentId | null | undefined,
+          currentUser.id as UserId,
           {
             allowHumanOverride: isHumanOverride,
             teamScope: options.teamScope,
@@ -233,15 +233,15 @@ export async function updateTaskSingle(
           ) {
             await cancelAgentMutationLeaseForHumanOverride(
               tx,
-              newTask.id,
-              currentUser.id,
+              newTask.id as TaskId,
+              currentUser.id as UserId,
             );
           } else {
             await assertAgentAssignmentChangeAllowed(
               tx,
-              newTask.id,
+              newTask.id as TaskId,
               null,
-              currentUser.id,
+              currentUser.id as UserId,
             );
           }
         }

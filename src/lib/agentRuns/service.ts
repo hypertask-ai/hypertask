@@ -146,7 +146,7 @@ export async function createRuntimeAgentRun(
   if (!principal.agentId) return null;
   const agentId = principal.agentId;
   const result = await prisma.$transaction(async (tx) => {
-    await lockAgentMutationFence(tx, input.taskId);
+    await lockAgentMutationFence(tx, input.taskId as TaskId);
     await lockTaskTeamScope(tx, input.taskId, principal.userId, principal.agentId, principal.teamScope);
     const task = await tx.task.findFirst({
       where: {

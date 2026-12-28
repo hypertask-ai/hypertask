@@ -63,7 +63,7 @@ function noteHtml(toSection: string, urls: readonly string[]): string {
 const KEPT: { outcome: "kept"; deliveryIds: string[] } = { outcome: "kept", deliveryIds: [] };
 async function releaseOne(row: AbandonedRow, board: BoardSpec, sections: Map<string, { id: SectionId | number; projectId: ProjectId | number }>, nowMs: number) {
   const { outcome, deliveryIds } = await prisma.$transaction(async (tx) => {
-    await lockAgentMutationFence(tx, row.id);
+    await lockAgentMutationFence(tx, row.id as TaskId);
     const freshRows = await tx.$queryRaw<Raw[]>(snapshotSql(Prisma.sql`t.id = ${row.id}`));
     const fresh = freshRows[0] ? toRow(freshRows[0]) : null;
     if (!fresh) return KEPT;

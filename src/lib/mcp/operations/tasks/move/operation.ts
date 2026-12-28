@@ -358,7 +358,7 @@ export async function POST(request: NextRequest) {
 
     const result = await withAdoptedAgentMutationLease(
       prisma,
-      { agentId: ctx.agentId, userId: currentUser.id },
+      { agentId: ctx.agentId as AgentId | null, userId: currentUser.id as UserId },
       () =>
         moveTaskToDifferentBoard({
           taskId: taskRef.id,

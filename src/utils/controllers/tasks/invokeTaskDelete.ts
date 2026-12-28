@@ -4,6 +4,7 @@ import {
   assertAgentAssignmentChangeAllowed,
   cancelAgentMutationLeaseForHumanOverride,
 } from "@/lib/mcp/tasks/agentMutationFence";
+import type { TaskId, UserId } from "@/lib/ids";
 import { Prisma } from "@prisma/client";
 import { broadcastInboxForTask } from "@/utils/controllers/notifications/broadcastInboxForTask";
 import {
@@ -62,9 +63,9 @@ async function claimTaskTreeForHardDelete(
       for (const id of taskIds) {
         await assertAgentAssignmentChangeAllowed(
           tx,
-          id,
+          id as TaskId,
           null,
-          options.actingUserId ?? null,
+          options.actingUserId as UserId | undefined ?? null,
           { allowHumanOverride: options.actingUserId != null },
         );
       }
@@ -99,8 +100,8 @@ async function claimTaskTreeForHardDelete(
         for (const id of taskIds) {
           await cancelAgentMutationLeaseForHumanOverride(
             tx,
-            id,
-            options.actingUserId,
+            id as TaskId,
+            options.actingUserId as UserId,
           );
         }
       }

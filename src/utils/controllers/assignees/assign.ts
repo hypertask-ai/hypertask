@@ -1,4 +1,5 @@
 import { userIdSchema, type AgentId, type UserId, type AssigneeIdentity } from "@/lib/identity";
+import type { AgentId as LeaseAgentId, TaskId, UserId as LeaseUserId } from "@/lib/ids";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { sendDataNewCommentFCM } from "../FCM";
 import { IUser, IUserActor } from "@/models/model";
@@ -286,9 +287,9 @@ const createAssignee = async ({
     result = await prisma.$transaction(async (tx) => {
     await assertAgentAssignmentChangeAllowed(
       tx,
-      taskId,
-      agentAssignerId,
-      currentUser.id,
+      taskId as TaskId,
+      agentAssignerId as string | undefined as LeaseAgentId | undefined,
+      currentUser.id as LeaseUserId,
       { allowHumanOverride, teamScope }
     );
 
@@ -306,7 +307,7 @@ const createAssignee = async ({
     }
 
     if (allowHumanOverride) {
-      await cancelAgentMutationLeaseForHumanOverride(tx, taskId, currentUser.id);
+      await cancelAgentMutationLeaseForHumanOverride(tx, taskId as TaskId, currentUser.id as LeaseUserId);
     }
     const assign = await tx.assignees.create({
       data: {
@@ -418,9 +419,9 @@ export const removeMatchingAssignees = async ({
   const removal = await prisma.$transaction(async (tx) => {
     await assertAgentAssignmentChangeAllowed(
       tx,
-      taskId,
-      agentAssignerId,
-      currentUser.id,
+      taskId as TaskId,
+      agentAssignerId as string | undefined as LeaseAgentId | undefined,
+      currentUser.id as LeaseUserId,
       { allowHumanOverride, allowNonNormalLeaseAdoption, teamScope }
     );
     if (await isAssignmentTaskStale(tx, { taskId, expectedProjectId, expectedSectionId })) {
@@ -445,7 +446,7 @@ export const removeMatchingAssignees = async ({
     }
 
     if (allowHumanOverride) {
-      await cancelAgentMutationLeaseForHumanOverride(tx, taskId, currentUser.id);
+      await cancelAgentMutationLeaseForHumanOverride(tx, taskId as TaskId, currentUser.id as LeaseUserId);
     }
     await tx.assignees.deleteMany({
       where: { id: { in: liveAssigns.map(({ id }) => id) } },
@@ -520,9 +521,9 @@ const removeAssignee = async ({
   const removal = await prisma.$transaction(async (tx) => {
     await assertAgentAssignmentChangeAllowed(
       tx,
-      taskId,
-      agentAssignerId,
-      currentUser.id,
+      taskId as TaskId,
+      agentAssignerId as string | undefined as LeaseAgentId | undefined,
+      currentUser.id as LeaseUserId,
       { allowHumanOverride, allowNonNormalLeaseAdoption, teamScope }
     );
     if (await isAssignmentTaskStale(tx, { taskId, expectedProjectId, expectedSectionId })) {
@@ -549,7 +550,7 @@ const removeAssignee = async ({
       };
     }
     if (allowHumanOverride) {
-      await cancelAgentMutationLeaseForHumanOverride(tx, taskId, currentUser.id);
+      await cancelAgentMutationLeaseForHumanOverride(tx, taskId as TaskId, currentUser.id as LeaseUserId);
     }
     await tx.assignees.deleteMany({
       where: { id: { in: current.map(({ id }) => id) } },
@@ -684,9 +685,9 @@ export const clearHumanAssignees = async (
             async (tx) => {
               await assertAgentAssignmentChangeAllowed(
                 tx,
-                taskId,
-                agentAssignerId,
-                currentUser.id,
+                taskId as TaskId,
+                agentAssignerId as string | undefined as LeaseAgentId | undefined,
+                currentUser.id as LeaseUserId,
                 { allowHumanOverride: !agentAssignerId, teamScope }
               );
               const current = await tx.assignees.findMany({
@@ -696,8 +697,8 @@ export const clearHumanAssignees = async (
               if (current.length > 0 && !agentAssignerId) {
                 await cancelAgentMutationLeaseForHumanOverride(
                   tx,
-                  taskId,
-                  currentUser.id
+                  taskId as TaskId,
+                  currentUser.id as LeaseUserId
                 );
               }
               if (current.length > 0) {

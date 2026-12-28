@@ -198,7 +198,7 @@ export async function syncPullRequestFromWebhook(
     let stale = false;
 
     for (const taskId of taskIds) {
-      await lockAgentMutationFence(transaction, taskId);
+      await lockAgentMutationFence(transaction, taskId as TaskId);
       if (await explicitUnlink(transaction, taskId, input)) {
         suppressed = true;
         continue;

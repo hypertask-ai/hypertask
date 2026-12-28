@@ -36,7 +36,7 @@ export const POST = taskWriteRoute({
         const where = { id: { in: selected }, projectId, project: taskWriteAccessWhere(session.userId, null, session.teamScope) };
         const candidates = await tx.task.findMany({ where, select: { id: true } });
         for (const task of candidates.sort((a, b) => a.id - b.id)) {
-          await lockAgentMutationFence(tx, task.id);
+          await lockAgentMutationFence(tx, task.id as TaskId);
         }
         const tasks = await tx.task.findMany({ where: { ...where, status: { in: ["Normal", "Archive"] } } });
         const changed = tasks.filter((task) => task.status === "Normal");

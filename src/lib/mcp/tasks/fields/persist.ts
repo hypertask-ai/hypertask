@@ -5,6 +5,7 @@ import { getMcpSessionAgentSummary } from "@/lib/mcp/agents";
 import prisma from "@/lib/prisma";
 import { mapTaskToDetail, taskDetailInclude } from "@/lib/mcp/tasks/mappers";
 import { broadcastTaskUpdates } from "@/lib/mcp/tasks/broadcastTaskUpdates";
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
 import { assertAgentAssignmentChangeAllowed } from "@/lib/mcp/tasks/agentMutationFence";
 import { toErrorMessage } from "@/lib/api/errorMessage";
 import { actingAgentSelect } from "@/lib/agents/activityAttribution";
@@ -37,9 +38,9 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
                 await prisma.$transaction((tx) =>
                     assertAgentAssignmentChangeAllowed(
                         tx,
-                        task.id,
-                        actingAgentId,
-                        user.id,
+                        task.id as TaskId,
+                        actingAgentId as AgentId,
+                        user.id as UserId,
                         { teamScope: ctx.teamScope },
                     )
                 )
