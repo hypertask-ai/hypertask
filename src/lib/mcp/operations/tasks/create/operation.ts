@@ -20,11 +20,6 @@ import prisma from '@/lib/prisma';
 
 export type CreateTaskResponse = CreatedTaskResponse;
 
-function settledValue<T>(result: PromiseSettledResult<T>): T {
-    if (result.status === 'rejected') throw result.reason;
-    return result.value;
-}
-
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
     const correlationId = request.headers.get('X-Correlation-ID');
@@ -347,4 +342,9 @@ export async function POST(request: NextRequest) {
     }
 
   })(request)
+}
+
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+    if (result.status === 'rejected') throw result.reason;
+    return result.value;
 }
