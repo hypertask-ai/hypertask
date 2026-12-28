@@ -89,7 +89,7 @@ function harness(mode, options = {}) {
     },
     user: {
       findUnique: async ({ where }) => where.id === owner.id ? owner : person,
-      findFirst: async () => options.teammate ? person : null,
+      findFirst: async () => options.teammate ? { ...person, members: [] } : null,
     },
     member: memberStore(false),
     invite: inviteStore(false),

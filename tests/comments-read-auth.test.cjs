@@ -90,8 +90,8 @@ function harness({ userId = 42 } = {}) {
     "@/utils/controllers/FCM": {},
     "@/utils/controllers/notifications/mentionText": {},
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertCommentToTurbopuffer: () => {} },
-    "@/pages/api/queues/FAST/generateSummary": { default: () => {} },
-    "@/pages/api/queues/FAST/generateCommentSummary": { default: async () => {} },
+    "@/lib/queues/generateSummary": { default: () => {} },
+    "@/utils/controllers/comments/scheduleCommentSummary": { default: async () => {} },
     "./processMentions": { processMentionsFromCommentText: async () => {} },
     "@/lib/ai/hyperAiConfirmation": { invalidateHyperAiCommentOrigin: async () => { calls.push(["invalidation"]); } },
     "@/lib/mcp/normalizeBlockHtml": { normalizeBlockHtml: text => text },
@@ -101,7 +101,7 @@ function harness({ userId = 42 } = {}) {
     "@/utils/controllers/notifications/visibleInboxScope": {},
   };
   async function request(route, query = {}, method = "GET") {
-    const handler = ["updateSeen", "getCount", "getCountByTask"].includes(route) ? asPagesHandler(load(`src/app/api/comments/${route}/route.ts`, route === "getCount" ? { ...mocks, "@/lib/flags": stubFlags({ "htpr-11146-hide-trashed-nested": true }) } : mocks))
+    const handler = ["updateSeen", "updateComment", "getCount", "getCountByTask", "getByTask"].includes(route) ? asPagesHandler(load(`src/app/api/comments/${route}/route.ts`, route === "getCount" ? { ...mocks, "@/lib/flags": stubFlags({ "htpr-11146-hide-trashed-nested": true }) } : mocks))
       : load(`src/pages/api/comments/${route}.ts`, mocks).default;
     const res = { headers: {}, send(value) { this.body = value; return this; }, setHeader(name, value) { this.headers[name] = value; },
       status(code) { this.statusCode = code; return this; }, json(value) { this.body = value; return this; } };

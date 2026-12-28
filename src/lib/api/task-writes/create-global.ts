@@ -69,43 +69,55 @@ const route = (requestStartedAt: number) => taskWriteRoute({
       return NextResponse.json({ message: "Invalid project id" }, { status: 400, headers: responseHeaders });
     }
     const userId = session.userId;
-    const currentUserRecord = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, displayName: true, photoURL: true, email: true },
-    });
-    if (!currentUserRecord) {
-      return NextResponse.json({ message: "Unauthorized" }, { status: 401, headers: responseHeaders });
-    }
-    const currentUser = currentUserRecord as IUser;
     const signedSession = verifySession(request.cookies ? request.cookies[SESSION_COOKIE] : parseCookies(request.headers.get("cookie") ?? "").get(SESSION_COOKIE));
     const actingAgent = resolveActingAgent({
       sessionAgentId: signedSession?.agentId ?? null,
       bodyAgentId: requestedAgentId,
     });
+    const agentId = actingAgent.ok ? actingAgent.agentId : null;
+    const [userRead, agentOwnerRead, agentOnBoardRead, projectRead] = await Promise.allSettled([
+      (async () => prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, displayName: true, photoURL: true, email: true },
+      }))(),
+      (async () => agentId ? getActiveAgentOwnerId(agentId) : null)(),
+      (async () => {
+        if (!agentId) return false;
+        const { isAgentOnBoard } = await import(
+          "@/utils/controllers/agents/boardMembers"
+        );
+        return isAgentOnBoard(Number(projectId), agentId);
+      })(),
+      (async () => actingAgent.ok ? prisma.project.findFirst({
+        where: {
+          id: projectId,
+          status: { not: "Deleted" },
+          ...taskWriteAccessWhere(userId, agentId, session.teamScope),
+        },
+        select: { id: true, name: true, title: true, status: true },
+      }) : null)(),
+    ]);
+    if (userRead.status === "rejected") throw userRead.reason;
+    const currentUserRecord = userRead.value;
+    if (!currentUserRecord) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401, headers: responseHeaders });
+    }
+    const currentUser = currentUserRecord as IUser;
     if (!actingAgent.ok) {
       return NextResponse.json({ message: actingAgent.message }, { status: actingAgent.status });
     }
-    const agentId = actingAgent.agentId;
     if (agentId) {
-      const agentOwnerId = await getActiveAgentOwnerId(agentId);
-      if (agentOwnerId !== session.userId) {
+      if (agentOwnerRead.status === "rejected") throw agentOwnerRead.reason;
+      if (agentOwnerRead.value !== session.userId) {
         return NextResponse.json({ message: "Forbidden" }, { status: 403, headers: responseHeaders });
       }
-      const { isAgentOnBoard } = await import(
-        "@/utils/controllers/agents/boardMembers"
-      );
-      if (!(await isAgentOnBoard(Number(projectId), agentId))) {
+      if (agentOnBoardRead.status === "rejected") throw agentOnBoardRead.reason;
+      if (!agentOnBoardRead.value) {
         return NextResponse.json({ message: "Forbidden" }, { status: 403, headers: responseHeaders });
       }
     }
-    const authorizedProject = await prisma.project.findFirst({
-      where: {
-        id: projectId,
-        status: { not: "Deleted" },
-        ...taskWriteAccessWhere(userId, agentId, session.teamScope),
-      },
-      select: { id: true, name: true, title: true, status: true },
-    });
+    if (projectRead.status === "rejected") throw projectRead.reason;
+    const authorizedProject = projectRead.value;
     if (!authorizedProject) {
       return NextResponse.json({ message: "Forbidden" }, { status: 403, headers: responseHeaders });
     }
@@ -195,7 +207,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         await saveWriterCustomFieldValues(taskId, customFields);
       }
       if (writerDueDate) {
-        const { cancelDueDateJob, scheduleDueDateJob } = await import("@/pages/api/queues/duedateQueue");
+        const { cancelDueDateJob, scheduleDueDateJob } = await import("@/utils/controllers/tasks/duedateQueue");
         await cancelDueDateJob(taskId, projectId);
         await scheduleDueDateJob({ taskId, projectId }, writerDueDate);
       }
@@ -560,7 +572,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         : Promise.resolve(),
       dueDate
         ? (async () => {
-            const { scheduleDueDateJob } = await import("@/pages/api/queues/duedateQueue");
+            const { scheduleDueDateJob } = await import("@/utils/controllers/tasks/duedateQueue");
             await scheduleDueDateJob(
               { taskId: newTask.id, projectId: newTask.projectId },
               new Date(dueDate),

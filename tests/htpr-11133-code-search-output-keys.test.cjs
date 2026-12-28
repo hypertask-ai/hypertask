@@ -57,9 +57,14 @@ test('close scores and a blank query keep every result up to the limit', () => {
 })
 
 test('held-out phrases reach the expected tool and action first', () => {
-  assert.equal(heldOutQueries.length, 22)
-  for (const { query, tool, action, forbidden = [] } of heldOutQueries) {
-    const { tools: hits } = search(query)
+  assert.equal(heldOutQueries.length, 24)
+  for (const { query, tool, action, guidance: expected, forbidden = [] } of heldOutQueries) {
+    const { tools: hits, guidance } = search(query)
+    if (tool === null) {
+      assert.deepEqual(hits, [], query)
+      assert.ok(guidance.startsWith(expected), query)
+      continue
+    }
     assert.deepEqual([hits[0].name, hits[0].matchedActions], [tool, [action]], query)
     for (const { name, matchedActions } of hits) {
       for (const banned of forbidden) assert.ok(!matchedActions.includes(banned), `"${query}" offers ${name} ${banned}`)

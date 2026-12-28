@@ -6,7 +6,7 @@ import prisma from "@/lib/prisma";
 import createTaskDueDateActivity from "@/utils/controllers/activities/createTaskDueDateActivity";
 import sendNotificationForTask from "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove";
 import { subMinutes } from "date-fns";
-import { cancelDueDateJob, scheduleDueDateJob } from "@/pages/api/queues/duedateQueue";
+import { cancelDueDateJob, scheduleDueDateJob } from "@/utils/controllers/tasks/duedateQueue";
 import { updateTaskSingle } from "@/utils/controllers/tasks/single";
 import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server";
 import { loadSessionUserRecord } from "@/lib/auth/sessionUserRecord";

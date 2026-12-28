@@ -10,11 +10,28 @@ const membersShare = async (userId: number, shareId: string) => {
         json: { message: "Missing required information", allowShare: false },
       };
     }
-    const user = await prisma.user.findUnique({
-      where: {
-        id: userId,
-      },
-    });
+    const [user, taskShared] = await Promise.all([
+      prisma.user.findUnique({
+        where: {
+          id: userId,
+        },
+        select: { id: true },
+      }),
+      prisma.taskSharing.findFirst({
+        relationLoadStrategy: "join",
+        where: {
+          id: shareId,
+        },
+        include: {
+          task: {
+            select: {
+              uniqueIndex: true,
+              status: true,
+            },
+          },
+        },
+      }),
+    ]);
 
     if (!user) {
       return {
@@ -22,21 +39,6 @@ const membersShare = async (userId: number, shareId: string) => {
         json: { message: "User not found", allowShare: false },
       };
     }
-
-    const taskShared = await prisma.taskSharing.findFirst({
-      relationLoadStrategy: "join",
-      where: {
-        id: shareId,
-      },
-      include: {
-        task: {
-          select: {
-            uniqueIndex: true,
-            status: true,
-          },
-        },
-      },
-    });
 
     if (taskShared && isShareLinkLive(taskShared)) {
       if (taskShared.shareType === "Domain") {
@@ -59,6 +61,7 @@ const membersShare = async (userId: number, shareId: string) => {
               },
             ],
           },
+          select: { id: true },
         });
 
         if (project) {

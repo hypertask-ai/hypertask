@@ -302,7 +302,7 @@ function loadUpdateController(
     },
     "../notifications/creation-service/createAndSendNotificationTaskMove": noop,
     "../description/common-description-create": noop,
-    "@/pages/api/queues/FAST/generateSummary": noop,
+    "@/lib/queues/generateSummary": noop,
     "../turbopuffer/turbopufferHelper": {
       upsertAllCommentsToTurbopuffer: noop,
       upsertTaskToTurbopuffer: async () => { noop(); await indexingGate; },
@@ -945,7 +945,7 @@ function loadMoveController({
         return Math.max(0, ...destinationIndices) + (++taskCount);
       },
     },
-    "@/pages/api/queues/duedateQueue": {
+    "@/utils/controllers/tasks/duedateQueue": {
       cancelDueDateJob: async () => {
         calls.queue += 1;
       },

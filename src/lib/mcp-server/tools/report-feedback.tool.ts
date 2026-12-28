@@ -5,7 +5,7 @@ import { validateMcpAuth } from '@/lib/mcp/auth'
 import type { UserId } from "@/lib/ids";
 import { getMcpExecutionContext } from '@/lib/mcp/operationContext'
 import { TOOL_METADATA } from '../config/tool-metadata'
-import { TOOL_ANNOTATIONS } from '../config/tool-annotations'
+import { TOOL_ANNOTATIONS } from '../tool-annotations'
 
 const OPERATION_ORIGIN = 'http://mcp.internal'
 

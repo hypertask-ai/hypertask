@@ -58,7 +58,7 @@ test("setDueDate broadcasts task:changed to open detail views", async () => {
     },
     "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove":
       { __esModule: true, default: async () => undefined },
-    "@/pages/api/queues/duedateQueue": {
+    "@/utils/controllers/tasks/duedateQueue": {
       cancelDueDateJob: async () => undefined,
       scheduleDueDateJob: async () => undefined,
     },

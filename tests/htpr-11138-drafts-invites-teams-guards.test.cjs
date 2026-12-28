@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { stubFlags } = require("./helpers/flags.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 const DELETE_DRAFTS_GUARD = "htpr-11138-delete-drafts-guard";
 
@@ -56,12 +57,14 @@ test("an autosave without a base timestamp still needs a reachable, live task", 
   const lookups = [];
   const upserts = [];
   const live = { id: 101, projectId: 15, status: "Normal", updatedAt: new Date(), createdAt: new Date(0) };
-  const autosave = (task) => send(load("drafts/updateDraft", {
-    task: { findFirst: async (args) => { lookups.push(args.where); return task; } },
-    drafts: { upsert: async (args) => { upserts.push(args); return args.create; } },
-  }, {
+  const autosave = (task) => send(callAppRoute(loadModule("src/app/api/drafts/updateDraft/route.ts", {
+    "@/lib/prisma": { default: {
+      task: { findFirst: async (args) => { lookups.push(args.where); return task; } },
+      drafts: { upsert: async (args) => { upserts.push(args); return args.create; } },
+    } },
+    "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
     "@/utils/controllers/projects/getAllIncludes": { taskWriteAccessWhere: () => access },
-  }), { content: "<p>x</p>", taskId: 101, type: "Comment", projectId: 999 });
+  })), { content: "<p>x</p>", taskId: 101, type: "Comment", projectId: 999 });
 
   for (const task of [null, { ...live, status: "Deleted" }]) {
     assert.deepEqual(await autosave(task), { status: 200, body: { skipped: true, stale: true } });
@@ -87,23 +90,32 @@ test("team requests answer 500 when the database or Stripe fails", async () => {
   assert.deepEqual(await send(create(fail, async () => ({ id: "cus_1" })), { teamTitle: "Acme" }), failed);
   assert.deepEqual(await send(create(async () => ({ id: "team-1", title: "Acme" }), fail), { teamTitle: "Acme" }), failed);
 
-  const lookup = load("teams/getByUserId", { team: { findFirst: fail } });
+  const lookup = callAppRoute(loadModule("src/app/api/teams/getByUserId/route.ts", {
+    "@/lib/prisma": { default: { team: { findFirst: fail } } },
+    "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
+  }));
   assert.deepEqual(await send(lookup, undefined, "GET"), { status: 500, body: { message: "Failed to load team" } });
 });
 
 test("resending an invite that no longer exists answers 404 and sends nothing", async () => {
   const effects = [];
   const record = (name) => async () => { effects.push(name); };
-  const handler = load("invite/reSendInvite", {
-    user: { findUnique: async () => ({ id: 7, displayName: "A", email: "a@example.test", userPicture: null }) },
-    invite: { findFirst: async () => null, create: record("create") },
-  }, {
-    "./cancelInvite": { cancelInvite: record("cancel") },
-    "./createInviteLink": { createNotification: record("notification"), generateInviteLink: record("link"), setViewSlug: () => undefined },
+  const handler = callAppRoute(loadModule("src/app/api/invite/reSendInvite/route.ts", {
+    "@/lib/prisma": { default: {
+      user: { findUnique: async () => ({ id: 7, displayName: "A", email: "a@example.test", userPicture: null }) },
+      invite: { findFirst: async () => null, create: record("create") },
+    } },
+    "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
+    "@/lib/auth/unverifiedEmailAccount": { unverifiedEmailAccount: async () => "allowed" },
+    "@/utils/controllers/getMemberAndOwnerForBoard": { default: async () => [7] },
+    "@/utils/controllers/projects/getAll": { getProjectViewInclude: () => ({}) },
+    "@/utils/helperFunctions/Views/ViewsHelperFunctions": { getViewFromProject: () => undefined },
+    "@/pages/api/invite/cancelInvite": { cancelInvite: record("cancel") },
+    "@/pages/api/invite/createInviteLink": { createNotification: record("notification"), generateInviteLink: record("link"), setViewSlug: () => undefined },
     "@/utils/controllers/notifications/sendNotification": { sendEmailNotification: record("email") },
     "@/lib/telemetry/analyticsIntents": { enqueueOutsideSaveAndProcessSoon: record("analytics") },
     "@/lib/telemetry/inviteAnalytics": { enqueueInviteSent: record("analytics") },
-  });
+  }));
   assert.deepEqual(await send(handler, { projectId: 20, email: "gone@example.test" }), { status: 404, body: { message: "Invite not found" } });
   assert.deepEqual(effects, []);
 });

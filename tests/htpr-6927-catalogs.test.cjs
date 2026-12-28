@@ -24,7 +24,7 @@ async function rpc(modules, tools, method, params, deferred = false, query = '')
 }
 
 test('every legacy, consolidated and discovery tool has top-level safety hints when ON', async () => {
-  const annotations = load('src/lib/mcp-server/config/tool-annotations.ts').TOOL_ANNOTATIONS
+  const annotations = load('src/lib/mcp-server/tool-annotations.ts').TOOL_ANNOTATIONS
   const flagAppendedChatTools = new Set(['hypertask_chat_inbox', 'hypertask_chat_reply'])
   assert.equal(Object.keys(annotations).length, legacy.filter((tool) => !flagAppendedChatTools.has(tool.name)).length + 2)
   for (const consolidated of [false, true]) {
@@ -40,12 +40,12 @@ test('every legacy, consolidated and discovery tool has top-level safety hints w
     }
   }
   assert.equal(annotations.hypertask_archive_agent.idempotentHint, true)
-  for (const name of ['import_skills', 'attach_files', 'create_task', 'update_task', 'add_comment_to_task', 'update_comment', 'agent_webhook']) assert.equal(annotations[`hypertask_${name}`].openWorldHint, true)
-  assert.equal(annotations.hypertask_get_tasks.openWorldHint, false)
+  for (const name of ['import_skills', 'attach_files', 'agent_webhook']) assert.equal(annotations[`hypertask_${name}`].openWorldHint, true)
+  for (const name of ['get_tasks', 'create_task', 'update_task', 'add_comment_to_task', 'update_comment']) assert.equal(annotations[`hypertask_${name}`].openWorldHint, false)
 })
 
 test('every tool with destructive schema or metadata actions is annotated conservatively', () => {
-  const { TOOL_ANNOTATIONS, annotationsForActions } = load('src/lib/mcp-server/config/tool-annotations.ts')
+  const { TOOL_ANNOTATIONS, annotationsForActions } = load('src/lib/mcp-server/tool-annotations.ts')
   const destructiveAction = /(?:^|_)(?:update|delete|remove|replace|archive|revoke|restore|unlink)(?:_|$)/
   const connected = load('src/lib/mcp-server/deferred-tools.ts').toolsForConnect(selectMcpTools(legacy, true, {}), true)
   const tools = [...selectMcpTools(legacy, false, {}), ...selectMcpTools(legacy, false, { agent: true }), ...connected]

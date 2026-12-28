@@ -3,6 +3,7 @@ import { internalServerProblem } from '@/lib/api/problemDetails'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
+import { parseInt32IdOrNaN } from '@/lib/mcp/parseInt32Id'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
@@ -26,13 +27,14 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
       )
     }
     const user = ctx.user;
-    const projectId = parseInt(params.projectId, 10)
+    const projectId = parseInt32IdOrNaN(params.projectId)
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
         {
           success: false,
           error: 'project_id must be a positive integer',
           details: { field: 'project_id', code: 'invalid_format' },
+          code: 'invalid_field',
         },
         { status: 400 }
       )
@@ -92,13 +94,14 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     const roleRefusal = await requireAgentWriteRole(ctx)
     if (roleRefusal) return roleRefusal
     const user = ctx.user;
-    const projectId = parseInt(params.projectId, 10)
+    const projectId = parseInt32IdOrNaN(params.projectId)
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
         {
           success: false,
           error: 'project_id must be a positive integer',
           details: { field: 'project_id', code: 'invalid_format' },
+          code: 'invalid_field',
         },
         { status: 400 }
       )

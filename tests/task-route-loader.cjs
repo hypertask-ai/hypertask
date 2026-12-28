@@ -13,7 +13,7 @@ function load(file, mocks = {}) {
     if (specifier in mocks) {
       let mock = mocks[specifier];
       if (specifier === "@/utils/controllers/projects/getAllIncludes" && !mock.blockedByRelationsInclude) {
-        mock = { blockedByRelationsInclude: blockingStubs.blockedByRelationsIncludeStub, ...mock };
+        mock = blockingStubs.mergeGetAllIncludesStub(mock);
       }
       return Object.hasOwn(mock, "default") ? { __esModule: true, ...mock } : mock;
     }

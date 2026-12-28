@@ -279,7 +279,7 @@ test("the inbox archive preview joins each message with its comment and ticket",
   const notification = {
     findMany: async (query) => {
       queries.push(query);
-      return query.select.comment ? [message] : [{ id: 1, taskId: 42 }];
+      return query.where.id.in?.includes(message.id) ? [message] : [];
     },
   };
   const { createInboxArchiveTool } = loadTool(
@@ -305,5 +305,5 @@ test("the inbox archive preview joins each message with its comment and ticket",
 
   assert.equal(result.confirmation_required, true);
   assert.deepEqual(result.notifications, [{ ...message, sibling: false }]);
-  assertJoinedOnce(queries.filter((query) => query.select.comment));
+  assert.deepEqual(queries.map((query) => query.relationLoadStrategy), ["join", "join"]);
 });

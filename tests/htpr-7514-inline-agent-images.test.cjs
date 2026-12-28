@@ -237,8 +237,8 @@ const surfaces = [
   ["src/lib/api/task-writes/create-global.ts", /content: storedDescription/],
   ["src/lib/api/task-writes/create.ts", /description: agentId \? await inlineAgentImagesForUser/],
   ["src/lib/api/task-writes/update.ts", /newTask.description = await inlineAgentImagesForUser/],
-  ["src/pages/api/comments/create.ts", /agentId\s*\?\s*await inlineAgentImagesForUser/],
-  ["src/pages/api/comments/updateComment.ts", /text: session.agentId \? await inlineAgentImagesForUser/],
+  ["src/app/api/comments/create/route.ts", /agentId\s*\?\s*await inlineAgentImagesForUser/],
+  ["src/app/api/comments/updateComment/route.ts", /text: session.agentId \? await inlineAgentImagesForUser/],
 ];
 for (const [file, pattern] of surfaces) test(`write surface uses shared rule: ${file}`, () => assert.match(read(file), pattern));
 
@@ -301,7 +301,7 @@ test("inline agent image entrypoints, upload transaction and prompts stay wired"
         "@/utils/controllers/getMemberAndOwnerForBoard": {},
         "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": {},
         "@/utils/controllers/activities/createArchiveActivity": {},
-        "@/pages/api/queues/duedateQueue": {},
+        "@/utils/controllers/tasks/duedateQueue": {},
         "@/utils/controllers/activities/createTaskDueDateActivity": {},
       };
       const { createCreateTaskTool } = load("src/lib/ai/tools/createTask.ts", stubs);

@@ -81,7 +81,11 @@ test("mention and assignment outbox rows share their domain transactions", () =>
   );
   assert.equal(
     (assignments.match(/persistAgentWebhookEvent\(tx,/g) ?? []).length,
-    2,
+    1,
+  );
+  assert.equal(
+    (assignments.match(/await persistAssignedWebhooks\(tx,/g) ?? []).length,
+    1,
   );
 
   assert.match(

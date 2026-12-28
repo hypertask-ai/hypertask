@@ -9,6 +9,7 @@ import {
   scheduleInboxReminderJob,
 } from "@/utils/controllers/reminders/inboxReminderJobs";
 import { logPersonal } from "@/utils/controllers/logs/quietPersonalLog";
+import { reminderBoardFinder } from "@/utils/controllers/reminders/reminderBoard";
 import { nextReminderRevision } from "@/utils/controllers/reminders/revision";
 import { userCanAccessTask } from "@/utils/controllers/tasks/assertTaskAccess";
 import { syncMyTasksSnoozeFromReminder } from "@/utils/controllers/tasks/myTasksSnooze";
@@ -20,7 +21,6 @@ const REMINDER_LOCK_CLASS = 1_446_420_610;
 const present = z.unknown().refine(Boolean);
 const requiredFieldsSchema = z.object({
   taskId: present,
-  projectId: present,
   remindAt: present,
   userId: z.unknown().optional(),
 });
@@ -40,16 +40,19 @@ export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = appTaskWriteHand
     await logPersonal(userId, "inboxReminder", { taskId: body.taskId ?? null, userId, outcome: "received" }, body);
 
     const required = requiredFieldsSchema.safeParse(body);
-    if (!required.success) return NextResponse.json({ message: "Missing Required Information" }, { status: 400 });
+    const findBoard = await reminderBoardFinder(session, body.projectId);
+    if (!required.success || !findBoard) return NextResponse.json({ message: "Missing Required Information" }, { status: 400 });
     if (required.data.userId != null && Number(required.data.userId) !== userId) {
       return NextResponse.json({ message: "Forbidden" }, { status: 403 });
     }
     if (!(await userCanAccessTask(userId, Number(required.data.taskId)))) {
       return NextResponse.json({ message: "Forbidden" }, { status: 403 });
     }
+    const boardId = await findBoard(Number(required.data.taskId));
+    if (!boardId) return NextResponse.json({ message: "Forbidden" }, { status: 403 });
 
     try {
-      const { taskId, projectId, remindAt: remindAtDate, reminderOption, remindTask } = reminderSchema.parse(body);
+      const { taskId, projectId, remindAt: remindAtDate, reminderOption, remindTask } = reminderSchema.parse({ ...body, projectId: boardId });
       const defaultInvoke = reminderOption ?? "DurationComplete";
       const reminder = await prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(${REMINDER_LOCK_CLASS}::int, ${taskId}::int)`
@@ -110,9 +113,11 @@ export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = appTaskWriteHand
         })
         return { reminder: saved, previous }
       })
-      await cancelInboxReminderJob(userId, taskId)
-      await cancelInboxReminderRevisionJob(reminder.previous)
-      await cancelLegacyInboxReminderJobIfSafe(userId, taskId)
+      await Promise.all([
+        cancelInboxReminderJob(userId, taskId),
+        cancelInboxReminderRevisionJob(reminder.previous),
+        cancelLegacyInboxReminderJobIfSafe(userId, taskId),
+      ])
       await scheduleInboxReminderJob(reminder.reminder, remindAtDate)
       return NextResponse.json(reminder.reminder);
     } catch (error) {

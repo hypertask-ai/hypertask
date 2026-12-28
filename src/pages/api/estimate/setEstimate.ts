@@ -137,8 +137,8 @@ const handler: NextApiHandler = async (req, res) => {
     });
     return res.status(result.status).json(result.body);
   } catch (error) {
-    console.error("[estimate/setEstimate] request failed");
-    return res.status(400).json({ message: JSON.stringify(error) });
+    console.error("[estimate/setEstimate] request failed", error instanceof Error ? error.name : "unknown");
+    return res.status(500).json({ message: "Internal server error" });
   }
 };
 

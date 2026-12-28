@@ -38,10 +38,11 @@ test("candidate code runs with a read-only token and pinned actions", () => {
   }
 });
 
-test("rigor is compared with the production commit the pull request merges into", () => {
+test("production's checker compares rigor with the production commit the pull request merges into", () => {
   assert.equal(workflow.jobs["rigor-no-regression"].steps[0].with["fetch-depth"], 2);
   assert.deepEqual(commands("rigor-no-regression"), [
     'git fetch --no-tags --depth=1 origin "+$(git rev-parse HEAD^1):refs/remotes/origin/production"',
+    "git checkout origin/production -- scripts/check-rigor.mjs",
     "node scripts/check-rigor.mjs --no-regression origin/production",
   ]);
 });

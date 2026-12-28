@@ -5,8 +5,7 @@ const test = require("node:test");
 const { JSDOM } = require("jsdom");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
-const { createJiti } = require("jiti");
-
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const readSource = (relativePath) =>
@@ -87,16 +86,6 @@ test("mobile commands select no row until the user searches", async () => {
       Object.getOwnPropertyDescriptor(global, name),
     ]),
   );
-  const statePath = path.join(root, "src/lib/state.tsx");
-  const storePath = path.join(root, "src/store/index.ts");
-  const userPath = path.join(root, "src/utils/getCurrentUser.ts");
-  const hookPath = path.join(root, "src/hooks/MultiPages/HTC/useHTC.tsx");
-  const previousModules = new Map(
-    [statePath, storePath, userPath, hookPath].map((filename) => [
-      filename,
-      require.cache[filename],
-    ]),
-  );
   let reactRoot;
 
   try {
@@ -104,35 +93,16 @@ test("mobile commands select no row until the user searches", async () => {
     global.document = dom.window.document;
     global.HTMLElement = dom.window.HTMLElement;
     global.IS_REACT_ACT_ENVIRONMENT = true;
-    delete require.cache[hookPath];
-    require.cache[statePath] = {
-      id: statePath,
-      filename: statePath,
-      loaded: true,
-      exports: {
+    const useHTC = loadModule("src/hooks/MultiPages/HTC/useHTC.tsx", {
+      "@/lib/state": {
         useRecoilState: (state) => React.useState(state.default),
       },
-    };
-    require.cache[storePath] = {
-      id: storePath,
-      filename: storePath,
-      loaded: true,
-      exports: {
+      "@/store": {
         currentProjectAtom: { default: null },
         frequentlyUsedHTCAton: { default: {} },
       },
-    };
-    require.cache[userPath] = {
-      id: userPath,
-      filename: userPath,
-      loaded: true,
-      exports: { getCurrentUserFromCookies: () => null },
-    };
-
-    const jiti = createJiti(__filename, {
-      alias: { "@": path.join(root, "src") },
-    });
-    const useHTC = jiti(hookPath).default;
+      "@/utils/getCurrentUser": { getCurrentUserFromCookies: () => null },
+    }).default;
     const commandGroups = [{
       group: "Board",
       commandLists: [{
@@ -175,10 +145,6 @@ test("mobile commands select no row until the user searches", async () => {
     try {
       if (reactRoot) await React.act(async () => reactRoot.unmount());
     } finally {
-      for (const [filename, previous] of previousModules) {
-        if (previous === undefined) delete require.cache[filename];
-        else require.cache[filename] = previous;
-      }
       dom.window.close();
       for (const [name, descriptor] of previousGlobals) {
         if (descriptor === undefined) delete global[name];
@@ -191,13 +157,10 @@ test("mobile commands select no row until the user searches", async () => {
 function sourceCallback(source, startText, endText, hook, bindings) {
   const start = source.indexOf(startText), end = source.indexOf(endText, start);
   assert.ok(start >= 0 && end > start, `missing ${startText}`);
-  const js = require("typescript").transpileModule(source.slice(start, end), {
-    compilerOptions: { target: 7 },
-  }).outputText;
   let callback;
-  new Function(hook, ...Object.keys(bindings), js)(
-    (fn) => { callback = fn; return fn; }, ...Object.values(bindings),
-  );
+  loadSource(source.slice(start, end), {}, {
+    globals: { [hook]: (fn) => { callback = fn; return fn; }, ...bindings },
+  });
   return callback;
 }
 
@@ -268,14 +231,14 @@ test("cold proxy keeps Escape and the existing platform Ctrl/Cmd+K dismissal", (
     ts.forEachChild(node, visit);
   };
   visit(tree); assert.ok(handlerSource);
-  const js = ts.transpileModule(`return (${handlerSource});`, { compilerOptions: { target: 7 } }).outputText;
+  const createHandler = loadSource(`module.exports = (isApple, setShowCommands) => (${handlerSource});`);
   for (const [isApple, key, ctrlKey, metaKey, closes] of [
     [false, "Escape", false, false, true], [false, "k", true, false, true],
     [true, "k", false, true, true], [false, "k", false, false, false],
     [true, "k", true, false, false],
   ]) {
     let show = true, prevented = false;
-    const handler = new Function("isApple", "setShowCommands", js)(isApple, (update) => { show = update({ show: true }).show; });
+    const handler = createHandler(isApple, (update) => { show = update({ show: true }).show; });
     handler({ key, ctrlKey, metaKey, preventDefault: () => { prevented = true; } });
     assert.equal(show, !closes); assert.equal(prevented, closes);
   }

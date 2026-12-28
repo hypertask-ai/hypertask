@@ -32,7 +32,7 @@ const boardCommands = () => commandHarness("src/components/boardCommandActions.t
   "@/utils/helperFunctions/Views/ViewsHelperFunctions": {}, "@/utils/triageDestination": {}, "@/lib/taskTemplatePrefill": {},
 }));
 const generalCommands = () => commandHarness("src/components/generalCommandActions.ts", "createGeneralCommandActions", (saving) => ({
-  axios: { default: { post: () => saving } }, "@/lib/api/typedClient": {}, "@/models/enums": {},
+  axios: {}, "@/lib/httpClient": { postJson: async () => (await saving).data }, "@/lib/api/typedClient": {}, "@/models/enums": {},
   "@/utils/api/Homepage": {}, "@/utils/api/Inbox": {}, "@/lib/tutorial/learnTutorialState": {}, "@/lib/constants": {},
   "@/utils/helperFunctions/Views/ViewsHelperFunctions": {},
   "@/hooks/Task Detail/useTimeTracking": { boardRunningTimersQueryKey: (id) => ["timers", id] },

@@ -16,30 +16,25 @@ export async function requireAnnouncementAdmin(
   req: NextApiRequest,
   res: NextApiResponse,
 ): Promise<boolean> {
-  const authorization = req.headers.authorization;
-  if (typeof authorization !== "string") {
-    res.status(401).json({ error: "Unauthorized" });
-    return false;
-  }
+  const denial = await announcementAdminDenial(req.headers.authorization);
+  if (denial) res.status(denial.status).json({ error: denial.error });
+  return !denial;
+}
 
-  if (hasOwnerCliCredential(authorization)) return true;
+export async function announcementAdminDenial(authorization: string | null | undefined) {
+  const unauthorized = { status: 401, error: "Unauthorized" };
+  if (typeof authorization !== "string") return unauthorized;
+
+  if (hasOwnerCliCredential(authorization)) return null;
 
   const match = authorization.match(/^Bearer\s+(\S+)$/);
-  if (!match) {
-    res.status(401).json({ error: "Unauthorized" });
-    return false;
-  }
+  if (!match) return unauthorized;
 
   try {
     const { getAuth } = await import("@/lib/firebase-admin");
     const claims = await getAuth().verifyIdToken(match[1], true);
-    if (claims.admin !== true) {
-      res.status(403).json({ error: "Forbidden" });
-      return false;
-    }
-    return true;
+    return claims.admin === true ? null : { status: 403, error: "Forbidden" };
   } catch {
-    res.status(401).json({ error: "Unauthorized" });
-    return false;
+    return unauthorized;
   }
 }

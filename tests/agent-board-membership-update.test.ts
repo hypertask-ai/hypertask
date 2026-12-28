@@ -11,7 +11,6 @@ const { AgentBoardUpdateError, parseAgentBoardUpdateBody, updateOwnedAgentBoards
       '@/lib/agents/crossTeam': { crossTeamAgentsEnabled: async () => false },
       '@/lib/flags': require('./helpers/flags.cjs').stubFlags({
         'htpr-10265-agent-self-join': false,
-        'htpr-10287-device-login-unpin': false,
       }),
       '@/lib/auth/agentScope': require('./helpers/agent-board-scope.cjs').enforcedScope,
     },

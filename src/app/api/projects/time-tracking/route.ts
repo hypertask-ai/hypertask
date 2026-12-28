@@ -28,7 +28,10 @@ export async function POST(request: NextRequest) {
   }
 
   const parsed = timeTrackingBodySchema.safeParse(
-    await request.json().catch(() => null)
+    await request.json().catch((error: unknown) => {
+      console.warn("[projects/time-tracking] Unreadable request body", error instanceof Error ? error.name : "unknown");
+      return null;
+    })
   );
   if (!parsed.success) {
     return NextResponse.json(

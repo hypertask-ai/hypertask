@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { loadModule } = require("./helpers/loadModule.cjs");
+const { asPagesHandler, loadModule } = require("./helpers/loadModule.cjs");
 
 const CREATOR = 7;
 const ASSIGNEE = 8;
@@ -77,10 +77,10 @@ function loadInvokeDueDate(database) {
 }
 
 function loadDueDateQueue(invokeDueDate) {
-  const { default: handler } = loadModule("src/pages/api/queues/duedateQueue.ts", {
-    "@/lib/qstash": { withQstashSignature: (run) => run },
+  const handler = asPagesHandler(loadModule("src/app/api/queues/duedateQueue/route.ts", {
+    "@/lib/qstash": { withQstashSignatureAppRouter: (run) => run },
     "@/utils/controllers/tasks/invokeDueDate": { default: invokeDueDate },
-  });
+  }));
   return async () => {
     const response = {};
     await handler({ body: JOB }, {

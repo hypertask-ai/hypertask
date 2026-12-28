@@ -5,7 +5,9 @@ import { createTaskCore } from "./createTaskCore";
 import { isRecurrenceRule, nextOccurrence } from "@/lib/recurrence";
 import { columnRoleFor } from "@/lib/mcp/boards/columnRole";
 import { broadcastBoardChange } from "@/lib/realtime/server";
-import { scheduleDueDateJob } from "@/pages/api/queues/duedateQueue";
+import { scheduleDueDateJob } from "@/utils/controllers/tasks/duedateQueue";
+
+class RecurrenceAlreadyClaimedError extends Error {}
 
 export async function spawnNextRecurrence(
   taskId: number,
@@ -43,12 +45,6 @@ export async function spawnNextRecurrence(
   if (!target) return null;
   const liveLabelIds = liveLabels.map((label) => label.id);
 
-  const claimed = await prisma.task.updateMany({
-    where: { id: taskId, recurrence: rule },
-    data: { recurrence: null },
-  });
-  if (claimed.count !== 1) return null;
-
   const nextDue = nextOccurrence(
     rule,
     task.dueDate ?? anchorDate ?? new Date(),
@@ -83,16 +79,26 @@ export async function spawnNextRecurrence(
       labelIds: liveLabelIds,
       createDrafts: false,
       updateTeamActivity: false,
+      claimInTx: async (tx) => {
+        const claimed = await tx.task.updateMany({
+          where: { id: taskId, recurrence: rule },
+          data: { recurrence: null },
+        });
+        if (claimed.count !== 1) throw new RecurrenceAlreadyClaimedError();
+      },
     }));
   } catch (error) {
-    await prisma.task
-      .updateMany({
-        where: { id: taskId, recurrence: null },
-        data: { recurrence: rule, ...(!task.dueDate && anchorDate ? { dueDate: anchorDate } : {}) },
-      })
-      .catch((restoreError: unknown) => {
-        console.warn("[spawn-recurrence] Could not restore the recurrence rule after a failed spawn", restoreError instanceof Error ? restoreError.message : String(restoreError));
-      });
+    if (error instanceof RecurrenceAlreadyClaimedError) return null;
+    if (!task.dueDate && anchorDate) {
+      await prisma.task
+        .updateMany({
+          where: { id: taskId, recurrence: rule, dueDate: null },
+          data: { dueDate: anchorDate },
+        })
+        .catch((restoreError: unknown) => {
+          console.warn("[spawn-recurrence] Could not restore the due date after a failed spawn", restoreError instanceof Error ? restoreError.message : String(restoreError));
+        });
+    }
     if (isPlanLimitReachedError(error)) {
       await notifyPlanLimitOwner({
         projectId: task.projectId,

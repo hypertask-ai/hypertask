@@ -53,7 +53,7 @@ test("server model selection replaces a saved or requested retired model with th
       file,
     );
   }
-  const features = read("src/pages/api/teams/aiFeatureModels.ts");
+  const features = read("src/utils/controllers/teams/aiFeatureModelsLogic.ts");
   for (const key of ["savedModelKey", "selectedModelKey", "resolved.modelKey"]) {
     assert.ok(features.includes(`isGrokGemini4ModelKey(${key})`), key);
   }

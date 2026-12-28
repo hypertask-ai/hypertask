@@ -3,7 +3,6 @@ import { ownerTeamWhere } from '@/lib/agents/crossTeam'
 import type { GuardClient } from '@/lib/db/guardedWrite'
 import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_10265_AGENT_SELF_JOIN_FLAG } from '@/lib/flags/definitions/htpr-10265-agent-self-join'
-import { HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG } from '@/lib/flags/definitions/htpr-10287-device-login-unpin'
 import { HTPR_9625_AGENTS_JOIN_BOARDS_FLAG } from '@/lib/flags/definitions/htpr-9625-agents-join-boards'
 import type { AgentId, ProjectId, TeamId, UserId } from "@/lib/ids"
 
@@ -56,9 +55,8 @@ export async function allowAgentSelfJoin(
     select: SELF_JOIN_AGENT_SELECT,
   })
   if (!agent) return refused(projectIds[0])
-  const deviceUnpinned = await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, userId)
   let unpinnedDeviceAgent = false
-  if (deviceUnpinned) unpinnedDeviceAgent = expanded && Boolean(agent.devicePairingId || agent.issuedDevicePairing)
+  unpinnedDeviceAgent = expanded && Boolean(agent.devicePairingId || agent.issuedDevicePairing)
   if (agent.credentialTeamAccessBinding && !agent.credentialTeamId && !unpinnedDeviceAgent) return refused(projectIds[0])
 
   if (expanded) {

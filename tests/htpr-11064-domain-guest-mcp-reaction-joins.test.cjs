@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 function createResponse() {
   return {
@@ -18,10 +19,9 @@ function createResponse() {
 function loadUpdateAllowedDomains(ownerUserId) {
   const reads = [];
   const updates = [];
-  const { default: handler } = loadModule(
-    "src/pages/api/teams/updateAllowedDomains.ts",
+  const handler = callAppRoute(loadModule(
+    "src/app/api/teams/updateAllowedDomains/route.ts",
     {
-      "@/lib/auth/desktopCliTokenUser": { logDesktopCliResponse: () => {} },
       "@/lib/auth/getSessionUser": {
         getSessionUser: async () => ({ userId: 7 }),
       },
@@ -39,7 +39,7 @@ function loadUpdateAllowedDomains(ownerUserId) {
         },
       },
     },
-  );
+  ));
   return { handler, reads, updates };
 }
 

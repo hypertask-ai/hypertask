@@ -214,7 +214,8 @@ export const Section = ({
           setTaskModuleFailed(false);
           setTaskModuleReady(true);
         })
-        .catch(() => {
+        .catch((error: unknown) => {
+          console.warn("[board] Could not load the card code", error instanceof Error ? error.name : "unknown");
           if (cancelled) return;
           if (attempt === 0) {
             retryTimer = setTimeout(() => preloadTask(1), 1_500);

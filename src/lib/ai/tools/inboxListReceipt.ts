@@ -25,9 +25,12 @@ export async function inboxListCoversBatch(
   notificationIds: number[]
 ) {
   const redis = await getRedis();
+  const uniqueTokens = [...new Set(tokens)];
+  const storedValues = await Promise.all(
+    uniqueTokens.map((token) => redis.get(receiptKey(userId, sessionId, token)))
+  );
   const listed = new Set<number>();
-  for (const token of new Set(tokens)) {
-    const stored = await redis.get(receiptKey(userId, sessionId, token));
+  for (const stored of storedValues) {
     if (!stored) return false;
     const ids = receiptIds.parse(JSON.parse(stored));
     for (const id of ids) listed.add(id);

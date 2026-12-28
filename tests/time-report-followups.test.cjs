@@ -287,6 +287,8 @@ test("time reports limit plain members to their own entries (HTPR-4228)", async 
     "getProjectWhere",
     "elapsedSeconds",
     "recordAgentBoardScopeMiss",
+    "isFeatureEnabled",
+    "HTPR_11134_WITH_PROJECT_ACCESS_FLAG",
     javascript
   )(
     loaded,
@@ -309,7 +311,9 @@ test("time reports limit plain members to their own entries (HTPR-4228)", async 
     },
     () => ({}),
     () => 0,
-    () => {}
+    () => {},
+    async () => false,
+    "htpr-11134-with-project-access"
   );
 
   const visible = await loaded.exports.listReport(6);
@@ -342,6 +346,8 @@ test("without other-user scope the report query is pinned to the caller", async 
     "prisma",
     "getProjectWhere",
     "elapsedSeconds",
+    "isFeatureEnabled",
+    "HTPR_11134_WITH_PROJECT_ACCESS_FLAG",
     javascript
   )(
     loaded,
@@ -356,7 +362,9 @@ test("without other-user scope the report query is pinned to the caller", async 
       project: { findMany: async () => [] },
     },
     () => ({}),
-    () => 0
+    () => 0,
+    async () => false,
+    "htpr-11134-with-project-access"
   );
 
   await loaded.exports.listReport(6, { filterUserId: 7 });
@@ -382,6 +390,9 @@ test("administered boards come from the report scope", async () => {
     "exports",
     "prisma",
     "getProjectWhere",
+    "withProjectAccess",
+    "isFeatureEnabled",
+    "HTPR_11134_WITH_PROJECT_ACCESS_FLAG",
     javascript
   )(
     loaded,
@@ -394,15 +405,19 @@ test("administered boards come from the report scope", async () => {
         },
       },
     },
-    () => ({})
+    () => ({ OR: [{ id: 15 }] }),
+    (access, extra) => ({ access, extra }),
+    async () => true,
+    "htpr-11134-with-project-access"
   );
 
   assert.deepEqual(
     await loaded.exports.administeredProjectIds(6, { teamId: "t1" }),
     [15, 16]
   );
-  assert.equal(capturedWhere.teamId, "t1");
-  assert.deepEqual(capturedWhere.OR, [
+  assert.deepEqual(capturedWhere.access, { OR: [{ id: 15 }] });
+  assert.equal(capturedWhere.extra.teamId, "t1");
+  assert.deepEqual(capturedWhere.extra.OR, [
     { ownerId: 6 },
     {
       members: {
@@ -412,11 +427,14 @@ test("administered boards come from the report scope", async () => {
   ]);
 
   const empty = { exports: {} };
-  new Function("module", "exports", "prisma", "getProjectWhere", javascript)(
+  new Function("module", "exports", "prisma", "getProjectWhere", "withProjectAccess", "isFeatureEnabled", "HTPR_11134_WITH_PROJECT_ACCESS_FLAG", javascript)(
     empty,
     empty.exports,
     { project: { findMany: async () => [] } },
-    () => ({})
+    () => ({}),
+    (access, extra) => ({ access, extra }),
+    async () => true,
+    "htpr-11134-with-project-access"
   );
   assert.deepEqual(await empty.exports.administeredProjectIds(6), []);
 });

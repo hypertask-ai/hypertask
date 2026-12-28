@@ -8,11 +8,12 @@ import { applyColumnVisibility, isColumnVisibleInView } from "@/utils/controller
 import { withLockedTeamAiSettings } from "@/utils/controllers/teams/updateTeamAiSettingsAtomically";
 import { decryptByokSecret } from "@/lib/crypto/byokCipher";
 import { parseCustomEndpointConfig } from "@/lib/ai/customEndpoint";
-import { readWhenEnabled } from "./settledReads";
+import { readWhenEnabled, settledValue } from "./settledReads";
 import type { ColumnVisibilitySnapshot, SettingChange, SettingsScope } from "./catalog";
 type TeamChange = Extract<SettingChange, { kind: "team-area" }>;
 type Receipt = { id: string; userId: UserId | number; proposalId: string; action: string };
 type Tx = Prisma.TransactionClient;
+export type TeamAreaState = { label: string; value: boolean; teamId?: TeamId | string };
 type ColumnStore = Pick<Tx, "project" | "section" | "view" | "user_Project_View">;
 type ViewColumnEntry = { id?: number; sectionId?: SectionId | number; section_title?: string; title?: string; ranking?: string; visibility?: boolean };
 const stale = "This setting changed since the preview. Ask for a fresh proposal.", unavailable = "These team settings are not available for your account.";
@@ -92,7 +93,7 @@ export async function readTeamAreaPage(userId: UserId | number, scope: SettingsS
   if (scope.section === "webhooks") return { webhooks: await prisma.webhookSubscription.findMany({ where: webhookWhere(teamId), select: { id: true, active: true }, orderBy: { id: "asc" } }) };
   return { keys: await prisma.betterAuthApiKey.findMany({ where: { teamId }, select: { id: true, name: true, enabled: true }, orderBy: { id: "asc" } }) };
 }
-export async function readTeamArea(userId: UserId | number, scope: SettingsScope, change: TeamChange) {
+export async function readTeamAreaState(userId: UserId | number, scope: SettingsScope, change: TeamChange): Promise<TeamAreaState> {
   const enabled = isFeatureEnabled(HTPR_9282_TEAM_SETTINGS_CHAT_FLAG, userId);
   if (change.area === "notification-default") {
     const settings = await readWhenEnabled(enabled, async () => {
@@ -102,11 +103,16 @@ export async function readTeamArea(userId: UserId | number, scope: SettingsScope
     if (!settings) throw new Error("User settings not found"); return { label: "Email notifications", value: settings.notification };
   }
   if (change.area === "column") {
-    const { sectionId, projectId } = await readWhenEnabled(enabled, async () => {
-      const openProjectId = requireProjectId(scope), sectionId = numericId(change.target);
-      return { sectionId, projectId: (await board(userId, openProjectId)).id };
+    const { column, view } = await readWhenEnabled(enabled, async () => {
+      const projectId = requireProjectId(scope), sectionId = numericId(change.target);
+      const [boardRead, columnRead, viewRead] = await Promise.allSettled([
+        board(userId, projectId),
+        prisma.section.findFirst({ where: { id: sectionId, projectId, deleted: false }, ...sectionSelect }),
+        applicableView(prisma, userId, projectId),
+      ]);
+      settledValue(boardRead);
+      return { column: settledValue(columnRead), view: settledValue(viewRead) };
     }, refuseUnavailable);
-    const [column, view] = await Promise.all([prisma.section.findFirst({ where: { id: sectionId, projectId, deleted: false }, ...sectionSelect }), applicableView(prisma, userId, projectId)]);
     if (!column) throw new Error("Column not found."); return { label: `${column.section_title} column visible`, value: columnVisibleIn(view?.board_columns_view, column.id, column.visibility) };
   }
   if (change.area === "skill") {
@@ -118,27 +124,31 @@ export async function readTeamArea(userId: UserId | number, scope: SettingsScope
   }
   const project = await readWhenEnabled(enabled, async () => owned(userId, requireProjectId(scope)), refuseUnavailable), teamId = project.team.id;
   if (change.area === "ai-model") {
-    if (!isAiProviderKey(change.target)) throw new Error("Unknown AI provider."); return { label: `${AI_PROVIDERS.find((provider) => provider.key === change.target)?.label ?? change.target} models`, value: resolveTeamProviderEnabled(project.team.aiProviderSettings, change.target) };
+    if (!isAiProviderKey(change.target)) throw new Error("Unknown AI provider."); return { label: `${AI_PROVIDERS.find((provider) => provider.key === change.target)?.label ?? change.target} models`, value: resolveTeamProviderEnabled(project.team.aiProviderSettings, change.target), teamId };
   }
   if (change.area === "ai-key") {
     if (!isByokProviderKey(change.target)) throw new Error("Unknown AI key.");
     const key = await prisma.teamByokApiKey.findFirst({ where: { teamId, provider: change.target }, select: { enabled: true, provider: true } });
-    if (!key) throw new Error("Add the key on the Bring your own key page first."); return { label: `${key.provider} key enabled`, value: key.enabled };
+    if (!key) throw new Error("Add the key on the Bring your own key page first."); return { label: `${key.provider} key enabled`, value: key.enabled, teamId };
   }
   if (change.area === "integration") {
     const hook = await prisma.webhookSubscription.findFirst({ where: { id: change.target, ...webhookWhere(teamId) }, select: { active: true } });
-    if (!hook) throw new Error("Webhook not found."); return { label: "Webhook active", value: hook.active };
+    if (!hook) throw new Error("Webhook not found."); return { label: "Webhook active", value: hook.active, teamId };
   }
   const token = await prisma.betterAuthApiKey.findFirst({ where: { id: numericId(change.target), teamId }, select: { name: true, enabled: true } });
-  if (!token) throw new Error("Management key not found."); return { label: `${token.name || "Management key"} enabled`, value: token.enabled };
+  if (!token) throw new Error("Management key not found."); return { label: `${token.name || "Management key"} enabled`, value: token.enabled, teamId };
 }
-export async function applyTeamArea(userId: UserId | number, scope: SettingsScope, change: TeamChange, expected: boolean, next: boolean, operation?: Receipt, restore?: ColumnVisibilitySnapshot): Promise<ColumnVisibilitySnapshot | undefined> {
-  const current = await readTeamArea(userId, scope, change); if (current.value !== expected) throw new Error(stale);
+export async function readTeamArea(userId: UserId | number, scope: SettingsScope, change: TeamChange) {
+  const { label, value } = await readTeamAreaState(userId, scope, change);
+  return { label, value };
+}
+export async function applyTeamArea(userId: UserId | number, scope: SettingsScope, change: TeamChange, expected: boolean, next: boolean, operation?: Receipt, restore?: ColumnVisibilitySnapshot, preRead?: TeamAreaState): Promise<ColumnVisibilitySnapshot | undefined> {
+  const current = preRead ?? await readTeamAreaState(userId, scope, change); if (current.value !== expected) throw new Error(stale);
   if (change.area === "notification-default") { await one((tx) => tx.userSetting.updateMany({ where: { userId, notification: expected }, data: { notification: next } }), operation); return undefined; }
   const projectId = scope.projectId; if (!projectId) throw new Error("Select a board first.");
   if (change.area === "column") return applyColumnChange(userId, projectId, numericId(change.target), expected, next, operation, restore);
   if (change.area === "skill") { await one((tx) => tx.aI_Skill.updateMany({ where: { id: numericId(change.target), userId, projectId: null, enabled: expected }, data: { enabled: next } }), operation); return undefined; }
-  const teamId = (await owned(userId, projectId)).team.id;
+  const teamId = current.teamId; if (!teamId) throw new Error(unavailable);
   const audit = (receipt: Receipt) => teamAuditRow(receipt, teamId, current.label, change, expected, next);
   if (change.area === "ai-model") {
     if (!isAiProviderKey(change.target)) throw new Error("Unknown AI provider."); const provider = change.target;
@@ -162,10 +172,10 @@ export async function applyTeamArea(userId: UserId | number, scope: SettingsScop
           if (!config?.gdprCompliant) throw new Error("Confirm the custom endpoint operates under an EU/US data agreement before using it in GDPR safe mode");
         }
       }
-      if ((await tx.teamByokApiKey.updateMany({ where: { teamId, provider, enabled: expected }, data: { enabled: next, ...(next ? {} : { alwaysUse: false }) } })).count !== 1) throw new Error(stale);
-      const aiProvider = getAiProviderByByokKey(provider);
-      const key = next && aiProvider ? await tx.teamByokApiKey.findFirst({ where: { teamId, provider }, select: { enabled: true, ciphertext: true } }) : null;
-      if (aiProvider && key?.enabled && key.ciphertext?.trim()) await tx.team.update({ where: { id: teamId }, data: { aiProviderSettings: providerSettings(current, aiProvider.key, true) as Prisma.InputJsonValue } });
+      const updated = await tx.teamByokApiKey.updateManyAndReturn({ where: { teamId, provider, enabled: expected }, data: { enabled: next, ...(next ? {} : { alwaysUse: false }) }, select: { enabled: true, ciphertext: true } });
+      if (updated.length !== 1) throw new Error(stale);
+      const aiProvider = getAiProviderByByokKey(provider), key = updated[0];
+      if (aiProvider && key.enabled && key.ciphertext?.trim()) await tx.team.update({ where: { id: teamId }, data: { aiProviderSettings: providerSettings(current, aiProvider.key, true) as Prisma.InputJsonValue } });
       if (operation) await record(tx, operation, audit);
     });
     return undefined;

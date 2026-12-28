@@ -1,5 +1,6 @@
 import type { ProjectId, SectionId } from '@/lib/ids'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
+import { parseInt32IdOrNaN } from '@/lib/mcp/parseInt32Id'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRole } from '@/lib/mcp/agents/scopes'
@@ -47,8 +48,8 @@ export async function PATCH(
       if (roleError) return roleError
     }
     const user = ctx.user;
-    const projectId: ProjectId | number = parseInt(params.projectId)
-    const sectionId: SectionId | number = parseInt(params.sectionId)
+    const projectId: ProjectId | number = parseInt32IdOrNaN(params.projectId)
+    const sectionId: SectionId | number = parseInt32IdOrNaN(params.sectionId)
 
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
@@ -56,7 +57,8 @@ export async function PATCH(
           success: false,
           error: 'Validation error',
           message: 'projectId must be a positive integer',
-          details: { field: 'projectId', code: 'invalid_format' }
+          details: { field: 'projectId', code: 'invalid_format' },
+          code: 'invalid_field'
         },
         { status: 400 }
       )
@@ -68,7 +70,8 @@ export async function PATCH(
           success: false,
           error: 'Validation error',
           message: 'sectionId must be a positive integer',
-          details: { field: 'sectionId', code: 'invalid_format' }
+          details: { field: 'sectionId', code: 'invalid_format' },
+          code: 'invalid_field'
         },
         { status: 400 }
       )
@@ -97,7 +100,7 @@ export async function PATCH(
     const title = typeof body?.title === 'string' ? body.title.trim() : undefined
     const moveAfterSectionId =
       body?.move_after_section_id != null
-        ? parseInt(String(body.move_after_section_id))
+        ? parseInt32IdOrNaN(body.move_after_section_id)
         : undefined
 
     const isDoneProvided = typeof body === 'object' && body !== null && 'is_done' in body
@@ -254,8 +257,8 @@ export async function DELETE(
       if (roleError) return roleError
     }
     const user = ctx.user;
-    const projectId: ProjectId | number = parseInt(params.projectId)
-    const sectionId: SectionId | number = parseInt(params.sectionId)
+    const projectId: ProjectId | number = parseInt32IdOrNaN(params.projectId)
+    const sectionId: SectionId | number = parseInt32IdOrNaN(params.sectionId)
 
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
@@ -263,7 +266,8 @@ export async function DELETE(
           success: false,
           error: 'Validation error',
           message: 'projectId must be a positive integer',
-          details: { field: 'projectId', code: 'invalid_format' }
+          details: { field: 'projectId', code: 'invalid_format' },
+          code: 'invalid_field'
         },
         { status: 400 }
       )
@@ -275,7 +279,8 @@ export async function DELETE(
           success: false,
           error: 'Validation error',
           message: 'sectionId must be a positive integer',
-          details: { field: 'sectionId', code: 'invalid_format' }
+          details: { field: 'sectionId', code: 'invalid_format' },
+          code: 'invalid_field'
         },
         { status: 400 }
       )

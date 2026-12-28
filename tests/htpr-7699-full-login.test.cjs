@@ -115,7 +115,7 @@ test("a revoked signed cookie cannot borrow a valid desktop token", async () => 
   assert.equal(await h.session.getSessionUser(headers), null);
 });
 
-for (const file of ["src/app/api/tasks/createGlobally/route.ts", "src/app/api/drafts/archiveDraft/route.ts", "src/pages/api/members/getAllTeamMembers.ts"]) {
+for (const file of ["src/app/api/tasks/createGlobally/route.ts", "src/app/api/drafts/archiveDraft/route.ts", "src/app/api/members/getAllTeamMembers/route.ts"]) {
   test(`${file}: real shared login reaches validation; missing and agent credentials stay refused`, async () => {
     const method = file.includes("getAllTeamMembers") ? "GET" : "POST";
     const h = fixture();

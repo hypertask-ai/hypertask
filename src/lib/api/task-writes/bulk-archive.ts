@@ -5,7 +5,7 @@ import { taskWriteRoute } from "./route";
 import prisma from "@/lib/prisma";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { lockAgentMutationFence } from "@/lib/mcp/tasks/agentMutationFence";
-import { cancelDueDateJob } from "@/pages/api/queues/duedateQueue";
+import { cancelDueDateJob } from "@/utils/controllers/tasks/duedateQueue";
 import { spawnNextRecurrence } from "@/utils/controllers/tasks/spawnRecurrence";
 import { upsertTaskToTurbopuffer, upsertAllCommentsToTurbopuffer } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 import sendNotificationForTask from "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove";
@@ -14,7 +14,7 @@ import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server
 import { persistBoardWebhookEvent, publishBoardWebhookDeliveries } from "@/lib/mcp/webhooks/outbox";
 import { persistAgentTaskUpdatedWebhook, publishAgentWebhookDeliveries } from "@/lib/agentWebhooks/outbox";
 import type { WebhookTaskChanges } from "@/lib/mcp/webhooks/events";
-import scheduleTaskSummaryGeneration from "@/pages/api/queues/FAST/generateSummary";
+import scheduleTaskSummaryGeneration from "@/lib/queues/generateSummary";
 
 const positiveId = z.number().int().positive();
 export const POST = taskWriteRoute({

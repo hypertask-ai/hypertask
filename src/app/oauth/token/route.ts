@@ -15,7 +15,6 @@ import {
   HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG,
   isFeatureEnabled,
 } from '@/lib/flags'
-import { HTPR_10376_LOCK_AGENT_OAUTH_SCOPE_FLAG } from '@/lib/flags/definitions/htpr-10376-lock-agent-oauth-scope'
 import { HTPR_10709_MCP_OAUTH_REFRESH_FLAG } from '@/lib/flags/definitions/htpr-10709-mcp-oauth-refresh'
 import { HTPR_11126_OAUTH_INPUT_CORS_FLAG } from '@/lib/flags/definitions/htpr-11126-oauth-input-cors'
 import { hasNulByte, invalidRequest, openCorsPreflight, readFormBody, withOpenCors } from '@/lib/net/publicFormEndpoint'
@@ -439,8 +438,7 @@ async function exchangeToken(request: NextRequest, strictInput: boolean) {
       )
     }
 
-    const lockAgentOAuthScope = await isFeatureEnabled(HTPR_10376_LOCK_AGENT_OAUTH_SCOPE_FLAG, authCode.user.id)
-    let agentId = lockAgentOAuthScope ? undefined : authCode.agent_id ?? undefined
+    let agentId = undefined
     let agentTokenJti: string | undefined
     let agentTeamScope: AgentTokenTeamScope | undefined
     if (agentId) {
@@ -501,13 +499,10 @@ async function exchangeToken(request: NextRequest, strictInput: boolean) {
       )
     }
 
-    if (!lockAgentOAuthScope && authCode.devicePairingId && (!agentId || !agentTokenJti)) {
-      return NextResponse.json({ error: 'invalid_grant', error_description: 'Invalid paired agent' }, { status: 400 });
-    }
 
     const refreshEligibleClient = await clientReceivesRefreshToken(
       { grantTypes: client.grant_types, redirectUri: authCode.redirect_uri },
-      lockAgentOAuthScope,
+      true,
       authCode.user.id,
     )
     let issuesRefreshToken = refreshEligibleClient && !agentId
@@ -518,7 +513,7 @@ async function exchangeToken(request: NextRequest, strictInput: boolean) {
     let session: { accessToken: string; refreshToken?: string; analyticsKey?: string | null } | null = null
 
     try {
-      if (lockAgentOAuthScope && authCode.devicePairingId && authCode.used) {
+      if ((authCode.devicePairingId) && authCode.used) {
         const pairedAgentId = authCode.agent_id ?? undefined
         const pairedAgent = pairedAgentId ? await prisma.agent.findFirst({ where: { id: pairedAgentId, userId: authCode.user.id, revokedAt: null }, select: { mcpTokenJti: true, credentialTeamId: true, credentialTeamAccessBinding: true } }) : null
         if (Boolean(pairedAgent?.credentialTeamId) !== Boolean(pairedAgent?.credentialTeamAccessBinding)) return NextResponse.json({ error: 'invalid_grant', error_description: 'The selected agent has an incomplete team grant.' }, { status: 400 })
@@ -539,7 +534,7 @@ async function exchangeToken(request: NextRequest, strictInput: boolean) {
               FOR UPDATE
             `
 
-            if (lockAgentOAuthScope) {
+            {
               const lockedRows = await tx.$queryRaw<Array<{ agent_id: string | null; used: boolean; expires_at: Date; devicePairingId: string | null }>>`SELECT "agent_id", "used", "expires_at", "devicePairingId" FROM "OAuthAuthorizationCode" WHERE "code" = ${code as string} FOR UPDATE`
               const lockedCode = lockedRows[0]
               if (!lockedCode || lockedCode.used) return null
@@ -553,52 +548,6 @@ async function exchangeToken(request: NextRequest, strictInput: boolean) {
               agentTeamScope = agentGrant?.agentTeamScope
               issuesRefreshToken = refreshEligibleClient && !agentId
               accessTokenExpirySeconds = issuesRefreshToken ? REFRESHABLE_ACCESS_TOKEN_EXPIRY_SECONDS : DEFAULT_ACCESS_TOKEN_EXPIRY_SECONDS
-            } else if (agentId) {
-              if (
-                agentTeamScope &&
-                !(await isFeatureEnabled(
-                  HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG,
-                  authCode.user.id,
-                  tx
-                ))
-              ) {
-                throw new OAuthAgentFeatureDisabledError()
-              }
-
-              const currentAgent = await tx.agent.findFirst({
-                where: {
-                  id: agentId,
-                  userId: authCode.user.id,
-                  revokedAt: null,
-                  ...(agentTeamScope
-                    ? agentWithinTeamWhere(agentTeamScope.teamId)
-                    : {}),
-                },
-                select: {
-                  mcpTokenJti: true,
-                  credentialTeamId: true,
-                  credentialTeamAccessBinding: true,
-                },
-              })
-              const currentTeam = agentTeamScope
-                ? await getManagementKeyTeam(
-                    authCode.user.id,
-                    agentTeamScope.teamId,
-                    tx
-                  )
-                : null
-              if (
-                storedAgentTokenGeneration(currentAgent) !== agentTokenJti ||
-                (currentAgent?.credentialTeamId ?? undefined) !==
-                  agentTeamScope?.teamId ||
-                (currentAgent?.credentialTeamAccessBinding ?? undefined) !==
-                  agentTeamScope?.accessBinding ||
-                (agentTeamScope &&
-                  (!currentTeam ||
-                    currentTeam.accessBinding !== agentTeamScope.accessBinding))
-              ) {
-                throw new OAuthAgentGrantError()
-              }
             }
 
             const consumed = await tx.oAuthAuthorizationCode.updateMany({
@@ -626,7 +575,7 @@ async function exchangeToken(request: NextRequest, strictInput: boolean) {
               if (devicePairingId) {
                 if (!agentTokenJti) throw new OAuthAgentGrantError();
                 const { deliverDeviceOAuthCredential } = await import('@/lib/auth/devicePairingOAuth');
-                await deliverDeviceOAuthCredential(tx, lockAgentOAuthScope ? { ...authCode, agent_id: agentId ?? null } : authCode, agentTokenJti, accessToken);
+                await deliverDeviceOAuthCredential(tx, { ...authCode, agent_id: agentId ?? null }, agentTokenJti, accessToken);
               }
               const analyticsKey = authCode.redirect_uri === MOBILE_REDIRECT_URI
                 ? null

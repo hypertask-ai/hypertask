@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { waitUntil } from '@vercel/functions';
 import { getUniqueTaskCount } from './create';
@@ -37,6 +38,7 @@ export interface CreateTaskCoreOptions {
     labelIds?: string[];
     createDrafts?: boolean;
     updateTeamActivity?: boolean;
+    claimInTx?: (tx: Prisma.TransactionClient) => Promise<void>;
 }
 
 export interface CreateTaskCoreResult {
@@ -158,6 +160,7 @@ async function createTaskCoreWithWriter(options: CreateTaskCoreOptions, writeTas
     };
     const createdTask = await writeTask(prisma, taskCreatedActor, async (tx) => {
         const uniqueIndex = (await getUniqueTaskCount(projectId, tx)) + 1;
+        await options.claimInTx?.(tx);
         const created = await tx.task.create({
             data: {
                 ...taskData,

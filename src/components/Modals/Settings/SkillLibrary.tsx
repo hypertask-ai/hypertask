@@ -4,6 +4,7 @@ import axios from "axios";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { listSkills } from "@/lib/api/typedClient";
+import { patchJson, postJson } from "@/lib/httpClient";
 
 import SettingsCard from "./SettingsCard";
 import SettingsToggle from "./SettingsToggle";
@@ -80,7 +81,7 @@ export default function SkillLibrary({
   }, [loadSkills]);
 
   const postSkill = (markdown: string) =>
-    axios.post("/api/ai/skills", {
+    postJson("/api/ai/skills", {
       markdown,
       projectId,
       scope,
@@ -92,7 +93,7 @@ export default function SkillLibrary({
     setError(null);
     try {
       if (editing) {
-        await axios.patch(`/api/ai/skills/${editing.id}`, { markdown, teamId });
+        await patchJson(`/api/ai/skills/${editing.id}`, { markdown, teamId });
       } else {
         await postSkill(markdown);
       }
@@ -110,12 +111,12 @@ export default function SkillLibrary({
     setImporting(true);
     setError(null);
     try {
-      const response = await axios.post<{ skills: PreviewSkill[] }>(
+      const response = await postJson<{ skills: PreviewSkill[] }>(
         "/api/ai/skills/import",
         { dryRun: true, projectId, scope, teamId, url: importUrl }
       );
-      setPreview(response.data.skills);
-      setSelectedSlugs(new Set(response.data.skills.map((skill) => skill.slug)));
+      setPreview(response.skills);
+      setSelectedSlugs(new Set(response.skills.map((skill) => skill.slug)));
     } catch (requestError) {
       setError(apiError(requestError));
     } finally {
@@ -127,7 +128,7 @@ export default function SkillLibrary({
     setImporting(true);
     setError(null);
     try {
-      await axios.post("/api/ai/skills/import", {
+      await postJson("/api/ai/skills/import", {
         projectId,
         scope,
         slugs: Array.from(selectedSlugs),
@@ -154,7 +155,7 @@ export default function SkillLibrary({
         await loadSkills();
         return;
       }
-      await axios.patch(`/api/ai/skills/${skill.id}`, {
+      await patchJson(`/api/ai/skills/${skill.id}`, {
         enabled: !skill.enabled,
         teamId,
       });
@@ -350,8 +351,7 @@ function skillToMarkdown(skill: Skill) {
 }
 
 function apiError(error: unknown) {
-  if (axios.isAxiosError<{ error?: string }>(error)) {
-    return error.response?.data?.error || error.message;
-  }
+  const { response } = (error ?? {}) as { response?: { data?: { error?: string } } };
+  if (response?.data?.error) return response.data.error;
   return error instanceof Error ? error.message : "Request failed";
 }

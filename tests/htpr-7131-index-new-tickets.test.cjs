@@ -68,7 +68,7 @@ function harness({ failIndex = false, denied = false } = {}) {
       await indexFinished;
       if (failIndex) throw new Error("Search unavailable");
     } },
-    "@/pages/api/queues/FAST/generateSummary": { default: noop },
+    "@/lib/queues/generateSummary": { default: noop },
     "@/utils/controllers/activities/createAssignedActivity": { assignmentActivityUserSelect: {} },
     "@vercel/functions": { waitUntil: (promise) => background.push(promise) },
   };

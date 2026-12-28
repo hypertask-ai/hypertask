@@ -254,7 +254,12 @@ test("heartbeat recovery joins the chat session and delivers the saved reply", a
     "@/utils/controllers/notifications/getStructuredInboxForAgent": {},
     "@/lib/flags": { withFeatureFlagSnapshot: (run) => run() },
     "@/lib/realtime/server": { broadcastInboxChange: async () => {} },
-    "@/app/api/ai/_lib/heartbeatExecution": { ...execution, getHeartbeatExecution: async () => null },
+    "@/app/api/ai/_lib/heartbeatExecution": {
+      ...execution,
+      getHeartbeatExecution: async () => null,
+      orderByOldestHeartbeatAttempt: async (agents) => agents,
+      recordHeartbeatAttempt: async () => {},
+    },
     "@/lib/aiAllowancePolicy": {},
     "./agentMessageDelivery": {
       deliverAgentMessageNotification: async ({ content }) => {

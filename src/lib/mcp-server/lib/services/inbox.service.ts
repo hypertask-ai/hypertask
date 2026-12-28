@@ -99,6 +99,18 @@ export class InboxService {
         );
       }
 
+      if (validatedInput.waiting_on !== undefined) {
+        const queryParams = new URLSearchParams({
+          waiting_on: String(validatedInput.waiting_on),
+          ...(validatedInput.project_id === undefined ? {} : { projectId: String(validatedInput.project_id) }),
+        });
+        return await this.apiClient.makeRequest<InboxListResponse>(
+          `/mcp/inbox/list?${queryParams.toString()}`,
+          { method: 'GET' },
+          correlationId
+        );
+      }
+
       const listPath =
         validatedInput.user_id != null
           ? `/mcp/inbox/list?user_id=${validatedInput.user_id}`

@@ -1,5 +1,3 @@
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9069_EMAIL_LAYOUT_FLAG } from "@/lib/flags/keys";
 import { escapeHtml } from "@/utils/htmlEscape";
 
 export type SignInEmail = {
@@ -13,8 +11,7 @@ export type SignInEmail = {
 };
 
 export async function renderSignInEmail(input: SignInEmail): Promise<{ subject: string; html: string }> {
-  const styledLayout = await isFeatureEnabled(HTPR_9069_EMAIL_LAYOUT_FLAG, input.recipientId);
-  const html = styledLayout ? styledSignInEmailHtml(input) : legacySignInEmailHtml(input);
+  const html = styledSignInEmailHtml(input);
   return { subject: input.heading, html };
 }
 

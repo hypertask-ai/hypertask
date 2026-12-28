@@ -173,19 +173,35 @@ async function logUsage(
 }
 
 async function applySlackBatch(batch: BatchRow, items: Record<string, unknown>, outcomes: BatchItemOutcome[]) {
-  const botUser = await prisma.user.findUnique({
-    where: { id: generalConfig.hyperAiId },
-    select: { id: true, email: true, displayName: true, photoURL: true },
-  });
+  const slackItems = outcomes.map(({ id }) => items[id] as SlackSummaryBatchItem);
+  const threadIds = [...new Set(slackItems.map(({ threadId }) => threadId))];
+  const allTaskIds = [...new Set(slackItems.flatMap(({ taskIds }) => taskIds))];
+  const [botUser, watchedThreads, batchTasks] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: generalConfig.hyperAiId },
+      select: { id: true, email: true, displayName: true, photoURL: true },
+    }),
+    threadIds.length
+      ? prisma.slackWatchedThread.findMany({
+          where: { id: { in: threadIds } },
+          select: { id: true, lastSummarizedTs: true, summaryBatchId: true },
+        })
+      : Promise.resolve([]),
+    allTaskIds.length
+      ? prisma.task.findMany({
+          where: { id: { in: allTaskIds }, status: { not: "Deleted" }, project: { teamId: batch.teamId } },
+          select: { id: true, projectId: true, userId: true },
+        })
+      : Promise.resolve([]),
+  ]);
+  const watchedById = new Map(watchedThreads.map((thread) => [thread.id, thread]));
+  const taskById = new Map<number, (typeof batchTasks)[number]>(batchTasks.map((task) => [task.id, task]));
   const userNameCache = new Map<string, Promise<string>>();
   for (const outcome of outcomes) {
     const item = items[outcome.id] as SlackSummaryBatchItem;
     const release = { id: item.threadId, summaryBatchId: batch.id };
     try {
-      const marked = await prisma.slackWatchedThread.findUnique({
-        where: { id: item.threadId },
-        select: { lastSummarizedTs: true, summaryBatchId: true },
-      });
+      const marked = watchedById.get(item.threadId);
       if (marked?.summaryBatchId !== batch.id) continue;
       await logUsage(batch, outcome, {
         projectId: item.projectId,
@@ -195,9 +211,9 @@ async function applySlackBatch(batch: BatchRow, items: Record<string, unknown>, 
         await prisma.slackWatchedThread.updateMany({ where: release, data: { summaryBatchId: null } });
         continue;
       }
-      const tasks = await prisma.task.findMany({
-        where: { id: { in: item.taskIds }, status: { not: "Deleted" }, project: { teamId: batch.teamId } },
-        select: { id: true, projectId: true, userId: true },
+      const tasks = [...new Set(item.taskIds)].flatMap((id) => {
+        const task = taskById.get(id);
+        return task ? [task] : [];
       });
       const result = await slackHtmlWithInstantFallback(outcome, item, async () => {
         const watched = await prisma.slackWatchedThread.findUnique({

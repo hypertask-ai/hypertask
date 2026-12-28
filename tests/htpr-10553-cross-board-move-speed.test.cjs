@@ -13,7 +13,7 @@ function loadMover(prisma, extra = {}) {
     "@prisma/client": prismaClient,
     "@/utils/generateRank": { __esModule: true, default: () => "rank" },
     "./getNextUniqueTaskIndex": { getNextUniqueTaskIndex: async () => 1 },
-    "@/pages/api/queues/duedateQueue": { cancelDueDateJob: noop, scheduleDueDateJob: noop },
+    "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: noop, scheduleDueDateJob: noop },
     "date-fns": { subMinutes: (date) => date },
     "@/utils/controllers/tasks/single": {
       TASK_IDENTITY_CONFLICT_CODE: "TASK_IDENTITY_CONFLICT",

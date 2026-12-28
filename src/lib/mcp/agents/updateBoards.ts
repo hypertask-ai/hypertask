@@ -11,7 +11,6 @@ import { crossTeamAgentsEnabled, ownerTeamWhere } from '@/lib/agents/crossTeam'
 import { agentWithinTeamWhere } from '@/lib/mcp/managementKeyTeamScope'
 import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_10265_AGENT_SELF_JOIN_FLAG } from '@/lib/flags/definitions/htpr-10265-agent-self-join'
-import { HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG } from '@/lib/flags/definitions/htpr-10287-device-login-unpin'
 
 const MAX_PROJECT_UPDATES = 100
 const MAX_TRANSACTION_ATTEMPTS = 3
@@ -221,8 +220,7 @@ export async function updateOwnedAgentBoards(
 
           let allowedProjects: Set<number> | undefined
           let unpinnedDeviceAgent = false
-          if (await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, userId))
-            unpinnedDeviceAgent = selfJoinExpanded && Boolean(agent.devicePairingId || agent.issuedDevicePairing)
+          unpinnedDeviceAgent = selfJoinExpanded && Boolean(agent.devicePairingId || agent.issuedDevicePairing)
           if (actingAgentId) {
             const touched = [...input.addProjectIds, ...input.removeProjectIds]
             const inScope = await getAgentBoardScope(

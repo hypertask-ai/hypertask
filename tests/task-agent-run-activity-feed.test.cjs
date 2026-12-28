@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { createJiti } = require("jiti");
 const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 const root = path.resolve(__dirname, "..");
 const load = (relativePath) =>
@@ -27,12 +28,12 @@ const loadCommentsRoute = ({ getSessionUser, commentsGetByTask }) => {
     __esModule: true,
     default: commentsGetByTask,
   });
-  const filename = path.join(root, "src/pages/api/comments/getByTask.ts");
-  reloadModule("src/pages/api/comments/getByTask.ts");
-  return createJiti(
+  const filename = path.join(root, "src/app/api/comments/getByTask/route.ts");
+  reloadModule("src/app/api/comments/getByTask/route.ts");
+  return callAppRoute(createJiti(
     path.join(root, `tests/task-agent-run-activity-feed-${++routeLoadId}.cjs`),
     { alias: { "@": path.join(root, "src") }, interopDefault: true },
-  )(filename).default;
+  )(filename));
 };
 
 const responseRecorder = () => {
@@ -176,8 +177,8 @@ test("comments route rejects unsigned identity and sets private cache headers", 
 
   assert.equal(result.status, 401);
   assert.equal(controllerCalls, 0);
-  assert.equal(result.headers["Cache-Control"], "private, no-store");
-  assert.equal(result.headers.Vary, "Cookie");
+  assert.equal(result.headers["cache-control"], "private, no-store");
+  assert.equal(result.headers.vary, "Cookie");
 });
 
 test("comments route passes the signed session user to the controller", async () => {

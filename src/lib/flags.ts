@@ -36,14 +36,21 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-9069-email-layout",
+  "htpr-9869-auth-access-error-handler",
   "htpr-10317-guest-cleanup-trashed-rows",
   "htpr-10124-atomic-task-cleanup",
   "htpr-10150-relaxed-mcp-rate-limits",
   "htpr-10312-sign-oauth-success-redirect",
+  "htpr-10376-lock-agent-oauth-scope",
+  "htpr-9367-feedback-reopen-friction",
   "htpr-10381-reminders-trash-filter",
   "htpr-10382-cycle-delete-guard",
   "htpr-10378-stale-agent-run-cleanup",
+  "htpr-10287-device-login-unpin",
   "htpr-10313-disable-verify-code-stats",
+  "htpr-10616-sidebar-account-avatar",
+  "htpr-10738-steady-ticket-rows",
   "htpr-10657-mcp-abuse-limits",
   "htpr-10662-finished-first-cards",
   "htpr-10932-pages-with-ticket",

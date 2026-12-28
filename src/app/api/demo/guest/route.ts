@@ -253,7 +253,10 @@ async function guest(request: NextRequest) {
     }
   }
 
-  const body: unknown = await request.json().catch(() => undefined);
+  const body: unknown = await request.json().catch((error: unknown) => {
+    console.warn("[demo/guest] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
+    return undefined;
+  });
   const parsed = guestBodySchema.safeParse(body);
   if (!parsed.success) {
     const error = body === undefined

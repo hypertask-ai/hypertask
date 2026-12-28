@@ -235,7 +235,7 @@
                         {
                           "type": "integer",
                           "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647
                         }
                       ]
                     },
@@ -417,7 +417,7 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 2147483647
                     }
                   },
                   "role": {
@@ -1599,7 +1599,7 @@
                         {
                           "type": "integer",
                           "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647
                         }
                       ]
                     },
@@ -1768,7 +1768,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -1878,7 +1878,7 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "reason": {
                     "type": "string",
@@ -2157,7 +2157,7 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 2147483647
                     }
                   },
                   "role": {
@@ -3230,7 +3230,7 @@
                   "taskId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "source": {
                     "type": "string",
@@ -3253,7 +3253,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
@@ -3265,7 +3265,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
@@ -3418,7 +3418,7 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 2147483647
                     }
                   },
                   "remove_project_ids": {
@@ -3426,7 +3426,7 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 2147483647
                     }
                   }
                 }
@@ -3714,12 +3714,12 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "text": {
                     "type": "string",
@@ -4150,7 +4150,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
@@ -4447,7 +4447,7 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "prompt": {
                     "type": "string",
@@ -4467,7 +4467,7 @@
                     "items": {
                       "type": "integer",
                       "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "maximum": 2147483647
                     }
                   },
                   "task_title": {
@@ -4640,7 +4640,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -4772,7 +4772,7 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "ticket_number": {
                     "type": "string",
@@ -4783,12 +4783,12 @@
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "intent": {
                     "description": "assign: idempotent add — assigns if not already assigned; if already assigned, no-op. unassign: remove this user from assignees.",
@@ -4802,7 +4802,7 @@
                     "description": "User ID to assign or unassign (use intent: unassign to remove).",
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "agent_id": {
                     "description": "Agent owner only: assign or unassign one of your own agents to the task, no user_id needed. Mirrors the REST agent_id field.",
@@ -5982,7 +5982,7 @@
                         {
                           "type": "integer",
                           "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647
                         }
                       ]
                     },
@@ -6058,7 +6058,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -6102,7 +6102,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -6125,7 +6125,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -6257,7 +6257,7 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "ticket_number": {
                     "type": "string",
@@ -6268,12 +6268,12 @@
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "text": {
                     "type": "string",
@@ -6308,7 +6308,7 @@
                             "user_id": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 2147483647
                             },
                             "display_name": {
                               "type": "string",
@@ -6340,13 +6340,13 @@
                     "description": "For agent replies, the comment ID that invoked the agent. This routes the answer to the requester's Important inbox.",
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "reply_to_invocation_id": {
                     "description": "For agent replies to a mention in a task description: the Mentioned notification ID. Routes the answer to the requester's Important inbox.",
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "attachments": {
                     "description": "Files to attach after the operation succeeds. Each file needs filename, content_type, and exactly one of data (base64 bytes; 3145728 decoded bytes total) or url (HTTP(S), for files up to 15 MB).",
@@ -6666,7 +6666,7 @@
                             "user_id": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 2147483647
                             },
                             "display_name": {
                               "type": "string",
@@ -6991,7 +6991,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           }
@@ -7099,7 +7099,7 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "name": {
                     "type": "string",
@@ -7248,7 +7248,7 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991,
+                    "maximum": 2147483647,
                     "description": "Numeric ID of the task that receives the field value."
                   },
                   "field_id": {
@@ -7499,7 +7499,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -7524,7 +7524,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -7547,7 +7547,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -7660,7 +7660,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
@@ -7683,7 +7683,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
@@ -7695,7 +7695,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
@@ -8060,7 +8060,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -8071,7 +8071,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -8094,7 +8094,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -8207,7 +8207,7 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "ticket_number": {
                     "type": "string",
@@ -8218,12 +8218,12 @@
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   }
                 },
                 "required": [
@@ -9775,7 +9775,7 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 2147483647
                     }
                   }
                 },
@@ -9909,7 +9909,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           }
@@ -10035,7 +10035,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -10055,7 +10055,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -10248,7 +10248,7 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "ticket_number": {
                     "type": "string",
@@ -10259,17 +10259,17 @@
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "user_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991,
+                    "maximum": 2147483647,
                     "description": "The project member whose inbox receives the task. Required."
                   }
                 },
@@ -10380,7 +10380,7 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 2147483647
                     }
                   }
                 },
@@ -10483,7 +10483,7 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 2147483647
                     }
                   }
                 },
@@ -10715,7 +10715,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "string",
@@ -10729,7 +10729,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "string",
@@ -10829,7 +10829,7 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "ticket_number": {
                     "type": "string",
@@ -10840,12 +10840,12 @@
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "title": {
                     "type": "string",
@@ -10865,7 +10865,7 @@
                   "parent_page_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   }
                 },
                 "required": [
@@ -10985,7 +10985,7 @@
                 {
                   "type": "integer",
                   "exclusiveMinimum": 0,
-                  "maximum": 9007199254740991
+                  "maximum": 2147483647
                 },
                 {
                   "type": "string",
@@ -11005,7 +11005,7 @@
                 {
                   "type": "integer",
                   "exclusiveMinimum": 0,
-                  "maximum": 9007199254740991
+                  "maximum": 2147483647
                 },
                 {
                   "type": "string",
@@ -11099,7 +11099,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -11110,7 +11110,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -11133,7 +11133,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -11228,14 +11228,14 @@
                     "description": "Required when action is restore.",
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "id": {
                     "anyOf": [
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "string",
@@ -11249,7 +11249,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "string",
@@ -11468,7 +11468,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "string",
@@ -11603,7 +11603,7 @@
                 {
                   "type": "integer",
                   "exclusiveMinimum": 0,
-                  "maximum": 9007199254740991
+                  "maximum": 2147483647
                 },
                 {
                   "type": "string",
@@ -11623,7 +11623,7 @@
                 {
                   "type": "integer",
                   "exclusiveMinimum": 0,
-                  "maximum": 9007199254740991
+                  "maximum": 2147483647
                 },
                 {
                   "type": "string",
@@ -11791,7 +11791,7 @@
                         {
                           "type": "integer",
                           "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647
                         }
                       ]
                     },
@@ -12037,7 +12037,7 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "status": {
                     "type": "string",
@@ -12877,7 +12877,7 @@
                         {
                           "type": "integer",
                           "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647
                         }
                       ]
                     },
@@ -13404,7 +13404,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "string",
@@ -13829,7 +13829,7 @@
                         {
                           "type": "integer",
                           "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647
                         }
                       ]
                     },
@@ -14019,7 +14019,7 @@
                   "after_section_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   }
                 },
                 "required": [
@@ -14157,7 +14157,7 @@
                     "description": "For update: move column to appear after this section ID.",
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "is_done": {
                     "description": "For update: tickets here are finished for reports, Inbox Zero and blocking. null clears the flag and guesses from the column name.",
@@ -14174,7 +14174,7 @@
                           {
                             "type": "integer",
                             "exclusiveMinimum": 0,
-                            "maximum": 9007199254740991
+                            "maximum": 2147483647
                           },
                           {
                             "type": "string",
@@ -14353,7 +14353,7 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "slug": {
                     "type": "string",
@@ -14484,7 +14484,7 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "slug": {
                     "type": "string"
@@ -14614,7 +14614,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -14763,7 +14763,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           }
@@ -15019,7 +15019,7 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "slug": {
                     "type": "string",
@@ -15141,7 +15141,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -15240,7 +15240,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           }
@@ -15357,7 +15357,7 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "markdown": {
                     "type": "string"
@@ -15506,7 +15506,7 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "dry_run": {
                     "default": false,
@@ -15921,14 +15921,14 @@
                 {
                   "type": "integer",
                   "exclusiveMinimum": 0,
-                  "maximum": 9007199254740991
+                  "maximum": 2147483647
                 },
                 {
                   "type": "array",
                   "items": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   }
                 }
               ]
@@ -15960,7 +15960,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 7
           },
@@ -16081,7 +16081,7 @@
                         {
                           "type": "integer",
                           "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647
                         }
                       ]
                     },
@@ -16257,7 +16257,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -16298,7 +16298,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 301
           },
@@ -16363,7 +16363,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -16386,7 +16386,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           },
@@ -16558,7 +16558,7 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "ticket_number": {
                     "type": "string",
@@ -16569,12 +16569,12 @@
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   }
                 }
               },
@@ -16678,7 +16678,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -16689,7 +16689,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           }
@@ -16981,7 +16981,7 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 2147483647
                     }
                   },
                   "ticket_numbers": {
@@ -17001,7 +17001,7 @@
                         "task_id": {
                           "type": "integer",
                           "exclusiveMinimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647
                         },
                         "ticket_number": {
                           "type": "string",
@@ -17010,12 +17010,12 @@
                         "unique_index": {
                           "type": "integer",
                           "exclusiveMinimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647
                         },
                         "project_id": {
                           "type": "integer",
                           "exclusiveMinimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647
                         }
                       },
                       "additionalProperties": {}
@@ -17024,7 +17024,7 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "updates": {
                     "maxItems": 100,
@@ -17035,7 +17035,7 @@
                         "task_id": {
                           "type": "integer",
                           "exclusiveMinimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647
                         },
                         "title": {
                           "type": "string"
@@ -17058,7 +17058,7 @@
                         "sectionId": {
                           "type": "integer",
                           "exclusiveMinimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647
                         },
                         "labels": {
                           "type": "array",
@@ -17080,7 +17080,7 @@
                           "items": {
                             "type": "integer",
                             "exclusiveMinimum": 0,
-                            "maximum": 9007199254740991
+                            "maximum": 2147483647
                           }
                         }
                       },
@@ -17233,12 +17233,12 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "action": {
                     "type": "string",
@@ -17359,7 +17359,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -17379,7 +17379,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -17402,7 +17402,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -17622,7 +17622,7 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991,
+                    "maximum": 2147483647,
                     "description": "The project ID to create the task in (number; strings like \"1511\" are auto-converted)"
                   },
                   "title": {
@@ -17651,7 +17651,7 @@
                     "description": "The section ID to place the task in. Use hypertask_section with action=list to find available sections.",
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "priority": {
                     "description": "Priority index: 0=None, 1=Urgent, 2=High, 3=Medium, 4=Low",
@@ -17688,7 +17688,7 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 2147483647
                     }
                   },
                   "compose": {
@@ -17875,7 +17875,7 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "ticket_number": {
                     "type": "string",
@@ -17886,12 +17886,12 @@
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   }
                 }
               },
@@ -17998,12 +17998,12 @@
                     "description": "Required when action is restore.",
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "ticket_number": {
                     "type": "string",
@@ -18012,12 +18012,12 @@
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   }
                 },
                 "required": [
@@ -18112,7 +18112,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -18123,7 +18123,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -18146,7 +18146,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -18245,7 +18245,7 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "ticket_number": {
                     "type": "string",
@@ -18254,7 +18254,7 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "reason": {},
                   "attempts_summary": {}
@@ -18361,7 +18361,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -18372,7 +18372,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -18395,7 +18395,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -18757,7 +18757,7 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "ttl_seconds": {
                     "type": "number"
@@ -18872,7 +18872,7 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "ttl_seconds": {
                     "type": "number"
@@ -18978,7 +18978,7 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "lease_token": {}
                 },
@@ -19105,7 +19105,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           }
@@ -19233,7 +19233,7 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "ticket_number": {
                     "type": "string",
@@ -19244,24 +19244,24 @@
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "target_project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991,
+                    "maximum": 2147483647,
                     "description": "Destination board ID. Pass the current board with target_section_id to change column."
                   },
                   "target_section_id": {
                     "description": "Column ID on the target board, from hypertask_section list.",
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   }
                 },
                 "required": [
@@ -19403,7 +19403,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -19530,7 +19530,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -19541,7 +19541,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -19564,7 +19564,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -19661,7 +19661,7 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "ticket_number": {
                     "type": "string",
@@ -19672,12 +19672,12 @@
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "text": {
                     "type": "string",
@@ -19790,7 +19790,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -19801,7 +19801,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -19824,7 +19824,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -19927,7 +19927,7 @@
                   "source_task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "source_ticket_number": {
                     "type": "string",
@@ -19936,17 +19936,17 @@
                   "source_unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "source_project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "target_task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "target_ticket_number": {
                     "type": "string",
@@ -19955,17 +19955,17 @@
                   "target_unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "target_project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   }
                 },
                 "required": [
@@ -20066,7 +20066,7 @@
                   "source_task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "source_ticket_number": {
                     "type": "string",
@@ -20075,17 +20075,17 @@
                   "source_unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "source_project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "target_task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "target_ticket_number": {
                     "type": "string",
@@ -20094,17 +20094,17 @@
                   "target_unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "target_project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   }
                 }
               },
@@ -20207,7 +20207,7 @@
                 {
                   "type": "integer",
                   "exclusiveMinimum": 0,
-                  "maximum": 9007199254740991
+                  "maximum": 2147483647
                 }
               ]
             },
@@ -20220,7 +20220,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -20308,7 +20308,7 @@
                         {
                           "type": "integer",
                           "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647
                         }
                       ]
                     },
@@ -20406,7 +20406,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -20592,7 +20592,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -20603,7 +20603,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -21022,7 +21022,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -21130,7 +21130,7 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "ticket_number": {
                     "type": "string",
@@ -21141,12 +21141,12 @@
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "title": {
                     "type": "string",
@@ -21189,7 +21189,7 @@
                   "sectionId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "labels": {
                     "description": "Label IDs from list_projects or get_user_context. Replaces existing labels; an empty array removes all.",
@@ -21213,7 +21213,7 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 2147483647
                     }
                   },
                   "remove_agents": {
@@ -21933,7 +21933,7 @@
                   "entry_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   }
                 },
                 "required": [
@@ -23235,7 +23235,7 @@
                   "entry_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "minutes": {
                     "type": "integer",
@@ -24123,7 +24123,7 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "title": {
                     "type": "string",
@@ -24153,7 +24153,7 @@
                             {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 2147483647
                             },
                             {
                               "type": "string",
@@ -24193,7 +24193,7 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 2147483647
                     }
                   },
                   "sorting_mode": {
@@ -24491,7 +24491,7 @@
                         {
                           "type": "integer",
                           "exclusiveMinimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647
                         },
                         {
                           "type": "string",
@@ -24528,7 +24528,7 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 2147483647
                     }
                   },
                   "sorting_mode": {
@@ -24895,7 +24895,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           }
@@ -25055,7 +25055,7 @@
                           {
                             "type": "integer",
                             "exclusiveMinimum": 0,
-                            "maximum": 9007199254740991
+                            "maximum": 2147483647
                           },
                           {
                             "type": "null"
@@ -25120,7 +25120,7 @@
                       "project_id": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       "url": {
                         "type": "string",

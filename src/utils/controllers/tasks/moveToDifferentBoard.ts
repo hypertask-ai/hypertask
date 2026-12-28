@@ -8,7 +8,7 @@ import type { TicketNumber } from "@/lib/tasks/ticketNumber";
 import {
   cancelDueDateJob,
   scheduleDueDateJob,
-} from "@/pages/api/queues/duedateQueue";
+} from "@/utils/controllers/tasks/duedateQueue";
 import { subMinutes } from "date-fns";
 import {
   TASK_IDENTITY_CONFLICT_CODE,
@@ -338,8 +338,36 @@ function filterMovedTree(task: any, movedIds: Set<number>): any | null {
   return { ...task, subTasks };
 }
 
-export async function duplicateTags(taskId: number, newProjectId: number, labelIdByValue = new Map<string, string>()) {
+export async function duplicateTags(taskId: number, newProjectId: number, userId: number, labelIdByValue = new Map<string, string>()) {
   const taskLabels = await prisma.taskLabel.findMany({ where: { taskId }, include: { label: true }, relationLoadStrategy: "join" });
+  if (taskLabels.length === 0) return;
+  const { HTPR_11158_BOARD_MOVE_LABELS_FLAG, isFeatureEnabled } = await import("@/lib/flags");
+  if (await isFeatureEnabled(HTPR_11158_BOARD_MOVE_LABELS_FLAG, userId)) {
+    const values = [...new Set(taskLabels.flatMap(({ label }) => (label.value ? [label.value] : [])))];
+    const resolved = await prisma.$transaction(async (tx) => {
+      const labelIds = new Map<string, string>();
+      for (const value of values) {
+        const labelId = labelIdByValue.get(value)
+          ?? (await tx.label.findFirst({ where: { projectId: newProjectId, value }, select: { id: true } }))?.id
+          ?? (await tx.label.create({ data: { value, projectId: newProjectId }, select: { id: true } })).id;
+        labelIds.set(value, labelId);
+      }
+      const replacementIds = [...labelIds.values()];
+      await tx.taskLabel.createMany({
+        data: replacementIds.map((labelId) => ({ taskId, labelId })),
+        skipDuplicates: true,
+      });
+      await tx.taskLabel.deleteMany({
+        where: {
+          id: { in: taskLabels.map((taskLabel) => taskLabel.id) },
+          labelId: { notIn: replacementIds },
+        },
+      });
+      return labelIds;
+    });
+    for (const [value, labelId] of resolved) labelIdByValue.set(value, labelId);
+    return;
+  }
   for (const taskLabel of taskLabels) {
     await prisma.taskLabel.delete({ where: { id: taskLabel.id } });
     const value = taskLabel.label.value;
@@ -409,7 +437,7 @@ export async function unAssignMembersNotInNewBoard(taskId: number, newProjectId:
   if (Object.keys(waitingOn).length > 0) await prisma.task.update({ where: { id: taskId }, data: waitingOn });
 }
 
-export async function cleanupTaskAndNestedSubtasks(task: any, newProjectId: number) {
+export async function cleanupTaskAndNestedSubtasks(task: any, newProjectId: number, userId: number) {
   const allTaskIds = getAllTaskIdsRecursively(task);
   const membership = await getBoardMembership(newProjectId);
   await Promise.all(
@@ -432,7 +460,7 @@ export async function cleanupTaskAndNestedSubtasks(task: any, newProjectId: numb
     )
   );
   const labelIdByValue = new Map<string, string>();
-  for (const taskId of allTaskIds) await duplicateTags(taskId, newProjectId, labelIdByValue);
+  for (const taskId of allTaskIds) await duplicateTags(taskId, newProjectId, userId, labelIdByValue);
 }
 
 export interface MoveTaskToDifferentBoardParams {
@@ -610,7 +638,7 @@ export async function moveTaskToDifferentBoard(
     prisma.priority.updateMany({ where: { taskId: movedTaskIdFilter }, data: { projectId: targetProjectId, sectionId: targetSectionId } }),
     prisma.savedContent.updateMany({ where: { taskId: movedTaskIdFilter, projectId: currentProjectId }, data: { projectId: targetProjectId } }),
     updateDueDateQueueRecursively(taskToMove, currentProjectId, targetProjectId),
-    cleanupTaskAndNestedSubtasks(taskToMove, targetProjectId),
+    cleanupTaskAndNestedSubtasks(taskToMove, targetProjectId, currentUser.id),
   ]);
 
   for (const movedTaskId of movedIds) {

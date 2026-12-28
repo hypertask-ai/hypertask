@@ -17,9 +17,6 @@ import { isSystemAiFeature } from "@/lib/aiUsageClassification";
 
 import {
   BILLED_ALLOWANCE_SCOPE_INDEX,
-  BILLED_SNAPSHOT_MAX_AGE_MS,
-  EXPIRE_RESERVATION_SCRIPT,
-  GATEWAY_BASE_URL,
   GATEWAY_REPORT_DELAY_WINDOW_MS,
   MICRO_USD_PER_USD,
   RESERVATION_TTL_MS,
@@ -28,38 +25,52 @@ import {
   demoGatewaySpendMicroUsd,
   directAnthropicScopeSpendMicroUsd,
   effectiveAccountingSource,
-  finiteNonNegative,
   gatewaySpendBreakdownMicroUsd,
   logBilledRelease,
   reserveBilledScopes,
   resolveBilledFunding,
   seedAllowanceScope,
   usdToMicroUsd,
+  warnAllowanceFailure,
   type BilledCall,
-  type EffectiveAccountingSource,
   type GatewaySpendBreakdown,
   type HoldReleaseReason,
 } from "./billedAllowance";
-import { RECONCILE_LEGACY_SCRIPT, RESERVE_SCRIPT, RESYNC_TO_GATEWAY_SCRIPT, SETTLE_AND_REMEMBER_SCRIPT } from "./sharedAllowanceScripts";
+import { INITIALIZE_SPLIT_SCRIPT, RECONCILE_LEGACY_SCRIPT, RENEW_HOLD_SCRIPT, RESERVE_SCOPES_SCRIPT, RESERVE_SCRIPT, RESYNC_TO_GATEWAY_SCRIPT,
+  SETTLE_AND_REMEMBER_SCRIPT, SETTLE_SCOPES_SCRIPT, VISIBLE_SNAPSHOT_SCRIPT, dailySnapshotScript, planSnapshotScript } from "./sharedAllowanceScripts";
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   allowanceLaneFromProviderOptions,
   estimateReservationMicroUsd,
   inputOnlyMicroUsd,
+  modelPricing,
   settledUsageMicroUsd,
   teamTagFromProviderOptions,
   userIdFromProviderOptions,
-  type AllowanceLane,
+  type AllowanceDriftContext,
+  type AllowanceReservation,
+  type AllowanceScope,
   type GatewayUsage,
-  type ModelPricing,
+  type DailyOutputBoundArgs,
+  type ImageAllowanceMiddlewareArgs,
+  type PlanAllowanceReservation,
+  type PlanReservationArgs,
+  type ReconcileLegacyArgs,
+  type ResyncToGatewayArgs,
+  type SharedAllowanceMiddlewareArgs,
+  type SharedReservationArgs,
 } from "./sharedAllowanceHelpers";
 
 export {
   CACHE_READ_INPUT_MULTIPLIER,
   CACHE_WRITE_INPUT_MULTIPLIER,
   estimateReservationMicroUsd,
+  gatewayCatalogModelSlug,
   modelCostUsd,
+  modelPricing,
+  resetGatewayPricingCacheForTests,
 } from "./sharedAllowanceHelpers";
+export type { AllowanceDriftContext, PlanAllowanceReservation } from "./sharedAllowanceHelpers";
 export { SharedAiAllowanceExceededError };
 export { SYSTEM_AI_ALLOWANCE_MULTIPLIER, systemLaneCapUsd } from "@/app/api/ai/_lib/freeAutomaticAi";
 export { BILLED_ALLOWANCE_SCOPE_INDEX, billedAllowancePeriod, billedCostEnabled, effectiveAccountingSource,
@@ -76,21 +87,15 @@ export async function recordDirectAnthropicTeamSpend(args: { teamId?: TeamId | s
     await Promise.all(Object.entries({ [lane]: month.ttlSeconds, [day]: 2 * 86_400 }).flatMap(([prefix, ttl]) => ["committed", "direct-anthropic"].map(async (field) => {
       await redis.incrby(`${prefix}:${field}`, microUsd); await redis.expire(`${prefix}:${field}`, ttl);
     })));
-  } catch {}
+  } catch (error) {
+    warnAllowanceFailure("direct spend record failed", error);
+  }
 }
 
-const PRICING_CACHE_MS = 15 * 60 * 1000;
 const MIN_DAILY_OUTPUT_TOKENS = 256;
 const LEGACY_RECONCILIATION_WINDOW_MS = 15 * 60 * 1000;
 const LEGACY_RECONCILIATION_INTERVAL_SECONDS = 60;
 const GATEWAY_RESYNC_INTERVAL_SECONDS = 60;
-
-export type AllowanceDriftContext = {
-  mode: "legacy" | "plan";
-  monthlyUsd: number;
-  fundingSource: "managed" | "shared" | "demo" | "unknown";
-  fundingChanged?: boolean;
-};
 
 export async function teamAllowanceSnapshot(
   teamId: TeamId | string,
@@ -110,31 +115,21 @@ export async function teamAllowanceSnapshot(
       await initializeTeamMonth({ teamId, gatewayApiKey: context.gatewayApiKey });
       if (policy?.mode !== "plan") {
         const prefix = `ai-allowance:${aiAllowancePeriod().key}:${teamId}`;
-        const total = await redis.eval(`
-if redis.call("EXISTS", KEYS[3]) == 0 then return nil end
-local visible = redis.call("GET", KEYS[1])
-if not visible then return nil end
-return tonumber(visible) + tonumber(redis.call("GET", KEYS[2]) or "0")
-`, 3, `${prefix}:committed`, `${prefix}:legacy-pending`, `${prefix}:system-split-v1`);
+        const total = await redis.eval(VISIBLE_SNAPSHOT_SCRIPT, 3, `${prefix}:committed`, `${prefix}:legacy-pending`, `${prefix}:system-split-v1`);
         return total == null ? null : { allowanceUsd, usedUsd: Number(total) / MICRO_USD_PER_USD };
       }
     }
     if (policy?.mode === "plan") {
       const prefix = `ai-allowance:${aiAllowancePeriod().key}:${teamId}`;
-      const total = await redis.eval(`
-local visible = redis.call("GET", KEYS[1])
-local system = redis.call("GET", KEYS[2])
-${billed ? `if redis.call("EXISTS", KEYS[4]) == 0 or not visible or not system then return nil end` : ""}
-if not visible and not system then return nil end
-return tonumber(visible or "0") + tonumber(system or "0") + tonumber(redis.call("GET", KEYS[3]) or "0")
-`, billed ? 4 : 3, `${prefix}:committed`, `${prefix}:system:committed`, `${prefix}:legacy-pending`, ...(billed ? [`${prefix}:system-split-v1`] : []));
+      const total = await redis.eval(planSnapshotScript(billed), billed ? 4 : 3, `${prefix}:committed`, `${prefix}:system:committed`, `${prefix}:legacy-pending`, ...(billed ? [`${prefix}:system-split-v1`] : []));
       return total == null ? null : { allowanceUsd: policy.monthlyUsd, usedUsd: Number(total) / MICRO_USD_PER_USD };
     }
     const committed = await redis.get(
       `ai-allowance:${aiAllowancePeriod().key}:${teamId}:committed`,
     );
     return { allowanceUsd, usedUsd: Number(committed ?? 0) / MICRO_USD_PER_USD };
-  } catch {
+  } catch (error) {
+    warnAllowanceFailure("team snapshot read failed", error);
     return null;
   }
 }
@@ -143,162 +138,9 @@ export function sharedAiAllowanceErrorMessage(error: unknown): string | null {
   return findSharedAiAllowanceError(error)?.message ?? null;
 }
 
-type AllowanceReservation = {
-  amountMicroUsd: number;
-  committedKey: string;
-  id: string;
-  inputOnlyMicroUsd: number | null;
-  pricing: ModelPricing;
-  recentSettledKey: string;
-  reservationsKey: string;
-  ttlSeconds: number;
-  scopes?: PlanAllowanceReservation;
-  billedCall?: BilledCall;
-};
-
-let pricingCache:
-  { expiresAt: number; models: Map<string, ModelPricing> } | undefined;
-let pricingPromise: Promise<Map<string, ModelPricing>> | undefined;
-
-export function resetGatewayPricingCacheForTests() {
-  pricingCache = undefined;
-  pricingPromise = undefined;
-}
-
-async function loadGatewayPricing(): Promise<Map<string, ModelPricing>> {
-  if (pricingCache && pricingCache.expiresAt > Date.now()) {
-    return pricingCache.models;
-  }
-  if (pricingPromise) return pricingPromise;
-
-  pricingPromise = (async () => {
-    const response = await fetch(`${GATEWAY_BASE_URL}/models`, {
-      cache: "no-store",
-    });
-    if (!response.ok) {
-      throw new Error(`AI Gateway model pricing returned ${response.status}`);
-    }
-    const payload = (await response.json()) as { data?: unknown };
-    if (!Array.isArray(payload.data)) {
-      throw new Error("AI Gateway model pricing response is invalid");
-    }
-
-    const models = new Map<string, ModelPricing>();
-    for (const value of payload.data) {
-      if (!value || typeof value !== "object") continue;
-      const row = value as { id?: unknown; pricing?: unknown };
-      if (
-        typeof row.id !== "string" ||
-        !row.pricing ||
-        typeof row.pricing !== "object"
-      ) {
-        continue;
-      }
-      const pricing = row.pricing as { input?: unknown; output?: unknown };
-      const inputUsdPerToken = finiteNonNegative(pricing.input);
-      const outputUsdPerToken = finiteNonNegative(pricing.output);
-      if (inputUsdPerToken === null || outputUsdPerToken === null) continue;
-      models.set(row.id, { inputUsdPerToken, outputUsdPerToken });
-    }
-    pricingCache = { expiresAt: Date.now() + PRICING_CACHE_MS, models };
-    return models;
-  })();
-
-  try {
-    return await pricingPromise;
-  } finally {
-    pricingPromise = undefined;
-  }
-}
-
-export function gatewayCatalogModelSlug(modelSlug: string): string {
-  if (isHaiku55Model(modelSlug)) return "anthropic/claude-haiku-5.5";
-  return modelSlug.startsWith("xai/")
-    ? `spacexai/${modelSlug.slice("xai/".length)}`
-    : modelSlug;
-}
-
-function gatewayPricingLookupSlugs(modelSlug: string): string[] {
-  const catalogSlug = gatewayCatalogModelSlug(modelSlug);
-  const slugs = [catalogSlug];
-  if (modelSlug !== catalogSlug) slugs.push(modelSlug);
-  if (modelSlug.startsWith("spacexai/")) {
-    slugs.push(`xai/${modelSlug.slice("spacexai/".length)}`);
-  }
-  return slugs;
-}
-
-export async function modelPricing(modelSlug: string): Promise<ModelPricing> {
-  if (isHaiku55Model(modelSlug)) {
-    return {
-      inputUsdPerToken: 0.10 / 1_000_000,
-      outputUsdPerToken: 0.50 / 1_000_000,
-      longRequest: {
-        tokenThreshold: 100_000,
-        inputUsdPerToken: 0.50 / 1_000_000,
-        outputUsdPerToken: 2.50 / 1_000_000,
-      },
-    };
-  }
-  const models = await loadGatewayPricing();
-  for (const slug of gatewayPricingLookupSlugs(modelSlug)) {
-    const pricing = models.get(slug);
-    if (pricing) return pricing;
-  }
-  const tier = /^openai\/gpt-6(?:\.\d+)?-(luna|sol|astra)$/.exec(modelSlug)?.[1]
-    ?? (/^anthropic\/claude-opus-5[.-]\d+$/.test(modelSlug) ? "opus" : null);
-  if (tier) {
-    const floor = tier === "luna"
-      ? { inputUsdPerToken: 0.00001, outputUsdPerToken: 0.00004 }
-      : tier === "sol"
-        ? { inputUsdPerToken: 0.00002, outputUsdPerToken: 0.00008 }
-        : { inputUsdPerToken: 0.00003, outputUsdPerToken: 0.00012 };
-    const sameTier = tier === "opus"
-      ? /^anthropic\/claude-opus-/
-      : new RegExp(`^openai/gpt-[\\d.]+-${tier}$`);
-    for (const [slug, price] of models) {
-      if (!sameTier.test(slug)) continue;
-      floor.inputUsdPerToken = Math.max(floor.inputUsdPerToken, price.inputUsdPerToken);
-      floor.outputUsdPerToken = Math.max(floor.outputUsdPerToken, price.outputUsdPerToken);
-    }
-    return floor;
-  }
-  throw new Error(`AI Gateway pricing is unavailable for ${modelSlug}`);
-}
-
-const INITIALIZE_SPLIT_SCRIPT = `
-local initialized = redis.call("SET", KEYS[3], ARGV[5], "EX", ARGV[6], "NX")
-if not initialized then return 0 end
-local legacyCommitted = tonumber(redis.call("GET", KEYS[1]) or "0")
-local observedTotal = tonumber(ARGV[1])
-local unreportedLegacy = math.max(legacyCommitted - observedTotal, 0)
-redis.call("SET", KEYS[1], ARGV[2], "EX", ARGV[6])
-redis.call("SET", KEYS[2], ARGV[3], "EX", ARGV[6])
-redis.call("SET", KEYS[4], unreportedLegacy, "EX", ARGV[6])
-redis.call("SET", KEYS[5], ARGV[4], "EX", ARGV[6])
-return 1
-`;
-
-async function resyncToGatewaySpend(args: {
-  committedKey: string;
-  gatewayApiKey?: string;
-  journalStartedKey: string;
-  lane: AllowanceLane;
-  legacyPendingKey: string;
-  lockKey: string;
-  month: ReturnType<typeof aiAllowancePeriod>;
-  recentSettledKey: string;
-  redis: Awaited<ReturnType<typeof getRedis>>;
-  teamId: TeamId | string;
-}): Promise<boolean> {
+async function resyncToGatewaySpend(args: ResyncToGatewayArgs): Promise<boolean> {
   if (!args.gatewayApiKey) return false;
-  const acquired = await args.redis.set(
-    args.lockKey,
-    "1",
-    "EX",
-    GATEWAY_RESYNC_INTERVAL_SECONDS,
-    "NX",
-  );
+  const acquired = await args.redis.set(args.lockKey, "1", "EX", GATEWAY_RESYNC_INTERVAL_SECONDS, "NX");
   if (!acquired) return false;
   let observedSpend: GatewaySpendBreakdown;
   try {
@@ -308,7 +150,8 @@ async function resyncToGatewaySpend(args: {
       args.month.startDate,
       args.month.endDate,
     );
-  } catch {
+  } catch (error) {
+    warnAllowanceFailure("gateway spend resync failed", error);
     return false;
   }
   const now = Date.now();
@@ -332,20 +175,7 @@ async function resyncToGatewaySpend(args: {
   return Number(changed) !== 0;
 }
 
-async function reconcileLegacySplit(args: {
-  completedKey: string;
-  gatewayApiKey: string;
-  initializedKey: string;
-  legacySystemObservedKey: string;
-  lockKey: string;
-  month: ReturnType<typeof aiAllowancePeriod>;
-  pendingKey: string;
-  redis: Awaited<ReturnType<typeof getRedis>>;
-  systemCommittedKey: string;
-  teamId: TeamId | string;
-  visibleCommittedKey: string;
-  signal?: AbortSignal;
-}) {
+async function reconcileLegacySplit(args: ReconcileLegacyArgs) {
   if ((await args.redis.exists(args.completedKey)) === 1) return;
   const initializedAt = Number(await args.redis.get(args.initializedKey));
   if (!Number.isFinite(initializedAt)) return;
@@ -353,13 +183,7 @@ async function reconcileLegacySplit(args: {
   if (ageMs < LEGACY_RECONCILIATION_INTERVAL_SECONDS * 1000) return;
 
   const finalReconciliation = ageMs >= LEGACY_RECONCILIATION_WINDOW_MS;
-  const acquired = await args.redis.set(
-    args.lockKey,
-    "1",
-    "EX",
-    LEGACY_RECONCILIATION_INTERVAL_SECONDS,
-    "NX",
-  );
+  const acquired = await args.redis.set(args.lockKey, "1", "EX", LEGACY_RECONCILIATION_INTERVAL_SECONDS, "NX");
   if (!acquired) return;
 
   try {
@@ -382,7 +206,8 @@ async function reconcileLegacySplit(args: {
       String(args.month.ttlSeconds),
       finalReconciliation ? "1" : "0",
     );
-  } catch {
+  } catch (error) {
+    warnAllowanceFailure("legacy spend reconcile failed", error);
   }
 }
 
@@ -444,21 +269,12 @@ async function initializeTeamMonth(args: { teamId: TeamId | string; gatewayApiKe
     }
   } catch (error) {
     if (!tolerateReportFailure) throw error;
+    warnAllowanceFailure("month report failed", error);
   }
   return { redis, month, visibleCommittedKey, visibleReservationsKey, systemCommittedKey, systemReservationsKey, legacyPendingKey };
 }
 
-async function boundDailyOutputTokens(args: {
-  dailyUsd: number;
-  gatewayApiKey?: string;
-  fundingSource?: AllowanceDriftContext["fundingSource"];
-  maxOutputTokens?: number;
-  pricing: ModelPricing;
-  prompt: unknown;
-  teamId: TeamId | string;
-  billed: boolean;
-  call: BilledCall;
-}, retry = false): Promise<number> {
+async function boundDailyOutputTokens(args: DailyOutputBoundArgs, retry = false): Promise<number> {
   const period = aiAllowancePeriod();
   const source = args.billed ? await effectiveAccountingSource({ teamId: args.teamId, kind: "day", period: period.endDate,
     funding: await resolveBilledFunding(args) }) : null;
@@ -467,25 +283,7 @@ async function boundDailyOutputTokens(args: {
   await seedAllowanceScope(prefix, 2 * 86_400, async () => source?.mode === "billed" ? source.total! :
     (args.gatewayApiKey ? (await gatewaySpendBreakdownMicroUsd(args.gatewayApiKey, args.teamId, month.endDate, month.endDate, args.billed ? AbortSignal.timeout(3_000) : undefined)).totalMicroUsd : 0) + (args.billed ? (await directAnthropicScopeSpendMicroUsd(redis, { teamId: args.teamId, kind: "day", period: month.endDate })).totalMicroUsd : 0), args.billed);
   if (args.billed && aiAllowancePeriod().endDate !== period.endDate) return boundDailyOutputTokens(args);
-  const dailySnapshot = await redis.eval(`
-${EXPIRE_RESERVATION_SCRIPT}
-${args.billed ? `for _, member in ipairs(redis.call("ZRANGEBYSCORE", KEYS[2], "-inf", ${Date.now()})) do
-  expireReservation(member, KEYS[1], KEYS[2], ${2 * 86_400}, ${Date.now()})
-end` : ""}
-local committed = tonumber(redis.call("GET", KEYS[1]) or "0")
-local directKey, replaced = string.gsub(KEYS[1], ":committed$", ":direct-anthropic") local direct = replaced > 0 and tonumber(redis.call("GET", directKey) or "0") or 0
-local mode = "v1"
-${source?.mode === "billed" ? `if redis.call("HGET", KEYS[3], "funding") == ARGV[3] and redis.call("HGET", KEYS[3], "unusable") ~= "1" and ${Date.now()} - tonumber(redis.call("HGET", KEYS[3], "fetchedAt") or "0") <= ${BILLED_SNAPSHOT_MAX_AGE_MS} then
-  local billed = redis.call("HGET", KEYS[3], "total")
-  if billed then committed = tonumber(billed) + direct; mode = "billed" end
-end` : ""}
-${args.billed ? `if mode == "v1" and redis.call("EXISTS", (string.gsub(KEYS[1], ":committed$", ":seeded"))) == 0 then return "shadow-uninitialized" end` : ""}
-local remaining = tonumber(ARGV[1]) - committed
-for _, member in ipairs(redis.call("ZRANGE", KEYS[2], 0, -1)) do
-  remaining = remaining - reservationHeldAmount(member, KEYS[2])
-end
-${args.billed ? `return {remaining, committed, tonumber(ARGV[1]) - committed - remaining, mode, #expiredBilled == 0 and "[]" or cjson.encode(expiredBilled)}` : "return remaining"}
-`, source?.mode === "billed" ? 3 : 2, `${prefix}:committed`, `${prefix}:reservations`, ...(source?.mode === "billed" ? [source.key] : []),
+  const dailySnapshot = await redis.eval(dailySnapshotScript(args.billed, source?.mode === "billed"), source?.mode === "billed" ? 3 : 2, `${prefix}:committed`, `${prefix}:reservations`, ...(source?.mode === "billed" ? [source.key] : []),
     String(usdToMicroUsd(args.dailyUsd)), ...(source?.mode === "billed" ? ["1", source.funding!] : []));
   if (dailySnapshot === "shadow-uninitialized") {
     if (retry) throw new Error("AI allowance shadow unavailable");
@@ -513,20 +311,7 @@ ${args.billed ? `return {remaining, committed, tonumber(ARGV[1]) - committed - r
   return lower;
 }
 
-async function reserveSharedAllowance(args: {
-  allowanceUsd: number;
-  gatewayApiKey?: string;
-  fundingSource?: AllowanceDriftContext["fundingSource"];
-  lane: AllowanceLane;
-  freeAutomatic?: boolean;
-  languageModelParams?: { maxOutputTokens?: number };
-  maxOutputTokens?: number;
-  modelSlug: string;
-  prompt: unknown;
-  teamId: TeamId | string;
-  userId: UserId | number | null;
-  resolvePolicy?: (teamId: TeamId | string) => Promise<TeamAllowancePolicy>;
-}, retry = false): Promise<AllowanceReservation> {
+async function reserveSharedAllowance(args: SharedReservationArgs, retry = false): Promise<AllowanceReservation> {
   const policy = await args.resolvePolicy?.(args.teamId);
   const billed = await billedCostEnabled(args.userId);
   const call: BilledCall = { teamId: args.teamId, userId: args.userId ?? 0, reservationId: randomUUID() };
@@ -696,23 +481,14 @@ async function releaseUnavailableReservation(reservation: AllowanceReservation) 
 async function settleAfterInference(reservation: AllowanceReservation, usage?: GatewayUsage, beforeOutput = false, reason: HoldReleaseReason = "finish", directAnthropic = false) {
   try {
     await settleReservation(reservation, usage, beforeOutput, reason, directAnthropic);
-  } catch {
-    try {
-      await settleReservation(reservation, undefined, false, reason, directAnthropic);
-    } catch {
-    }
+  } catch (error) {
+    warnAllowanceFailure("settlement failed, retrying", error);
+    await settleReservation(reservation, undefined, false, reason, directAnthropic)
+      .catch((retryError: unknown) => warnAllowanceFailure("settlement retry failed", retryError));
   }
 }
 
-export function createSharedAllowanceMiddleware(args: {
-  allowanceUsd: number;
-  gatewayApiKey?: string;
-  fundingSource?: AllowanceDriftContext["fundingSource"];
-  modelSlug: string;
-  resolvePolicy?: (teamId: TeamId | string) => Promise<TeamAllowancePolicy>;
-  freeAutomaticLimits?: (teamId: TeamId | string) => Promise<boolean>;
-  isDirectAnthropic?: () => boolean;
-}): LanguageModelMiddleware {
+export function createSharedAllowanceMiddleware(args: SharedAllowanceMiddlewareArgs): LanguageModelMiddleware {
   const directAnthropic = () => args.isDirectAnthropic?.() === true;
   const beforeCall = async (params: {
     maxOutputTokens?: number;
@@ -755,7 +531,7 @@ export function createSharedAllowanceMiddleware(args: {
     }),
     wrapGenerate: async ({ doGenerate, params }) => {
       const reservation = await beforeCall(params);
-      const beat = setInterval(() => { void renewLiveReservation(reservation).catch(() => undefined); }, LIVE_HOLD_RENEW_MS);
+      const beat = setInterval(() => { void renewLiveReservation(reservation).catch((error: unknown) => warnAllowanceFailure("live hold renewal failed", error)); }, LIVE_HOLD_RENEW_MS);
       (beat as { unref?: () => void }).unref?.();
       try {
         const result = await doGenerate();
@@ -775,7 +551,7 @@ export function createSharedAllowanceMiddleware(args: {
       let settled = false;
       let hasOutput = false;
       let terminal: Promise<void> | undefined;
-      const beat = setInterval(() => { if (!settled) void renewLiveReservation(reservation).catch(() => undefined); }, LIVE_HOLD_RENEW_MS);
+      const beat = setInterval(() => { if (!settled) void renewLiveReservation(reservation).catch((error: unknown) => warnAllowanceFailure("live hold renewal failed", error)); }, LIVE_HOLD_RENEW_MS);
       (beat as { unref?: () => void }).unref?.();
       const cleanup = () => { clearInterval(beat); params.abortSignal?.removeEventListener("abort", onAbort); };
       const release = (reason: HoldReleaseReason, usage?: GatewayUsage, beforeOutput = false) => {
@@ -845,13 +621,7 @@ export function createSharedAllowanceMiddleware(args: {
   };
 }
 
-export function createImageAllowanceMiddleware(args: {
-  allowanceUsd: number;
-  gatewayApiKey: string;
-  fundingSource?: AllowanceDriftContext["fundingSource"];
-  modelSlug: string;
-  resolvePolicy?: (teamId: TeamId | string) => Promise<TeamAllowancePolicy>;
-}): ImageModelMiddleware {
+export function createImageAllowanceMiddleware(args: ImageAllowanceMiddlewareArgs): ImageModelMiddleware {
   return {
     specificationVersion: "v4",
     wrapGenerate: async ({ doGenerate, params }) => {
@@ -894,95 +664,7 @@ export function createImageAllowanceMiddleware(args: {
   };
 }
 
-type AllowanceScope = {
-  reason: "month" | "day" | "demo";
-  cap: number;
-  pairs: Array<{ committedKey: string; reservationsKey: string }>;
-  pendingKey?: string;
-  writeIndex: number;
-  ttlSeconds: number;
-  source?: EffectiveAccountingSource;
-  seedKey?: string;
-  field?: "visible" | "system" | "total";
-  endsAt?: number;
-  billedTtlSeconds?: number;
-};
-
-export type PlanAllowanceReservation = {
-  id: string;
-  scopes: Array<{ committedKey: string; reservationsKey: string; ttlSeconds: number }>;
-  billedCall?: BilledCall;
-};
-
-const RESERVE_SCOPES_SCRIPT = `
-${EXPIRE_RESERVATION_SCRIPT}
-local scopes = cjson.decode(ARGV[1])
-local now = tonumber(ARGV[2])
-local amount = tonumber(ARGV[3])
-for index, scope in ipairs(scopes) do
-  local total = 0
-  local held = 0
-  for _, pair in ipairs(scope.pairs) do
-    local expired = redis.call("ZRANGEBYSCORE", KEYS[pair[2]], "-inf", now)
-    for _, member in ipairs(expired) do
-      expireReservation(member, KEYS[pair[1]], KEYS[pair[2]], scope.ttlSeconds, now)
-    end
-    total = total + tonumber(redis.call("GET", KEYS[pair[1]]) or "0")
-    for _, member in ipairs(redis.call("ZRANGE", KEYS[pair[2]], 0, -1)) do
-      held = held + reservationHeldAmount(member, KEYS[pair[2]])
-    end
-  end
-  if scope.pending then total = total + tonumber(redis.call("GET", KEYS[scope.pending]) or "0") end
-  if total + held + amount > scope.cap then
-    if #expiredBilled > 0 then return {-index, total, held, cjson.encode(expiredBilled)} end
-    return -index
-  end
-end
-for _, scope in ipairs(scopes) do
-  local pair = scope.pairs[scope.writeIndex]
-  redis.call("ZADD", KEYS[pair[2]], ARGV[4], ARGV[5])
-  redis.call("EXPIRE", KEYS[pair[1]], scope.ttlSeconds)
-  redis.call("EXPIRE", KEYS[pair[2]], scope.ttlSeconds)
-end
-if #expiredBilled > 0 then return {1, 0, 0, cjson.encode(expiredBilled)} end
-return 1
-`;
-
-const SETTLE_SCOPES_SCRIPT = `
-local scopes = cjson.decode(ARGV[1])
-local removed = 0
-for _, scope in ipairs(scopes) do
-  if redis.call("ZREM", KEYS[scope[2]], ARGV[2]) == 1 then
-    redis.call("INCRBY", KEYS[scope[1]], ARGV[3])
-    redis.call("EXPIRE", KEYS[scope[1]], scope[3])
-    if ARGV[6] == "1" then local directKey, replaced = string.gsub(KEYS[scope[1]], ":committed$", ":direct-anthropic")
-      if replaced > 0 then redis.call("INCRBY", directKey, ARGV[3]) redis.call("EXPIRE", directKey, scope[3]) end end
-    local lanePrefix = string.match(KEYS[scope[1]], "^(ai%-allowance:%d%d%d%d%-%d%d:.+):committed$")
-    if lanePrefix then
-      local journalKey = lanePrefix .. ":recent-settled"
-      if ARGV[6] ~= "1" then redis.call("ZADD", journalKey, ARGV[4], ARGV[2] .. "|" .. ARGV[3]) redis.call("ZREMRANGEBYSCORE", journalKey, "-inf", ARGV[5]) redis.call("EXPIRE", journalKey, scope[3]) end
-      redis.call("SET", journalKey .. "-since", ARGV[4], "EX", scope[3], "NX")
-    end
-    removed = removed + 1
-  end
-end
-return removed
-`;
-
-export async function reservePlanAllowance(args: {
-  teamId?: TeamId | string;
-  policy: TeamAllowancePolicy;
-  gatewayApiKey?: string;
-  fundingSource?: AllowanceDriftContext["fundingSource"];
-  amountUsd: number;
-  amountMicroUsd?: number;
-  lane?: AllowanceLane;
-  userId?: UserId | number | null;
-  billed?: boolean;
-  billedCall?: BilledCall;
-  reservationId?: string;
-  holdUntilMs?: number;
-}, retry = false): Promise<PlanAllowanceReservation> {
+export async function reservePlanAllowance(args: PlanReservationArgs, retry = false): Promise<PlanAllowanceReservation> {
   if (args.policy.mode !== "plan" || !Number.isFinite(args.amountUsd) || args.amountUsd < 0 ||
     (args.amountMicroUsd !== undefined && (!Number.isSafeInteger(args.amountMicroUsd) || args.amountMicroUsd < 0))) {
     throw new Error("Plan AI allowance reservation requires a plan policy and a valid amount");
@@ -1105,7 +787,6 @@ export async function settlePlanAllowance(reservation: PlanAllowanceReservation,
   if (Number(removed) > 0 && reservation.billedCall) logBilledRelease(reservation.billedCall, reason);
 }
 
-const RENEW_HOLD_SCRIPT = `local n=0 for i=1,#KEYS do n=n+redis.call("ZADD",KEYS[i],"XX","CH",ARGV[1],ARGV[2]) end return n`;
 const LIVE_HOLD_RENEW_MS = 240_000;
 export async function renewLiveReservation(reservation: { id: string; reservationsKey?: string; scopes?: { scopes: Array<{ reservationsKey: string }> } }): Promise<boolean> {
   const keys = [...new Set([...(reservation.scopes?.scopes.map((scope) => scope.reservationsKey) ?? []), ...(reservation.reservationsKey ? [reservation.reservationsKey] : [])])];

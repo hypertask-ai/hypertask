@@ -48,7 +48,8 @@ function trustedOrigin(request: NextRequest) {
   if (!origin || !host || !protocol) return false;
   try {
     return new URL(origin).origin === new URL(`${protocol}://${host}`).origin;
-  } catch {
+  } catch (error) {
+    console.warn("[team-comp] origin check failed", { errorName: error instanceof Error ? error.name : "unknown" });
     return false;
   }
 }
@@ -66,7 +67,10 @@ async function ownerAccess(request: NextRequest) {
 
 async function readJson(request: NextRequest) {
   if (!request.headers.get("content-type")?.startsWith("application/json")) return null;
-  return request.json().catch(() => null);
+  return request.json().catch((error: unknown) => {
+    console.warn("[team-comp] invalid JSON body", { errorName: error instanceof Error ? error.name : "unknown" });
+    return null;
+  });
 }
 
 function errorResponse(error: unknown) {

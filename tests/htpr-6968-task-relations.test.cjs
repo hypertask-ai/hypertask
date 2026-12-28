@@ -100,7 +100,7 @@ function fixture(name, scenario) {
     "@/utils/controllers/FCM": { sendDataNewCommentFCM: record("push", undefined) },
     "../queues/taskDeleteQueue": queue, "@/pages/api/queues/taskDeleteQueue": queue,
     "../queues/tasks/taskDeleteReminder": recovery, "@/pages/api/queues/tasks/taskDeleteReminder": recovery,
-    "../queues/duedateQueue": dueQueue, "@/pages/api/queues/duedateQueue": dueQueue,
+    "../queues/duedateQueue": dueQueue, "@/utils/controllers/tasks/duedateQueue": dueQueue,
   };
   const { module: operation, method } = slice3Routes[name];
   const web = load(`src/lib/api/task-writes/${operation}.ts`, mocks)[method];

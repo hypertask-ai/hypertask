@@ -102,6 +102,8 @@ export function buildAiChatTurnCapture(
     properties.ht_error_class = turn.providerError?.errorClass ?? null;
     properties.ht_provider_status = turn.providerError?.statusCode ?? null;
     properties.ht_provider_error_type = turn.providerError?.providerErrorType ?? null;
+    properties.ht_provider_error_reason = turn.providerError?.providerErrorReason ?? null;
+    properties.ht_provider_error_path = turn.providerError?.providerErrorPath ?? null;
   } else if (turn.outcome === "cancelled") {
     httpStatus = 0;
   }

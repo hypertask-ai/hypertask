@@ -28,7 +28,10 @@ async function readProjectId(request: NextRequest): Promise<number | null> {
   try {
     const contentType = request.headers.get("content-type") ?? "";
     if (contentType.startsWith("application/json")) {
-      body = await request.json().catch(() => null);
+      body = await request.json().catch((error: unknown) => {
+        console.warn("[github/install] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
+        return null;
+      });
     } else if (contentType.startsWith("application/x-www-form-urlencoded")) {
       body = { projectId: (await request.formData()).get("projectId") };
     }

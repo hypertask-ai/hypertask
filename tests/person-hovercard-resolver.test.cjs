@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 const controller = loadModule("src/utils/controllers/members/personHovercard.ts", {
   "@/lib/prisma": { __esModule: true, default: {} },
@@ -198,9 +199,9 @@ test("resolver requires exact board membership and a non-revoked agent", async (
 
 test("route requires a signed session before resolving a person", async () => {
   let resolverCalls = 0;
-  const route = loadModule("src/pages/api/members/personHovercard.ts", {
+  const route = loadModule("src/app/api/members/personHovercard/route.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => null },
-    "@/lib/auth/desktopCliTokenUser": { logDesktopCliResponse() {} },
+    "@/lib/auth/desktopCliTokenUser": { logDesktopCliAuthorization() {} },
     "@/utils/controllers/members/personHovercard": {
       resolvePersonHovercard: async () => {
         resolverCalls += 1;
@@ -227,7 +228,7 @@ test("route requires a signed session before resolving a person", async () => {
     },
   };
 
-  await route.default(req, res);
+  await callAppRoute(route)(req, res);
   assert.equal(status, 401);
   assert.equal(payload.code, "SESSION_REQUIRED");
   assert.equal(resolverCalls, 0);
@@ -235,9 +236,9 @@ test("route requires a signed session before resolving a person", async () => {
 
 test("route passes the signed user id and parsed subject to the resolver", async () => {
   let resolverArgs;
-  const route = loadModule("src/pages/api/members/personHovercard.ts", {
+  const route = loadModule("src/app/api/members/personHovercard/route.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async headers => headers.get("cookie") === "ht_session=signed" ? { userId: 23, source: "legacy" } : null },
-    "@/lib/auth/desktopCliTokenUser": { logDesktopCliResponse() {} },
+    "@/lib/auth/desktopCliTokenUser": { logDesktopCliAuthorization() {} },
     "@/utils/controllers/members/personHovercard": {
       resolvePersonHovercard: async (...args) => {
         resolverArgs = args;
@@ -271,22 +272,16 @@ test("route passes the signed user id and parsed subject to the resolver", async
     },
   };
 
-  await route.default(req, res);
+  await callAppRoute(route)(req, res);
   assert.deepEqual(resolverArgs, [15, 23, { kind: "user", id: 42 }]);
   assert.equal(status, 200);
   assert.deepEqual(payload, { kind: "user", id: 42, displayName: "Ada" });
-  assert.equal(headers["Cache-Control"], "private, no-store, max-age=0");
-  assert.equal(headers.Vary, "Cookie");
+  assert.equal(headers["cache-control"], "private, no-store, max-age=0");
+  assert.equal(headers.vary, "Cookie");
 });
 
 test("route parser rejects lossy ids and preserves exact subject kinds", () => {
-  const route = loadModule("src/pages/api/members/personHovercard.ts", {
-    "@/lib/auth/getSessionUser": { getSessionUser: async () => null },
-    "@/lib/auth/desktopCliTokenUser": { logDesktopCliResponse() {} },
-    "@/utils/controllers/members/personHovercard": {
-      resolvePersonHovercard: async () => null,
-    },
-  });
+  const route = loadModule("src/utils/controllers/members/personHovercardQuery.ts");
 
   assert.deepEqual(
     route.parsePersonHovercardQuery({

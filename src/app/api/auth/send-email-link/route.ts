@@ -7,13 +7,12 @@ import { parseSafeReturnTo } from '@/lib/auth/safeReturnTo'
 import { getSessionUser } from '@/lib/auth/getSessionUser'
 import { getRequestBaseUrl } from '@/lib/auth/requestBaseUrl'
 import { sendEmail } from '@/lib/email/sendEmail'
-import { legacySignInEmailHtml, renderSignInEmail } from '@/lib/email/signInEmail'
+import { renderSignInEmail } from '@/lib/email/signInEmail'
 import prisma from '@/lib/prisma'
 import { findUserByEmail } from '@/utils/controllers/users/findUserByEmail'
 import { isFeatureEnabled } from '@/lib/flags'
 import {
   HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG,
-  HTPR_9069_EMAIL_LAYOUT_FLAG,
 } from '@/lib/flags/keys'
 import {
   finishStraightBoardEmailSignup,
@@ -80,10 +79,7 @@ async function sendEmailWithResend(to: string, link: string, code: string, varia
     codeMinutes: variant.correctExpiry ? CODE_EXPIRY_MINUTES : 15,
     recipientId: variant.recipientId,
   }
-  const styledLayout = await isFeatureEnabled(HTPR_9069_EMAIL_LAYOUT_FLAG, variant.recipientId)
-  const html = styledLayout
-    ? (await renderSignInEmail(emailInput)).html
-    : legacySignInEmailHtml(emailInput)
+  const html = (await renderSignInEmail(emailInput)).html
 
   await sendEmail({
     to,

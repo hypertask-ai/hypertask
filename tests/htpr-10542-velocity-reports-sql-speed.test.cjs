@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -31,6 +32,7 @@ function velocityHarness(prisma) {
       task: { findMany: async () => [] },
       ...prisma,
     } },
+    "@/lib/flags": stubFlags({ "htpr-11134-with-project-access": true }),
     "@/lib/velocity": {
       buildVelocityReport: (_tasks, comments) => { calls.comments = comments; return null; },
       resolveVelocityRange: () => "30d",

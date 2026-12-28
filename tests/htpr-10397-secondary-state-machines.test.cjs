@@ -36,19 +36,19 @@ test("the Valentin sweep never clears a wait someone set after its read", async 
   assert.deepEqual([row.waitingOnUserId, row.waitingOnSetById], [6, 7]);
 });
 
-test("a failed recurring spawn puts the rule and its due date back on the archived task", async () => {
+test("a failed recurring spawn keeps the rule and puts the due date back on the archived task", async () => {
   const anchor = new Date("2026-12-01T00:00:00Z"), writes = [];
   const task = { id: 5, recurrence: "daily", dueDate: null, startDate: null, projectId: 15, taskLabels: [], assignees: [], project: {} };
   const { spawnNextRecurrence } = load("src/utils/controllers/tasks/spawnRecurrence.ts", {
-    "@/lib/prisma": { default: { task: { findUnique: async () => task, updateMany: async ({ data }) => { writes.push(data); return { count: 1 }; } },
+    "@/lib/prisma": { default: { task: { findUnique: async () => task, updateMany: async (query) => { writes.push(query); return { count: 1 }; } },
       section: { findMany: async () => [{ id: 1, section_title: "Todo" }] } } },
     "@/lib/planLimits": { isPlanLimitReachedError: () => false }, "@/lib/planLimitNotifications": {},
     "./createTaskCore": { createTaskCore: async () => { throw new Error("database unavailable"); } },
     "@/lib/recurrence": { isRecurrenceRule: () => true, nextOccurrence: () => new Date("2026-12-02T00:00:00Z") },
-    "@/lib/mcp/boards/columnRole": { columnRoleFor: () => "todo" }, "@/lib/realtime/server": {}, "@/pages/api/queues/duedateQueue": {},
+    "@/lib/mcp/boards/columnRole": { columnRoleFor: () => "todo" }, "@/lib/realtime/server": {}, "@/utils/controllers/tasks/duedateQueue": {},
   });
   await assert.rejects(spawnNextRecurrence(5, anchor, 1));
-  assert.deepEqual(writes, [{ recurrence: null }, { recurrence: "daily", dueDate: anchor }]);
+  assert.deepEqual(writes, [{ where: { id: 5, recurrence: "daily", dueDate: null }, data: { dueDate: anchor } }]);
 });
 
 test("two Rocket Digest runs across a claim window boundary post each release once", async () => {

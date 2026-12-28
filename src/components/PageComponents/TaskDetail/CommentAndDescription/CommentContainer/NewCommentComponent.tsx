@@ -44,7 +44,6 @@ import { usePathname } from "next/navigation";
 import { getTaskDraftContent } from "@/components/RTE/draftSync";
 import { AudioButton } from "@/components/RTE/Components/AudioButton";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_10738_STEADY_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-10738-steady-ticket-rows";
 
 const MOBILE_DOCK_FALLBACK_HEIGHT = 64;
 const RESTING_PHONE_COMPOSER_HEIGHT = 74;
@@ -66,9 +65,8 @@ const NewCommentComponent = () => {
       const _mbl = useContext(MobileViewContext);
       const thumbButtonsOn = useFlag(HTPR_10923_THUMB_BUTTONS_FLAG);
       const fullPhoneTicket = _mbl && !embedded;
-      const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
       const [composerHeight, setComposerHeight] = useState(() => {
-        if (!steadyRows || !_mbl) return 0;
+        if (!_mbl) return 0;
         if (thumbButtonsOn && fullPhoneTicket) return RESTING_PHONE_COMPOSER_HEIGHT + PHONE_TICKET_ACTIONS_HEIGHT;
         return RESTING_PHONE_COMPOSER_HEIGHT + (currentTask?._count?.notifications ? INBOX_ACTIONS_ROW_HEIGHT : 0);
       });

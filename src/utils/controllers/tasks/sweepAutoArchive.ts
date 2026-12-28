@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma";
 import createArchiveActivity from "@/utils/controllers/activities/createArchiveActivity";
 import sendNotificationForTask from "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove";
-import { cancelDueDateJob } from "@/pages/api/queues/duedateQueue";
+import { cancelDueDateJob } from "@/utils/controllers/tasks/duedateQueue";
 import {
   broadcastBoardChange,
   broadcastTaskChange,
@@ -62,7 +62,13 @@ export async function sweepAutoArchives(): Promise<number> {
         where: {
           id: task.id,
           status: "Normal",
-          updatedAt: { lte: cutoff },
+          parentTaskId: null,
+          createdAt: { lte: cutoff },
+          AND: [
+            { OR: [{ updatedAt: null }, { updatedAt: { lte: cutoff } }] },
+            { OR: [{ lastCommentAt: null }, { lastCommentAt: { lte: cutoff } }] },
+            { OR: [{ dueDate: null }, { dueDate: { lte: now } }] },
+          ],
         },
         data: {
           status: "Archive",

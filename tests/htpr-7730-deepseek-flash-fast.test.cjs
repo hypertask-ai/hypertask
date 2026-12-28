@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
+const { asPagesHandler } = require("./helpers/app-route-as-pages.cjs");
 
 const root = path.resolve(__dirname, "..");
 const optionId = "deepseek-v4.1-flash-fast";
@@ -210,8 +211,7 @@ test("Settings model responses and writes keep a saved Fast choice", async () =>
   stubModule("src/utils/controllers/teams/updateTeamAiSettingsAtomically.ts", {
     updateTeamAiSettingsAtomically: async (_teamId, update) => (settings = update(settings)),
   });
-  const route = loadTs("src/pages/api/teams/aiFeatureModels.ts");
-  const handler = route.default ?? route;
+  const handler = asPagesHandler(loadTs("src/app/api/teams/aiFeatureModels/route.ts"));
   const request = async (method) => {
     let status, body;
     await handler({ method, headers: {}, query: { teamId: "fixture-team" }, body: { teamId: "fixture-team", feature: "aiChat", model: optionId } }, {

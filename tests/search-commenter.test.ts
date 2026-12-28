@@ -7,7 +7,7 @@ import * as keys from '../src/lib/flags/keys'
 import { parseSearchQuery, parseSearchTokens } from '../src/lib/search/operators'
 import { candidateQuery, searchChipText, splitSearchChips } from '../src/lib/search/chips'
 import { operatorSuggestions, searchCompletion, SEARCH_TIPS, searchFilterType } from '../src/lib/search/autocomplete'
-import { stubModule } from './helpers/loadModule.cjs'
+import { stubModule, asPagesHandler } from './helpers/loadModule.cjs'
 
 const root = path.resolve(__dirname, '..')
 let state: any
@@ -149,7 +149,7 @@ const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, in
 const { parseSearchWithNames, parseSearchWithChipNames } = jiti(path.join(root, 'src/lib/search/serverOperators.ts')) as any
 const { searchFilterWhere } = jiti(path.join(root, 'src/lib/search/filters.ts')) as any
 const { rankedSearchWhere } = jiti(path.join(root, 'src/lib/search/rankedWhere.ts')) as any
-const documentHandler = jiti(path.join(root, 'src/pages/api/search/document.ts')).default as any
+const documentHandler = asPagesHandler(jiti(path.join(root, 'src/app/api/search/document/route.ts')))
 const valuesHandler = jiti(path.join(root, 'src/pages/api/search/values.ts')).default as any
 const { GET } = jiti(path.join(root, 'src/lib/mcp/operations/tasks/search/operation.ts')) as any
 function reset(overrides: any = {}) {

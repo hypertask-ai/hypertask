@@ -121,7 +121,7 @@ function loadCreateRoute() {
         email: "v@example.test",
       }),
     },
-    project: { findFirst: async () => ({ id: 15 }) },
+    project: { findFirst: async () => ({ id: 15, section: [{ id: 9, section_title: "Backlog" }] }) },
     task: { findFirst: async () => ({ ranking: "rank" }) },
     section: {
       findUnique: async () => ({ section_title: "Backlog" }),
@@ -232,7 +232,7 @@ function loadCreateRoute() {
     "@/utils/controllers/turbopuffer/turbopufferHelper": {
       upsertTaskToTurbopuffer: async () => undefined,
     },
-    "../queues/FAST/generateSummary": {
+    "@/lib/queues/generateSummary": {
       __esModule: true,
       default: async () => undefined,
     },
@@ -244,7 +244,6 @@ function loadCreateRoute() {
     },
   };
 
-  stubs["@/pages/api/queues/FAST/generateSummary"] = stubs["../queues/FAST/generateSummary"];
   stubs["./create-global-effects"] = execute(
     compile("src/lib/api/task-writes/create-global-effects.ts"), stubs,
   );

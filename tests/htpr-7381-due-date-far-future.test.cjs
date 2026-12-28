@@ -7,7 +7,7 @@ const day = 24 * 60 * 60 * 1000;
 
 function queue() {
   const scheduled = [];
-  const { scheduleDueDateJob } = load("src/pages/api/queues/duedateQueue.ts", {
+  const { scheduleDueDateJob } = load("src/utils/controllers/tasks/duedateQueue.ts", {
     "@/lib/qstash": {
       scheduleJobById: async (job) => { scheduled.push(job); return { messageId: "m1" }; },
       cancelJobById: async () => {},

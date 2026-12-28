@@ -173,7 +173,7 @@ function createTool(writes, message = "Create a task from this screenshot.", ima
     "@/utils/controllers/getMemberAndOwnerForBoard": { default: async () => [] },
     "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": {},
     "@/utils/controllers/activities/createArchiveActivity": {},
-    "@/pages/api/queues/duedateQueue": {},
+    "@/utils/controllers/tasks/duedateQueue": {},
     "@/utils/controllers/activities/createTaskDueDateActivity": {},
   });
   return createCreateTaskTool(context).hypertask_create_task;

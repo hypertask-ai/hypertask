@@ -117,7 +117,7 @@ test("global create joins relation loads and overlaps post-create enrichers", as
     "@/lib/mcp/webhooks/outbox": { publishBoardWebhookDeliveries: async () => phase2() },
     "@/lib/mcp/tasks/services": { validateProjectMemberIds: async () => ({ invalidIds: [] }) },
     "@/utils/controllers/agents/boardMembers": { isAgentOnBoard: async () => true },
-    "@/pages/api/queues/duedateQueue": { scheduleDueDateJob: async () => undefined },
+    "@/utils/controllers/tasks/duedateQueue": { scheduleDueDateJob: async () => undefined },
     "@/lib/agentWebhooks/outbox": { persistAgentTaskCreatedPending: async () => undefined },
     "@/lib/telemetry/savedWork": { CREATION_AGENT_HEADER: "X-Hypertask-Creation-Agent", CREATION_CHANNEL_HEADER: "X-Hypertask-Creation-Channel", creationChannelFromHeader: () => "web" },
     "@/lib/auth/resolveActingAgent": { resolveActingAgent: () => ({ ok: true, agentId: null }) },

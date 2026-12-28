@@ -49,8 +49,11 @@ export async function captureAnalyticsOccurrence(
 ): Promise<void> {
   const client = postHogClient();
   if (!client) return;
-  const properties = await withAccountCategory(userId, rawProperties);
-  if (await isAnalyticsOutboxEnabled(userId)) {
+  const [properties, outboxEnabled] = await Promise.all([
+    withAccountCategory(userId, rawProperties),
+    isAnalyticsOutboxEnabled(userId),
+  ]);
+  if (outboxEnabled) {
     const key = `${scope === "user" ? userId : "business"}:${marker}`;
     const row = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(7034::int, ${userId}::int)`;

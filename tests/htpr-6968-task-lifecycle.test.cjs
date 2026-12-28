@@ -64,7 +64,7 @@ function fixture(kind, scenario) {
     user: { findUnique: record("user", scenario.noUser ? null : actor) },
     agent: { findFirst: record("agent", scenario.unownedAgent ? null : { id: "owned", userId: 985, displayName: "Agent" }) },
     project: {
-      findFirst: record("project", scenario.denied ? null : { id: 15 }),
+      findFirst: record("project", scenario.denied ? null : (args) => ({ id: 15, ...(args.select?.section ? { section: [section] } : {}) })),
       findUnique: async (args) => {
         const { firstTaskPointerTaskId, ...select } = args.select;
         assert.equal(firstTaskPointerTaskId, true);
@@ -138,9 +138,8 @@ function fixture(kind, scenario) {
     "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": { default: record("archive-notification", undefined) },
     "@/utils/controllers/notifications/creation-service/check-reminder_create-notification": { default: record("user-inbox", undefined) },
     "@/lib/realtime/server": { broadcastBoardChange: record("board", undefined), broadcastTaskChange: record("detail", undefined) },
-    "@/pages/api/queues/duedateQueue": queue, "../queues/duedateQueue": queue,
-    "@/pages/api/queues/FAST/generateSummary": { default: record("summary", undefined) },
-    "../queues/FAST/generateSummary": { default: record("summary", undefined) },
+    "@/utils/controllers/tasks/duedateQueue": queue, "../queues/duedateQueue": queue,
+    "@/lib/queues/generateSummary": { default: record("summary", undefined) },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertTaskToTurbopuffer: record("search", undefined), upsertCommentToTurbopuffer: record("comment-search", undefined) },
     "@/lib/ai/labelClassifier": { classifyNewTaskAiLabels: record("ai-labels", undefined) },
     "@/utils/controllers/assignees/autoAssignForSection": { autoAssignForSection: record("auto-assign", scenario.pendingAssignment ? "pending" : "ready") },
@@ -302,9 +301,23 @@ test("createGlobally GET keeps the pinned section and rank defaults", async () =
     assert.deepEqual({ response, effects: clean(after.effects) }, {
       response: { status: 200, body: { section: "Todo", ranking: "new-rank", sectionId: 8 }, headers: { "server-timing": "total;dur=0.0" } },
       effects: [
-        ["project", { where: { id: 15, status: "Normal", ownerId: 985, agentId: null, AND: [{ ownerId: 985 }] }, select: { id: true } }],
-        ["section", { where: { id: 8, projectId: 15, visibility: true, deleted: false } }],
-        ["rank-task", { where: { sectionId: 8, projectId: 15, status: "Normal", project: { ownerId: 985 } }, orderBy: { ranking: "asc" } }],
+        ["project", {
+          relationLoadStrategy: "join",
+          where: { id: 15, status: "Normal", ownerId: 985, agentId: null, AND: [{ ownerId: 985 }] },
+          select: {
+            id: true,
+            section: {
+              where: { visibility: true, deleted: false },
+              orderBy: { ranking: "asc" },
+              select: { id: true, section_title: true },
+            },
+          },
+        }],
+        ["rank-task", {
+          where: { sectionId: 8, projectId: 15, status: "Normal", project: { ownerId: 985 } },
+          orderBy: { ranking: "asc" },
+          select: { id: true, ranking: true },
+        }],
         ["rank", null, "old-rank"],
       ],
     });

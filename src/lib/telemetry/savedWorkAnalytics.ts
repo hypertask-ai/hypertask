@@ -68,26 +68,24 @@ export async function captureBoardCreated(
   occurredAt: Date,
 ): Promise<void> {
   const board = await loadBoard(boardId);
-  if (!board) return;
-  if (!isGuestUser(board.owner)) {
-    await captureAnalyticsOccurrence(
+  if (!board || isGuestUser(board.owner)) return;
+  await Promise.all([
+    captureAnalyticsOccurrence(
       board.owner.id,
       "board_created",
       `analytics:board_created:${board.id}`,
       buildBoardCreatedProperties(board, method, actor, occurredAt),
       { scope: "business" },
-    );
-  }
-  await captureBoardColumns(board, method, actor, occurredAt);
+    ),
+    captureBoardColumns(board, method, actor, occurredAt),
+  ]);
 }
 
 async function captureBoardColumns(board: Board, method: BoardCreationMethod, actor: SavedWorkActor, occurredAt: Date): Promise<void> {
-  if (isGuestUser(board.owner)) return;
   const columns = await prisma.section.findMany({ where: { projectId: board.id, deleted: false }, select: { id: true }, orderBy: { ranking: "asc" } });
   const columnMethod: ColumnCreationMethod = board.seeded || method === "seeded" || method === "adopted_demo" ? "seeded" : "default";
-  for (const column of columns) {
-    await captureColumnOccurrence(board, column.id, "column_created", `analytics:column_created:${column.id}`, actor, occurredAt, { creation_method: columnMethod });
-  }
+  await Promise.all(columns.map((column) =>
+    captureColumnOccurrence(board, column.id, "column_created", `analytics:column_created:${column.id}`, actor, occurredAt, { creation_method: columnMethod })));
 }
 
 export function buildColumnProperties(

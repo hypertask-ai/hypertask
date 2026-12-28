@@ -178,7 +178,10 @@ function useTimeChannel(channelName: string | null, invalidate: () => void) {
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
-  const data = await response.json().catch(() => null);
+  const data = await response.json().catch((error: unknown) => {
+    console.warn("[time-tracking] Response body is not valid JSON", error instanceof Error ? error.name : "unknown");
+    return null;
+  });
   if (!response.ok) {
     const message =
       data && typeof data === "object" && typeof (data as { error?: unknown }).error === "string"
@@ -591,7 +594,8 @@ export function useDeleteTimeEntries() {
             body: JSON.stringify({ entryId: entry.entryId }),
           });
           results.push({ entryId: entry.entryId, success: true });
-        } catch {
+        } catch (error) {
+          console.warn("[time-tracking] Could not delete a time entry", error instanceof Error ? error.message : String(error));
           results.push({ entryId: entry.entryId, success: false });
         }
       }

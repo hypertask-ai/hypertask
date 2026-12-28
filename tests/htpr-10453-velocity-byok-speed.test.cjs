@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 function velocityHarness() {
   const calls = { project: [], tasks: [] };
   const mod = loadModule("src/utils/controllers/reports/velocityReport.ts", {
@@ -9,6 +10,7 @@ function velocityHarness() {
       task: { findMany: async (arg) => { calls.tasks.push(arg); return []; } },
       comment: { groupBy: async () => [] },
     } },
+    "@/lib/flags": stubFlags({ "htpr-11134-with-project-access": true }),
     "@/lib/velocity": { buildVelocityReport: () => null, resolveVelocityRange: () => "30d", velocityWindow: () => ({ priorStart: new Date(0), windowStart: new Date(0) }) },
     "@/lib/doneColumns": { doneColumnTitles: () => [], isDoneByName: () => false },
     "@/utils/controllers/projects/getAllIncludes": { ["getProject" + "Where"]: () => ({}) },

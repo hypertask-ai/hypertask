@@ -4,7 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const os = require("node:os");
-const { loadModule } = require("./helpers/loadModule.cjs");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const ts = require("typescript");
@@ -13,17 +13,14 @@ const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const flag = "htpr-7544-ctrlj-sidebar-on-new-task";
 function load(file, mocks = {}) {
-  const mod = { exports: {} };
-  const compiled = ts.transpileModule(read(file), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  new Function("require", "module", "exports", compiled)((name) => {
-    if (Object.hasOwn(mocks, name)) return { __esModule: true, ...mocks[name] };
-    if (name === "@/lib/api/errorMessage") return load("src/lib/api/errorMessage.ts", {});
-    if (name.startsWith("@/") || name.startsWith("./")) throw new Error(`Unstubbed dependency: ${name}`);
-    return require(name);
-  }, mod, mod.exports);
-  return mod.exports;
+  const stubs = { "@/lib/api/errorMessage": loadModule("src/lib/api/errorMessage.ts"), ...mocks };
+  return loadModule(file, new Proxy(stubs, {
+    has: (known, name) => {
+      if (Object.hasOwn(known, name)) return true;
+      if (name.startsWith("@/") || name.startsWith("./")) throw new Error(`Unstubbed dependency: ${name}`);
+      return false;
+    },
+  }));
 }
 const { isEmptyComposeTarget } = load("src/lib/ai/composeTaskTarget.ts");
 const { taskDetailNavigationKeymap } = load("src/app/detail/[...slug]/taskDetailNavigationKeymap.ts", {
@@ -182,8 +179,7 @@ test("board Ctrl+J still invokes its unchanged New Task writer with either flag 
   const dom = new JSDOM("<body tabindex='0'></body>");
   for (const enabled of [false, true]) {
     const calls = [];
-    const compiled = ts.transpileModule(`if (${branch.expression.getText(file)}) ${branch.thenStatement.getText(file)}`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-    const handler = new Function("e", "KeyCodes", "document", "isApple", "createTaskAt", "setKeypressed", "sectionId", "title", "ctrlJSidebarOnNewTask", "blockLegacyCtrlJ", compiled);
+    const handler = loadSource(`export default function(e, KeyCodes, document, isApple, createTaskAt, setKeypressed, sectionId, title, ctrlJSidebarOnNewTask, blockLegacyCtrlJ) { if (${branch.expression.getText(file)}) ${branch.thenStatement.getText(file)} }`).default;
     handler({ keyCode: 74, key: "j", ctrlKey: true, preventDefault: () => calls.push("prevented") }, { J: 74 }, dom.window.document, false, (...args) => calls.push(args), () => {}, 7, "To Do", enabled, false);
     assert.deepEqual(calls, ["prevented", ["top", { sectionId: 7, sectionTitle: "To Do", position: "top" }, { defaultEditMode: "Description-ai", defaultFocus: "Description" }]]);
   }
@@ -200,8 +196,7 @@ function draftHandoff(enabled, create, calls, dom, apple = false, options = {}) 
   }
   visit(file);
   assert.ok(effect);
-  const compiled = ts.transpileModule(`const effect = ${effect};`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  return new Function("ctrlJSidebarOnNewTask", "window", "document", "isApple", "isRecording", "showAssignModal", "showConfirmationModal", "sidebarHandoffPending", "uploadInProgress", "formValues", "setUploadInProgress", "CreateTaskAndDescription", "router", "closeHandler", "toast", "_mbl", "closeBackDismissBeforeNavigation", "PlanLimitRefusal", "keepTaskAiNavigation", "notifyError", `${compiled}; return effect();`)(
+  return loadSource(`export default function(ctrlJSidebarOnNewTask, window, document, isApple, isRecording, showAssignModal, showConfirmationModal, sidebarHandoffPending, uploadInProgress, formValues, setUploadInProgress, CreateTaskAndDescription, router, closeHandler, toast, _mbl, closeBackDismissBeforeNavigation, PlanLimitRefusal, keepTaskAiNavigation, notifyError) { const effect = ${effect}; return effect(); }`).default(
     enabled, dom.window, dom.window.document, apple, false, false, false, { current: false }, false,
     options.formValues ?? { currentProject: { id: 6859 }, status: { sectionId: 7 }, title: "" },
     (value) => calls.push(["busy", value]), create, options.router ?? { push: (url) => calls.push(["navigate", url]) },
@@ -301,9 +296,8 @@ function composePaletteListener(enabled, calls, dom, apple) {
   }
   visit(file);
   assert.ok(effect);
-  const compiled = ts.transpileModule(`${captureSelection.join("\n")}\nconst effect = ${effect};`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   const { isComposePaletteShortcut } = load("src/lib/constants/commandCenterShortcut.ts");
-  return new Function("ctrlJSidebarOnNewTask", "window", "newTaskWindow", "isComposePaletteShortcut", "isApple", "pathname", "setCommands", "CommandMode", "projectForContext", "closeComposedTaskForm", `${compiled}; return effect();`)(
+  return loadSource(`export default function(ctrlJSidebarOnNewTask, window, newTaskWindow, isComposePaletteShortcut, isApple, pathname, setCommands, CommandMode, projectForContext, closeComposedTaskForm) { ${captureSelection.join("\n")}\nconst effect = ${effect}; return effect(); }`).default(
     enabled, dom.window, true, isComposePaletteShortcut, apple, "/project",
     (value) => calls.push(["palette", value]), { Command: "command" }, { id: 6859 }, () => {},
   );

@@ -1097,7 +1097,7 @@ test("the Inbox integration hydrates, reconciles, persists confirmed data, measu
     hook,
     /if \(!storedPayload\) \{\s*readinessLocalOutcome\.current = "miss";\s*return;/,
   );
-  assert.match(hook, /catch \{[\s\S]*?readinessLocalOutcome\.current = "error";/);
+  assert.match(hook, /catch \(error\) \{\s*console\.warn\([^\n]*\);\s*if \(cancelled\) return;\s*readinessLocalOutcome\.current = "error";/);
   assert.doesNotMatch(hook, /source: "indexeddb_miss"/);
   assert.doesNotMatch(hook, /metricKey/);
   assert.doesNotMatch(hook, /getEntriesByName/);

@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const { NextRequest } = require("next/server");
 const { load } = require("./task-route-loader.cjs");
 const { stubFlags } = require("./helpers/flags.cjs")
 const { stubModule, reloadModule } = require("./helpers/loadModule.cjs")
@@ -42,7 +43,6 @@ function controllerHarness({ owner = false, member = true, ownsAgent = true, rev
     "@/lib/agents/crossTeam": { crossTeamAgentsEnabled: async () => false },
     "@/lib/flags": stubFlags({
       "htpr-10265-agent-self-join": false,
-      "htpr-10287-device-login-unpin": false,
     }),
     "@/lib/mcp/agents/delegatedAccess": {
       assertAgentBoardInviteScope: () => assert.fail("Human sessions do not need delegated access"),
@@ -102,7 +102,7 @@ test("still refused: a member cannot add an agent from another team", async () =
 
 function routeHarness({ guest = false, session = true } = {}) {
   const calls = [];
-  const handler = load("src/pages/api/members/addAgent.ts", {
+  const route = load("src/app/api/members/addAgent/route.ts", {
     "@/lib/auth/getSessionUser": {
       getSessionUser: async () => session ? { userId: 42 } : null,
     },
@@ -116,14 +116,12 @@ function routeHarness({ guest = false, session = true } = {}) {
         return { ok: true, member: { id: 2, agent: { id: "owned-agent" } } };
       },
     },
-  }).default;
+  });
   const request = async (body = { projectId: 15, agentId: "owned-agent" }, method = "POST") => {
-    const res = {
-      status(code) { this.statusCode = code; return this; },
-      json(value) { this.body = value; return this; },
-    };
-    await handler({ method, headers: {}, body }, res);
-    return res;
+    const response = await route[method](new NextRequest("https://example.invalid/api/members/addAgent", {
+      method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    }));
+    return { statusCode: response.status, body: await response.json() };
   };
   return { request, calls };
 }
