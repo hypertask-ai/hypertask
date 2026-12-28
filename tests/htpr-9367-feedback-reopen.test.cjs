@@ -1,14 +1,12 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { loader } = require('./htpr-6927-fixtures.cjs')
-const { stubFlags } = require('./helpers/flags.cjs')
 
-const FLAG = 'htpr-9367-feedback-reopen-friction'
 const internal = { id: 6, email: 'valentin.yeo@gmail.com', displayName: 'Valentin Yeo' }
 
-function setup(flagOn, sectionsByProject = {}) {
+function setup(sectionsByProject = {}) {
   const created = [], comments = [], rows = [], labels = [{ id: 'label-ai', value: 'ai-feedback' }]
-  const labelCreates = [], commentUpdates = [], taskUpdates = [], flagReads = []
+  const labelCreates = [], commentUpdates = [], taskUpdates = []
   const defaultSections = {
     12057: [
       { id: 2, section_title: 'Done', isDone: true },
@@ -73,12 +71,7 @@ function setup(flagOn, sectionsByProject = {}) {
   const load = loader({
     '@/lib/prisma': { __esModule: true, default: db },
     './rateLimit': { reserveFeedbackAttempt: async () => true, reserveFeedbackQuota: async () => true },
-    '@/lib/flags': {
-      ...stubFlags({ [FLAG]: async (key, userId) => { flagReads.push({ key, userId }); return flagOn } }),
-      FEATURE_FLAG_OWNER_USER_ID: 6,
-      FEATURE_FLAG_QA_USER_ID: 985,
-      featureFlagCandidateUserIds: async () => [6, 985],
-    },
+    '@/lib/flags': { FEATURE_FLAG_OWNER_USER_ID: 6, FEATURE_FLAG_QA_USER_ID: 985 },
     '@/utils/controllers/tasks/createTaskCore': { createProvisionedTaskCore: async (options) => {
       const task = { ...options, id: created.length + 1, ticketNumber: `HTPR-${8000 + created.length}`, uniqueIndex: 8000 + created.length, section: 'Todo', sectionId: 1 }
       created.push(task)
@@ -92,23 +85,22 @@ function setup(flagOn, sectionsByProject = {}) {
     } },
     '@/lib/realtime/server': { broadcastTaskChange: async () => {} },
   })
-  return { ...load('src/lib/aiFeedback/report.ts'), load, created, comments, rows, labelCreates, commentUpdates, taskUpdates, flagReads }
+  return { ...load('src/lib/aiFeedback/report.ts'), load, created, comments, rows, labelCreates, commentUpdates, taskUpdates }
 }
 
 const serverError = { surface: 'api', tool: 'hypertask_tasks', status: 500, errorCode: 'upstream', category: 'call_failed' }
 
 test('friction reports attach agent-friction beside ai-feedback while bug reports keep only ai-feedback', async () => {
-  const f = setup(true)
+  const f = setup()
   await f.fileAiFeedback({ ...serverError, kind: 'friction', note: 'List ignores json flag' }, 6, { origin: 'agent', agentName: 'Runner' })
   assert.deepEqual(f.created[0].labelIds, ['label-ai', 'label-agent-friction'])
   assert.deepEqual(f.labelCreates, [{ projectId: 12057, value: 'agent-friction' }])
   await f.fileAiFeedback({ ...serverError, tool: 'hypertask_comments', kind: 'bug' }, 6, { origin: 'agent', agentName: 'Runner' })
   assert.deepEqual(f.created[1].labelIds, ['label-ai'])
-  assert.equal(f.flagReads.every((read) => read.key === FLAG && read.userId === 6), true)
 })
 
 test('a repeat of a closed feedback fingerprint reopens the ticket to Backlog and updates its tally once', async () => {
-  const f = setup(true)
+  const f = setup()
   const input = { ...serverError, surface: 'mcp' }
   const fp = f.load('src/lib/aiFeedback/input.ts').feedbackFingerprint(input)
   f.rows.push({ id: 88, section: 'Done', sectionId: 2, projectId: 12057, userId: 6, ticketNumber: 'HTPR-8100', uniqueIndex: 8100, description: `<p>Fingerprint: ai-fb-${fp.slice(0, 12)}</p>` })
@@ -130,7 +122,7 @@ test('a repeat of a closed feedback fingerprint reopens the ticket to Backlog an
 })
 
 test('reopen resolves the destination section inside the task board and falls back to its first open section', async () => {
-  const f = setup(true, {
+  const f = setup({
     12057: [
       { id: 2, section_title: 'Done', isDone: true },
       { id: 7, section_title: 'Inbox', isDone: false },
@@ -148,7 +140,7 @@ test('reopen resolves the destination section inside the task board and falls ba
 })
 
 test('reopen skips the section update when the task board has no open section', async () => {
-  const f = setup(true, { 12057: [{ id: 2, section_title: 'Done', isDone: true }] })
+  const f = setup({ 12057: [{ id: 2, section_title: 'Done', isDone: true }] })
   const input = { ...serverError, surface: 'mcp' }
   const fp = f.load('src/lib/aiFeedback/input.ts').feedbackFingerprint(input)
   f.rows.push({ id: 88, section: 'Done', sectionId: 2, projectId: 12057, userId: 6, ticketNumber: 'HTPR-8100', uniqueIndex: 8100, description: `<p>Fingerprint: ai-fb-${fp.slice(0, 12)}</p>` })
@@ -159,7 +151,7 @@ test('reopen skips the section update when the task board has no open section', 
 })
 
 test('server error reports carry the scrubbed short error detail', async () => {
-  const f = setup(true)
+  const f = setup()
   await f.fileAiFeedback({
     ...serverError,
     error: 'Query failed for owner@example.com using vck_9f8e7d6c5b4a and Bearer secret-token',
@@ -172,23 +164,4 @@ test('server error reports carry the scrubbed short error detail', async () => {
   assert.match(f.comments[0].text, /<p>Error code: upstream<\/p>/)
   assert.match(f.comments[0].text, /<p>HTTP status: 500<\/p>/)
   assert.match(f.comments[0].text, /<p>Tool: hypertask_tasks<\/p>/)
-})
-
-test('flag off preserves one label, duplicate filing for closed fingerprints and dropped error text', async () => {
-  const friction = setup(false)
-  await friction.fileAiFeedback({ ...serverError, kind: 'friction', note: 'List ignores json flag' }, 6, { origin: 'agent', agentName: 'Runner' })
-  assert.deepEqual(friction.created[0].labelIds, ['label-ai'])
-  assert.deepEqual(friction.labelCreates, [])
-  assert.equal(friction.comments[0].text.includes('<p>Error:'), false)
-
-  const closed = setup(false)
-  const input = { ...serverError, surface: 'mcp' }
-  const fp = closed.load('src/lib/aiFeedback/input.ts').feedbackFingerprint(input)
-  closed.rows.push({ id: 88, section: 'Done', sectionId: 2, projectId: 12057, userId: 6, ticketNumber: 'HTPR-8100', uniqueIndex: 8100, description: `<p>Fingerprint: ai-fb-${fp.slice(0, 12)}</p>` })
-  const result = await closed.fileAiFeedback({ ...input, error: 'private detail' }, 6, { origin: 'agent', agentName: 'Runner' })
-  assert.equal(result.deduped, false)
-  assert.equal(closed.created.length, 1)
-  assert.equal(closed.taskUpdates.length, 0)
-  assert.equal(closed.comments[0].text.includes('<p>Error:'), false)
-  assert.match(closed.comments[0].text, /Free text was supplied and not stored/)
 })
