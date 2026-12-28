@@ -20,7 +20,7 @@ export const POST = taskWriteRoute({
     if (sourceProjectId === projectId) {
       return NextResponse.json({ message: "Choose another board" }, { status: 400 });
     }
-    const [source, section] = await Promise.all([
+    const [sourceRead, sectionRead, tasksRead] = await Promise.allSettled([
       prisma.project.findFirst({
         where: { id: sourceProjectId, ...taskWriteAccessWhere(session.userId, session.agentId, session.teamScope) },
         select: { id: true },
@@ -29,15 +29,18 @@ export const POST = taskWriteRoute({
         where: { id: sectionId, projectId, deleted: false, visibility: true, project: taskWriteAccessWhere(session.userId, session.agentId, session.teamScope) },
         select: { id: true },
       }),
+      (async () => prisma.task.findMany({
+        where: { projectId: sourceProjectId },
+        select: { id: true, parentTaskId: true },
+      }))(),
     ]);
-    if (!source) return NextResponse.json({ message: "Source board unavailable. Check your access." }, { status: 404 });
-    if (!section) return NextResponse.json({ message: "Destination column unavailable. Check your access and choose a visible column." }, { status: 404 });
+    if (sourceRead.status === "rejected") throw sourceRead.reason;
+    if (sectionRead.status === "rejected") throw sectionRead.reason;
+    if (!sourceRead.value) return NextResponse.json({ message: "Source board unavailable. Check your access." }, { status: 404 });
+    if (!sectionRead.value) return NextResponse.json({ message: "Destination column unavailable. Check your access and choose a visible column." }, { status: 404 });
+    if (tasksRead.status === "rejected") throw tasksRead.reason;
     const selected = [...new Set(ids)];
-    const tasks = await prisma.task.findMany({
-      where: { projectId: sourceProjectId },
-      select: { id: true, parentTaskId: true },
-    });
-    const parents = new Map(tasks.map((task) => [task.id, task.parentTaskId]));
+    const parents = new Map(tasksRead.value.map((task) => [task.id, task.parentTaskId]));
     const selectedSet = new Set(selected);
     const roots = selected.filter((id) => {
       if (!parents.has(id)) return false;
@@ -69,8 +72,9 @@ export const POST = taskWriteRoute({
         errors.set(taskId, `${reason} The family may be partially moved or cleanup may be incomplete. Check both boards before retrying.`);
       }
     }
-    const moved = await prisma.task.findMany({
-      where: { id: { in: selected.filter((id) => parents.has(id)) }, projectId, project: taskWriteAccessWhere(session.userId, session.agentId, session.teamScope) },
+    const selectedOnSource = selected.filter((id) => parents.has(id));
+    const moved = selectedOnSource.length === 0 ? [] : await prisma.task.findMany({
+      where: { id: { in: selectedOnSource }, projectId, project: taskWriteAccessWhere(session.userId, session.agentId, session.teamScope) },
       select: { id: true },
     });
     const movedIds = moved.map((task) => task.id);
