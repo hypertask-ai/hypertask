@@ -8,16 +8,16 @@ import { parseArgs } from "node:util";
 import { documentPathParameter, REQUEST_EXAMPLES, SCHEMA_EXAMPLES, summarizeOperation, withExamples } from "./openapi-docs.mjs";
 import { BODY_FIELDS, BODY_VALIDATORS, BODYLESS_WRITES, createSchemaReader, DECLARED_BODIES, isUntyped, operationKey, QUERY_VALIDATORS } from "./openapi-schemas.mjs";
 import { createEntityComponents, declaredResponse, findBareObjects, RESPONSE_FIELDS } from "./openapi-responses.mjs";
+import { extractRouteMethods, HTTP_METHODS, servedMethods } from "./route-methods.mjs";
 
+export { extractRouteMethods };
 export const SPEC_FILE = "src/generated/openapi.json";
 export const ROUTES_FILE = "src/generated/mcp-routes.json";
 export const BARE_OBJECT_CEILING = 39;
-export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"];
 const INTERNAL_ROUTES = new Set(["/api/mcp/cli-error", "/api/mcp/factory/[operation]", "/api/mcp/flags", "/api/mcp/flags/reviews", "/api/mcp/manager-leases"]);
 const BODY_METHODS = new Set(["POST", "PUT", "PATCH"]);
 const DYNAMIC_SEGMENT = /^\[(\.\.\.)?([^\]]+)\]$/;
 const CATCH_ALL_ROUTE = /\/\[\.\.\.[^\]]+\]$/;
-const DESTRUCTURED_EXPORT = /^export\s+(?:const|let|var)\s+\{([^}]*)\}\s*=/gm;
 const OWN_QUERY_CHECK = /\brejectUnknownQueryParams\(/;
 const IGNORED_CLIENT_QUERY = {
   "/api/mcp/agents": ["project_id"],
@@ -107,23 +107,6 @@ function pathParameters(route) {
     const { description, example } = documentPathParameter(match[2], segments[index - 1]);
     return [{ name: match[2], in: "path", required: true, description, schema: { type: "string" }, example }];
   });
-}
-
-export function extractRouteMethods(source) {
-  const names = new Set();
-  for (const [, name] of source.matchAll(/^export\s+(?:async\s+)?(?:function\*?|const|let|var)\s+([A-Z]+)\b/gm)) {
-    names.add(name);
-  }
-  for (const [, list] of source.matchAll(/^export\s*(?:type\s+)?\{([^}]*)\}/gm)) {
-    for (const item of list.split(",")) names.add(item.trim().split(/\s+as\s+/).pop());
-  }
-  return HTTP_METHODS.filter((method) => names.has(method));
-}
-
-function servedMethods(source) {
-  const destructured = Array.from(source.matchAll(DESTRUCTURED_EXPORT), ([, names]) => names.split(",").map((name) => name.split(":").pop().trim())).flat();
-  const exported = new Set([...extractRouteMethods(source), ...destructured]);
-  return HTTP_METHODS.filter((method) => exported.has(method));
 }
 
 function walk(directory) {

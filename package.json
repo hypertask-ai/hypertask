@@ -32,7 +32,7 @@
     "prepare": "node scripts/install-git-hooks.mjs",
     "postinstall": "npm run flags:generate",
     "predev": "npm run flags:generate",
-    "prebuild": "npm run flags:generate",
+    "prebuild": "npm run flags:generate && node scripts/generate-api-route-methods.mjs",
     "pretypecheck": "npm run flags:generate",
     "pretest": "npm run flags:generate",
     "pretest:file": "npm run flags:generate",

@@ -52,7 +52,7 @@ function setup() {
     '@/lib/mcp/operationContext': { getMcpExecutionContext: () => ({ user: { id: 42 }, agentDisplayName: 'Fable' }), withMcpExecutionContext: (t, a, fn) => fn() },
     '@/lib/aiFeedback/clientInfo': { getFeedbackClient: async () => undefined },
     '../config/tool-metadata': { TOOL_METADATA: { REPORT_FEEDBACK: { name: 'hypertask_report_feedback' } } },
-    '../config/tool-annotations': { TOOL_ANNOTATIONS: { hypertask_report_feedback: {} } },
+    '../tool-annotations': { TOOL_ANNOTATIONS: { hypertask_report_feedback: {} } },
     './report': reportModule,
     '@/lib/aiFeedback/report': reportModule,
     './retryQuiet': instantRetryQuiet(),

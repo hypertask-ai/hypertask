@@ -714,8 +714,10 @@ export function surfaceFeedback(missed) {
 export const BUILD_INPUTS = new Set([
   ".github/scripts/feature-flag-registry.mjs",
   "scripts/build-memory-plugin.cjs",
+  "scripts/generate-api-route-methods.mjs",
   "scripts/generate-flag-index.mjs",
   "scripts/next-font-smoke-mock.cjs",
+  "scripts/route-methods.mjs",
   "scripts/run-production-migrations.mjs",
   "scripts/vercel-ignore-build.cjs",
 ]);

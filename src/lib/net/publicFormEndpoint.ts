@@ -1,17 +1,19 @@
 import { NextResponse } from 'next/server'
 
-const OPEN_CORS_HEADERS = {
+type PublicMethod = 'GET' | 'POST'
+
+const openCorsHeaders = (method: PublicMethod) => ({
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Methods': `${method}, OPTIONS`,
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, Accept, MCP-Protocol-Version',
+})
+
+export function openCorsPreflight(method: PublicMethod = 'POST'): Response {
+  return new Response(null, { status: 204, headers: openCorsHeaders(method) })
 }
 
-export function openCorsPreflight(): Response {
-  return new Response(null, { status: 204, headers: OPEN_CORS_HEADERS })
-}
-
-export function withOpenCors(response: NextResponse): NextResponse {
-  for (const [name, value] of Object.entries(OPEN_CORS_HEADERS)) response.headers.set(name, value)
+export function withOpenCors(response: NextResponse, method: PublicMethod = 'POST'): NextResponse {
+  for (const [name, value] of Object.entries(openCorsHeaders(method))) response.headers.set(name, value)
   return response
 }
 
