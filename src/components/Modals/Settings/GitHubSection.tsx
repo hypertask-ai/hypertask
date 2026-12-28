@@ -78,7 +78,10 @@ const GitHubSection = () => {
         signal,
       });
       if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
+        const body = await response.json().catch((error: unknown) => {
+          console.warn("[github-settings] error response is not valid JSON", error instanceof Error ? error.name : "unknown");
+          return {};
+        });
         throw new Error(SAVE_ERRORS[body.error] ?? "Could not load this board’s GitHub connection.");
       }
       const data = await response.json() as GithubSettings;

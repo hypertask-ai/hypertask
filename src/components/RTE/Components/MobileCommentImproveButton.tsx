@@ -59,7 +59,10 @@ const requestImprovedContent = async ({
   });
 
   if (!response.ok) {
-    const payload = await response.json().catch(() => null);
+    const payload = await response.json().catch((error: unknown) => {
+      console.warn("[improve-comment] error response is not valid JSON", error instanceof Error ? error.name : "unknown");
+      return null;
+    });
     throw new Error(
       typeof payload?.error === "string"
         ? payload.error
