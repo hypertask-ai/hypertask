@@ -42,13 +42,14 @@ function settledValue<T>(result: PromiseSettledResult<T>): T {
 export async function PATCH(request: NextRequest, context: RouteContext) {
   const user = await getCurrentUserFromCookies();
   if (!user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = user.id;
 
   try {
     const [skillResult, inputResult] = await Promise.allSettled([
-      loadSkill(user.id, context),
+      loadSkill(userId, context),
       (async () => {
         const input = updateSchema.parse(await request.json());
-        const teamOk = input.teamId ? await hasTeamMembershipAccess(user.id, input.teamId) : true;
+        const teamOk = input.teamId ? await hasTeamMembershipAccess(userId, input.teamId) : true;
         return { input, teamOk };
       })(),
     ]);
