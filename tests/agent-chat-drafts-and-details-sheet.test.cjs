@@ -12,7 +12,7 @@ function loadDrafts(store) {
     .readFileSync(path.join(root, "src/lib/agents/chatDrafts.ts"), "utf8")
     .replace(/^import type .*$/gm, "")
     .replace(/^export /gm, "")
-    .replace(/: (UserId|AgentId|string|number|void|Storage \| null)\b/g, "")
+    .replace(/: (UserId \| number|AgentId \| string|string|number|void|Storage \| null)\b/g, "")
     .replace(/\bwindow\b/g, "fakeWindow");
   const fakeWindow = store === null ? undefined : { localStorage: store };
   return new Function(
@@ -83,11 +83,11 @@ test("switching agents saves the outgoing draft before restoring the incoming on
   assert.ok(leavingAt > -1 && reassignAt > leavingAt);
   assert.match(
     selectAgent,
-    /writeDraft\(currentUser\.id as UserId, \(embedded\?\.draftKey \?\? leaving\) as AgentId, draftRef\.current\)/,
+    /writeDraft\(currentUser\.id, embedded\?\.draftKey \?\? leaving, draftRef\.current\)/,
   );
   assert.match(
     selectAgent,
-    /const restored = readDraft\(currentUser\.id as UserId, \(embedded\?\.draftKey \?\? agent\.id\) as AgentId\)/,
+    /const restored = readDraft\(currentUser\.id, embedded\?\.draftKey \?\? agent\.id\)/,
   );
   assert.match(selectAgent, /setDraft\(restored\)/);
   assert.doesNotMatch(selectAgent, /setDraft\(""\)/);

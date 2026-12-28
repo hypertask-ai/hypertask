@@ -9,7 +9,6 @@ import type { TAgent } from "@/app/agents/AgentsRegister";
 import type { SidebarChatAgent, SidebarChatTarget } from "@/app/agents/chat/agentChatTypes";
 import { readDraft, writeDraft } from "@/lib/agents/chatDrafts";
 import { getNativeSidebarChat, setNativeSidebarChat } from "@/lib/agents/chatViewerState";
-import type { AgentId } from "@/lib/ids";
 import { AI_Chat_API } from "@/utils/api/ai_chat/aiChatHelpers";
 import { currentProjectAtom, currentUserAtom, aiChatSidebarWidthPxAtom } from "@/store";
 import { useSearchParams } from "next/navigation";
@@ -164,7 +163,7 @@ export const AI_Chat_Sidebar = ({
     if (leaving.kind !== "external-agent") {
       const key = leaving.kind === "native-agent" ? (leaving.agent.draftKey ?? leaving.agent.id) : "ai";
       drafts.current.set(key, { html: latest.editor?.getHTML() ?? "", files: [...latest.fileItems] });
-      if (leaving.kind === "native-agent") writeDraft(currentUser.id, (leaving.agent.draftKey ?? leaving.agent.id) as AgentId, latest.editor?.getText() ?? "");
+      if (leaving.kind === "native-agent") writeDraft(currentUser.id, leaving.agent.draftKey ?? leaving.agent.id, latest.editor?.getText() ?? "");
     }
     if (aiSessionId) {
       setTarget(next);
@@ -196,10 +195,10 @@ export const AI_Chat_Sidebar = ({
       }
       const selectedAgent = next.agent;
       setVisited((previous) => previous.some((agent) => agent.id === selectedAgent.id && agent.sessionId === selectedAgent.sessionId) ? previous : [...previous, selectedAgent]);
-      if (mentionDraft) writeDraft(currentUser.id, (selectedAgent.draftKey ?? selectedAgent.id) as AgentId, mentionDraft.text);
+      if (mentionDraft) writeDraft(currentUser.id, selectedAgent.draftKey ?? selectedAgent.id, mentionDraft.text);
     } else {
       const stored = drafts.current.get(next.kind === "native-agent" ? (next.agent.draftKey ?? next.agent.id) : "ai") ??
-        (next.kind === "native-agent" ? { html: readDraft(currentUser.id, (next.agent.draftKey ?? next.agent.id) as AgentId), files: [] } : undefined);
+        (next.kind === "native-agent" ? { html: readDraft(currentUser.id, next.agent.draftKey ?? next.agent.id), files: [] } : undefined);
       latest.editor?.commands.setContent(mentionDraft?.html ?? stored?.html ?? "", { emitUpdate: false });
       latest.resetFiles(stored?.files ?? []);
     }
@@ -299,7 +298,7 @@ export const AI_Chat_Sidebar = ({
       linkedRoute.current = !!deepLink && selected.kind === "native-agent" && selected.agent.id === deepLink ? open : null;
       if (open) {
         const latest = chatRef.current;
-        if (selected.kind === "native-agent") writeDraft(currentUser.id, (selected.agent.draftKey ?? selected.agent.id) as AgentId, latest.editor?.getText() ?? "");
+        if (selected.kind === "native-agent") writeDraft(currentUser.id, selected.agent.draftKey ?? selected.agent.id, latest.editor?.getText() ?? "");
         if (aiSessionRef.current) latest.selectSession(aiSessionRef.current);
         const stored = drafts.current.get("ai");
         latest.editor?.commands.setContent(stored?.html ?? "", { emitUpdate: false });

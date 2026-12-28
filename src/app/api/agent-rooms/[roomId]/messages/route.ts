@@ -7,7 +7,6 @@ import {
   AgentRoomError,
   createHumanAgentRoomMessage,
 } from "@/lib/agents/roomService";
-import type { UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 

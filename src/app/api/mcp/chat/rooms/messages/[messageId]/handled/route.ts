@@ -6,7 +6,6 @@ import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIn
 import { loadAgentTokenRoom } from "@/lib/agents/roomAccess";
 import type { AgentId } from "@/lib/ids";
 import { markAgentRoomMessageHandled } from "@/lib/agents/roomService";
-import type { AgentId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 
