@@ -40,17 +40,22 @@ import { cn } from "@/utils/undoActions/helperFuncs";
 import { useMobileVisualViewport } from "@/hooks/General/useMobileVisualViewport";
 import {
   applyInlineDraftAiProposalIfFresh,
+  canRetryInlineDraftAiRequest,
   createInlineDraftAiSourceSnapshot,
   initialInlineDraftAiReviewState,
   INLINE_DRAFT_AI_PROMPT_MAX_LENGTH,
   inlineDraftAiCommandForInstruction,
+  inlineDraftAiLoadingMessage,
+  inlineDraftAiMobileRequestLabel,
   inlineDraftAiReviewReducer,
   inlineDraftAiWritePlaceholder,
+  isSuggestReplyShortcut,
   mergeInlineDraftAiDictation,
   nextInlineDraftAiScope,
+  replaceInlineDraftAiRange,
   resolveInitialInlineDraftAiRange,
-  rewrittenInlineDraftAiRange,
   shouldShowInlineDraftAiChips,
+  visibleInlineDraftAiHtml,
   type InlineDraftAiRange,
   type InlineDraftAiRequestDescriptor,
   type InlineDraftAiSourceSnapshot,
@@ -376,14 +381,7 @@ const InlineDraftAiFloat = ({
         return;
       }
 
-      if (
-        allowSuggestReplyRef.current &&
-        event.shiftKey &&
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !event.altKey &&
-        event.key.toLowerCase() === "r"
-      ) {
+      if (allowSuggestReplyRef.current && isSuggestReplyShortcut(event)) {
         event.preventDefault();
         event.stopPropagation();
         if (
@@ -428,18 +426,10 @@ const InlineDraftAiFloat = ({
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, [editor, isMobileAiSheet]);
 
-  let mobileEditableHtml = "";
-  if (mobileReview.phase === "review") {
-    if (mobileReview.showOriginal) {
-      mobileEditableHtml = mobileSourceDraft;
-    } else {
-      mobileEditableHtml = mobileReview.proposal;
-    }
-  } else if (mobileReview.isRefining) {
-    mobileEditableHtml = mobileReview.proposal;
-  } else {
-    mobileEditableHtml = mobileSourceDraft;
-  }
+  const mobileEditableHtml = visibleInlineDraftAiHtml(
+    mobileReview,
+    mobileSourceDraft,
+  );
   const mobileEditableEmptyPlaceholder =
     mobileReview.phase === "review"
       ? "Nothing written yet."
@@ -547,38 +537,14 @@ const InlineDraftAiFloat = ({
   ) : null;
 
   const replaceScope = (html: string, range: InlineDraftAiRange) => {
-    const oldDocSize = editor.state.doc.content.size;
-    const wholeDocument = range.from === 0 && range.to === oldDocSize;
-
-    if (wholeDocument || editor.isEmpty) {
-      editor.commands.setContent(html);
-      if (suppressEditorSelectionHighlight) {
-        const newSize = editor.state.doc.content.size;
-        setScope({ from: 0, to: newSize });
-      } else {
-        editor.commands.selectAll();
-        const next = editor.state.selection;
-        setScope({ from: next.from, to: next.to });
-      }
-      return;
-    }
-
-    editor
-      .chain()
-      .focus()
-      .insertContentAt(range, html, {
-        updateSelection: !suppressEditorSelectionHighlight,
-      })
-      .run();
-    const nextRange = rewrittenInlineDraftAiRange({
-      oldDocSize,
-      newDocSize: editor.state.doc.content.size,
-      range,
-    });
-    if (!suppressEditorSelectionHighlight) {
-      editor.commands.setTextSelection(nextRange);
-    }
-    setScope(nextRange);
+    setScope(
+      replaceInlineDraftAiRange({
+        editor,
+        html,
+        range,
+        keepSelection: suppressEditorSelectionHighlight,
+      }),
+    );
   };
 
   const runAction = async (action: LastAction) => {
@@ -696,10 +662,10 @@ const InlineDraftAiFloat = ({
     })();
 
     try {
-      let loadingMessage = "Rewriting draft";
-      if (taskWrite) loadingMessage = "Writing task";
-      else if (action.command === "WriteContent") loadingMessage = "Writing draft";
-      toast.loading(loadingMessage, { id: toastId });
+      toast.loading(
+        inlineDraftAiLoadingMessage(action.command, Boolean(taskWrite)),
+        { id: toastId },
+      );
       const html = await request;
       if (requestId !== requestIdRef.current) {
         toast.dismiss(toastId);
@@ -769,13 +735,13 @@ const InlineDraftAiFloat = ({
       const sourceContent = mobileReview.isRefining
         ? mobileProposalDraftRef.current
         : mobileSourceDraftRef.current;
-      let label = "Write comment";
-      if (mobileReview.isRefining) label = "Refine";
-      else if (hasMobileDraft) label = "Custom instruction";
       void runAction({
         command: sourceContent ? "CustomEdit" : "WriteContent",
         instruction,
-        label,
+        label: inlineDraftAiMobileRequestLabel(
+          mobileReview.isRefining,
+          hasMobileDraft,
+        ),
         sourceContent,
       });
       return;
@@ -797,15 +763,10 @@ const InlineDraftAiFloat = ({
     });
   };
 
-  const mobileRetrySourceRevision =
-    mobileReview.lastRequest?.sourceKind === "proposal"
-      ? mobileProposalRevisionRef.current
-      : mobileSourceRevisionRef.current;
-  const canRetryMobile = Boolean(
-    mobileReview.lastRequest &&
-      (mobileReview.lastRequest.sourceRevision === undefined ||
-        mobileReview.lastRequest.sourceRevision === mobileRetrySourceRevision),
-  );
+  const canRetryMobile = canRetryInlineDraftAiRequest(mobileReview.lastRequest, {
+    source: mobileSourceRevisionRef.current,
+    proposal: mobileProposalRevisionRef.current,
+  });
 
   const retry = () => {
     if (isMobileAiSheet) {
