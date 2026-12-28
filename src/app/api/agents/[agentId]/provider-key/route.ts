@@ -46,13 +46,7 @@ async function requireOwnedAgent(request: NextRequest, ref: string) {
   const resolved = await resolveOwnedAgent(userId, ref);
   if (!resolved) return { error: "Agent does not exist" as const, status: 404 };
 
-  const agent = await prisma.agent.findFirst({
-    where: { id: resolved.id, userId },
-    select: { id: true },
-  });
-  if (!agent) return { error: "Agent does not exist" as const, status: 404 };
-
-  return { agentId: agent.id, userId };
+  return { agentId: resolved.id, userId };
 }
 
 export async function GET(
