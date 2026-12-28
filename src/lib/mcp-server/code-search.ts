@@ -70,6 +70,7 @@ const PHRASE_INTENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bstory\s+points?\b/gi, 'estimate'],
   [/^\s*(?:mention\s+(?:\S+\s+){1,3}?|tag\s+(?:someone|somebody|(?:a|my)\s+(?:teammate|colleague))\s+)(?=(?:on|in)\b.*\b(?:ticket|card|task|issue|comment)s?\b)/i, 'add comment '],
   [/\b(?:stop|quit)\s+(?:being|getting)\s+assigned\b/gi, 'unassign'],
+  [/\b(?:(?:stop|quit)\s+(?:following|watching)|unfollow(?:ing)?)\b/gi, 'follow'],
   [/\b(?:bring|get)\s+back\s+(?:(?:a|an|the|this|that|my|our)\s+)?archived\s+(page|doc|document)s?\b|\b(?:unarchive|restore)\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:archived\s+)?(?:page|doc|document)s?\b/gi, 'restore page'],
   [/\b(?:add|put|apply|attach|set)\s+(?:(?:a|an|the|this|that|another|new)\s+)*(?:\w+\s+)?(?:tag|label)s?\s+(?:to|on|onto)\b(?=(?:\s+\w+){0,3}?\s+(?:ticket|card|task|issue)s?\b)/gi, 'update'],
   [/\b(?:dropdown|drop-down|select|number|text)\s+fields?\b/gi, 'custom field'],
