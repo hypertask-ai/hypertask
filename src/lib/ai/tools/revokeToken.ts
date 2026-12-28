@@ -3,6 +3,7 @@ import { z } from "zod";
 import { revokeAccountMcpToken } from "@/lib/mcp/accountTokens";
 import { withToolErrors } from "@/lib/ai/tools/execution";
 
+import type { UserId } from "@/lib/ids";
 import type { ToolContext } from "./context";
 
 export function createRevokeTokenTool(context: ToolContext) {
@@ -35,7 +36,7 @@ export function createRevokeTokenTool(context: ToolContext) {
             : "This would revoke the supplied account MCP token."
         );
         if (preview) return preview;
-        return revokeAccountMcpToken(user.id, input);
+        return revokeAccountMcpToken(user.id as UserId, input);
       }),
     }),
   };
