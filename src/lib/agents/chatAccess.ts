@@ -35,7 +35,7 @@ const notFound: ChatAccessDenied = {
 
 export function userAgentChatSessionWhere(
   sessionId: string,
-  userId: UserId | number,
+  userId: UserId,
   teamIds: readonly string[],
 ): Prisma.ChatSessionWhereInput {
   return {
@@ -93,7 +93,7 @@ export async function chatParticipantUserIds(
         const session = await findChatSession(
           userAgentChatSessionWhere(
             sessionId,
-            userId,
+            userId as UserId,
             await userTeamIds(userId),
           ),
           {},
@@ -167,7 +167,7 @@ export async function loadSidebarChatAgent(
       id: agentId,
       revokedAt: null,
       archivedAt: null,
-      ...accessibleAgentWhere(userId),
+      ...accessibleAgentWhere(userId as UserId),
       members: { some: { projectId, status: "Accepted" } },
       AND: [{ OR: [{ crossTeamHomeTeamId: null }, { userId }] }],
     },
@@ -203,7 +203,7 @@ export async function loadUserAgentChatSession<
   const session = await findChatSession(
     userAgentChatSessionWhere(
       sessionId,
-      userId,
+      userId as UserId,
       await userTeamIds(userId),
     ),
     select,

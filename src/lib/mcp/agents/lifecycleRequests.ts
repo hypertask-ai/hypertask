@@ -346,8 +346,8 @@ export async function handlePatchAgentRequest(
       )
     }
     const result = await setOwnedAgentVisibility(
-      agentId,
-      ctx.user.id,
+      agentId as AgentId,
+      ctx.user.id as UserId,
       body.visibility,
       agentScope
     )

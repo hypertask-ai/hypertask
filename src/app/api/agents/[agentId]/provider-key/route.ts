@@ -12,7 +12,7 @@ import {
   deleteOwnedAgentProviderKey,
   upsertOwnedAgentProviderKey,
 } from "@/lib/agents/visibility";
-import type { AgentId } from "@/lib/ids";
+import type { AgentId, UserId } from "@/lib/ids";
 
 const UNSUPPORTED_AGENT_PROVIDERS = new Set<string>(["custom", "baseten"]);
 
@@ -152,8 +152,8 @@ export async function PUT(
   const enabled = parsed.data.enabled ?? true;
 
   const result = await upsertOwnedAgentProviderKey({
-    agentId: access.agentId,
-    userId: access.userId,
+    agentId: access.agentId as AgentId,
+    userId: access.userId as UserId,
     provider,
     ciphertext: encryptByokSecret(apiKey),
     enabled,
@@ -197,8 +197,8 @@ export async function DELETE(
   }
 
   const result = await deleteOwnedAgentProviderKey({
-    agentId: access.agentId,
-    userId: access.userId,
+    agentId: access.agentId as AgentId,
+    userId: access.userId as UserId,
     provider,
   });
   if (!result.ok) {

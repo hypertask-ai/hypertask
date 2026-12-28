@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { mapOpenBlockingTasksForRead } from "@/lib/blockingTasks";
 import { z } from "zod";
@@ -122,7 +123,7 @@ export function createGetTasksTool(context: ToolContext) {
         }
 
         const readTasks = tasksWithBlockers.map((task) => {
-          const mapped = mapTaskToMcpGetResponse(task, user.id);
+          const mapped = mapTaskToMcpGetResponse(task, user.id as UserId);
           return {
             ...mapped,
             blockingTasks: mapOpenBlockingTasksForRead(

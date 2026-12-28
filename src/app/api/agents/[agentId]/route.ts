@@ -468,8 +468,8 @@ async function patchAgent(
       );
     }
     const result = await setOwnedAgentVisibility(
-      existing.id,
-      user.id,
+      existing.id as AgentId,
+      user.id as UserId,
       body.visibility,
     );
     if (!result.ok) {
