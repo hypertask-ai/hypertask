@@ -4,7 +4,7 @@ import { normalizeTaskWriterTicketType, readTaskWriterTicketType, ticketTypeSafe
 import { reportError as reportErrorToBoard } from "@/lib/errors/reportError";
 import { configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
 import type { User } from "@prisma/client";
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { NextRequest, NextResponse } from "next/server";
 import { generateText, Output, streamText } from "ai";
 
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
   if (!requestUser?.id) {
     return respond(createSseErrorResponse("Unauthorized", 401));
   }
-  const userId = requestUser.id;
+  const userId = requestUser.id as UserId;
   const reportError = async (payload: Parameters<typeof reportErrorToBoard>[0], error: unknown) => {
     if (await isAllowanceLimitMessage(errorMessage(error))) {
       return;
@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { selected, instructions, messages, allowedImgSrcs, usageTaskId, splitTasks, validateDraft, dueDateContext, ticketTypeEnabled, customFieldDefinitions, tasksSchema, boardLabelIds, brainLabels, urgentNote, skills, composeSkillsEnabled } =
-      await prepareTaskWriterRun(body, userId as UserId);
+      await prepareTaskWriterRun(body, userId);
     if (selected.usageProvider?.startsWith("byok:")) ownKeyProvider = selected.usageProvider;
     let titleOnly = false;
     if (body.requestKind === "auto-title") {
@@ -121,8 +121,8 @@ export async function POST(request: NextRequest) {
     };
     if (splitTasks) {
       configureAiModelUsage(selected.model, {
-        userId, teamId: selected.teamId, projectId: body.projectId,
-        taskId: usageTaskId, provider: selected.usageProvider, feature: "task-writer",
+        userId, teamId: selected.teamId, projectId: body.projectId as ProjectId,
+        taskId: usageTaskId as TaskId | null, provider: selected.usageProvider, feature: "task-writer",
         reasoningFeature: "task-writer",
       });
       const result = await generateText({
@@ -184,8 +184,8 @@ export async function POST(request: NextRequest) {
           configureAiModelUsage(selected.model, {
             userId,
             teamId: selected.teamId,
-            projectId: body.projectId,
-            taskId: usageTaskId,
+            projectId: body.projectId as ProjectId,
+            taskId: usageTaskId as TaskId | null,
             provider: selected.usageProvider,
             feature: "task-writer",
             reasoningFeature: "task-writer",

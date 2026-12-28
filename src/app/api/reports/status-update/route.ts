@@ -1,6 +1,7 @@
 import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { statusUpdateSchema } from "@/lib/api/bodySchemas";
+import type { ProjectId, UserId } from "@/lib/ids";
 import {
   generateStatusUpdateReport,
   StatusUpdateBoardNotFoundError,
@@ -35,8 +36,8 @@ async function generateStatusUpdate(request: NextRequest) {
 
   try {
     const update = await generateStatusUpdateReport({
-      projectId: parsed.data.projectId,
-      userId: session.userId,
+      projectId: parsed.data.projectId as ProjectId,
+      userId: session.userId as UserId,
       actingAgentId: session.agentId ?? null,
       teamScope: session.teamScope,
       range: parsed.data.range,

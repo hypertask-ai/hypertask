@@ -47,7 +47,7 @@ function instructionsErrorResponse(error: unknown, request: NextRequest, fallbac
 
 export async function GET(
   request: NextRequest,
-  props: { params: Promise<{ projectId: `${ProjectId}` | string }> }
+  props: { params: Promise<Record<'projectId', string>> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const rateLimited = await checkMcpRateLimit(request);
@@ -81,7 +81,7 @@ export async function GET(
 
 export async function PUT(
   request: NextRequest,
-  props: { params: Promise<{ projectId: `${ProjectId}` | string }> }
+  props: { params: Promise<Record<'projectId', string>> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const rateLimited = await checkMcpRateLimit(request);

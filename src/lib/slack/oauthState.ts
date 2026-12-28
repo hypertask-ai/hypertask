@@ -10,8 +10,8 @@ export type SlackOAuthState = {
   expiresAt: number;
   issuedAt: number;
   nonce: string;
-  teamId: TeamId | string;
-  userId: UserId | number;
+  teamId: TeamId;
+  userId: UserId;
   version: 2;
 };
 
@@ -36,7 +36,7 @@ function stateSignature(encodedPayload: string, secret: string): string {
 }
 
 export function createSlackOAuthState(
-  input: { nonce: string; teamId: TeamId | string; userId: UserId | number },
+  input: { nonce: string; teamId: TeamId; userId: UserId },
   secret: string,
   nowMs = Date.now(),
 ): string {

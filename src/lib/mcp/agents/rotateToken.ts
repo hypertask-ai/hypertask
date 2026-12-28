@@ -1,4 +1,4 @@
-import type { AgentId, UserId } from '@/lib/ids'
+import type { AgentId, TeamId, UserId } from '@/lib/ids'
 import {
   agentTokenCredentialFields,
   checkMcpRateLimit,
@@ -103,7 +103,7 @@ export async function handleRotateAgentTokenRequest(
   }
   const agentId = body.agent_id.trim()
   const agentScope = ctx.management?.teamId
-    ? agentWithinTeamWhere(ctx.management.teamId)
+    ? agentWithinTeamWhere(ctx.management.teamId as TeamId)
     : {}
 
   const agent = await prisma.agent.findFirst({

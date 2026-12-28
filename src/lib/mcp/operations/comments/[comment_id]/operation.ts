@@ -53,7 +53,7 @@ export interface UpdateCommentResponse {
     text: string
     createdAt: string
     editedAt: string | null
-    editedBy: { userId: UserId | number; agentId: AgentId | string | null; isAgent?: true } | null
+    editedBy: { userId: UserId; agentId: AgentId | null; isAgent?: true } | null
     creatorId?: number
     agent?: McpAgentSummary
     agent_display_name?: string
@@ -382,8 +382,8 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ com
         editedAt: updatedComment.editedAt?.toISOString() ?? null,
         editedBy: updatedComment.editedByUserId != null
           ? {
-              userId: updatedComment.editedByUserId,
-              agentId: updatedComment.editedByAgentId && editorAgents.has(updatedComment.editedByAgentId) ? updatedComment.editedByAgentId : null,
+              userId: updatedComment.editedByUserId as UserId,
+              agentId: updatedComment.editedByAgentId && editorAgents.has(updatedComment.editedByAgentId) ? updatedComment.editedByAgentId as AgentId : null,
               ...(updatedComment.editedByAgentId ? { isAgent: true as const } : {})
             }
           : null,

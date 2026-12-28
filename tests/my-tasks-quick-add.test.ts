@@ -5,6 +5,7 @@ import {
   myTasksQuickAddLikelyVisible,
   resolveMyTasksQuickAddBoardId,
 } from "../src/lib/myTasks/quickAddHelpers";
+import type { ProjectId } from "../src/lib/ids";
 import { mergeMyTasksViewConfigUpdate } from "../src/lib/myTasks/viewConfigMerge";
 import {
   parseMyTasksDefaultBoardId,
@@ -46,9 +47,9 @@ test("parseMyTasksViewConfig round-trips defaultBoardId and rejects junk", () =>
 test("resolveMyTasksQuickAddBoardId distinguishes unloaded vs empty access", () => {
   assert.equal(resolveMyTasksQuickAddBoardId(9, undefined), 9);
   assert.equal(resolveMyTasksQuickAddBoardId(9, []), null);
-  assert.equal(resolveMyTasksQuickAddBoardId(9, [9, 12]), 9);
-  assert.equal(resolveMyTasksQuickAddBoardId(9, [12]), null);
-  assert.equal(resolveMyTasksQuickAddBoardId(null, [9]), null);
+  assert.equal(resolveMyTasksQuickAddBoardId(9, [9, 12] as ProjectId[]), 9);
+  assert.equal(resolveMyTasksQuickAddBoardId(9, [12] as ProjectId[]), null);
+  assert.equal(resolveMyTasksQuickAddBoardId(null, [9] as ProjectId[]), null);
 });
 
 test("myTasksQuickAddLikelyVisible matches assigned or created scopes", () => {

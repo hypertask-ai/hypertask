@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { publicAgentSelect } from "@/lib/agents/publicAgent";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
+import type { UserId } from "@/lib/ids";
 import getAllMinimal from "../projects/getAllMinimal";
 import { ITask } from "@/models/model";
 import {
@@ -89,7 +90,7 @@ const personalDueDateTaskInclude = (userId: number) => ({
     where: {
       OR: [
         { agentId: null },
-        { agent: boardAgentVisibilityWhere(userId) },
+        { agent: boardAgentVisibilityWhere(userId as UserId) },
       ],
     },
     select: {
@@ -150,7 +151,7 @@ async function getRecentTasks(
             where: {
               OR: [
                 { agentId: null },
-                { agent: boardAgentVisibilityWhere(userId) },
+                { agent: boardAgentVisibilityWhere(userId as UserId) },
               ],
             },
             include: {

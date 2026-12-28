@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import type { AgentId, UserId } from "@/lib/identity";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
+import type { UserId as LeaseUserId } from "@/lib/ids";
 import { assignmentActivityUserSelect } from "../activities/createAssignedActivity";
 
 const assigneeAgentSelect = { id: true, userId: true, photoURL: true, displayName: true } satisfies Prisma.AgentSelect;
@@ -26,7 +27,7 @@ export function assigneeRemovalWhere(
     case "row":
       return { id: target.row.id, taskId, userId, agentId: target.row.agentId };
     case "agents":
-      return { taskId, agentId: { in: target.agentIds }, agent: boardAgentVisibilityWhere(currentUserId) };
+      return { taskId, agentId: { in: target.agentIds }, agent: boardAgentVisibilityWhere(currentUserId as LeaseUserId) };
     case "person-and-own-agents":
       return { taskId, userId, OR: [{ agentId: null }, { agent: { userId: currentUserId } }] };
   }

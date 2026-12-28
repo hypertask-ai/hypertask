@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma";
 import type { AgentRole } from "@/lib/mcp/agents/scopes";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
+import type { UserId } from "@/lib/ids";
 
 export async function changeTeamAgentRole(
   userId: number,
@@ -17,7 +18,7 @@ export async function changeTeamAgentRole(
       tx.agent.findFirst({
         where: {
           id: agentId,
-          ...boardAgentVisibilityWhere(userId),
+          ...boardAgentVisibilityWhere(userId as UserId),
           members: {
             some: { project: { teamId } },
             every: { project: { OR: [{ teamId }, { teamId: null }] } },

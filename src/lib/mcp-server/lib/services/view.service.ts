@@ -45,7 +45,7 @@ export interface BoardColumnView {
   id: number;
   deleted: boolean;
   ranking: string;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   visibility: boolean;
   section_title: string;
 }
@@ -79,7 +79,7 @@ export interface CreateViewMutationRecord {
   title: string | null;
   slug: string | null;
   visibility: "Public" | "Private";
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   filters: ViewMutationFilters;
   board_subtask_setting: SubtaskSetting;
   isDefault: boolean;
@@ -105,7 +105,7 @@ export interface UpdateViewResponse {
 export interface DeleteViewMutationRecord {
   id: string;
   title: string | null;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
 }
 
 export interface DeleteViewResponse {
@@ -120,7 +120,7 @@ export interface ApplyViewResponse {
   view: {
     id: string;
     title: string | null;
-    projectId: ProjectId | number;
+    projectId: ProjectId;
   };
 }
 
