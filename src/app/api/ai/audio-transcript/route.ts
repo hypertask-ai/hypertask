@@ -107,7 +107,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const [guestResult, jsonResult] = await Promise.allSettled([
-    isGuestUserId(session.userId),
+    isGuestUserId(session.userId as UserId),
     request.json().catch((error: unknown) => {
       console.warn("[ai/audio-transcript] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
       return null;

@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
   if (query.task) {
     let task;
     try {
-      task = await findTaskByStringIdentifier(ctx.user, query.task, ctx.agentId, ctx.teamScope);
+      task = await findTaskByStringIdentifier(ctx.user, query.task, ctx.agentId as AgentId | null, ctx.teamScope);
     } catch (error) {
       const response = taskIdentifierErrorResponse(error);
       if (response) return response;

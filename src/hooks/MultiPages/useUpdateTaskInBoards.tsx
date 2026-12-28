@@ -734,13 +734,13 @@ const UpdateKanban = () => {
         taskIds.map((id) => globalAPIHandlers.archiveTask(id, "Normal")),
       );
       data.taskIds = taskIds.filter((_, index) => results[index].status === "rejected");
-      await reconcileActiveBoardTasks(queryClient, data.projectId, _currentUser.id);
+      await reconcileActiveBoardTasks(queryClient, data.projectId, _currentUser.id as UserId);
       if (data.taskIds.length > 0) throw new Error(`Unable to restore ${data.taskIds.length} archived tasks`);
       toast.dismiss(toastId);
     } else {
       await undoAction("UNDO_REMOVE", data)
       toast.dismiss(toastId);
-      await reconcileActiveBoardTasks(queryClient, data.projectId, _currentUser.id)
+      await reconcileActiveBoardTasks(queryClient, data.projectId, _currentUser.id as UserId)
     }
     if (typeof data.undoRedirectPath === "string") {
       router.replace(data.undoRedirectPath)

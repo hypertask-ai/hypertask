@@ -1,3 +1,4 @@
+import type { TaskId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { IReminder } from "@/models/model";
 import type { Prisma } from "@prisma/client";
@@ -53,7 +54,7 @@ const invokeReminder = async (
 ) => client
   ? invokeReminderWithClient(reminder, client)
   : withTaskInboxWriteLock(
-      reminder.taskId,
+      reminder.taskId as TaskId,
       (tx) => invokeReminderWithClient(reminder, tx),
     );
 

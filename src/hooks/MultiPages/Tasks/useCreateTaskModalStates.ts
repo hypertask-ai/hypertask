@@ -59,6 +59,7 @@ import {
   recordBoardMemorySignal,
   type TaskWriterSnapshotSource,
 } from "@/lib/ai/boardMemoryClient";
+import type { ProjectId } from "@/lib/ids";
 import { createDictationCoordinator } from "@/lib/dictationCoordinator";
 import { appendTitleDictation } from "@/components/Modals/CreateTaskGloballyModal/titleDictation";
 import {
@@ -253,7 +254,7 @@ const useCreateTaskModalGlobalStates = () => {
       taskWriterFieldDiffTrackerRef.current.record(
         note,
         buildTaskWriterSnapshot(form, draft),
-        form.currentProject?.id,
+        form.currentProject?.id as ProjectId | undefined,
       );
     },
     [],
@@ -567,17 +568,17 @@ const useCreateTaskModalGlobalStates = () => {
       generatedTitleTrackerRef.current.takeSignal(savedTitle);
     if (titleEditSignal) {
       void recordBoardMemorySignal(
-        formValuesAtSave.currentProject?.id,
+        formValuesAtSave.currentProject?.id as ProjectId | undefined,
         titleEditSignal
       );
     }
     const fieldDiffSignal = taskWriterFieldDiffTrackerRef.current.takeSignal(
       { ...formValuesAtSave, title: savedTitle },
-      formValuesAtSave.currentProject?.id,
+      formValuesAtSave.currentProject?.id as ProjectId | undefined,
     );
     if (fieldDiffSignal) {
       void recordBoardMemorySignal(
-        formValuesAtSave.currentProject?.id,
+        formValuesAtSave.currentProject?.id as ProjectId | undefined,
         fieldDiffSignal
       );
     }

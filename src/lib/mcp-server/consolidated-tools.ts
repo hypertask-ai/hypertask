@@ -9,6 +9,7 @@ import { assertToolProjection, projectToolRows, withSourceFields } from './proje
 import { createMetaTools } from './deferred-tools'
 import { annotationsForActions, resolveToolAnnotations } from './tool-annotations'
 import type { AgentRole } from '@/lib/mcp/agents/scopes'
+import type { AgentId } from '@/lib/ids'
 import { runAsAgent } from './utils/actAsAgent'
 import { AuthorizationError, ValidationError } from './utils/errors'
 import { frozenJsonSchema, memoizeFor } from './jsonSchemaCache'
@@ -380,7 +381,7 @@ export function selectMcpTools(
           const validated = tool.parameters.parse(input)
           const run = () => dispatch(action, validated, token, invocation)
           const text = requestedAgent === undefined ? await run() : await runAsAgent(token, {
-            agentId: AsAgentSchema.parse(requestedAgent),
+            agentId: AsAgentSchema.parse(requestedAgent) as AgentId,
             input: validated,
             write: !action.read_only,
             requireBoard: action.as_agent === 'board',
