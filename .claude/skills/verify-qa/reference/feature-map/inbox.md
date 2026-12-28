@@ -291,3 +291,4 @@ Clear any waiting-on person or agent you set, and restore the blocker comment if
 Return each flag to the mode it had before the check.
 
 - Inbox playlist restore on the ticket page: `src/lib/inbox/InboxPlaylistRestorer.tsx`.
+- Global inbox focus shortcut handler: `src/hooks/Inbox/useGlobalFocusHandler.tsx`.
