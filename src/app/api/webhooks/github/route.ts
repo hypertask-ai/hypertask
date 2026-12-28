@@ -1,4 +1,3 @@
-import type { UserId } from "@/lib/ids";
 import { agentIdSchema, userIdSchema } from "@/lib/identity";
 import type { ProjectId, UserId } from "@/lib/ids";
 import { NextRequest, NextResponse } from "next/server";
