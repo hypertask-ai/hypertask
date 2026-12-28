@@ -47,7 +47,7 @@ import {
   getDefaultAiModelOptionForPlan,
   getAiModelOptionById,
 } from "@/lib/aiModelOptions";
-import type { TeamId } from "@/lib/ids";
+import type { TeamId, ProjectId } from "@/lib/ids";
 import { getAiModelPreferenceIds } from "@/lib/aiModelPreferences";
 import { buildTaskWriterRequestScope } from "@/lib/ai/taskWriterBoardContext";
 import { deriveCurrentBoardBilling } from "@/lib/deriveCurrentBoardBilling";
@@ -59,7 +59,6 @@ import {
   recordBoardMemorySignal,
   type TaskWriterSnapshotSource,
 } from "@/lib/ai/boardMemoryClient";
-import type { ProjectId } from "@/lib/ids";
 import { createDictationCoordinator } from "@/lib/dictationCoordinator";
 import { appendTitleDictation } from "@/components/Modals/CreateTaskGloballyModal/titleDictation";
 import {
