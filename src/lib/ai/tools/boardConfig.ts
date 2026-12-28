@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { haiku55ModelEnabled } from "@/app/api/ai/_lib/planGate";
 import { tool } from "ai";
 import { z } from "zod";
@@ -44,7 +45,7 @@ export function createBoardConfigTool(context: ToolContext) {
         .strict(),
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_board_config");
-        await assertProjectAccess(user.id, input.project_id);
+        await assertProjectAccess(user.id as UserId, input.project_id as ProjectId);
 
         if (input.action === "get_hygiene") {
           const report = await getBoardHygiene(input.project_id, user.id, context.actingAgentId, context.teamScope);

@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import { withScopedProjectWrite } from "@/app/api/ai/_lib/customInstructions";
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
             });
       });
     const skills = ctx.teamScope != null
-      ? await withScopedProjectWrite({ userId, agentId: ctx.agentId, teamScope: ctx.teamScope }, scope.projectId!, db => Promise.all(writes(db)))
+      ? await withScopedProjectWrite({ userId, agentId: ctx.agentId, teamScope: ctx.teamScope }, scope.projectId! as ProjectId, db => Promise.all(writes(db)))
       : await prisma.$transaction(writes(prisma));
     return NextResponse.json({ success: true, skills, total: skills.length });
   } catch (error) {

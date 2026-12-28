@@ -235,7 +235,7 @@ export async function prepareTaskWriterRun(
     const taskTemplatesEnabled = false;
     const [customInstructions, customFieldDefinitions] = await Promise.all([
       (enabled || taskTemplatesEnabled) && !body.customInstructions.trim()
-        ? import("@/app/api/ai/_lib/customInstructions").then((mod) => mod.loadCustomInstructionText(body.projectId))
+        ? import("@/app/api/ai/_lib/customInstructions").then((mod) => mod.loadCustomInstructionText(body.projectId as ProjectId))
         : body.customInstructions,
       enabled
         ? prisma.customField.findMany({
