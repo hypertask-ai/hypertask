@@ -9,6 +9,7 @@ import { validateProjectAccess } from '@/lib/mcp/tasks/services';
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes';
 import { deleteTaskAttachmentFromS3 } from '@/lib/storage/uploadTaskAttachmentToS3';
 import type { AiSessionHandlerDependencies } from '@/lib/mcp/ai/sessionHandler';
+import type { AgentId, UserId } from '@/lib/ids';
 
 const sessionSelect = {
   id: true,
@@ -82,8 +83,8 @@ export const aiSessionDependencies: AiSessionHandlerDependencies<McpAuthContext>
   validateAuth: validateMcpAuth,
   authorizeRead: async (ctx) => ctx.agentId ? requireRole(ctx, 'read') : null,
   authorizeWrite: async (ctx) => ctx.agentId ? requireRole(ctx, 'write') : null,
-  actorUserId: (ctx) => ctx.user.id,
-  actorAgentId: (ctx) => ctx.agentId,
+  actorUserId: (ctx) => ctx.user.id as UserId,
+  actorAgentId: (ctx) => ctx.agentId as AgentId | null,
   validateProject: async (userId, agentId, projectId, ctx) => {
     const result = await validateProjectAccess(projectId, userId, agentId, ctx.teamScope);
     return result.error
