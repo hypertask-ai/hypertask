@@ -11,6 +11,7 @@ import { getFilteredSections } from "@/utils/helperFunctions/Views/FilterHelperF
 import { getAppliedSubtaskSections } from "@/utils/helperFunctions/Views/SubtaskHelperFunction";
 import { getFilteredEmptySections } from "@/utils/helperFunctions/Views/EmptySectionsHelperFunction";
 import { buildBuiltinViewContext, builtinViewIdFromViewParam, getActiveBoardViewId, isBuiltinViewId, BUILTIN_VIEW_IDS } from "@/lib/constants/builtinViews";
+import type { UserId } from "@/lib/ids";
 import { useBoardRunningTimers } from "@/hooks/Task Detail/useTimeTracking";
 import { useBoardStartup } from "@/lib/contexts/boardStartupContext";
 import { setLastBoardTeam } from "@/lib/lastBoardTeam";
@@ -102,7 +103,7 @@ const subtaskSectionsForActiveView = useMemo(() => {
     boardSections,
     _currentProject,
     isBuiltinViewId(activeViewId) ? activeViewId : undefined,
-    buildBuiltinViewContext(_currentProject, _currentUser.id, undefined, _currentUser.displayName, true),
+    buildBuiltinViewContext(_currentProject, _currentUser.id as UserId, undefined, _currentUser.displayName, true),
     filterRuntimeContext,
   );
   return activeViewId === BUILTIN_VIEW_IDS.blockedByMe

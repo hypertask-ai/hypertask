@@ -3,6 +3,7 @@ import { z } from "zod";
 import { readSettingsPage } from "@/lib/ai/settings/actions";
 import { assertSettingsEnabled, createSettingProposal } from "@/lib/ai/settings/proposals";
 import { boardSettingChangeSchema, boardTeamSettingChangeSchema, isTeamSettingChange, legacySettingChangeSchema, settingChangeSchema, settingsPages, settingsPageSchema, teamAreaPages, teamSettingsPages } from "@/lib/ai/settings/catalog";
+import type { AgentId, UserId } from "@/lib/ids";
 import { withToolErrors } from "./execution";
 import type { ToolContext } from "./context";
 
@@ -23,7 +24,7 @@ export function createSettingsTool(context: ToolContext) {
         section: settingsPageSchema.optional(),
       }).strict(),
       execute: withToolErrors(async (input) => {
-        await assertSettingsEnabled(context.user.id, context.actingAgentId);
+        await assertSettingsEnabled(context.user.id as UserId, context.actingAgentId as AgentId | null);
         const scope = context.body.settings_context;
         if (!scope) return { success: false, error: "Open Settings first." };
         context.sendStatus("hypertask_settings");
@@ -41,7 +42,7 @@ export function createSettingsTool(context: ToolContext) {
         if (!input.change || !context.body.session_id) return { success: false, error: "A change and a personal chat session are required." };
         proposalIssued = true;
         try {
-          const proposal = await createSettingProposal(context.user.id, context.body.session_id, scope, input.change);
+          const proposal = await createSettingProposal(context.user.id as UserId, context.body.session_id, scope, input.change);
           return { success: true, proposal, message: "Nothing changed yet. Ask the person to review the app's confirmation card and press Apply or Cancel." };
         } catch (error) {
           const parsed = settingChangeSchema.safeParse(input.change).data;

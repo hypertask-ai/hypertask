@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import type { PrismaClient } from "@prisma/client";
 import { persistAgentRunTriggerWebhooks, publishAgentWebhookDeliveries } from "@/lib/agentWebhooks/outbox";
 import { broadcastChatSession } from "@/lib/agents/chatBroadcast";
@@ -42,12 +43,12 @@ export async function deliverManagerAlert(
     onStep?.("webhook-persist");
     const deliveryIds = await persistAgentRunTriggerWebhooks(tx, {
       event: "chat.message",
-      agentId: manager.id,
+      agentId: manager.id as AgentId,
       projectId: null,
       taskId: null,
       ticketNumber: null,
       taskTitle: null,
-      actor: { userId: manager.userId, displayName: "AI Chat monitor" },
+      actor: { userId: manager.userId as UserId, displayName: "AI Chat monitor" },
       chat: { sessionId: session.id, messageId, text, userName: "AI Chat monitor" },
     });
     onStep?.("webhook-validation");

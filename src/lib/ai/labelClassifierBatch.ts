@@ -28,7 +28,7 @@ export async function submitSmartLabelBatch(args: {
   for (const chunk of chunkForBatch(args.tasks)) {
     await submitBatch({
       kind: "smart-label",
-      teamId: args.teamId,
+      teamId: args.teamId as TeamId,
       userId: args.usageUserId,
       model: args.model,
       gatewayKey: args.gatewayKey,

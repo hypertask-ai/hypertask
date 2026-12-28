@@ -161,10 +161,10 @@ async function logUsage(
   await logAiUsage(
     buildBatchUsageRow({
       kind: batch.kind as "slack-summary" | "smart-label",
-      userId: batch.userId,
-      teamId: batch.teamId,
-      projectId: ids.projectId,
-      taskId: ids.taskId,
+      userId: batch.userId as UserId,
+      teamId: batch.teamId as TeamId,
+      projectId: ids.projectId as ProjectId | null,
+      taskId: ids.taskId as TaskId | null,
       model: batch.model,
       usage: outcome.usage,
       normalCostUsd,

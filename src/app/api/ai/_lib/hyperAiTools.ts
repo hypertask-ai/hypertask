@@ -244,7 +244,7 @@ export function createHyperAiTools({
 
             if (isHyperAiMutation(mcpTool.name, mcpInput)) {
               const confirmation = await requireHyperAiCommentConfirmation({
-                userId: user.id,
+                userId: user.id as UserId,
                 sessionId,
                 operationKey,
                 sourceMessageId,

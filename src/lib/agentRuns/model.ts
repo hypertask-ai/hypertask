@@ -10,7 +10,7 @@ import type {
   AgentWebhookEventInput,
   AgentWebhookRun,
 } from "@/lib/agentWebhooks/events";
-import type { ProjectId, TaskId, UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 
 export const AGENT_RUN_STALE_AFTER_MS = 5 * 60 * 1000;
 export const AGENT_TASK_RUN_EXPIRE_AFTER_MS = 6 * 60 * 60 * 1000;
@@ -135,8 +135,8 @@ export function serializeAgentRun(
 ): AgentWebhookRun {
   return {
     id: run.id,
-    agentId: run.agentId,
-    taskId: run.taskId,
+    agentId: run.agentId as AgentId,
+    taskId: run.taskId as TaskId | null,
     chatSessionId: run.chatSessionId,
     trigger: run.trigger.toLowerCase() as AgentWebhookRun["trigger"],
     ...(run.title ? { title: run.title } : {}),

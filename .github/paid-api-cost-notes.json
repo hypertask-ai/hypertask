@@ -29,6 +29,11 @@
     "reason": "HTPR-7979 keeps the existing one chip request per new ticket on the existing Haiku model. Only the prompt text changes: it adds the original note and board rules, each clipped to 2000 characters, and the flag is on for everyone with a switch to turn it off. About 3000 input tokens at 0.1 USD per million is far under 1 USD a day even at 1000 new tickets.",
     "source": "https://app.hypertask.ai/detail/project-15/7979"
   },
+  "src/app/api/ai/task-questions/route.ts:ca2df44494dd8d3107dd36be0d96f293d7e516888cff916ac92614269053efd4": {
+    "maxUsdPerDay": 1,
+    "reason": "HTPR-11295 keeps the exact same single generateText call on the existing model per task-questions request and only overlaps cachedInstructionsForUser before generateText. No extra requests, retries, or paid provider calls.",
+    "source": "https://app.hypertask.ai/detail/project-15/11295"
+  },
   "src/components/RTE/Components/inlineDraftAiActions.ts:fefefbf57f75d70a3aa255ad946717ba51a00dbdc74957917647028c70893b1c": {
     "maxUsdPerDay": 0,
     "reason": "HTPR-11235 moves the existing Write with AI request to Hypertask's own same-origin route into a helper. Same fields, request count and model behind the route; no new provider, retry or token budget, so no added cost.",

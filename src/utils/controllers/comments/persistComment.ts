@@ -67,7 +67,7 @@ export async function persistComment(
     agentRunSelection,
     agentRunReplayComment,
     extraBoardWebhookEvents = [],
-  } = params as CreateCommentParams & { taskId: TaskId };
+  } = params as CreateCommentParams & { taskId: TaskId; creatorId: UserId; agentId?: AgentId | null };
   return prisma.$transaction(async (tx) => {
     if (agentRunReplayComment && teamScope == null) {
       return loadAgentRunReplayComment(tx.comment, {
@@ -326,7 +326,7 @@ export async function persistComment(
         taskId,
         ticketNumber: currentTask.ticketNumber,
         taskTitle: currentTask.title,
-        commentId: comment.id,
+        commentId: comment.id as CommentId,
         commentHtml: comment.text,
         actor: {
           userId: creatorId,
@@ -361,12 +361,12 @@ export async function persistComment(
     if (agentRunSelection && selectedRun) {
       const selectionDeliveryId = await persistAgentWebhookEvent(tx, {
         event: "run.prompted",
-        agentId: agentRunSelection.agentId,
-        projectId: currentTask.projectId,
+        agentId: agentRunSelection.agentId as AgentId,
+        projectId: currentTask.projectId as ProjectId,
         taskId,
         ticketNumber: currentTask.ticketNumber,
         taskTitle: currentTask.title,
-        commentId: comment.id,
+        commentId: comment.id as CommentId,
         commentHtml: text,
         actor: agentWebhookActor,
         runId: selectedRun.id,
@@ -391,12 +391,12 @@ export async function persistComment(
       webhookDeliveryIds.push(
         ...(await persistAgentRunTriggerWebhooks(tx, {
           event: "comment.mention",
-          agentId: mentionedAgentId,
-          projectId: currentTask.projectId,
+          agentId: mentionedAgentId as AgentId,
+          projectId: currentTask.projectId as ProjectId,
           taskId,
           ticketNumber: currentTask.ticketNumber,
           taskTitle: currentTask.title,
-          commentId: comment.id,
+          commentId: comment.id as CommentId,
           commentHtml: text,
           actor: agentWebhookActor,
         })),

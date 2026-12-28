@@ -242,7 +242,7 @@ export async function GET(request: NextRequest) {
       if (!notice.fromAgentId) continue;
       if (
         !notice.message?.startsWith(
-          agentMessageMarker(heartbeatAllowanceNoticeId(notice.fromAgentId, period.key)),
+          agentMessageMarker(heartbeatAllowanceNoticeId(notice.fromAgentId as AgentId, period.key)),
         )
       ) {
         continue;

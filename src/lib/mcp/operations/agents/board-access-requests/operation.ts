@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { wrapMcpRoute, checkMcpRouteRateLimit, validateMcpRouteAuth } from "@/lib/mcp/routeWrapper";
 import { createBoardAccessRequestSchema } from "@/lib/agents/boardAccessRequests/contracts";
 import { BoardAccessError, createBoardAccessRequest, recordBoardAccessDenial } from "@/lib/agents/boardAccessRequests/service";
+import type { AgentId, UserId } from "@/lib/ids";
 
 export const POST = wrapMcpRoute(async (request: NextRequest) => {
   const limited = await checkMcpRouteRateLimit(request);
@@ -10,7 +11,7 @@ export const POST = wrapMcpRoute(async (request: NextRequest) => {
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const input = createBoardAccessRequestSchema.safeParse(await request.json().catch(() => null));
   if (!input.success) {
-    await recordBoardAccessDenial({ userId: ctx.user.id, agentId: ctx.agentId, credential: "agent_bearer" }, "create", "invalid_input");
+    await recordBoardAccessDenial({ userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, credential: "agent_bearer" }, "create", "invalid_input");
     return NextResponse.json({ error: "Expected project_id and a plain text reason (1–1000 characters)" }, { status: 400 });
   }
   try {

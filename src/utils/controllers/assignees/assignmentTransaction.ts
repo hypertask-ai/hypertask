@@ -3,6 +3,7 @@ import type { AgentId, UserId } from "@/lib/identity";
 import type { AgentId as LeaseAgentId, UserId as LeaseUserId } from "@/lib/ids";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 import type { IUserActor } from "@/models/model";
+import type { AgentWebhookEventInput } from "@/lib/agentWebhooks/events";
 import { persistAgentRunTriggerWebhooks, persistAgentWebhookEvent } from "@/lib/agentWebhooks/outbox";
 import { persistBoardWebhookEvent } from "@/lib/mcp/webhooks/outbox";
 import type { WebhookDelivery, WebhookEventPayload, WebhookTaskReference } from "@/lib/mcp/webhooks/events";
@@ -30,6 +31,8 @@ export interface ICreateAssigneeProps {
   allowNonNormalLeaseAdoption?: boolean;
 }
 
+type AssignedWebhookInput = Parameters<typeof persistAgentRunTriggerWebhooks>[1];
+
 type AssignmentWebhookContext = Pick<
   ICreateAssigneeProps,
   "task" | "taskId" | "currentUser" | "agentAssignerId"
@@ -43,7 +46,7 @@ function webhookFields({ task, taskId, currentUser, agentAssignerId, assign }: A
     currentUser.displayName?.trim() ||
     "Hypertask user";
   return {
-    agentEvent: { projectId, taskId, ticketNumber, taskTitle: title, actor: { ...actor, displayName } },
+    agentEvent: { projectId, taskId, ticketNumber, taskTitle: title, actor: { ...actor, displayName } } as Pick<AgentWebhookEventInput, "projectId" | "taskId" | "ticketNumber" | "taskTitle" | "actor">,
     boardTask: { id: taskId, ticketNumber, projectId, title } as WebhookTaskReference,
     actor,
   };
@@ -55,7 +58,7 @@ export async function persistAssignedWebhooks(
 ) {
   const { agentEvent, boardTask, actor } = webhookFields(context);
   const webhookDeliveryIds = agentId
-    ? await persistAgentRunTriggerWebhooks(tx, { event: "task.assigned", agentId, ...agentEvent })
+    ? await persistAgentRunTriggerWebhooks(tx, { event: "task.assigned", agentId, ...agentEvent } as Omit<AssignedWebhookInput, "agentId"> & { agentId: string } as AssignedWebhookInput)
     : [];
   const assignedEvent: WebhookDelivery = {
     event: "task.assigned",
@@ -75,7 +78,7 @@ export async function persistUnassignedWebhooks(
   const { agentId } = context.assign;
   const { agentEvent, boardTask, actor } = webhookFields(context);
   const agentWebhookDeliveryId = agentId
-    ? await persistAgentWebhookEvent(tx, { event: "task.unassigned", agentId, ...agentEvent })
+    ? await persistAgentWebhookEvent(tx, { event: "task.unassigned", agentId, ...agentEvent } as AgentWebhookEventInput)
     : null;
   const unassignedEvent: WebhookDelivery = {
     event: "task.unassigned",

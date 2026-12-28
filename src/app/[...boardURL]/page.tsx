@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { IUser } from "@/models/model";
 import { getServerBoardDocument } from "@/lib/firstScreen/serverBoardDocument";
 
@@ -125,8 +126,8 @@ export default async function Page(
   }
 
 
-  const accountId = Number(userObj.id);
-  const projectId = Number(slugs);
+  const accountId = Number(userObj.id) as UserId;
+  const projectId = Number(slugs) as ProjectId;
   const signedSession = verifySession(
     cookieStore.get(SESSION_COOKIE)?.value,
   );

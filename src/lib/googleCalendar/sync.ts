@@ -302,7 +302,7 @@ async function syncConnection(
 }
 
 async function processConnection(
-  userId: UserId | number,
+  userId: UserId,
   deadlineAt?: number,
 ): Promise<boolean> {
   const result = await withGoogleCalendarUserLock(
@@ -452,7 +452,7 @@ export async function sweepGoogleCalendarConnections({
   for (const connection of connections) {
     if (deadlineAt && Date.now() >= deadlineAt) break;
     try {
-      if (await processConnection(connection.userId, deadlineAt)) {
+      if (await processConnection(connection.userId as UserId, deadlineAt)) {
         processed += 1;
         if (processed >= CONNECTIONS_PER_SWEEP) break;
       }

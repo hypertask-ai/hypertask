@@ -1,4 +1,4 @@
-import type { TaskId } from "@/lib/ids";
+import type { SectionId, TaskId, UserId } from "@/lib/ids";
 
 import { useRef } from "react";
 import { IAiCustomInstructions, IProject, IProjectsAll, IProjectView, ISection, ITask } from "@/models/model";
@@ -164,7 +164,7 @@ const applyProjectFilters = (
     filteredSections,
     project,
     builtinViewId,
-    buildBuiltinViewContext(project, currentUser?.id, undefined, currentUser?.displayName, leaveFinishedOut),
+    buildBuiltinViewContext(project, currentUser?.id as UserId | undefined, undefined, currentUser?.displayName, leaveFinishedOut),
     runtimeContext,
   );
 
@@ -635,11 +635,11 @@ const UpdateKanban = () => {
           destinationSection.items.length > 0 ? destinationSection.items[0].ranking : undefined
         );
     const destinationColumn = {
-      sectionId: destinationSectionId,
+      sectionId: destinationSectionId as SectionId,
       section_title: destinationSection.section_title,
     };
     const newItem: ITask = {
-      ...taskInColumn(taskToMove, destinationColumn),
+      ...taskInColumn(taskToMove as ITask & { sectionId?: SectionId }, destinationColumn),
       ranking,
     };
     const destinationItems = options.insertAtEnd
@@ -680,7 +680,7 @@ const UpdateKanban = () => {
     const dispItemIndex = filteredSrc[srcFilteredIdx]?.items.findIndex((i) => i.id === itemId) ?? -1
     reAdjustFocusFromCurrContext({ sections: filteredSrc, sectionIndex: srcFilteredIdx, sectionId: sourceSectionId, itemIndex: dispItemIndex, projectId: _currentProject.id })
     const tasksForCount = projectToUpdate.tasks?.map((task) =>
-      task.id === itemId ? { ...taskInColumn(task, destinationColumn), ranking } : task,
+      task.id === itemId ? { ...taskInColumn(task as ITask & { sectionId?: SectionId }, destinationColumn), ranking } : task,
     );
     updateCache(newSections, tasksForCount)
 

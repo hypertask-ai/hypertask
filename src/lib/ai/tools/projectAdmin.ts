@@ -147,8 +147,25 @@ export function createProjectAdminTool(context: ToolContext) {
           return sanitizeForJson({ success: true, project: updated });
         }
 
-        const access = actingAgentId
-          ? await validateProjectAccess(input.project_id, user.id, actingAgentId, teamScope)
+        const settledValue = <T>(result: PromiseSettledResult<T>): T => {
+          if (result.status === "rejected") throw result.reason;
+          return result.value;
+        };
+        const ctx = { user, agentId: actingAgentId, teamScope };
+        const checkInviteScope = () =>
+          assertAgentBoardInviteScope(prisma.member, input.project_id as ProjectId, user.id as UserId, actingAgentId as AgentId);
+        const agentChecks = actingAgentId
+          ? await Promise.allSettled([
+            validateProjectAccess(input.project_id, user.id, actingAgentId, teamScope),
+            isProjectAdmin(user.id, input.project_id),
+            typeof input.userToAdd === "string" && PROJECT_ADMIN_MEMBER_UUID_PATTERN.test(input.userToAdd)
+              ? checkAgentBoardDelegation(ctx, input.userToAdd as AgentId, { projectId: input.project_id as ProjectId })
+              : requireRole(ctx, "admin"),
+            checkInviteScope(),
+          ])
+          : null;
+        const access = actingAgentId && agentChecks
+          ? settledValue(agentChecks[0])
           : await validateProjectAccess(input.project_id, user.id);
         if (access.error) {
           return {
@@ -160,16 +177,14 @@ export function createProjectAdminTool(context: ToolContext) {
           };
         }
 
-        if (actingAgentId) {
-          if (!(await isProjectAdmin(user.id, input.project_id))) {
+        if (agentChecks) {
+          const [, isAdminResult, delegationResult, inviteScopeResult] = agentChecks;
+          if (!settledValue(isAdminResult)) {
             return { success: false, error: "Only the board owner or a project admin can add members" };
           }
-          const ctx = { user, agentId: actingAgentId, teamScope };
-          const delegationError = typeof input.userToAdd === "string" && PROJECT_ADMIN_MEMBER_UUID_PATTERN.test(input.userToAdd)
-            ? await checkAgentBoardDelegation(ctx, input.userToAdd as AgentId, { projectId: input.project_id as ProjectId })
-            : await requireRole(ctx, "admin");
+          const delegationError = settledValue(delegationResult);
           if (delegationError) return sanitizeForJson(await delegationError.json());
-          await assertAgentBoardInviteScope(prisma.member, input.project_id as ProjectId, user.id as UserId, actingAgentId as AgentId);
+          settledValue(inviteScopeResult);
         }
 
         if (

@@ -1,3 +1,4 @@
+import type { TaskId, UserId } from "@/lib/ids";
 import { TaskRelations, ISection } from "@/models/model";
 import { getJson, postJson, postJsonWithResponse } from "@/lib/httpClient";
 
@@ -77,7 +78,7 @@ function createTaskDetailCommandActions(getContext: () => TaskDetailContext, blo
           : previous
       );
     else if (mode === taskDetailConfig.commandModes.followTask)
-      PostFollower(Number(currentUser?.id), Number(currentTask?.id));
+      PostFollower(Number(currentUser?.id) as UserId, Number(currentTask?.id) as TaskId);
     else if (mode === taskDetailConfig.commandModes.unfollowTask) UnFollowCallback();
     else if (mode === taskDetailConfig.commandModes.speechToText) audioInputHandler();
     else if (mode === taskDetailConfig.commandModes.toggleTimeTracking)

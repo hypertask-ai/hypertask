@@ -9,6 +9,7 @@ import scheduleCommentSummaryGeneration from '@/utils/controllers/comments/sched
 import { processMentionsFromCommentText } from './processMentions'
 import { omitCommentSeen } from './readReceipts'
 import { invalidateHyperAiCommentOrigin } from '@/lib/ai/hyperAiConfirmation'
+import type { CommentId } from '@/lib/ids'
 import { publicAgentSelect } from '@/lib/agents/publicAgent'
 import { normalizeBlockHtml } from '@/lib/mcp/normalizeBlockHtml'
 
@@ -42,7 +43,7 @@ export async function updateCommentService(params: UpdateCommentParams) {
   }
 
   await enforceAgentWriting(userId, agentId, { text }, { text: comment.text }, { commentEdit: true })
-  await invalidateHyperAiCommentOrigin(commentId)
+  await invalidateHyperAiCommentOrigin(commentId as CommentId)
   const textChanged = text !== normalizeBlockHtml(comment.text)
   const updatedComment = await prisma.$transaction(async (transaction) => {
     const measuredSizes = attachments && replaceAttachments

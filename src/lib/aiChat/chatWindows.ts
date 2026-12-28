@@ -11,7 +11,7 @@ export type ChatWindowState = ChatWindowRect & {
   id: string;
   sessionId: string | null;
   title: string | null;
-  userId: UserId | number;
+  userId: UserId;
   minimized: boolean;
 };
 
@@ -98,7 +98,7 @@ export function tileChatWindowRect(
 
 export function arrangeChatWindowsForUser(
   windows: ChatWindowState[],
-  userId: UserId | number,
+  userId: UserId,
   viewport: ChatWindowViewport,
 ): ChatWindowState[] {
   if (!Array.isArray(windows)) return windows;
@@ -116,7 +116,7 @@ export function arrangeChatWindowsForUser(
 }
 
 export function createChatWindow(
-  window: { id: string; sessionId: string | null; title: string | null; userId: UserId | number },
+  window: { id: string; sessionId: string | null; title: string | null; userId: UserId },
   index: number,
   viewport: ChatWindowViewport,
 ): ChatWindowState {
@@ -125,7 +125,7 @@ export function createChatWindow(
 
 export function openChatWindowForUser(
   windows: ChatWindowState[],
-  window: { id: string; sessionId: string | null; title: string | null; userId: UserId | number },
+  window: { id: string; sessionId: string | null; title: string | null; userId: UserId },
   viewport: ChatWindowViewport,
   sideBySide = false,
 ): ChatWindowState[] {
@@ -140,7 +140,7 @@ export function closeChatWindow(windows: ChatWindowState[], id: string): ChatWin
   return windows.filter((window) => window.id !== id);
 }
 
-export function closeChatWindowsForUser(windows: ChatWindowState[], userId: UserId | number): ChatWindowState[] {
+export function closeChatWindowsForUser(windows: ChatWindowState[], userId: UserId): ChatWindowState[] {
   if (!Array.isArray(windows)) return windows;
   const remaining = windows.filter((window) => window.userId !== userId);
   return remaining.length === windows.length ? windows : remaining;
@@ -191,7 +191,7 @@ export function chatWindowForSession(
 export function readChatWindows(
   raw: unknown,
   viewport: ChatWindowViewport,
-  userId: UserId | number,
+  userId: UserId,
   minimum?: ChatWindowViewport,
 ): ChatWindowState[] {
   if (!Array.isArray(raw)) return [];

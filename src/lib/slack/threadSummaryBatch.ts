@@ -1,4 +1,4 @@
-import type { TeamId, UserId, TaskId } from "@/lib/ids";
+import type { ProjectId, TeamId, UserId, TaskId } from "@/lib/ids";
 import { fundedBatchAllowed } from "@/app/api/ai/_lib/aiFunding";
 import { remainingSpendPathEnabled, teamPlanAllowanceEnabled } from "@/app/api/ai/_lib/planAllowancePolicy";
 import { gatewayFundingSourceForApiKey } from "@/app/api/ai/_lib/modelProvider";
@@ -68,7 +68,7 @@ export async function prepareSlackSummaryForBatch(
       item: {
         threadId: thread.id,
         taskIds,
-        projectId: context.projectId,
+        projectId: context.projectId as ProjectId | null,
         lastMessageTsAtSubmit: thread.lastMessageTs,
         participants: source.participants,
         permalink: source.permalink,
@@ -93,7 +93,7 @@ export async function submitSlackSummaryBatches(entries: SlackBatchEntry[]) {
       try {
         await submitBatch({
           kind: "slack-summary",
-          teamId: first.teamId,
+          teamId: first.teamId as TeamId,
           userId: first.userId,
           model: first.model,
           gatewayKey: first.gatewayKey,

@@ -18,7 +18,7 @@ async function settingsUser(request: NextRequest) {
   const session = await getSessionUser(request.headers);
   if (!session || session.agentId) throw new Error("Sign in as yourself to review settings changes.");
   if (!(await isFeatureEnabled(HTPR_7622_AI_SETTINGS_FLAG, session.userId))) throw new Error("AI settings changes are not available for this account.");
-  return session.userId;
+  return session.userId as UserId;
 }
 
 export async function GET(request: NextRequest) {
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   if (!browserMutationIsSameOrigin(request)) return NextResponse.json({ error: "Cross-origin request rejected" }, { status: 403 });
-  let userId: UserId | number;
+  let userId: UserId;
   try {
     userId = await settingsUser(request);
   } catch (error) {

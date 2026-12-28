@@ -6,7 +6,7 @@ import prisma from "@/lib/prisma";
 import { computePersonalTeamSharePct } from "../../gatewayUsage";
 import { storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
 import { teamAiAllowanceUsd } from "@/lib/aiAllowancePolicy";
-import type { TeamId } from "@/lib/ids";
+import type { TeamId, UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -86,8 +86,8 @@ export async function GET() {
         gatewayKey:
           funding?.source === "customer" ? null : (funding?.apiKey ?? null),
         memberIds,
-        teamId: team.id,
-        userId: user.id,
+        teamId: team.id as TeamId,
+        userId: user.id as UserId,
       });
 
       return {
