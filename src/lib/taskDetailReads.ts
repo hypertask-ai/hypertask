@@ -5,9 +5,9 @@ import type { TaskDetailMeta } from "@/utils/api/global/apiHelpers/getTaskDetail
 import { getJson } from "@/lib/httpClient";
 import type { UserId, ProjectId, TaskId } from "@/lib/ids";
 
-export const taskDetailReadKey = (userId: UserId | number, taskId: TaskId | number) =>
+export const taskDetailReadKey = (userId: UserId, taskId: TaskId) =>
   [...cachedTaskDetailKey(userId, taskId), "read"] as const;
-export const taskDetailMetaKey = (taskId: TaskId | number) =>
+export const taskDetailMetaKey = (taskId: TaskId) =>
   ["task-detail-meta", taskId] as const;
 
 export const TASK_DETAIL_READ_FRESH_MS = 30_000;
@@ -15,25 +15,25 @@ export const shouldRefetchDetailOnMount = (query: { state: { dataUpdatedAt: numb
   query.state.isInvalidated || Date.now() - query.state.dataUpdatedAt >= TASK_DETAIL_READ_FRESH_MS;
 
 export type TaskDetailServerSeed = {
-  userId: UserId | number;
-  taskId: TaskId | number;
-  projectId: ProjectId | number;
+  userId: UserId;
+  taskId: TaskId;
+  projectId: ProjectId;
   uniqueIndex: number;
   updatedAt: number;
 };
 
-export function adoptTaskDetailServerSeed(queryClient: QueryClient, userId: UserId | number | null, task: ITask, seed?: TaskDetailServerSeed) {
+export function adoptTaskDetailServerSeed(queryClient: QueryClient, userId: UserId | null, task: ITask, seed?: TaskDetailServerSeed) {
   if (!seed || userId !== seed.userId || !(task.id > 0) || task.id !== seed.taskId ||
     task.projectId !== seed.projectId || task.uniqueIndex !== seed.uniqueIndex || task.status === "Deleted" ||
     !Number.isFinite(seed.updatedAt) || seed.updatedAt <= 0 || seed.updatedAt > Date.now() ||
     Date.now() - seed.updatedAt >= TASK_DETAIL_READ_FRESH_MS) return;
-  const queryKey = taskDetailReadKey(userId, task.id);
+  const queryKey = taskDetailReadKey(userId, task.id as TaskId);
   const state = queryClient.getQueryState(queryKey);
   if (state?.isInvalidated || state?.error || state?.fetchStatus === "fetching" || (state?.dataUpdatedAt ?? 0) > seed.updatedAt) return;
   queryClient.setQueryData(queryKey, task, { updatedAt: seed.updatedAt });
 }
 
-export function refreshTaskDetailReadAfterWrite(queryClient: QueryClient, userId: UserId | number, taskId: TaskId | number, updates: Partial<ITask> = {}) {
+export function refreshTaskDetailReadAfterWrite(queryClient: QueryClient, userId: UserId, taskId: TaskId, updates: Partial<ITask> = {}) {
   const queryKey = taskDetailReadKey(userId, taskId);
   void queryClient.cancelQueries({ queryKey, exact: true });
   void queryClient.cancelQueries({ queryKey: taskDetailMetaKey(taskId), exact: true });
@@ -41,7 +41,7 @@ export function refreshTaskDetailReadAfterWrite(queryClient: QueryClient, userId
   void queryClient.invalidateQueries({ queryKey, exact: true, refetchType: "none" });
 }
 
-export async function fetchScopedTaskDetail(taskId: TaskId | number, projectId: ProjectId | number, uniqueIndex: number, signal: AbortSignal | undefined, options: Pick<RequestInit, "cache" | "credentials"> & { cacheBust?: boolean }) {
+export async function fetchScopedTaskDetail(taskId: TaskId, projectId: ProjectId, uniqueIndex: number, signal: AbortSignal | undefined, options: Pick<RequestInit, "cache" | "credentials"> & { cacheBust?: boolean }) {
   const { cacheBust, ...requestOptions } = options;
   const response = await fetch(
     `/api/tasks/getTask?project=project-${projectId}&uniqueIndex=${uniqueIndex}${cacheBust ? `&_=${Date.now()}` : ""}`,
@@ -58,7 +58,7 @@ export async function fetchScopedTaskDetail(taskId: TaskId | number, projectId: 
 
 const metaFields = { priority: "priority", estimate: "estimate", labels: "taskLabels", followers: "followersFor:" } as const;
 
-export async function fetchTaskDetailMeta(queryClient: QueryClient, taskId: TaskId | number, refresh = false, freshForMs = 0) {
+export async function fetchTaskDetailMeta(queryClient: QueryClient, taskId: TaskId, refresh = false, freshForMs = 0) {
   const queryKey = taskDetailMetaKey(taskId);
   if (refresh) await queryClient.cancelQueries({ queryKey, exact: true });
   return queryClient.fetchQuery({

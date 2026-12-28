@@ -15,7 +15,7 @@ export function useTaskDetailMetaField(field: keyof TaskDetailMeta, queryKey: an
     queryKey,
     queryFn: dedupe ? async () => {
       const refresh = (queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0) > 0;
-      const meta = await fetchTaskDetailMeta(queryClient, taskId!, refresh);
+      const meta = await fetchTaskDetailMeta(queryClient, taskId as TaskId, refresh);
       return meta[field];
     } : queryFn,
     initialData: dedupe ? (serverSeed ? initialData : undefined) : initialData ?? (field === "priority" ? null : []),

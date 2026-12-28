@@ -1,3 +1,4 @@
+import type { TaskId } from "@/lib/ids";
 import { PlanLimitRefusal, planLimitRefusalMessage } from "@/lib/planLimitsClient";
 import { hasHaikuByokProviderFlags } from "@/lib/byokSelectedProviderGate";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
@@ -223,7 +224,7 @@ export default function useSaveContent() {
       setHasDraftInit(false);
       const response = await updateTask(newTask);
       if (response.status === 200) {
-        if (currentUser?.id && currentTask?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, currentTask.id, { description_: response.data.description_ ?? { ...currentTask.description_, content: descriptionContent } });
+        if (currentUser?.id && currentTask?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, currentTask.id as TaskId, { description_: response.data.description_ ?? { ...currentTask.description_, content: descriptionContent } });
         invalidateUserDrafts();
         return "Success";
       }
@@ -280,7 +281,7 @@ export default function useSaveContent() {
         });
         
         if (response.status === 200) {
-          if (currentUser?.id && currentTask?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, currentTask.id, { description_: response.data.description_ ?? { ...currentTask.description_, content: result.html } });
+          if (currentUser?.id && currentTask?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, currentTask.id as TaskId, { description_: response.data.description_ ?? { ...currentTask.description_, content: result.html } });
           setDescription(result.html ?? unprocessedHTML ?? "");
           if (result.hyperMention && currentTask)
             postHyperMention("Description", "Update", {

@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import globalConstants from "@/lib/constants";
@@ -70,11 +71,11 @@ export const usePrefetchTaskDetailTargets = ({
     targets.forEach((target) => {
       if (userId) {
         if (target.uniqueIndex != null) void queryClient.prefetchQuery({
-          queryKey: taskDetailReadKey(userId, target.id),
-          queryFn: ({ signal }) => fetchScopedTaskDetail(target.id, target.projectId, target.uniqueIndex!, signal, { cache: "no-store", credentials: "same-origin" }),
+          queryKey: taskDetailReadKey(userId as UserId, target.id as TaskId),
+          queryFn: ({ signal }) => fetchScopedTaskDetail(target.id as TaskId, target.projectId as ProjectId, target.uniqueIndex!, signal, { cache: "no-store", credentials: "same-origin" }),
           staleTime: TASK_DETAIL_READ_FRESH_MS,
         });
-        void fetchTaskDetailMeta(queryClient, target.id, false, TASK_DETAIL_READ_FRESH_MS).catch((error) => console.warn(error));
+        void fetchTaskDetailMeta(queryClient, target.id as TaskId, false, TASK_DETAIL_READ_FRESH_MS).catch((error) => console.warn(error));
       } else {
         prefetch(["task-", target.id], () => fetchSingleTask(target.id));
         prefetch([taskDetailConfig.queryKeys.priority, target.id], () =>

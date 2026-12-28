@@ -1,5 +1,5 @@
 "use client";
-import type { CommentId, ProjectId, TaskId } from "@/lib/ids";
+import type { CommentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import React, {
   createContext,
   useContext,
@@ -219,7 +219,7 @@ const TasksProvider: React.FC<TaskContextProps> = ({ children, ...props }) => {
   const queryClient = useQueryClient();
   const { authenticatedUserId } = useAuth();
   useMemo(() => {
-    if (!props.embedded && !props.isShareView) adoptTaskDetailServerSeed(queryClient, authenticatedUserId, initialTask, props.serverTaskSeed);
+    if (!props.embedded && !props.isShareView) adoptTaskDetailServerSeed(queryClient, authenticatedUserId as UserId | null, initialTask, props.serverTaskSeed);
   }, [props.embedded, props.isShareView, props.serverTaskSeed, authenticatedUserId, initialTask, queryClient]);
   const taskGlobalStates = useTaskDetailGlobalStates(
     initialTask,
