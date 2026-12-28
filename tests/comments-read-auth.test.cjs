@@ -101,7 +101,7 @@ function harness({ userId = 42 } = {}) {
     "@/utils/controllers/notifications/visibleInboxScope": {},
   };
   async function request(route, query = {}, method = "GET") {
-    const handler = ["updateSeen", "getCount", "getCountByTask"].includes(route) ? asPagesHandler(load(`src/app/api/comments/${route}/route.ts`, route === "getCount" ? { ...mocks, "@/lib/flags": stubFlags({ "htpr-11146-hide-trashed-nested": true }) } : mocks))
+    const handler = ["updateSeen", "getCount", "getCountByTask", "getByTask"].includes(route) ? asPagesHandler(load(`src/app/api/comments/${route}/route.ts`, route === "getCount" ? { ...mocks, "@/lib/flags": stubFlags({ "htpr-11146-hide-trashed-nested": true }) } : mocks))
       : load(`src/pages/api/comments/${route}.ts`, mocks).default;
     const res = { headers: {}, send(value) { this.body = value; return this; }, setHeader(name, value) { this.headers[name] = value; },
       status(code) { this.statusCode = code; return this; }, json(value) { this.body = value; return this; } };

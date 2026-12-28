@@ -1,5 +1,7 @@
 import { withAgentScopeRequest } from "@/lib/auth/agentScope";
-import { NextApiHandler, NextApiRequest, NextApiResponse } from "next";
+import type { NextRequest } from "next/server";
+import { z } from "zod";
+import { allMethods, readJsonBody, res } from "@/lib/api/legacyRoute";
 
 import projectDetail from "@/utils/controllers/projects/detail";
 
@@ -8,31 +10,35 @@ import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
 
 
-const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse) => {
+export const runtime = "nodejs";
+
+const bodySchema = z.object({ projectId: z.any() }).partial();
+
+const handler = async (req: NextRequest) => {
     if (req.method === "POST") {
         try {
-            const headers = new Headers(req.headers as Record<string, string>);
+            const { headers } = req;
             const sessionUser = await getSessionUser(headers);
             if (!sessionUser) return res.status(401).json({ message: "Unauthorized" });
             const cookieHeader = headers.get("cookie");
             const signed = verifySession(cookieHeader ? parseCookies(cookieHeader).get(SESSION_COOKIE) : undefined);
             const agentId = signed?.id === sessionUser.userId ? signed.agentId : undefined;
-            if (req.query?.compat === "htpr-6924") {
+            if (new URL(req.url).searchParams.getAll("compat").join() === "htpr-6924") {
                 return res.status(410).json({
                     error: "Legacy project detail has been retired",
                     replacement: "/api/projects/boardTasks"
                 });
             }
-            const { projectId } = req.body;
-            const response = await projectDetail(projectId, sessionUser.userId, agentId)
+            const parsed = bodySchema.safeParse(await readJsonBody(req));
+            const response = await projectDetail(parsed.data?.projectId, sessionUser.userId, agentId)
             return res.status(response.status).json(response.json)
         } catch (error) {
             console.error("[projects/detail] request failed");
             return res.status(400).json({ message: JSON.stringify(error) });
         }
     } else {
-        res.status(405).json({ message: "Method not allowed" });
+        return res.status(405).json({ message: "Method not allowed" });
     }
 };
 
-export default ((req, res) => withAgentScopeRequest(req, () => handler(req, res))) satisfies NextApiHandler;
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = allMethods((req) => withAgentScopeRequest(req, () => handler(req)));

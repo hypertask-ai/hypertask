@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { stubFlags } = require("./helpers/flags.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 const DELETE_DRAFTS_GUARD = "htpr-11138-delete-drafts-guard";
 
@@ -87,7 +88,10 @@ test("team requests answer 500 when the database or Stripe fails", async () => {
   assert.deepEqual(await send(create(fail, async () => ({ id: "cus_1" })), { teamTitle: "Acme" }), failed);
   assert.deepEqual(await send(create(async () => ({ id: "team-1", title: "Acme" }), fail), { teamTitle: "Acme" }), failed);
 
-  const lookup = load("teams/getByUserId", { team: { findFirst: fail } });
+  const lookup = callAppRoute(loadModule("src/app/api/teams/getByUserId/route.ts", {
+    "@/lib/prisma": { default: { team: { findFirst: fail } } },
+    "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
+  }));
   assert.deepEqual(await send(lookup, undefined, "GET"), { status: 500, body: { message: "Failed to load team" } });
 });
 

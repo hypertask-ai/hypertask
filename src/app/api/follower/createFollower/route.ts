@@ -1,12 +1,15 @@
-import { logDesktopCliResponse } from "@/lib/auth/desktopCliTokenUser";
-import { NextApiHandler, NextApiRequest, NextApiResponse } from "next";
+import { logDesktopCliAuthorization } from "@/lib/auth/desktopCliTokenUser";
+import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { allMethods, readJsonBody, res } from "@/lib/api/legacyRoute";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_11131_FOLLOWER_LABEL_INTENT_FLAG } from "@/lib/flags/definitions/htpr-11131-follower-label-intent";
 import prisma from "@/lib/prisma";
 import { createFollowerService } from "@/utils/controllers/followers/createFollowerService";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
+
+export const runtime = "nodejs";
 
 const positiveId = z.number().int().positive();
 
@@ -30,12 +33,18 @@ const createFollowerBodySchema = z
     { message: "Provide one person or one agent to add as follower" },
   );
 
-async function addFollowerAsCaller(
-  session: NonNullable<Awaited<ReturnType<typeof getSessionUser>>>,
-  req: NextApiRequest,
-  res: NextApiResponse,
-) {
-  const parsed = createFollowerBodySchema.safeParse(req.body);
+const legacyBodySchema = z.object({
+  taskId: z.any(),
+  mentionById: z.any(),
+  agentId: z.any(),
+  commentId: z.any(),
+  fromAgentId: z.any(),
+}).partial();
+
+type Session = NonNullable<Awaited<ReturnType<typeof getSessionUser>>>;
+
+async function addFollowerAsCaller(session: Session, body: unknown) {
+  const parsed = createFollowerBodySchema.safeParse(body);
   if (!parsed.success) {
     return res
       .status(400)
@@ -75,36 +84,38 @@ async function addFollowerAsCaller(
   return res.status(result.status).json(result.body);
 }
 
-const handler: NextApiHandler = async (
-  req: NextApiRequest,
-  res: NextApiResponse,
-) => {
-  if (req.method === "POST") {
-    const session = await getSessionUser(new Headers(req.headers as Record<string, string>));
-  logDesktopCliResponse(session, req, res);
-    if (!session) {
-      return res
-        .status(401)
-        .json({ error: "Unauthorized", code: "SESSION_REQUIRED" });
-    }
+async function addCallerAsFollower(session: Session, body: unknown) {
+  const { taskId, mentionById, agentId, commentId, fromAgentId } = legacyBodySchema.safeParse(body).data ?? {};
+  const result = await createFollowerService({
+    userId: session.userId,
+    taskId,
+    mentionById,
+    agentId,
+    commentId,
+    fromAgentId,
+  });
+  return res.status(result.status).json(result.body);
+}
 
-    if (await isFeatureEnabled(HTPR_11131_FOLLOWER_LABEL_INTENT_FLAG, session.userId)) {
-      return addFollowerAsCaller(session, req, res);
-    }
+const handler = async (req: NextRequest) => {
+  if (req.method !== "POST") return res.status(405).json({ message: "Method not allowed" });
 
-    const { taskId, mentionById, agentId, commentId, fromAgentId } = req.body;
-    const result = await createFollowerService({
-      userId: session.userId,
-      taskId,
-      mentionById,
-      agentId,
-      commentId,
-      fromAgentId,
-    });
-    return res.status(result.status).json(result.body);
-  } else {
-    res.status(405).json({ message: "Method not allowed" });
+  const session = await getSessionUser(req.headers);
+  if (!session) {
+    return res
+      .status(401)
+      .json({ error: "Unauthorized", code: "SESSION_REQUIRED" });
   }
+
+  const body = await readJsonBody(req);
+  const response = (await isFeatureEnabled(HTPR_11131_FOLLOWER_LABEL_INTENT_FLAG, session.userId))
+    ? await addFollowerAsCaller(session, body)
+    : await addCallerAsFollower(session, body);
+  logDesktopCliAuthorization(session, "shared-session", response.status, {
+    url: new URL(req.url).pathname,
+    method: req.method,
+  });
+  return response;
 };
 
-export default handler;
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = allMethods(handler);

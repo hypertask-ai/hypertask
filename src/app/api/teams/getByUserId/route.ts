@@ -1,15 +1,13 @@
-import { NextApiHandler, NextApiRequest, NextApiResponse } from "next";
+import type { NextRequest } from "next/server";
+import { allMethods, res } from "@/lib/api/legacyRoute";
 import prisma from "@/lib/prisma";
 import { VISIBLE_ROW_STATUS } from "@/lib/db/softDeleteReads";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 
-const handler: NextApiHandler = async (
-  req: NextApiRequest,
-  res: NextApiResponse
-) => {
-  const session = await getSessionUser(
-    new Headers(req.headers as Record<string, string>)
-  );
+export const runtime = "nodejs";
+
+const handler = async (req: NextRequest) => {
+  const session = await getSessionUser(req.headers);
   if (!session) {
     return res.status(401).json({ message: "Unauthorized" });
   }
@@ -36,4 +34,4 @@ const handler: NextApiHandler = async (
   }
 };
 
-export default handler;
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = allMethods(handler);

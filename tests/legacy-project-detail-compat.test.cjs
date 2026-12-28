@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 const { pages } = require("./legacy-task-relations-fixture.cjs");
 const scope = { ...require("./helpers/agent-board-scope.cjs").enforcedScope, agentScopeEnforced: () => false };
 const frozen = require("./htpr-6509-query-contracts.json").project;
@@ -23,7 +24,7 @@ const { signSession } = load("src/lib/auth/session.ts", {});
 
 function fixture({ compat, userId = 7, failAuth = false, project = frozen.json.json, failQuery = false, realAuth = false, token } = {}) {
   const calls = { queries: [], auth: [] };
-  const handler = load("src/pages/api/projects/detail.ts", {
+  const handler = callAppRoute(load("src/app/api/projects/detail/route.ts", {
     "@/lib/auth/agentScope": scope,
     "@/lib/prisma": { default: { agent: { findFirst: async () => ({ credentialTeamId: null, credentialTeamAccessBinding: null, mcpTokenJti: null }) }, project: { findFirst: async (args) => {
       calls.queries.push(args);
@@ -38,7 +39,7 @@ function fixture({ compat, userId = 7, failAuth = false, project = frozen.json.j
       if (failAuth) throw new Error("synthetic auth failure");
       return userId == null ? null : { userId };
     } } } : {}),
-  }).default;
+  }));
   const invoke = (body = { projectId: 15 }, method = "POST") => pages(handler, { method, body, headers: token === undefined ? {} : { cookie: `ht_session=${token}` }, query: compat === undefined ? {} : { compat } });
   return { invoke, calls };
 }
