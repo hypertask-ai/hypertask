@@ -6,6 +6,7 @@ import {
   getTeamAgentPresence,
   TeamAgentPresenceNotFoundError,
 } from '@/lib/mcp/agents/presence'
+import type { AgentId, TeamId, UserId } from '@/lib/ids'
 import prisma from '@/lib/prisma'
 
 function unauthorized() {
@@ -102,7 +103,7 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const agents = await getTeamAgentPresence(team.id, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }, { teamVerified: true })
+    const agents = await getTeamAgentPresence(team.id as TeamId, { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope }, { teamVerified: true })
     return NextResponse.json({ success: true, agents })
   } catch (error) {
     if (error instanceof TeamAgentPresenceNotFoundError) {

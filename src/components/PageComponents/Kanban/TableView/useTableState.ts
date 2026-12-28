@@ -26,6 +26,7 @@ import {
   getActiveTableGroupingFromProject,
 } from "@/lib/table-view/tableGroupByTag";
 import { useStarAndPin } from "@/hooks/Task Detail/useStarAndPin";
+import type { ProjectId } from "@/lib/ids";
 import { useTaskProjectFallback } from "@/lib/keyboard/taskProjectFallback";
 import { useMyTasksBulkSelectionOptional } from "@/lib/contexts/MyTasks/BulkSelectionContext";
 import type { TableViewProps } from "./tableViewShared";
@@ -177,7 +178,7 @@ export function useTableState(context: Context) {
     error: assignProjectQueryError,
   } = useTaskProjectFallback(
     _currentProject,
-    assignTask?.projectId,
+    assignTask?.projectId as ProjectId | null | undefined,
     currentUser?.id,
     Boolean(assignTask),
   );

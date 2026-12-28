@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { standalonePagesEnabled } from "@/utils/controllers/pages/standalonePagesEnabled";
 import { tool } from "ai";
 import { z } from "zod";
@@ -40,8 +41,8 @@ export function createUpdatePageTool(context: ToolContext) {
         }
 
         const access = await validateProjectAccess(
-          existingPage.projectId,
-          user.id
+          existingPage.projectId as ProjectId,
+          user.id as UserId
         );
         if (access.error) {
           return { success: false, error: access.error.message };

@@ -11,7 +11,7 @@ import {
   mcpRouteUnauthorizedResponse,
   withMcpRouteMutationLease,
 } from '@/lib/mcp/routeWrapper'
-import type { AgentId, UserId } from '@/lib/ids'
+import type { AgentId, TaskId, UserId } from '@/lib/ids'
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
 import { archiveTaskAsSession, trashTaskAsSession } from '@/lib/mcp/tasks/internalTaskWrite'
 import prisma from '@/lib/prisma'
@@ -78,7 +78,7 @@ export async function putAwayTask(request: NextRequest, kind: PutAwayKind) {
     const write = await withMcpRouteMutationLease(
       prisma,
       { agentId: ctx.agentId as AgentId | null, userId: ctx.user.id as UserId },
-      () => WRITES[kind](ctx, task.id),
+      () => WRITES[kind](ctx, task.id as TaskId),
     )
     if (!write.ok) {
       const message = (write.data as { message?: unknown; error?: unknown } | null)

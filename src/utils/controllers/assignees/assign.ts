@@ -74,7 +74,7 @@ const assigneesAssign = async (
           where: {
             id: agentId,
             ...(isRemoval ? {} : { revokedAt: null }),
-            ...boardAgentVisibilityWhere(currentUser.id),
+            ...boardAgentVisibilityWhere(currentUser.id as LeaseUserId),
           },
           select: { userId: true },
         }),
@@ -240,7 +240,7 @@ const assigneesAssign = async (
         taskId: taskId,
         OR: [
           { agentId: null },
-          { agent: boardAgentVisibilityWhere(currentUser.id) },
+          { agent: boardAgentVisibilityWhere(currentUser.id as LeaseUserId) },
         ],
       },
       include: {

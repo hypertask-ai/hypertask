@@ -1,4 +1,3 @@
-import type { Agent, Project, User } from "@prisma/client";
 import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { isPlanLimitReachedError } from "@/lib/planLimits";
 import create from "@/utils/controllers/tasks/create";
@@ -6,7 +5,7 @@ import generateRank from "@/utils/generateRank";
 import prisma from "@/lib/prisma";
 import { logPersonal } from "@/utils/controllers/logs/quietPersonalLog";
 
-export const createFullScreenTaskAndReturn = async(projectId:ProjectId | Project["id"], userId:UserId | User["id"], projectIdentifier:number, title:string, currentUser:{id:UserId | User["id"]}, agentId?:AgentId | Agent["id"] | null)=>{
+export const createFullScreenTaskAndReturn = async(projectId:ProjectId, userId:UserId, projectIdentifier:number, title:string, currentUser:{id:UserId}, agentId?:AgentId | null)=>{
     try {
 
         const section = await prisma.section.findFirst({

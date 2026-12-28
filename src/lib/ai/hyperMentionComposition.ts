@@ -8,25 +8,25 @@ export function resolveHyperMentionComposition(input: {
   currentOwnerId?: number | string;
   currentProjectId?: number;
 }): {
-  taskId: TaskId | number | undefined;
+  taskId: TaskId | undefined;
   ownerId: number | string | undefined;
-  projectId: ProjectId | number | undefined;
+  projectId: ProjectId | undefined;
   taskIds: number[];
 } {
   const useComposed = input.composedForTaskId != null;
-  const taskId = useComposed ? input.composedForTaskId : input.currentTaskId;
+  const taskId = useComposed ? input.composedForTaskId as TaskId | undefined : input.currentTaskId as TaskId | undefined;
   const ownerId = useComposed
     ? input.composedForOwnerId
     : input.currentOwnerId;
   const projectId = useComposed
-    ? input.composedForProjectId
-    : input.currentProjectId;
+    ? input.composedForProjectId as ProjectId | undefined
+    : input.currentProjectId as ProjectId | undefined;
   return {
     taskId,
     ownerId,
     projectId,
     taskIds: [taskId].filter(
-      (id): id is number => typeof id === "number" && Number.isFinite(id),
+      (id): id is TaskId => typeof id === "number" && Number.isFinite(id),
     ),
   };
 }

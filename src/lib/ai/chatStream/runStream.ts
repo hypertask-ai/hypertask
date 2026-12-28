@@ -250,7 +250,7 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
     if (await routeAgentMention(state, resolvedBody)) return;
     await runModelTurn(state, resolvedBody, skillResolution);
   } catch (caughtError) {
-    const error = await normalizeProviderAuthError(caughtError, dbUser.id);
+    const error = await normalizeProviderAuthError(caughtError, dbUser.id as UserId);
     state.recordTurnOutcome(state.cancelled ? "cancelled" : "failed", error);
     if (state.cancelled) {
       if (!state.doneSent) {

@@ -24,7 +24,7 @@ export async function adoptGithubInstallation(input: {
   };
   try {
     await prisma.$transaction(async (tx) => {
-      const admin = await findBoardGithubAdmin(userId, projectId, tx);
+      const admin = await findBoardGithubAdmin(userId as UserId, projectId as ProjectId, tx);
       if (!admin || admin.teamId !== teamId) throw new BoardAccessDeniedError();
 
       const existing = await tx.githubInstallation.findUnique({
