@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { ITask } from "@/models/model";
+import type { ProjectId } from "@/lib/ids";
 import useUpdateSubtask from "@/hooks/Task Detail/useUpdateSubtask";
 import { Unlink } from "lucide-react";
 import Tooltip from "@/components/Common/Tooltip";
@@ -15,7 +16,7 @@ import { currentUserAtom } from "@/store";
 
 interface SubTaskLinkProps {
   parentTask?: ITask | null;
-  projectId?: number;
+  projectId?: ProjectId;
   className?: string;
 }
 

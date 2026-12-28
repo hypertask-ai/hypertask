@@ -1,4 +1,5 @@
 import type { BoardAccessSummary } from "@/lib/agents/boardAccessRequests/contracts";
+import type { CommentId } from "@/lib/ids";
 import type { NotificationType } from "@prisma/client";
 import type {
   IAiFeedbackLogActivity,
@@ -72,7 +73,7 @@ export interface INotification {
   mutedTypes?: string[];
   returnedFromReminders?: boolean | null;
   isDecision?: boolean;
-  decisionCommentId?: number;
+  decisionCommentId?: CommentId;
   directReply?: boolean;
   directReplyTypes?: NotificationType[];
   quietImportant?: boolean;
@@ -149,7 +150,7 @@ export interface FCMDeviceInfo {
 }
 
 export interface ITasksPlaylist {
-  decisionCommentId?: number;
+  decisionCommentId?: CommentId;
   id?: number;
   uniqueIndex: number;
   projectId: number;

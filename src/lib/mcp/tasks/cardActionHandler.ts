@@ -1,4 +1,4 @@
-import type { ProjectId, TaskId, UserId } from '@/lib/ids'
+import type { AgentId, ProjectId, TaskId, UserId } from '@/lib/ids'
 import { refusalOf, refusalResponse, ServerError } from '@/lib/api/refusal'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { NextRequest, NextResponse } from 'next/server'
@@ -89,8 +89,8 @@ const defaultDependencies: CardActionDependencies = {
   },
   setInbox: async (ctx, taskId, projectId, active) => {
     const recipient = {
-      userId: ctx.user.id,
-      agentId: ctx.agentId ?? null,
+      userId: ctx.user.id as UserId,
+      agentId: ctx.agentId as AgentId | null ?? null,
       taskId,
       projectId,
       fromUserId: ctx.user.id,

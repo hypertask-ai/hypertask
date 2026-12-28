@@ -1,4 +1,4 @@
-import type { TaskId, UserId } from "@/lib/ids";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { BoardCardDataProvider } from "../KanbanTaskComponents/BoardCardData";
 import dynamic from "next/dynamic";
 import { useFlag } from "@/hooks/useFlag";
@@ -196,8 +196,8 @@ const HomePage = ({
   const { currentSetting } = useSubTask()
   const queryClient = useQueryClient();
   const { setBoardColumnsViewAPI } = useKanbanViews(_currentProject);
-  useBoardRealtime(_currentProject?.id, {
-    accountId: currentUser.id,
+  useBoardRealtime(_currentProject?.id as ProjectId | undefined, {
+    accountId: currentUser.id as UserId,
   });
   const [loading, setLoading] = useState<boolean>(false)
   const [renderAllTasks, setRenderAllTasks] = useState(false);
@@ -546,8 +546,8 @@ const HomePage = ({
         if (currentUser?.id) {
           await reconcileActiveBoardTasks(
             queryClient,
-            _currentProject.id,
-            currentUser.id,
+            _currentProject.id as ProjectId,
+            currentUser.id as UserId,
           );
         }
         return failures;

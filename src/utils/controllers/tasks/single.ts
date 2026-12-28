@@ -540,7 +540,7 @@ export async function updateTaskSingle(
         const boardWebhookDeliveryIds = Object.keys(changes).length
           ? await persistBoardWebhookEvent(
               tx,
-              updatedTask.projectId,
+              updatedTask.projectId as ProjectId,
               updatedEvent,
             )
           : [];

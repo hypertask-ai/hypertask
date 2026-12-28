@@ -3,23 +3,23 @@ import { NextRequest, NextResponse } from "next/server";
 
 export type ColumnViewVisibilitySection = {
   id: number;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   section_title: string;
   ranking: string;
 };
 
 export type ColumnViewVisibilityDependencies = {
-  session: (headers: Headers) => Promise<{ userId: UserId | number } | null>;
+  session: (headers: Headers) => Promise<{ userId: UserId } | null>;
   findSection: (
-    userId: UserId | number,
-    sectionId: SectionId | number
+    userId: UserId,
+    sectionId: SectionId
   ) => Promise<ColumnViewVisibilitySection | null>;
   setVisibility: (
     section: ColumnViewVisibilitySection,
     visible: boolean,
     actingUserId: number
   ) => Promise<void>;
-  afterChange: (projectId: ProjectId | number, userId: UserId | number) => void;
+  afterChange: (projectId: ProjectId, userId: UserId) => void;
 };
 
 export const createColumnViewVisibilityHandler =
@@ -47,7 +47,7 @@ export const createColumnViewVisibilityHandler =
       );
     }
 
-    const section = await dependencies.findSection(session.userId, sectionId);
+    const section = await dependencies.findSection(session.userId, sectionId as SectionId);
     if (!section) {
       return NextResponse.json(
         { success: false, error: "Column not found or access denied" },

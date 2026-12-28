@@ -8,10 +8,10 @@ import { syncMyTasksSnoozeFromReminder } from '@/utils/controllers/tasks/myTasks
 import { withTaskInboxWriteLock } from './writeLocks'
 
 type InboxIdentity = {
-  userId: UserId | number
-  agentId?: AgentId | string | null
-  taskId: TaskId | number
-  projectId: ProjectId | number
+  userId: UserId
+  agentId?: AgentId | null
+  taskId: TaskId
+  projectId: ProjectId
   fromUserId?: number | null
   fromAgentId?: string | null
   teamScope?: AgentTokenTeamScope | null
@@ -31,7 +31,7 @@ async function assertCurrentTaskProject(
   tx: Prisma.TransactionClient,
   input: InboxIdentity,
 ) {
-  const task = await tx.$queryRaw<Array<{ projectId: ProjectId | number }>>`
+  const task = await tx.$queryRaw<Array<{ projectId: ProjectId }>>`
     SELECT "projectId"
     FROM "Task"
     WHERE id = ${input.taskId} AND status <> 'Deleted'

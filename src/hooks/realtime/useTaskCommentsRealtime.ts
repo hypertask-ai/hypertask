@@ -28,8 +28,8 @@ type RealtimePayload = {
 };
 
 type UseTaskCommentsRealtimeOptions = {
-  currentUserId?: number | null;
-  taskProjectId?: number | null;
+  currentUserId?: UserId | null;
+  taskProjectId?: ProjectId | null;
   taskUniqueIndex?: number | string | null;
   currentTaskTitle?: string;
   currentTaskAssignees?: ITask["assignees"];
@@ -56,7 +56,7 @@ async function fetchTaskDetailForRealtime(
 }
 
 export function useTaskCommentsRealtime(
-  taskId: number | null | undefined,
+  taskId: TaskId | null | undefined,
   options: UseTaskCommentsRealtimeOptions = {}
 ): void {
   const queryClient = useQueryClient();
@@ -124,10 +124,10 @@ export function useTaskCommentsRealtime(
           const task = await refreshTaskDetailQueryCache({
             queryClient,
             taskId,
-            readQueryKey: currentUserId ? taskDetailReadKey(currentUserId as UserId, taskId as TaskId) : undefined,
+            readQueryKey: currentUserId ? taskDetailReadKey(currentUserId, taskId) : undefined,
             ...(refreshSatellites ? {} : { refreshSatellites: false }),
             fetchTask: (signal) => currentUserId
-              ? fetchScopedTaskDetail(taskId as TaskId, taskProjectId as ProjectId, Number(taskUniqueIndex), signal, { cache: TASK_DETAIL_REALTIME_FETCH_CACHE, credentials: "same-origin", cacheBust: true })
+              ? fetchScopedTaskDetail(taskId, taskProjectId, Number(taskUniqueIndex), signal, { cache: TASK_DETAIL_REALTIME_FETCH_CACHE, credentials: "same-origin", cacheBust: true })
               : fetchTaskDetailForRealtime(taskProjectId, taskUniqueIndex, signal),
           });
 
@@ -222,7 +222,7 @@ export function useTaskCommentsRealtime(
         fallbackWarningLogged = true;
       }
       const initialRead = !wasConnected.current && reason === "unavailable" && currentUserId
-        ? queryClient.getQueryState(taskDetailReadKey(currentUserId as UserId, activeTaskId as TaskId)) : undefined;
+        ? queryClient.getQueryState(taskDetailReadKey(currentUserId, activeTaskId)) : undefined;
       if (!initialRead || !(initialRead.fetchStatus === "fetching" ||
         (initialRead.status === "success" && !shouldRefetchDetailOnMount({ state: initialRead })))) {
         skipInitialSatelliteRefresh = !wasConnected.current && reason === "unavailable" && canReconcile();
@@ -244,7 +244,7 @@ export function useTaskCommentsRealtime(
         shouldRefetchTaskDetail({
           event,
           currentUserId,
-          originUserId: payload?.originUserId,
+          originUserId: payload?.originUserId as UserId | null | undefined,
         }),
         shouldSyncTaskDetailContent(event, preserveEditorContent)
       );
@@ -255,7 +255,7 @@ export function useTaskCommentsRealtime(
         shouldRefetchTaskDetail({
           event,
           currentUserId,
-          originUserId: payload?.originUserId,
+          originUserId: payload?.originUserId as UserId | null | undefined,
         }),
         shouldSyncTaskDetailContent(event, preserveEditorContent)
       );

@@ -4,6 +4,7 @@ import type { MobileVisualViewportState } from "@/hooks/General/useMobileVisualV
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { extractTaskProperties, extractTitleAndDescription, type IExtractedTaskProperties } from "@/utils/aiWriterUtils";
 import { recordBoardMemorySignal, shouldLearnBoardMemoryFromAiMode } from "@/lib/ai/boardMemoryClient";
+import type { ProjectId } from "@/lib/ids";
 import { sanitizeAiHtml } from "@/utils/helperFunctions/sanitizeHtml";
 
 export type AITaskWriterContainerProps = IAITaskWriterContainerProps & {
@@ -122,7 +123,7 @@ export async function runWriterOptionAction(props: AITaskWriterContainerProps, r
     save(result.description, attachments);
     props.returnTitleAndDescription?.(result.title ?? "", result.description, propertiesFromResult(result), originalPrompt);
   } else {
-    if (shouldLearnBoardMemoryFromAiMode(run.aiMode)) void recordBoardMemorySignal(run.projectId, { type: "task_writer_correction", originalText: response, correctionText: optionPrompt });
+    if (shouldLearnBoardMemoryFromAiMode(run.aiMode)) void recordBoardMemorySignal(run.projectId as ProjectId | null, { type: "task_writer_correction", originalText: response, correctionText: optionPrompt });
     await run.sendRequest(`${optionPrompt}\n${response}`, loadingText);
     return;
   }

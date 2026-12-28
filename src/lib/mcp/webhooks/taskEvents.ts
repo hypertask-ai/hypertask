@@ -126,5 +126,5 @@ export async function persistTaskCreatedWebhook(
       actor: { userId: actorUserId as UserId | null, agentId: actorAgentId as AgentId | null },
     },
   }
-  return persistBoardWebhookEvent(tx, task.projectId, createdEvent)
+  return persistBoardWebhookEvent(tx, task.projectId as ProjectId, createdEvent)
 }

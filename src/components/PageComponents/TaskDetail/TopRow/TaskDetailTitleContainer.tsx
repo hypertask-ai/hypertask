@@ -5,6 +5,7 @@ import TaskTitle from './TaskTitle';
 import TaskSummary from './TaskSummary';
 import { TaskSummaryMobile } from '@/components/Modals/Sheets/SummarySheet';
 import SubTaskLink from './SubtaskLink';
+import type { ProjectId } from "@/lib/ids";
 import BaseTitleContainer from './BaseTitleContainer';
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import MobileTaskDueDate from "./MobileTaskDueDate";
@@ -97,11 +98,11 @@ const TaskDetailTitleContainer = ({ containerRef, toggleDueDate, clearDesktopNav
         />
 
         {
-          !_mbl && <SubTaskLink parentTask={currentTask?.parentTask} projectId={currentTask?.projectId} />
+          !_mbl && <SubTaskLink parentTask={currentTask?.parentTask} projectId={currentTask?.projectId as ProjectId | undefined} />
         }
       </BaseTitleContainer>
       {
-          _mbl && <SubTaskLink parentTask={currentTask?.parentTask} projectId={currentTask?.projectId} className='task-detail-horizontal-padding' />
+          _mbl && <SubTaskLink parentTask={currentTask?.parentTask} projectId={currentTask?.projectId as ProjectId | undefined} className='task-detail-horizontal-padding' />
         }
     </>
   )

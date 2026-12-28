@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
 import { loadTaskAgentLog } from '@/lib/agentRuns/taskAgentLog'
-import type { TaskId } from '@/lib/ids'
+import type { AgentId, TaskId } from '@/lib/ids'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,7 +47,7 @@ export async function GET(
     )
     if (!task) return noStore({ success: false, error: 'Task not found or access denied' }, 404)
 
-    const agentId = request.nextUrl.searchParams.get('agent_id')
+    const agentId = request.nextUrl.searchParams.get('agent_id') as AgentId | null
     if (agentId !== null && !agentId.trim()) {
       return noStore({ success: false, error: 'agent_id must not be empty' }, 400)
     }
