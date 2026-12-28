@@ -24,7 +24,7 @@
 
 ## Gotchas
 
-- Board, section, page and skill ids stop at 2147483647, the largest id the database stores. `src/lib/mcp/parseInt32Id.ts` checks path ids, and the OpenAPI spec advertises the same maximum.
+- Board, section, page and skill ids stop at 2147483647, the largest id the database stores. `src/lib/mcp/parseInt32Id.ts` checks path ids, and the OpenAPI spec advertises the same maximum. `PATCH /api/mcp/projects/<id>` uses the same file's `parseInt32Id` and answers 400 before any board lookup.
 - Unchecked pagination reaches the database as zero, NaN, or oversized integers.
 - Empty zero-sized pages dereference a missing last project while creating a cursor.
 - Invalid sort values reach the database instead of returning a readable validation error.
