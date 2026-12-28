@@ -11,7 +11,7 @@ import {
   type JevDuplicateCandidate,
   type JevDuplicateDraft,
 } from "@/lib/ai/jevDuplicateCheck";
-import { agentIdSchema, teamIdSchema, userIdSchema } from "@/lib/ids";
+import { agentIdSchema, teamIdSchema, userIdSchema, type AgentId, type ProjectId } from "@/lib/ids";
 import { isInternalCompTeam } from "@/lib/internalCompTeams";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 
@@ -55,9 +55,9 @@ export async function jevDuplicateHint(args: {
   if (args.candidates.length === 0 || !args.teamId) return "";
   try {
     const ids = {
-      projectId: args.projectId,
+      projectId: args.projectId as ProjectId,
       userId: userIdSchema.parse(args.userId),
-      agentId: args.agentId ? agentIdSchema.parse(args.agentId) : args.agentId,
+      agentId: args.agentId ? agentIdSchema.parse(args.agentId) : args.agentId as AgentId | null | undefined,
     };
     const teamId = teamIdSchema.parse(args.teamId);
     const funding = await getTeamGatewayFunding({

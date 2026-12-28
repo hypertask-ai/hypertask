@@ -20,10 +20,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type ImageUsageTags = {
-  teamId?: TeamId | string | null;
-  projectId?: ProjectId | number | null;
-  userId?: UserId | number | null;
-  taskId?: TaskId | number | null;
+  teamId?: TeamId | null;
+  projectId?: ProjectId | null;
+  userId?: UserId | null;
+  taskId?: TaskId | null;
 };
 
 export async function POST(request: NextRequest) {

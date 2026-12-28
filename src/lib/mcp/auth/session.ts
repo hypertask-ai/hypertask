@@ -316,7 +316,7 @@ export async function validateManagementApiKey(token: string): Promise<McpAuthCo
       })
       if (!keyRow?.teamId || !keyRow.teamAccessBinding) return null
 
-      const team = await getManagementKeyTeam(user.id, keyRow.teamId)
+      const team = await getManagementKeyTeam(user.id as UserId, keyRow.teamId as TeamId)
       if (!team || team.accessBinding !== keyRow.teamAccessBinding) {
         await prisma.betterAuthApiKey.updateMany({
           where: { id: keyId, userId: user.id, enabled: true },
