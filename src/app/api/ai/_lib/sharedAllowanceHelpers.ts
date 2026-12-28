@@ -241,11 +241,11 @@ export function tierFloorPricing(
       : tier === "sol"
         ? { inputUsdPerToken: 0.00002, outputUsdPerToken: 0.00008 }
         : { inputUsdPerToken: 0.00003, outputUsdPerToken: 0.00012 };
-    const sameTier = tier === "opus"
-      ? /^anthropic\/claude-opus-/
-      : new RegExp(`^openai/gpt-[\\d.]+-${tier}$`);
     for (const [slug, price] of models) {
-      if (!sameTier.test(slug)) continue;
+      const sameTier = tier === "opus"
+        ? /^anthropic\/claude-opus-/.test(slug)
+        : /^openai\/gpt-[\d.]+-(luna|sol|astra)$/.exec(slug)?.[1] === tier;
+      if (!sameTier) continue;
       floor.inputUsdPerToken = Math.max(floor.inputUsdPerToken, price.inputUsdPerToken);
       floor.outputUsdPerToken = Math.max(floor.outputUsdPerToken, price.outputUsdPerToken);
     }
