@@ -5,6 +5,7 @@ import {
 } from "@/lib/constants/APIRouteConstants";
 import { rememberMyTasksView } from "@/lib/myTasksViewMemory";
 import { notifyError } from "@/lib/errors/userError";
+import type { UserId } from "@/lib/ids";
 import type { IUser } from "@/models/model";
 import type { MyTasksSavedView, MyTasksViewConfig } from "@/models/MyTasksView";
 import {
@@ -25,7 +26,7 @@ type MyTasksViewActionsInput = {
   activeViewId: number | null;
   baselineConfig: MyTasksViewConfig;
   boardParam: string | null;
-  currentUser: IUser;
+  currentUser: IUser & { id: UserId };
   pickedView: { current: boolean };
   replaceParams: (changes: { boardId?: number | null; viewId: number | null }) => void;
   saveRequestToken: { current: number };
