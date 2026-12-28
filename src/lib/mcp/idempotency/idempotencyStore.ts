@@ -1,6 +1,6 @@
 import type { AgentId, UserId } from "@/lib/ids"
 import { RefusalError, ServerError, refusalOf } from '@/lib/api/refusal'
-import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types"
+import type { AgentTokenTeamScope, McpAuthContext } from "@/lib/mcp/auth/types"
 import { authorizeIdempotencyReplay } from "./authorizeReplay"
 export { IdempotencyAccessError } from "./authorizeReplay"
 import crypto from 'crypto'
@@ -31,9 +31,9 @@ export function normalizeIdempotencyKey(
 
 export function createIdempotencyRedisKey(
   operation: string,
-  userId: UserId | number,
+  userId: UserId,
   clientKey: string,
-  agentId?: AgentId | string | null,
+  agentId?: AgentId | null,
   teamScope?: AgentTokenTeamScope | null,
 ): string {
   const basis = JSON.stringify({
@@ -165,11 +165,11 @@ function createClaim(bodyHash: string): string {
 
 export async function withIdempotency<T extends object>(
   operation: string,
-  userId: UserId | number,
+  userId: McpAuthContext['user']['id'],
   clientKey: string | null,
   requestBodyForHashing: unknown,
   producer: (keepClaim: KeepClaim) => Promise<T>,
-  agentId?: AgentId | string | null,
+  agentId?: McpAuthContext['agentId'],
   teamScope?: AgentTokenTeamScope | null,
 ): Promise<IdempotencyResult<T>> {
   if (!clientKey) {
@@ -178,9 +178,9 @@ export async function withIdempotency<T extends object>(
 
   const redisKey = createIdempotencyRedisKey(
     operation,
-    userId,
+    userId as UserId,
     clientKey,
-    agentId, teamScope
+    agentId as AgentId | null | undefined, teamScope
   )
   const bodyHash = hashRequestBody(requestBodyForHashing)
   const acceptedBodyHashes = [bodyHash, legacyHashRequestBody(requestBodyForHashing)]

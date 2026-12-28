@@ -507,7 +507,7 @@ export async function provisionGuestBoard(
   purpose: string,
   owner: GuestBoardOwner,
 ): Promise<ProvisionedGuestBoard> {
-  return provisionGeneratedBoard(await boardFor(purpose, owner.teamId), owner, {
+  return provisionGeneratedBoard(await boardFor(purpose, owner.teamId as TeamId), owner, {
     boardKind: purpose ? "generated" : "skeleton",
   });
 }

@@ -1,6 +1,7 @@
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import { NextRequest, NextResponse } from 'next/server'
+import type { AgentId, ProjectId, UserId } from '@/lib/ids'
 
 import {
   getMyTasksSummary,
@@ -55,10 +56,10 @@ export async function GET(request: NextRequest) {
     }
 
     const result = await getMyTasksSummary({
-      userId: ctx.user.id,
-      agentId: ctx.agentId,
+      userId: ctx.user.id as UserId,
+      agentId: ctx.agentId as AgentId | null,
       teamScope: ctx.teamScope,
-      projectId: parsePositiveInteger(projectIdRaw),
+      projectId: parsePositiveInteger(projectIdRaw) as ProjectId | null,
       overdueOnly: searchParams.get('overdue_only') === 'true',
       includeTasks: searchParams.get('include_tasks') !== 'false',
       limit: Math.min(

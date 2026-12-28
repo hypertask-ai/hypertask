@@ -1,5 +1,5 @@
 import { sealWebhookSigningKey, webhookSigningKeyHint } from "@/lib/webhooks/signingKeyStore";
-import type { AgentId, ProjectId, UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, TeamId, UserId } from "@/lib/ids";
 import type { BoardKnowledgePrincipal } from "@/lib/rag/retrieveBoardKnowledge";
 import { agentWithinTeamWhere } from "@/lib/mcp/managementKeyTeamScope";
 import { webhookCredentialAllows } from "@/lib/webhooks/credentialScope";
@@ -92,7 +92,7 @@ export function serializeAgentWebhookDelivery(delivery: {
 
 export async function assertAgentWebhookOwner(userId: UserId, agentId: AgentId, principal?: BoardKnowledgePrincipal) {
   const agent = await prisma.agent.findFirst({
-    where: { id: agentId, userId, revokedAt: null, ...(principal?.teamScope != null ? agentWithinTeamWhere(principal.teamScope.teamId) : {}) },
+    where: { id: agentId, userId, revokedAt: null, ...(principal?.teamScope != null ? agentWithinTeamWhere(principal.teamScope.teamId as TeamId) : {}) },
     select: { id: true },
   });
   if (!agent) {

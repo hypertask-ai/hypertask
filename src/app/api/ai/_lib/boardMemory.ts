@@ -15,7 +15,7 @@ import {
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import type { ProjectId, UserId } from "@/lib/ids";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import type { Project, User } from "@prisma/client";
 
 import {
@@ -238,14 +238,14 @@ export async function learnBoardMemoryFromSignal(args: {
     );
     const model = defaultContext.haiku55Enabled ? resolveAutomaticAiModel(provider, useHaiku ? provider === "openrouter" ? "anthropic/claude-haiku-5.5" : "claude-haiku-5-5" : BOARD_MEMORY_MODEL, gatewayApiKey, { haiku55Enabled: defaultContext.haiku55Enabled, lookup: { projectId: project.id, userId: args.userId }, feature: "custom-instructions" }) : resolveLegacyAiModel("openai", BOARD_MEMORY_MODEL, gatewayApiKey);
     const gatewayTags: AiGatewayTags = {
-      projectId: project.id,
-      teamId: project.teamId ?? "",
-      userId: args.userId,
+      projectId: project.id as ProjectId,
+      teamId: project.teamId as TeamId | null ?? "" as TeamId,
+      userId: args.userId as UserId,
     };
     configureAiModelUsage(model, {
-      userId: args.userId,
-      teamId: project.teamId,
-      projectId: project.id,
+      userId: args.userId as UserId,
+      teamId: project.teamId as TeamId | null,
+      projectId: project.id as ProjectId,
       provider: aiUsageProviderForCredential(provider, gatewayApiKey),
       feature: "custom-instructions",
     });

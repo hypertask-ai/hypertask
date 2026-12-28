@@ -97,7 +97,7 @@ const route = taskWriteRoute({
         return NextResponse.json({ error: "This upload cannot be linked" }, { status: 403 });
       }
       try {
-        const attachment = await linkTaskAttachment(taskId, session.userId, receipt);
+        const attachment = await linkTaskAttachment(taskId as TaskId, session.userId, receipt);
         try {
           await broadcastTaskChange(taskId, { originUserId: session.userId as UserId });
         } catch (error) {
