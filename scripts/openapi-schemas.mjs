@@ -147,10 +147,26 @@ const describeResponseNode = ({ zodSchema, jsonSchema }) => {
 
 export const operationKey = (method, route) => `${method} ${route.replace(/\[[^\]]+\]|\{[^}]+\}/g, "{}")}`;
 
+const DATABASE_INT_MAX = 2_147_483_647;
+const ID_FIELD = /(?:^|_)ids?$|Ids?$|^(?:\w+_)?unique_index$|^(?:assignee|assigned_to|auto_assign|boardNumber|created_by|userToAdd)$/;
+const SCHEMA_KEYWORD = new Set(["items", "anyOf", "oneOf", "allOf"]);
+
+function capIdMaximums(node, field = "") {
+  if (Array.isArray(node)) return node.map((child) => capIdMaximums(child, field));
+  if (!node || typeof node !== "object") return node;
+  const capped = Object.fromEntries(Object.entries(node).map(([key, child]) => {
+    if (key === "properties") return [key, Object.fromEntries(Object.entries(child).map(([name, property]) => [name, capIdMaximums(property, name)]))];
+    return [key, SCHEMA_KEYWORD.has(key) ? capIdMaximums(child, field) : child];
+  }));
+  return capped.type === "integer" && capped.maximum === Number.MAX_SAFE_INTEGER && ID_FIELD.test(field)
+    ? { ...capped, maximum: DATABASE_INT_MAX }
+    : capped;
+}
+
 function toJsonSchema(validator, options = {}) {
   const { $schema: _dialect, ...schema } = z.toJSONSchema(validator, { io: "input", unrepresentable: "any", reused: "inline", ...options });
   if (JSON.stringify(schema).includes('"#/')) throw new Error("A validator produced a local $ref that OpenAPI cannot resolve");
-  return schema;
+  return capIdMaximums(schema);
 }
 
 const withoutDefaults = (properties) => Object.fromEntries(Object.entries(properties).map(([key, { default: _default, ...property }]) => [key, property]));

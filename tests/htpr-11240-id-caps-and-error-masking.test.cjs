@@ -1,0 +1,159 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const { NextRequest } = require("next/server");
+const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
+const spec = require("../src/generated/openapi.json");
+
+const INT4_MAX = 2147483647;
+const OPS = "src/lib/mcp/operations";
+const BOARD = `${OPS}/projects/[projectId]`;
+const TOO_BIG = ["2147483648", "99999999999999999999"];
+const MALFORMED = ["15abc", "0", "-1", "1.5", "1e3"];
+const context = { user: { id: 6 }, agentId: null, teamScope: null };
+
+function databaseError() {
+  const error = new Error("\nInvalid `prisma.project.findFirst()` invocation:\n\nUnable to fit integer value into an INT4");
+  return Object.assign(error, { name: "PrismaClientKnownRequestError", code: "P2020" });
+}
+
+function stubs({ prisma = {}, assertProjectAccess = async () => ({ id: 15 }) } = {}) {
+  const auth = { validateMcpAuth: async () => context, checkMcpRateLimit: async () => null, createUnauthorizedResponse: () => Response.json({}, { status: 401 }) };
+  const customInstructions = { assertProjectAccess, withScopedProjectWrite: async (_principal, _projectId, write) => write(prisma) };
+  const inert = [
+    "@/lib/auth/agentScope", "@/lib/db/softDeleteReads",
+    "@/lib/github/boardRepositories", "@/lib/mcp/agents/delegatedAccess", "@/lib/mcp/agents/scopes",
+    "@/lib/mcp/idempotency/idempotentResponse", "@/lib/mcp/projects/addMemberTarget", "@/lib/mcp/sections/services", "@/lib/mcp/tasks/services", "@/lib/realtime/server",
+    "@/pages/api/invite/createInviteLink", "@/utils/controllers/agents/boardMembers", "@/utils/controllers/members/addExistingUserToProject",
+    "@/utils/controllers/pages/htmlCanvas", "@/utils/controllers/pages/htmlToMarkdown", "@/utils/controllers/pages/pageService",
+    "@/utils/controllers/pages/standalonePagesEnabled", "@/utils/controllers/projects/boardQuota", "@/utils/controllers/projects/delete",
+    "@/utils/controllers/projects/getProjectMembers", "@/utils/controllers/projects/hygiene", "@/utils/controllers/projects/isProjectAdmin",
+  ];
+  return {
+    ...Object.fromEntries(inert.map((name) => [name, {}])),
+    "@/lib/prisma": { default: prisma },
+    "@/lib/mcp/auth": auth,
+    "@/lib/mcp/routeWrapper": {
+      wrapMcpRoute: (handler) => handler,
+      validateMcpRouteAuth: auth.validateMcpAuth,
+      checkMcpRouteRateLimit: auth.checkMcpRateLimit,
+      readMcpRouteJsonBody: async (request) => ({ ok: true, body: await request.json() }),
+    },
+    "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} },
+    "@/lib/mcp/agents/readRoleGuard": { requireAgentWriteRole: async () => null },
+    "@/lib/planLimits": { isPlanLimitReachedError: () => false },
+    "@/lib/flags": {
+      HTPR_7663_SCOPED_AGENT_SKILLS_FLAG: "htpr-7663-scoped-agent-skills",
+      ...stubFlags({
+        "htpr-7515-connect-github-per-board": true,
+        "htpr-10265-agent-self-join": true,
+        "htpr-7663-scoped-agent-skills": true,
+      }),
+    },
+    "@/lib/aiModelOptions": { getAiModelOptionById: () => undefined },
+    "@/lib/ai/builtinBoardSkills": { visibleBuiltInBoardSkills: () => [] },
+    "@/app/api/ai/_lib/planGate": { haiku55ModelEnabled: async () => false },
+    "@/app/api/ai/_lib/customInstructions": customInstructions,
+    "./customInstructions": customInstructions,
+    "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}), getProjectListingWhere: () => ({}), taskWriteAccessWhere: () => ({}) },
+  };
+}
+
+async function call(file, method, { query = "", params = {}, body, ...options } = {}) {
+  const operation = loadModule(file, stubs(options));
+  const init = body === undefined ? { method } : { method, body: typeof body === "string" ? body : JSON.stringify(body) };
+  const response = await operation[method](new NextRequest(`https://app.hypertask.ai/api/mcp/test?${query}`, init), { params: Promise.resolve(params) });
+  return { status: response.status, body: await response.json() };
+}
+
+const boardRoutes = [
+  ["github", ["GET", "PUT"]], ["instructions", ["GET", "PUT"]], ["labels", ["GET", "POST"]], ["manifest", ["GET"]],
+  ["members", ["GET", "POST"]], ["playbook", ["GET", "PUT"]], ["sections", ["GET", "POST"]], ["sections/[sectionId]", ["PATCH", "DELETE"]],
+];
+
+for (const [route, methods] of boardRoutes) {
+  for (const method of methods) {
+    test(`${method} ${route} refuses oversized and malformed board ids with invalid_field`, async () => {
+      for (const projectId of [...TOO_BIG, ...MALFORMED]) {
+        const body = method === "GET" ? undefined : {};
+        const result = await call(`${BOARD}/${route}/operation.ts`, method, { params: { projectId, sectionId: "4" }, body });
+        assert.deepEqual([result.status, result.body.code], [400, "invalid_field"], `${projectId}: ${JSON.stringify(result.body)}`);
+      }
+    });
+  }
+}
+
+test("section writes refuse oversized section ids and move targets", async () => {
+  const file = `${BOARD}/sections/[sectionId]/operation.ts`;
+  for (const sectionId of [...TOO_BIG, ...MALFORMED]) {
+    for (const method of ["PATCH", "DELETE"]) {
+      const result = await call(file, method, { params: { projectId: "15", sectionId }, body: {} });
+      assert.deepEqual([result.status, result.body.code, result.body.details.field], [400, "invalid_field", "sectionId"]);
+    }
+  }
+  for (const target of [INT4_MAX + 1, "15abc", 0]) {
+    const result = await call(file, "PATCH", { params: { projectId: "15", sectionId: "4" }, body: { move_after_section_id: target } });
+    assert.deepEqual([result.status, result.body.details], [400, { field: "move_after_section_id", code: "invalid_type" }]);
+  }
+});
+
+test("the largest database id still reaches the board lookup", async () => {
+  const ids = [];
+  const prisma = { project: { findFirst: async ({ where }) => { ids.push(where.id); return null; } } };
+  const result = await call(`${BOARD}/sections/operation.ts`, "GET", { params: { projectId: String(INT4_MAX) }, prisma });
+  assert.deepEqual([result.status, ids], [404, [INT4_MAX]]);
+});
+
+test("archive, page and cursor ids above the database limit return 400", async () => {
+  for (const projectId of [...TOO_BIG, ...MALFORMED, INT4_MAX + 1, null, true, [15]]) {
+    const result = await call(`${OPS}/projects/archive/operation.ts`, "POST", { body: { project_id: projectId } });
+    assert.equal(result.status, 400, String(projectId));
+  }
+  for (const id of [...TOO_BIG, "0"]) {
+    for (const [name, field] of [["get", "id"], ["get", "page_id"], ["versions", "id"], ["versions", "page_id"]]) {
+      const result = await call(`${OPS}/pages/${name}/operation.ts`, "GET", { query: `${field}=${id}` });
+      assert.deepEqual([result.status, result.body.code, result.body.field], [400, "invalid_field", field]);
+    }
+    assert.equal((await call(`${OPS}/pages/archive/operation.ts`, "POST", { body: { id: Number(id) } })).status, 400);
+  }
+  for (const cursor of [...TOO_BIG, "15abc"]) {
+    const result = await call(`${OPS}/projects/operation.ts`, "GET", { query: `cursor=${cursor}` });
+    assert.deepEqual([result.status, result.body.code, result.body.field], [400, "invalid_field", "cursor"]);
+  }
+});
+
+test("instructions mask database errors and keep caller mistakes readable", async () => {
+  const file = `${BOARD}/instructions/operation.ts`;
+  const params = { projectId: "15" };
+  const fail = (error) => async () => { throw error; };
+  for (const [method, body] of [["GET"], ["PUT", { custom_instruction: "x" }]]) {
+    const masked = await call(file, method, { params, body, assertProjectAccess: fail(databaseError()) });
+    assert.equal(masked.status, 500);
+    assert.doesNotMatch(JSON.stringify(masked.body), /prisma|INT4/i);
+    const denied = await call(file, method, { params, body, assertProjectAccess: fail(new Error("Project not found or access denied")) });
+    assert.deepEqual([denied.status, denied.body.error], [403, "Project not found or access denied"]);
+  }
+  for (const body of ["{", { custom_instruction: 5 }]) assert.equal((await call(file, "PUT", { params, body })).status, 400);
+});
+
+test("skills refuse bad ids and mask database errors", async () => {
+  const list = `${OPS}/skills/operation.ts`;
+  const single = `${OPS}/skills/[skill_id]/operation.ts`;
+  const failing = async () => { throw databaseError(); };
+  const prisma = { aI_Skill: { findMany: failing, findFirst: failing } };
+  for (const id of [...TOO_BIG, "15abc", "0", "-1"]) {
+    const responses = [await call(list, "GET", { query: `project_id=${id}`, prisma }), await call(single, "GET", { params: { skill_id: id }, prisma })];
+    assert.deepEqual(responses.map(({ status, body }) => [status, body.code]), [[400, "invalid_field"], [400, "invalid_field"]], id);
+  }
+  for (const response of [await call(list, "GET", { query: "project_id=15", prisma }), await call(single, "GET", { params: { skill_id: "15" }, prisma })]) {
+    assert.equal(response.status, 500);
+    assert.doesNotMatch(JSON.stringify(response.body), /prisma|INT4/i);
+  }
+});
+
+test("the public spec advertises the database limit for ids and leaves other integers alone", () => {
+  const parameter = (path, name) => spec.paths[path].get.parameters.find((candidate) => candidate.name === name).schema;
+  assert.equal(parameter("/api/mcp/skills", "project_id").maximum, INT4_MAX);
+  assert.equal(parameter("/api/mcp/tasks", "task_id").maximum ?? INT4_MAX, INT4_MAX);
+  assert.equal(parameter("/api/mcp/tasks/next", "limit").maximum, Number.MAX_SAFE_INTEGER);
+});

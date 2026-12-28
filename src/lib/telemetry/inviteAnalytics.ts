@@ -29,9 +29,11 @@ export async function enqueueInviteSent(
 export async function captureInviteSent(payload: InviteSentPayload): Promise<void> {
   const { invite, method, inviterUserId } = payload;
   const occurredAt = new Date(payload.occurredAt);
-  if (!(await isActivationEligible(inviterUserId))) return;
-  const project = await prisma.project.findUnique({ where: { id: invite.projectId }, select: { teamId: true } });
-  if (!project) return;
+  const [eligible, project] = await Promise.all([
+    isActivationEligible(inviterUserId),
+    prisma.project.findUnique({ where: { id: invite.projectId }, select: { teamId: true } }),
+  ]);
+  if (!eligible || !project) return;
   const invitationId = pseudonymousInvitationId(invite.id);
   const eventId = `invite_sent:${invitationId}`;
   await captureAnalyticsOccurrence(inviterUserId, "invite_sent", `analytics:${eventId}`, {
@@ -54,11 +56,12 @@ export async function enqueueMemberJoined(
 export async function captureMemberJoined(payload: MemberJoinedPayload): Promise<void> {
   const { membershipId, userId, projectId, invitationId, inviterUserId } = payload;
   const occurredAt = new Date(payload.occurredAt);
-  if (!(await isActivationEligible(userId))) return;
-  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { teamId: true, ownerId: true } });
-  if (!project || project.ownerId === userId) return;
-  const member = await prisma.member.findUnique({ where: { id: membershipId }, select: { role: true, acceptedAt: true } });
-  if (!member) return;
+  const [eligible, project, member] = await Promise.all([
+    isActivationEligible(userId),
+    prisma.project.findUnique({ where: { id: projectId }, select: { teamId: true, ownerId: true } }),
+    prisma.member.findUnique({ where: { id: membershipId }, select: { role: true, acceptedAt: true } }),
+  ]);
+  if (!eligible || !project || project.ownerId === userId || !member) return;
   const eventId = `member_joined:${membershipId}`;
   await captureAnalyticsOccurrence(userId, "member_joined", `analytics:${eventId}`, async (tx) => ({
     ...serverAnalyticsProperties(userId, project.teamId, projectId, eventId, member.acceptedAt ?? occurredAt),

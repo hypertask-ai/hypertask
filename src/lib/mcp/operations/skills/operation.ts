@@ -8,8 +8,8 @@ import { createUnauthorizedResponse } from '@/lib/mcp/auth'
 import { assertProjectAccess, withScopedProjectWrite } from "@/app/api/ai/_lib/customInstructions";
 import {
   assertSkillScopeAccess,
-  skillErrorResponse,
 } from "@/app/api/ai/_lib/skillAccess";
+import { mcpSkillErrorResponse } from "./skillError";
 import {
   MAX_SKILL_BODY_BYTES,
   parseSkillMarkdown,
@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     const refusal = refusalOf(error);
     if (refusal) return refusalResponse(refusal);
-    return skillErrorResponse(error, { userId, agentId: ctx.agentId, teamScope: ctx.teamScope });
+    return mcpSkillErrorResponse(error, { userId, agentId: ctx.agentId, teamScope: ctx.teamScope });
   }
 
   })(request)
@@ -107,7 +107,7 @@ export async function POST(request: NextRequest) {
       : await write(prisma);
     return NextResponse.json({ success: true, skill }, { status: 201 });
     } catch (error) {
-      if (error instanceof Error && "code" in error && error.code === "P2002") return skillErrorResponse(error);
+      if (error instanceof Error && "code" in error && error.code === "P2002") return mcpSkillErrorResponse(error);
       throw error;
     }
       },
@@ -115,7 +115,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const refusal = refusalOf(error);
     if (refusal) return refusalResponse(refusal);
-    return skillErrorResponse(error, { userId, agentId: ctx.agentId, teamScope: ctx.teamScope });
+    return mcpSkillErrorResponse(error, { userId, agentId: ctx.agentId, teamScope: ctx.teamScope });
   }
 
   })(request)

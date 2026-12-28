@@ -9,6 +9,7 @@
 - `chat-skill-drafts` AI chat shows a full skill draft and saves it only after you approve that draft in a new message (flag retired; always on).
 - `skill-offers` Retired at OFF. The repeated-instruction Skill suggestion card is gone and chat does not count repeated instructions.
 - `builtin-board-skills` `GET /api/ai/skills?projectId=<board>`, `GET /api/mcp/skills`, `hypertask_list_skills` and `/slug` resolution include the five built-in starter skills (inbox triage, board triage, catch me up, decisions, write a ticket) from `src/lib/ai/builtinBoardSkills.ts`; a board skill with the same slug overrides or disables the built-in. Settings renders them as Built-in rows and copies an edit through `src/components/Modals/Settings/SkillLibrary.tsx` (`src/app/api/ai/skills/route.ts`).
+- `skill-errors` `GET /api/mcp/skills?project_id=2147483648` and `GET /api/mcp/skills/2147483648` return 400. An unexpected database failure returns 500 `Skill request failed` with a reference and no database text (`src/app/api/ai/_lib/skillAccess.ts`).
 - `skill-runs-in-sidebar` Picking a `/slug` in a ticket comment runs it in the AI chat sidebar, sending the structured `buildCommentSkillPrompt` prompt (skill, draft, ticket title, number and description).
 
 ## How to get to it (user POV)

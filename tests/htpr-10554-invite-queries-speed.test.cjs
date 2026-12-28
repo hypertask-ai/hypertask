@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 test("getInviteFromProjectId skips the email check when verified and joins its project and invite reads", async () => {
   const calls = { project: [], invite: [], emailChecks: 0 };
@@ -114,7 +115,7 @@ test("cancelInvite joins its invite and notification reads", async () => {
 test("reSendInvite joins its user and invite read queries", async () => {
   const calls = { user: [], inviteRead: [] };
   const existing = { id: "i1", userId: 7, project: { title: "Board", project_view: {} } };
-  const handler = loadModule("src/pages/api/invite/reSendInvite.ts", {
+  const handler = callAppRoute(loadModule("src/app/api/invite/reSendInvite/route.ts", {
     "@/lib/prisma": { default: {
       user: { findUnique: async (args) => {
         calls.user.push(args);
@@ -127,8 +128,8 @@ test("reSendInvite joins its user and invite read queries", async () => {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
     "@/lib/auth/unverifiedEmailAccount": { unverifiedEmailAccount: async () => "allowed" },
     "@/utils/controllers/getMemberAndOwnerForBoard": { default: async () => [7] },
-    "./cancelInvite": { cancelInvite: async () => {} },
-    "./createInviteLink": {
+    "@/pages/api/invite/cancelInvite": { cancelInvite: async () => {} },
+    "@/pages/api/invite/createInviteLink": {
       createNotification: async () => {},
       generateInviteLink: async () => "https://invite.test/i2",
       setViewSlug: () => undefined,
@@ -138,10 +139,10 @@ test("reSendInvite joins its user and invite read queries", async () => {
     "@/utils/controllers/notifications/sendNotification": { sendEmailNotification: async () => true },
     "@/lib/telemetry/analyticsIntents": { enqueueOutsideSaveAndProcessSoon: async () => {} },
     "@/lib/telemetry/inviteAnalytics": { enqueueInviteSent: async () => null },
-  }).default;
+  }));
 
   const readRes = response();
-  await handler({ headers: {}, body: { projectId: 20, email: "b@example.test" } }, readRes);
+  await handler({ method: "POST", headers: {}, body: { projectId: 20, email: "b@example.test" } }, readRes);
   assert.equal(readRes.code, 200);
   assert.equal(calls.user[0].relationLoadStrategy, "join");
   assert.equal(calls.inviteRead[0].relationLoadStrategy, "join");

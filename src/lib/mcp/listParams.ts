@@ -1,4 +1,4 @@
-import type { SectionId } from '@/lib/ids'
+import { DATABASE_INT_MAX, type SectionId } from '@/lib/ids'
 
 export type SortOrder = 'asc' | 'desc'
 
@@ -23,8 +23,6 @@ export function findParamWithNulByte(searchParams: URLSearchParams): string | nu
   }
   return null
 }
-
-const DATABASE_INT_MAX = 2_147_483_647
 
 type IdParamValue = number | readonly number[] | null | undefined
 
