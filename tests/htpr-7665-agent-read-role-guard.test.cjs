@@ -2,24 +2,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-const compiled = new Map();
-
-function compile(relPath) {
-  if (!compiled.has(relPath)) {
-    compiled.set(relPath, ts.transpileModule(fs.readFileSync(path.join(root, relPath), "utf8"), {
-      compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-    }).outputText);
-  }
-  return compiled.get(relPath);
-}
+const GET_ALL_INCLUDES = "@/utils/controllers/projects/getAllIncludes";
+const ACCESS_FILTERS = ["getProjectWhere", "projectContentAccessWhere", "savedViewBoardAccessWhere", "taskWriteAccessWhere"];
 
 function load(relPath, mockRequire) {
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", compile(relPath))(mod, mod.exports, mockRequire);
-  return mod.exports;
+  return loadModule(relPath, new Proxy({}, { has: () => true, get: (_target, request) => mockRequire(request) }));
 }
 
 class FakeResponse {
@@ -136,6 +126,7 @@ function world({ agentId = "agent-1", ctxRole, dbRole }) {
         "@/lib/api/problemDetails": problemDetails,
         "@/lib/api/refusalError": refusalError,
         zod: require("zod"),
+        [GET_ALL_INCLUDES]: Object.fromEntries(ACCESS_FILTERS.map((name) => [name, recorder(`${GET_ALL_INCLUDES}.${name}`, sideEffects)])),
         ...extra,
       };
       return (request) => (request in mocks ? mocks[request] : recorder(request, sideEffects));

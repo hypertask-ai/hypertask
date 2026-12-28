@@ -6,21 +6,18 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL, fileURLToPath } = require("node:url");
 const vm = require("node:vm");
-const ts = require("typescript");
 const yaml = require("js-yaml");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const source = file => readFileSync(path.join(__dirname, "..", file), "utf8");
 const runner = import("../scripts/visual-regression-ci.mjs");
 
 function loadConfig() {
-  const code = ts.transpileModule(source("e2e/visual/playwright.visual.config.ts"), { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText;
-  const exports = {};
-  vm.runInNewContext(code, {
-    exports,
-    require: name => name === "@playwright/test" ? { defineConfig: config => config } : require(name),
-    process: { env: { VISUAL_SNAPSHOT_DIR: "/expected", BROWSER_SMOKE_STATE_FILE: "/private/state.json" } },
-  });
-  return exports.default;
+  return loadModule("e2e/visual/playwright.visual.config.ts", {
+    "@playwright/test": { defineConfig: config => config },
+  }, {
+    globals: { process: { env: { VISUAL_SNAPSHOT_DIR: "/expected", BROWSER_SMOKE_STATE_FILE: "/private/state.json" } } },
+  }).default;
 }
 
 async function seed(visual) {

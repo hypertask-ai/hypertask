@@ -5,7 +5,8 @@ const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
+const { transformSync } = require("esbuild");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const { chromium } = require("@playwright/test");
 const browserTest = { skip: !fs.existsSync(chromium.executablePath()) && "Playwright browser not installed" };
 
@@ -17,21 +18,20 @@ const mocks = {
   "@/lib/flags/keys": require("./helpers/flag-files.cjs").load("src/lib/flags/keys.ts"),
 };
 
-function compile(relativePath) {
-  return ts.transpileModule(fs.readFileSync(path.join(root, relativePath), "utf8"), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-}
-
 function load(relativePath) {
-  const target = { exports: {} };
-  new Function("require", "module", "exports", compile(relativePath))(
-    (specifier) => specifier in mocks ? { __esModule: true, ...mocks[specifier] } : require(specifier), target, target.exports,
-  );
-  return target.exports;
+  return loadModule(relativePath, new Proxy(mocks, {
+    has: (known, specifier) => {
+      if (specifier in known) return true;
+      if (/^(?:@\/|\.)/.test(specifier)) throw new Error(`Unstubbed dependency: ${specifier}`);
+      return false;
+    },
+  }));
 }
 
-const canvasLinksSource = compile("src/components/RTE/Extensions/HtmlBlock/canvasLinks.ts");
+const canvasLinksSource = transformSync(
+  fs.readFileSync(path.join(root, "src/components/RTE/Extensions/HtmlBlock/canvasLinks.ts"), "utf8"),
+  { loader: "ts", format: "cjs", target: "es2022" },
+).code;
 mocks["./canvasLinks"] = load("src/components/RTE/Extensions/HtmlBlock/canvasLinks.ts");
 const { LINK_PORT_MESSAGE, LINK_READY_MESSAGE } = mocks["./canvasLinks"];
 const { buildHtmlBlockSrcDoc } = load("src/components/RTE/Extensions/HtmlBlock/buildSrcDoc.ts");
@@ -113,8 +113,8 @@ async function withBrowserCanvas(extra, run) {
   try {
     await page.goto(`${origin}/page/example`);
     await page.evaluate(([links, srcDoc, ready]) => {
-      const exports = {};
-      new Function("exports", links)(exports);
+      const canvasLinks = { exports: {} };
+      new Function("module", links)(canvasLinks);
       window.__opened = [];
       const open = window.open.bind(window);
       window.open = (...args) => { window.__opened.push(args); return open(...args); };
@@ -123,7 +123,7 @@ async function withBrowserCanvas(extra, run) {
       frame.style.height = "600px";
       let port = null;
       addEventListener("message", (event) => {
-        if (event.source === frame.contentWindow && !port && event.data?.[ready] === 1) port = exports.openLinksClickedIn(frame);
+        if (event.source === frame.contentWindow && !port && event.data?.[ready] === 1) port = canvasLinks.exports.openLinksClickedIn(frame);
       });
       frame.srcdoc = srcDoc;
       document.body.appendChild(frame);

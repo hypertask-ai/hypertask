@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
@@ -74,33 +74,20 @@ function renderPalette({ mobile = false, env = buildEnv, rows = 2 } = {}) {
       MobileBottomSheet: ({ children, bottomSlot }) => React.createElement("div", { "data-mobile-sheet": "" }, children, bottomSlot),
     },
   };
-  const cache = new Map();
-  function load(file) {
-    if (cache.has(file)) return cache.get(file);
-    let source = read(file);
-    if (file === paletteFile) {
-      for (const key of ["NEXT_PUBLIC_BUILD_ID", "NEXT_PUBLIC_BUILD_TIME"]) {
-        source = source.replaceAll(`process.env.${key}`, JSON.stringify(env[key]) ?? "undefined");
-      }
-    }
-    const js = ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-      fileName: file,
-    }).outputText;
-    const exports = {};
-    cache.set(file, exports);
-    new Function("require", "exports", "document", js)((specifier) => {
-      if (Object.hasOwn(mocks, specifier)) return mocks[specifier];
-      if (specifier.endsWith(".scss")) return defaultExport({ links_modal: "links_modal" });
-      if (specifier === "lucide-react") return require(specifier);
-      const resolved = specifier.startsWith("@/") ? `src/${specifier.slice(2)}` : path.join(path.dirname(file), specifier);
-      const target = [resolved + ".ts", resolved + ".tsx", resolved + "/index.tsx"].find((candidate) => fs.existsSync(path.join(root, candidate)));
-      assert.ok(target, `Unexpected import: ${specifier} in ${file}`);
-      return load(target);
-    }, exports, { activeElement: null });
-    return exports;
-  }
-  return renderToStaticMarkup(React.createElement(load(paletteFile).default, { isOpen: true }));
+  const stubs = new Proxy(mocks, {
+    has: (known, specifier) => {
+      if (Object.hasOwn(known, specifier) || specifier.endsWith(".scss")) return true;
+      assert.ok(specifier === "lucide-react" || /^(?:@\/|\.)/.test(specifier), `Unexpected import: ${specifier}`);
+      return false;
+    },
+    get: (known, specifier) => specifier.endsWith(".scss") ? defaultExport({ links_modal: "links_modal" }) : known[specifier],
+  });
+  const { NEXT_PUBLIC_BUILD_ID, NEXT_PUBLIC_BUILD_TIME } = env;
+  const palette = loadModule(paletteFile, stubs, { globals: {
+    document: { activeElement: null },
+    process: Object.create(process, { env: { value: { ...process.env, NEXT_PUBLIC_BUILD_ID, NEXT_PUBLIC_BUILD_TIME } } }),
+  } });
+  return renderToStaticMarkup(React.createElement(palette.default, { isOpen: true }));
 }
 
 function buildConfig(env = {}, gitSha = "a91d448", gitAvailable = true) {
