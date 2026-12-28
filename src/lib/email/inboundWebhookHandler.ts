@@ -17,34 +17,34 @@ interface ResendReceivedEvent {
 
 interface InboundCommentInput {
   text: string;
-  creatorId: UserId | number;
-  taskId: TaskId | number;
-  ownerId: UserId | number;
+  creatorId: UserId;
+  taskId: TaskId;
+  ownerId: UserId;
   currentUser: {
-    id: UserId | number;
+    id: UserId;
     email: string;
     displayName: string | null;
     photoURL: string | null;
   };
-  accessUserId: UserId | number;
+  accessUserId: UserId;
   inboundEmailId: string;
 }
 
 export interface InboundDependencies {
   verify(rawBody: string, headers: Headers): unknown;
   retrieve(emailId: string): Promise<ResendReceivedEmail>;
-  findUser(userId: UserId | number): Promise<{
-    id: UserId | number;
+  findUser(userId: UserId): Promise<{
+    id: UserId;
     email: string;
     displayName: string | null;
     photoURL: string | null;
   } | null>;
   findTask(
-    taskId: TaskId | number,
-    userId: UserId | number,
-  ): Promise<{ id: TaskId | number; userId: UserId | number } | null>;
+    taskId: TaskId,
+    userId: UserId,
+  ): Promise<{ id: TaskId; userId: UserId } | null>;
   createComment(input: InboundCommentInput): Promise<boolean | void>;
-  broadcast(taskId: TaskId | number, userId: UserId | number): Promise<void>;
+  broadcast(taskId: TaskId, userId: UserId): Promise<void>;
 }
 
 function isReceivedEvent(value: unknown): value is ResendReceivedEvent {
@@ -99,7 +99,7 @@ export function createResendInboundHandler(dependencies: InboundDependencies) {
         return Response.json({ received: true, ignored: "unknown recipient" });
       }
 
-      const user = await dependencies.findUser(replyTarget.userId);
+      const user = await dependencies.findUser(replyTarget.userId as UserId);
       if (!user) {
         return Response.json({ received: true, ignored: "missing target" });
       }
@@ -117,7 +117,7 @@ export function createResendInboundHandler(dependencies: InboundDependencies) {
         return Response.json({ received: true, ignored: "sender mismatch" });
       }
 
-      const task = await dependencies.findTask(replyTarget.taskId, user.id);
+      const task = await dependencies.findTask(replyTarget.taskId as TaskId, user.id);
       if (!task) {
         return Response.json({ received: true, ignored: "missing target" });
       }

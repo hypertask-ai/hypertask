@@ -434,7 +434,7 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
       }
       if (agent.devicePairingId) {
         const { acknowledgeDevicePairing } = await import("@/lib/auth/devicePairing");
-        await acknowledgeDevicePairing(agent.id, storedGeneration);
+        await acknowledgeDevicePairing(agent.id as AgentId, storedGeneration);
       }
       if (deviceUnpinEnabled && teamScope && (agent.devicePairingId || agent.issuedDevicePairing)) teamScope = null
       agentId = agent.id
