@@ -6,6 +6,7 @@ import {
   unsavedViewAPIRoute,
   updateViewAPIRoute,
 } from "@/lib/constants/APIRouteConstants";
+import type { ProjectId } from "@/lib/ids";
 import { IFilterSettings } from "@/models/Filters/model";
 import {
   IProject,
@@ -625,7 +626,7 @@ const useKanbanViews = (project: IProject | null) => {
 
     if (deletingAppliedView) updateCookieAndURL(projectId);
     cacheUpdateHandler({ data: updatedProjectView }, { call: "update" });
-    void reconcileActiveBoardQuery(queryClient, projectId);
+    void reconcileActiveBoardQuery(queryClient, projectId as ProjectId);
     return updatedProjectView;
   };
   const saveAsDefaultHandler = async (body: TCreate_view_body) => {
