@@ -68,7 +68,7 @@ const stateFor = (model) => ({
   providerAbort: new AbortController(), send() {}, recordTurnOutcome(outcome) { assert.equal(outcome, "ok"); },
 });
 
-test("stream dispatch exposes 23 common tools and discovers a deferred tool without bypassing its refusal", async () => {
+test("stream dispatch exposes 24 common tools and discovers a deferred tool without bypassing its refusal", async () => {
   const { tools, executions } = fixture();
   const model = new MockLanguageModelV4({ doStream: [
     streamResult([toolCall("hypertask_search_tools", { query: "views" })]),
@@ -80,7 +80,7 @@ test("stream dispatch exposes 23 common tools and discovers a deferred tool with
   assert.deepEqual(reply.chunks, ["You cannot access that board."]);
   assert.equal(model.doStreamCalls.length, 4);
   const first = model.doStreamCalls[0].tools.map((tool) => tool.name);
-  assert.equal(first.length, 25);
+  assert.equal(first.length, 26);
   assert.ok(first.includes("hypertask_create_task"));
   assert.ok(first.includes("hypertask_add_comment"));
   assert.ok(first.includes("hypertask_inbox_archive"));

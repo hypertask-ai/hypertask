@@ -1,4 +1,5 @@
 import type { LanguageModelMiddleware } from "ai";
+import { extractProviderErrorReason } from "./providerErrorDetails";
 
 const LONE_SURROGATE = /[\uD800-\uDFFF]/gu;
 const EMPTY_TEXT = "(empty)";
@@ -7,7 +8,8 @@ export const MAX_TOOL_RESULT_CHARS = 60_000;
 export const MAX_TOTAL_TOOL_RESULT_CHARS = 360_000;
 export const MIN_TOOL_RESULT_CHARS = 1_000;
 
-type ModelPrompt = Parameters<NonNullable<LanguageModelMiddleware["transformParams"]>>[0]["params"]["prompt"];
+type CallParams = Parameters<NonNullable<LanguageModelMiddleware["transformParams"]>>[0]["params"];
+type ModelPrompt = CallParams["prompt"];
 type ModelMessage = ModelPrompt[number];
 type ToolPart = Extract<ModelMessage, { role: "tool" }>["content"][number];
 type ToolOutput = Extract<ToolPart, { type: "tool-result" }>["output"];
@@ -125,7 +127,32 @@ export function repairAnthropicPrompt(prompt: ModelPrompt): ModelPrompt {
   return budgetToolResults(prompt.flatMap(repairBlankText)).map(repairSurrogates);
 }
 
+export function stripThinkingForAnthropicRetry(params: CallParams): CallParams {
+  const prompt = params.prompt.flatMap((message): ModelMessage[] => {
+    if (message.role !== "assistant") return [message];
+    const content = message.content.filter((part) => part.type !== "reasoning");
+    return content.length > 0 ? [{ ...message, content }] : [];
+  });
+  return { ...params, prompt };
+}
+
+async function recoverFromInvalidThinking<Result>(
+  params: CallParams,
+  attempt: () => PromiseLike<Result>,
+  retry: (params: CallParams) => PromiseLike<Result>,
+): Promise<Result> {
+  try {
+    return await attempt();
+  } catch (error) {
+    if (params.abortSignal?.aborted || extractProviderErrorReason(error) !== "thinking_block_invalid") throw error;
+  }
+  console.warn("[ai/anthropic-prompt-repair] retrying step without earlier thinking after thinking_block_invalid");
+  return retry(stripThinkingForAnthropicRetry(params));
+}
+
 export const anthropicPromptRepairMiddleware: LanguageModelMiddleware = {
   specificationVersion: "v4",
   transformParams: async ({ params }) => ({ ...params, prompt: repairAnthropicPrompt(params.prompt) }),
+  wrapGenerate: ({ doGenerate, params, model }) => recoverFromInvalidThinking(params, doGenerate, (next) => model.doGenerate(next)),
+  wrapStream: ({ doStream, params, model }) => recoverFromInvalidThinking(params, doStream, (next) => model.doStream(next)),
 };
