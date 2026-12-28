@@ -34,17 +34,28 @@ const updateSchema = z.object({
 
 type RouteContext = { params: Promise<{ id: string }> };
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 export async function PATCH(request: NextRequest, context: RouteContext) {
   const user = await getCurrentUserFromCookies();
   if (!user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = user.id;
 
   try {
-    const skill = await loadSkill(user.id, context);
-    const input = updateSchema.parse(await request.json());
-    if (
-      input.teamId &&
-      !(await hasTeamMembershipAccess(user.id, input.teamId))
-    ) {
+    const [skillResult, inputResult] = await Promise.allSettled([
+      loadSkill(userId, context),
+      (async () => {
+        const input = updateSchema.parse(await request.json());
+        const teamOk = input.teamId ? await hasTeamMembershipAccess(userId, input.teamId) : true;
+        return { input, teamOk };
+      })(),
+    ]);
+    const skill = settledValue(skillResult);
+    const { input, teamOk } = settledValue(inputResult);
+    if (!teamOk) {
       return NextResponse.json({ error: "Team access denied" }, { status: 403 });
     }
     const markdown = input.markdown ?? input.rawMarkdown;
@@ -82,10 +93,14 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
 
   try {
     const teamId = request.nextUrl.searchParams.get("teamId")?.trim();
-    if (teamId && !(await hasTeamMembershipAccess(user.id, teamId))) {
+    const [teamAccessResult, skillResult] = await Promise.allSettled([
+      teamId ? hasTeamMembershipAccess(user.id, teamId) : Promise.resolve(true),
+      loadSkill(user.id, context),
+    ]);
+    if (!settledValue(teamAccessResult)) {
       return NextResponse.json({ error: "Team access denied" }, { status: 403 });
     }
-    const skill = await loadSkill(user.id, context);
+    const skill = settledValue(skillResult);
     await prisma.aI_Skill.delete({ where: { id: skill.id } });
     return NextResponse.json({ success: true });
   } catch (error) {
