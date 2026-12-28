@@ -3,6 +3,7 @@ import { ipAddress } from "@vercel/functions";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { loadCurrentUser } from "@/lib/auth/currentUser";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { HTPR_7552_AGENT_CODE_SIGNIN_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG } from "@/lib/flags/definitions/htpr-9955-headless-agent-login";
 import { getRedis } from "@/lib/redis";
@@ -102,10 +103,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
     if (!user || user.agentId || user.source === "cli-bearer") throw new DevicePairingError("access_denied", 403);
     if (action.startsWith("request-")) {
       if (!await isFeatureEnabled(HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG, user.userId)) throw new DevicePairingError("access_denied", 403);
-      const { id, projectId, agentName } = requestApproveInput.parse(body);
-      const result = action === "request-status" ? await requestedDevicePairingStatus(user.userId, id)
-        : action === "request-deny" ? await denyDevicePairing(user.userId, null, id)
-          : await approveDevicePairing(user.userId, null, id, { projectId, agentName });
+      const { id, projectId, agentName } = requestApproveInput.parse(body) as z.infer<typeof requestApproveInput> & { projectId?: ProjectId };
+      const result = action === "request-status" ? await requestedDevicePairingStatus(user.userId as UserId, id)
+        : action === "request-deny" ? await denyDevicePairing(user.userId as UserId, null, id)
+          : await approveDevicePairing(user.userId as UserId, null, id, { projectId, agentName });
       return NextResponse.json(result, { headers: HEADERS });
     }
     if (!await isFeatureEnabled(HTPR_7552_AGENT_CODE_SIGNIN_FLAG, user.userId)) {
@@ -118,17 +119,17 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
       }
       const presented = deviceSecretSchema.safeParse(request.cookies.get(DEVICE_PAIRING_COOKIE)?.value);
       const browserSecret = presented.success ? presented.data : randomBytes(32).toString("base64url");
-      const result = await startDevicePairing(user.userId, browserSecret);
+      const result = await startDevicePairing(user.userId as UserId, browserSecret);
       return rememberBrowser(NextResponse.json(result, { headers: HEADERS }), browserSecret, result.expiresAt);
     }
     const { id } = flowInput.parse(body);
     const browserSecret = deviceSecretSchema.parse(request.cookies.get(DEVICE_PAIRING_COOKIE)?.value);
     if (action === "approve") {
-      const status = await approveDevicePairing(user.userId, browserSecret, id);
+      const status = await approveDevicePairing(user.userId as UserId, browserSecret, id);
       return rememberBrowser(NextResponse.json(status, { headers: HEADERS }), browserSecret, new Date(status.expiresAt));
     }
-    if (action === "deny") return NextResponse.json(await denyDevicePairing(user.userId, browserSecret, id), { headers: HEADERS });
-    const status = devicePairingStatus(await ownedDevicePairing(user.userId, browserSecret, id));
+    if (action === "deny") return NextResponse.json(await denyDevicePairing(user.userId as UserId, browserSecret, id), { headers: HEADERS });
+    const status = devicePairingStatus(await ownedDevicePairing(user.userId as UserId, browserSecret, id));
     return rememberBrowser(NextResponse.json(status, { headers: HEADERS }), browserSecret, new Date(status.expiresAt));
   } catch (error) {
     if (error instanceof z.ZodError) return NextResponse.json({ error: "invalid_grant" }, { status: 400, headers: HEADERS });
