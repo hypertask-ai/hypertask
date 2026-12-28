@@ -76,13 +76,23 @@ export async function generateModelReply(state: StreamState, inputs: { instructi
     });
   };
 
-  const haiku55Enabled = await haiku55ModelEnabled?.(dbUser.id) ?? false;
-  const sameModelRetry = await backgroundClaudeModelEnabled?.(dbUser.id) ?? false;
+  function settledValue<T>(result: PromiseSettledResult<T>): T {
+    if (result.status === "rejected") throw result.reason;
+    return result.value;
+  }
+
+  const [haiku55EnabledResult, sameModelRetryResult, thinkingChoiceResult] = await Promise.allSettled([
+    haiku55ModelEnabled?.(dbUser.id) ?? Promise.resolve(false),
+    backgroundClaudeModelEnabled?.(dbUser.id) ?? Promise.resolve(false),
+    heartbeatExecutionId ? Promise.resolve(null) : userThinkingChoice(dbUser.id, state.body?.modelOptionId),
+  ]);
+  const haiku55Enabled = settledValue(haiku55EnabledResult) ?? false;
+  const sameModelRetry = settledValue(sameModelRetryResult) ?? false;
   state.selected.resolvedModelId = resolveHaikuModelId(state.selected.resolvedModelId, haiku55Enabled);
   const chunks: string[] = [];
   let ranTools = false;
   let reachedStepLimit = false;
-  const thinkingChoice = heartbeatExecutionId ? null : await userThinkingChoice(dbUser.id, state.body?.modelOptionId);
+  const thinkingChoice = settledValue(thinkingChoiceResult);
   for (let attempt = 0; attempt < 2; attempt++) {
     ranTools = false;
     reachedStepLimit = false;
