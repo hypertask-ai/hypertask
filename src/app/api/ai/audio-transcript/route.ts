@@ -84,9 +84,9 @@ async function transcribeAudio(
 async function improveTranscript(
   transcript: string,
   lookup?: {
-    projectId?: ProjectId | number | null;
-    userId?: UserId | number;
-    teamContext?: { teamId: TeamId | string | null; settings: unknown };
+    projectId?: ProjectId | null;
+    userId?: UserId;
+    teamContext?: { teamId: TeamId | null; settings: unknown };
   }
 ) {
   const selected = await selectTiptapModel(lookup);
@@ -150,7 +150,7 @@ export async function POST(request: NextRequest) {
     const teamContext = await getProjectTeamProviderContext(
       body.projectId,
       session.userId,
-    );
+    ) as { projectId: ProjectId | null; teamId: TeamId | null; settings: unknown };
     if (teamContext.projectId !== body.projectId) {
       return NextResponse.json({ error: "Board not found" }, { status: 404 });
     }
@@ -170,8 +170,8 @@ export async function POST(request: NextRequest) {
 
     if (body.improve) {
       const responseHtml = await improveTranscript(transcript, {
-        projectId: body.projectId,
-        userId: session.userId,
+        projectId: body.projectId as ProjectId,
+        userId: session.userId as UserId,
         teamContext,
       });
       return NextResponse.json({ response_html: responseHtml }, { status: 200 });

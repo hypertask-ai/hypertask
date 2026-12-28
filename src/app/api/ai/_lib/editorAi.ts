@@ -114,12 +114,12 @@ function claudeAcceptsTemperature(model: string | null | undefined) {
 
 export async function selectTiptapModel(args?: {
   teamId?: unknown;
-  projectId?: ProjectId | number | null;
-  userId?: UserId | number | null;
-  taskId?: TaskId | number | null;
-  agentId?: AgentId | string | null;
+  projectId?: ProjectId | null;
+  userId?: UserId | null;
+  taskId?: TaskId | null;
+  agentId?: AgentId | null;
   teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null;
-  teamContext?: { teamId: TeamId | string | null; settings: unknown };
+  teamContext?: { teamId: TeamId | null; settings: unknown };
 }): Promise<SelectedModel> {
   const selected = await selectTaskWriterModel({
     teamId: args?.teamId,
@@ -305,13 +305,13 @@ export async function selectTaskWriterModel(args: {
   modelOptionId?: string | null;
   byokProviderFlags?: ByokProviderFlag[] | null;
   teamId?: unknown;
-  projectId?: ProjectId | number | null;
-  userId?: UserId | number | null;
+  projectId?: ProjectId | null;
+  userId?: UserId | null;
   feature?: AiGatewayFeature;
   aiFeature?: UserFacingModelFeature;
-  teamContext?: { teamId: TeamId | string | null; settings: unknown };
-  agentId?: AgentId | string | null;
-  taskWriterAgentId?: AgentId | string | null;
+  teamContext?: { teamId: TeamId | null; settings: unknown };
+  agentId?: AgentId | null;
+  taskWriterAgentId?: AgentId | null;
   teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null;
 }) {
   const taskWriterSonnet = args.aiFeature === "taskWriter" && Boolean(args.userId);
@@ -721,7 +721,7 @@ export async function selectTaskWriterModel(args: {
 
 export async function retrieveTaskWriterContext(args: {
   principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   projectIds?: number[];
   prompt: string;
   aiMode?: string | null;
@@ -730,7 +730,7 @@ export async function retrieveTaskWriterContext(args: {
   taskSearch?: Promise<TurbopufferTaskRow[]>;
 }) {
   if (args.principal?.teamScope != null) {
-    await (await import("./customInstructions")).assertProjectAccess(args.principal.userId as UserId, args.projectId as ProjectId, args.principal.agentId as AgentId | null | undefined, args.principal.teamScope);
+    await (await import("./customInstructions")).assertProjectAccess(args.principal.userId as UserId, args.projectId, args.principal.agentId as AgentId | null | undefined, args.principal.teamScope);
   }
   const taskIds = (args.taskIds ?? []).filter((id) => Number.isInteger(id));
   const projectIds = args.projectIds?.length
@@ -755,7 +755,7 @@ export async function retrieveTaskWriterContext(args: {
       }),
       retrieveCustomInstructionFileContext({
         principal: args.principal,
-        projectId: args.projectId as ProjectId,
+        projectId: args.projectId,
         prompt: args.prompt,
       }),
     ]);
