@@ -154,9 +154,11 @@ export async function POST(request: NextRequest) {
 
       const deliveryResults = await Promise.allSettled(
         reminders.map(async ({ reminder, previous }) => {
-          await cancelInboxReminderJob(reminder.userId, reminder.taskId)
-          await cancelInboxReminderRevisionJob(previous)
-          await cancelLegacyInboxReminderJobIfSafe(reminder.userId, reminder.taskId)
+          await Promise.all([
+            cancelInboxReminderJob(reminder.userId, reminder.taskId),
+            cancelInboxReminderRevisionJob(previous),
+            cancelLegacyInboxReminderJobIfSafe(reminder.userId, reminder.taskId),
+          ])
           await scheduleInboxReminderJob(reminder, remindAt)
         })
       )
@@ -174,11 +176,9 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const taskIds = notifications.map((notification) => notification.taskId)
-    .filter((taskId) => taskId !== null)
-    .map((taskId) => taskId as number)
+    const taskIds = [...new Set(notifications.flatMap(({ taskId }) => taskId === null ? [] : [taskId]))]
 
-    await prisma.notification.updateMany({
+    const siblingUpdate = taskIds.length === 0 ? null : prisma.notification.updateMany({
       where:{
         id:{notIn:notificationIds},
         taskId:{in:taskIds},
@@ -193,7 +193,7 @@ export async function POST(request: NextRequest) {
       }
     })
 
-    const result = await prisma.notification.updateMany({
+    const selectedUpdate = prisma.notification.updateMany({
       where: {
         id: { in: notificationIds },
         userId: user.id,
@@ -206,6 +206,7 @@ export async function POST(request: NextRequest) {
         archivedAt: new Date(),
       },
     })
+    const [result] = await Promise.all([selectedUpdate, siblingUpdate])
 
     const response: InboxArchiveResponse = {
       success: true,
