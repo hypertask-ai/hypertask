@@ -393,7 +393,7 @@ function bulkSectionController(h: ReturnType<typeof activationHarness>, rollback
     "@/lib/ai/tools/execution": { withToolErrors: (execute: any) => execute },
     "@/lib/ai/tools/helpers": { sanitizeForJson: (value: any) => value, assertAccessibleProject: async () => true },
   });
-  h.prisma.task.count = async () => h.tasks.size;
+  h.prisma.task.groupBy = async () => [{ sectionId: source.id, section: source.section_title, _count: { _all: h.tasks.size } }];
   return { service, services, batches, native: h.load("src/lib/ai/tools/section.ts").createSectionTool };
 }
 

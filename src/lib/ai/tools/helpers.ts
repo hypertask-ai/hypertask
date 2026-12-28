@@ -112,28 +112,31 @@ export async function loadActingAgent(
   if (!sessionId) return null;
 
   const session = await prisma.chatSession.findFirst({
+    relationLoadStrategy: "join",
     where: { id: sessionId, userId },
-    select: { agentId: true },
+    select: {
+      agentId: true,
+      agent: {
+        select: {
+          id: true,
+          userId: true,
+          runtimeType: true,
+          revokedAt: true,
+          displayName: true,
+          prompt: true,
+          modelOptionId: true,
+          credentialTeamId: true,
+          credentialTeamAccessBinding: true,
+        },
+      },
+    },
   });
   if (!session?.agentId) return null;
 
-  const agent = await prisma.agent.findFirst({
-    where: {
-      id: session.agentId,
-      userId,
-      runtimeType: "NATIVE",
-      revokedAt: null,
-    },
-    select: {
-      id: true,
-      displayName: true,
-      prompt: true,
-      modelOptionId: true,
-      credentialTeamId: true,
-      credentialTeamAccessBinding: true,
-    },
-  });
-  if (!agent) throw new Error("Agent not found or access denied");
+  const agent = session.agent;
+  if (!agent || agent.userId !== userId || agent.runtimeType !== "NATIVE" || agent.revokedAt !== null) {
+    throw new Error("Agent not found or access denied");
+  }
   const teamScope = await resolveAgentTeamScope(userId, agent);
   return { id: agent.id, displayName: agent.displayName, prompt: agent.prompt, modelOptionId: agent.modelOptionId, teamScope };
 }

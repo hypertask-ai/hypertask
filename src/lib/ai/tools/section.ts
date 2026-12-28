@@ -106,7 +106,7 @@ export function createSectionTool(context: ToolContext) {
           if (!hasAccess) {
             return { success: false, error: "Project not found or access denied" };
           }
-          const section = await prisma.section.findFirst({
+          const sectionPromise = prisma.section.findFirst({
             where: {
               id: input.section_id,
               projectId: input.project_id,
@@ -114,19 +114,21 @@ export function createSectionTool(context: ToolContext) {
             },
             select: { id: true, section_title: true },
           });
+          const taskGroupsPromise = prisma.task.groupBy({
+            by: ["sectionId", "section"],
+            where: { projectId: input.project_id, status: "Normal" },
+            _count: { _all: true },
+          });
+          const [section, taskGroups] = await Promise.all([
+            sectionPromise,
+            taskGroupsPromise,
+          ]);
           if (!section) {
             return { success: false, error: "Section not found or access denied" };
           }
-          const taskCount = await prisma.task.count({
-            where: {
-              projectId: input.project_id,
-              OR: [
-                { sectionId: section.id },
-                { section: section.section_title },
-              ],
-              status: "Normal",
-            },
-          });
+          const taskCount = taskGroups
+            .filter((group) => group.sectionId === section.id || group.section === section.section_title)
+            .reduce((total, group) => total + group._count._all, 0);
           if (taskCount > 0) {
             const operationKey = `delete-section:${input.project_id}:${section.id}`;
             const destination = await prisma.section.findFirst({
