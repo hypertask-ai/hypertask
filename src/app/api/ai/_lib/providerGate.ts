@@ -42,13 +42,13 @@ export function filterModelOptionForTeam(
 }
 
 export async function getProjectTeamProviderContext(
-  projectId: ProjectId | number | null | undefined,
-  userId: UserId | number | null | undefined,
-  agentId?: AgentId | string | null,
+  projectId: ProjectId | null | undefined,
+  userId: UserId | null | undefined,
+  agentId?: AgentId | null,
   teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null,
 ): Promise<{
-  projectId: ProjectId | number | null;
-  teamId: TeamId | string | null;
+  projectId: ProjectId | null;
+  teamId: TeamId | null;
   settings: unknown;
 }> {
   if (!projectId || !userId) {
@@ -71,8 +71,8 @@ export async function getProjectTeamProviderContext(
 
   if (teamScope != null && !project) throw new Error("Project not found or access denied");
   return {
-    projectId: project?.id ?? null,
-    teamId: project?.teamId ?? null,
+    projectId: project?.id as ProjectId | undefined ?? null,
+    teamId: project?.teamId as TeamId | null | undefined ?? null,
     settings: project?.team?.aiProviderSettings,
   };
 }

@@ -43,7 +43,7 @@ function isStorageNotFound(error: unknown): boolean {
 }
 
 export async function linkTaskAttachment(
-  taskId: TaskId | number,
+  taskId: TaskId,
   userId: UserId | number,
   receipt: TaskAttachmentLinkReceipt,
 ) {

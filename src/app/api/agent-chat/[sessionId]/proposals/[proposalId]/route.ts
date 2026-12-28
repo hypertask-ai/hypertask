@@ -22,6 +22,11 @@ export const runtime = "nodejs";
 const CONFIRM_LEASE_MS = 60_000;
 const bodySchema = z.object({ action: z.enum(["confirm", "dismiss"]) }).strict();
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 async function confirmProposal(
   request: NextRequest,
   { params }: { params: Promise<{ sessionId: string; proposalId: string }> }
@@ -174,25 +179,27 @@ async function confirmProposal(
       );
     };
 
-    const projectCheck = await validateProjectAccess(
-      proposal.targetProjectId as ProjectId,
-      userId,
-      agentId as AgentId | null | undefined
-    );
+    const [projectResult, roleResult, sectionResult] = await Promise.allSettled([
+      validateProjectAccess(proposal.targetProjectId as ProjectId, userId, agentId as AgentId | null | undefined),
+      getAgentRole({ agentId }),
+      (async () =>
+        getSectionForTask(
+          proposal.targetProjectId as ProjectId,
+          proposal.targetSectionId as SectionId,
+          userId
+        ))(),
+    ]);
+    const projectCheck = settledValue(projectResult);
     if (projectCheck.error) {
       return fail(projectCheck.error.message, projectCheck.error.status);
     }
     if (!projectCheck.project.uniqueIdentifier) {
       return fail("This board cannot create numbered tickets", 400);
     }
-    if ((await getAgentRole({ agentId })) === "read") {
+    if (settledValue(roleResult) === "read") {
       return fail("This agent may only read, so it cannot create tickets", 403);
     }
-    const sectionCheck = await getSectionForTask(
-      proposal.targetProjectId as ProjectId,
-      proposal.targetSectionId as SectionId,
-      userId
-    );
+    const sectionCheck = settledValue(sectionResult);
     if (sectionCheck.error) {
       return fail(sectionCheck.error.message, sectionCheck.error.status);
     }

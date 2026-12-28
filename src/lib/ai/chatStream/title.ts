@@ -1,5 +1,4 @@
-import type { Agent, Project, Task, User } from "@prisma/client";
-import { userIdSchema } from "@/lib/ids";
+import { userIdSchema, type AgentId, type ProjectId, type TaskId, type UserId } from "@/lib/ids";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { resolveAiModel as resolveLegacyAiModel, aiUsageProviderForCredential, configureAiModelUsage, type AiGatewayTags, isAiGatewayEnabled, providerOptionsForAiModel } from "@/app/api/ai/_lib/modelProvider";
 import { defaultModelKeyFor } from "@/lib/aiModelOptions";
@@ -36,10 +35,10 @@ export async function generateConversationTitle(
   byokApiKey?: string,
   tags?: AiGatewayTags,
   usageContext?: {
-    userId: User["id"];
-    projectId?: Project["id"] | null;
-    taskId?: Task["id"] | null;
-    agentId?: Agent["id"] | null;
+    userId: UserId;
+    projectId?: ProjectId | null;
+    taskId?: TaskId | null;
+    agentId?: AgentId | null;
   },
   abortSignal?: AbortSignal,
 ) {
