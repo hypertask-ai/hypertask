@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from '@/lib/ids'
 import { processAnalyticsIntentSoon } from "@/lib/telemetry/analyticsIntents";
 import { enqueueAgentConnection } from "@/lib/telemetry/activationOccurrences";
 import { NextRequest, NextResponse } from 'next/server'
@@ -221,7 +222,7 @@ async function exchangeRefreshToken(formData: FormData) {
 
   const nextAccessToken = createOAuthToken(
     stored.firebaseUid,
-    stored.user.id,
+    stored.user.id as UserId,
     stored.user.email,
     stored.clientId,
     REFRESHABLE_ACCESS_TOKEN_EXPIRY_SECONDS,
@@ -564,11 +565,11 @@ async function exchangeToken(request: NextRequest, strictInput: boolean) {
             try {
               const accessToken = createOAuthToken(
                 authCode.firebase_uid,
-                authCode.user.id,
+                authCode.user.id as UserId,
                 authCode.user.email,
                 authCode.client_id,
                 accessTokenExpirySeconds,
-                agentId,
+                agentId as AgentId | undefined,
                 agentTokenJti,
                 agentTeamScope
               )
@@ -579,7 +580,7 @@ async function exchangeToken(request: NextRequest, strictInput: boolean) {
               }
               const analyticsKey = authCode.redirect_uri === MOBILE_REDIRECT_URI
                 ? null
-                : await enqueueAgentConnection(tx, authCode.user.id, accessToken, "mcp", client.client_name)
+                : await enqueueAgentConnection(tx, authCode.user.id as UserId, accessToken, "mcp", client.client_name)
               if (!issuesRefreshToken) return { accessToken, analyticsKey }
 
               const accessIdentity = accessTokenIdentity(accessToken)

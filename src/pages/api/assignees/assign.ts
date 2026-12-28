@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { agentIdSchema, userIdSchema } from "@/lib/identity";
 import { NextApiHandler, NextApiRequest, NextApiResponse } from "next";
 import assigneesAssign, {
@@ -59,7 +60,7 @@ const handler: NextApiHandler = async (
       );
       await Promise.all(assignTasks);
       void broadcastBoardChange(task?.projectId, { originUserId: currentUser.id });
-      void broadcastTaskChange(Number(taskId), { originUserId: currentUser.id });
+      void broadcastTaskChange(Number(taskId), { originUserId: currentUser.id as UserId });
       return res.status(200).json({ message: "Success" });
     } else if (mode && !userIds) {
       return res.status(400).json({
@@ -76,7 +77,7 @@ const handler: NextApiHandler = async (
       );
       if (response.status === 200) {
         void broadcastBoardChange(task?.projectId, { originUserId: currentUser.id });
-        void broadcastTaskChange(Number(taskId), { originUserId: currentUser.id });
+        void broadcastTaskChange(Number(taskId), { originUserId: currentUser.id as UserId });
       }
       return res.status(response.status).json(response.json);
     }

@@ -69,6 +69,7 @@ import { usePageLoadReservations } from "@/hooks/General/usePageLoadReservations
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
 import { useGlobalUIState } from "./useGlobalUIState";
 import { useSettingsNavigation } from "@/components/Modals/Settings/settingsNavigation";
+import type { UserId } from "@/lib/ids";
 import {
   getLearnTutorialStorageKey,
   LEARN_TUTORIAL_STORAGE_KEY,
@@ -378,7 +379,7 @@ export default function GlobalProvider({
   useEffect(() => {
     if (!currentUser?.id) return;
     window.sessionStorage.removeItem(
-      getLearnTutorialStorageKey(currentUser.id),
+      getLearnTutorialStorageKey(currentUser.id as UserId),
     );
     window.sessionStorage.removeItem(LEARN_TUTORIAL_STORAGE_KEY);
     delete document.documentElement.dataset.learnTutorial;

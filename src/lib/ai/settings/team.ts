@@ -14,17 +14,17 @@ export const NO_LABEL = "No label";
 
 type TeamOperation = { id: string; action: "apply" | "undo" };
 
-export async function assertTeamSettingsEnabled(userId: UserId | number) {
+export async function assertTeamSettingsEnabled(userId: UserId) {
   const enabled = await isFeatureEnabled(HTPR_7769_AI_TEAM_SETTINGS_FLAG, userId);
   if (!enabled) throw new Error("AI team changes are not available for this account.");
 }
 
-const boardAccessWhere = (userId: UserId | number): Prisma.ProjectWhereInput => ({
+const boardAccessWhere = (userId: UserId): Prisma.ProjectWhereInput => ({
   status: { not: "Deleted" },
   OR: [{ ownerId: userId }, { members: { some: { userId, agentId: null, status: "Accepted" } } }],
 });
 
-async function openTeam(userId: UserId | number, scope: SettingsScope, change: TeamSettingChange): Promise<ManagementKeyTeamGrant> {
+async function openTeam(userId: UserId, scope: SettingsScope, change: TeamSettingChange): Promise<ManagementKeyTeamGrant> {
   const readBoard = async () => scope.projectId
     ? prisma.project.findFirst({ where: { id: scope.projectId, status: { not: "Deleted" } }, select: { teamId: true } })
     : null;
@@ -39,12 +39,12 @@ async function openTeam(userId: UserId | number, scope: SettingsScope, change: T
   return team;
 }
 
-export async function issueTeamGrant(userId: UserId | number, scope: SettingsScope, change: TeamSettingChange, ttlSeconds: number): Promise<TeamSettingGrant> {
+export async function issueTeamGrant(userId: UserId, scope: SettingsScope, change: TeamSettingChange, ttlSeconds: number): Promise<TeamSettingGrant> {
   const team = await openTeam(userId, scope, change);
   return { teamId: team.id, accessBinding: team.accessBinding, expiresAt: Date.now() + ttlSeconds * 1000 };
 }
 
-async function teamBoard(userId: UserId | number, teamId: TeamId | string, projectId: ProjectId | number | undefined) {
+async function teamBoard(userId: UserId, teamId: TeamId, projectId: ProjectId | undefined) {
   if (!projectId) throw new Error("Open a team's board in Settings first.");
   const board = await prisma.project.findFirst({
     where: { id: projectId, teamId, ...boardAccessWhere(userId) },
@@ -54,7 +54,7 @@ async function teamBoard(userId: UserId | number, teamId: TeamId | string, proje
   return board;
 }
 
-export async function readTeamSettingsPage(userId: UserId | number, scope: SettingsScope) {
+export async function readTeamSettingsPage(userId: UserId, scope: SettingsScope) {
   const readBoard = async () => scope.projectId
     ? prisma.project.findFirst({ where: { id: scope.projectId, ...boardAccessWhere(userId) }, select: { teamId: true } })
     : null;
@@ -72,7 +72,7 @@ export async function readTeamSettingsPage(userId: UserId | number, scope: Setti
   return { team: { id: team.id, title: team.title, isOwner: team.isOwner, members, boardLabels: labels } };
 }
 
-export async function readTeamSettingChange(userId: UserId | number, scope: SettingsScope, change: TeamSettingChange): Promise<{ label: string; value: SettingValue }> {
+export async function readTeamSettingChange(userId: UserId, scope: SettingsScope, change: TeamSettingChange): Promise<{ label: string; value: SettingValue }> {
   const team = await openTeam(userId, scope, change);
   if (change.kind === "team-member") {
     if (change.targetUserId === userId) throw new Error("You cannot remove yourself here. Use Leave team in Settings.");
@@ -92,7 +92,7 @@ export async function readTeamSettingChange(userId: UserId | number, scope: Sett
         select: { role: true, user: { select: { displayName: true, email: true } } },
       })
       : null;
-    const [boardResult, memberResult] = await Promise.allSettled([teamBoard(userId, team.id, scope.projectId), readMember()]);
+    const [boardResult, memberResult] = await Promise.allSettled([teamBoard(userId, team.id as TeamId, scope.projectId as ProjectId | undefined), readMember()]);
     const board = settledValue(boardResult);
     if (board.ownerId !== userId) throw new Error("Only the board owner can change roles on this board.");
     if (change.targetUserId === userId || change.targetUserId === board.ownerId) throw new Error("You cannot change your own role or the board owner's role.");
@@ -112,13 +112,13 @@ export async function readTeamSettingChange(userId: UserId | number, scope: Sett
   const readExisting = async () => scope.projectId
     ? prisma.label.findFirst({ where: { projectId: scope.projectId, value: change.value }, select: { id: true } })
     : null;
-  const [boardResult, existingResult] = await Promise.allSettled([teamBoard(userId, team.id, scope.projectId), readExisting()]);
+  const [boardResult, existingResult] = await Promise.allSettled([teamBoard(userId, team.id as TeamId, scope.projectId as ProjectId | undefined), readExisting()]);
   const board = settledValue(boardResult);
   const existing = settledValue(existingResult);
   return { label: `New label on ${board.title || `board ${board.id}`}`, value: existing ? change.value : NO_LABEL };
 }
 
-function auditRow(proposal: SettingProposal, teamId: TeamId | string, operation: TeamOperation, from: SettingValue, to: SettingValue) {
+function auditRow(proposal: SettingProposal, teamId: TeamId, operation: TeamOperation, from: SettingValue, to: SettingValue) {
   const log = JSON.stringify({ event: "ai_team_setting", action: operation.action, who: proposal.userId, what: proposal.label, kind: proposal.change.kind, from, to, teamId, proposalId: proposal.id });
   return { type: LogType.Team, status: Status.Normal, LoggedById: proposal.userId, log };
 }
@@ -128,7 +128,7 @@ function receiptRow(proposal: SettingProposal, operation: TeamOperation) {
 }
 
 export async function applyTeamSettingChange(proposal: SettingProposal & { change: TeamSettingChange }, scope: SettingsScope, undo: boolean, operation: TeamOperation) {
-  const team = await openTeam(proposal.userId, scope, proposal.change);
+  const team = await openTeam(proposal.userId as UserId, scope, proposal.change);
   const grant = proposal.teamGrant;
   if (!grant || grant.teamId !== team.id || grant.accessBinding !== team.accessBinding || grant.expiresAt <= Date.now()) {
     throw new Error("Your access to this team changed or the approval expired. Ask for a fresh proposal.");
@@ -138,21 +138,21 @@ export async function applyTeamSettingChange(proposal: SettingProposal & { chang
   const change = proposal.change;
   if (change.kind === "team-member") {
     if (undo) throw new Error("A removed member cannot be restored here. Invite them again from Settings, Members.");
-    const result = await leaveTeam(team.id, change.targetUserId, proposal.userId, async (tx) => [await tx.aiSettingOperation.create({ data: receiptRow(proposal, operation) }), await tx.logs.create({ data: auditRow(proposal, team.id, operation, from, to) })]);
+    const result = await leaveTeam(team.id, change.targetUserId, proposal.userId, async (tx) => [await tx.aiSettingOperation.create({ data: receiptRow(proposal, operation) }), await tx.logs.create({ data: auditRow(proposal, team.id as TeamId, operation, from, to) })]);
     if (result.status !== 200) throw new Error((result.json as { message?: string }).message ?? "Could not remove the team member.");
     return;
   }
   if (change.kind === "team-role") {
-    const result = await setMemberRole(proposal.userId, scope.projectId!, change.targetUserId, to as "Admin" | "Member", from as "Admin" | "Member", receiptRow(proposal, operation), auditRow(proposal, team.id, operation, from, to));
+    const result = await setMemberRole(proposal.userId, scope.projectId!, change.targetUserId, to as "Admin" | "Member", from as "Admin" | "Member", receiptRow(proposal, operation), auditRow(proposal, team.id as TeamId, operation, from, to));
     if (result.status !== 200) throw new Error((result.json as { message?: string }).message ?? "Could not change member role.");
     void broadcastBoardChange(scope.projectId!, { originUserId: proposal.userId });
     return;
   }
   const projectId = await prisma.$transaction(async (tx) => {
-    const labelWhere = { id: change.labelId, projectId: scope.projectId, value: String(from), project: { teamId: team.id, ...boardAccessWhere(proposal.userId) } };
+    const labelWhere = { id: change.labelId, projectId: scope.projectId, value: String(from), project: { teamId: team.id, ...boardAccessWhere(proposal.userId as UserId) } };
     const label = from === NO_LABEL ? null : await tx.label.findFirst({ where: labelWhere, select: { id: true, projectId: true } });
     if (from !== NO_LABEL && !label) throw new Error("This label changed since the preview. Ask for a fresh proposal.");
-    const boardId = label?.projectId ?? (await teamBoard(proposal.userId, team.id, scope.projectId)).id;
+    const boardId = label?.projectId ?? (await teamBoard(proposal.userId as UserId, team.id as TeamId, scope.projectId as ProjectId | undefined)).id;
     if (to !== NO_LABEL && await tx.label.findFirst({ where: { projectId: boardId, value: String(to) }, select: { id: true } })) {
       throw new Error("A label with that name already exists on this board.");
     }
@@ -165,7 +165,7 @@ export async function applyTeamSettingChange(proposal: SettingProposal & { chang
       await tx.label.update({ where: { id: label.id }, data: { value: String(to) } });
     }
     await tx.aiSettingOperation.create({ data: receiptRow(proposal, operation) });
-    await tx.logs.create({ data: auditRow(proposal, team.id, operation, from, to) });
+    await tx.logs.create({ data: auditRow(proposal, team.id as TeamId, operation, from, to) });
     return boardId;
   });
   void broadcastBoardChange(projectId, { originUserId: proposal.userId });

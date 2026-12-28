@@ -53,7 +53,10 @@ const DISCOVERY_TOOL_ANNOTATIONS: Readonly<Record<string, HonestAnnotations>> = 
 const ACTIONLESS_TOOL_ANNOTATIONS: Readonly<Record<string, HonestAnnotations>> = {
   ...DISCOVERY_TOOL_ANNOTATIONS,
   hypertask_code_search: READ_ONLY,
+  hypertask_code_query: READ_ONLY,
   hypertask_code_execute: { ...DESTRUCTIVE, openWorldHint: true },
+  hypertask_chat_inbox: { ...ADDITIVE, idempotentHint: true },
+  hypertask_chat_reply: { ...ADDITIVE, idempotentHint: true },
 }
 
 const LEGACY_TOOL_ANNOTATIONS: Readonly<Record<string, HonestAnnotations>> = Object.fromEntries([

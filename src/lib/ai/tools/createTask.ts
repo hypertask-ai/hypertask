@@ -2,7 +2,7 @@ import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { hostInlineScreenshots, inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { creationScreenshotCandidates, guaranteeCreationScreenshots } from "@/lib/media/inlineAgentImages";
 import type { TaskWriterCustomFieldValue } from "@/lib/ai/taskWriterCustomFields";
-import type { SectionId } from "@/lib/ids";
+import type { AgentId, ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { buildBulkOperationKey } from "@/app/api/ai/chat/stream/bulkTools";
@@ -121,7 +121,7 @@ export function createCreateTaskTool(context: ToolContext) {
             return { success: false, error: projectCheck.error.message };
           }
 
-          let sectionId: SectionId | number | undefined;
+          let sectionId: SectionId | undefined;
           if (input.section !== undefined) {
             const sectionWhere =
               typeof input.section === "number"
@@ -141,14 +141,14 @@ export function createCreateTaskTool(context: ToolContext) {
                 error: `Section "${input.section}" not found in this project`,
               };
             }
-            sectionId = found.id;
+            sectionId = found.id as SectionId;
           }
-          const sectionCheck = await getSectionForTask(input.project_id, sectionId, user.id);
+          const sectionCheck = await getSectionForTask(input.project_id as ProjectId, sectionId, user.id as UserId);
           if (sectionCheck.error) {
             return { success: false, error: sectionCheck.error.message };
           }
           const parentCheck = await validateParentTask(
-            input.project_id,
+            input.project_id as ProjectId,
             input.parent_task_id ?? undefined
           );
           if (parentCheck.error) {
@@ -182,19 +182,19 @@ export function createCreateTaskTool(context: ToolContext) {
           const savedLink = (task: Awaited<ReturnType<typeof createTask>>) => `<p><a href="${escapeHtml(buildMcpTaskUrl(task.projectId, task.uniqueIndex))}">${escapeHtml(task.ticketNumber || task.title)}</a></p>`;
           const savedResult = (task: Awaited<ReturnType<typeof createTask>>, warning?: string) => sanitizeForJson({
             success: true,
-            task: mapTaskToDetail(task, user.id),
+            task: mapTaskToDetail(task, user.id as UserId),
             url: buildMcpTaskUrl(task.projectId, task.uniqueIndex),
             ...(warning ? { warning } : {}),
           });
           const save = async (taskTitle: string, taskDescription?: string, titleOnly = false) => createTask({
             creationChannel: "agent",
             ...(titleOnly ? { initializeWriterDefaults: true } : {}),
-            projectId: input.project_id,
+            projectId: input.project_id as ProjectId,
             title: taskTitle,
             description: await inlineAgentImagesForUser(titleOnly ? "" : taskDescription ? toStoredHtml(taskDescription) : "", user.id, { instructions: body?.message, inlineImages: titleOnly ? false : input.inline_images, attachments: titleOnly ? [] : [...(input.image_urls?.map((url) => ({ url })) ?? []), ...[...(body?.images64 ?? []), ...(body?.attachments ?? [])].flatMap((file) => file.url && (input.image_urls?.includes(file.url) || taskDescription?.includes(file.url)) ? [{ url: file.url, fileName: file.fileName, mimeType: file.mimeType }] : [])] }),
             sectionId: sectionCheck.section.id,
             sectionTitle: sectionCheck.section.section_title,
-            userId: user.id,
+            userId: user.id as UserId,
             priorityIndex,
             estimateIndex,
             dueDate: input.due_date ? new Date(input.due_date) : undefined,
@@ -203,7 +203,7 @@ export function createCreateTaskTool(context: ToolContext) {
             labels,
             assigneeIds: input.assignee_ids,
             parentTaskId: input.parent_task_id ?? undefined,
-            agentId: actingAgentId,
+            agentId: actingAgentId as AgentId | null | undefined,
           });
           try {
             if (actingAgentId) {
@@ -278,7 +278,7 @@ export function createCreateTaskTool(context: ToolContext) {
                 expectedDescription: "",
                 expectedProjectId: input.project_id,
                 expectedStatus: "Normal",
-              })({ task_id: earlyTask.id, project_id: input.project_id });
+              })({ task_id: earlyTask.id as TaskId, project_id: input.project_id as ProjectId });
               if (!update.success) throw new Error("error" in update ? update.error : "Failed to finish the description");
               task = earlyTask;
               updatedResult = update;

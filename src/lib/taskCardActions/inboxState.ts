@@ -63,7 +63,7 @@ export async function ensureTaskMovedToInbox(
       tx,
     )
   })
-  void broadcastInboxChange(input.userId, { originUserId: input.fromUserId ?? input.userId })
+  void broadcastInboxChange(input.userId as UserId, { originUserId: input.fromUserId as UserId | null | undefined ?? input.userId as UserId })
   return notification
 }
 
@@ -126,6 +126,6 @@ export async function setTaskMovedToInboxState(
       select: { id: true },
     })) !== null
   })
-  void broadcastInboxChange(input.userId, { originUserId: input.fromUserId ?? input.userId })
+  void broadcastInboxChange(input.userId as UserId, { originUserId: input.fromUserId as UserId | null | undefined ?? input.userId as UserId })
   return activeAfterWrite
 }

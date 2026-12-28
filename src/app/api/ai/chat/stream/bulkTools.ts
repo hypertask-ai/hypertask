@@ -1,21 +1,21 @@
 import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 
 export type ToolTaskIdentifierInput = {
-  task_id?: TaskId | number;
+  task_id?: TaskId;
   ticket_number?: string;
   unique_index?: number;
-  project_id?: ProjectId | number;
+  project_id?: ProjectId;
 };
 
 export type BulkTaskIdentifierInput = ToolTaskIdentifierInput & {
-  task_ids?: number[];
+  task_ids?: TaskId[];
   ticket_numbers?: string[];
 };
 
 export type BulkOperationSubject =
   | {
       identifier: ToolTaskIdentifierInput;
-      resolvedTaskId: TaskId | number | null;
+      resolvedTaskId: TaskId | null;
     }
   | { key: string };
 
@@ -61,12 +61,12 @@ export function buildBulkOperationKey(
   ]);
 }
 
-export type TaskIdentifierMatch = { id: TaskId | number; projectId: ProjectId | number };
+export type TaskIdentifierMatch = { id: TaskId; projectId: ProjectId };
 
 export function decideTaskIdentifierMatch(options: {
-  taskId?: TaskId | number;
+  taskId?: TaskId;
   ticketNumber?: string;
-  projectId?: ProjectId | number;
+  projectId?: ProjectId;
   taskMatch: TaskIdentifierMatch | null;
   ticketMatch: TaskIdentifierMatch | null;
   unscopedTaskMatch?: TaskIdentifierMatch | null;
@@ -202,12 +202,12 @@ export function updateTasksNeedConfirmation<T extends object>(input: {
 
 export type UserReference = number | string;
 export type ProjectMemberIdentity = {
-  id: UserId | number;
+  id: UserId;
   displayName?: string | null;
   email?: string | null;
 };
 export type ProjectAgentIdentity = {
-  id: AgentId | string;
+  id: AgentId;
   displayName?: string | null;
 };
 export type ProjectAssigneeIdentity =
@@ -216,14 +216,14 @@ export type ProjectAssigneeIdentity =
 
 export function resolveUserIds(
   input: { user_ids?: number[]; users?: UserReference[] },
-  currentUserId: UserId | number,
+  currentUserId: UserId,
   members: ProjectAssigneeIdentity[]
 ) {
-  const userIds: number[] = [];
-  const agentIds: string[] = [];
+  const userIds: UserId[] = [];
+  const agentIds: AgentId[] = [];
   const failures: { user: UserReference; error: string }[] = [];
-  const seenUserIds = new Set<number>();
-  const seenAgentIds = new Set<string>();
+  const seenUserIds = new Set<UserId>();
+  const seenAgentIds = new Set<AgentId>();
   const humanMembers = members.filter(
     (member): member is ProjectMemberIdentity => typeof member.id === "number"
   );
@@ -232,10 +232,10 @@ export function resolveUserIds(
   );
 
   for (const reference of [...(input.user_ids ?? []), ...(input.users ?? [])]) {
-    let userId: UserId | number | undefined;
-    let agentId: AgentId | string | undefined;
+    let userId: UserId | undefined;
+    let agentId: AgentId | undefined;
     if (typeof reference === "number") {
-      userId = reference;
+      userId = reference as UserId;
     } else {
       const normalized = reference.trim().toLowerCase();
       if (normalized === "me") {
@@ -349,7 +349,7 @@ function successfulTaskCount(result: Record<string, unknown>) {
 function formatWriteSummary(
   name: string,
   executions: ToolExecutionSummaryInput[],
-  currentUserId?: UserId | number
+  currentUserId?: UserId
 ) {
   const results = executions
     .map((execution) => resultObject(execution.result))
@@ -501,7 +501,7 @@ export function buildEmptyCompletionSummary(options: {
   writeToolNames: ReadonlySet<string>;
   reachedStepLimit: boolean;
   maxToolSteps: number;
-  currentUserId?: UserId | number;
+  currentUserId?: UserId;
 }) {
   const writes = options.toolExecutions.filter((execution) =>
     options.writeToolNames.has(execution.name)

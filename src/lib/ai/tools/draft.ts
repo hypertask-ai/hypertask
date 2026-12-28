@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { enforceAgentWriting } from "@/lib/agents/writingEnforcement";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { tool } from "ai";
@@ -92,7 +93,7 @@ export function createDraftTool(context: ToolContext) {
               .map((id) => parseInt(id, 10))
               .filter(Number.isInteger);
             const mentionError = await validateMentionUserIds(
-              task.projectId,
+              task.projectId as ProjectId,
               mentionUserIds
             );
             if (mentionError) {
@@ -151,7 +152,7 @@ export function createDraftTool(context: ToolContext) {
         if (!draft.task) {
           return { success: false, error: "Draft task not found" };
         }
-        if (!userHasProjectAccess(draft.task.project, user.id)) {
+        if (!userHasProjectAccess(draft.task.project, user.id as UserId)) {
           return {
             success: false,
             error: "Permission denied",
@@ -183,7 +184,7 @@ export function createDraftTool(context: ToolContext) {
               .map((id) => parseInt(id, 10))
               .filter(Number.isInteger);
             const mentionError = await validateMentionUserIds(
-              draft.task.projectId,
+              draft.task.projectId as ProjectId,
               mentionUserIds
             );
             if (mentionError) {
@@ -233,7 +234,7 @@ export function createDraftTool(context: ToolContext) {
             .map((id) => parseInt(id, 10))
             .filter(Number.isInteger);
           const [mentionError, taskWithOwner, userObj] = await Promise.all([
-            validateMentionUserIds(draft.task.projectId, mentionUserIds),
+            validateMentionUserIds(draft.task.projectId as ProjectId, mentionUserIds),
             prisma.task.findUnique({
               where: { id: taskId },
               select: { userId: true },
@@ -297,7 +298,7 @@ export function createDraftTool(context: ToolContext) {
 
           await persistUrlsForDescription(draft.content, taskId);
           void broadcastBoardChange(draft.projectId, { originUserId: user.id });
-          void broadcastTaskChange(taskId, { originUserId: user.id });
+          void broadcastTaskChange(taskId, { originUserId: user.id as UserId });
 
           return sanitizeForJson({
             success: true,

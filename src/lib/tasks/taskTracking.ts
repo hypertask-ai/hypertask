@@ -12,7 +12,7 @@ import {
   cancelLegacyInboxReminderJobIfSafe,
   scheduleInboxReminderJob,
 } from "@/utils/controllers/reminders/inboxReminderJobs";
-import type { AgentId, TaskId } from "@/lib/ids";
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
 
 export type TaskTrackingAction = "follow" | "unfollow" | "star" | "unstar" | "remind" | "read";
 
@@ -175,7 +175,7 @@ export async function setTaskTracking({
     await cancelInboxReminderRevisionJob(saved.previous);
     await cancelLegacyInboxReminderJobIfSafe(saved.reminder.userId, saved.reminder.taskId);
     await scheduleInboxReminderJob(saved.reminder, remindAtDate);
-    void broadcastInboxChange(userId, { originUserId: userId });
+    void broadcastInboxChange(userId as UserId, { originUserId: userId as UserId });
   }
 
   const state = await readTaskTracking({ taskId, ...context });

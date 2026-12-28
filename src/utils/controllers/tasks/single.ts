@@ -25,7 +25,7 @@ import {
 } from "../turbopuffer/turbopufferHelper";
 import { autoAssignForSection } from "../assignees/autoAssignForSection";
 import { scheduleClassifyTaskAiLabels } from "@/lib/ai/labelClassifier";
-import type { AgentId, ProjectId, TaskId } from "@/lib/ids";
+import type { AgentId, ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import { sectionIsDone, spawnNextRecurrence } from "./spawnRecurrence";
 import { scheduleAgentFirstTaskEmail } from "../notifications/agentFirstTaskEmail";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -169,15 +169,15 @@ export async function updateTaskSingle(
         if (typeof requestedMutation.cycleId === "number") {
           await assertCycleAssignable(
             tx,
-            (requestedMutation.projectId as number | undefined) ?? oldTask.projectId,
+            (requestedMutation.projectId as ProjectId | undefined) ?? oldTask.projectId as ProjectId,
             requestedMutation.cycleId,
           );
         }
         await assertAgentAssignmentChangeAllowed(
           tx,
-          newTask.id,
-          agentId,
-          currentUser.id,
+          newTask.id as TaskId,
+          agentId as AgentId | null | undefined,
+          currentUser.id as UserId,
           {
             allowHumanOverride: isHumanOverride,
             teamScope: options.teamScope,
@@ -233,15 +233,15 @@ export async function updateTaskSingle(
           ) {
             await cancelAgentMutationLeaseForHumanOverride(
               tx,
-              newTask.id,
-              currentUser.id,
+              newTask.id as TaskId,
+              currentUser.id as UserId,
             );
           } else {
             await assertAgentAssignmentChangeAllowed(
               tx,
-              newTask.id,
+              newTask.id as TaskId,
               null,
-              currentUser.id,
+              currentUser.id as UserId,
             );
           }
         }
@@ -527,10 +527,10 @@ export async function updateTaskSingle(
         const { changes, agentChanges } = taskFieldChanges(currentState, updatedTask, sections);
         const agentWebhookDeliveryIds = Object.keys(agentChanges).length
           ? await persistAgentTaskUpdatedWebhook(tx, {
-              taskId: updatedTask.id,
+              taskId: updatedTask.id as TaskId,
               actor: {
-                userId: currentUser.id,
-                agentId: agentId ?? null,
+                userId: currentUser.id as UserId,
+                agentId: agentId as AgentId | null | undefined ?? null,
                 displayName: currentUser.displayName,
               },
               changes: agentChanges,
@@ -544,7 +544,7 @@ export async function updateTaskSingle(
               updatedEvent,
             )
           : [];
-        const analyticsKey = await enqueueAgentTaskCompletion(tx, currentState, updatedTask, agentId);
+        const analyticsKey = await enqueueAgentTaskCompletion(tx, currentState as typeof currentState & { projectId: ProjectId; sectionId: SectionId | null }, updatedTask as typeof updatedTask & { projectId: ProjectId; sectionId: SectionId | null }, agentId as AgentId | null | undefined);
         budget.remaining();
         return {
           analyticsKey,

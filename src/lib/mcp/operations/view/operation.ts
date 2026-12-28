@@ -4,6 +4,7 @@ import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
+import type { AgentId, ProjectId, UserId } from '@/lib/ids'
 
 import prisma from '@/lib/prisma'
 import { SortingMode, SortingOrder, SubtaskSetting, EmptySections, ViewVisibility } from '@prisma/client'
@@ -234,7 +235,7 @@ export async function POST(request: NextRequest) {
     if (!parsedBody.ok) return parsedBody.response
     const body = parsedBody.body
     const rawProjectId = body.project_id ?? body.projectId
-    const projectId = parseInt32Id(rawProjectId)
+    const projectId = parseInt32Id(rawProjectId) as ProjectId | null
     const title = typeof body.title === 'string' ? body.title.trim() : ''
 
     if (rawProjectId && projectId === null) return viewInputRefusal('project_id must be a positive integer', 'project_id')
@@ -277,9 +278,9 @@ export async function POST(request: NextRequest) {
       { request, operation: 'create_view', ctx, projectId, requestBody: body },
       async () => {
     const view = await createView({
-      agentId: ctx.agentId, teamScope: ctx.teamScope,
+      agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope,
       projectId,
-      userId: user.id,
+      userId: user.id as UserId,
       title,
       visibility: body.visibility,
       filters: body.filters,

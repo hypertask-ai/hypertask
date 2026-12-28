@@ -54,7 +54,7 @@ type AgentPatchBody = {
 
 export const agentLifecycleDeps: AgentLifecycleDeps = {
   mintToken: (userId, email, agentId, teamScope) =>
-    createMcpToken(userId, email, undefined, agentId, teamScope),
+    createMcpToken(userId as number as UserId, email, undefined, agentId as string as AgentId, teamScope),
   clearRuntime: (agentId) => clearAgentRuntimeSnapshot(agentId),
   credentialFields: (token) => agentTokenCredentialFields(token),
   resolveTeamScope: (userId, agent) => resolveAgentTeamScope(userId, agent),
@@ -268,7 +268,7 @@ export async function handlePatchAgentRequest(
       const selfJoin = ctx.agentId === agentId &&
         input.addProjectIds.length > 0 &&
         input.removeProjectIds.length === 0
-      const delegationError = selfJoin ? null : await checkAgentBoardDelegation(ctx, agentId, {
+      const delegationError = selfJoin ? null : await checkAgentBoardDelegation(ctx, agentId as AgentId, {
         addProjectIds: input.addProjectIds,
         removeProjectIds: input.removeProjectIds,
       })
@@ -346,8 +346,8 @@ export async function handlePatchAgentRequest(
       )
     }
     const result = await setOwnedAgentVisibility(
-      agentId,
-      ctx.user.id,
+      agentId as AgentId,
+      ctx.user.id as UserId,
       body.visibility,
       agentScope
     )

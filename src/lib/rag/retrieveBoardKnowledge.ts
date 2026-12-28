@@ -17,8 +17,8 @@ export interface BoardKnowledgeSearchInput {
   query: string;
   metadataFilters?: Record<string, unknown>;
   limit: number;
-  projectId?: ProjectId | number;
-  defaultProjectId?: ProjectId | number;
+  projectId?: ProjectId;
+  defaultProjectId?: ProjectId;
 }
 
 export interface BoardKnowledgePrincipal {
@@ -29,8 +29,8 @@ export interface BoardKnowledgePrincipal {
 export type BoardKnowledgeDocument =
   | {
       type: "task";
-      taskId: TaskId | number;
-      projectId: ProjectId | number;
+      taskId: TaskId;
+      projectId: ProjectId;
       ticketNumber: string;
       title: string;
       content: string;
@@ -39,9 +39,9 @@ export type BoardKnowledgeDocument =
     }
   | {
       type: "comment";
-      commentId: CommentId | number;
-      taskId: TaskId | number;
-      projectId: ProjectId | number;
+      commentId: CommentId;
+      taskId: TaskId;
+      projectId: ProjectId;
       ticketNumber: string;
       title: string;
       content: string;
@@ -219,8 +219,8 @@ export async function retrieveBoardKnowledge(
 
   const taskDocuments: BoardKnowledgeDocument[] = taskRows.map((row) => ({
     type: "task" as const,
-    taskId: Number(row.id),
-    projectId: row.projectId,
+    taskId: Number(row.id) as TaskId,
+    projectId: row.projectId as ProjectId,
     ticketNumber: row.ticketNumber,
     title: row.title,
     content: [
@@ -237,9 +237,9 @@ export async function retrieveBoardKnowledge(
   }));
   const commentDocuments: BoardKnowledgeDocument[] = commentRows.map((row) => ({
     type: "comment" as const,
-    commentId: Number(row.id),
-    taskId: Number(row.taskId),
-    projectId: row.projectId,
+    commentId: Number(row.id) as CommentId,
+    taskId: Number(row.taskId) as TaskId,
+    projectId: row.projectId as ProjectId,
     ticketNumber: row.taskTicketNumber,
     title: row.taskTitle,
     content: [

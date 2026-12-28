@@ -2,7 +2,7 @@ import type { BoardKnowledgePrincipal } from "@/lib/rag/retrieveBoardKnowledge";
 import { lockAgentMutationFence, lockTaskTeamScope } from "@/lib/mcp/tasks/agentMutationFence";
 import { chatContentScopeWhere } from "@/lib/agents/chatContentScope";
 import { sharedTeamAgentChatWhere } from "@/lib/agents/teamChat";
-import type { AgentId, UserId } from "@/lib/ids";
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
 import type { AgentRun, Prisma } from "@prisma/client";
 import {
   AgentRunNotActiveError,
@@ -39,7 +39,7 @@ async function recordRunHeartbeat(
   },
 ) {
   if (input.context.taskId != null) {
-    await lockAgentMutationFence(tx, input.context.taskId);
+    await lockAgentMutationFence(tx, input.context.taskId as TaskId);
   }
   if (input.access?.teamScope != null) {
     if (input.context.taskId != null) {

@@ -1,3 +1,4 @@
+import type { TaskId, UserId } from "@/lib/ids";
 import type { NextApiRequest, NextApiResponse } from "next";
 import prisma from "@/lib/prisma";
 import { canReadTaskNow } from "@/lib/access/canReadTaskNow";
@@ -177,7 +178,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     await sendEmail({
       to: recipient.email,
       from: "Hypertask <notifications@hypertask.ai>",
-      replyTo: createNotificationReplyAddress(taskId, userId),
+      replyTo: createNotificationReplyAddress(taskId as TaskId, userId as UserId),
       subject,
       html,
       headers: unsubscribeHeaders(userId, recipient.email),
@@ -216,7 +217,7 @@ async function sendFallback(userId: number, taskId: number, since?: string): Pro
   await sendEmail({
     to: body.recipient,
     from: `${body.sender} <notifications@hypertask.ai>`.trim(),
-    replyTo: createNotificationReplyAddress(taskId, userId),
+    replyTo: createNotificationReplyAddress(taskId as TaskId, userId as UserId),
     subject,
     html,
     headers: unsubscribeHeaders(userId, body.recipient),

@@ -15,7 +15,7 @@ import {
 } from "./githubPullRequests";
 
 interface PullRequestWebhookUpdate {
-  boardId: ProjectId | number;
+  boardId: ProjectId;
   ticketNumber?: string | null;
   repositoryOwner: string;
   repositoryName: string;
@@ -28,7 +28,7 @@ interface PullRequestWebhookUpdate {
   headSha: string;
   sourceUpdatedAt: Date;
   action: "opened" | "reopened" | "synchronize" | "closed";
-  actorUserId: UserId | number;
+  actorUserId: UserId;
 }
 
 interface CheckSuiteWebhookUpdate {
@@ -55,7 +55,7 @@ function activityData(activity: unknown): Record<string, unknown> | null {
 
 async function explicitUnlink(
   transaction: Transaction,
-  taskId: TaskId | number,
+  taskId: TaskId,
   input: Pick<PullRequestWebhookUpdate, "repositoryOwner" | "repositoryName" | "number">,
 ): Promise<boolean> {
   const latest = await transaction.comment.findFirst({
@@ -86,7 +86,7 @@ async function explicitUnlink(
 async function writePullRequestActivity(
   transaction: Transaction,
   input: {
-    taskId: TaskId | number;
+    taskId: TaskId;
     actor?: {
       id: number;
       displayName: string | null;
@@ -127,7 +127,7 @@ export async function syncPullRequestFromWebhook(
 ): Promise<{
   linked: number;
   updated: number;
-  taskIds: (TaskId | number)[];
+  taskIds: TaskId[];
   suppressed: boolean;
   stale?: boolean;
 }> {
@@ -147,8 +147,8 @@ export async function syncPullRequestFromWebhook(
     });
 
     const existingIdByTaskId = new Map(existingLinks.filter((l) => l.id).map((l) => [l.taskId, l.id] as const));
-    let taskIds = [...new Set(existingLinks.map((link) => link.taskId))];
-    const affectedTaskIds: (TaskId | number)[] = [];
+    let taskIds = [...new Set(existingLinks.map((link) => link.taskId as TaskId))];
+    const affectedTaskIds: TaskId[] = [];
     if (taskIds.length === 0) {
       const globallyLinked = await transaction.taskPullRequest.findUnique({
         where: {
@@ -178,10 +178,10 @@ export async function syncPullRequestFromWebhook(
         select: { id: true },
       });
       if (task) {
-        if (await explicitUnlink(transaction, task.id, input)) {
+        if (await explicitUnlink(transaction, task.id as TaskId, input)) {
           return { linked: 0, updated: 0, taskIds: [], suppressed: true };
         }
-        taskIds = [task.id];
+        taskIds = [task.id as TaskId];
       }
     }
     if (taskIds.length === 0) {
@@ -320,7 +320,7 @@ export async function syncPullRequestFromWebhook(
 
 export async function syncCheckSuiteFromWebhook(
   input: CheckSuiteWebhookUpdate,
-): Promise<{ updated: number; taskIds: (TaskId | number)[] }> {
+): Promise<{ updated: number; taskIds: TaskId[] }> {
   return prisma.$transaction(async (transaction) => {
     const pullRequests = await transaction.taskPullRequest.findMany({
       where: {
@@ -332,7 +332,7 @@ export async function syncCheckSuiteFromWebhook(
         task: { status: { not: "Deleted" } },
       },
     });
-    const taskIds: (TaskId | number)[] = [];
+    const taskIds: TaskId[] = [];
 
     for (const pullRequest of pullRequests) {
       await transaction.$queryRaw`
@@ -402,7 +402,7 @@ export async function syncCheckSuiteFromWebhook(
         data: { checkState },
       });
       await writePullRequestActivity(transaction, {
-        taskId: currentPullRequest.taskId,
+        taskId: currentPullRequest.taskId as TaskId,
         action: "state_changed",
         pullRequest: {
           url: updated.url,
@@ -415,7 +415,7 @@ export async function syncCheckSuiteFromWebhook(
           ),
         },
       });
-      taskIds.push(currentPullRequest.taskId);
+      taskIds.push(currentPullRequest.taskId as TaskId);
     }
 
     return { updated: taskIds.length, taskIds: [...new Set(taskIds)] };

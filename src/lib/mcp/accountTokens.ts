@@ -45,7 +45,7 @@ export function mintAccountMcpToken(
   user: { id: number; email: string },
   expiresInDays: number,
 ) {
-  const token = createMcpToken(user.id, user.email, `${expiresInDays}d`);
+  const token = createMcpToken(user.id as UserId, user.email, `${expiresInDays}d`);
   const decoded = jwt.decode(token) as jwt.JwtPayload;
   return {
     success: true as const,
@@ -72,6 +72,6 @@ export async function revokeAccountMcpToken(
     input.token as string,
     userId,
   );
-  await revokeOwnedTokenByJti(jti, userId, expiresAt);
+  await revokeOwnedTokenByJti(jti, userId as UserId, expiresAt);
   return { success: true as const, revoked_jti: jti };
 }

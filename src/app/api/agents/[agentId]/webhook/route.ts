@@ -66,14 +66,14 @@ export async function GET(
 ) {
   try {
     const session = await getSessionUser(request.headers);
-    const userId = session?.userId;
+    const userId = session?.userId as UserId | undefined;
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
         { status: 401 },
       );
     }
-    const { agentId } = await props.params;
+    const { agentId } = await props.params as { agentId: AgentId };
     return NextResponse.json(
       await manageAgentWebhook({ userId, agentId, action: "get" }),
     );
@@ -88,7 +88,7 @@ export async function PUT(
 ) {
   try {
     const session = await getSessionUser(request.headers);
-    const userId = session?.userId;
+    const userId = session?.userId as UserId | undefined;
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
@@ -109,7 +109,7 @@ export async function PUT(
     if (!parsed.success) {
       throw new AgentWebhookInputError("Request body must be a JSON object");
     }
-    const { agentId } = await props.params;
+    const { agentId } = await props.params as { agentId: AgentId };
     const result = await upsertAgentWebhook({
       userId,
       agentId,
@@ -127,7 +127,7 @@ export async function DELETE(
 ) {
   try {
     const session = await getSessionUser(request.headers);
-    const userId = session?.userId;
+    const userId = session?.userId as UserId | undefined;
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
@@ -140,7 +140,7 @@ export async function DELETE(
         { status: 403 },
       );
     }
-    const { agentId } = await props.params;
+    const { agentId } = await props.params as { agentId: AgentId };
     return NextResponse.json(
       await manageAgentWebhook({ userId, agentId, action: "delete" }),
     );
@@ -155,7 +155,7 @@ export async function POST(
 ) {
   try {
     const session = await getSessionUser(request.headers);
-    const userId = session?.userId;
+    const userId = session?.userId as UserId | undefined;
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
@@ -168,7 +168,7 @@ export async function POST(
         { status: 403 },
       );
     }
-    const { agentId } = await props.params;
+    const { agentId } = await props.params as { agentId: AgentId };
     const body: unknown = await readJsonBody(request);
     if (body === null) {
       throw new AgentWebhookInputError("Request body must be valid JSON");

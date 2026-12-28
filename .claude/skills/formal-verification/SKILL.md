@@ -31,7 +31,7 @@ Read every result, pass or fail, with the pstack `/statechart` skill. It turns e
 | seat-billing | `verification/formal/seat-billing/SeatBilling.tla` | `src/lib/syncSeatBilling.ts`, `src/lib/seatBillingLock.ts` | this branch |
 | webhook-retry | `verification/formal/webhook-retry/BoardWebhook.tla` | `src/lib/mcp/webhooks/outboxDelivery.ts`, `src/lib/mcp/webhooks/queue.ts`, `src/lib/mcp/webhooks/events.ts` | HTPR-9466 |
 | chat-send-queue | `verification/formal/chat-send-queue/ChatSendQueue.tla` | `src/lib/aiChat/sessionMessageQueue.ts`, `src/lib/aiChat/queuedMessageOrder.ts`, `src/hooks/MultiPages/AIChat/aiChatSend.ts`, `src/hooks/MultiPages/AIChat/useAiChatSessions.ts`, `src/app/api/ai-chat/add-message/route.ts`, `src/app/api/mcp/chat/pending/route.ts` | HTPR-9617 |
-| code-mode-sandbox | `verification/formal/code-mode-sandbox/CodeModeSandbox.tla` | `src/lib/mcp-server/code-mode.ts`, `src/lib/mcp-server/code-sandbox.ts`, `src/lib/mcp-server/code-sandbox-host.ts`, `src/lib/mcp-server/code-sandbox-worker.ts` | HTPR-11242 |
+| code-mode-sandbox | `verification/formal/code-mode-sandbox/CodeModeSandbox.tla` | `src/lib/mcp-server/code-mode.ts`, `src/lib/mcp-server/code-sandbox.ts`, `src/lib/mcp-server/code-sandbox-host.ts`, `src/lib/mcp-server/code-sandbox-worker.ts` | HTPR-11255 |
 
 ### seat-billing
 

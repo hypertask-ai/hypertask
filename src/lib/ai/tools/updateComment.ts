@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { tool } from "ai";
 import { inlineAgentImageFields } from "./schemas";
@@ -61,7 +62,7 @@ export function createUpdateCommentTool(context: ToolContext) {
         if (!comment.task) {
           return { success: false, error: "Comment is not attached to a task" };
         }
-        if (!userHasProjectAccess(comment.task.project, user.id)) {
+        if (!userHasProjectAccess(comment.task.project, user.id as UserId)) {
           return {
             success: false,
             error: "Permission denied",
@@ -77,7 +78,7 @@ export function createUpdateCommentTool(context: ToolContext) {
         }
 
         const mentionError = await validateMentionUsers(
-          comment.task.projectId,
+          comment.task.projectId as ProjectId,
           input.mentions
         );
         if (mentionError) {
@@ -115,7 +116,7 @@ export function createUpdateCommentTool(context: ToolContext) {
         const updatedComment = await prisma.comment.findUnique({
           relationLoadStrategy: "join",
           where: { id: input.comment_id },
-          include: commentInclude(user.id, comment.task.projectId),
+          include: commentInclude(user.id as UserId, comment.task.projectId as ProjectId),
         });
 
         void broadcastTaskComment(comment.task.id, { originUserId: user.id });
@@ -125,8 +126,8 @@ export function createUpdateCommentTool(context: ToolContext) {
           comment: updatedComment
             ? mapCommentToResponse(
               updatedComment,
-              user.id,
-              comment.task.projectId
+              user.id as UserId,
+              comment.task.projectId as ProjectId
             )
             : { id: input.comment_id, text: sanitizedText },
         };
@@ -134,8 +135,8 @@ export function createUpdateCommentTool(context: ToolContext) {
           updatedCommentPayload.comment = applyDurableCommentAttribution(
             updatedCommentPayload.comment,
             updatedComment,
-            user.id,
-            comment.task.projectId
+            user.id as UserId,
+            comment.task.projectId as ProjectId
           );
         }
         return sanitizeForJson(updatedCommentPayload);

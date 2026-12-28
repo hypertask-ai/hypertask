@@ -9,6 +9,7 @@ import { type InboxQueryPayload, type InboxTabMeta, isAIChatElementFocused } fro
 import { shouldPreserveNativeInboxTab } from "@/lib/inboxKeyboardNavigation";
 import { getInitialInboxSplitIndex } from "@/lib/inboxSplitSettings";
 import { matchesInboxSearch, resolveInboxGoTarget, resolveInboxTabTarget } from "@/app/inbox/inboxHelpers";
+import type { UserId } from "@/lib/ids";
 import { getLearnTutorialStorageKey, LEARN_TUTORIAL_STATE_UPDATED_EVENT, parseLearnTutorialState } from "@/lib/tutorial/learnTutorialState";
 import { updateInboxOptimistically } from "@/lib/inboxSync/optimistic";
 import type { Pages } from "@/hooks/MultiPages/Route/useHypertasksNavigate";
@@ -95,7 +96,7 @@ export const useInboxVisibleNotifications = ({ notifications, inboxSearch, userI
       return;
     }
     const readTutorialTargets = () => {
-      const state = parseLearnTutorialState(window.sessionStorage.getItem(getLearnTutorialStorageKey(userId)));
+      const state = parseLearnTutorialState(window.sessionStorage.getItem(getLearnTutorialStorageKey(userId as UserId)));
       setTutorialInboxNotificationIds(new Set(state?.tutorialInboxTargets.map(({ notificationId }) => notificationId) ?? []));
     };
     readTutorialTargets();

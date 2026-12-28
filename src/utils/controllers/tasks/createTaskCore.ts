@@ -9,6 +9,7 @@ import { assertBoardTakesNewTickets } from '@/utils/controllers/projects/archive
 import { PriorityConstants, EstimateConstants } from '@/lib/constants/constants';
 import { autoAssignForSection } from '@/utils/controllers/assignees/autoAssignForSection';
 import { createTaskWithBoardWebhookOutbox, createProvisionedTaskWithBoardWebhookOutbox } from '@/lib/mcp/webhooks/taskEvents';
+import type { AgentId, TaskId, UserId } from '@/lib/ids';
 import type { CreationChannel } from '@/lib/telemetry/savedWork';
 import { publishBoardWebhookDeliveries } from '@/lib/mcp/webhooks/outbox';
 import {
@@ -74,7 +75,7 @@ async function createTaskCoreWithWriter(options: CreateTaskCoreOptions, writeTas
         labelIds,
         createDrafts = true,
         updateTeamActivity = true
-    } = options;
+    } = options as CreateTaskCoreOptions & { userId: UserId; agentId?: AgentId | null };
 
     const descriptionContent = normalizeBlockHtml(description);
     const board = await prisma.project.findUnique({
@@ -180,7 +181,7 @@ async function createTaskCoreWithWriter(options: CreateTaskCoreOptions, writeTas
                 }
             }
         });
-        await persistAgentTaskCreatedPending(tx, created.id);
+        await persistAgentTaskCreatedPending(tx, created.id as TaskId);
         const description_ = await upsertTaskDescription({
             taskId: created.id,
             creatorId: userId,
@@ -211,7 +212,7 @@ async function createTaskCoreWithWriter(options: CreateTaskCoreOptions, writeTas
             }
         };
     }, creationChannel, null, projectId);
-    const newTask = createdTask.result;
+    const newTask = createdTask.result as typeof createdTask.result & { id: TaskId };
     const boardWebhookDeliveryIds = createdTask.boardWebhookDeliveryIds;
     await publishBoardWebhookDeliveries(boardWebhookDeliveryIds);
 

@@ -84,7 +84,7 @@ const createLabel: TaskWriteRoute = async (request) => {
     if (body.taskId == null) {
       return NextResponse.json({ message: "taskId is required" }, { status: 400 });
     }
-    const taskId = taskIdSchema.parse(body.taskId);
+    const taskId = taskIdSchema.parse(body.taskId) as TaskId;
     const { createdLabel, taskLabels, agentWebhookDeliveryIds } =
       await prisma.$transaction(async (tx) => {
         const lockedTasks = await tx.$queryRaw<Array<{ id: TaskId | number; projectId: ProjectId | number }>>`
@@ -128,7 +128,7 @@ const createLabel: TaskWriteRoute = async (request) => {
         });
         const agentWebhookDeliveryIds = await persistAgentTaskUpdatedWebhook(tx, {
           taskId,
-          actor: { userId: userObj.id, displayName: userObj.displayName },
+          actor: { userId: userObj.id as UserId, displayName: userObj.displayName },
           changes: {
             labels: {
               from: labelsBefore.map(({ label }) => ({ id: label.id, value: label.value })),

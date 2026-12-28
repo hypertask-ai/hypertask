@@ -1,3 +1,4 @@
+import type { TaskId, UserId } from "@/lib/ids";
 import { BoardCardDataProvider } from "../KanbanTaskComponents/BoardCardData";
 import dynamic from "next/dynamic";
 import { useFlag } from "@/hooks/useFlag";
@@ -525,7 +526,7 @@ const HomePage = ({
 
       if (currentUser?.id) {
         for (const task of successes) {
-          refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, task.id, {
+          refreshTaskDetailReadAfterWrite(queryClient, currentUser.id as UserId, task.id as TaskId, {
             status: "Archive",
           });
         }

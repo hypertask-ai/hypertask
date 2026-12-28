@@ -1,5 +1,6 @@
 import type { OAuthAuthorizationCode, Prisma } from "@prisma/client";
 import { z } from "zod";
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { decryptSecret, encryptSecret } from "@/lib/crypto/byokCipher";
 import {
@@ -12,7 +13,7 @@ type PairedGrant = Pick<OAuthAuthorizationCode, "code" | "user_id" | "agent_id" 
 export async function pendingBrowserDevicePairing(ownerId: number, browserSecret: string) {
   if (!deviceSecretSchema.safeParse(browserSecret).success) return null;
   try {
-    await requireDevicePairingEnabled(ownerId);
+    await requireDevicePairingEnabled(ownerId as UserId);
     return await prisma.devicePairing.findFirst({
       where: { ownerId, browserHash: deviceHash(browserSecret), state: "PENDING", expiresAt: { gt: new Date() } },
       orderBy: { createdAt: "desc" },
@@ -27,7 +28,7 @@ export async function approveOAuthDevicePairing(input: {
   redirectUri: string; challenge: string; clientName: string;
 }) {
   if (!deviceSecretSchema.safeParse(input.challenge).success) throw new DevicePairingError("invalid_grant");
-  const flow = await ownedDevicePairing(input.ownerId, input.browserSecret, input.flowId);
+  const flow = await ownedDevicePairing(input.ownerId as UserId, input.browserSecret, input.flowId);
   if (flow.expiresAt <= new Date()) throw new DevicePairingError("expired_token");
   const changed = await prisma.devicePairing.updateMany({
     where: { id: flow.id, state: "PENDING", expiresAt: { gt: new Date() } },
@@ -40,7 +41,7 @@ export async function approveOAuthDevicePairing(input: {
   if (changed.count !== 1 && (flow.oauthClientId !== input.clientId || flow.oauthRedirectUri !== input.redirectUri || flow.challenge !== input.challenge)) {
     throw new DevicePairingError("invalid_grant");
   }
-  const failure = await approveDevicePairing(input.ownerId, input.browserSecret, flow.id).then(() => null, (error: unknown) => ({ error }));
+  const failure = await approveDevicePairing(input.ownerId as UserId, input.browserSecret, flow.id).then(() => null, (error: unknown) => ({ error }));
   if (failure && changed.count === 1) {
     await prisma.devicePairing.updateMany({
       where: { id: flow.id, state: "CLAIMED", challenge: input.challenge },
@@ -48,14 +49,14 @@ export async function approveOAuthDevicePairing(input: {
     }).catch(() => undefined);
   }
   if (failure) throw failure.error;
-  const approved = await ownedDevicePairing(input.ownerId, input.browserSecret, flow.id);
+  const approved = await ownedDevicePairing(input.ownerId as UserId, input.browserSecret, flow.id);
   if (!approved.agentId || approved.state !== "APPROVED") throw new DevicePairingError("invalid_grant");
   return approved;
 }
 
 export async function deliverDeviceOAuthCredential(tx: Prisma.TransactionClient, grant: PairedGrant, generation: string, accessToken: string) {
   if (!grant.devicePairingId || !grant.agent_id) throw new DevicePairingError("invalid_grant");
-  await requireDevicePairingEnabled(grant.user_id);
+  await requireDevicePairingEnabled(grant.user_id as UserId);
   const now = new Date();
   const flow = await tx.devicePairing.findUnique({ where: { id: grant.devicePairingId } });
   if (!flow || flow.expiresAt <= now) throw new DevicePairingError("expired_token");
@@ -74,7 +75,7 @@ export async function deliverDeviceOAuthCredential(tx: Prisma.TransactionClient,
 }
 
 export async function replayDeviceOAuthCredential(grant: PairedGrant, generation: string) {
-  await requireDevicePairingEnabled(grant.user_id);
+  await requireDevicePairingEnabled(grant.user_id as UserId);
   const flow = await prisma.devicePairing.findFirst({
     where: {
       id: grant.devicePairingId ?? "", ownerId: grant.user_id, agentId: grant.agent_id,

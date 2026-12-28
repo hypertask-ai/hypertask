@@ -168,7 +168,7 @@ const deliverCompletedExecution = async (
   if (delivery === "busy") return false;
   await markHeartbeatNotificationDelivered(state.executionId);
   if (delivery === "created") {
-    void broadcastInboxChange(state.userId, { originUserId: state.userId });
+    void broadcastInboxChange(state.userId as UserId, { originUserId: state.userId as UserId });
   }
   return true;
 };
@@ -186,7 +186,7 @@ const deliverAllowanceExhaustedNotice = async (
     content: teamId ? ALLOWANCE_NOTICE + allowanceTeamStamp(teamId) : ALLOWANCE_NOTICE,
   });
   if (delivery === "created") {
-    void broadcastInboxChange(agent.userId, { originUserId: agent.userId });
+    void broadcastInboxChange(agent.userId as UserId, { originUserId: agent.userId as UserId });
   }
 };
 
@@ -201,7 +201,7 @@ const deliverReconciliationNotice = async (state: HeartbeatExecutionState) => {
   if (delivery === "busy") return false;
   await markHeartbeatNotificationDelivered(state.executionId);
   if (delivery === "created") {
-    void broadcastInboxChange(state.userId, { originUserId: state.userId });
+    void broadcastInboxChange(state.userId as UserId, { originUserId: state.userId as UserId });
   }
   return true;
 };
@@ -238,8 +238,8 @@ const recoverPriorExecution = async (
         });
         if (delivery === "busy") return "pending";
         if (delivery === "created") {
-          void broadcastInboxChange(agent.userId, {
-            originUserId: agent.userId,
+          void broadcastInboxChange(agent.userId as UserId, {
+            originUserId: agent.userId as UserId,
           });
         }
         return delivery === "created" ? "delivered" : "clear";
@@ -315,8 +315,8 @@ const recoverPriorExecution = async (
         });
         if (delivery === "busy") return "pending";
         if (delivery === "created") {
-          void broadcastInboxChange(agent.userId, {
-            originUserId: agent.userId,
+          void broadcastInboxChange(agent.userId as UserId, {
+            originUserId: agent.userId as UserId,
           });
         }
         failures.push(

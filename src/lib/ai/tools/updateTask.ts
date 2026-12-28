@@ -1,8 +1,9 @@
+import type { TaskId } from "@/lib/ids";
 import { getUpdateTaskSchema } from "./updateTaskSchema";
 import { createTaskUpdater } from "./updateOneTask";
 import { tool } from "ai";
 
-import { resolveBulkTaskTargets, updateTasksNeedConfirmation, buildBulkOperationKey, bulkOperationSubjectKeys } from "@/app/api/ai/chat/stream/bulkTools";
+import { type BulkTaskIdentifierInput, resolveBulkTaskTargets, updateTasksNeedConfirmation, buildBulkOperationKey, bulkOperationSubjectKeys } from "@/app/api/ai/chat/stream/bulkTools";
 import prisma from "@/lib/prisma";
 
 import { buildMcpTaskUrl } from "@/lib/mcp/boards/links";
@@ -36,7 +37,7 @@ export function createUpdateTaskTool(context: ToolContext) {
         ]);
         const updateOneTask = createTaskUpdater(context, input);
 
-        const targets = resolveBulkTaskTargets(input);
+        const targets = resolveBulkTaskTargets(input as typeof input & BulkTaskIdentifierInput);
         const resolvedTargets = await Promise.all(
           targets.map(async (identifier) => ({
             identifier,
@@ -120,7 +121,7 @@ export function createUpdateTaskTool(context: ToolContext) {
         if (needsConfirmation) {
           const operationSubjects = operationTargets.map(({ identifier, resolution }) => ({
             identifier,
-            resolvedTaskId: resolution.task?.id ?? null,
+            resolvedTaskId: resolution.task?.id as TaskId | undefined ?? null,
           }));
           if (
             await requireCrossMessageConfirmation({

@@ -1,4 +1,5 @@
 
+import type { ProjectId, UserId } from "@/lib/ids";
 import { IProject, IProjectsAll, IUser } from "@/models/model";
 import {
   type BoardTasksPayload,
@@ -175,8 +176,8 @@ export const revokeBoardAccess = async ({
       return false;
     });
   const stubWritten = (await writeStub()) || (await writeStub());
-  if (!stubWritten) persistBoardRevocationFallback(accountId, projectId);
-  recordBoardRevocationTombstone(accountId, projectId);
+  if (!stubWritten) persistBoardRevocationFallback(accountId as UserId, projectId as ProjectId);
+  recordBoardRevocationTombstone(accountId as UserId, projectId as ProjectId);
   if (stillRevokingActiveBoard()) router.replace("/");
 };
 
@@ -193,16 +194,16 @@ let projectsAuthorizationRequestSequence = 0;
 const nextProjectsAuthorizationRequestId = (): string =>
   `projects-all-${++projectsAuthorizationRequestSequence}`;
 
-export const normalizeRequestedProjectId = (value: unknown): number | null => {
+export const normalizeRequestedProjectId = (value: unknown): ProjectId | null => {
   const projectId = Number(value);
-  return Number.isInteger(projectId) && projectId > 0 ? projectId : null;
+  return Number.isInteger(projectId) && projectId > 0 ? projectId as ProjectId : null;
 };
 
 export type ProjectsAuthorizationContext = {
   generation: number;
   requestId: string;
-  accountId: number;
-  projectId: number | null;
+  accountId: UserId;
+  projectId: ProjectId | null;
   queryUpdateCountAtAuthorization: number;
   isCurrent: () => boolean;
 };
@@ -286,7 +287,7 @@ export const useGetAllBoards = (
       | ProjectsAuthorizationDecision
       | Promise<ProjectsAuthorizationDecision>;
     onActiveBoardAuthorized?: (
-      projectId: number,
+      projectId: ProjectId,
       context: ProjectsAuthorizationContext,
     ) => void | boolean | Promise<void | boolean>;
     onActiveBoardDenied?: (
@@ -350,7 +351,7 @@ export const useGetAllBoards = (
       signal.addEventListener("abort", () => recoverAbortedProjectsAll(queryClient), { once: true });
       const generation = ++requestGenerationRef.current;
       const requestId = nextProjectsAuthorizationRequestId();
-      const requestAccountId = user.id;
+      const requestAccountId = user.id as UserId;
       const requestProjectId = normalizeRequestedProjectId(slugs);
       const requestScopeKey = `${requestAccountId}:${requestProjectId ?? "none"}`;
       inFlightRequestRef.current = {

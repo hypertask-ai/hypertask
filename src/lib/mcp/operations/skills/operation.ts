@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
       throw new RefusalError({ status: 403, reason: "forbidden", message: "Account-global skills access denied" });
     }
     const accessPromise = projectId
-      ? assertProjectAccess(userId, projectId, ctx.agentId, ctx.teamScope)
+      ? assertProjectAccess(userId as UserId, projectId as ProjectId, ctx.agentId as AgentId | null | undefined, ctx.teamScope)
       : Promise.resolve();
 
     const skillsPromise = prisma.aI_Skill.findMany({
@@ -103,7 +104,7 @@ export async function POST(request: NextRequest) {
       async () => {
     try {
     const skill = ctx.teamScope != null
-      ? await withScopedProjectWrite({ userId, agentId: ctx.agentId, teamScope: ctx.teamScope }, scope.projectId!, write)
+      ? await withScopedProjectWrite({ userId, agentId: ctx.agentId, teamScope: ctx.teamScope }, scope.projectId! as ProjectId, write)
       : await write(prisma);
     return NextResponse.json({ success: true, skill }, { status: 201 });
     } catch (error) {

@@ -174,7 +174,7 @@ async function createTask(
   }
 
   const labels = optionalStringArray(params.labels);
-  if (labels.length) await setTaskLabels(result.task.id, project.id, labels, actor.user);
+  if (labels.length) await setTaskLabels(result.task.id as TaskId, project.id as ProjectId, labels, actor.user);
 
   const assigneeRef = optionalString(params.assignee);
   if (assigneeRef) {
@@ -340,7 +340,7 @@ async function moveTask(
   );
   if (result.status !== 200) throw new Error("Task move failed");
   void broadcastBoardChange(task.projectId, { originUserId: actor.user.id });
-  void broadcastTaskChange(task.id, { originUserId: actor.user.id });
+  void broadcastTaskChange(task.id, { originUserId: actor.user.id as UserId });
   return confirmBlock(`Moved ${task.ticketNumber} to ${section.section_title}.`);
 }
 
@@ -415,7 +415,7 @@ async function addFollower(
       return errorBlock(body.message || "Could not add the follower.");
     }
   }
-  void broadcastTaskChange(task.id, { originUserId: actor.user.id });
+  void broadcastTaskChange(task.id, { originUserId: actor.user.id as UserId });
   return confirmBlock(
     `${remove ? "Removed" : "Added"} ${target.displayName || target.email} ${remove ? "from" : "to"} ${task.ticketNumber} followers.`,
   );
@@ -480,7 +480,7 @@ async function updateTask(
     void sendNotificationForTask(actor.user.id, "TaskDueDate", task.id, task.projectId);
   }
   void broadcastBoardChange(task.projectId, { originUserId: actor.user.id });
-  void broadcastTaskChange(task.id, { originUserId: actor.user.id });
+  void broadcastTaskChange(task.id, { originUserId: actor.user.id as UserId });
   return confirmBlock(`Updated ${task.ticketNumber}.`);
 }
 
@@ -589,7 +589,7 @@ async function archiveInbox(actor: SlackActor, notificationId: number): Promise<
     where: { id: notification.id },
     data: { status: "Archive", archivedAt: new Date() },
   });
-  void broadcastInboxChange(actor.user.id, { originUserId: actor.user.id });
+  void broadcastInboxChange(actor.user.id as UserId, { originUserId: actor.user.id as UserId });
   return confirmBlock("Notification archived.");
 }
 

@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { applyView } from "@/lib/mcp/views/services";
@@ -17,7 +18,7 @@ export function createSwitchViewTool(context: ToolContext) {
       }),
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_switch_view");
-        const result = await applyView({ viewId: input.view_id, userId: user.id });
+        const result = await applyView({ viewId: input.view_id, userId: user.id as UserId });
         return sanitizeForJson({ success: true, ...result });
       }),
     }),

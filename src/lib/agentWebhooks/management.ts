@@ -36,8 +36,8 @@ export class AgentWebhookInputError extends Error {
 
 export function serializeAgentWebhookSubscription(sub: {
   id: string;
-  agentId: AgentId | string;
-  projectId: ProjectId | number | null;
+  agentId: AgentId;
+  projectId: ProjectId | null;
   url: string;
   secret: string;
   authHeaderName?: string | null;
@@ -90,7 +90,7 @@ export function serializeAgentWebhookDelivery(delivery: {
   };
 }
 
-export async function assertAgentWebhookOwner(userId: UserId | number, agentId: AgentId | string, principal?: BoardKnowledgePrincipal) {
+export async function assertAgentWebhookOwner(userId: UserId, agentId: AgentId, principal?: BoardKnowledgePrincipal) {
   const agent = await prisma.agent.findFirst({
     where: { id: agentId, userId, revokedAt: null, ...(principal?.teamScope != null ? agentWithinTeamWhere(principal.teamScope.teamId) : {}) },
     select: { id: true },
@@ -102,10 +102,10 @@ export async function assertAgentWebhookOwner(userId: UserId | number, agentId: 
 }
 
 export async function validateAgentWebhookProject(input: {
-  userId: UserId | number;
-  agentId: AgentId | string;
+  userId: UserId;
+  agentId: AgentId;
   principal?: BoardKnowledgePrincipal;
-  projectId: ProjectId | number | null;
+  projectId: ProjectId | null;
 }) {
   if (input.projectId != null && (!Number.isSafeInteger(input.projectId) || input.projectId <= 0 || input.projectId > 2_147_483_647)) {
     throw new AgentWebhookInputError("projectId must be a positive integer or null", "projectId");
@@ -128,8 +128,8 @@ export async function validateAgentWebhookProject(input: {
 }
 
 export async function upsertAgentWebhook(input: {
-  userId: UserId | number;
-  agentId: AgentId | string;
+  userId: UserId;
+  agentId: AgentId;
   principal?: BoardKnowledgePrincipal;
   body: Record<string, unknown>;
 }) {
@@ -171,7 +171,7 @@ export async function upsertAgentWebhook(input: {
       ? undefined
       : input.body.projectId === null
         ? null
-        : Number(input.body.projectId);
+        : Number(input.body.projectId) as ProjectId;
   if (requestedProjectId !== undefined) {
     await validateAgentWebhookProject({
       userId: input.userId,
@@ -257,7 +257,7 @@ export async function upsertAgentWebhook(input: {
 
   return {
     subscription: {
-      ...serializeAgentWebhookSubscription(subscription),
+      ...serializeAgentWebhookSubscription(subscription as typeof subscription & { agentId: AgentId; projectId: ProjectId | null }),
       events: subscription.events.filter((event) =>
         availableEvents.includes(event as (typeof availableEvents)[number]),
       ),
@@ -278,8 +278,8 @@ export type AgentWebhookManagementAction =
   | "delete";
 
 export async function manageAgentWebhook(input: {
-  userId: UserId | number;
-  agentId: AgentId | string;
+  userId: UserId;
+  agentId: AgentId;
   principal?: BoardKnowledgePrincipal;
   action: AgentWebhookManagementAction;
   url?: unknown;
@@ -326,7 +326,7 @@ export async function manageAgentWebhook(input: {
   });
 
   if (subscription && input.principal?.teamScope != null) {
-    await validateAgentWebhookProject({ userId: input.userId, agentId: input.agentId, projectId: subscription.projectId, principal: input.principal });
+    await validateAgentWebhookProject({ userId: input.userId, agentId: input.agentId, projectId: subscription.projectId as ProjectId | null, principal: input.principal });
     const allowed = await Promise.all(subscription.deliveries.map(async (delivery) => await webhookCredentialAllows(input.agentId, delivery.payload, subscription, prisma, input.principal) ? delivery : null));
     subscription.deliveries = allowed.filter((delivery): delivery is NonNullable<typeof delivery> => delivery !== null);
   }
@@ -343,7 +343,7 @@ export async function manageAgentWebhook(input: {
       deliveryContract: AGENT_WEBHOOK_DELIVERY_CONTRACT,
       subscription: subscription
         ? {
-            ...serializeAgentWebhookSubscription(subscription),
+            ...serializeAgentWebhookSubscription(subscription as typeof subscription & { agentId: AgentId; projectId: ProjectId | null }),
             events: subscription.events.filter((event) =>
               availableEvents.includes(event as (typeof availableEvents)[number]),
             ),
@@ -389,7 +389,7 @@ export async function manageAgentWebhook(input: {
     const deliveryId = await createAgentWebhookTestDelivery({
       subscriptionId: subscription.id,
       agentId: input.agentId,
-      projectId: subscription.projectId,
+      projectId: subscription.projectId as ProjectId | null,
     });
     return {
       success: true,

@@ -1,3 +1,4 @@
+import type { TaskId, UserId } from "@/lib/ids";
 import { postJsonWithResponse } from "@/lib/httpClient";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
@@ -16,7 +17,7 @@ export function useTaskDetailModalActions(getContext: () => TaskDetailContext) {
       updateActiveItemAndItemInView(currentTask.id);
     setShowPriorityModal((prev) => !prev);
     if (refresh) {
-      if (currentUser?.id && currentTask?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, currentTask.id);
+      if (currentUser?.id && currentTask?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id as UserId, currentTask.id as TaskId);
       queryClient.refetchQueries({ queryKey: [taskDetailConfig.queryKeys.priority, activeItem] });
     }
   };
@@ -35,7 +36,7 @@ export function useTaskDetailModalActions(getContext: () => TaskDetailContext) {
       updateActiveItemAndItemInView(currentTask.id);
     setShowEstimateModal((prev) => !prev);
     if (refresh) {
-      if (currentUser?.id && currentTask?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, currentTask.id);
+      if (currentUser?.id && currentTask?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id as UserId, currentTask.id as TaskId);
       queryClient.refetchQueries({ queryKey: [taskDetailConfig.queryKeys.estimate, activeItem] });
     }
   };
@@ -69,7 +70,7 @@ export function useTaskDetailModalActions(getContext: () => TaskDetailContext) {
           projectId: currentTask.projectId,
           status: "Deleted",
         });
-      if (currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, currentTask.id, { status: taskDetailConfig.taskStatus.deleted });
+      if (currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id as UserId, currentTask.id as TaskId, { status: taskDetailConfig.taskStatus.deleted });
       console.log("🚀 ~ deleteTask ~ response:", response);
       setCurrentTask((old) => {
         if (!old) return old;
@@ -107,7 +108,7 @@ export function useTaskDetailModalActions(getContext: () => TaskDetailContext) {
       try {
         const response = await postJsonWithResponse(taskDetailConfig.apiEndpoints.unfollowTask, { id });
         if (response.status === taskDetailConfig.httpStatus.ok) {
-          if (currentUser?.id && currentTask?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, currentTask.id);
+          if (currentUser?.id && currentTask?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id as UserId, currentTask.id as TaskId);
           queryClient.refetchQueries({
             queryKey: [followerKeyPrefix, currentTask?.id],
           });

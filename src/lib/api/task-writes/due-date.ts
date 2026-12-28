@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { taskWriteRoute } from "./route";
@@ -79,7 +80,7 @@ export const POST = taskWriteRoute({
       if (status === 200) {
         void broadcastBoardChange(task?.projectId, { originUserId: userObj.id });
         void broadcastTaskChange(task?.id ?? Number(taskId), {
-          originUserId: userObj.id,
+          originUserId: userObj.id as UserId,
         });
       }
 

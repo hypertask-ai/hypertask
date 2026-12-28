@@ -35,7 +35,7 @@ const agentLabelRefs = (
 export class TaskProjectScopeError extends RefusalError {
     readonly statusCode = 404;
 
-    constructor(taskId: TaskId | number) {
+    constructor(taskId: TaskId) {
         super({ status: 404, reason: 'not_found', message: `Task ${taskId} was not found in the requested project` });
         this.name = 'TaskProjectScopeError';
     }
@@ -43,14 +43,14 @@ export class TaskProjectScopeError extends RefusalError {
 
 async function emitAgentLabelChangeWebhook(
     tx: Prisma.TransactionClient,
-    taskId: TaskId | number,
+    taskId: TaskId,
     userObj: { id: number; displayName?: string | null },
     before: Array<{ label: { id: string; value: string | null } }>,
     after: Array<{ label: { id: string; value: string | null } }>,
 ): Promise<string[]> {
     return persistAgentTaskUpdatedWebhook(tx, {
         taskId,
-        actor: { userId: userObj.id, displayName: userObj.displayName },
+        actor: { userId: userObj.id as UserId, displayName: userObj.displayName },
         changes: {
             labels: {
                 from: agentLabelRefs(before),
@@ -124,7 +124,7 @@ export async function validateProjectAccess(
 }
 
 export async function validateParentTask(
-    projectId: ProjectId | number,
+    projectId: ProjectId,
     parentTaskId?: number
 ): Promise<{ error: null } | { error: { status: number; message: string } }> {
     if (!parentTaskId) return { error: null };
@@ -142,9 +142,9 @@ export async function validateParentTask(
 }
 
 export async function getSectionForTask(
-    projectId: ProjectId | number,
-    sectionId?: SectionId | number,
-    userId?: UserId | number
+    projectId: ProjectId,
+    sectionId?: SectionId,
+    userId?: UserId
 ): Promise<{ section: any; error: null } | { section: null; error: { status: number; message: string } }> {
     let section;
 
@@ -249,7 +249,7 @@ export function matchLabelIds(
 }
 
 export async function resolveLabelIds(
-    projectId: ProjectId | number,
+    projectId: ProjectId,
     labels: (string | number)[]
 ): Promise<string[]> {
     if (labels.length === 0) return [];
@@ -269,13 +269,13 @@ export async function resolveLabelIds(
 
 async function assertTaskBelongsToProject(
     tx: Prisma.TransactionClient,
-    taskId: TaskId | number,
-    projectId: ProjectId | number,
-    userId: UserId | number,
-    agentId?: AgentId | string | null,
+    taskId: TaskId,
+    projectId: ProjectId,
+    userId: UserId,
+    agentId?: AgentId | null,
     teamScope?: AgentTokenTeamScope | null,
 ): Promise<void> {
-    const rows = await tx.$queryRaw<Array<{ projectId: ProjectId | number }>>`
+    const rows = await tx.$queryRaw<Array<{ projectId: ProjectId }>>`
         SELECT "projectId"
         FROM "Task"
         WHERE "id" = ${taskId}
@@ -288,8 +288,8 @@ async function assertTaskBelongsToProject(
 }
 
 export async function setTaskLabels(
-    taskId: TaskId | number,
-    projectId: ProjectId | number,
+    taskId: TaskId,
+    projectId: ProjectId,
     labelIds: (string | number)[],
     userObj: { id: number; email: string; displayName?: string | null; photoURL?: string | null },
     fromAgent?: ActingAgent | null,
@@ -297,7 +297,7 @@ export async function setTaskLabels(
 ): Promise<void> {
     const resolvedIds = await resolveLabelIds(projectId, labelIds);
     const deliveryIds = await prisma.$transaction(async (tx) => {
-        await assertTaskBelongsToProject(tx, taskId, projectId, userObj.id, fromAgent?.id, teamScope);
+        await assertTaskBelongsToProject(tx, taskId, projectId, userObj.id as UserId, fromAgent?.id as AgentId | undefined, teamScope);
         const existingTaskLabels = await tx.taskLabel.findMany({
             relationLoadStrategy: "join",
             where: { taskId },
@@ -354,7 +354,7 @@ export async function setTaskLabels(
         });
         return emitAgentLabelChangeWebhook(
             tx,
-            taskId,
+            taskId as TaskId,
             userObj,
             existingTaskLabels,
             finalTaskLabels,
@@ -368,8 +368,8 @@ export async function setTaskLabels(
 }
 
 export async function mutateTaskLabels(
-    taskId: TaskId | number,
-    projectId: ProjectId | number,
+    taskId: TaskId,
+    projectId: ProjectId,
     changes: {
         add?: (string | number)[];
         remove?: (string | number)[];
@@ -384,7 +384,7 @@ export async function mutateTaskLabels(
     const removeIds = await resolveLabelIds(projectId, changes.remove ?? []);
     const skipIfPresentIds = await resolveLabelIds(projectId, changes.skipIfPresent ?? []);
     const deliveryIds = await prisma.$transaction(async (tx) => {
-        await assertTaskBelongsToProject(tx, taskId, projectId, userObj.id, fromAgent?.id, teamScope);
+        await assertTaskBelongsToProject(tx, taskId, projectId, userObj.id as UserId, fromAgent?.id as AgentId | undefined, teamScope);
         const existing = await tx.taskLabel.findMany({
             relationLoadStrategy: "join",
             where: { taskId },
@@ -442,7 +442,7 @@ export async function mutateTaskLabels(
         });
         return emitAgentLabelChangeWebhook(
             tx,
-            taskId,
+            taskId as TaskId,
             userObj,
             existing,
             finalTaskLabels,
@@ -456,22 +456,22 @@ export async function mutateTaskLabels(
 }
 
 export async function createTask(data: {
-    projectId: ProjectId | number;
+    projectId: ProjectId;
     title: string;
     description: string;
-    sectionId: SectionId | number;
+    sectionId: SectionId;
     sectionTitle: string;
-    userId: UserId | number;
+    userId: UserId;
     priorityIndex: number;
     estimateIndex: number;
     dueDate?: Date;
     projectUniqueIdentifier: string | null;
-    teamId: TeamId | string | null;
+    teamId: TeamId | null;
     images?: string[];
     labels?: (string | number)[];
     parentTaskId?: number;
     assigneeIds?: number[];
-    agentId?: AgentId | string | null;
+    agentId?: AgentId | null;
     teamScope?: AgentTokenTeamScope | null;
     agentTokenGeneration?: string | null;
     creationChannel: CreationChannel;

@@ -7,7 +7,7 @@ import type { TeamId } from "@/lib/ids";
 import { embeddingCostUsd, embeddingDecision, upperBoundTokens, type EmbeddingDecision } from "@/lib/ai/spend/remainingSpend";
 
 type Route = { mode: EmbeddingDecision; httpKey?: string; allowanceKey?: string; fundingSource?: "shared" | "managed" };
-async function routeForTeam(teamId: TeamId | string): Promise<Route> {
+async function routeForTeam(teamId: TeamId): Promise<Route> {
   if (!await remainingSpendPathEnabled(teamId).catch(() => false)) return { mode: "current" };
   const [plan, openai, gateway, funding] = await Promise.all([
     storePlanIdForProject(null, teamId).catch((error: unknown) => {
@@ -43,7 +43,7 @@ async function routeForTeam(teamId: TeamId | string): Promise<Route> {
   if (mode === "vector" && source && funding) return { mode, allowanceKey: funding.apiKey, fundingSource: source };
   return { mode: mode === "vector" ? "keyword" : mode };
 }
-async function charge<T>(teamId: TeamId | string, texts: string[], key: string, source: "shared" | "managed", work: () => Promise<T>) {
+async function charge<T>(teamId: TeamId, texts: string[], key: string, source: "shared" | "managed", work: () => Promise<T>) {
   const policy = await resolveTeamAllowancePolicy(teamId, source);
   if (policy.mode !== "plan") return work();
   const micro = Math.max(1, Math.ceil(texts.reduce((sum, text) => sum + embeddingCostUsd(upperBoundTokens(text)), 0) * 1_000_000));
@@ -64,22 +64,22 @@ async function teamIds(projectIds: number[]) {
   const ids = [...new Set(projectIds.filter((id) => Number.isInteger(id)))];
   if (ids.length === 0) return [];
   const projects = await prisma.project.findMany({ where: { id: { in: ids } }, select: { teamId: true } });
-  return [...new Set(projects.map((project) => project.teamId).filter((id): id is string => Boolean(id)))];
+  return [...new Set(projects.map((project) => project.teamId).filter((id): id is TeamId => Boolean(id)))];
 }
 const ROUTE_TTL_MS = 60_000;
-const routeCache = new Map<string, { at: number; value: Promise<(Route & { teamId?: TeamId | string }) | "mixed-keyword"> }>();
+const routeCache = new Map<string, { at: number; value: Promise<(Route & { teamId?: TeamId }) | "mixed-keyword"> }>();
 
 export function resetEmbeddingSpendModeCacheForTests() {
   routeCache.clear();
 }
 
-function spendModeKey(projectIds: number[], teamId?: TeamId | string | null) {
+function spendModeKey(projectIds: number[], teamId?: TeamId | null) {
   if (teamId) return `team:${teamId}`;
   const ids = [...new Set(projectIds.filter((id) => Number.isInteger(id)))].sort((a, b) => a - b);
   return `projects:${ids.join(",")}`;
 }
 
-function rememberRoute(key: string, load: () => Promise<(Route & { teamId?: TeamId | string }) | "mixed-keyword">) {
+function rememberRoute(key: string, load: () => Promise<(Route & { teamId?: TeamId }) | "mixed-keyword">) {
   const now = Date.now();
   const hit = routeCache.get(key);
   if (hit && now - hit.at < ROUTE_TTL_MS) return hit.value;
@@ -104,7 +104,7 @@ function rememberRoute(key: string, load: () => Promise<(Route & { teamId?: Team
   return value;
 }
 
-async function resolveEmbeddingSpendMode(projectIds: number[], teamId?: TeamId | string | null): Promise<(Route & { teamId?: TeamId | string }) | "mixed-keyword"> {
+async function resolveEmbeddingSpendMode(projectIds: number[], teamId?: TeamId | null): Promise<(Route & { teamId?: TeamId }) | "mixed-keyword"> {
   const ids = teamId ? [teamId] : await teamIds(projectIds);
   if (ids.length !== 1) {
     if (ids.length === 0) return { mode: "current" };
@@ -114,10 +114,10 @@ async function resolveEmbeddingSpendMode(projectIds: number[], teamId?: TeamId |
   return { ...(await routeForTeam(ids[0])), teamId: ids[0] };
 }
 
-export async function embeddingSpendMode(projectIds: number[], teamId?: TeamId | string | null) {
+export async function embeddingSpendMode(projectIds: number[], teamId?: TeamId | null) {
   return rememberRoute(spendModeKey(projectIds, teamId), () => resolveEmbeddingSpendMode(projectIds, teamId));
 }
-export async function withSpendCharge<T>(route: Route, teamId: TeamId | string, texts: string[], work: () => Promise<T>) {
+export async function withSpendCharge<T>(route: Route, teamId: TeamId, texts: string[], work: () => Promise<T>) {
   if (route.mode === "vector" && route.allowanceKey && route.fundingSource) {
     try { return await charge(teamId, texts, route.allowanceKey, route.fundingSource, work); }
     catch (error) { if (error instanceof SharedAiAllowanceExceededError) return null; throw error; }

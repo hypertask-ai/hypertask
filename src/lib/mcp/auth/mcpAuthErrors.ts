@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import jwt from 'jsonwebtoken';
@@ -128,7 +129,7 @@ export async function classifyMcpAuthFailure(
       : undefined
     if (oauthClientId === null) return 'invalid_token'
 
-    const revocationJtis = tokenRevocationJtis(user.id, token, verified)
+    const revocationJtis = tokenRevocationJtis(user.id as UserId, token, verified)
     if (isOAuthAccessToken && oauthClientId === undefined) {
       revocationJtis.push(oauthLegacyRevocationJti(user.id))
     }

@@ -1,4 +1,4 @@
-import type { AgentId } from "@/lib/ids";
+import type { AgentId, UserId as LeaseUserId } from "@/lib/ids";
 import { agentIdSchema, userIdSchema, type UserId } from "@/lib/identity";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
@@ -289,7 +289,7 @@ export async function POST(request: NextRequest) {
       }
       const response = await withAdoptedAgentMutationLease(
         prisma,
-        { agentId: ctx.agentId, userId: currentUser.id },
+        { agentId: ctx.agentId as AgentId | null, userId: currentUser.id as LeaseUserId },
         () =>
           assigneesAssign(
             currentUser,
@@ -338,7 +338,7 @@ export async function POST(request: NextRequest) {
       }
       const response = await withAdoptedAgentMutationLease(
         prisma,
-        { agentId: ctx.agentId, userId: currentUser.id },
+        { agentId: ctx.agentId as AgentId | null, userId: currentUser.id as LeaseUserId },
         () =>
           assigneesAssign(
             currentUser,
@@ -404,7 +404,7 @@ export async function POST(request: NextRequest) {
       for (const uid of userIdsToProcess) {
         const response = await withAdoptedAgentMutationLease(
           prisma,
-          { agentId: ctx.agentId, userId: currentUser.id },
+          { agentId: ctx.agentId as AgentId | null, userId: currentUser.id as LeaseUserId },
           () =>
             assigneesAssign(currentUser, userIdSchema.parse(uid), task.id, undefined, ctx.agentId == null ? undefined : agentIdSchema.parse(ctx.agentId), {
               intent: assignIntent,
@@ -454,7 +454,7 @@ export async function POST(request: NextRequest) {
     const sessionAgent = await getMcpSessionAgentSummary(ctx.agentId, user.id);
 
     void broadcastBoardChange(task.projectId, { originUserId: user.id });
-    void broadcastTaskChange(task.id, { originUserId: user.id });
+    void broadcastTaskChange(task.id, { originUserId: user.id as LeaseUserId });
 
     return NextResponse.json(
       {

@@ -23,7 +23,7 @@ import createEstimateActivity from '@/utils/controllers/activities/createEstimat
 import { createTask } from '@/lib/mcp/tasks/services'
 import { buildMcpBoardUrl, buildMcpTaskUrl } from './links'
 import type { ValidatedBoardManifest } from './types'
-import type { AgentId, ProjectId, SectionId, TeamId, UserId } from "@/lib/ids"
+import type { AgentId, ProjectId, SectionId, TaskId, TeamId, UserId } from "@/lib/ids"
 
 export interface CreateBoardFromManifestParams {
   teamId: TeamId | string
@@ -93,7 +93,7 @@ async function compensateFailedBoard(projectId: ProjectId | number): Promise<voi
 export async function createBoardFromManifest(
   params: CreateBoardFromManifestParams
 ): Promise<CreateBoardFromManifestResult> {
-  const { teamId, googleAccountId, manifest, userId, userEmail, userDisplayName, creation } = params
+  const { teamId, googleAccountId, manifest, userId, userEmail, userDisplayName, creation } = params as CreateBoardFromManifestParams & { teamId: TeamId; userId: UserId }
 
   if (await isPlanLimitsEnabled(userId)) return createManifestBoardAtomically(params)
 
@@ -124,7 +124,7 @@ export async function createBoardFromManifest(
     ...(creation.agentId ? { members: { create: { userId, agentId: creation.agentId, status: 'Accepted' } } } : {})
   }, { actorUserId: userId, agentId: creation.agentId, entryPoint: 'boards.createBoardFromManifest' })
 
-  const projectId = projectCore.id
+  const projectId = projectCore.id as ProjectId
 
   const project = await prisma.project.findUniqueOrThrow({
     where: { id: projectId },
@@ -168,7 +168,7 @@ export async function createBoardFromManifest(
       if (!sec) {
         throw new ServerError(`Section "${s.title}" missing after create (index ${idx})`)
       }
-      return sec.id
+      return sec.id as SectionId
     })
 
     const labelsOut: CreateBoardLabelResult[] = []
@@ -375,8 +375,8 @@ async function createManifestBoardAtomically(
         relationLoadStrategy: "join",
         include: { priority: true, estimate: true, project: true, parentTask: true, description_: true },
       })
-      await persistAgentTaskCreatedPending(tx, created.id)
-      createdTasks.push(created)
+      await persistAgentTaskCreatedPending(tx, created.id as TaskId)
+      createdTasks.push(created as typeof created & { id: TaskId })
       deliveryIds.push(...await persistTaskCreatedWebhook(tx, {
         id: created.id, ticketNumber: created.ticketNumber, projectId,
         title: created.title, status: 'Normal', dueDate: created.dueDate,

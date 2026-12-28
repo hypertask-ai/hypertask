@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { projectVisibleViewRelations } from "@/utils/helperFunctions/Views/BoardFilterSanitizer";
 import { tool } from "ai";
 import { z } from "zod";
@@ -75,8 +76,8 @@ export function createListViewsTool(context: ToolContext) {
           }
 
           const hasAccess = await assertAccessibleProject(
-            user.id,
-            view.project_view.project.id
+            user.id as UserId,
+            view.project_view.project.id as ProjectId
           );
           if (!hasAccess) {
             return {

@@ -1,3 +1,4 @@
+import type { ProjectId, SectionId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { validateProjectAccess, getSectionForTask } from "@/lib/mcp/tasks/services";
@@ -46,7 +47,7 @@ export function createMoveTaskBetweenBoardsTool(context: ToolContext) {
             project_id: input.project_id,
           }),
           validateProjectAccess(input.target_project_id, user.id),
-          getSectionForTask(input.target_project_id, input.target_section_id, user.id),
+          getSectionForTask(input.target_project_id as ProjectId, input.target_section_id as SectionId | undefined, user.id as UserId),
           prisma.user.findUnique({
             where: { id: user.id },
             select: { id: true, email: true, displayName: true, photoURL: true },
@@ -96,7 +97,7 @@ export function createMoveTaskBetweenBoardsTool(context: ToolContext) {
         const finalTask = await prisma.task.findUnique({
           relationLoadStrategy: "join",
           where: { id: task.id },
-          include: taskDetailInclude(user.id),
+          include: taskDetailInclude(user.id as UserId),
         });
         if (!finalTask && !result.task) {
           return { success: false, error: "Task moved but could not be retrieved" };
@@ -104,8 +105,8 @@ export function createMoveTaskBetweenBoardsTool(context: ToolContext) {
 
         const [mappedTask] = await nameMovedTicketKeys(user.id, [
           finalTask
-            ? mapTaskToDetail(finalTask, user.id)
-            : mapTaskToDetail(result.task, user.id),
+            ? mapTaskToDetail(finalTask, user.id as UserId)
+            : mapTaskToDetail(result.task, user.id as UserId),
         ]);
 
         return sanitizeForJson({

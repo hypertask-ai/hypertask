@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { TaskId, UserId } from "@/lib/ids";
 
 
 type Row = {
@@ -11,7 +12,7 @@ type Row = {
   accessible: boolean;
 };
 
-const USER_ID = 6;
+const USER_ID = 6 as UserId;
 
 function row(
   id: number,
@@ -151,7 +152,7 @@ async function main() {
 
   {
     const db = fakeDb(treeRows, projectWhere);
-    const tree = await buildTaskTree(1, USER_ID, undefined, db as any);
+    const tree = await buildTaskTree(1 as TaskId, USER_ID, undefined, db as any);
     assert.deepEqual(tree, {
       id: 1,
       task_id: 1,
@@ -199,14 +200,14 @@ async function main() {
 
   {
     const db = fakeDb(treeRows, projectWhere);
-    const tree = await buildTaskTree(1, USER_ID, 0, db as any);
+    const tree = await buildTaskTree(1 as TaskId, USER_ID, 0, db as any);
     assert.equal("children" in tree, false, "depth 0 returns the root without a children key");
     assert.deepEqual(db.calls, { findFirst: 1, findMany: 0, queryRaw: 0 });
   }
 
   {
     const db = fakeDb(treeRows, projectWhere);
-    const tree = await buildTaskTree(1, USER_ID, 1, db as any);
+    const tree = await buildTaskTree(1 as TaskId, USER_ID, 1, db as any);
     assert.deepEqual(tree.children?.map((child) => child.id), [2, 6, 3]);
     for (const child of tree.children ?? []) {
       assert.equal("children" in child, false, "nodes at the depth limit have no children key");
@@ -216,7 +217,7 @@ async function main() {
 
   {
     const db = fakeDb([row(1, null, 10, { accessible: false })], projectWhere);
-    await assert.rejects(buildTaskTree(1, USER_ID, undefined, db as any), /Task not found in tree build/);
+    await assert.rejects(buildTaskTree(1 as TaskId, USER_ID, undefined, db as any), /Task not found in tree build/);
   }
 
   {
@@ -237,24 +238,24 @@ async function main() {
     addChildren(level2, 1);
     assert.equal(rows.length, 50);
     const db = fakeDb(rows, projectWhere);
-    await buildTaskTree(1, USER_ID, undefined, db as any);
+    await buildTaskTree(1 as TaskId, USER_ID, undefined, db as any);
     assert.equal(db.calls.findFirst + db.calls.findMany + db.calls.queryRaw, 2, "50-node tree loads in 2 queries");
   }
 
   {
     const db = fakeDb(chainRows(11), projectWhere);
-    assert.deepEqual(await findRootTaskIdForTree(11, USER_ID, db as any), { rootId: 1 });
+    assert.deepEqual(await findRootTaskIdForTree(11 as TaskId, USER_ID, db as any), { rootId: 1 });
     assert.deepEqual(db.calls, { findFirst: 0, findMany: 1, queryRaw: 1 }, "10 hops load in 2 queries");
   }
 
   {
     const db = fakeDb([row(1, null, 1)], projectWhere);
-    assert.deepEqual(await findRootTaskIdForTree(1, USER_ID, db as any), { rootId: 1 });
+    assert.deepEqual(await findRootTaskIdForTree(1 as TaskId, USER_ID, db as any), { rootId: 1 });
   }
 
   {
     const db = fakeDb([], projectWhere);
-    assert.deepEqual(await findRootTaskIdForTree(99, USER_ID, db as any), {
+    assert.deepEqual(await findRootTaskIdForTree(99 as TaskId, USER_ID, db as any), {
       error: "Task not found or access denied",
     });
     assert.deepEqual(db.calls, { findFirst: 0, findMany: 0, queryRaw: 1 });
@@ -262,21 +263,21 @@ async function main() {
 
   {
     const db = fakeDb([row(1, 1, 1)], projectWhere);
-    assert.deepEqual(await findRootTaskIdForTree(1, USER_ID, db as any), {
+    assert.deepEqual(await findRootTaskIdForTree(1 as TaskId, USER_ID, db as any), {
       error: "Invalid parent chain (cycle detected)",
     });
   }
 
   {
     const db = fakeDb([row(3, 1, 3), row(1, 2, 1), row(2, 1, 2)], projectWhere);
-    assert.deepEqual(await findRootTaskIdForTree(3, USER_ID, db as any), {
+    assert.deepEqual(await findRootTaskIdForTree(3 as TaskId, USER_ID, db as any), {
       error: "Invalid parent chain (cycle detected)",
     });
   }
 
   {
     const db = fakeDb([row(3, 1, 3), row(1, 2, 1, { accessible: false }), row(2, 1, 2)], projectWhere);
-    assert.deepEqual(await findRootTaskIdForTree(3, USER_ID, db as any), {
+    assert.deepEqual(await findRootTaskIdForTree(3 as TaskId, USER_ID, db as any), {
       error: "Task not found or access denied",
     });
   }
@@ -285,21 +286,21 @@ async function main() {
     const rows = chainRows(5);
     rows[1] = { ...rows[1], accessible: false };
     const db = fakeDb(rows, projectWhere);
-    assert.deepEqual(await findRootTaskIdForTree(5, USER_ID, db as any), {
+    assert.deepEqual(await findRootTaskIdForTree(5 as TaskId, USER_ID, db as any), {
       error: "Task not found or access denied",
     });
   }
 
   {
     const db = fakeDb([row(2, 1, 2)], projectWhere);
-    assert.deepEqual(await findRootTaskIdForTree(2, USER_ID, db as any), {
+    assert.deepEqual(await findRootTaskIdForTree(2 as TaskId, USER_ID, db as any), {
       error: "Task not found or access denied",
     });
   }
 
   {
     const db = fakeDb(chainRows(MAX_TREE_ANCESTOR_HOPS), projectWhere);
-    assert.deepEqual(await findRootTaskIdForTree(MAX_TREE_ANCESTOR_HOPS, USER_ID, db as any), {
+    assert.deepEqual(await findRootTaskIdForTree(MAX_TREE_ANCESTOR_HOPS as TaskId, USER_ID, db as any), {
       rootId: 1,
     });
   }
@@ -307,7 +308,7 @@ async function main() {
   {
     const db = fakeDb(chainRows(MAX_TREE_ANCESTOR_HOPS + 1), projectWhere);
     assert.deepEqual(
-      await findRootTaskIdForTree(MAX_TREE_ANCESTOR_HOPS + 1, USER_ID, db as any),
+      await findRootTaskIdForTree(MAX_TREE_ANCESTOR_HOPS + 1 as TaskId, USER_ID, db as any),
       { error: "Parent chain exceeds maximum depth" }
     );
   }
