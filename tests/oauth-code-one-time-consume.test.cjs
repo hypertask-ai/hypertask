@@ -107,6 +107,7 @@ stubModule('src/lib/prisma.ts', {
       let transactionOwnerId = ownerId
       const tx = {
         $queryRaw: async (strings, ...values) => {
+          if (strings.join('?').includes('"OAuthAuthorizationCode"')) return [{ agent_id: authCode.agent_id, used: transactionConsumed, expires_at: authCode.expires_at, devicePairingId: null }]
           calls.clientLocks.push({ sql: strings.join('?'), values })
           return client ? [{ client_id: client.client_id }] : []
         },
@@ -167,7 +168,7 @@ stubModule('src/lib/prisma.ts', {
   },
 })
 
-stubModule('src/lib/flags.ts', stubFlags({ 'htpr-10376-lock-agent-oauth-scope': false, 'htpr-11126-oauth-input-cors': true }))
+stubModule('src/lib/flags.ts', stubFlags({ 'htpr-11126-oauth-input-cors': true }))
 stubModule('src/lib/mcp/auth.ts', {
   createOAuthToken: (...args) => {
     calls.mintAttempts.push(args)
@@ -235,7 +236,7 @@ test('two requests that read the same unused code can mint only one token', asyn
     assert.match(lock.sql, /WHERE "client_id" = \?\s+FOR UPDATE/)
     assert.deepEqual(lock.values, [baseAuthCode.client_id])
   }
-  assert.equal(calls.consumeAttempts.length, 2)
+  assert.equal(calls.consumeAttempts.length, 1)
   assert.deepEqual(calls.ownerClaims, [{
     where: { client_id: baseAuthCode.client_id, owner_id: null },
     data: { owner_id: owner.id },
