@@ -22,7 +22,7 @@ export interface CustomFieldOption {
 
 export interface CustomFieldDefinition {
   id: string;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   name: string;
   type: CustomFieldType;
   options: CustomFieldOption[] | null;
@@ -35,14 +35,14 @@ export interface CustomFieldDefinition {
 
 export interface ListCustomFieldsResponse {
   success: true;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   customFields: CustomFieldDefinition[];
 }
 
 export interface CustomFieldValue {
   id: string;
   fieldId: string;
-  taskId: TaskId | number;
+  taskId: TaskId;
   value: string;
   numericValue: number | null;
   updatedAt: string;
@@ -50,7 +50,7 @@ export interface CustomFieldValue {
 
 export interface SetCustomFieldValueResponse {
   success: true;
-  taskId: TaskId | number;
+  taskId: TaskId;
   customField: {
     id: string;
     name: string;
