@@ -767,8 +767,8 @@ export async function DELETE(
   const deleted = resolved
     ? await deleteOwnedAgent(
         prisma as unknown as AgentManagementDatabase,
-        user.id,
-        resolved.id,
+        user.id as UserId,
+        resolved.id as AgentId,
         clearAgentRuntimeSnapshot,
       )
     : null;
