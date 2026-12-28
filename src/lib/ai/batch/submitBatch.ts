@@ -9,7 +9,7 @@ import prisma from "@/lib/prisma";
 
 export async function submitBatch(args: {
   kind: BatchKind;
-  teamId: TeamId | string;
+  teamId: TeamId;
   userId: UserId | number;
   model: string;
   gatewayKey: string;
