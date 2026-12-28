@@ -215,15 +215,20 @@ export async function resolveForcedTeamKey(lookup?: ByokLookupContext): Promise<
   if (!(await alwaysUseThisKeyEnabled(lookup?.userId))) return null;
   const teamId = await resolveLookupTeamId(lookup);
   if (!teamId) return null;
-  const team = await prisma.team.findUnique({
-    where: { id: teamId },
-    select: { aiProviderSettings: true },
-  });
-  if (isOwnKeyOnlySettings(team?.aiProviderSettings)) return null;
-  const row = await prisma.teamByokApiKey.findFirst({
-    where: { teamId, alwaysUse: true, enabled: true },
-    select: { provider: true },
-  });
+  const [teamRead, forcedKeyRead] = await Promise.allSettled([
+    prisma.team.findUnique({
+      where: { id: teamId },
+      select: { aiProviderSettings: true },
+    }),
+    prisma.teamByokApiKey.findFirst({
+      where: { teamId, alwaysUse: true, enabled: true },
+      select: { provider: true },
+    }),
+  ]);
+  if (teamRead.status === "rejected") throw teamRead.reason;
+  if (isOwnKeyOnlySettings(teamRead.value?.aiProviderSettings)) return null;
+  if (forcedKeyRead.status === "rejected") throw forcedKeyRead.reason;
+  const row = forcedKeyRead.value;
   if (!row || !isByokProviderKey(row.provider)) return null;
   const apiKey = await resolveTeamByokApiKey(row.provider, lookup);
   return { provider: row.provider, apiKey: apiKey ?? "" };
