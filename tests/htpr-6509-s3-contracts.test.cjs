@@ -178,10 +178,6 @@ async function guestRun(before, ownerUid, missing = false) {
     "@/lib/googleCalendar/connection": {},
     "@/utils/controllers/turbopuffer/turbopufferHelper": { deletePageFromTurbopuffer: async () => {} },
     "./guest": { GUEST_UID_PREFIX: "guest_" },
-    "@/lib/flags": {
-      HTPR_10317_GUEST_CLEANUP_TRASHED_ROWS_FLAG: "htpr-10317-guest-cleanup-trashed-rows",
-      ...stubFlags({ "htpr-10317-guest-cleanup-trashed-rows": false }),
-    },
   });
   let error;
   try { await service.deleteGuestProjectCascade(15); } catch (failure) { error = failure.message; }
@@ -407,7 +403,8 @@ test("guest safety join uses one real Prisma SQL statement instead of two scalar
   const graph = { ...modelRow("Project", { id: 15, ownerId: 7 }), owner };
   const original = await plannedRead("Project", graph, before.projectArgs, "query");
   const originalOwner = await plannedRead("User", owner, { select: { uid: true } }, "query");
-  const batched = await plannedRead("Project", graph, after.projectArgs, after.projectArgs.relationLoadStrategy);
+  const { withoutAnyStatusMarker } = load("src/lib/db/softDeleteReads.ts", {});
+  const batched = await plannedRead("Project", graph, { ...after.projectArgs, where: withoutAnyStatusMarker(after.projectArgs.where) }, after.projectArgs.relationLoadStrategy);
   assert.equal(original.count + originalOwner.count, 2);
   assert.equal(batched.count, 1);
   assert.equal(batched.json[0].owner.uid, originalOwner.json[0].uid);

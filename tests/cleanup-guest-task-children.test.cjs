@@ -3,7 +3,6 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { loadModule } = require("./helpers/loadModule.cjs");
-const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
 
@@ -21,16 +20,7 @@ function blockingTaskChildren() {
   return models;
 }
 
-const FLAG_KEY = "htpr-10317-guest-cleanup-trashed-rows";
-
-function flagStub(includeTrashed) {
-  return {
-    HTPR_10317_GUEST_CLEANUP_TRASHED_ROWS_FLAG: FLAG_KEY,
-    ...stubFlags({ [FLAG_KEY]: includeTrashed }),
-  };
-}
-
-function loadCleanup(calls, includeTrashed = true) {
+function loadCleanup(calls) {
   const guest = { uid: "guest_test" };
   const model = (name) =>
     new Proxy(
@@ -52,7 +42,7 @@ function loadCleanup(calls, includeTrashed = true) {
   return loadModule("src/lib/demo/cleanupGuest.ts", {
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/lib/googleCalendar/connection": { googleCalendarDisconnectData: () => ({}) },
-    "@/lib/flags": flagStub(includeTrashed),
+    "@/utils/controllers/turbopuffer/turbopufferHelper": { deletePageFromTurbopuffer: async () => {} },
   });
 }
 
@@ -94,10 +84,10 @@ function rowMatches(row, where = {}) {
   });
 }
 
-function loadGuardedCleanup({ includeTrashed = true, projects, tasks } = {}) {
+function loadGuardedCleanup() {
   const state = {
-    projects: projects ?? [{ id: 7, ownerId: 1, owner: { uid: "guest_test" }, status: "Deleted" }],
-    tasks: tasks ?? [
+    projects: [{ id: 7, ownerId: 1, owner: { uid: "guest_test" }, status: "Deleted" }],
+    tasks: [
       { id: 70, projectId: 7, userId: 1, status: "Normal" },
       { id: 71, projectId: 7, userId: 1, status: "Deleted" },
       { id: 72, projectId: 8, userId: 1, status: "Deleted" },
@@ -190,7 +180,6 @@ function loadGuardedCleanup({ includeTrashed = true, projects, tasks } = {}) {
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/lib/googleCalendar/connection": { googleCalendarDisconnectData: () => ({}) },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { deletePageFromTurbopuffer: async () => {} },
-    "@/lib/flags": flagStub(includeTrashed),
   });
   return { cleanup, calls, state };
 }
@@ -285,35 +274,3 @@ test("deleteGuestCascade clears drafts for trashed projects and standalone trash
     ),
   );
 });
-
-test("flag off keeps legacy reads without anyStatus on the user cleanup path", async () => {
-  const { cleanup, calls } = loadGuardedCleanup({ includeTrashed: false });
-
-  await assert.rejects(cleanup.deleteGuestCascade(1), /P2003 Drafts_taskId_fkey 71,72/);
-
-  const projectReads = calls.filter((call) => call.model === "project" && call.method === "findMany");
-  const taskReads = calls.filter((call) => call.model === "task" && call.method === "findMany");
-  assert.equal(projectReads.length, 1);
-  assert.deepEqual(projectReads[0].where, { ownerId: 1 });
-  assert.equal(taskReads.length, 1);
-  assert.deepEqual(taskReads[0].where, { userId: 1 });
-});
-
-test("flag off keeps legacy reads without anyStatus on the project cleanup path", async () => {
-  const { cleanup, calls } = loadGuardedCleanup({
-    includeTrashed: false,
-    projects: [{ id: 7, ownerId: 1, owner: { uid: "guest_test" }, status: "Normal" }],
-    tasks: [
-      { id: 70, projectId: 7, userId: 1, status: "Normal" },
-      { id: 71, projectId: 7, userId: 1, status: "Deleted" },
-    ],
-  });
-
-  await assert.rejects(cleanup.deleteGuestProjectCascade(7), /P2003 Drafts_taskId_fkey 71/);
-
-  const projectRead = calls.find((call) => call.model === "project" && call.method === "findUnique");
-  const taskRead = calls.find((call) => call.model === "task" && call.method === "findMany");
-  assert.deepEqual(projectRead.where, { id: 7 });
-  assert.deepEqual(taskRead.where, { projectId: 7 });
-});
-
