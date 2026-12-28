@@ -8,9 +8,9 @@ import useFollowers from "@/hooks/MultiPages/Tasks/useFollowersPost";
 interface FollowersContextProps {
   prefix: string;
   followers: any[];
-  PostFollower: (userId: UserId | number, taskId: TaskId | number) => Promise<void>;
-  PostMention: (userId: UserId | number, taskId: TaskId | number, commentId?: CommentId | number) => void;
-  handleAgentMention: (agentId: AgentId | string, taskId: TaskId | number) => Promise<void>;
+  PostFollower: (userId: UserId, taskId: TaskId) => Promise<void>;
+  PostMention: (userId: UserId, taskId: TaskId, commentId?: CommentId) => void;
+  handleAgentMention: (agentId: AgentId, taskId: TaskId) => Promise<void>;
 }
 
 export const FollowersProvider: React.FC<any> = ({ children }) => {

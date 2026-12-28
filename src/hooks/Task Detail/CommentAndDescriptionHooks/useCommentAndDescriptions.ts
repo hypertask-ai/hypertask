@@ -1,4 +1,5 @@
 
+import type { CommentId, TaskId } from "@/lib/ids";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { IAttachment, IComment } from "@/models/model";
 import {
@@ -322,7 +323,7 @@ const useDescriptionAndCommentsStates = () => {
     unreadSnapshotRef.current = snapshot;
     if (initial || !idsAreEqual(ids, newCommentIdsRef.current)) {
       newCommentIdsRef.current = ids;
-      setNewCommentIds(ids);
+      setNewCommentIds(ids as CommentId[]);
       if (ids.length) setStacked((prev) => openNewComments(commentsListFromQuery, ids, prev));
     }
     if (initial) {
@@ -431,7 +432,7 @@ const useDescriptionAndCommentsStates = () => {
       const commentToPinPrivately = comments[currentIndex];
       if (!commentToPinPrivately || commentToPinPrivately.activity) return;
       updateStackedComments(currentIndex, true);
-      return handlePinComment(commentToPinPrivately.id, "Private");
+      return handlePinComment(commentToPinPrivately.id as `${CommentId}`, "Private");
     }
 
     if (e.keyCode === 80 && e.ctrlKey && e.shiftKey) {
@@ -439,7 +440,7 @@ const useDescriptionAndCommentsStates = () => {
       const commentToPinPublicly = comments[currentIndex];
       if (!commentToPinPublicly || commentToPinPublicly.activity) return;
       updateStackedComments(currentIndex, true);
-      return handlePinComment(commentToPinPublicly.id, "Public");
+      return handlePinComment(commentToPinPublicly.id as `${CommentId}`, "Public");
     }
 
     if (
@@ -497,7 +498,7 @@ const useDescriptionAndCommentsStates = () => {
       initialMap[index] = collapsed;
     });
     setStacked(initialMap);
-    setAgentLaneFold((prev) => ({ taskId: currentTask?.id, collapsed, version: prev.version + 1 }));
+    setAgentLaneFold((prev) => ({ taskId: currentTask?.id as TaskId | undefined, collapsed, version: prev.version + 1 }));
   };
 
   useEffect(() => {

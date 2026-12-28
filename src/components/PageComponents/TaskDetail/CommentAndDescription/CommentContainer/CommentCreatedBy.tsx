@@ -1,3 +1,4 @@
+import type { CommentId } from "@/lib/ids";
 import { useCommentsContext } from "@/lib/contexts/CommentsContext";
 import { useTicketViewer } from "@/hooks/Task Detail/useTicketViewer";
 import RelativeTime from "@/components/Common/RelativeTime";
@@ -25,7 +26,7 @@ const CommentCreatedBy = () => {
     "";
   const photoURL = comment.agent?.photoURL ??
     (comment.agentDisplayName ? "" : comment.creator?.photoURL ?? "");
-  const isNewComment = newCommentIds.includes(Number(comment.id));
+  const isNewComment = newCommentIds.includes(Number(comment.id) as CommentId);
   let subject: PersonHovercardSubject | null = null;
   if (comment.agent) {
     subject = { kind: "agent", id: comment.agent.id };
