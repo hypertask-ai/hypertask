@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, SectionId, UserId } from '@/lib/ids';
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
@@ -134,11 +135,11 @@ export async function POST(request: NextRequest) {
 
         const findProjectLabels = () => prisma.label.findMany({ where: { projectId: project_id }, select: { id: true, value: true } });
         const [sectionCheckResult, projectLabelsResult, parentCheckResult, memberCheckResult] = await Promise.allSettled([
-            getSectionForTask(project_id, section_id, user.id),
+            getSectionForTask(project_id as ProjectId, section_id as SectionId | undefined, user.id as UserId),
             labels && labels.length > 0
                 ? findProjectLabels()
                 : Promise.resolve(null),
-            validateParentTask(project_id, parent_task_id),
+            validateParentTask(project_id as ProjectId, parent_task_id),
             assignee_ids && assignee_ids.length > 0
                 ? validateProjectMemberIds(project_id, assignee_ids)
                 : Promise.resolve(null),
@@ -280,12 +281,12 @@ export async function POST(request: NextRequest) {
                 }
 
                 const task = await createTask({
-                    projectId: project_id,
+                    projectId: project_id as ProjectId,
                     title: createdTitle,
                     description: await inlineAgentImagesForUser(sanitizeRichHtml(createdDescription || ''), user.id, { inlineImages: validation.data.inline_images, attachments: images?.map((url) => ({ url })) }),
                     sectionId: sectionCheck.section.id,
                     sectionTitle: sectionCheck.section.section_title,
-                    userId: user.id,
+                    userId: user.id as UserId,
                     priorityIndex: createdPriority ?? 0,
                     estimateIndex: createdEstimate ?? 0,
                     dueDate: due_date ? new Date(due_date) : undefined,
@@ -295,7 +296,7 @@ export async function POST(request: NextRequest) {
                     labels: createdLabelIds || [],
                     parentTaskId: parent_task_id || undefined,
                     assigneeIds: assignee_ids && assignee_ids.length > 0 ? assignee_ids : undefined,
-                    agentId: ctx.agentId || undefined, teamScope: ctx.teamScope, agentTokenGeneration: ctx.agentTokenGeneration,
+                    agentId: ctx.agentId as AgentId | null || undefined, teamScope: ctx.teamScope, agentTokenGeneration: ctx.agentTokenGeneration,
                     creationChannel: getMcpOperationContext(request) ? 'mcp' : 'api',
                 });
 

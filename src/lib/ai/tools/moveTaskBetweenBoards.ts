@@ -1,3 +1,4 @@
+import type { ProjectId, SectionId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { validateProjectAccess, getSectionForTask } from "@/lib/mcp/tasks/services";
@@ -46,7 +47,7 @@ export function createMoveTaskBetweenBoardsTool(context: ToolContext) {
             project_id: input.project_id,
           }),
           validateProjectAccess(input.target_project_id, user.id),
-          getSectionForTask(input.target_project_id, input.target_section_id, user.id),
+          getSectionForTask(input.target_project_id as ProjectId, input.target_section_id as SectionId | undefined, user.id as UserId),
           prisma.user.findUnique({
             where: { id: user.id },
             select: { id: true, email: true, displayName: true, photoURL: true },

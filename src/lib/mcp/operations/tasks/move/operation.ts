@@ -1,4 +1,4 @@
-import type { AgentId } from '@/lib/ids';
+import type { AgentId, ProjectId, SectionId, UserId } from '@/lib/ids';
 import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
@@ -303,9 +303,9 @@ export async function POST(request: NextRequest) {
     }
 
     const sectionResult = await getSectionForTask(
-      target_project_id,
-      target_section_id,
-      user.id
+      target_project_id as ProjectId,
+      target_section_id as SectionId | undefined,
+      user.id as UserId
     );
     if (sectionResult.error) {
       return NextResponse.json(

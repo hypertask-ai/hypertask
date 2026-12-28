@@ -1,3 +1,4 @@
+import type { ProjectId, SectionId, UserId } from '@/lib/ids'
 import { internalServerProblem } from '@/lib/api/problemDetails'
 import { chatContentScopeWhere } from "@/lib/agents/chatContentScope"
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes"
@@ -270,9 +271,9 @@ export async function POST(
         )
       }
       const sectionCheck = await getSectionForTask(
-        parsedProposal.proposal.targetProjectId,
-        parsedProposal.proposal.targetSectionId,
-        session.userId
+        parsedProposal.proposal.targetProjectId as ProjectId,
+        parsedProposal.proposal.targetSectionId as SectionId,
+        session.userId as UserId
       )
       if (sectionCheck.error) {
         return NextResponse.json(

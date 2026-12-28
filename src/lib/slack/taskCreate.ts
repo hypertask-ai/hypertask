@@ -1,4 +1,4 @@
-import type { TeamId, ProjectId } from "@/lib/ids";
+import type { TeamId, ProjectId, SectionId, UserId } from "@/lib/ids";
 import { isPlanLimitReachedError } from "@/lib/planLimits";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import {
@@ -146,16 +146,16 @@ export async function createSlackTaskFromThread(
     ticketTitle = draft.title;
     const task = await createTask({
       creationChannel: "api",
-      projectId: project.id,
+      projectId: project.id as ProjectId,
       title: draft.title,
       description: draft.description,
-      sectionId: section.id,
+      sectionId: section.id as SectionId,
       sectionTitle: section.section_title,
-      userId: actor.user.id,
+      userId: actor.user.id as UserId,
       priorityIndex: 0,
       estimateIndex: 0,
       projectUniqueIdentifier: project.uniqueIdentifier,
-      teamId: project.teamId,
+      teamId: project.teamId as TeamId,
     });
 
     const key = {

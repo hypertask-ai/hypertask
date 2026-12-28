@@ -174,7 +174,7 @@ async function createTask(
   }
 
   const labels = optionalStringArray(params.labels);
-  if (labels.length) await setTaskLabels(result.task.id, project.id, labels, actor.user);
+  if (labels.length) await setTaskLabels(result.task.id as TaskId, project.id as ProjectId, labels, actor.user);
 
   const assigneeRef = optionalString(params.assignee);
   if (assigneeRef) {

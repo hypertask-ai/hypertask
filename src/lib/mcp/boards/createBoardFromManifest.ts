@@ -93,7 +93,7 @@ async function compensateFailedBoard(projectId: ProjectId | number): Promise<voi
 export async function createBoardFromManifest(
   params: CreateBoardFromManifestParams
 ): Promise<CreateBoardFromManifestResult> {
-  const { teamId, googleAccountId, manifest, userId, userEmail, userDisplayName, creation } = params
+  const { teamId, googleAccountId, manifest, userId, userEmail, userDisplayName, creation } = params as CreateBoardFromManifestParams & { teamId: TeamId; userId: UserId }
 
   if (await isPlanLimitsEnabled(userId)) return createManifestBoardAtomically(params)
 
@@ -124,7 +124,7 @@ export async function createBoardFromManifest(
     ...(creation.agentId ? { members: { create: { userId, agentId: creation.agentId, status: 'Accepted' } } } : {})
   }, { actorUserId: userId, agentId: creation.agentId, entryPoint: 'boards.createBoardFromManifest' })
 
-  const projectId = projectCore.id
+  const projectId = projectCore.id as ProjectId
 
   const project = await prisma.project.findUniqueOrThrow({
     where: { id: projectId },
@@ -168,7 +168,7 @@ export async function createBoardFromManifest(
       if (!sec) {
         throw new ServerError(`Section "${s.title}" missing after create (index ${idx})`)
       }
-      return sec.id
+      return sec.id as SectionId
     })
 
     const labelsOut: CreateBoardLabelResult[] = []

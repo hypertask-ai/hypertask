@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId } from "@/lib/ids";
 import { mutateTaskLabels, setTaskLabels } from "@/lib/mcp/tasks/services";
 import type { TaskUpdateFieldContext, TaskUpdateTarget, TaskUpdateActingAgent } from './types';
 
@@ -6,8 +7,8 @@ export async function updateTaskLabels(context: TaskUpdateFieldContext, task: Ta
     if (hasLabels) {
         try {
             await setTaskLabels(
-                task.id,
-                task.projectId,
+                task.id as TaskId,
+                task.projectId as ProjectId,
                 requestBody.labels!,
                 userObj,
                 actingAgent,
@@ -22,8 +23,8 @@ export async function updateTaskLabels(context: TaskUpdateFieldContext, task: Ta
     if (hasLabelMutation) {
         try {
             await mutateTaskLabels(
-                task.id,
-                task.projectId,
+                task.id as TaskId,
+                task.projectId as ProjectId,
                 {
                     add: requestBody.add_labels,
                     remove: requestBody.remove_labels,
