@@ -109,19 +109,18 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       userId = user.id
     }
 
-    const [limitedResult, bodyResult, paramsResult, standaloneResult] = await Promise.allSettled([
+    const [limitedResult, paramsResult, standaloneResult] = await Promise.allSettled([
       currentUser ? checkRestRateLimit(currentUser.userId, 'write') : Promise.resolve(null),
-      readJsonBody<Record<string, unknown>>(request, {
-        invalidJson: () => NextResponse.json({ error: 'Request body must be valid JSON' }, { status: 400 }),
-        invalidObject: () => NextResponse.json({ error: 'Request body must be a JSON object' }, { status: 400 }),
-      }),
       params,
       standalonePagesEnabled(userId),
     ])
     const limited = settledValue(limitedResult)
     if (limited) return limited
 
-    const result = settledValue(bodyResult)
+    const result = await readJsonBody<Record<string, unknown>>(request, {
+      invalidJson: () => NextResponse.json({ error: 'Request body must be valid JSON' }, { status: 400 }),
+      invalidObject: () => NextResponse.json({ error: 'Request body must be a JSON object' }, { status: 400 }),
+    })
     if (!result.ok) return result.response
     const body = result.body as UpdatePageBody
 

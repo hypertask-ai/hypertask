@@ -52,35 +52,35 @@ function pages(t, { signedIn = true } = {}) {
   return { ...calls, buckets, reads, updates, send };
 }
 
-for (const [method, bucket, expected] of [
-  ["GET", "read", ["limit", "standalone"]],
-  ["PATCH", "write", ["limit", "body", "standalone"]],
+for (const [method, bucket] of [
+  ["GET", "read"],
+  ["PATCH", "write"],
 ]) {
   test(`${method} page starts its checks together and reads the page only after the rate limit passes`, async (t) => {
     const { send, started, gates, buckets, reads, updates } = pages(t);
     const pending = send(method);
     await tick();
-    assert.deepEqual(started, expected);
+    assert.deepEqual(started, ["limit", "standalone"]);
     assert.deepEqual(buckets, [[7, bucket]]);
-    gates.body.resolve({ title: "New" });
     gates.standalone.resolve(false);
     await tick();
     assert.deepEqual(reads, []);
     gates.limit.resolve(null);
+    gates.body.resolve({ title: "New" });
     assert.equal((await pending).status, 200);
     assert.deepEqual(reads, [{ publicId: "page-1", userId: 7, standalonePagesEnabled: false }]);
     assert.deepEqual(updates.map(({ title }) => title), method === "PATCH" ? ["New"] : []);
   });
 
-  test(`${method} page rate limit wins over every other failure`, async (t) => {
-    const { send, gates, reads, updates } = pages(t);
+  test(`${method} page rate limit returns without reading body or page`, async (t) => {
+    const { send, started, gates, reads, updates } = pages(t);
     const pending = send(method);
     await tick();
-    if (method === "PATCH") gates.body.reject(down);
     gates.standalone.reject(down);
     await tick();
     gates.limit.resolve(NextResponse.json({ error: "Too many requests" }, { status: 429 }));
     assert.equal((await pending).status, 429);
+    assert.equal(started.includes("body"), false);
     assert.deepEqual([reads, updates], [[], []]);
   });
 
