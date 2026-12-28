@@ -517,6 +517,7 @@ function recoveryFixture(options = {}) {
     "@/lib/auth/agentScope": { withAgentScopeRequest: (_request, run) => run(), prepareAgentScope: async () => {} },
     "date-fns": { subMinutes: (date) => date },
     "../taskDeleteQueue": { scheduleTaskDeleteJob: async () => {} },
+    "@/lib/flags": {},
     sugar: {},
     "@/lib/tasks/sameBoardRelations": { stripForeignTaskRelations: (task) => task },
     "@/lib/constants": { default: {} },
