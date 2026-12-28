@@ -29,7 +29,7 @@ const SeededInboxSplit = dynamic(() => import("@/components/notifications/inboxS
 const ManageSplitsModal = dynamic(() => import("@/components/notifications/ManageSplitsModal"), { ssr: false });
 const RemindMeInbox = dynamic(() => import("@/components/notifications/inboxSplit/RemindMeInbox"), { ssr: false });
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
-import type { UserId } from "@/lib/ids";
+import type { UserId , ProjectId} from "@/lib/ids";
 import FirstScreenMobileChrome from "@/components/Global/FirstScreenMobileChrome";
 
 import Link from "next/link";
@@ -269,7 +269,7 @@ const Inbox = ({
   ]);
 
   useInitialInboxSplitSelection({
-    tabs: _notificationsTQ?.structuredData?.tabs, preselectedProject, preselectedSplit,
+    tabs: _notificationsTQ?.structuredData?.tabs as Array<InboxTabMeta & { projectId: ProjectId | null }> | undefined, preselectedProject: preselectedProject as `${ProjectId}` | undefined, preselectedSplit,
     urlSelectionProcessed: preselectedSplitProcessed, defaultSelectionProcessed: initialResetToFirstDone, navigateTabs,
   });
 

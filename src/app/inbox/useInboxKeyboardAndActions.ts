@@ -116,7 +116,7 @@ export const useInboxVisibleNotifications = ({ notifications, inboxSearch, userI
 };
 
 type InitialSplitDeps = {
-  tabs: InboxTabMeta[] | undefined; preselectedProject?: string; preselectedSplit?: string;
+  tabs: Array<InboxTabMeta & { projectId: ProjectId | null }> | undefined; preselectedProject?: `${ProjectId}`; preselectedSplit?: string;
   urlSelectionProcessed: { current: boolean }; defaultSelectionProcessed: { current: boolean };
   navigateTabs: (index: number) => void;
 };
@@ -126,8 +126,8 @@ export const useInitialInboxSplitSelection = ({
 }: InitialSplitDeps) => {
   useEffect(() => {
     if (window.location.pathname.startsWith("/detail/") && window.history.state?.cachedTaskDetail) return;
-    const initialSplitIndex = getInitialInboxSplitIndex({ tabs: tabs as Array<InboxTabMeta & { projectId: ProjectId | null }> | undefined ?? [], split: preselectedSplit,
-      projectId: preselectedProject as `${ProjectId}` | undefined, urlSelectionProcessed: urlSelectionProcessed.current,
+    const initialSplitIndex = getInitialInboxSplitIndex({ tabs: tabs ?? [], split: preselectedSplit,
+      projectId: preselectedProject, urlSelectionProcessed: urlSelectionProcessed.current,
       defaultSelectionProcessed: defaultSelectionProcessed.current });
     if (initialSplitIndex === null) return;
     if (preselectedProject || preselectedSplit) urlSelectionProcessed.current = true;
