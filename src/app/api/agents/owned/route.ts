@@ -169,14 +169,14 @@ export async function GET(request: NextRequest) {
   const slugsPromise =
     agents.length < MAX_AGENTS
       ? Promise.resolve(assignAgentSlugs(agents))
-      : startQuery(ownedAgentSlugs(userId));
+      : startQuery(ownedAgentSlugs(userId as UserId));
 
   const agentIds = agents.map((agent) => agent.id);
   const nativeIds = agents
     .filter((agent) => agent.runtimeType === "NATIVE")
     .map((agent) => agent.id);
   const period = nativeIds.length > 0 ? aiAllowancePeriod() : null;
-  const workingByAgentPromise = startQuery(workingOnByAgent(agentIds, userId));
+  const workingByAgentPromise = startQuery(workingOnByAgent(agentIds as AgentId[], userId as UserId));
   const noticesPromise = period
     ? startQuery(
         prisma.notification.findMany({

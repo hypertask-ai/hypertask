@@ -42,7 +42,7 @@ import {
   isVisibilityOnlyBody,
   setOwnedAgentVisibility,
 } from "@/lib/agents/visibility";
-import type { AgentId, UserId } from "@/lib/ids";
+import type { AgentId, TeamId, UserId } from "@/lib/ids";
 
 const patchAgentBodySchema = z.looseObject({
   displayName: z.unknown().optional(),
@@ -156,7 +156,7 @@ async function getAgentDetails(
         },
         _max: { createdAt: true },
       }),
-      workingOnByAgent([agent.id], user.id, actingAgentId),
+      workingOnByAgent([agent.id as AgentId], user.id as UserId, actingAgentId as AgentId | undefined),
       prisma.project.findMany({
         relationLoadStrategy: "join",
         where: {
@@ -187,7 +187,7 @@ async function getAgentDetails(
             ...getProjectWhere(user.id, actingAgentId),
             id: { in: accessibleBoards.map((board) => board.id) },
             status: "Normal",
-            team: ownerTeamWhere(user.id),
+            team: ownerTeamWhere(user.id as UserId),
             ...(agent.credentialTeamId ? { teamId: agent.credentialTeamId } : {}),
           },
           select: { id: true },
@@ -351,7 +351,7 @@ async function getAgentDetails(
     accessibleBoards.map((project) => ({
       id: project.id,
       name: project.title ?? project.name,
-      teamId: project.team?.id ?? null,
+      teamId: (project.team?.id ?? null) as TeamId | null,
       teamName: project.team?.title ?? null,
     })),
     boardIds,
@@ -737,7 +737,7 @@ async function patchAgent(
     : await prisma.agent.update(update);
 
   const { permissions, ...agentFields } = agent;
-  const slugs = await ownedAgentSlugs(user.id);
+  const slugs = await ownedAgentSlugs(user.id as UserId);
   return NextResponse.json({
     success: true,
     agent: {

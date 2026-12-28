@@ -249,7 +249,7 @@ async function addAgentToBoardTransaction(
   }
   if (enabled || agent.crossTeamAccessGranted) {
     const ownerTeamBoard = await database.project.findFirst({
-      where: { id: projectId, status: "Normal", team: ownerTeamWhere(requestingUserId) },
+      where: { id: projectId, status: "Normal", team: ownerTeamWhere(requestingUserId as UserId) },
       select: { id: true },
     });
     if (!ownerTeamBoard || agent.archivedAt) {

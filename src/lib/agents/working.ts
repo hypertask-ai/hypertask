@@ -13,9 +13,9 @@ export type TAgentWorkingOn = {
 };
 
 export async function workingOnByAgent(
-  agentIds: (AgentId | string)[],
-  userId: UserId | number,
-  actingAgentId?: AgentId | string | null,
+  agentIds: AgentId[],
+  userId: UserId,
+  actingAgentId?: AgentId | null,
 ): Promise<Map<string, TAgentWorkingOn>> {
   if (agentIds.length === 0) return new Map();
 

@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
       select: { id: true, userId: true, agentId: true, teamId: true },
     }),
     typeof prisma.$queryRaw === "function"
-      ? prisma.$queryRaw<{ agentId: AgentId | string }[]>`
+      ? prisma.$queryRaw<{ agentId: AgentId }[]>`
           SELECT DISTINCT "agentId" FROM "AgentRun"
           WHERE "agentId" = ANY(${agentIds}::text[])
             AND "status" = 'ACTIVE'
@@ -78,7 +78,7 @@ export async function GET(request: NextRequest) {
         }),
   ]);
   const defaultSessionByKey = new Map(defaultSessions.map((session) => [`${session.userId}:${session.agentId}`, session]));
-  const working = new Set(runs.map((run) => run.agentId));
+  const working = new Set<string>(runs.map((run) => run.agentId));
   const authorized = (await Promise.all(agents.map(async (agent) => {
     if (agent.runtimeType === "NATIVE" && agent.userId !== viewer.userId) return null;
     const session = defaultSessionByKey.get(`${agent.userId}:${agent.id}`) ?? null;
@@ -102,7 +102,7 @@ export async function GET(request: NextRequest) {
   if (!before && authorized.length > 1 && typeof prisma.$queryRaw === "function") {
     const userIds = authorized.map(({ agent }) => agent.userId);
     const agentIds = authorized.map(({ agent }) => agent.id);
-    const rows = await prisma.$queryRaw<{ ownerUserId: UserId | number; agentId: AgentId | string; id: string; title: string | null; updatedAt: Date; createdAt: Date }[]>`
+    const rows = await prisma.$queryRaw<{ ownerUserId: UserId; agentId: AgentId; id: string; title: string | null; updatedAt: Date; createdAt: Date }[]>`
       SELECT a."ownerUserId", a."agentId", s."id", s."title", s."updatedAt", s."createdAt"
       FROM unnest(${userIds}::int[], ${agentIds}::text[]) AS a("ownerUserId", "agentId")
       CROSS JOIN LATERAL (
