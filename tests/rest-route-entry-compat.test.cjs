@@ -1957,6 +1957,21 @@ const baseline = {
             }
           }
         ]
+      ],
+      [
+        "agent",
+        [
+          {
+            "where": {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "userId": 985,
+              "revokedAt": null
+            },
+            "select": {
+              "id": true
+            }
+          }
+        ]
       ]
     ]
   },
