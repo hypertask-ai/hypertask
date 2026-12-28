@@ -150,8 +150,8 @@ async function generateSuggestion(task: NonNullable<ReplyContext>, userId: UserI
   configureAiModelUsage(selected.model, {
     userId,
     teamId: selected.teamId,
-    projectId: task.projectId,
-    taskId: task.id,
+    projectId: task.projectId as ProjectId,
+    taskId: task.id as TaskId,
     provider: selected.usageProvider,
     feature: "suggest-reply",
     reasoningFeature: "task-writer",
