@@ -1,4 +1,3 @@
-import type { AgentId, UserId } from "@/lib/ids";
 import Image from "next/image";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -83,11 +82,11 @@ export default async function OAuthConsentPage(props: {
   if (
     !session ||
     !verifyConsentToken(consentToken, {
-      userId: session.id as UserId,
+      userId: session.id,
       clientId,
       redirectUri,
       codeChallenge,
-      agentId: agentId as AgentId || null,
+      agentId: agentId || null,
     })
   ) {
     return (
@@ -156,7 +155,7 @@ export default async function OAuthConsentPage(props: {
             <input type="hidden" name="code_challenge_method" value="S256" />
             <input type="hidden" name="state" value={single("state")} />
             <input type="hidden" name="device_pairing_id" value={pairing.id} />
-            <input type="hidden" name="consent_token" value={signConsentToken({ userId: session.id as UserId, clientId, redirectUri, codeChallenge, agentId: null, devicePairingId: pairing.id })} />
+            <input type="hidden" name="consent_token" value={signConsentToken({ userId: session.id, clientId, redirectUri, codeChallenge, agentId: null, devicePairingId: pairing.id })} />
             <p className="text-text-light-gray text-content mb-4">Or create a free board for this agent. It can read and change that board only.</p>
             <button type="submit" className={cn(SECONDARY_BUTTON)}>Approve a new agent board only</button>
           </form>
