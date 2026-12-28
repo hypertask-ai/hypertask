@@ -14,7 +14,7 @@ import { addRelatedTasks } from "@/utils/controllers/tasks/addRelatedTasks";
 import { sendDataOnlyFcm } from "@/utils/controllers/FCM";
 import { shouldNotify } from "@/utils/controllers/notifications/shouldNotify";
 import { sendEmailNotification } from "@/utils/controllers/notifications/sendNotification";
-import scheduleCommentSummaryGeneration from "@/pages/api/queues/FAST/generateCommentSummary";
+import scheduleCommentSummaryGeneration from "@/utils/controllers/comments/scheduleCommentSummary";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { recordHyperAiCommentOrigin } from "@/lib/ai/hyperAiConfirmation";
 import { persistAgentRunTriggerWebhooks, persistAgentTaskRunPromptWebhooks, persistAgentWebhookEvent, persistAgentWebhookEvents, publishAgentWebhookDeliveries } from "@/lib/agentWebhooks/outbox";

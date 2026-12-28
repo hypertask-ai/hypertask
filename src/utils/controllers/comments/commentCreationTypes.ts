@@ -53,7 +53,7 @@ export interface CommentDependencies {
   sendDataOnlyFcm: typeof import("@/utils/controllers/FCM").sendDataOnlyFcm;
   shouldNotify: typeof import("@/utils/controllers/notifications/shouldNotify").shouldNotify;
   sendEmailNotification: typeof import("@/utils/controllers/notifications/sendNotification").sendEmailNotification;
-  scheduleCommentSummaryGeneration: typeof import("@/pages/api/queues/FAST/generateCommentSummary").default;
+  scheduleCommentSummaryGeneration: typeof import("@/utils/controllers/comments/scheduleCommentSummary").default;
   taskWriteAccessWhere: typeof import("@/utils/controllers/projects/getAllIncludes").taskWriteAccessWhere;
   recordHyperAiCommentOrigin: typeof import("@/lib/ai/hyperAiConfirmation").recordHyperAiCommentOrigin;
   persistAgentRunTriggerWebhooks: typeof import("@/lib/agentWebhooks/outbox").persistAgentRunTriggerWebhooks;

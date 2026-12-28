@@ -1066,7 +1066,7 @@ function loadAtomicCommentService(
     "src/utils/controllers/notifications/sendNotification.ts": {
       sendEmailNotification,
     },
-    "src/pages/api/queues/FAST/generateCommentSummary.ts": { default: noop },
+    "src/utils/controllers/comments/scheduleCommentSummary.ts": { default: noop },
     "src/utils/controllers/projects/getAllIncludes.ts": {
       taskWriteAccessWhere: () => ({}),
     },

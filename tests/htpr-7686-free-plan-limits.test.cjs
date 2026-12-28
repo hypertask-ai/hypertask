@@ -955,7 +955,7 @@ function uiAttachmentFixture(options = {}) {
     "@/lib/realtime/server": { broadcastTaskComment: async () => {} },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertCommentToTurbopuffer() {} },
     "@/pages/api/queues/FAST/generateSummary": { default() {} },
-    "@/pages/api/queues/FAST/generateCommentSummary": { default: async () => {} },
+    "@/utils/controllers/comments/scheduleCommentSummary": { default: async () => {} },
     "./processMentions": { processMentionsFromCommentText: async () => {} },
     "./readReceipts": { omitCommentSeen: value => value },
     "@/lib/ai/hyperAiConfirmation": { invalidateHyperAiCommentOrigin: async () => {} },

@@ -69,7 +69,7 @@ function serviceFixture() {
     '@/utils/controllers/projects/getAllIncludes': { projectContentAccessWhere: () => ({}) },
     '@/utils/controllers/turbopuffer/turbopufferHelper': { upsertCommentToTurbopuffer: () => {} },
     '@/pages/api/queues/FAST/generateSummary': { default: async () => {}, __esModule: true },
-    '@/pages/api/queues/FAST/generateCommentSummary': { default: async () => {}, __esModule: true },
+    '@/utils/controllers/comments/scheduleCommentSummary': { default: async () => {}, __esModule: true },
     './processMentions': { processMentionsFromCommentText: async () => {} },
     './readReceipts': { omitCommentSeen: (comment) => comment },
     '@/lib/ai/hyperAiConfirmation': { invalidateHyperAiCommentOrigin: async () => {} },

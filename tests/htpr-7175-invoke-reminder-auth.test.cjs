@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 let session = null;
 let lookups = [];
@@ -27,8 +28,7 @@ stub("src/utils/controllers/reminders/invokeReminder.ts", {
   default: async (reminder) => { invoked.push(reminder); return "invoked"; },
 });
 
-const loaded = loadModule("src/pages/api/reminders/invokeReminder.ts", stubs);
-const handler = loaded.default ?? loaded;
+const handler = callAppRoute(loadModule("src/app/api/reminders/invokeReminder/route.ts", stubs));
 
 async function call(body, method = "POST") {
   const res = { statusCode: 0, body: null, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; } };

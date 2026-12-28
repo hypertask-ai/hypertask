@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 const queueFiles = [
-  "src/pages/api/queues/FAST/generateSummaryQueue.ts",
+  "src/app/api/queues/FAST/generateSummaryQueue/route.ts",
   "src/app/api/queues/AiSummary/NewTaskActivityQueue/route.ts",
   "src/app/api/queues/AiSummary/generateSummaryAfterUpsertionQueue/route.ts",
 ];
