@@ -32,9 +32,7 @@ import {
   mobileOverlayAppSheetPanelClass,
 } from "@/components/Modals/Sheets/mobileOverlayAppSheetStyles";
 import { getMobileOverlaySheetContainerStyle } from "@/lib/mobileCommentViewport";
-import { tiptapForwardSlashRoute } from "@/lib/constants/APIRouteConstants";
 import { notifyError } from "@/lib/errors/userError";
-import { AI_SUGGEST_REPLY_EVENT } from "@/lib/constants/aiEvents";
 import styles from "@/styles/tiptap.module.scss";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { useMobileVisualViewport } from "@/hooks/General/useMobileVisualViewport";
@@ -49,7 +47,6 @@ import {
   inlineDraftAiMobileRequestLabel,
   inlineDraftAiReviewReducer,
   inlineDraftAiWritePlaceholder,
-  isSuggestReplyShortcut,
   mergeInlineDraftAiDictation,
   nextInlineDraftAiScope,
   replaceInlineDraftAiRange,
@@ -57,18 +54,23 @@ import {
   shouldShowInlineDraftAiChips,
   visibleInlineDraftAiHtml,
   type InlineDraftAiRange,
-  type InlineDraftAiRequestDescriptor,
-  type InlineDraftAiSourceSnapshot,
 } from "./inlineDraftAi";
+import {
+  describeInlineDraftAiRequest,
+  handleInlineDraftAiKeyDown,
+  MOBILE_EDIT_ACTIONS,
+  requestInlineDraftAiHtml,
+  type LastAction,
+  type MobileOpeningSource,
+} from "./inlineDraftAiActions";
 import { sanitizeAiHtml } from "@/utils/helperFunctions/sanitizeHtml";
 import {
-  cycleFocusWithin,
   insertSanitizedEditableTransfer,
   sanitizedEditableHtml,
   selectedHtml,
   stripEditablePlaceholderMetadata,
 } from "@/lib/inlineDraftAiDom";
-import type { NewTaskWriteChip, NewTaskWriter } from "@/lib/ai/newTaskWrite";
+import type { NewTaskWriter } from "@/lib/ai/newTaskWrite";
 
 const CHIP_LINK_CLASS =
   "text-meta whitespace-nowrap rounded-sm px-1.5 py-0.5 text-text-light-gray hover:bg-hover-active hover:text-white-black focus-visible:outline-none focus-visible:bg-hypertasks-ai-purple focus-visible:font-semibold focus-visible:text-white disabled:opacity-50";
@@ -92,30 +94,6 @@ const EDIT_ACTIONS = [
   ["Unslop", "Unslop"],
   ["Structured", "Structured"],
 ] as const;
-
-const MOBILE_EDIT_ACTIONS = [
-  ["Improve readability", "ImproveReadability", undefined],
-  ["Fix spelling", "FixSpellingAndGrammar", undefined],
-  ["Simplify", "Simplify", undefined],
-  ["Unslop", "Unslop", undefined],
-  ["Structured", "Structured", undefined],
-  ["Shorter", "MakeShorter", undefined],
-  ["Friendlier", "CustomEdit", "Make the tone friendlier."],
-] as const;
-
-interface LastAction {
-  command: string;
-  instruction?: string;
-  label?: string;
-  sourceContent?: string;
-  sourceKind?: "source" | "proposal";
-  sourceRevision?: number;
-  taskWrite?: { chip: NewTaskWriteChip | null };
-}
-
-interface MobileOpeningSource {
-  snapshot: InlineDraftAiSourceSnapshot;
-}
 
 export function hasPendingNewerMobileInput(
   pendingInputHtml: string | null,
@@ -352,56 +330,19 @@ const InlineDraftAiFloat = ({
   }, [editor, presentation, isLoading]);
 
   useEffect(() => {
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      const modKey = isApple ? event.metaKey : event.ctrlKey;
-      const dictating = recordingRef.current || audioProcessingRef.current;
-      if (boxShortcutsRef.current && modKey) {
-        if (event.key === "Enter" && (loadingRef.current || dictating)) {
-          event.preventDefault();
-          event.stopPropagation();
-          return;
-        }
-        const insideBox = rootRef.current?.contains(event.target as Node);
-        if (event.code === "KeyJ" && !event.shiftKey && !event.altKey && !dictating && insideBox) {
-          event.preventDefault();
-          event.stopPropagation();
-          closeRef.current();
-          editor.commands.focus();
-          return;
-        }
-      }
-
-      if (event.key === "Escape") {
-        if (recordingRef.current || audioProcessingRef.current) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        closeRef.current();
-        return;
-      }
-
-      if (allowSuggestReplyRef.current && isSuggestReplyShortcut(event)) {
-        event.preventDefault();
-        event.stopPropagation();
-        if (
-          !loadingRef.current &&
-          !recordingRef.current &&
-          !audioProcessingRef.current &&
-          !promptRef.current.trim() &&
-          editor.isEmpty
-        ) {
-          window.dispatchEvent(new CustomEvent(AI_SUGGEST_REPLY_EVENT));
-        }
-        return;
-      }
-
-      if (event.key !== "Tab") return;
-      const root = rootRef.current;
-      if (!root) return;
-
-      cycleFocusWithin(root, event);
-    };
+    const onKeyDown = (event: globalThis.KeyboardEvent) =>
+      handleInlineDraftAiKeyDown(event, {
+        editor,
+        isApple,
+        rootRef,
+        boxShortcutsRef,
+        loadingRef,
+        recordingRef,
+        audioProcessingRef,
+        allowSuggestReplyRef,
+        promptRef,
+        closeRef,
+      });
 
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
@@ -547,33 +488,26 @@ const InlineDraftAiFloat = ({
     );
   };
 
+  const mobileRevisions = () => ({
+    source: mobileSourceRevisionRef.current,
+    proposal: mobileProposalRevisionRef.current,
+  });
+
   const runAction = async (action: LastAction) => {
     if (loadingRef.current) return;
 
     const range = { ...scope };
     const selectionPresent = range.to > range.from;
     const refiningProposal = isMobileAiSheet && mobileReview.isRefining;
-    let content = "";
-    if (action.sourceContent !== undefined) {
-      content = action.sourceContent;
-    } else if (isMobileAiSheet) {
-      content = refiningProposal
-        ? mobileProposalDraftRef.current
-        : mobileSourceDraftRef.current;
-    } else if (selectionPresent) {
-      content = selectedHtml(editor, range);
-    }
-    let sourceKind: "source" | "proposal" = "source";
-    if (action.sourceKind) {
-      sourceKind = action.sourceKind;
-    } else if (refiningProposal) {
-      sourceKind = "proposal";
-    }
-    const sourceRevision =
-      action.sourceRevision ??
-      (sourceKind === "proposal"
-        ? mobileProposalRevisionRef.current
-        : mobileSourceRevisionRef.current);
+    const descriptor = describeInlineDraftAiRequest(action, {
+      refiningProposal,
+      drafts: isMobileAiSheet
+        ? { source: mobileSourceDraftRef.current, proposal: mobileProposalDraftRef.current }
+        : null,
+      revisions: mobileRevisions(),
+      readSelection: () => (selectionPresent ? selectedHtml(editor, range) : ""),
+    });
+    const content = descriptor.sourceContent;
     const mobileSourceSnapshot = isMobileAiSheet
       ? createInlineDraftAiSourceSnapshot(editor.state.doc, range)
       : null;
@@ -590,17 +524,7 @@ const InlineDraftAiFloat = ({
 
     const requestId = ++requestIdRef.current;
     const toastId = `inline-draft-ai-${requestId}`;
-    const mobileDescriptor: InlineDraftAiRequestDescriptor | null =
-      isMobileAiSheet
-        ? {
-            command: action.command,
-            instruction: action.instruction,
-            label: action.label ?? "AI edit",
-            sourceContent: content,
-            sourceKind,
-            sourceRevision,
-          }
-        : null;
+    const mobileDescriptor = isMobileAiSheet ? descriptor : null;
     toastIdRef.current = toastId;
     loadingRef.current = true;
     setIsLoading(true);
@@ -628,37 +552,10 @@ const InlineDraftAiFloat = ({
         writeOutcome.applyProperties = outcome.applyProperties;
         return outcome.description;
       }
-      const response = await fetch(tiptapForwardSlashRoute, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          content,
-          command: action.command,
-          instruction: action.instruction,
-          projectId,
-          taskId,
-        }),
-      });
-      const data = await response.json().catch(() => null);
-      if (!response.ok) {
-        throw Object.assign(
-          new Error(
-            typeof data?.error === "string"
-              ? data.error
-              : "Unable to rewrite this draft. Please try again.",
-          ),
-          { status: response.status, response: { status: response.status, data } },
-        );
-      }
-      if (typeof data?.corrected_html !== "string" || !data.corrected_html) {
-        throw new Error("AI returned no draft. Please try again.");
-      }
-      if (!isMobileAiSheet) return data.corrected_html as string;
-      const sanitizedHtml = sanitizeAiHtml(data.corrected_html as string);
-      if (!sanitizedHtml) {
-        throw new Error("AI returned no usable draft. Please try again.");
-      }
-      return sanitizedHtml;
+      return requestInlineDraftAiHtml(
+        { content, command: action.command, instruction: action.instruction, projectId, taskId },
+        isMobileAiSheet,
+      );
     })();
 
     try {
@@ -671,14 +568,7 @@ const InlineDraftAiFloat = ({
         toast.dismiss(toastId);
         return;
       }
-      if (
-        isMobileAiSheet &&
-        mobileDescriptor?.sourceRevision !== undefined &&
-        mobileDescriptor.sourceRevision !==
-          (mobileDescriptor.sourceKind === "proposal"
-            ? mobileProposalRevisionRef.current
-            : mobileSourceRevisionRef.current)
-      ) {
+      if (mobileDescriptor && !canRetryInlineDraftAiRequest(mobileDescriptor, mobileRevisions())) {
         dispatchMobileReview({ type: "reject", requestId });
         toast.dismiss(toastId);
         return;
@@ -763,10 +653,7 @@ const InlineDraftAiFloat = ({
     });
   };
 
-  const canRetryMobile = canRetryInlineDraftAiRequest(mobileReview.lastRequest, {
-    source: mobileSourceRevisionRef.current,
-    proposal: mobileProposalRevisionRef.current,
-  });
+  const canRetryMobile = canRetryInlineDraftAiRequest(mobileReview.lastRequest, mobileRevisions());
 
   const retry = () => {
     if (isMobileAiSheet) {
