@@ -28,7 +28,6 @@ import {
   demoGatewaySpendMicroUsd,
   directAnthropicScopeSpendMicroUsd,
   effectiveAccountingSource,
-  finiteNonNegative,
   gatewaySpendBreakdownMicroUsd,
   logBilledRelease,
   reserveBilledScopes,
@@ -36,7 +35,6 @@ import {
   seedAllowanceScope,
   usdToMicroUsd,
   type BilledCall,
-  type EffectiveAccountingSource,
   type GatewaySpendBreakdown,
   type HoldReleaseReason,
 } from "./billedAllowance";
@@ -45,21 +43,31 @@ import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   allowanceLaneFromProviderOptions,
   estimateReservationMicroUsd,
+  gatewayPricingFromPayload,
+  gatewayPricingLookupSlugs,
+  haiku55Pricing,
   inputOnlyMicroUsd,
   settledUsageMicroUsd,
   teamTagFromProviderOptions,
+  tierFloorPricing,
   userIdFromProviderOptions,
+  type AllowanceDriftContext,
   type AllowanceLane,
+  type AllowanceReservation,
+  type AllowanceScope,
   type GatewayUsage,
   type ModelPricing,
+  type PlanAllowanceReservation,
 } from "./sharedAllowanceHelpers";
 
 export {
   CACHE_READ_INPUT_MULTIPLIER,
   CACHE_WRITE_INPUT_MULTIPLIER,
   estimateReservationMicroUsd,
+  gatewayCatalogModelSlug,
   modelCostUsd,
 } from "./sharedAllowanceHelpers";
+export type { AllowanceDriftContext, PlanAllowanceReservation } from "./sharedAllowanceHelpers";
 export { SharedAiAllowanceExceededError };
 export { SYSTEM_AI_ALLOWANCE_MULTIPLIER, systemLaneCapUsd } from "@/app/api/ai/_lib/freeAutomaticAi";
 export { BILLED_ALLOWANCE_SCOPE_INDEX, billedAllowancePeriod, billedCostEnabled, effectiveAccountingSource,
@@ -84,13 +92,6 @@ const MIN_DAILY_OUTPUT_TOKENS = 256;
 const LEGACY_RECONCILIATION_WINDOW_MS = 15 * 60 * 1000;
 const LEGACY_RECONCILIATION_INTERVAL_SECONDS = 60;
 const GATEWAY_RESYNC_INTERVAL_SECONDS = 60;
-
-export type AllowanceDriftContext = {
-  mode: "legacy" | "plan";
-  monthlyUsd: number;
-  fundingSource: "managed" | "shared" | "demo" | "unknown";
-  fundingChanged?: boolean;
-};
 
 export async function teamAllowanceSnapshot(
   teamId: TeamId | string,
@@ -143,19 +144,6 @@ export function sharedAiAllowanceErrorMessage(error: unknown): string | null {
   return findSharedAiAllowanceError(error)?.message ?? null;
 }
 
-type AllowanceReservation = {
-  amountMicroUsd: number;
-  committedKey: string;
-  id: string;
-  inputOnlyMicroUsd: number | null;
-  pricing: ModelPricing;
-  recentSettledKey: string;
-  reservationsKey: string;
-  ttlSeconds: number;
-  scopes?: PlanAllowanceReservation;
-  billedCall?: BilledCall;
-};
-
 let pricingCache:
   { expiresAt: number; models: Map<string, ModelPricing> } | undefined;
 let pricingPromise: Promise<Map<string, ModelPricing>> | undefined;
@@ -179,27 +167,7 @@ async function loadGatewayPricing(): Promise<Map<string, ModelPricing>> {
       throw new Error(`AI Gateway model pricing returned ${response.status}`);
     }
     const payload = (await response.json()) as { data?: unknown };
-    if (!Array.isArray(payload.data)) {
-      throw new Error("AI Gateway model pricing response is invalid");
-    }
-
-    const models = new Map<string, ModelPricing>();
-    for (const value of payload.data) {
-      if (!value || typeof value !== "object") continue;
-      const row = value as { id?: unknown; pricing?: unknown };
-      if (
-        typeof row.id !== "string" ||
-        !row.pricing ||
-        typeof row.pricing !== "object"
-      ) {
-        continue;
-      }
-      const pricing = row.pricing as { input?: unknown; output?: unknown };
-      const inputUsdPerToken = finiteNonNegative(pricing.input);
-      const outputUsdPerToken = finiteNonNegative(pricing.output);
-      if (inputUsdPerToken === null || outputUsdPerToken === null) continue;
-      models.set(row.id, { inputUsdPerToken, outputUsdPerToken });
-    }
+    const models = gatewayPricingFromPayload(payload);
     pricingCache = { expiresAt: Date.now() + PRICING_CACHE_MS, models };
     return models;
   })();
@@ -211,58 +179,15 @@ async function loadGatewayPricing(): Promise<Map<string, ModelPricing>> {
   }
 }
 
-export function gatewayCatalogModelSlug(modelSlug: string): string {
-  if (isHaiku55Model(modelSlug)) return "anthropic/claude-haiku-5.5";
-  return modelSlug.startsWith("xai/")
-    ? `spacexai/${modelSlug.slice("xai/".length)}`
-    : modelSlug;
-}
-
-function gatewayPricingLookupSlugs(modelSlug: string): string[] {
-  const catalogSlug = gatewayCatalogModelSlug(modelSlug);
-  const slugs = [catalogSlug];
-  if (modelSlug !== catalogSlug) slugs.push(modelSlug);
-  if (modelSlug.startsWith("spacexai/")) {
-    slugs.push(`xai/${modelSlug.slice("spacexai/".length)}`);
-  }
-  return slugs;
-}
-
 export async function modelPricing(modelSlug: string): Promise<ModelPricing> {
-  if (isHaiku55Model(modelSlug)) {
-    return {
-      inputUsdPerToken: 0.10 / 1_000_000,
-      outputUsdPerToken: 0.50 / 1_000_000,
-      longRequest: {
-        tokenThreshold: 100_000,
-        inputUsdPerToken: 0.50 / 1_000_000,
-        outputUsdPerToken: 2.50 / 1_000_000,
-      },
-    };
-  }
+  if (isHaiku55Model(modelSlug)) return haiku55Pricing();
   const models = await loadGatewayPricing();
   for (const slug of gatewayPricingLookupSlugs(modelSlug)) {
     const pricing = models.get(slug);
     if (pricing) return pricing;
   }
-  const tier = /^openai\/gpt-6(?:\.\d+)?-(luna|sol|astra)$/.exec(modelSlug)?.[1]
-    ?? (/^anthropic\/claude-opus-5[.-]\d+$/.test(modelSlug) ? "opus" : null);
-  if (tier) {
-    const floor = tier === "luna"
-      ? { inputUsdPerToken: 0.00001, outputUsdPerToken: 0.00004 }
-      : tier === "sol"
-        ? { inputUsdPerToken: 0.00002, outputUsdPerToken: 0.00008 }
-        : { inputUsdPerToken: 0.00003, outputUsdPerToken: 0.00012 };
-    const sameTier = tier === "opus"
-      ? /^anthropic\/claude-opus-/
-      : new RegExp(`^openai/gpt-[\\d.]+-${tier}$`);
-    for (const [slug, price] of models) {
-      if (!sameTier.test(slug)) continue;
-      floor.inputUsdPerToken = Math.max(floor.inputUsdPerToken, price.inputUsdPerToken);
-      floor.outputUsdPerToken = Math.max(floor.outputUsdPerToken, price.outputUsdPerToken);
-    }
-    return floor;
-  }
+  const floor = tierFloorPricing(modelSlug, models);
+  if (floor) return floor;
   throw new Error(`AI Gateway pricing is unavailable for ${modelSlug}`);
 }
 
@@ -893,26 +818,6 @@ export function createImageAllowanceMiddleware(args: {
     },
   };
 }
-
-type AllowanceScope = {
-  reason: "month" | "day" | "demo";
-  cap: number;
-  pairs: Array<{ committedKey: string; reservationsKey: string }>;
-  pendingKey?: string;
-  writeIndex: number;
-  ttlSeconds: number;
-  source?: EffectiveAccountingSource;
-  seedKey?: string;
-  field?: "visible" | "system" | "total";
-  endsAt?: number;
-  billedTtlSeconds?: number;
-};
-
-export type PlanAllowanceReservation = {
-  id: string;
-  scopes: Array<{ committedKey: string; reservationsKey: string; ttlSeconds: number }>;
-  billedCall?: BilledCall;
-};
 
 const RESERVE_SCOPES_SCRIPT = `
 ${EXPIRE_RESERVATION_SCRIPT}
