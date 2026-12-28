@@ -26,7 +26,7 @@ import { AuthedUser, ProviderId } from "@/lib/ai/chatStream/types";
 import { loadActingAgent } from "@/lib/ai/tools/helpers";
 import { resolveModelSelection, selectionFromModelOption, ModelSelection, defaultModelSelection, selectModel } from "@/lib/ai/chatStream/models";
 import type { AutoModelShadowTurn } from "@/lib/ai/jevAutoModelShadow";
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 
 const autoModelShadowAllowed = (userId: UserId | number) => import("@/app/api/ai/_lib/autoModelShadow").then(({ autoModelShadowEnabled }) => autoModelShadowEnabled(userId)).catch((error: unknown) => {
   console.warn("[ai/chat/stream] Could not check the auto model shadow flag", error instanceof Error ? error.name : "unknown");
@@ -226,9 +226,9 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
         autoSelected = true;
         selection = selectionFromModelOption(autoPick);
         if (await autoModelShadowAllowed(dbUser.id)) startAutoModelShadow({
-          userId: dbUser.id,
-          teamId: gatewayTags.teamId ?? null,
-          projectId: usageProjectId,
+          userId: dbUser.id as UserId,
+          teamId: gatewayTags.teamId as TeamId | null | undefined ?? null,
+          projectId: usageProjectId as ProjectId | null,
           chatSessionId: trustedChatSessionId,
           feature: body.aiFeature,
           message: body.message,
