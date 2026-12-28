@@ -1,3 +1,4 @@
+import { DATABASE_INT_MAX } from "@/lib/ids";
 import { validateMcpAuth, checkMcpRateLimit } from "@/lib/mcp/auth";
 import { timeTaskRestRequestSchema } from "@/lib/mcp/registry/time";
 import { findTaskByStringIdentifier, taskIdentifierErrorResponse } from "@/lib/mcp/tasks/resolveTask";
@@ -31,8 +32,9 @@ export async function authenticateMcpTime(request: NextRequest) {
 
 export function readEntryId(body: any) {
   const raw = body?.entry_id;
-  const entryId = typeof raw === "string" ? Number(raw) : raw;
-  if (!Number.isInteger(entryId) || entryId <= 0) {
+  const text = typeof raw === "string" ? raw.trim() : null;
+  const entryId = text === null ? raw : /^\d+$/.test(text) ? Number(text) : NaN;
+  if (!Number.isInteger(entryId) || entryId <= 0 || entryId > DATABASE_INT_MAX) {
     return {
       entryId: null,
       response: NextResponse.json(

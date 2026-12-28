@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
@@ -9,6 +10,18 @@ const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 const update = read("src/app/api/mcp/time/update/route.ts");
 const remove = read("src/app/api/mcp/time/delete/route.ts");
 const lib = read("src/lib/mcp/operations/time/helpers.ts");
+const { readEntryId } = loadModule("src/lib/mcp/operations/time/helpers.ts", {
+  "@/lib/mcp/auth": {},
+  "@/lib/mcp/registry/time": {},
+  "@/lib/mcp/tasks/resolveTask": {},
+  "@/lib/prisma": { default: {} },
+  "@/utils/controllers/projects/getAllIncludes": {},
+  "next/server": {
+    NextResponse: {
+      json: (body, init) => ({ body, status: init?.status ?? 200 }),
+    },
+  },
+});
 
 test("both routes exist and are POST, matching the other time endpoints", () => {
   for (const [name, src] of [["update", update], ["delete", remove]]) {
@@ -95,3 +108,36 @@ test("entry_id is validated as a positive integer", () => {
     "a float or NaN id must not reach Prisma",
   );
 });
+
+for (const value of [
+  2147483648,
+  "2147483648",
+  100000000000000000000,
+  "1e20",
+  "   ",
+  0,
+  -1,
+]) {
+  test(`entry_id ${JSON.stringify(value)} answers 400`, () => {
+    assert.deepEqual(readEntryId({ entry_id: value }), {
+      entryId: null,
+      response: {
+        body: { success: false, error: "entry_id must be a positive integer" },
+        status: 400,
+      },
+    });
+  });
+}
+
+for (const [value, entryId] of [
+  [1, 1],
+  ["42", 42],
+  [2147483647, 2147483647],
+]) {
+  test(`entry_id ${JSON.stringify(value)} is accepted`, () => {
+    assert.deepEqual(readEntryId({ entry_id: value }), {
+      entryId,
+      response: null,
+    });
+  });
+}
