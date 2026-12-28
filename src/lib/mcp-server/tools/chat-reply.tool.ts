@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { TOOL_METADATA } from '../config/tool-metadata'
 import { AgentService } from '../lib/services/agent.service'
 import type { PortableTool } from '../stateless-http'
+import { resolveToolAnnotations } from '../tool-annotations'
 import { executeWithService } from '../utils/executeWithService'
 
 const replyParameters = z.object({
@@ -14,6 +15,6 @@ export const chatReplyTool: PortableTool = {
   name: TOOL_METADATA.CHAT_REPLY.name,
   description: TOOL_METADATA.CHAT_REPLY.description,
   parameters: replyParameters,
-  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: resolveToolAnnotations(TOOL_METADATA.CHAT_REPLY.name),
   execute: async (args, token) => executeWithService(token, AgentService, (service, input) => service.chatReply(input), replyParameters.parse(args)),
 }
