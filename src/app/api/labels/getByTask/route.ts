@@ -1,19 +1,19 @@
 
-import type { NextApiRequest, NextApiResponse } from 'next'
+import type { NextRequest } from "next/server";
+import { allMethods, res } from "@/lib/api/legacyRoute";
 import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 
 
 
-export default  async function handler(
-  req: NextApiRequest,
-  res: NextApiResponse
-) {
+export const runtime = "nodejs";
+
+const handler = async (req: NextRequest) => {
  
-    const session = await getSessionUser(new Headers(req.headers as Record<string, string>));
+    const session = await getSessionUser(req.headers);
     if (!session) return res.status(401).json({ message: "Unauthorized" });
-    const {taskId} = req.query;
+    const taskId = new URL(req.url).searchParams.get("taskId");
     if (!taskId) return res.status(400).json({message:"Missing Required Information"})
     const task = await prisma.task.findFirst({
         where: { id: parseInt(taskId as string), project: projectContentAccessWhere(session.userId) },
@@ -29,4 +29,6 @@ export default  async function handler(
     })
     return res.status(200).json(taskLabels)
 
-}
+};
+
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = allMethods(handler);

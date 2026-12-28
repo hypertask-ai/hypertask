@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { loadEndpoint } = require("./task-route-loader.cjs");
 
 const call = async (handler, req) => {
   const result = { status: 0, body: null };
@@ -20,11 +21,11 @@ const common = {
 
 test("getByTask joins task labels", async () => {
   let captured;
-  const handler = loadModule("src/pages/api/labels/getByTask.ts", { ...common, "@/lib/prisma": { default: {
+  const handler = loadEndpoint("labels/getByTask", { ...common, "@/lib/prisma": { default: {
     task: { findFirst: async () => ({ id: 42 }) },
     taskLabel: { findMany: async (args) => { captured = args; return []; } },
-  } } }).default;
-  assert.equal((await call(handler, { query: { taskId: "42" } })).status, 200);
+  } } });
+  assert.equal((await call(handler, { method: "GET", query: { taskId: "42" } })).status, 200);
   assert.equal(captured.relationLoadStrategy, "join");
 });
 
