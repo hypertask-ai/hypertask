@@ -135,7 +135,7 @@ export default async function Page(
 
   [lastReadAt, agentRunActivities] = await Promise.all([
     getTaskReadStateLastReadAt(task.id, userObj.id),
-    listTaskAgentRunActivities(userObj.id, task.id).catch((error) => {
+    listTaskAgentRunActivities(userObj.id as UserId, task.id).catch((error) => {
       console.error("[agent-run] task activity load failed", error);
       return [];
     }),

@@ -63,8 +63,8 @@ export {
 export { recordAgentLogThought } from "./logEntry";
 
 export type AgentRunPrincipal = {
-  userId: UserId | number;
-  agentId: AgentId | string | null;
+  userId: UserId;
+  agentId: AgentId | null;
   teamScope?: AgentTokenTeamScope | null;
   displayName: string;
   source: "agent" | "browser";
@@ -86,8 +86,8 @@ export async function authenticateAgentRunRequest(
     const context = await validateMcpAuth(request);
     if (!context?.agentId) return null;
     return {
-      userId: context.user.id,
-      agentId: context.agentId,
+      userId: context.user.id as UserId,
+      agentId: context.agentId as AgentId,
       teamScope: context.teamScope,
       displayName: context.user.displayName?.trim() || "Hypertask agent",
       source: "agent",
@@ -102,7 +102,7 @@ export async function authenticateAgentRunRequest(
   });
   if (!user) return null;
   return {
-    userId: user.id,
+    userId: user.id as UserId,
     agentId: null,
     displayName: user.displayName?.trim() || "Hypertask user",
     source: "browser",
@@ -221,7 +221,7 @@ export async function createRuntimeAgentRun(
     }).catch((error) =>
       console.warn("[agent-run] runtime run agent broadcast failed", error),
     );
-    void refreshBoardForAgentRun(result.projectId, principal.userId, { lifecycle: true }).catch(
+    void refreshBoardForAgentRun(result.projectId as ProjectId, principal.userId, { lifecycle: true }).catch(
       (error) => console.warn("[agent-run] runtime run board broadcast failed", error),
     );
   }
@@ -262,7 +262,7 @@ export async function readAgentRun(
 type RunWithContext = AgentRun & {
   task: {
     id: number;
-    projectId: ProjectId | number;
+    projectId: ProjectId;
     ticketNumber: string | null;
     title: string;
   } | null;
@@ -325,9 +325,9 @@ export async function stopAgentRun(
       lastActivityAt: now,
     };
     const deliveryId = await persistAgentRunStoppedWebhook(tx, {
-      agentId: run.agentId,
+      agentId: run.agentId as AgentId,
       projectId: run.task?.projectId ?? null,
-      taskId: run.taskId,
+      taskId: run.taskId as TaskId | null,
       ticketNumber: run.task?.ticketNumber ?? null,
       taskTitle: run.task?.title ?? null,
       actor: {
@@ -365,12 +365,12 @@ export type ActivityRunWithContext = AgentRun & {
   };
   task: {
     id: number;
-    userId: UserId | number;
-    projectId: ProjectId | number;
+    userId: UserId;
+    projectId: ProjectId;
   } | null;
   chatSession: {
     id: string;
-    userId: UserId | number;
+    userId: UserId;
   } | null;
 };
 
@@ -455,11 +455,11 @@ async function replayCreatedActivity(
 
 async function broadcastActivityChange(
   run: ActivityRunWithContext,
-  originUserId: UserId | number,
+  originUserId: UserId,
 ) {
   if (run.taskId !== null) {
     if (run.task) {
-      void refreshBoardForAgentRun(run.task.projectId, originUserId, { lifecycle: false, taskId: run.taskId }).catch(
+      void refreshBoardForAgentRun(run.task.projectId, originUserId, { lifecycle: false, taskId: run.taskId as TaskId }).catch(
         (error) => console.warn("[agent-run] board activity broadcast failed", error),
       );
     }
@@ -495,8 +495,8 @@ export async function listAgentRunActivities(
 }
 
 export async function listTaskAgentRunActivities(
-  userId: UserId | number,
-  taskId: TaskId | number,
+  userId: UserId,
+  taskId: TaskId,
 ) {
   const activities = await prisma.agentRunActivity.findMany({
     where: {
@@ -740,7 +740,7 @@ export async function selectAgentRunActivity(
       });
       const deliveryId = await persistAgentWebhookEvent(tx, {
         event: "run.prompted",
-        agentId: run.agentId,
+        agentId: run.agentId as AgentId,
         projectId: null,
         taskId: null,
         ticketNumber: null,
