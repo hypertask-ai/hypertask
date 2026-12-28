@@ -252,7 +252,7 @@ export function createListTasksTool(context: ToolContext) {
         });
         return sanitizeForJson({
           success: true,
-          tasks: await nameMovedTicketKeys(user.id, listed),
+          tasks: await nameMovedTicketKeys(user.id as UserId, listed),
           total,
           limit: input.limit,
           offset: input.offset,
