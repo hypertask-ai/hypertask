@@ -151,7 +151,10 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       target.agentId === ctx.agentId &&
       await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, user.id);
 
-    const access = await validateProjectAccess(projectId, user.id, selfJoin ? null : ctx.agentId, ctx.teamScope);
+    const [access, isAdmin] = await Promise.all([
+      validateProjectAccess(projectId, user.id, selfJoin ? null : ctx.agentId, ctx.teamScope),
+      selfJoin ? false : isProjectAdmin(user.id, projectId),
+    ]);
     if (access.error && !selfJoin) {
       const message =
         access.error.status === 403
@@ -166,7 +169,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       );
     }
 
-    if (!selfJoin && !(await isProjectAdmin(user.id, projectId))) {
+    if (!selfJoin && !isAdmin) {
       return NextResponse.json(
         {
           success: false,
@@ -232,19 +235,20 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
 
     const emailToAdd = target.email;
     const existingEmailUser = await prisma.user.findFirst({
+      relationLoadStrategy: "join",
       where: { email: emailToAdd },
-      select: { id: true, displayName: true, email: true },
-    });
-    const existingEmailMember = existingEmailUser
-      ? await prisma.member.findFirst({
-          where: {
-            projectId,
-            userId: existingEmailUser.id,
-            agentId: null,
-          },
+      select: {
+        id: true,
+        displayName: true,
+        email: true,
+        members: {
+          where: { projectId, agentId: null },
           select: { id: true },
-        })
-      : null;
+          take: 1,
+        },
+      },
+    });
+    const existingEmailMember = existingEmailUser?.members[0] ?? null;
 
     const result = await addMemberController(ctx.user.id, projectId, [emailToAdd], ctx.agentId);
 
@@ -258,15 +262,23 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       );
     }
 
-    const pendingInvite = await prisma.invite.findFirst({
-      where: {
-        projectId,
-        expired: false,
-        emails: { has: emailToAdd },
-      },
-      orderBy: { invitedAt: "desc" },
-      select: { id: true },
-    });
+    const [pendingInvite, addedEmailMember] = await Promise.all([
+      prisma.invite.findFirst({
+        where: {
+          projectId,
+          expired: false,
+          emails: { has: emailToAdd },
+        },
+        orderBy: { invitedAt: "desc" },
+        select: { id: true },
+      }),
+      existingEmailUser && !existingEmailMember
+        ? prisma.member.findFirst({
+            where: { projectId, userId: existingEmailUser.id, agentId: null },
+            select: { id: true },
+          })
+        : null,
+    ]);
 
     if (pendingInvite) {
       return NextResponse.json(
@@ -276,12 +288,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     }
 
     if (existingEmailUser) {
-      const member =
-        existingEmailMember ??
-        (await prisma.member.findFirst({
-          where: { projectId, userId: existingEmailUser.id, agentId: null },
-          select: { id: true },
-        }));
+      const member = existingEmailMember ?? addedEmailMember;
       if (member) {
         return NextResponse.json(
           mcpAddedMemberResponse(

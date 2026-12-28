@@ -121,7 +121,7 @@ function loadCreateRoute() {
         email: "v@example.test",
       }),
     },
-    project: { findFirst: async () => ({ id: 15 }) },
+    project: { findFirst: async () => ({ id: 15, section: [{ id: 9, section_title: "Backlog" }] }) },
     task: { findFirst: async () => ({ ranking: "rank" }) },
     section: {
       findUnique: async () => ({ section_title: "Backlog" }),
