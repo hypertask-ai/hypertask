@@ -657,7 +657,6 @@
   "tests/htpr-10314-dotted-url-auth-gate.test.cjs": 379,
   "tests/htpr-10315-narrow-back-button.test.cjs": 158,
   "tests/htpr-10316-task-detail-join-parallel.test.cjs": 103,
-  "tests/htpr-10317-guest-cleanup-flag.test.cjs": 2,
   "tests/htpr-10318-join-projects-mytasks.test.cjs": 981,
   "tests/htpr-10319-join-assignees-sections.test.cjs": 231,
   "tests/htpr-10320-bootstrap-join-parallel.test.cjs": 118,

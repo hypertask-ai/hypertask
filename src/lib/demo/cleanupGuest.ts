@@ -3,10 +3,6 @@ import prisma from "@/lib/prisma";
 import { deletePageFromTurbopuffer } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 import { googleCalendarDisconnectData } from "@/lib/googleCalendar/connection";
 import { anyStatus } from "@/lib/db/softDeleteReads";
-import {
-  HTPR_10317_GUEST_CLEANUP_TRASHED_ROWS_FLAG,
-  isFeatureEnabled,
-} from "@/lib/flags";
 
 import { GUEST_UID_PREFIX } from "./guest";
 
@@ -30,7 +26,7 @@ export async function deleteGuestProjectCascade(
 ): Promise<void> {
   const includeTrashed =
     includeTrashedOverride ??
-    (await isFeatureEnabled(HTPR_10317_GUEST_CLEANUP_TRASHED_ROWS_FLAG, 0));
+    true;
   const project = await prisma.project.findUnique({
     where: includeTrashed ? { id: projectId, ...anyStatus } : { id: projectId },
     relationLoadStrategy: "join",
@@ -111,12 +107,8 @@ export async function deleteGuestCascade(userId: UserId | number): Promise<void>
     throw new Error(`refusing to cascade-delete non-guest user ${userId}`);
   }
 
-  const includeTrashed = await isFeatureEnabled(
-    HTPR_10317_GUEST_CLEANUP_TRASHED_ROWS_FLAG,
-    userId,
-  );
   const projects = await prisma.project.findMany({
-    where: includeTrashed ? { ownerId: userId, ...anyStatus } : { ownerId: userId },
+    where: { ownerId: userId, ...anyStatus },
     select: { id: true },
   });
   const teams = await prisma.team.findMany({
@@ -126,11 +118,11 @@ export async function deleteGuestCascade(userId: UserId | number): Promise<void>
   const teamIds = teams.map((team) => team.id);
 
   for (const project of projects) {
-    await deleteGuestProjectCascade(project.id, includeTrashed);
+    await deleteGuestProjectCascade(project.id, true);
   }
 
   const tasks = await prisma.task.findMany({
-    where: includeTrashed ? { userId, ...anyStatus } : { userId },
+    where: { userId, ...anyStatus },
     select: { id: true },
   });
   const taskIds = tasks.map((task) => task.id);
