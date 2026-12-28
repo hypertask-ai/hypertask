@@ -9,7 +9,6 @@ process.env.JWT_ISSUER = "hypertask";
 
 const OWNER = 6;
 const FLAG = "htpr-10265-agent-self-join";
-const UNPIN = "htpr-10287-device-login-unpin";
 const TEAM_SCOPED = "htpr-6542-team-scoped-management-keys";
 const DEVICE_AGENT = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const CONNECTED_AGENT = "99999999-9999-4999-8999-999999999999";
@@ -38,7 +37,7 @@ const pairedAgent = (id, overrides = {}) => ({
   members: [{ project: { teamId: "team-myboard" } }], ...overrides,
 });
 
-function harness({ expanded, unpinned = expanded }) {
+function harness({ expanded }) {
   const agents = [
     pairedAgent(DEVICE_AGENT, { devicePairingId: "pair-1" }),
     pairedAgent(CONNECTED_AGENT, { issuedDevicePairing: { id: "dp-1" } }),
@@ -56,7 +55,7 @@ function harness({ expanded, unpinned = expanded }) {
         projects.map((row) => ({ ...row, team: teams[row.teamId] })).find((row) => matches(row, where)) ?? null,
     },
   };
-  const flags = { isFeatureEnabled: async (key) => key === FLAG ? expanded : key === UNPIN ? unpinned : false };
+  const flags = { isFeatureEnabled: async (key) => key === FLAG && expanded };
   const { allowAgentSelfJoin } = load("src/lib/mcp/agents/selfJoin.ts", {
     "@/lib/flags": flags,
     "@/lib/prisma": { default: {} },
@@ -82,18 +81,13 @@ test("an already-connected browser-logged agent keeps self-joining after its pai
   assert.deepEqual(await selfJoin(CONNECTED_AGENT, [MYBOARD_BOARD, PECUNIA_BOARD]), { ok: true });
 });
 
-test("unpin off keeps an already-connected device agent pinned while self-join is on", async () => {
-  const selfJoin = harness({ expanded: true, unpinned: false });
-  assert.deepEqual(await selfJoin(CONNECTED_AGENT, [PECUNIA_BOARD]), { ok: false, projectId: PECUNIA_BOARD });
-});
-
 test("flag off keeps the device agent pinned to its starter team", async () => {
   const selfJoin = harness({ expanded: false });
   assert.deepEqual(await selfJoin(DEVICE_AGENT, [PECUNIA_BOARD]), { ok: false, projectId: PECUNIA_BOARD });
   assert.deepEqual(await selfJoin(DEVICE_AGENT, [MYBOARD_BOARD]), { ok: false, projectId: MYBOARD_BOARD });
 });
 
-test("browser approval issues an unpinned agent and credential while the unpin flag is on", async () => {
+test("browser approval issues an unpinned agent and credential", async () => {
   const f = deviceFixture(), flow = await f.start();
   f.state.flagsOff.add(FLAG);
   await f.claim(flow);
@@ -117,7 +111,7 @@ test("cleanup keeps a connected pairing so device provenance survives", async ()
   assert.equal(f.state.flows[0].agentId, f.state.agents[0].id);
 });
 
-function authHarness({ unpinned, paired = true }) {
+function authHarness({ paired = true } = {}) {
   const f = scopeFixture();
   Object.assign(f.agent, {
     devicePairingId: null,
@@ -130,7 +124,7 @@ function authHarness({ unpinned, paired = true }) {
   const auth = f.load("src/lib/mcp/auth/verifyJwt.ts", {
     "@/lib/flags": {
       HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG: TEAM_SCOPED,
-      isFeatureEnabled: async (key) => key === UNPIN ? unpinned : key === TEAM_SCOPED,
+      isFeatureEnabled: async (key) => key === TEAM_SCOPED,
     },
   });
   const token = auth.createMcpToken(f.user.id, f.user.email, undefined, f.agent.id, { teamId: "team-a", accessBinding: "owner:account-a:0" });
@@ -139,21 +133,16 @@ function authHarness({ unpinned, paired = true }) {
 }
 
 test("verifyJwt admits a cross-team device agent and drops its team scope", async () => {
-  const { f, auth, token } = authHarness({ unpinned: true });
+  const { f, auth, token } = authHarness();
   const ctx = await auth.validateJwtToken(token);
   assert.equal(ctx.agentId, f.agent.id);
   assert.equal(ctx.teamScope, null);
 });
 
-test("verifyJwt keeps rejecting expanded lookups while the unpin flag is off", async () => {
-  const { auth, token } = authHarness({ unpinned: false });
-  assert.equal(await auth.validateJwtToken(token), null);
-});
-
 test("verifyJwt still locks a cross-team management key to its one team", async () => {
-  const { auth, token } = authHarness({ unpinned: true, paired: false });
+  const { auth, token } = authHarness({ paired: false });
   assert.equal(await auth.validateJwtToken(token), null);
-  const single = authHarness({ unpinned: true, paired: false });
+  const single = authHarness({ paired: false });
   single.f.agent.members = [{ project: { teamId: "team-a" } }];
   assert.deepEqual((await single.auth.validateJwtToken(single.token)).teamScope, { teamId: "team-a", accessBinding: "owner:account-a:0" });
 });

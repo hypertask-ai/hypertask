@@ -6,7 +6,6 @@ const { fixture, ORIGIN, SECRET, CLAIMANT, CHALLENGE } = require('./helpers/devi
 
 test('real POST dispatch requires browser approval and gives only the newly scoped agent credential', async () => {
   const f = fixture(); const flow = await f.start();
-  f.state.flagsOff.add('htpr-10287-device-login-unpin');
   assert.equal(f.state.flows[0].codeHash, createHash('sha256').update(flow.code).digest('hex'));
   assert.equal(JSON.stringify(f.state.flows).includes(flow.code), false);
   await f.claim(flow);
@@ -18,10 +17,9 @@ test('real POST dispatch requires browser approval and gives only the newly scop
   assert.deepEqual(f.state.agents[0].permissions, { role: 'write' });
   assert.equal(f.state.agents[0].crossTeamHomeTeamId, f.state.teams[0].id);
   assert.equal(f.state.agents[0].crossTeamAccessGranted, false);
-  assert.equal(f.state.agents[0].credentialTeamId, f.state.teams[0].id);
-  assert.equal(f.state.agents[0].credentialTeamAccessBinding, 'owner:existing-account:0');
-  assert.equal(f.state.lastTeamScope.teamId, f.state.teams[0].id);
-  assert.equal(f.state.lastTeamScope.accessBinding, 'owner:existing-account:0');
+  assert.equal(f.state.agents[0].credentialTeamId, null);
+  assert.equal(f.state.agents[0].credentialTeamAccessBinding, null);
+  assert.equal(f.state.lastTeamScope, undefined);
   assert.equal(f.state.agents[0].members.create.projectId, f.state.boards[0].id);
   assert.equal(JSON.stringify(approved.data).includes('credential'), false);
   const delivered = await f.request('token', credentials);

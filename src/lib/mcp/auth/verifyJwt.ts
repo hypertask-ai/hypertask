@@ -392,8 +392,7 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
       }
       let deviceUnpinEnabled = false
       if (agentTeamId) {
-        const { HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG } = await import('@/lib/flags/definitions/htpr-10287-device-login-unpin')
-        if (await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, user.id)) deviceUnpinEnabled = true
+        deviceUnpinEnabled = true
       }
       const agent = batch && !agentTeamId
         ? settledValue(batch[3])
