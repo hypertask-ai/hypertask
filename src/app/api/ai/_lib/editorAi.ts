@@ -333,10 +333,14 @@ export async function selectTaskWriterModel(args: {
         userId: args.userId,
         agentId: agentId ?? null,
       };
-  const storePlanId = await storePlanIdForProject(
-    teamContext.teamId ? undefined : args.projectId,
-    teamContext.teamId,
-  );
+  const settledValue = <T>(r: PromiseSettledResult<T>): T => { if (r.status === "rejected") throw r.reason; return r.value; };
+  const savedModelAutoEnabled = Boolean(args.aiFeature && typeof args.userId === "number");
+  const [storePlanIdResult, haiku55EnabledResult, personalModelResult] = await Promise.allSettled([
+    storePlanIdForProject(teamContext.teamId ? undefined : args.projectId, teamContext.teamId),
+    haiku55ModelEnabled?.(args.userId) ?? Promise.resolve(false),
+    args.aiFeature && (!taskWriterSonnet || savedModelAutoEnabled) ? getPersonalModelOptionId(args.userId, teamContext.teamId, args.aiFeature) : Promise.resolve(null),
+  ]);
+  const storePlanId = settledValue(storePlanIdResult);
   let hasEligibleByokCredential = false;
   if (storePlanId === "BYOK") {
     const credential = await getByokOrTeamGatewayApiKeyForModelOption(
@@ -347,7 +351,7 @@ export async function selectTaskWriterModel(args: {
     const sharedKey = process.env.AI_GATEWAY_API_KEY?.trim();
     hasEligibleByokCredential = isCustomerPaidCredential(credential, sharedKey);
   }
-  const haiku55Enabled = await haiku55ModelEnabled?.(args.userId) ?? false;
+  const haiku55Enabled = settledValue(haiku55EnabledResult) ?? false;
   const defaultContext = haiku55Enabled
     ? await getAiDefaultModelContext(keyLookup, true, storePlanId, args.byokProviderFlags)
     : { hasByok: false, byok: undefined, haikuDefaultEnabled: false, backgroundClaudeEnabled: false, openaiOnlyDefaultEnabled: false };
@@ -358,10 +362,7 @@ export async function selectTaskWriterModel(args: {
     defaultContext.haikuDefaultEnabled,
     defaultContext,
   );
-  const savedModelAutoEnabled = Boolean(args.aiFeature && typeof args.userId === "number");
-  const rawPersonalModelOptionId = args.aiFeature && (!taskWriterSonnet || savedModelAutoEnabled)
-    ? await getPersonalModelOptionId(args.userId, teamContext.teamId, args.aiFeature)
-    : null;
+  const rawPersonalModelOptionId = settledValue(personalModelResult);
   const personalAuto = typeof isAutoRequest === "function" && isAutoRequest(rawPersonalModelOptionId);
   const personalModelOptionId = personalAuto ? null : rawPersonalModelOptionId;
   const explicitAutoRequest =
@@ -375,14 +376,17 @@ export async function selectTaskWriterModel(args: {
     ? getAiModelOptionById(args.modelOptionId, haiku55Enabled)
     : undefined;
   const requestAuto = pickerSelection === "auto" || explicitAutoRequest || (personalAuto && !explicitOption);
-  const autoPick = requestAuto || (args.aiFeature && args.userId && !namedPickerOption && !explicitOption && !personalModelOptionId && await autoModelEnabled(args.userId) && !getAiFeatureModelOverride(args.aiFeature, teamContext.settings, haiku55Enabled))
+  const autoResults = requestAuto || (args.aiFeature && args.userId && !namedPickerOption && !explicitOption && !personalModelOptionId && await autoModelEnabled(args.userId) && !getAiFeatureModelOverride(args.aiFeature, teamContext.settings, haiku55Enabled))
+    ? await Promise.allSettled([resolveAutoFundingContext(keyLookup, storePlanId, args.byokProviderFlags), autoForcedProvider(keyLookup)])
+    : null;
+  const autoPick = autoResults
     ? pickAutoModelOption({
         feature: args.aiFeature,
         settings: teamContext.settings,
         plan: storePlanId,
-        ...await resolveAutoFundingContext(keyLookup, storePlanId, args.byokProviderFlags),
+        ...settledValue(autoResults[0]),
         planDefault: requestDefaultModelOption,
-        forcedProvider: await autoForcedProvider(keyLookup),
+        forcedProvider: settledValue(autoResults[1]),
       })
     : null;
   let selection = namedPickerOption
@@ -509,14 +513,13 @@ export async function selectTaskWriterModel(args: {
       },
     };
   }
-  if (!(sonnetSelection && (storePlanId === "Free" || storePlanId === "BYOK"))) {
-    await assertModelAllowedForPlan(
-      args.projectId,
-      selection.modelOption,
-      teamContext.teamId,
-      byokApiKey,
-    );
-  }
+  const [planCheckResult, nativeSearchResult] = await Promise.allSettled([
+    !(sonnetSelection && (storePlanId === "Free" || storePlanId === "BYOK"))
+      ? assertModelAllowedForPlan(args.projectId, selection.modelOption, teamContext.teamId, byokApiKey)
+      : Promise.resolve(),
+    nativeSearchForSelection(selection.provider, byokApiKey, teamContext.teamId ?? args.teamId),
+  ]);
+  settledValue(planCheckResult);
   const tags = gatewayTagsForLookup({
     teamId: teamContext.teamId ?? args.teamId,
     projectId: args.projectId,
@@ -530,7 +533,7 @@ export async function selectTaskWriterModel(args: {
       feature: args.feature ?? "task-writer",
       tags,
       modelOption: selection.modelOption,
-      includeNativeWebSearch: await nativeSearchForSelection(selection.provider, byokApiKey, teamContext.teamId ?? args.teamId),
+      includeNativeWebSearch: settledValue(nativeSearchResult),
     }
   );
   if (autoPick && args.userId) {
