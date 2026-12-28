@@ -22,6 +22,11 @@ import {
   resolveMcpAddMemberTarget,
 } from "@/lib/mcp/projects/addMemberTarget";
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 export async function GET(request: NextRequest, props: { params: Promise<{ projectId: `${ProjectId}` | string }> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
@@ -53,10 +58,11 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
     }
 
     const requestingUserId = user.id;
-    const [access, result] = await Promise.all([
+    const [accessResult, membersResult] = await Promise.allSettled([
       validateProjectAccess(projectId, user.id, ctx.agentId, ctx.teamScope),
       getProjectMembers(projectId, undefined, requestingUserId),
     ]);
+    const access = settledValue(accessResult);
     if (access.error) {
       const message =
         access.error.status === 403
@@ -71,6 +77,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
       );
     }
 
+    const result = settledValue(membersResult);
     if (result.error) {
       return NextResponse.json(
         {
@@ -154,10 +161,11 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       target.agentId === ctx.agentId &&
       await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, user.id);
 
-    const [access, isAdmin] = await Promise.all([
+    const [accessResult, isAdminResult] = await Promise.allSettled([
       validateProjectAccess(projectId, user.id, selfJoin ? null : ctx.agentId, ctx.teamScope),
       selfJoin ? false : isProjectAdmin(user.id, projectId),
     ]);
+    const access = settledValue(accessResult);
     if (access.error && !selfJoin) {
       const message =
         access.error.status === 403
@@ -172,7 +180,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       );
     }
 
-    if (!selfJoin && !isAdmin) {
+    if (!selfJoin && !settledValue(isAdminResult)) {
       return NextResponse.json(
         {
           success: false,
@@ -183,11 +191,15 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     }
 
     if (ctx.agentId && !selfJoin) {
-      const delegationError = target.kind === "agent"
-        ? await checkAgentBoardDelegation(ctx, target.agentId, { projectId })
-        : await requireRole(ctx, "admin");
+      const [delegationResult, scopeResult] = await Promise.allSettled([
+        target.kind === "agent"
+          ? checkAgentBoardDelegation(ctx, target.agentId, { projectId })
+          : requireRole(ctx, "admin"),
+        assertAgentBoardInviteScope(prisma.member, projectId, user.id, ctx.agentId),
+      ]);
+      const delegationError = settledValue(delegationResult);
       if (delegationError) return delegationError;
-      await assertAgentBoardInviteScope(prisma.member, projectId, user.id, ctx.agentId);
+      settledValue(scopeResult);
     }
 
     if (target.kind === "agent") {
@@ -265,7 +277,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       );
     }
 
-    const [pendingInvite, addedEmailMember] = await Promise.all([
+    const [pendingInviteResult, addedEmailMemberResult] = await Promise.allSettled([
       prisma.invite.findFirst({
         where: {
           projectId,
@@ -283,6 +295,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
         : null,
     ]);
 
+    const pendingInvite = settledValue(pendingInviteResult);
     if (pendingInvite) {
       return NextResponse.json(
         mcpPendingInviteResponse(projectId, pendingInvite.id),
@@ -291,7 +304,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     }
 
     if (existingEmailUser) {
-      const member = existingEmailMember ?? addedEmailMember;
+      const member = existingEmailMember ?? settledValue(addedEmailMemberResult);
       if (member) {
         return NextResponse.json(
           mcpAddedMemberResponse(
