@@ -169,9 +169,12 @@ export const revokeBoardAccess = async ({
       };
     },
   );
-  const stubWritten =
-    (await clearLocalBoard(accountId, projectId).catch(() => false)) ||
-    (await clearLocalBoard(accountId, projectId).catch(() => false));
+  const writeStub = () =>
+    clearLocalBoard(accountId, projectId).catch((error: unknown) => {
+      console.warn("[boards] Could not clear the local board copy", error instanceof Error ? error.message : String(error));
+      return false;
+    });
+  const stubWritten = (await writeStub()) || (await writeStub());
   if (!stubWritten) persistBoardRevocationFallback(accountId, projectId);
   recordBoardRevocationTombstone(accountId, projectId);
   if (stillRevokingActiveBoard()) router.replace("/");

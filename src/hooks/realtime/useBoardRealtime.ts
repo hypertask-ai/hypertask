@@ -228,7 +228,8 @@ export function useBoardRealtime(
       };
       if (channel.subscribed) onSubscriptionSucceeded();
       onConnectionStateChange({ current: client.connection.state });
-      } catch {
+      } catch (error) {
+        console.warn("[board-realtime] Could not connect, using the fallback", error instanceof Error ? error.message : String(error));
         startFallback();
       } finally {
         connectionAttemptInFlight = false;

@@ -621,13 +621,17 @@ export const enqueueBoardViewMutation = <T>(
     mutation: () => Promise<T>,
 ): Promise<T> => {
     const previous = boardViewMutationQueues.get(projectId) ?? Promise.resolve();
-    const current = previous.catch(() => undefined).then(mutation);
+    const current = previous.catch((error: unknown) => {
+        console.warn("[board-views] Previous board view change failed", error instanceof Error ? error.message : String(error));
+    }).then(mutation);
     boardViewMutationQueues.set(projectId, current);
     void current.finally(() => {
         if (boardViewMutationQueues.get(projectId) === current) {
             boardViewMutationQueues.delete(projectId);
         }
-    }).catch(() => undefined);
+    }).catch((error: unknown) => {
+        console.warn("[board-views] Board view change failed", error instanceof Error ? error.message : String(error));
+    });
     return current;
 };
 

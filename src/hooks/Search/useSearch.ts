@@ -97,7 +97,10 @@ export function useSearch(
       try {
         const stored: unknown = JSON.parse(sessionStorage.getItem("htpr-6879-search-history") ?? "[]");
         tabSearchHistory.current = Array.isArray(stored) ? stored.filter((term): term is string => typeof term === "string" && term.trim().length >= 2) : [];
-      } catch { tabSearchHistory.current = []; }
+      } catch (error) {
+        console.warn("[search] Could not read the tab search history", error instanceof Error ? error.name : "unknown");
+        tabSearchHistory.current = [];
+      }
     }
     return tabSearchHistory.current;
   }

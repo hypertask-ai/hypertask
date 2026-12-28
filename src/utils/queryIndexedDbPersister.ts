@@ -54,6 +54,10 @@ type TimerHandle = ReturnType<typeof setTimeout>;
 const accountLocalCacheKey = (accountId: number) =>
   `${LEGACY_QUERY_CACHE_STORAGE_KEY}:v2:user:${accountId}`;
 
+const warnPersistenceFailure = (message: string, error: unknown) => {
+  console.warn("[query-persistence]", message, error instanceof Error ? error.name : "unknown");
+};
+
 const createRevision = () => {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return crypto.randomUUID();
@@ -118,7 +122,8 @@ export const parseQueryCacheRecord = async (
   try {
     const client = await new Response(value.payload).json();
     return isPersistedClient(client) ? client : null;
-  } catch {
+  } catch (error) {
+    warnPersistenceFailure("Could not decode the cached queries", error);
     return null;
   }
 };
@@ -209,7 +214,8 @@ const clearLocalQueryStorage = () => {
         window.localStorage.removeItem(key);
       }
     }
-  } catch {
+  } catch (error) {
+    warnPersistenceFailure("Could not clear the legacy local caches", error);
   }
 };
 
@@ -255,7 +261,8 @@ const getControlChannel = (): BroadcastChannel | null => {
     controlChannel.addEventListener("message", (event) => {
       handleQueryPersistenceControlMessage(event.data);
     });
-  } catch {
+  } catch (error) {
+    warnPersistenceFailure("Could not open the control channel", error);
     controlChannel = null;
   }
   return controlChannel;
@@ -370,7 +377,8 @@ const retireUnscopedLegacyCache = (
 ) => {
   try {
     storage?.removeItem(LEGACY_QUERY_CACHE_STORAGE_KEY);
-  } catch {
+  } catch (error) {
+    warnPersistenceFailure("Could not remove the unscoped legacy cache", error);
   }
 };
 
@@ -381,7 +389,8 @@ const retireLegacyCachesAfterIndexedDbRead = (
   retireUnscopedLegacyCache(storage);
   try {
     storage?.removeItem(accountLocalCacheKey(accountId));
-  } catch {
+  } catch (error) {
+    warnPersistenceFailure("Could not remove the account legacy cache", error);
   }
 };
 
@@ -395,7 +404,8 @@ const finishRestoreMeasurement = (startedAt: number | null) => {
       start: startedAt,
       end: performance.now(),
     });
-  } catch {
+  } catch (error) {
+    warnPersistenceFailure("Could not record the restore measurement", error);
   }
 };
 
@@ -450,12 +460,12 @@ export const createIndexedDbQueryPersister = ({
       writeInFlight = true;
       void storage
         .write(record)
-        .catch(() => undefined)
+        .catch((error: unknown) => warnPersistenceFailure("Could not write the query cache", error))
         .then(async () => {
           if (writeGeneration !== persisterGeneration) {
             await storage
               .remove(accountId, record.revision)
-              .catch(() => undefined);
+              .catch((error: unknown) => warnPersistenceFailure("Could not remove a stale query cache record", error));
           }
         })
         .finally(() => {
@@ -504,9 +514,10 @@ export const createIndexedDbQueryPersister = ({
           return client;
         }
         if (revision !== undefined && restoreCanFinish()) {
-          await storage.remove(accountId, revision).catch(() => undefined);
+          await storage.remove(accountId, revision).catch((error: unknown) => warnPersistenceFailure("Could not remove an unusable query cache record", error));
         }
-      } catch {
+      } catch (error) {
+        warnPersistenceFailure("Could not restore the query cache", error);
       } finally {
         finishRestoreMeasurement(restoreStartedAt);
       }
@@ -517,7 +528,7 @@ export const createIndexedDbQueryPersister = ({
       if (persisterCanRun()) {
         await storage
           .remove(accountId, restoredRevision)
-          .catch(() => undefined);
+          .catch((error: unknown) => warnPersistenceFailure("Could not remove the query cache", error));
       }
       restoredRevision = undefined;
     },
@@ -575,11 +586,13 @@ const createLocalQueryPersister = (
               ) {
                 return;
               }
-            } catch {
+            } catch (error) {
+              warnPersistenceFailure("Could not read the current local query cache", error);
             }
           }
           window.localStorage.setItem(key, serialized);
-        } catch {
+        } catch (error) {
+          warnPersistenceFailure("Could not write the local query cache", error);
         }
       }, DEFAULT_THROTTLE_MS);
     },
@@ -598,7 +611,8 @@ const createLocalQueryPersister = (
         }
         restoredValue = current;
         return client;
-      } catch {
+      } catch (error) {
+        warnPersistenceFailure("Could not restore the local query cache", error);
         return undefined;
       } finally {
         finishRestoreMeasurement(restoreStartedAt);
@@ -612,7 +626,8 @@ const createLocalQueryPersister = (
         if (restoredValue === undefined || current === restoredValue) {
           window.localStorage.removeItem(key);
         }
-      } catch {
+      } catch (error) {
+        warnPersistenceFailure("Could not remove the local query cache", error);
       } finally {
         restoredValue = undefined;
       }
@@ -646,7 +661,8 @@ const createReadyQueryPersister = (
         requestedMode,
       );
     }
-  } catch {
+  } catch (error) {
+    warnPersistenceFailure("Could not save the persistence mode", error);
   }
 
   const mode = resolveQueryPersistenceMode({
