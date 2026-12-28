@@ -157,8 +157,8 @@ export const AGENT_WEBHOOK_DELIVERY_CONTRACT = {
 export type AgentWebhookEventType = (typeof AGENT_WEBHOOK_EVENTS)[number];
 
 export type AgentWebhookActor = {
-  userId: UserId | number | null;
-  agentId?: AgentId | string | null;
+  userId: UserId | null;
+  agentId?: AgentId | null;
   displayName: string;
 };
 
@@ -173,8 +173,8 @@ export type AgentWebhookTaskLabel = {
 };
 
 export type AgentWebhookTaskAssignee = {
-  userId: UserId | number;
-  agentId: AgentId | string | null;
+  userId: UserId;
+  agentId: AgentId | null;
 };
 
 export type AgentWebhookTaskChanges = {
@@ -234,8 +234,8 @@ export type AgentWebhookChat = {
 
 export type AgentWebhookRun = {
   id: string;
-  agentId: AgentId | string;
-  taskId: TaskId | number | null;
+  agentId: AgentId;
+  taskId: TaskId | null;
   chatSessionId: string | null;
   trigger: "mention" | "assigned" | "chat" | "runtime";
   title?: string;
@@ -247,9 +247,9 @@ export type AgentWebhookRun = {
 
 export type AgentWebhookEventInput = {
   event: AgentWebhookEventType;
-  agentId: AgentId | string;
-  projectId: ProjectId | number | null;
-  taskId: TaskId | number | null;
+  agentId: AgentId;
+  projectId: ProjectId | null;
+  taskId: TaskId | null;
   ticketNumber: string | null;
   taskTitle: string | null;
   actor: AgentWebhookActor;
@@ -264,7 +264,7 @@ export type AgentWebhookEventInput = {
   };
   chat?: AgentWebhookChat;
   agentBrief?: AgentWebhookChatBrief;
-  commentId?: CommentId | number;
+  commentId?: CommentId;
   commentHtml?: string;
   emoji?: string;
   commentExcerpt?: string;

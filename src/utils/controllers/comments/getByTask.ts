@@ -1,3 +1,4 @@
+import type { TaskId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { listTaskAgentRunActivities } from "@/lib/agentRuns/service";
@@ -26,7 +27,7 @@ const commentsGetByTask = async (
     const [comments, lastReadAt, agentRunActivities, viewerSetting] = await Promise.all([
       fetchCommentsForTask(parsedTaskId, userId),
       getTaskReadStateLastReadAt(parsedTaskId, userId),
-      listTaskAgentRunActivities(userId, parsedTaskId).catch((error) => {
+      listTaskAgentRunActivities(userId as UserId, parsedTaskId as TaskId).catch((error) => {
         console.error("[agent-run] task activity load failed", error);
         return [];
       }),
