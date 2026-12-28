@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_11255_OAUTH_DISCOVERY_405_FLAG } from '@/lib/flags/definitions/htpr-11255-oauth-discovery-405'
-import { methodNotAllowedProblem } from '@/lib/api/problemDetails'
+import { methodNotAllowedProblem } from '@/lib/api/methodNotAllowedProblem'
 import { withOpenCors } from '@/lib/net/publicFormEndpoint'
 import { getMcpRequestOrigin, MCP_RESOURCE_URL } from '@/lib/mcp-server/resource-url'
 

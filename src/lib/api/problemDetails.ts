@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { STATUS_CODES } from 'node:http'
 import { NextResponse } from 'next/server'
-import { attachRequestId } from './requestId'
 
 export const PROBLEM_CONTENT_TYPE = 'application/problem+json'
 
@@ -21,14 +20,6 @@ export function problemFields(status: number, detail: string, request?: RequestL
     detail,
     ...(instance ? { instance } : {}),
   }
-}
-
-export function methodNotAllowedProblem(request: Request, allow: string): NextResponse {
-  const detail = `Method ${request.method} not allowed. Allowed: ${allow}`
-  return attachRequestId(request, NextResponse.json(
-    { success: false, code: 'method_not_allowed', ...problemFields(405, detail, request), error: detail },
-    { status: 405, headers: { Allow: allow, 'Content-Type': PROBLEM_CONTENT_TYPE } },
-  ))
 }
 
 const CODE_BY_STATUS: Record<number, string> = { 413: 'payload_too_large', 429: 'rate_limited', 500: 'internal_error' }

@@ -4,7 +4,7 @@ import { HTPR_10709_MCP_OAUTH_REFRESH_FLAG } from '@/lib/flags/definitions/htpr-
 import { HTPR_11067_OAUTH_METADATA_EVERYONE_FLAG } from '@/lib/flags/definitions/htpr-11067-oauth-metadata-everyone'
 import { HTPR_11241_OAUTH_METADATA_CORS_FLAG } from '@/lib/flags/definitions/htpr-11241-oauth-metadata-cors'
 import { HTPR_11255_OAUTH_DISCOVERY_405_FLAG } from '@/lib/flags/definitions/htpr-11255-oauth-discovery-405'
-import { methodNotAllowedProblem } from '@/lib/api/problemDetails'
+import { methodNotAllowedProblem } from '@/lib/api/methodNotAllowedProblem'
 import { withOpenCors } from '@/lib/net/publicFormEndpoint'
 
 export const dynamic = 'force-dynamic'
