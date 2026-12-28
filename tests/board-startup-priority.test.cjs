@@ -161,7 +161,7 @@ test("secondary global startup follows the Board release policy", () => {
   );
   assert.match(
     homepageSource,
-    /useBoardRealtime\(_currentProject\?\.id, \{\s*accountId: currentUser\.id,\s*\}\)/,
+    /useBoardRealtime\(_currentProject\?\.id as ProjectId \| undefined, \{\s*accountId: currentUser\.id as UserId,\s*\}\)/,
     "the visible Board must subscribe without waiting for secondary startup",
   );
   assert.match(
