@@ -51,9 +51,14 @@ function parseAudioDataUrl(audioFile: string) {
   };
 }
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 async function transcribeAudio(
   audioFile: string,
-  context: { settings: unknown; teamId: TeamId | string | null; userId: UserId | number; projectId: ProjectId | number },
+  context: { settings: unknown; teamId: TeamId | string | null; userId: UserId | number; projectId: ProjectId | number; dictationLanguage?: string | null },
 ) {
   const { mediaType, base64 } = parseAudioDataUrl(audioFile);
   const bytes = Buffer.from(base64, "base64");
@@ -64,16 +69,7 @@ async function transcribeAudio(
   if (context.teamId) tags.push(`team:${context.teamId}`);
   if (context.userId) tags.push(`user:${context.userId}`);
 
-  const prefs = context.userId
-    ? await prisma.userSetting.findUnique({
-        where: { userId: context.userId },
-        select: { dictationLanguage: true },
-      }).catch((error: unknown) => {
-        console.warn("[ai/audio-transcript] dictation language lookup failed", error instanceof Error ? error.name : "unknown");
-        return null;
-      })
-    : null;
-  const language = resolveDictationLanguage(prefs?.dictationLanguage);
+  const language = resolveDictationLanguage(context.dictationLanguage);
 
   return transcribeAudioFile(provider, file, {
     language, tags,
@@ -110,24 +106,23 @@ export async function POST(request: NextRequest) {
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (await isGuestUserId(session.userId)) {
+  const [guestResult, jsonResult] = await Promise.allSettled([
+    isGuestUserId(session.userId),
+    request.json().catch((error: unknown) => {
+      console.warn("[ai/audio-transcript] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
+      return null;
+    }),
+  ]);
+  if (settledValue(guestResult)) {
     return NextResponse.json(
       { error: "Dictation is not available on demo boards" },
       { status: 403 },
     );
   }
 
-  let json: unknown;
-  try {
-    json = await request.json();
-  } catch (error) {
-    console.warn("[ai/audio-transcript] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
-    json = null;
-  }
-
   let body: z.infer<typeof audioTranscriptRequestSchema>;
   try {
-    body = audioTranscriptRequestSchema.parse(json);
+    body = audioTranscriptRequestSchema.parse(settledValue(jsonResult));
   } catch (error) {
     return NextResponse.json(
       { error: `Invalid request: ${errorMessage(error)}` },
@@ -147,10 +142,22 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const teamContext = await getProjectTeamProviderContext(
-      body.projectId,
-      session.userId,
-    ) as { projectId: ProjectId | null; teamId: TeamId | null; settings: unknown };
+    const sessionUserId = session.userId;
+    const loadDictationLanguage = async () => {
+      const prefs = await prisma.userSetting.findUnique({
+        where: { userId: sessionUserId },
+        select: { dictationLanguage: true },
+      }).catch((error: unknown) => {
+        console.warn("[ai/audio-transcript] dictation language lookup failed", error instanceof Error ? error.name : "unknown");
+        return null;
+      });
+      return prefs?.dictationLanguage;
+    };
+    const [teamContextResult, dictationLanguageResult] = await Promise.allSettled([
+      getProjectTeamProviderContext(body.projectId, session.userId),
+      loadDictationLanguage(),
+    ]);
+    const teamContext = settledValue(teamContextResult) as { projectId: ProjectId | null; teamId: TeamId | null; settings: unknown };
     if (teamContext.projectId !== body.projectId) {
       return NextResponse.json({ error: "Board not found" }, { status: 404 });
     }
@@ -166,6 +173,7 @@ export async function POST(request: NextRequest) {
       teamId: teamContext.teamId,
       userId: session.userId,
       projectId: body.projectId,
+      dictationLanguage: settledValue(dictationLanguageResult),
     });
 
     if (body.improve) {
