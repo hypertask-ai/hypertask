@@ -15,9 +15,10 @@ import {
 import type { Editor } from "@tiptap/react";
 import toast from "react-hot-toast";
 
-import type { NewTaskWriteChip } from "@/lib/ai/newTaskWrite";
+import type { NewTaskWriteChip, NewTaskWriter } from "@/lib/ai/newTaskWrite";
 import { AI_SUGGEST_REPLY_EVENT } from "@/lib/constants/aiEvents";
 import { tiptapForwardSlashRoute } from "@/lib/constants/APIRouteConstants";
+import { notifyError } from "@/lib/errors/userError";
 import {
   cycleFocusWithin,
   insertSanitizedEditableTransfer,
@@ -27,9 +28,12 @@ import {
 } from "@/lib/inlineDraftAiDom";
 import { sanitizeAiHtml } from "@/utils/helperFunctions/sanitizeHtml";
 import {
+  applyInlineDraftAiProposalIfFresh,
+  canRetryInlineDraftAiRequest,
   createInlineDraftAiSourceSnapshot,
   initialInlineDraftAiReviewState,
   inlineDraftAiCommandForInstruction,
+  inlineDraftAiLoadingMessage,
   inlineDraftAiMobileRequestLabel,
   inlineDraftAiReviewReducer,
   isSuggestReplyShortcut,
@@ -480,4 +484,167 @@ export function mobilePromptCopy(isRefining: boolean, hasMobileDraft: boolean) {
   return hasMobileDraft
     ? { mobilePromptPlaceholder: "Describe how to edit the text", mobileInputLabel: "Your draft · tap to edit" }
     : { mobilePromptPlaceholder: "Describe the text you want written…", mobileInputLabel: "Comment" };
+}
+
+export function mobileDraftRevisions(mobileDraft: MobileDraftState) {
+  return {
+    source: mobileDraft.mobileSourceRevisionRef.current,
+    proposal: mobileDraft.mobileProposalRevisionRef.current,
+  };
+}
+
+export function inlineDraftAiRunner({
+  editor, scope, prompt, isMobileAiSheet, mobileDraft, newTaskWriter, projectId, taskId, replaceScope,
+  loadingRef, requestIdRef, toastIdRef, wasEditableRef,
+  setPrompt, setIsLoading, setHasResult, setLastAction, setSelectedWriteChipKey,
+}: {
+  editor: Editor;
+  scope: InlineDraftAiRange;
+  prompt: string;
+  isMobileAiSheet: boolean;
+  mobileDraft: MobileDraftState;
+  newTaskWriter?: NewTaskWriter;
+  projectId?: number | null;
+  taskId?: number | null;
+  replaceScope: (html: string, range: InlineDraftAiRange) => void;
+  loadingRef: { current: boolean };
+  requestIdRef: { current: number };
+  toastIdRef: { current: string | null };
+  wasEditableRef: { current: boolean };
+  setPrompt: Dispatch<SetStateAction<string>>;
+  setIsLoading: (isLoading: boolean) => void;
+  setHasResult: (hasResult: boolean) => void;
+  setLastAction: (action: LastAction) => void;
+  setSelectedWriteChipKey: (key: string | null) => void;
+}) {
+  const {
+    setMobileSourceDraft, setHasMobileDraft, setHasMobileGeneratedDraft, mobileReview, dispatchMobileReview,
+    mobileSourceDraftRef, mobileProposalDraftRef, mobileSourceRevisionRef,
+  } = mobileDraft;
+  const mobileRevisions = () => mobileDraftRevisions(mobileDraft);
+
+  return async (action: LastAction) => {
+    if (loadingRef.current) return;
+
+    const range = { ...scope };
+    const selectionPresent = range.to > range.from;
+    const refiningProposal = isMobileAiSheet && mobileReview.isRefining;
+    const descriptor = describeInlineDraftAiRequest(action, {
+      refiningProposal,
+      drafts: isMobileAiSheet
+        ? { source: mobileSourceDraftRef.current, proposal: mobileProposalDraftRef.current }
+        : null,
+      revisions: mobileRevisions(),
+      readSelection: () => (selectionPresent ? selectedHtml(editor, range) : ""),
+    });
+    const content = descriptor.sourceContent;
+    const mobileSourceSnapshot = isMobileAiSheet
+      ? createInlineDraftAiSourceSnapshot(editor.state.doc, range)
+      : null;
+    if (!content && action.command !== "WriteContent") return;
+    if (
+      !isMobileAiSheet &&
+      !selectionPresent &&
+      !editor.isEmpty &&
+      !action.taskWrite &&
+      action.command === "WriteContent"
+    ) {
+      return;
+    }
+
+    const requestId = ++requestIdRef.current;
+    const toastId = `inline-draft-ai-${requestId}`;
+    const mobileDescriptor = isMobileAiSheet ? descriptor : null;
+    toastIdRef.current = toastId;
+    loadingRef.current = true;
+    setIsLoading(true);
+    setHasResult(false);
+    setLastAction(action);
+    if (mobileDescriptor) {
+      dispatchMobileReview({
+        type: "request",
+        requestId,
+        descriptor: mobileDescriptor,
+      });
+    }
+    wasEditableRef.current = editor.isEditable;
+    editor.setEditable(false);
+
+    const requestPrompt = prompt;
+    const taskWrite = action.taskWrite;
+    const writeOutcome: { applyProperties?: () => void } = {};
+    const request = (async () => {
+      if (taskWrite && newTaskWriter) {
+        const outcome = await newTaskWriter.write(
+          action.instruction ?? "",
+          taskWrite.chip,
+        );
+        writeOutcome.applyProperties = outcome.applyProperties;
+        return outcome.description;
+      }
+      return requestInlineDraftAiHtml(
+        { content, command: action.command, instruction: action.instruction, projectId, taskId },
+        isMobileAiSheet,
+      );
+    })();
+
+    try {
+      toast.loading(
+        inlineDraftAiLoadingMessage(action.command, Boolean(taskWrite)),
+        { id: toastId },
+      );
+      const html = await request;
+      if (requestId !== requestIdRef.current) {
+        toast.dismiss(toastId);
+        return;
+      }
+      if (mobileDescriptor && !canRetryInlineDraftAiRequest(mobileDescriptor, mobileRevisions())) {
+        dispatchMobileReview({ type: "reject", requestId });
+        toast.dismiss(toastId);
+        return;
+      }
+      setPrompt((current) => (current === requestPrompt ? "" : current));
+      if (isMobileAiSheet) {
+        const applied =
+          mobileSourceSnapshot !== null &&
+          applyInlineDraftAiProposalIfFresh({
+            document: editor.state.doc,
+            snapshot: mobileSourceSnapshot,
+            proposal: html,
+            apply: replaceScope,
+          });
+        if (!applied) {
+          dispatchMobileReview({ type: "reject", requestId });
+          notifyError(new Error("This comment changed while AI was working. The newer draft was preserved."), { action: "inline-draft-ai-stale-comment", fallback: "This comment changed while AI was working. The newer draft was preserved.", bucket: "user", toastId });
+          return;
+        }
+        mobileSourceDraftRef.current = html;
+        setMobileSourceDraft(html);
+        setHasMobileDraft(true);
+        setHasMobileGeneratedDraft(true);
+        mobileSourceRevisionRef.current += 1;
+        dispatchMobileReview({ type: "reset" });
+        toast.success("Draft updated", { id: toastId });
+        return;
+      }
+      replaceScope(
+        html,
+        taskWrite ? { from: 0, to: editor.state.doc.content.size } : range,
+      );
+      writeOutcome.applyProperties?.();
+      setSelectedWriteChipKey(null);
+      setHasResult(true);
+      if (!isMobileAiSheet) toast.success(taskWrite ? "Task written" : "Draft updated", { id: toastId });
+    } catch (error) {
+      if (isMobileAiSheet) dispatchMobileReview({ type: "reject", requestId });
+      const isGuidance = Boolean(error && typeof error === "object" && "isTaskWriterGuidance" in error);
+      notifyError(error, { action: "inline-draft-ai-edit", fallback: "AI edit failed", toastId, ...(isGuidance ? { bucket: "user" as const } : {}) });
+    } finally {
+      if (requestId === requestIdRef.current) {
+        loadingRef.current = false;
+        setIsLoading(false);
+        if (wasEditableRef.current) editor.setEditable(true);
+      }
+    }
+  };
 }
