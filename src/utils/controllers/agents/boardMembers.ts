@@ -343,7 +343,7 @@ async function addAgentToBoardSaving(
         prisma as unknown as AddAgentToBoardDatabase,
         async (tx) => {
           if (!selfJoin) return;
-          const decision = await allowAgentSelfJoin(tx, requestingUserId, agentId, [projectId]);
+          const decision = await allowAgentSelfJoin(tx, requestingUserId as UserId, agentId as AgentId, [projectId as ProjectId]);
           if (!decision.ok) throw new AgentSelfJoinRefused();
         },
         (tx) => addAgentToBoardTransaction(tx, projectId, agentId, requestingUserId, actingAgentId, selfJoin),

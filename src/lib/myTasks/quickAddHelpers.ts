@@ -20,9 +20,9 @@ export const MY_TASKS_QUICK_ADD_DEFAULT_BOARD_KEY =
 
 export function resolveMyTasksQuickAddBoardId(
   defaultBoardId: unknown,
-  writableBoardIds: ReadonlySet<ProjectId | number> | readonly (ProjectId | number)[] | undefined,
-): ProjectId | number | null {
-  const parsed = parseMyTasksDefaultBoardId(defaultBoardId);
+  writableBoardIds: ReadonlySet<ProjectId> | readonly ProjectId[] | undefined,
+): ProjectId | null {
+  const parsed = parseMyTasksDefaultBoardId(defaultBoardId) as ProjectId | null;
   if (parsed === null) return null;
   if (writableBoardIds === undefined) return parsed;
   const writable =
@@ -53,7 +53,7 @@ type QuickAddVisibilityOptions = {
 
 export function myTasksQuickAddTaskVisibleInPayload(
   payload: MyTasksListPayload,
-  taskId: TaskId | number,
+  taskId: TaskId,
   options: QuickAddVisibilityOptions,
 ): boolean {
   const now = new Date();

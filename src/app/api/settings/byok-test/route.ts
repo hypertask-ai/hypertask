@@ -9,6 +9,7 @@ import {
   resolveTeamCustomEndpoint,
 } from "@/app/api/ai/_lib/byokKeys";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
+import type { TeamId, UserId } from "@/lib/ids";
 import {
   clearGdprProviderTestLease,
   getActiveGdprProviderTestLease,
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Invalid request" }, { status: 400 });
   }
 
-  const teamId = typeof body.teamId === "string" ? body.teamId.trim() : "";
+  const teamId = typeof body.teamId === "string" ? body.teamId.trim() as TeamId : "" as TeamId;
   if (!teamId) {
     return NextResponse.json({ message: "teamId required" }, { status: 400 });
   }
@@ -201,7 +202,7 @@ export async function POST(request: Request) {
     } finally {
       clearTimeout(timeout);
       await logAiUsage({
-        userId: user.id, teamId, provider: `byok:${body.provider}`, model: testRequest.modelId,
+        userId: user.id as UserId, teamId, provider: `byok:${body.provider}`, model: testRequest.modelId,
         feature: "byok-test", outcome, inputTokens, outputTokens,
         totalTokens: inputTokens !== undefined && outputTokens !== undefined ? inputTokens + outputTokens : undefined,
         costUsd: null, latencyMs: Date.now() - startedAt,

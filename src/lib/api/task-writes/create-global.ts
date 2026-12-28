@@ -1,4 +1,4 @@
-import type { ProjectId, TaskId } from "@/lib/ids";
+import type { AgentId, ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import { verifyTaskAttachmentLinks } from "@/lib/storage/verifyTaskAttachmentLinks";
 import { isPlanLimitReachedError, isPlanLimitsEnabled, planLimitResponse } from "@/lib/planLimits";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
@@ -377,7 +377,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     const taskCreatedActor = {
       userId: currentUser.id,
       agentId: agentId ?? null,
-    };
+    } as { userId: UserId; agentId: AgentId | null };
     const requestedAnalyticsAgentId = agentId ? null : request.headers.get(CREATION_AGENT_HEADER);
     const analyticsAgentId = requestedAnalyticsAgentId && (await getActiveAgentOwnerId(requestedAnalyticsAgentId)) === session.userId
       ? requestedAnalyticsAgentId
@@ -492,7 +492,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         }
         await persistAgentTaskCreatedPending(tx, task.id as TaskId);
         return {
-          taskId: task.id,
+          taskId: task.id as TaskId,
           firstTaskPointerTaskId: currentProject?.firstTaskPointerTaskId ?? null,
           result: {
             task,
@@ -504,12 +504,12 @@ const route = (requestStartedAt: number) => taskWriteRoute({
           webhookTask: {
             id: task.id,
             ticketNumber: task.ticketNumber,
-            projectId: task.projectId,
+            projectId: task.projectId as ProjectId,
             title: task.title,
             status: task.status,
             dueDate: task.dueDate,
             startDate: task.startDate,
-            sectionId: task.sectionId,
+            sectionId: task.sectionId as SectionId | null,
             section: sectionRow?.section_title ?? task.section,
             priority: createdPriority
               ? {

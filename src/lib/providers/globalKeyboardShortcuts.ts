@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import globalConstants from "@/lib/constants";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { markBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
+import type { UserId } from "@/lib/ids";
 import { previousBoardIdFromCookie, type boardFromDeviceFirst } from "@/lib/keyboard/boardShortcutTarget";
 import { armGPrefix, consumeGPrefix, createGlobalGShortcutCapture, isGShortcutFocusBlocked, resolveGlobalPageShortcut, type GlobalGShortcutAction } from "@/lib/keyboard/globalGShortcuts";
 import { isAppShellShortcutRoute, isGlobalCreateTaskShortcut } from "@/lib/keyboard/globalShortcutRoutes";
@@ -30,7 +31,7 @@ interface GlobalPageKeyContext extends PageKeyActions {
   router: { push: (href: string) => void };
   queryClient: QueryClient;
   pathname: string | null;
-  currentUser: { id: number } | null;
+  currentUser: { id: UserId } | null;
   currentProject: IProject | null;
   _currentProject: IProject | null;
   allTeamsForCycle: ITeam[] | undefined;
