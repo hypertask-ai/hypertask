@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { readThemeVisibility } from "@/lib/themeVisibilityServer";
 import "@/styles/globals.scss";
 import "@/styles/tailwindThemes/rounded.css";
@@ -76,7 +77,7 @@ export default async function RootLayout(
   ]);
   const [device, boardDocument, inboxDocument, ticketShellCandidate] = await firstScreenPromise;
   const batched = batchLayoutFlags
-    ? await resolveLayoutFlags(analyticsSession?.id ?? null, device.isMobile, [boardDocument, inboxDocument, ticketShellCandidate])
+    ? await resolveLayoutFlags(analyticsSession?.id as UserId | undefined ?? null, device.isMobile, [boardDocument, inboxDocument, ticketShellCandidate])
     : null;
   const phoneZoom = batched ? batched.phoneZoom : device.isMobile;
   const ticketShellEnabled = batched ? batched.ticketShellEnabled : true;

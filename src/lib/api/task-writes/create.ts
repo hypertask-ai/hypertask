@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { NextResponse } from "next/server";
@@ -24,7 +25,7 @@ const schema = z.custom<Record<string, any>>(
 export const POST = taskWriteRoute({
   schema,
   validationMessage: "Missing Required Information",
-  prepare: async (session) => ({ user: await loadSessionUserRecord(session.userId), session }),
+  prepare: async (session) => ({ user: await loadSessionUserRecord(session.userId as UserId), session }),
   operation: async (body, { user: userObj, session }) => {
     try {
       const { title, description, ranking, projectId, index, fullScreenTask, projectIdentifier, agentId: requestedAgentId } = body;

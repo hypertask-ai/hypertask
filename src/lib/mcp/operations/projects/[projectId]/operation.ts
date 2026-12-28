@@ -1,4 +1,4 @@
-import type { ProjectId } from '@/lib/ids'
+import type { ProjectId, UserId } from '@/lib/ids'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
@@ -44,7 +44,7 @@ export async function PATCH(
         { status: 400 }
       )
     }
-    const user = await loadSessionUserRecord(ctx.user.id)
+    const user = await loadSessionUserRecord(ctx.user.id as UserId)
     const result = await updateProject(projectId, body?.title, undefined, undefined, user, ctx.agentId, ctx.teamScope)
     if (result.status !== 200 || !('id' in result.json)) {
       const message = 'message' in result.json ? result.json.message : 'Unable to rename board'

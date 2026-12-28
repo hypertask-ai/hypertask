@@ -39,7 +39,7 @@ export const REACT_QUERY_KEYS = {
   uploadingComments: ["Uploading_Comments"],
   uploadStates: ["Uploading_States"],
   chatHistory: (sessionId: string) => ["useChatHistory: ", sessionId],
-  CustomPrompt: (projectId: ProjectId | number) => ["useCustomPrompt: ", projectId],
+  CustomPrompt: (projectId: ProjectId) => ["useCustomPrompt: ", projectId],
 };
 
 export const DescriptionTips = (isApple: boolean) => {

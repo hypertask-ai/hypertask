@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { taskWriteRoute } from "./route";
@@ -8,7 +9,7 @@ export const POST = taskWriteRoute({
   schema: z.custom<Record<string, any>>(() => true),
   validationMessage: "Invalid request",
   allowNullBody: true,
-  prepare: (session) => loadSessionUserRecord(session.userId),
+  prepare: (session) => loadSessionUserRecord(session.userId as UserId),
   operation: async (body, currentUser) => {
     const req = { body };
     try {

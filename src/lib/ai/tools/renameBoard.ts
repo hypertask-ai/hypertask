@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { RenameBoardInputSchema } from "@/lib/mcp-server/validations/project.validation";
 import { loadSessionUserRecord } from "@/lib/auth/sessionUserRecord";
@@ -15,7 +16,7 @@ export function createRenameBoardTool(context: ToolContext) {
       inputSchema: RenameBoardInputSchema,
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_rename_board");
-        const actor = await loadSessionUserRecord(user.id);
+        const actor = await loadSessionUserRecord(user.id as UserId);
         const result = await updateProject(input.project_id, input.title, undefined, undefined, actor, actingAgentId);
         if (result.status !== 200 || !("id" in result.json)) {
           const error = "message" in result.json ? result.json.message : "Unable to rename board";

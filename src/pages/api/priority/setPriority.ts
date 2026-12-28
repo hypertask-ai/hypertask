@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids';
 import type { Prisma } from '@prisma/client';
 import { withAgentScopeRequest, prepareAgentScope, agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
@@ -39,7 +40,7 @@ const handler: NextApiHandler = async (req, res) => {
     }
 
     const [user, agent] = await Promise.all([
-      loadSessionUserRecord(session.userId),
+      loadSessionUserRecord(session.userId as UserId),
       agentId
         ? prisma.agent.findUnique({
             where: { id: agentId },

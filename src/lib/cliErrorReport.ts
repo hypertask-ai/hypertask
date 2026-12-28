@@ -16,7 +16,7 @@ if count == 1 then redis.call('EXPIRE', KEYS[1], 3600) end
 return count
 `
 
-export async function reserveCliErrorReport(userId: UserId | number): Promise<boolean> {
+export async function reserveCliErrorReport(userId: UserId): Promise<boolean> {
   const redis = await getRedis()
   return Number(await redis.eval(CLI_ERROR_QUOTA_SCRIPT, 1, `cli-error:quota:${userId}`)) <= 30
 }

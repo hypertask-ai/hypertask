@@ -39,7 +39,7 @@ const route = taskWriteRoute({
   schema: z.custom<Record<string, any>>(() => true),
   validationMessage: "Missing required information",
   allowNullBody: true,
-  prepare: session => loadSessionUserRecord(session.userId),
+  prepare: session => loadSessionUserRecord(session.userId as UserId),
   operation: async (body, currentUser) => {
     const req = { body };
     const userId = currentUser.id;

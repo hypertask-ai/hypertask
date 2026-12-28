@@ -4,7 +4,7 @@ import type { FirstScreenFlags } from "./contract";
 
 
 export async function resolveLayoutFlags(
-  userId: UserId | number | null,
+  userId: UserId | null,
   isMobile: boolean,
   candidates: readonly ({ flags: FirstScreenFlags } | null)[] = [],
 ) {

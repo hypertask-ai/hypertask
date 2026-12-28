@@ -16,7 +16,7 @@ export const POST = taskWriteRoute({
   schema: z.custom<Record<string, any>>(() => true),
   validationMessage: "Invalid request",
   allowNullBody: true,
-  prepare: async (session) => ({ user: await loadSessionUserRecord(session.userId), session }),
+  prepare: async (session) => ({ user: await loadSessionUserRecord(session.userId as UserId), session }),
   operation: async (body, { user: userObj, session }) => {
     const req = { body };
     try {

@@ -1,7 +1,7 @@
 import type { Task } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { parseProjectId } from "@/lib/ids";
+import { type UserId, parseProjectId } from "@/lib/ids";
 import { taskWriteRoute } from "./route";
 import { updateTaskSingle } from "@/utils/controllers/tasks/single";
 import { broadcastBoardChange } from "@/lib/realtime/server";
@@ -11,7 +11,7 @@ export const POST = taskWriteRoute({
   schema: z.custom<Record<string, any>>(() => true),
   validationMessage: "Invalid request",
   allowNullBody: true,
-  prepare: (session) => loadSessionUserRecord(session.userId),
+  prepare: (session) => loadSessionUserRecord(session.userId as UserId),
   operation: async (body, currentUser) => {
     try {
       const { orphanId, parentId } = body ?? {};

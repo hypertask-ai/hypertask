@@ -1,5 +1,6 @@
 "use client";
 
+import type { TaskId } from "@/lib/ids";
 import { useContext, useMemo } from "react";
 import { Draggable, Droppable } from "@hello-pangea/dnd";
 import { DaySection } from "./task-card";
@@ -110,7 +111,7 @@ export function WeekView() {
                 return (
                   <Draggable
                     key={bar.task.id}
-                    draggableId={calendarConfig.element_ids.task_card(bar.task.id)}
+                    draggableId={calendarConfig.element_ids.task_card(bar.task.id as TaskId)}
                     index={index}
                     disableInteractiveElementBlocking
                   >
@@ -119,7 +120,7 @@ export function WeekView() {
                         ref={dragProvided.innerRef}
                         {...dragProvided.draggableProps}
                         {...dragProvided.dragHandleProps}
-                        id={calendarConfig.element_ids.task_card(bar.task.id)}
+                        id={calendarConfig.element_ids.task_card(bar.task.id as TaskId)}
                         type="button"
                         aria-label={`${bar.task.ticketNumber ?? "Task"} ${bar.task.title}, ${start} to ${due}`}
                         onFocus={() => {
