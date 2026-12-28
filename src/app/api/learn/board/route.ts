@@ -164,25 +164,27 @@ async function learnBoard(request: NextRequest) {
             select: { id: true },
           })
         : null;
-    const existingColumnTitles = await prisma.section.findMany({
-      where: { deleted: false, projectId },
-      orderBy: { ranking: "asc" },
-      select: { section_title: true },
-    });
+    const [existingColumnTitles, tutorialInboxTargets] = await Promise.all([
+      prisma.section.findMany({
+        where: { deleted: false, projectId },
+        orderBy: { ranking: "asc" },
+        select: { section_title: true },
+      }),
+      requestedTargets
+        ? validateLearnTutorialInboxTargets({
+            archivedNotificationIds: requestedArchivedNotificationIds ?? [],
+            projectId,
+            targets: requestedTargets,
+            userId: session.userId,
+          })
+        : ensureLearnTutorialInbox({
+            projectId,
+            userId: session.userId,
+          }),
+    ]);
     const tutorialColumnTitle = nextTutorialColumnTitle(
       existingColumnTitles.map(({ section_title }) => section_title),
     );
-    const tutorialInboxTargets = requestedTargets
-      ? await validateLearnTutorialInboxTargets({
-          archivedNotificationIds: requestedArchivedNotificationIds ?? [],
-          projectId,
-          targets: requestedTargets,
-          userId: session.userId,
-        })
-      : await ensureLearnTutorialInbox({
-          projectId,
-          userId: session.userId,
-        });
     if (!tutorialInboxTargets) {
       return NextResponse.json(
         { error: "Tutorial inbox context is no longer valid" },
