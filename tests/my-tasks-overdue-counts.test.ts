@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { TaskId, UserId } from "../src/lib/ids";
 
 import type { MyTasksTask } from "../src/lib/myTasksFiltering";
 import { overdueCountForMyTasksView } from "../src/lib/myTasksFiltering";
@@ -12,7 +13,7 @@ import {
 } from "../src/models/MyTasksView";
 
 const NOW = new Date("2026-09-14T12:00:00.000Z");
-const USER_ID = 6;
+const USER_ID = 6 as UserId;
 
 const task = (
   id: number,
@@ -46,8 +47,8 @@ const createdOnly = (id: number, overrides: Record<string, unknown> = {}) =>
 
 const membership = {
   userId: USER_ID,
-  watchingIds: new Set<number>(),
-  mentionedIds: new Set<number>(),
+  watchingIds: new Set<TaskId>(),
+  mentionedIds: new Set<TaskId>(),
 };
 
 const savedView = (

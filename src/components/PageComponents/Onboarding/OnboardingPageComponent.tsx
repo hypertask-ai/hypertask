@@ -9,11 +9,12 @@ import { companySizeOptions } from "@/lib/constants/constants"
 import { LaunchHypertaskOnboardingScreen } from "./Screens/LaunchHypertaskOnboardingScreen"
 import { GenerateBoardOnboardingScreen } from "./Screens/GenerateBoardOnboardingScreen"
 import { ConnectAIOnboardingScreen } from "./Screens/ConnectAIOnboardingScreen"
+import type { TeamId } from "@/lib/ids"
 
 interface IProps{
     isUserNew:boolean,
     teamToInviteTo:{
-        id:string,
+        id:TeamId,
         title:string
     }
 }

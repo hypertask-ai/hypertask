@@ -18,6 +18,8 @@ type AIGeneratedAttachment = {
   preview: string;
 };
 import { inboxMessageForTask } from "@/lib/taskDetailArchiveNavigation";
+import type { InboxMessage } from "@/lib/taskDetailArchiveNavigation";
+import type { INotification } from "@/models/model";
 import { inboxDataQueryKey } from "@/lib/inboxQueryKeys";
 import type { INotificationsFromTQ } from "@/hooks/Inbox/useGlobalFocusHandler";
 import type { TaskDetailEditorContext } from "./TaskDetailEditorContext";
@@ -105,7 +107,7 @@ export function useTaskDetailEditorSave(getContext: () => TaskDetailEditorContex
         await queryClient.invalidateQueries({ queryKey, exact: true, refetchType: "none" });
         await prefetchInboxQuery(queryClient, currentUser.id);
         inbox = !!inboxMessageForTask(
-          queryClient.getQueryData<INotificationsFromTQ>(queryKey)?.notifications,
+          queryClient.getQueryData<INotificationsFromTQ>(queryKey)?.notifications as (INotification & InboxMessage)[] | undefined,
           currentTask,
           currentUser.id,
         );
