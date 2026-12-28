@@ -178,7 +178,7 @@ test('REST shared wrapper reports 5xx and thrown errors, normalizes registered d
   assert.match(comments.at(-1).text, /<p>Surface: cli<\/p>/)
   assert.match(comments.at(-1).text, /<p>Tool: \/api\/mcp\/projects\/:projectId\/labels<\/p>/)
   const failure = new Error('private exception')
-  assert.equal((await wrapMcpRoute(async () => { throw failure })(request)).status, 500)
+  await assert.rejects(wrapMcpRoute(async () => { throw failure })(request), (error) => error === failure)
   await drain(); assert.equal(files.length, 2)
   queueRestFailure(request, 400); queueRestFailure(restRequest({}), 503)
   await drain(); assert.equal(files.length, 2)
