@@ -389,7 +389,7 @@ export async function DELETE(request: NextRequest) {
         )
       }
       try {
-        await manageAgentWebhook({ userId: ctx.user.id, agentId: agentSubscription.agentId, action: 'delete', principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope } })
+        await manageAgentWebhook({ userId: ctx.user.id as UserId, agentId: agentSubscription.agentId as AgentId, action: 'delete', principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope } })
       } catch (error) {
         if (error instanceof AgentWebhookInputError) return NextResponse.json({ success: false, error: error.message }, { status: error.status })
         throw error
