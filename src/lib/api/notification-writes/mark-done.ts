@@ -197,21 +197,20 @@ const route = taskWriteRoute({
 
       }
 
-      if (parsedTaskId !== null) {
-        await prisma.notification.updateMany({
-          where: {
-            id: { not: notification_.id },
-            taskId: parsedTaskId,
-            userId,
-            status: "Normal"
-          },
-          data: {
-            status: "Archive",
-            archivedAt: timeNow
-          }
-        })
-      }
-      const updatedNotifiction = await prisma.notification.update({ where: { id: notification_.id }, data: { status: "Archive", archivedAt: timeNow } })
+      const [, updatedNotifiction] = await Promise.all([
+        parsedTaskId !== null
+          ? prisma.notification.updateMany({
+            where: {
+              id: { not: notification_.id },
+              taskId: parsedTaskId,
+              userId,
+              status: "Normal"
+            },
+            data: { status: "Archive", archivedAt: timeNow }
+          })
+          : null,
+        prisma.notification.update({ where: { id: notification_.id }, data: { status: "Archive", archivedAt: timeNow } }),
+      ])
       void broadcastInboxChange(notification_.userId, { originUserId: notification_.userId }, excludeSocketId);
       return NextResponse.json(updatedNotifiction, { status: 200 });
 
@@ -225,34 +224,26 @@ const route = taskWriteRoute({
     }
 
     else if (notification_?.status === "Archive") {
-      const onlySingleNotificationUpdate = await prisma.notification.update({
-        where: {
-          id: notification_?.id
-        },
-        data: {
-          status: "Normal",
-          archivedAt: null
-        }
-      })
-      if (
+      const [onlySingleNotificationUpdate] = await Promise.all([
+        prisma.notification.update({
+          where: { id: notification_.id },
+          data: { status: "Normal", archivedAt: null }
+        }),
         parsedTaskId !== null &&
         notification_.archivedAt !== null &&
         notification_.archivedAt !== undefined
-      ) {
-        await prisma.notification.updateMany({
-          where: {
-            id: { not: notification_.id },
-            taskId: parsedTaskId,
-            userId,
-            status: "Archive",
-            archivedAt: notification_.archivedAt
-          },
-          data: {
-            status: "Normal",
-            archivedAt: null
-          }
-        })
-      }
+          ? prisma.notification.updateMany({
+            where: {
+              id: { not: notification_.id },
+              taskId: parsedTaskId,
+              userId,
+              status: "Archive",
+              archivedAt: notification_.archivedAt
+            },
+            data: { status: "Normal", archivedAt: null }
+          })
+          : null,
+      ])
       void broadcastInboxChange(onlySingleNotificationUpdate.userId, { originUserId: onlySingleNotificationUpdate.userId }, excludeSocketId);
       return NextResponse.json(onlySingleNotificationUpdate, { status: 200 });
 
