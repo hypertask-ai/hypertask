@@ -194,7 +194,7 @@ export async function createSlackTaskFromThread(
       botToken,
       event.channelId,
       event.threadTs,
-      `Created ${buildTaskLink(task.projectId, task.uniqueIndex)}`,
+      `Created ${buildTaskLink(task.projectId as ProjectId, task.uniqueIndex)}`,
     );
   } catch (error) {
     if (isPlanLimitReachedError(error)) {
