@@ -18,7 +18,6 @@ const positiveIntegerParam = (name: string) => {
 export const strictIdParam = (name: string) => positiveIntegerParam(name).refine(...databaseIdRange(name));
 
 const offsetMessage = `offset must be an integer from 0 to ${DATABASE_INT_MAX}`;
-
 export const strictOffsetParam = z.preprocess(
   blankAsMissing,
   z.string(offsetMessage).trim().regex(/^\d+$/, offsetMessage).transform(Number)
