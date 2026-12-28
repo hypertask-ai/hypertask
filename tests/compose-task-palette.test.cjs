@@ -1,4 +1,5 @@
 const { assert, fs, path, React, root, jiti, test, withPalette } = require('./helpers/compose-task-palette-fixture.cjs');
+const { loadSource, reloadModule } = require('./helpers/loadModule.cjs');
 test('lazy attachment previews cannot suspend the palette or lose the Compose draft', async (t) => {
   {
     let resolvePreview;
@@ -34,7 +35,7 @@ test('real shared gallery paints image blobs, file icons and removable tiles wit
       source('src/lib/storage/uploadViaApi.ts', { uploadSingleFileViaApi: () => assert.fail('Preview must not upload') });
       const Preview = jiti(path.join(root, 'src/components/Common/AttachmentsUpload/SingleFileInputPreview.tsx')).default;
       stub(require.resolve('next/dynamic'), { default: () => Preview });
-      delete require.cache[path.join(root, 'src/components/Common/AttachmentsUpload/ImageGalleryView.tsx')];
+      reloadModule('src/components/Common/AttachmentsUpload/ImageGalleryView.tsx');
       const Gallery = jiti(path.join(root, 'src/components/Common/AttachmentsUpload/ImageGalleryView.tsx')).default;
       const image = new dom.window.File(['png'], 'image.png', { type: 'image/png' });
       const doc = new dom.window.File(['text'], 'brief.txt', { type: 'text/plain' });
@@ -90,8 +91,8 @@ test('modified Enter in New Task over a populated form never also saves the form
   visit(file);
   assert.ok(handler);
   assert.ok(listener);
-  const runHandler = new Function('isApple', 'showAssignModal', 'isRecording', 'newTaskWindow', 'showCommands', 'shouldShowAiTaskWriter', 'CtrlEnterHandler', 'editor', `${ts.transpileModule(`const handler = ${handler};`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText} return handler;`);
-  const runListener = new Function('useEffect', 'handleKeyDown', ts.transpileModule(listener, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText);
+  const runHandler = loadSource(`module.exports = (isApple, showAssignModal, isRecording, newTaskWindow, showCommands, shouldShowAiTaskWriter, CtrlEnterHandler, editor) => {\nconst handler = ${handler};\nreturn handler;\n};`);
+  const runListener = loadSource(`module.exports = (useEffect, handleKeyDown) => {\n${listener};\n};`);
   for (const apple of [false, true]) for (const modifiers of [{}, { altKey: true }, { altKey: true, shiftKey: true }, { shiftKey: true }]) {
     await withPalette(t, { apple, tab: 'compose' }, async ({ mountProbe, values, type, press, requests, finish, clickTab }) => {
       const formSaves = [];
@@ -615,7 +616,7 @@ test('creation-form New Task handoff preserves board and dismissal, and closes o
   };
   visit(file);
   assert.ok(effect);
-  const javascript = ts.transpileModule(`const closeComposedTaskForm = ${closeForm}; ${effect}`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
+  const runEffect = loadSource(`module.exports = (useEffect, newTaskWindow, isApple, pathname, projectForContext, setCommands, CommandMode, isComposePaletteShortcut, closeHandler, isMbl, closeBackDismissBeforeNavigation, composeShortcutCapture) => {\nconst closeComposedTaskForm = ${closeForm};\n${effect};\n};`);
   for (const mobile of [false, true]) for (const outcome of ['created', 'escape', 'search-close', 'failure']) {
     await withPalette(t, { mobile, open: false, navigate: true, url: '/project?id=1', project: { id: 1, title: 'URL board' } }, async ({ mountProbe, set, press, type, requests, legacyJ, jiti, finish, fail, values, input }) => {
       const selected = { id: 2, title: 'Form board' };
@@ -625,7 +626,6 @@ test('creation-form New Task handoff preserves board and dismissal, and closes o
       const { armBackDismiss, closeBackDismissBeforeNavigation } = jiti(path.join(root, 'src/lib/mobile/backDismiss.ts'));
       const { isComposePaletteShortcut } = jiti(path.join(root, 'src/lib/constants/commandCenterShortcut.ts'));
       const { CommandMode } = jiti(path.join(root, 'src/models/enums.ts'));
-      const runEffect = new Function('useEffect', 'newTaskWindow', 'isApple', 'pathname', 'projectForContext', 'setCommands', 'CommandMode', 'isComposePaletteShortcut', 'closeHandler', 'isMbl', 'closeBackDismissBeforeNavigation', 'composeShortcutCapture', javascript);
       function Probe() { runEffect(React.useEffect, true, false, '/project', selected, (value) => set('showCommandsAtom', value), CommandMode, isComposePaletteShortcut, closeHandler, mobile, closeBackDismissBeforeNavigation, true); return null; }
       await mountProbe(() => React.createElement(Probe));
       await press('j', { ctrlKey: true }, document.body);
