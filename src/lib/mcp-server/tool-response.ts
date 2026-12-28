@@ -213,7 +213,7 @@ const RESOURCE_COLLECTION_KEYS = new Set([
   'views', 'pages', 'subPages', 'versions', 'skills', 'agents', 'connections', 'comments',
   'documents', 'articles', 'related', 'relatedTasks', 'relations', 'subtasks', 'sub_tasks', 'children',
   'assignees', 'attachments', 'timers', 'entries', 'reports', 'decision_requests', 'drafts',
-  'notifications', 'user_notifications', 'agent_notifications', 'agent_invocations', 'users',
+  'blockers', 'notifications', 'user_notifications', 'agent_notifications', 'agent_invocations', 'users',
 ])
 
 export function formatToolResponse(

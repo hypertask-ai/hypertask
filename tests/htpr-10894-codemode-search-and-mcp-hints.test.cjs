@@ -104,7 +104,7 @@ const safeRoutes = {
 }
 
 const auditRoutes = {
-  'who is waiting on me': ['tasks', 'list'],
+  'who is waiting on me': ['inbox', 'list'],
   'close an old board': ['projects', 'archive'],
   'delete a board': ['projects', 'archive'],
   "what's on my plate today": ['tasks', 'list'],

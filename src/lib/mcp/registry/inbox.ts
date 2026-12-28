@@ -10,6 +10,7 @@ const inboxListRequestFieldsSchema = z
     user_id: z.number().int().positive().optional(),
     composition: z.boolean().optional(),
     project_id: z.number().int().positive().optional().describe('Required when composition is true.'),
+    waiting_on: z.union([z.literal('me'), z.number().int().positive()]).optional().describe('me or a user id: tickets waiting on that user.'),
   })
   .strict();
 
@@ -23,6 +24,9 @@ export const inboxListOperation = {
   request: inboxListRequestFieldsSchema.refine((data) => data.composition !== true || data.project_id !== undefined, {
     message: 'project_id is required when composition is true',
     path: ['project_id'],
+  }).refine((data) => data.waiting_on === undefined || (data.composition !== true && data.user_id === undefined), {
+    message: 'waiting_on cannot be combined with composition or user_id',
+    path: ['waiting_on'],
   }),
   response: z.union([
     z.object({

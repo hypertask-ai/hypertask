@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import type { AgentId, UserId } from '@/lib/ids'
 import { z } from 'zod'
 import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_9816_MCP_CODE_MODE_FLAG } from '@/lib/flags/definitions/htpr-9816-mcp-code-mode'
+import { getRedis } from '@/lib/redis'
 import { CONSOLIDATED_TOOL_DESCRIPTIONS } from './config/consolidated-descriptions'
 import { buildCodeActionIndex, searchCodeCatalog } from './code-search'
 import { jsonSchemaFor } from './deferred-tools'
@@ -36,17 +38,81 @@ export function isLeanCodeModeRequest(request: Request): boolean {
   return isCode(new URL(request.url).searchParams.get('mode')) || isCode(request.headers.get('X-MCP-Mode'))
 }
 
-const activeScriptCallers: string[] = []
+const SCRIPT_SLOT_TTL_MS = 60_000
+const SCRIPT_SLOT_WAIT_MS = 500
+const CLAIM_SCRIPT_SLOT = `
+local clock = redis.call('TIME')
+local now = tonumber(clock[1]) * 1000 + math.floor(tonumber(clock[2]) / 1000)
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now)
+if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[2]) then return 0 end
+redis.call('ZADD', KEYS[1], now + tonumber(ARGV[3]), ARGV[1])
+redis.call('PEXPIRE', KEYS[1], ARGV[3])
+return 1
+`
+
+const activeScriptCallers = new Map<string, number>()
+
+function leaveLocalSlot(caller: string): void {
+  const remaining = (activeScriptCallers.get(caller) ?? 1) - 1
+  if (remaining > 0) activeScriptCallers.set(caller, remaining)
+  else activeScriptCallers.delete(caller)
+}
+
+function sharedSlotFailed(step: 'claim' | 'release', error: unknown): void {
+  console.warn(`[code-mode] shared script slot ${step} failed`, { errorName: error instanceof Error ? error.name : 'unknown' })
+}
+
+async function withinSlotWait<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const tooSlow = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('Redis did not answer in time')), SCRIPT_SLOT_WAIT_MS)
+  })
+  try {
+    return await Promise.race([work, tooSlow])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function releaseSharedSlot(key: string, slot: string): Promise<void> {
+  try {
+    await withinSlotWait(getRedis().then((redis) => redis.zrem(key, slot)))
+  } catch (error) {
+    sharedSlotFailed('release', error)
+  }
+}
+
+async function claimSharedSlot(key: string, slot: string): Promise<'granted' | 'full' | 'unavailable'> {
+  const claim = getRedis().then((redis) => redis.eval(CLAIM_SCRIPT_SLOT, 1, key, slot, CODE_MODE_LIMITS.maxScriptsPerCaller, SCRIPT_SLOT_TTL_MS))
+  try {
+    return Number(await withinSlotWait(claim)) === 1 ? 'granted' : 'full'
+  } catch (error) {
+    sharedSlotFailed('claim', error)
+    void claim.then(() => releaseSharedSlot(key, slot), () => undefined)
+    return 'unavailable'
+  }
+}
+
+function tooManyScripts(): Error {
+  return failedRun(new Error(`too_many_concurrent_scripts: ${CODE_MODE_LIMITS.maxScriptsPerCaller} scripts are already running for this caller; wait for one to finish, then retry`), [], [])
+}
 
 async function withScriptSlot<T>(caller: string, run: () => Promise<T>): Promise<T> {
-  if (activeScriptCallers.filter((active) => active === caller).length >= CODE_MODE_LIMITS.maxScriptsPerCaller) {
-    throw failedRun(new Error(`too_many_concurrent_scripts: ${CODE_MODE_LIMITS.maxScriptsPerCaller} scripts are already running for this caller; wait for one to finish, then retry`), [], [])
-  }
-  activeScriptCallers.push(caller)
+  const held = activeScriptCallers.get(caller) ?? 0
+  if (held >= CODE_MODE_LIMITS.maxScriptsPerCaller) throw tooManyScripts()
+  activeScriptCallers.set(caller, held + 1)
+  const key = `mcp:code-mode:scripts:${caller}`
+  const slot = randomUUID()
   try {
-    return await run()
+    const claim = await claimSharedSlot(key, slot)
+    if (claim === 'full') throw tooManyScripts()
+    try {
+      return await run()
+    } finally {
+      if (claim === 'granted') await releaseSharedSlot(key, slot)
+    }
   } finally {
-    activeScriptCallers.splice(activeScriptCallers.indexOf(caller), 1)
+    leaveLocalSlot(caller)
   }
 }
 
