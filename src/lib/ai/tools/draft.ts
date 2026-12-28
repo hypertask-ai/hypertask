@@ -232,26 +232,23 @@ export function createDraftTool(context: ToolContext) {
           const mentionUserIds = extractTipTapContent(commentText).mentions
             .map((id) => parseInt(id, 10))
             .filter(Number.isInteger);
-          const mentionError = await validateMentionUserIds(
-            draft.task.projectId,
-            mentionUserIds
-          );
+          const [mentionError, taskWithOwner, userObj] = await Promise.all([
+            validateMentionUserIds(draft.task.projectId, mentionUserIds),
+            prisma.task.findUnique({
+              where: { id: taskId },
+              select: { userId: true },
+            }),
+            prisma.user.findUnique({
+              where: { id: user.id },
+              select: { id: true, email: true, displayName: true, photoURL: true },
+            }),
+          ]);
           if (mentionError) {
             return { success: false, error: mentionError };
           }
-
-          const taskWithOwner = await prisma.task.findUnique({
-            where: { id: taskId },
-            select: { userId: true },
-          });
           if (!taskWithOwner) {
             return { success: false, error: "Task not found" };
           }
-
-          const userObj = await prisma.user.findUnique({
-            where: { id: user.id },
-            select: { id: true, email: true, displayName: true, photoURL: true },
-          });
           if (!userObj) {
             return { success: false, error: "User not found" };
           }

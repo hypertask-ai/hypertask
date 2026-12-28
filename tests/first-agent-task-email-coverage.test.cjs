@@ -236,7 +236,7 @@ for (const human of [false, true]) test(`native agent section-delete tool retain
     "@/lib/mcp/sections/services": { deleteSection: f.deleteSection },
     "@/lib/prisma": { __esModule: true, default: {
       section: { findFirst: async () => ({ id: 1, section_title: "Doing" }) },
-      task: { count: async () => 2 },
+      task: { groupBy: async () => [{ sectionId: 1, section: "Doing", _count: { _all: 2 } }] },
     } },
     "@/lib/realtime/server": { broadcastBoardChange: async () => {} },
     "@/lib/ai/bulkConfirmation": { requireCrossMessageConfirmation: async () => "confirmed" },
