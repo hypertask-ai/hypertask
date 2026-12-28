@@ -13,6 +13,7 @@ import { broadcastInboxForTask } from "@/utils/controllers/notifications/broadca
 import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server";
 import { persistBoardWebhookEvent, publishBoardWebhookDeliveries } from "@/lib/mcp/webhooks/outbox";
 import { persistAgentTaskUpdatedWebhook, publishAgentWebhookDeliveries } from "@/lib/agentWebhooks/outbox";
+import type { TaskId, UserId } from "@/lib/ids";
 import type { WebhookTaskChanges } from "@/lib/mcp/webhooks/events";
 import scheduleTaskSummaryGeneration from "@/lib/queues/generateSummary";
 
@@ -60,12 +61,12 @@ export const POST = taskWriteRoute({
             status: { from: task.status, to: "Archive" },
             ...(task.dueDate ? { dueDate: { from: task.dueDate.toISOString(), to: null } } : {}),
           };
-          const actor = { userId: user.id, agentId: null, displayName: user.displayName };
+          const actor = { userId: user.id as UserId, agentId: null, displayName: user.displayName };
           const [board, agent] = await Promise.all([
             persistBoardWebhookEvent(tx, projectId, { event: "task.updated", data: {
               task: { id: task.id, ticketNumber: task.ticketNumber, projectId, title: task.title }, changes, actor,
             } }),
-            persistAgentTaskUpdatedWebhook(tx, { taskId: task.id, actor, changes }),
+            persistAgentTaskUpdatedWebhook(tx, { taskId: task.id as TaskId, actor, changes }),
           ]);
           return { board, agent };
         }));

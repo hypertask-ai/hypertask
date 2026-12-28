@@ -340,7 +340,7 @@ export async function applyAiLabelVerdict({
     const deliveryIds = await persistAgentTaskUpdatedWebhook(tx, {
       taskId,
       actor: {
-        userId: actor.id,
+        userId: actor.id as UserId,
         displayName: actor.displayName,
       },
       changes: {
@@ -426,7 +426,7 @@ async function classifyTaskWithDefinitions({
   );
   if (matchingLabelIds === null) return;
   await applyAiLabelVerdict({
-    taskId: task.id,
+    taskId: task.id as TaskId,
     projectId: task.projectId,
     definitions,
     matchingLabelIds,

@@ -10,6 +10,7 @@ import {
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { validateProjectMemberIds } from "@/lib/mcp/tasks/services";
 import { labelBodySchema } from "@/lib/api/contracts/taskWrites";
+import type { TaskId, UserId } from "@/lib/ids";
 import type { IUser } from "@/models/model";
 
 class LabelAssignmentError extends Error {
@@ -50,7 +51,7 @@ export default  async function handler(
     
     const parsed = labelBodySchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: "Invalid label assignment" });
-    const { taskId, labelId, intent } = parsed.data;
+    const { taskId, labelId, intent } = parsed.data as typeof parsed.data & { taskId: TaskId };
     const { changed, projectId, taskLabels, agentWebhookDeliveryIds } =
       await prisma.$transaction(async (tx) => {
       const lockedTasks = await tx.$queryRaw<Array<{ projectId: number }>>`
@@ -134,7 +135,7 @@ export default  async function handler(
         const agentWebhookDeliveryIds = await persistAgentTaskUpdatedWebhook(tx, {
           taskId,
           actor: {
-            userId: userObj.id,
+            userId: userObj.id as UserId,
             displayName: userObj.displayName,
           },
           changes: {

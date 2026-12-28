@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSessionUser } from '@/lib/auth/getSessionUser'
+import type { TeamId, UserId } from '@/lib/ids'
 import {
   WorkspaceWebhookError,
   createWorkspaceWebhook,
@@ -44,7 +45,7 @@ function trustedMutationOrigin(request: NextRequest) {
 }
 
 async function authenticatedUserId(request: NextRequest) {
-  return (await getSessionUser(request.headers))?.userId ?? null
+  return (await getSessionUser(request.headers))?.userId as UserId | undefined ?? null
 }
 
 async function bodyFrom(request: NextRequest): Promise<Body> {
@@ -58,7 +59,7 @@ async function bodyFrom(request: NextRequest): Promise<Body> {
 function teamIdFrom(value: unknown) {
   const teamId = typeof value === 'string' ? value.trim() : ''
   if (!teamId) throw new WorkspaceWebhookError('teamId is required', 400, 'teamId')
-  return teamId
+  return teamId as TeamId
 }
 
 function idFrom(value: unknown) {
@@ -89,7 +90,7 @@ function routeError(error: unknown) {
 
 async function authorizeMutation(request: NextRequest) {
   const session = await getSessionUser(request.headers)
-  const userId = session?.userId
+  const userId = session?.userId as UserId | undefined
   if (!userId) {
     throw new WorkspaceWebhookError('Unauthorized', 401)
   }

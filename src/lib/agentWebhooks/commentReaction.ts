@@ -37,10 +37,10 @@ export function buildCommentReactionEvent(input: {
   commentId: CommentId | number;
   commentText: string | null | undefined;
   emoji: string;
-}): Omit<AgentWebhookEventInput, "agentId" | "projectId"> & { projectId: ProjectId | number } {
+}): Omit<AgentWebhookEventInput, "agentId" | "projectId"> & { projectId: ProjectId } {
   return {
     event: "comment.reaction",
-    projectId: input.task.projectId,
+    projectId: input.task.projectId as ProjectId,
     taskId: input.task.id,
     ticketNumber: input.task.ticketNumber,
     taskTitle: input.task.title,
@@ -94,8 +94,8 @@ export async function persistCommentReactionWebhook(
   input: CommentReactionWebhookInput,
 ): Promise<string[]> {
   const actor = await resolveAgentWebhookActor(tx, {
-    userId: input.reactorUserId,
-    agentId: input.reactorAgentId ?? null,
+    userId: input.reactorUserId as UserId,
+    agentId: input.reactorAgentId as AgentId | null | undefined ?? null,
   });
   return persistAgentWebhookEvents(tx, {
     ...buildCommentReactionEvent({

@@ -23,7 +23,7 @@ import createEstimateActivity from '@/utils/controllers/activities/createEstimat
 import { createTask } from '@/lib/mcp/tasks/services'
 import { buildMcpBoardUrl, buildMcpTaskUrl } from './links'
 import type { ValidatedBoardManifest } from './types'
-import type { AgentId, ProjectId, SectionId, TeamId, UserId } from "@/lib/ids"
+import type { AgentId, ProjectId, SectionId, TaskId, TeamId, UserId } from "@/lib/ids"
 
 export interface CreateBoardFromManifestParams {
   teamId: TeamId | string
@@ -375,8 +375,8 @@ async function createManifestBoardAtomically(
         relationLoadStrategy: "join",
         include: { priority: true, estimate: true, project: true, parentTask: true, description_: true },
       })
-      await persistAgentTaskCreatedPending(tx, created.id)
-      createdTasks.push(created)
+      await persistAgentTaskCreatedPending(tx, created.id as TaskId)
+      createdTasks.push(created as typeof created & { id: TaskId })
       deliveryIds.push(...await persistTaskCreatedWebhook(tx, {
         id: created.id, ticketNumber: created.ticketNumber, projectId,
         title: created.title, status: 'Normal', dueDate: created.dueDate,
