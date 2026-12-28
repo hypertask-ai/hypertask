@@ -4,16 +4,26 @@ const path = require('node:path');
 const { createJiti } = require('jiti');
 const { JSDOM } = require('jsdom');
 const { loadSharedRoute } = require('./helpers/groupb-route.cjs');
+const { loadModule, loadSource, stubModule, reloadModule } = require('./helpers/loadModule.cjs');
 const root = path.resolve(__dirname, '..');
 
+function isolateModules() {
+  const cached = new Set(Object.keys(require.cache));
+  const restorers = [];
+  const context = { after: (restore) => restorers.push(restore) };
+  return {
+    source: (file, exports) => stubModule(context, file, exports),
+    restore() {
+      for (const restore of restorers) restore();
+      for (const key of Object.keys(require.cache)) if (!cached.has(key)) reloadModule(key);
+    },
+  };
+}
+
 async function withWriter(config, check) {
-  const cached = new Map(Object.entries(require.cache));
   const dom = new JSDOM('');
   const saved = ['DOMParser', 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]);
-  const source = (file, exports) => {
-    const filename = path.join(root, file);
-    require.cache[filename] = { id: filename, filename, loaded: true, exports };
-  };
+  const { source, restore } = isolateModules();
   const defaults = [], writes = [], creates = [], linked = [], uploaded = [];
   global.DOMParser = dom.window.DOMParser;
   global.fetch = async (url, options) => {
@@ -46,15 +56,13 @@ async function withWriter(config, check) {
       for (const key of ['projectId', 'sectionId']) if (key in params) params[key] = Number(params[key]);
       return (await axios.get(url.split('?')[0], { params })).data;
     } });
-    const axiosPath = require.resolve('axios');
-    require.cache[axiosPath] = { id: axiosPath, filename: axiosPath, loaded: true, exports: { default: axios } };
+    source('axios', { default: axios });
     const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false });
     const api = jiti(path.join(root, 'src/lib/ai/composeTask.ts'));
     const project = { id: 7, uniqueIdentifier: 'QASA', teamId: 'team-a', ai_custom_instructions: [{ customInstruction: 'Use our board template', source_selected: 'openai', model_selected: 'board-model' }] };
-    await check({ ...api, defaults, writes, creates, linked, uploaded, project });
+    await check({ ...api, source, defaults, writes, creates, linked, uploaded, project });
   } finally {
-    for (const key of Object.keys(require.cache)) if (!cached.has(key)) delete require.cache[key];
-    for (const [key, value] of cached) require.cache[key] = value;
+    restore();
     for (const [key, descriptor] of saved) descriptor ? Object.defineProperty(global, key, descriptor) : delete global[key];
     dom.window.close();
   }
@@ -107,12 +115,11 @@ test('images use existing uploads, writer media tokens and task attachment linki
   });
 });
 
-function manualImagePaste(url) {
+function manualImagePaste(url, source) {
   const { getSchema } = require('@tiptap/core');
   const { DOMParser, DOMSerializer } = require('prosemirror-model');
   const { EditorState } = require('prosemirror-state');
-  const nodeView = path.join(root, 'src/components/RTE/Extensions/resizableMedia/ResizableMediaNodeView.tsx');
-  require.cache[nodeView] = { id: nodeView, filename: nodeView, loaded: true, exports: { ResizableMediaNodeView: () => null } };
+  source('src/components/RTE/Extensions/resizableMedia/ResizableMediaNodeView.tsx', { ResizableMediaNodeView: () => null });
   const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false });
   const { ResizableMedia } = jiti(path.join(root, 'src/components/RTE/Extensions/resizableMedia/resizableMedia.ts'));
   const { getMediaPasteDropPlugin } = jiti(path.join(root, 'src/components/RTE/Extensions/resizableMedia/mediaPasteDropPlugin/mediaPasteDropPlugin.ts'));
@@ -148,8 +155,8 @@ function manualImagePaste(url) {
 
 for (const url of ['https://screencast2.com/hCUBu.png', 'https://cdn.example.com/PHOTO.JPEG?version=2&size=large#preview']) {
   test(`compose saves the same link and image as manual paste: ${url}`, async () => {
-    await withWriter({ html: '<h1 id="ai-generated-task-title">Screenshot</h1><p>[[HT_MEDIA_1]]</p>' }, async ({ createComposedTask, project, writes, creates }) => {
-      const manual = manualImagePaste(url);
+    await withWriter({ html: '<h1 id="ai-generated-task-title">Screenshot</h1><p>[[HT_MEDIA_1]]</p>' }, async ({ createComposedTask, project, writes, creates, source }) => {
+      const manual = manualImagePaste(url, source);
       try {
         const result = await createComposedTask({ text: url, files: [], project, userId: 985 });
         assert.equal(result.writerFailed, false);
@@ -275,11 +282,7 @@ test('missing first column and failed uploads cannot create an incomplete task',
 });
 
 test('shared server writer sends Compose through the same board access check as the legacy writer', async () => {
-  const cached = new Map(Object.entries(require.cache));
-  const source = (file, exports) => {
-    const filename = path.join(root, file);
-    require.cache[filename] = { id: filename, filename, loaded: true, exports };
-  };
+  const { source, restore } = isolateModules();
   let accesses = 0;
   try {
     source('src/lib/flags.ts', { isFeatureEnabled: async () => { throw new Error('the writer must not read a switch for compose'); } });
@@ -294,32 +297,30 @@ test('shared server writer sends Compose through the same board access check as 
     await assert.rejects(prepareTaskWriterRun({ ...body, requestKind: 'manual' }, 985), ProjectAccessError);
     assert.equal(accesses, 2, 'the legacy writer takes the same path');
   } finally {
-    for (const key of Object.keys(require.cache)) if (!cached.has(key)) delete require.cache[key];
-    for (const [key, value] of cached) require.cache[key] = value;
+    restore();
   }
 });
 
 function loadCreateGlobal(stubs) {
-  const writing = require("./helpers/stub-map.cjs").sharedTicketWritingStubs;
-  for (const key of Object.keys(writing)) if (!(key in stubs)) stubs[key] = writing[key];
-  stubs['@/lib/media/inlineAgentImages.server'] = { inlineAgentImagesForUser: async (html) => html };
-  stubs["@/lib/auth/agentScope"] = require("./helpers/agent-board-scope.cjs").enforcedScope;
-  stubs['@/utils/controllers/tasks/parentTaskAccess'] = require('./helpers/loadModule.cjs').loadModule('src/utils/controllers/tasks/parentTaskAccess.ts', {});
   const real = new Set(['next/server', 'zod', 'better-auth/cookies']);
-  const code = require('typescript').transpileModule(require('node:fs').readFileSync(path.join(root, 'src/lib/api/task-writes/create-global.ts'), 'utf8'), {
-    compilerOptions: { esModuleInterop: true, module: require('typescript').ModuleKind.CommonJS },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function('module', 'exports', 'require', code)(mod, mod.exports, (request) => {
-    if (real.has(request)) return require(request);
-    if (request === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} };
-    if (request === "@/lib/storage/verifyTaskAttachmentLinks") return { verifyTaskAttachmentLinks: async () => new Map() };
-    if (request === "@/utils/controllers/projects/archivedBoardTickets") return { archivedBoardTicketRefusal: async () => null };
-    if (request === "@/utils/controllers/logs/quietPersonalLog") return require("./helpers/stub-map.cjs").quietPersonalLogStub();
-    assert.ok(request in stubs, `Unexpected dependency: ${request}`);
-    return stubs[request];
-  });
-  return mod.exports;
+  const dependencies = {
+    ...require("./helpers/stub-map.cjs").sharedTicketWritingStubs,
+    ...stubs,
+    '@/lib/media/inlineAgentImages.server': { inlineAgentImagesForUser: async (html) => html },
+    "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope,
+    '@/utils/controllers/tasks/parentTaskAccess': loadModule('src/utils/controllers/tasks/parentTaskAccess.ts'),
+    "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} },
+    "@/lib/storage/verifyTaskAttachmentLinks": { verifyTaskAttachmentLinks: async () => new Map() },
+    "@/utils/controllers/projects/archivedBoardTickets": { archivedBoardTicketRefusal: async () => null },
+    "@/utils/controllers/logs/quietPersonalLog": require("./helpers/stub-map.cjs").quietPersonalLogStub(),
+  };
+  return loadModule('src/lib/api/task-writes/create-global.ts', new Proxy(dependencies, {
+    has: (_, request) => !real.has(request),
+    get: (target, request) => {
+      assert.ok(request in target, `Unexpected dependency: ${request}`);
+      return target[request];
+    },
+  }));
 }
 
 test('actual create endpoint authorizes Compose by board access, not a switch, and preserves auth checks', async () => {
@@ -389,10 +390,10 @@ test('standalone dictation improvement never prefixes undefined and disabled mic
   const improve = new Function('editor', 'defaultContent', 'response', 'canDeliver', 'callbackHandler', `return async () => { const htmlContent = ${htmlContent}; const textContent = ${textContent}; ${improveBlock} };`)(null, 'Typed note', { json: async () => ({ response_html: '<p>Spoken note</p>' }) }, () => true, (...args) => delivered.push(args));
   await improve();
   assert.deepEqual(delivered, [['<p>Spoken note</p>', true]]);
+  const createHandler = loadSource(`module.exports = (disabled, recordingRef, activeRef, stopRecording) => {\nconst handler = ${keyHandler};\nreturn handler;\n};`);
   for (const [disabled, active] of [[false, true], [true, true], [false, false]]) {
     const stops = [];
-    const javascript = ts.transpileModule(`const handler = ${keyHandler};`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-    const handler = new Function('disabled', 'recordingRef', 'activeRef', 'stopRecording', `${javascript}; return handler;`)(disabled, { current: true }, { current: active }, (send) => stops.push(send));
+    const handler = createHandler(disabled, { current: true }, { current: active }, (send) => stops.push(send));
     let prevented = false;
     handler({ key: 'Enter', keyCode: 13, preventDefault: () => { prevented = true; } });
     const handled = active && !disabled;
@@ -492,13 +493,9 @@ test('save existing target enforces edit permissions, board match and empty stat
 });
 
 test('writer existing-task requests gate task edit scope before any AI or board retrieval', async () => {
-  const cached = new Map(Object.entries(require.cache));
   let target = null;
   const taskQueries = []; let boardReads = 0;
-  const source = (file, exports) => {
-    const filename = path.join(root, file);
-    require.cache[filename] = { id: filename, filename, loaded: true, exports };
-  };
+  const { source, restore } = isolateModules();
   try {
     source('src/lib/flags.ts', { isFeatureEnabled: async (key) => { throw new Error(`writer read the ${key} switch`); } });
     source('src/lib/prisma.ts', { default: {
@@ -518,8 +515,7 @@ test('writer existing-task requests gate task edit scope before any AI or board 
     assert.equal(boardReads, 1, 'an editable empty task still takes the normal board gate');
     await assert.rejects(prepareTaskWriterRun({ ...body, requestKind: 'manual' }, 985), AiFeatureDisabledError);
   } finally {
-    for (const key of Object.keys(require.cache)) if (!cached.has(key)) delete require.cache[key];
-    for (const [key, value] of cached) require.cache[key] = value;
+    restore();
   }
 });
 

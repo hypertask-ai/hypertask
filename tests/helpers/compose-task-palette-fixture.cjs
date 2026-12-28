@@ -25,6 +25,7 @@ const { JSDOM } = require('jsdom');
 const { createJiti } = require('jiti');
 const esbuild = require('esbuild');
 const query = require('@tanstack/react-query');
+const { stubModule, reloadModule } = require('./loadModule.cjs');
 const root = path.resolve(__dirname, '../..');
 const babelJiti = createJiti(__filename, { jsx: { runtime: 'automatic' } });
 const loaders = { '.ts': 'ts', '.mts': 'ts', '.cts': 'ts', '.tsx': 'tsx', '.jsx': 'jsx', '.js': 'jsx' };
@@ -63,7 +64,6 @@ const oneWindowPerFile = () => {
 };
 const windowState = oneWindowPerFile();
 
-const Module = require('node:module');
 const declaredStubTargets = [
   '@tanstack/react-query',
   'axios',
@@ -152,9 +152,11 @@ const realModules = new Map();
 const TaskContext = React.createContext(undefined);
 const MobileViewContext = React.createContext(false);
 
-const cacheSlot = (filename, value) => {
-  if (value === undefined) delete require.cache[filename];
-  else require.cache[filename] = value;
+const stubContext = { after() {} };
+const cacheSlot = (filename, exports) => {
+  if (!fs.existsSync(filename)) return;
+  if (exports === undefined) reloadModule(filename);
+  else stubModule(stubContext, filename, exports);
 };
 const realExports = (filename) => {
   if (!realModules.has(filename)) {
@@ -163,7 +165,7 @@ const realExports = (filename) => {
     cacheSlot(filename, undefined);
     try {
       const loaded = jiti(filename);
-      realModules.set(filename, loaded === proxy?.exports ? {} : loaded);
+      realModules.set(filename, loaded === proxy ? {} : loaded);
     } catch {
       realModules.set(filename, {});
     } finally {
@@ -211,10 +213,7 @@ const live = (key, read) => {
 };
 const moduleProxy = (filename) => {
   if (!proxies.has(filename)) {
-    const cached = new Module(filename, null);
-    cached.filename = filename;
-    cached.loaded = true;
-    cached.exports = new Proxy({}, {
+    proxies.set(filename, new Proxy({}, {
       get: (_, prop) => live(`${filename}\u0000${String(prop)}`, () => readStub(filename, prop)),
       has: (_, prop) => stubKeys(filename).length ? stubKeys(filename).includes(prop) : prop in (realExports(filename) ?? {}),
       ownKeys: () => stubKeys(filename).length ? stubKeys(filename) : Reflect.ownKeys(realExports(filename) ?? {}),
@@ -222,15 +221,14 @@ const moduleProxy = (filename) => {
         const value = readStub(filename, prop);
         return value === undefined ? undefined : { value, enumerable: true, configurable: true, writable: true };
       },
-    });
-    proxies.set(filename, cached);
+    }));
   }
   return proxies.get(filename);
 };
 const installStubProxy = (filename) => cacheSlot(filename, moduleProxy(filename));
 const releaseStubProxy = (filename) => {
   const proxy = proxies.get(filename);
-  if (proxy && require.cache[filename] === proxy) cacheSlot(filename, undefined);
+  if (proxy && require.cache[filename]?.exports === proxy) cacheSlot(filename, undefined);
 };
 const isAppSource = (filename) => filename.startsWith(`${path.join(root, 'src')}${path.sep}`);
 stubTargets.filter(isAppSource).forEach(installStubProxy);
@@ -409,8 +407,8 @@ async function withPalette(t, config, check) {
         }
       }
       const filename = path.join(directory, 'src/components/Modals/commands/HTC/commands.tsx');
-      delete require.cache[path.join(directory, 'src/components/Modals/commands/HTC/ComposeTaskWriter.tsx')];
-      delete require.cache[filename];
+      cacheSlot(path.join(directory, 'src/components/Modals/commands/HTC/ComposeTaskWriter.tsx'), undefined);
+      cacheSlot(filename, undefined);
       Palette = jiti(filename).default;
       reactRoot = require('react-dom/client').createRoot(document.getElementById('root'));
       await React.act(async () => reactRoot.render(React.createElement(config.strict ? React.StrictMode : React.Fragment, null, React.createElement(Harness))));
@@ -454,7 +452,10 @@ after(() => {
   testStubs.clear();
   pinned.clear();
   realModules.clear();
-  for (const filename of stubTargets) if (isAppSource(filename) || proxies.get(filename) === require.cache[filename]) cacheSlot(filename, undefined);
+  for (const filename of stubTargets) {
+    if (isAppSource(filename)) cacheSlot(filename, undefined);
+    else releaseStubProxy(filename);
+  }
   proxies.clear();
 });
 
