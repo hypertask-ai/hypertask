@@ -42,7 +42,7 @@ export type SlackActor = {
   slackTeamId: string;
   slackUserId: string;
   teamAiProviderSettings: unknown;
-  teamId: TeamId | string;
+  teamId: TeamId;
   user: LinkedSlackUser;
 };
 
@@ -62,7 +62,7 @@ export function selectConfirmedUniqueTeamMember(
 
 export async function isSlackInstallTeamMember(
   installId: string,
-  userId: UserId | number,
+  userId: UserId,
 ): Promise<boolean> {
   const install = await prisma.slackInstall.findFirst({
     where: {
@@ -104,7 +104,7 @@ export async function resolveSlackActor(
   const botToken = decryptSecret(install.encryptedBotToken);
   let user: LinkedSlackUser | null = install.userLinks[0]?.user ?? null;
   if (await getSlackAutoLinkDisabledUserId(install.id, slackUserId)) return null;
-  if (user && !(await isSlackInstallTeamMember(install.id, user.id))) {
+  if (user && !(await isSlackInstallTeamMember(install.id, user.id as UserId))) {
     await prisma.slackUserLink.deleteMany({
       where: { installId: install.id, slackUserId },
     });
@@ -119,7 +119,7 @@ export async function resolveSlackActor(
         console.warn("[slackUserLink] Could not load the Slack user", error instanceof Error ? error.name : "unknown");
         return null;
       }),
-      listSlackInstallTeamMembers(install.teamId),
+      listSlackInstallTeamMembers(install.teamId as TeamId),
     ]);
     const match = selectConfirmedUniqueTeamMember(slackResult?.user, teamMembers);
     if (match) {
@@ -148,7 +148,7 @@ export async function resolveSlackActor(
     }
   }
 
-  if (user && !(await isSlackInstallTeamMember(install.id, user.id))) {
+  if (user && !(await isSlackInstallTeamMember(install.id, user.id as UserId))) {
     return null;
   }
   return user
@@ -158,7 +158,7 @@ export async function resolveSlackActor(
         slackTeamId: install.slackTeamId,
         slackUserId,
         teamAiProviderSettings: install.team.aiProviderSettings,
-        teamId: install.teamId,
+        teamId: install.teamId as TeamId,
         user,
       }
     : null;
@@ -180,7 +180,7 @@ export async function getSlackAutoLinkDisabledUserId(
 export async function setSlackAutoLinkDisabled(
   installId: string,
   slackUserId: string,
-  userId: UserId | number | null,
+  userId: UserId | null,
 ): Promise<void> {
   const redis = await getRedis();
   const key = slackAutoLinkDisabledKey(installId, slackUserId);
@@ -189,7 +189,7 @@ export async function setSlackAutoLinkDisabled(
 }
 
 async function listSlackInstallTeamMembers(
-  teamId: TeamId | string,
+  teamId: TeamId,
 ): Promise<SlackTeamMember[]> {
   const team = await prisma.team.findUnique({
     relationLoadStrategy: "join",

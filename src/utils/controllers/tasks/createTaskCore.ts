@@ -9,7 +9,7 @@ import { assertBoardTakesNewTickets } from '@/utils/controllers/projects/archive
 import { PriorityConstants, EstimateConstants } from '@/lib/constants/constants';
 import { autoAssignForSection } from '@/utils/controllers/assignees/autoAssignForSection';
 import { createTaskWithBoardWebhookOutbox, createProvisionedTaskWithBoardWebhookOutbox } from '@/lib/mcp/webhooks/taskEvents';
-import type { AgentId, ProjectId, TaskId, UserId } from '@/lib/ids';
+import type { AgentId, ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import type { CreationChannel } from '@/lib/telemetry/savedWork';
 import { publishBoardWebhookDeliveries } from '@/lib/mcp/webhooks/outbox';
 import {
@@ -189,18 +189,18 @@ async function createTaskCoreWithWriter(options: CreateTaskCoreOptions, writeTas
             agentId,
             actingUserId: userId
         }, tx);
-        return { taskId: created.id,
+        return { taskId: created.id as TaskId,
             firstTaskPointerTaskId: created.project.firstTaskPointerTaskId,
             result: { ...created, project: { teamId: created.project.teamId }, description_ },
             webhookTask: {
                 id: created.id,
                 ticketNumber: created.ticketNumber,
-                projectId: created.projectId,
+                projectId: created.projectId as ProjectId,
                 title: created.title,
                 status: created.status,
                 dueDate: created.dueDate,
                 startDate: created.startDate ?? null,
-                sectionId: created.sectionId,
+                sectionId: created.sectionId as SectionId | null,
                 section: created.section,
                 priority: created.priority
                     ? {

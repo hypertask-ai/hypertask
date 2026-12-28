@@ -1,4 +1,4 @@
-import type { UserId } from '@/lib/ids'
+import type { TeamId, UserId } from '@/lib/ids'
 import assert from 'node:assert/strict'
 import { NextRequest } from 'next/server'
 
@@ -230,7 +230,7 @@ async function demo() {
       return leaseRows
     }
 
-    const presence = await getTeamAgentPresence('team-1')
+    const presence = await getTeamAgentPresence('team-1' as TeamId)
     assert.equal(presence.length, 5)
     assert.deepEqual(
       presence.map((entry) => entry.agent.id),
