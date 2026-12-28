@@ -21,7 +21,7 @@ import { CommandMode } from "@/models/enums";
 import { showCommandsAtom, currentProjectAtom, boardLayoutAtom, boardLayoutPreferenceAtom, aiChatAutoOpenSuppressedAtom } from "@/store";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { ActiveBoardPayloadUnavailableError, PROJECTS_ALL_QUERY_KEY, purgeRevokedBoardTaskQueries, isRevocationStillActiveBoard, normalizeRequestedProjectId, type ProjectsAuthorizationContext, revokeBoardAccess, useGetAllBoards } from "@/hooks/Homepage/useGetBoards";
 import { useGetNotificationCount } from "@/hooks/Inbox/useGetNotifications";
 import { useQueryClient } from "@tanstack/react-query";
@@ -42,6 +42,7 @@ import { getBoardSyncPilotEnabled } from "@/lib/boardSync/pilot";
 import { useBoardPayloadHydration, useLandingStartupEffects } from "@/lib/boardStartup/landingBoardEffects";
 import { useBoardStartup } from "@/lib/contexts/boardStartupContext";
 import { getNextRouterAwareHistoryState } from "@/lib/navigation/nextHistoryState";
+import { addressNamesAnotherBoard, useBoardSearchParams } from "@/lib/navigation/useBoardSearchParams";
 import { shouldReleaseSecondaryStartupOnBoardRequest } from "@/lib/boardStartup/secondaryRequests";
 import { clearRevokedBoardMarker, clearRevokedBoardReadModel } from "@/lib/localReadModels/clear";
 
@@ -51,7 +52,7 @@ const setRouteCurrentProject = useSetRecoilState(currentProjectAtom)
 const router = useRouter()
 const { releaseSecondaryStartup, secondaryStartupEnabled } = useBoardStartup();
 const isMblForChat = useContext(MobileViewContext)
-const searchParams = useSearchParams()
+const searchParams = useBoardSearchParams()
 const routedProjectId = normalizeRequestedProjectId(searchParams?.get("id"))
 const slugs = routedProjectId !== null ? String(routedProjectId) : slugsProp
 const pilotParameter = searchParams?.get("local_db")
@@ -481,7 +482,7 @@ useEffect(() => {
 useEffect(() => {
   if (!searchParams || !slugs || surfaceInitializedFor !== surfaceInitializationKey) return;
   if (window.location.pathname.startsWith("/detail/") && window.history.state?.cachedTaskDetail) return;
-  if (boardSwitchIntentHoldsAddressRepair(Number(slugs))) return;
+  if (boardSwitchIntentHoldsAddressRepair(Number(slugs)) || addressNamesAnotherBoard(window.location, slugs)) return;
   const currentProject = data?.updatedProjects?.[projectIndex]
   const allViews = currentProject?.project_view?.allViews
   const viewMetadataReady = Boolean(currentProject && Array.isArray(allViews))
