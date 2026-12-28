@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { Comment, Team } from "@prisma/client";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { warnIfAllowanceRefused } from "@/app/api/ai/_lib/allowanceRefusal";
 import {
@@ -17,9 +18,20 @@ import { generateText } from "ai";
 
 import { convertHtmlToText } from "@/app/api/ai/_lib/taskContent";
 import { resolveSystemModel } from "@/app/api/ai/_lib/systemModelLadder";
-import type { CommentId } from "@/lib/ids";
+import type { AgentId, CommentId, ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { findSharedAiAllowanceError } from "@/app/api/ai/_lib/allowanceError";
+
+type SummaryComment = Pick<Comment, "id" | "text" | "summary" | "summaryTextHash" | "activity"> & {
+  creatorId: UserId | null;
+  agentId: AgentId | null;
+  task: {
+    id: TaskId;
+    userId: UserId;
+    projectId: ProjectId;
+    project: { teamId: TeamId | null; team: Pick<Team, "aiProviderSettings"> | null };
+  };
+};
 
 export const OPEN_QUESTION_SUMMARY_RULES = `
 - Keep open questions open: a question the comment asks but does not answer stays a question in the TL;DR, for example "Open: what evidence would show the check passed?". Never answer it.
@@ -61,7 +73,7 @@ export async function generateAndStoreCommentSummary(commentId: CommentId) {
           },
         },
       },
-    });
+    }) as SummaryComment | null;
 
     if (!comment) return null;
 

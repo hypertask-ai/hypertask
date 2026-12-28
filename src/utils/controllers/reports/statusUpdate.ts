@@ -2,7 +2,8 @@ import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { resolveAiModel as resolveLegacyAiModel } from "@/app/api/ai/_lib/modelProvider";
 import { getAiDefaultModelContext, resolveAutomaticAiModel } from "@/app/api/ai/_lib/byokKeys";
 import { configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
-import type { UserId } from "@/lib/ids";
+import type { Project, Section, Team, User } from "@prisma/client";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import {
@@ -91,11 +92,20 @@ export class StatusUpdatesDisabledError extends Error {}
 export class StatusUpdateGenerationError extends Error {}
 
 export type StatusUpdateInput = {
-  projectId: number;
-  userId: number;
+  projectId: ProjectId;
+  userId: UserId;
   actingAgentId: string | null;
   teamScope: AgentTokenTeamScope | null;
   range?: string | null;
+};
+
+type StatusUpdateMember = Pick<User, "id" | "displayName" | "email">;
+
+type StatusUpdateProject = Pick<Project, "id" | "title" | "name" | "staleWarnDays" | "staleHotDays"> & {
+  team: (Pick<Team, "aiProviderSettings"> & { id: TeamId }) | null;
+  section: Pick<Section, "section_title" | "isDone">[];
+  owner: StatusUpdateMember;
+  members: { user: StatusUpdateMember }[];
 };
 
 export async function generateStatusUpdateReport({
@@ -127,7 +137,7 @@ export async function generateStatusUpdateReport({
         select: { user: { select: { id: true, displayName: true, email: true } } },
       },
     },
-  });
+  }) as StatusUpdateProject | null;
   if (!project) {
     throw new StatusUpdateBoardNotFoundError("Board not found");
   }
@@ -213,7 +223,7 @@ export async function generateStatusUpdateReport({
     [project.owner, ...project.members.map(({ user }) => user)].map((member) => [
       member.id,
       {
-        userId: member.id as UserId,
+        userId: member.id,
         displayName: member.displayName ?? member.email,
         email: member.email,
       },
@@ -227,7 +237,7 @@ export async function generateStatusUpdateReport({
         ? []
         : [
             {
-              userId: comment.creatorId as UserId,
+              userId: comment.creatorId,
               comments: comment._count._all,
               lastCommentAt: comment._max.createdAt,
             },
