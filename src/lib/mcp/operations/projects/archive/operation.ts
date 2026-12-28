@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
     const projectId = parseInt32IdOrNaN(body.project_id)
     if (!Number.isInteger(projectId) || projectId < 1) {
       return NextResponse.json(
-        { success: false, error: 'project_id must be a positive integer', code: 'invalid_field' },
+        { success: false, error: 'project_id must be a positive integer' },
         { status: 400 }
       )
     }

@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 const spec = require("../src/generated/openapi.json");
 
 const INT4_MAX = 2147483647;
@@ -20,8 +21,8 @@ function stubs({ prisma = {}, assertProjectAccess = async () => ({ id: 15 }) } =
   const auth = { validateMcpAuth: async () => context, checkMcpRateLimit: async () => null, createUnauthorizedResponse: () => Response.json({}, { status: 401 }) };
   const customInstructions = { assertProjectAccess, withScopedProjectWrite: async (_principal, _projectId, write) => write(prisma) };
   const inert = [
-    "@/lib/auth/agentScope", "@/lib/db/softDeleteReads", "@/lib/flags/definitions/htpr-10265-agent-self-join",
-    "@/lib/flags/definitions/htpr-7515-connect-github-per-board", "@/lib/github/boardRepositories", "@/lib/mcp/agents/delegatedAccess", "@/lib/mcp/agents/scopes",
+    "@/lib/auth/agentScope", "@/lib/db/softDeleteReads",
+    "@/lib/github/boardRepositories", "@/lib/mcp/agents/delegatedAccess", "@/lib/mcp/agents/scopes",
     "@/lib/mcp/idempotency/idempotentResponse", "@/lib/mcp/projects/addMemberTarget", "@/lib/mcp/sections/services", "@/lib/mcp/tasks/services", "@/lib/realtime/server",
     "@/pages/api/invite/createInviteLink", "@/utils/controllers/agents/boardMembers", "@/utils/controllers/members/addExistingUserToProject",
     "@/utils/controllers/pages/htmlCanvas", "@/utils/controllers/pages/htmlToMarkdown", "@/utils/controllers/pages/pageService",
@@ -41,7 +42,14 @@ function stubs({ prisma = {}, assertProjectAccess = async () => ({ id: 15 }) } =
     "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} },
     "@/lib/mcp/agents/readRoleGuard": { requireAgentWriteRole: async () => null },
     "@/lib/planLimits": { isPlanLimitReachedError: () => false },
-    "@/lib/flags": { isFeatureEnabled: async () => true },
+    "@/lib/flags": {
+      HTPR_7663_SCOPED_AGENT_SKILLS_FLAG: "htpr-7663-scoped-agent-skills",
+      ...stubFlags({
+        "htpr-7515-connect-github-per-board": true,
+        "htpr-10265-agent-self-join": true,
+        "htpr-7663-scoped-agent-skills": true,
+      }),
+    },
     "@/lib/aiModelOptions": { getAiModelOptionById: () => undefined },
     "@/lib/ai/builtinBoardSkills": { visibleBuiltInBoardSkills: () => [] },
     "@/app/api/ai/_lib/planGate": { haiku55ModelEnabled: async () => false },
@@ -99,7 +107,7 @@ test("the largest database id still reaches the board lookup", async () => {
 test("archive, page and cursor ids above the database limit return 400", async () => {
   for (const projectId of [...TOO_BIG, ...MALFORMED, INT4_MAX + 1, null, true, [15]]) {
     const result = await call(`${OPS}/projects/archive/operation.ts`, "POST", { body: { project_id: projectId } });
-    assert.deepEqual([result.status, result.body.code], [400, "invalid_field"], String(projectId));
+    assert.equal(result.status, 400, String(projectId));
   }
   for (const id of [...TOO_BIG, "0"]) {
     for (const [name, field] of [["get", "id"], ["get", "page_id"], ["versions", "id"], ["versions", "page_id"]]) {

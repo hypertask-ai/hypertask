@@ -85,7 +85,7 @@ export function createCommentReactionHandler<TContext>(
     const parsedCommentId = parseCommentId(Number(rawCommentId));
     if (!parsedCommentId.ok) {
       return NextResponse.json(
-        { success: false, error: 'comment_id must be a positive integer.' },
+        { success: false, error: 'comment_id must be a positive integer.', code: 'invalid_field' },
         { status: 400 }
       );
     }
