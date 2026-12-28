@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { AgentId, ProjectId, UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, TeamId, UserId } from "@/lib/ids";
 import type { AgentBoardAccessRequest, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { FEATURE_FLAG_MODE_LOCK_NAMESPACE, isFeatureEnabled } from "@/lib/flags";
@@ -82,7 +82,7 @@ async function liveAgent(db: Database, ctx: McpAuthContext, write: boolean) {
   const role = (agent.permissions as { role?: string } | null)?.role ?? "write";
   if (write && !["write", "admin"].includes(role)) throw new BoardAccessError(403, "write_role_required");
   if (ctx.teamScope) {
-    const team = await getManagementKeyTeam(ctx.user.id, ctx.teamScope.teamId, db);
+    const team = await getManagementKeyTeam(ctx.user.id as UserId, ctx.teamScope.teamId as TeamId, db);
     if (team?.accessBinding !== ctx.teamScope.accessBinding) throw new BoardAccessError(401, "invalid_agent_credential");
   }
   return agent;
@@ -95,7 +95,7 @@ async function currentState(db: Database, row: AgentBoardAccessRequest) {
     return { invalid: "agent_changed" as const };
   }
   const scope = row.credentialTeamId && row.credentialTeamAccessBinding ? { teamId: row.credentialTeamId, accessBinding: row.credentialTeamAccessBinding } : null;
-  if (scope && (await getManagementKeyTeam(row.ownerUserIdAtRequest, scope.teamId, db))?.accessBinding !== scope.accessBinding) return { invalid: "credential_changed" as const };
+  if (scope && (await getManagementKeyTeam(row.ownerUserIdAtRequest as UserId, scope.teamId as TeamId, db))?.accessBinding !== scope.accessBinding) return { invalid: "credential_changed" as const };
   const board = row.projectId ? await getAccessibleAgentBoard(row.projectId, row.ownerUserIdAtRequest, null, scope, db) : null;
   if (!board?.teamId || board.teamId !== row.targetTeamIdAtRequest || (scope && scope.teamId !== board.teamId)) return { invalid: "board_unavailable" as const };
   const disabled = row.status === "pending" && await db.logs.findFirst({ where: { log: "agent_board_access_requests_disabled", createdAt: { gte: row.createdAt } }, select: { id: true } });

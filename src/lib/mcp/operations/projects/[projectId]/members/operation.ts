@@ -193,7 +193,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     if (ctx.agentId && !selfJoin) {
       const [delegationResult, scopeResult] = await Promise.allSettled([
         target.kind === "agent"
-          ? checkAgentBoardDelegation(ctx, target.agentId as AgentId, { projectId })
+          ? checkAgentBoardDelegation(ctx, target.agentId, { projectId })
           : requireRole(ctx, "admin"),
         assertAgentBoardInviteScope(prisma.member, projectId, user.id as UserId, ctx.agentId as AgentId),
       ]);
@@ -243,7 +243,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
         );
       }
       return NextResponse.json(
-        mcpAddedMemberResponse(projectId, result.outcome, result.member),
+        mcpAddedMemberResponse(projectId, result.outcome, result.member as typeof result.member & { userId: UserId }),
         { status: 200 }
       );
     }
@@ -312,7 +312,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
             existingEmailMember ? "already_member" : "added",
             {
               id: member.id,
-              userId: existingEmailUser.id,
+              userId: existingEmailUser.id as UserId,
               displayName: existingEmailUser.displayName,
               email: existingEmailUser.email,
             },
