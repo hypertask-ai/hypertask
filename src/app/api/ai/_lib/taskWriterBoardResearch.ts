@@ -66,7 +66,7 @@ export function taskWriterCandidateUrl(args: {
   projectId: ProjectId | number;
   uniqueIndex: number;
 }) {
-  return buildTaskLink(args.projectId, args.uniqueIndex);
+  return buildTaskLink(args.projectId as ProjectId, args.uniqueIndex);
 }
 
 export function formatRelatedTicketCandidates(

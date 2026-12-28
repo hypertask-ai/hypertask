@@ -136,7 +136,7 @@ async function createTask(
 
   const sectionRef = optionalString(params.section);
   const section = sectionRef
-    ? await resolveSection(project.id, sectionRef)
+    ? await resolveSection(project.id as ProjectId, sectionRef)
     : await prisma.section.findFirst({
         where: { projectId: project.id, deleted: false, visibility: true },
         orderBy: { ranking: "asc" },
@@ -178,7 +178,7 @@ async function createTask(
 
   const assigneeRef = optionalString(params.assignee);
   if (assigneeRef) {
-    const assignee = await resolveProjectUser(actor, project.id, assigneeRef);
+    const assignee = await resolveProjectUser(actor, project.id as ProjectId, assigneeRef);
     if (!assignee) {
       return errorBlock(
         `Task ${result.task.ticketNumber} was created, but assignee "${assigneeRef}" was not found in the project.`,
@@ -194,7 +194,7 @@ async function createTask(
   void scheduleTaskSummaryGeneration({ taskId: result.task.id, ownerUserId: actor.user.id });
   void broadcastBoardChange(project.id, { originUserId: actor.user.id });
 
-  const task = await findTaskById(actor, result.task.id);
+  const task = await findTaskById(actor, result.task.id as TaskId);
   return task
     ? [...confirmBlock("Task created!"), ...taskCard(task)]
     : confirmBlock(`Task ${result.task.ticketNumber} created.`);
@@ -594,9 +594,9 @@ async function archiveInbox(actor: SlackActor, notificationId: number): Promise<
 }
 
 async function setPriority(
-  taskId: TaskId | number,
-  projectId: ProjectId | number,
-  sectionId: SectionId | number | null,
+  taskId: TaskId,
+  projectId: ProjectId,
+  sectionId: SectionId | null,
   value: string,
   user: IUser,
 ): Promise<void> {
@@ -672,7 +672,7 @@ async function listAccessibleProjectIds(actor: SlackActor): Promise<number[]> {
   ).map((project) => project.id);
 }
 
-async function resolveSection(projectId: ProjectId | number, reference: string) {
+async function resolveSection(projectId: ProjectId, reference: string) {
   const numericId = /^\d+$/.test(reference.trim()) ? Number(reference) : null;
   return prisma.section.findFirst({
     where: {
@@ -691,7 +691,7 @@ async function findTask(actor: SlackActor, ticket: string): Promise<SlackTaskVie
   return task ? mapSlackTask(task, actor.user.id) : null;
 }
 
-async function findTaskById(actor: SlackActor, taskId: TaskId | number): Promise<SlackTaskView | null> {
+async function findTaskById(actor: SlackActor, taskId: TaskId): Promise<SlackTaskView | null> {
   const task = await prisma.task.findFirst({
     relationLoadStrategy: "join",
     where: { id: taskId, project: accessibleProjectWhere(actor) },
@@ -737,7 +737,7 @@ async function findTaskRecord(actor: SlackActor, ticket: string, full = false): 
 
 async function resolveProjectUser(
   actor: SlackActor,
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   reference: string,
 ) {
   if (reference.toLowerCase() === "me") return actor.user;
@@ -750,7 +750,7 @@ async function resolveProjectUser(
       },
       select: { user: { select: { id: true, email: true, displayName: true, photoURL: true } } },
     });
-    if (linked && (await isProjectMember(projectId, linked.user.id))) return linked.user;
+    if (linked && (await isProjectMember(projectId, linked.user.id as UserId))) return linked.user;
     return null;
   }
 
@@ -774,7 +774,7 @@ async function resolveProjectUser(
   return allowed.length === 1 ? allowed[0] : null;
 }
 
-async function projectMemberIds(projectId: ProjectId | number): Promise<number[]> {
+async function projectMemberIds(projectId: ProjectId): Promise<number[]> {
   const project = await prisma.project.findUnique({
     where: { id: projectId },
     select: { ownerId: true, members: { where: { agentId: null }, select: { userId: true } } },
@@ -784,6 +784,6 @@ async function projectMemberIds(projectId: ProjectId | number): Promise<number[]
     : [];
 }
 
-async function isProjectMember(projectId: ProjectId | number, userId: UserId | number): Promise<boolean> {
+async function isProjectMember(projectId: ProjectId, userId: UserId): Promise<boolean> {
   return (await projectMemberIds(projectId)).includes(userId);
 }

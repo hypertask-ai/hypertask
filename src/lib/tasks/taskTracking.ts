@@ -103,7 +103,7 @@ export async function setTaskTracking({
       type: "Private" as const,
       commentId: null,
     };
-    await withTaskStarWriteLock(taskId, async (tx) => {
+    await withTaskStarWriteLock(taskId as TaskId, async (tx) => {
       const existing = await tx.savedContent.findFirst({ where, select: { id: true } });
       if (action === "star" && !existing) {
         await tx.savedContent.create({
@@ -123,7 +123,7 @@ export async function setTaskTracking({
     }
     const userId = context.currentUser.id;
     const hideOnMyTasks = true;
-    const saved = await prisma.$transaction((tx) => withTaskReminderLock(tx, taskId, async () => {
+    const saved = await prisma.$transaction((tx) => withTaskReminderLock(tx, taskId as TaskId, async () => {
       const existing = await tx.reminder.findMany({
         where: { userId, taskId },
         orderBy: { id: "asc" },

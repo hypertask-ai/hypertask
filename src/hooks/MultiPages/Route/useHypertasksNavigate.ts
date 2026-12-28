@@ -67,7 +67,7 @@ const useHypertasksNavigate = () => {
       if (openCachedTaskDetail({
         queryClient, accountId: currentUser.id, projectId, uniqueIndex: taskUnqIdx,
         href: finalURL, replace: pushOrReplace === "replace", task,
-      })) return;
+      } as Parameters<typeof openCachedTaskDetail>[0])) return;
     }
     pushOrReplace === "push" ? router.push(finalURL):router.replace(finalURL);
   }

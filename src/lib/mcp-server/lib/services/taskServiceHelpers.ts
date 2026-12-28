@@ -92,7 +92,7 @@ export function normalizeTaskDetail(task: TaskDetail): TaskDetail {
 
   const linkInfo = getTaskLinkInfo({
     ticketNumber: normalizedTask.ticketNumber,
-    projectId: normalizedTask.projectId,
+    projectId: normalizedTask.projectId as ProjectId,
   });
   if (linkInfo) {
     normalizedTask.link = linkInfo;

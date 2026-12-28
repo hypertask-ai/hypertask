@@ -7,6 +7,7 @@ import {
   canLeaveBoard,
   canManageBoardLifecycle,
 } from "../src/lib/boardManagement";
+import type { TeamId, UserId } from "../src/lib/ids";
 import type { IProject } from "../src/models/model";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -43,7 +44,7 @@ test("ExtraMinimal payload includes ownership fields Settings Delete needs", () 
 });
 
 test("board lifecycle permissions match the server owner/admin boundary", () => {
-  assert.equal(canManageBoardLifecycle(project(), 6), true);
+  assert.equal(canManageBoardLifecycle(project(), 6 as UserId), true);
   assert.equal(
     canManageBoardLifecycle(
       project({
@@ -57,7 +58,7 @@ test("board lifecycle permissions match the server owner/admin boundary", () => 
           },
         ] as IProject["members"],
       }),
-      6,
+      6 as UserId,
     ),
     true,
   );
@@ -69,21 +70,21 @@ test("board lifecycle permissions match the server owner/admin boundary", () => 
           { role: "Member", status: "Accepted", userId: 6 },
         ] as IProject["members"],
       }),
-      6,
+      6 as UserId,
     ),
     false,
   );
-  assert.equal(canLeaveBoard(project(), 6), false);
-  assert.equal(canLeaveBoard(project({ ownerId: "9" }), 6), true);
+  assert.equal(canLeaveBoard(project(), 6 as UserId), false);
+  assert.equal(canLeaveBoard(project({ ownerId: "9" }), 6 as UserId), true);
   assert.equal(
-    canLeaveBoard(project({ ownerId: undefined as unknown as string }), 6),
+    canLeaveBoard(project({ ownerId: undefined as unknown as string }), 6 as UserId),
     false,
   );
-  assert.equal(canLeaveBoard(project({ ownerId: "" }), 6), false);
+  assert.equal(canLeaveBoard(project({ ownerId: "" }), 6 as UserId), false);
   assert.equal(
     canManageBoardLifecycle(
       project({ ownerId: undefined as unknown as string }),
-      6,
+      6 as UserId,
     ),
     false,
   );
@@ -97,8 +98,8 @@ test("archived board recovery stays scoped to the selected team", () => {
       project({ id: 3, title: "Alpha" }),
       project({ id: 4, ownerId: "9", title: "Someone else's" }),
     ],
-    "team-a",
-    6,
+    "team-a" as TeamId,
+    6 as UserId,
   );
 
   assert.deepEqual(

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { applyMyTasksView, filterMyTasksByPriority, overdueCountForMyTasksView, sortMyTasksViewSections, type MyTasksTask } from "@/lib/myTasksFiltering";
-import { groupMyTasksByTime, splitTabOverdueCounts } from "@/lib/myTasksGrouping";
+import { groupMyTasksByTime, splitTabOverdueCounts, type MyTasksBoardTask } from "@/lib/myTasksGrouping";
+import type { ProjectId } from "@/lib/ids";
 import { mergeActiveViewOverdueCounts, type MyTasksViewOverdueCounts } from "@/lib/myTasksOverdueCountUtils";
 import { DEFAULT_MY_TASKS_VIEW_CONFIG, effectiveMyTasksGroupBy, parseMyTasksViewConfig, type MyTasksBoardMetadata, type MyTasksSavedView, type MyTasksViewConfig } from "@/models/MyTasksView";
 import type { ISection } from "@/models/model";
@@ -73,7 +74,7 @@ export function useMyTasksDerivedState({ views, activeViewId, viewConfig, sectio
           : allTasksForBoardTabs.filter(
               (task) => (task.project?.id ?? task.projectId) === selectedBoardId,
             );
-      return groupMyTasksByTime(scopedTasks, now).sections;
+      return groupMyTasksByTime(scopedTasks as (MyTasksTask & MyTasksBoardTask)[], now).sections;
     }
     const selectedBoards = viewConfig.boardIds
       ? new Set(viewConfig.boardIds)
@@ -163,8 +164,8 @@ const boardTabCounts = useMemo(() => {
     () =>
       splitTabOverdueCounts(
         groupBy,
-        allTasksForBoardTabs,
-        availableBoards,
+        allTasksForBoardTabs as (MyTasksTask & MyTasksBoardTask)[],
+        availableBoards as (MyTasksBoardMetadata & { id: ProjectId })[],
         filteredSections,
         new Date(),
       ),

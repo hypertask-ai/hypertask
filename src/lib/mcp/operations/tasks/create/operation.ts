@@ -260,9 +260,9 @@ export async function POST(request: NextRequest) {
 
                 if (validation.data.compose) {
                     composition = await composeCreate({
-                        projectId: project_id,
-                        userId: user.id,
-                        agentId: ctx.agentId,
+                        projectId: project_id as ProjectId,
+                        userId: user.id as UserId,
+                        agentId: ctx.agentId as AgentId | null,
                         teamScope: ctx.teamScope,
                         title,
                         titleWasExplicit: typeof body.title === 'string' && body.title.trim().length > 0,

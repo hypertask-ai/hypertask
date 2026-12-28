@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -176,7 +177,7 @@ export function createNextTasksTool(context: ToolContext) {
         }));
         return sanitizeForJson({
           success: true,
-          tasks: await nameMovedTicketKeys(user.id, page),
+          tasks: await nameMovedTicketKeys(user.id as UserId, page),
           total: rankedTasks.length,
           truncated: scanMetadata.truncated,
         });

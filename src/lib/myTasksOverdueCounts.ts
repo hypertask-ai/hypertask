@@ -43,7 +43,11 @@ export function overdueCountForScopedMyTasksView(
     config.scopes ?? DEFAULT_MY_TASKS_SCOPES,
   );
   const scoped = tasks.filter((task) =>
-    taskMatchesMyTasksScopes(task, scopes, membership),
+    taskMatchesMyTasksScopes(
+      task as MyTasksTask & Parameters<typeof taskMatchesMyTasksScopes>[0],
+      scopes,
+      membership,
+    ),
   );
   return overdueCountForMyTasksTasks(scoped, config, now, options);
 }

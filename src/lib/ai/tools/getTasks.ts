@@ -134,7 +134,7 @@ export function createGetTasksTool(context: ToolContext) {
         return sanitizeForJson({
           success: true,
           ...(navigationEmitted === undefined ? {} : { navigation_emitted: navigationEmitted }),
-          tasks: await nameMovedTicketKeys(user.id, readTasks),
+          tasks: await nameMovedTicketKeys(user.id as UserId, readTasks),
           not_found: notFound,
         });
       },

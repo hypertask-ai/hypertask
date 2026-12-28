@@ -6,20 +6,20 @@ import { isActivationEligible } from "./activationAnalytics";
 import { captureAnalyticsOccurrence, serverAnalyticsProperties } from "./analyticsOccurrences";
 import type { UserId, ProjectId } from "@/lib/ids";
 
-type Invitation = { id: string; userId: UserId | number; projectId: ProjectId | number };
+export type Invitation = { id: string; userId: UserId; projectId: ProjectId };
 
 export function pseudonymousInvitationId(invitationId: string): string {
   return createHash("sha256").update(`hypertask:invitation:${invitationId}`).digest("hex").slice(0, 32);
 }
 
 export type InviteSentPayload = { invite: Invitation; method: "email" | "link"; inviterUserId: number; occurredAt: string };
-export type MemberJoinedPayload = { membershipId: number; userId: UserId | number; projectId: ProjectId | number; invitationId: string | null; inviterUserId: number | null; occurredAt: string };
+export type MemberJoinedPayload = { membershipId: number; userId: UserId; projectId: ProjectId; invitationId: string | null; inviterUserId: number | null; occurredAt: string };
 
 export async function enqueueInviteSent(
   db: Pick<Prisma.TransactionClient, "analyticsIntent">,
   invite: Invitation,
   method: "email" | "link",
-  inviterUserId = invite.userId,
+  inviterUserId: number = invite.userId,
 ): Promise<string> {
   return enqueueAnalyticsIntent(db, { kind: "invite_sent", payload: {
     invite: { id: invite.id, userId: invite.userId, projectId: invite.projectId }, method, inviterUserId, occurredAt: new Date().toISOString(),
@@ -45,8 +45,8 @@ export async function captureInviteSent(payload: InviteSentPayload): Promise<voi
 export async function enqueueMemberJoined(
   db: Pick<Prisma.TransactionClient, "analyticsIntent">,
   membershipId: number,
-  userId: UserId | number,
-  projectId: ProjectId | number,
+  userId: UserId,
+  projectId: ProjectId,
   invitationId: string | null = null,
   inviterUserId: number | null = null,
 ): Promise<string> {
