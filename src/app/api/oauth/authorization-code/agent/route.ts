@@ -16,10 +16,6 @@ async function getCurrentUserFromCookies() {
   }
 }
 
-async function findActiveAgent(id: string, ownerId: number) {
-  return prisma.agent.findFirst({ where: { id, userId: ownerId, revokedAt: null }, select: { id: true } });
-}
-
 export async function POST(request: NextRequest) {
   try {
     const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
@@ -60,12 +56,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const [authCodeRead, agentRead] = await Promise.allSettled([
-      prisma.oAuthAuthorizationCode.findUnique({ where: { code } }),
-      agentId != null && agentId !== "" ? findActiveAgent(agentId, user.id) : null,
-    ]);
-    if (authCodeRead.status === "rejected") throw authCodeRead.reason;
-    const authCode = authCodeRead.value;
+    const authCode = await prisma.oAuthAuthorizationCode.findUnique({
+      where: { code },
+    });
 
     if (!authCode) {
       return NextResponse.json(
@@ -80,8 +73,7 @@ export async function POST(request: NextRequest) {
       if (authCode.expires_at <= new Date()) return NextResponse.json({ success: false, error: "Authorization code has expired" }, { status: 409 });
       let agentIdToSet: string | null = null;
       if (agentId != null && agentId !== "") {
-        if (agentRead.status === "rejected") throw agentRead.reason;
-        const agent = agentRead.value;
+        const agent = await prisma.agent.findFirst({ where: { id: agentId, userId: user.id, revokedAt: null }, select: { id: true } });
         if (!agent) return NextResponse.json({ success: false, error: "Invalid or revoked agent" }, { status: 400 });
         agentIdToSet = agent.id;
       }

@@ -18,38 +18,6 @@ async function outcome(context, pending) {
   return [response.status, (await response.json()).error];
 }
 
-const code = { user_id: 6, used: false, expires_at: new Date(Date.now() + 60_000) };
-
-function bindAgent(readCode, readAgent, agentId = "agent-1") {
-  const { POST } = loadModule("src/app/api/oauth/authorization-code/agent/route.ts", {
-    "next/headers": {},
-    "@/lib/auth/currentUser": { loadCurrentUser: async () => ({ user: { id: 6 } }) },
-    "@/lib/prisma": { default: {
-      oAuthAuthorizationCode: { findUnique: readCode, updateMany: async () => ({ count: 1 }) },
-      agent: { findFirst: readAgent },
-    } },
-  });
-  return POST(post({ code: "c-1", agentId }));
-}
-
-test("agent binding overlaps the code and agent reads", async () => {
-  const response = await bindAgent(...firstReadWaitsForSecond(code, { id: "agent-1" }));
-  assert.deepEqual(await response.json(), { success: true, agentId: "agent-1" });
-});
-
-test("agent binding reports code errors before agent errors", async (context) => {
-  for (const [readCode, readAgent, ...expected] of [
-    [async () => null, fail, 404, "Authorization code does not exist"],
-    [async () => ({ ...code, user_id: 7 }), fail, 403, "Forbidden"],
-    [async () => ({ ...code, used: true }), fail, 409, "Authorization code has already been used"],
-    [async () => ({ ...code, expires_at: new Date(0) }), fail, 409, "Authorization code has expired"],
-    [fail, async () => null, 500, "Internal server error"],
-    [async () => code, fail, 500, "Internal server error"],
-    [async () => code, async () => null, 400, "Invalid or revoked agent"],
-  ]) assert.deepEqual(await outcome(context, bindAgent(readCode, readAgent)), expected);
-  assert.deepEqual(await outcome(context, bindAgent(async () => code, fail, "")), [200, undefined]);
-});
-
 const view = { id: "v-1", userId: 6, visibility: "Private", projectIds: [10], createdAt: new Date(0), updatedAt: new Date(0) };
 
 function patchView(body, readView, readProjects) {
