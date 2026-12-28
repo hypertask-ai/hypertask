@@ -23,6 +23,11 @@ type CompleteOnboardingFirstStepOptions = {
   createInitialBoard?: boolean;
 };
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 const completeOnboardingFirstStep = async (
   exist_user: OnboardingUser,
   teamTitle: string,
@@ -76,16 +81,20 @@ const completeOnboardingFirstStep = async (
     });
     let Project = null;
     console.log(" Team Created ========> ", Team);
-    await prisma.team_Activity.create({
-      data: {
-        lastActiviyAt: new Date(),
-        teamId: Team.id,
-      },
-    });
-    await prisma.user_Activity.update({
-      where: { userId: exist_user.id },
-      data: { totalTeamsOwned: { increment: 1 } },
-    });
+    const [teamActivityResult, userActivityResult] = await Promise.allSettled([
+      prisma.team_Activity.create({
+        data: {
+          lastActiviyAt: new Date(),
+          teamId: Team.id,
+        },
+      }),
+      prisma.user_Activity.update({
+        where: { userId: exist_user.id },
+        data: { totalTeamsOwned: { increment: 1 } },
+      }),
+    ]);
+    settledValue(teamActivityResult);
+    settledValue(userActivityResult);
     const TeamCreateLog: CreateLogInput = {
       log: `${exist_user.displayName} created a New Team "${Team.title}"`,
       type: LogType.Team,

@@ -191,7 +191,7 @@ for (const client of ["Hypertask CLI", "Your MCP agent", "Cursor"]) {
     assert.equal(result.code, 200); assert.equal(result.body.reason, "agent_connected"); assert.equal(h.sends.length, 0);
     assert.equal(h.logs.at(-1).log, "agent_nudge_email_skipped:agent_connected");
     assert.deepEqual(h.connectionReads, [[3001]]);
-    assert.deepEqual(h.queries, []);
+    assert.deepEqual(h.queries, [{ where: { LoggedById: 3001, log: "agent_nudge_email_sent" } }]);
   });
 }
 
