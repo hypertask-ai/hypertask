@@ -17,6 +17,11 @@ import { parsePositiveInt32 } from '@/lib/mcp/parseInt32Id'
 import { readQueryParams } from '@/lib/mcp/registry/list-fields'
 import { pageFieldError, pagesListOperation } from '@/lib/mcp/registry/pages'
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === 'rejected') throw result.reason
+  return result.value
+}
+
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
   try {
@@ -86,11 +91,15 @@ export async function GET(request: NextRequest) {
         )
       }
 
-      const task = await findTaskByIdentifier(
-        ctx.user,
-        identifier,
-        ctx.agentId, undefined, ctx.teamScope
-      )
+      const [taskResult, standaloneEnabledResult] = await Promise.allSettled([
+        findTaskByIdentifier(
+          ctx.user,
+          identifier,
+          ctx.agentId, undefined, ctx.teamScope
+        ),
+        standalonePagesEnabled(ctx.user.id),
+      ])
+      const task = settledValue(taskResult)
       if (!task || !(await canAccessProject(task.projectId, ctx))) {
         return NextResponse.json(
           buildFieldError(
@@ -102,18 +111,22 @@ export async function GET(request: NextRequest) {
         )
       }
 
-      const pages = await listPages({ taskId: task.id, userId: ctx.user.id, standalonePagesEnabled: await standalonePagesEnabled(ctx.user.id), agentId: ctx.agentId, teamScope: ctx.teamScope })
+      const pages = await listPages({ taskId: task.id, userId: ctx.user.id, standalonePagesEnabled: settledValue(standaloneEnabledResult), agentId: ctx.agentId, teamScope: ctx.teamScope })
       return NextResponse.json({ pages })
     }
 
-    if (!(await canAccessProject(projectId, ctx))) {
+    const [accessResult, standaloneEnabledResult] = await Promise.allSettled([
+      canAccessProject(projectId, ctx),
+      standalonePagesEnabled(ctx.user.id),
+    ])
+    if (!settledValue(accessResult)) {
       return NextResponse.json(
         buildFieldError('not_found', 'project_id', 'Project not found'),
         { status: 404 }
       )
     }
 
-    const pages = await listPages({ projectId, userId: ctx.user.id, standalonePagesEnabled: await standalonePagesEnabled(ctx.user.id), agentId: ctx.agentId, teamScope: ctx.teamScope })
+    const pages = await listPages({ projectId, userId: ctx.user.id, standalonePagesEnabled: settledValue(standaloneEnabledResult), agentId: ctx.agentId, teamScope: ctx.teamScope })
     return NextResponse.json({ pages })
   } catch (error) {
     const identifierResponse = taskIdentifierErrorResponse(error, 'ticket_number')
