@@ -20,6 +20,7 @@ declare const projectIdBrand: unique symbol;
 declare const taskIdBrand: unique symbol;
 declare const sectionIdBrand: unique symbol;
 declare const commentIdBrand: unique symbol;
+declare const ownedStripeCustomerIdBrand: unique symbol;
 
 export type UserId = User["id"] & { readonly [userIdBrand]: true };
 export type AgentId = Agent["id"] & { readonly [agentIdBrand]: true };
@@ -28,6 +29,7 @@ export type ProjectId = Project["id"] & { readonly [projectIdBrand]: true };
 export type TaskId = Task["id"] & { readonly [taskIdBrand]: true };
 export type SectionId = Section["id"] & { readonly [sectionIdBrand]: true };
 export type CommentId = Comment["id"] & { readonly [commentIdBrand]: true };
+export type OwnedStripeCustomerId = NonNullable<Team["stripe_customer_id"]> & { readonly [ownedStripeCustomerIdBrand]: true };
 
 const positiveInteger = z.number().int().positive();
 const nonEmptyString = z.string().trim().min(1);
