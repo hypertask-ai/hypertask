@@ -27,70 +27,59 @@ export default  async function handler(
       return res.status(401).json({ message: "Unauthorized" });
     }
     const userId = session.userId;
-    const {content, taskId, type, projectId, baseTaskUpdatedAt, clientUpdatedAt} = req.body
+    const {content, taskId, type, baseTaskUpdatedAt, clientUpdatedAt} = req.body
     if (!content || !taskId || !type ) return res.status(400).json({message:"Missing Required Information"})
 
     let baseDate: Date | null = null
     if (baseTaskUpdatedAt !== undefined && baseTaskUpdatedAt !== null) {
       baseDate = parseTimestamp(baseTaskUpdatedAt)
       if (!baseDate) return res.status(400).json({ message: "Invalid baseTaskUpdatedAt" })
-      if (typeof prisma.task?.findFirst === "function") {
-        const task = await prisma.task.findFirst({
-          where: {
-            id: Number(taskId),
-            project: taskWriteAccessWhere(userId, session.agentId ?? null, session.teamScope),
-          },
-          select: { id: true, status: true, updatedAt: true, createdAt: true },
-        })
-        const taskTimestamp = task?.updatedAt ?? task?.createdAt ?? null;
-        if (!task || task.status === "Deleted" || (taskTimestamp && taskTimestamp.getTime() > baseDate.getTime())) {
-          return res.status(200).json({ skipped: true, stale: true })
-        }
-      }
     }
+
+    const task = await prisma.task.findFirst({
+      where: {
+        id: Number(taskId),
+        project: taskWriteAccessWhere(userId, session.agentId ?? null, session.teamScope),
+      },
+      select: { id: true, projectId: true, status: true, updatedAt: true, createdAt: true },
+    })
+    if (!task || task.status === "Deleted") {
+      return res.status(200).json({ skipped: true, stale: true })
+    }
+    const taskTimestamp = task.updatedAt ?? task.createdAt
+    if (baseDate && taskTimestamp && taskTimestamp.getTime() > baseDate.getTime()) {
+      return res.status(200).json({ skipped: true, stale: true })
+    }
+    const draftKey = { taskId_type_userId: { taskId: task.id, type, userId } }
 
     let clientDate: Date | null = null
     if (clientUpdatedAt !== undefined && clientUpdatedAt !== null) {
       clientDate = parseTimestamp(clientUpdatedAt)
       if (!clientDate) return res.status(400).json({ message: "Invalid clientUpdatedAt" })
-      if (prisma.drafts?.findUnique) {
-        const existing = await prisma.drafts.findUnique({
-          where: {
-            taskId_type_userId: {
-              taskId,
-              type,
-              userId,
-            },
-          },
-          select: { updatedAt: true },
-        })
-        if (existing?.updatedAt && existing.updatedAt.getTime() > clientDate.getTime()) {
-          return res.status(200).json({ skipped: true, stale: true })
-        }
+      const existing = await prisma.drafts.findUnique({
+        where: draftKey,
+        select: { updatedAt: true },
+      })
+      if (existing?.updatedAt && existing.updatedAt.getTime() > clientDate.getTime()) {
+        return res.status(200).json({ skipped: true, stale: true })
       }
     }
 
     const timestampFields = clientDate ? { updatedAt: clientDate } : {}
 
     const draft = await prisma.drafts.upsert({
-      where: {
-        taskId_type_userId: {
-          taskId,
-          type,
-          userId,
-        },
-      },
+      where: draftKey,
       create: {
         userId,
-        taskId,
+        taskId: task.id,
         type,
-        projectId,
+        projectId: task.projectId,
         saved: false,
         content,
         ...timestampFields,
       },
       update: {
-        projectId,
+        projectId: task.projectId,
         saved: false,
         content,
         ...timestampFields,

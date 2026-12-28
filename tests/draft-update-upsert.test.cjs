@@ -20,6 +20,9 @@ const response = () => {
 test("concurrent first autosaves use the atomic draft upsert key", async () => {
   const calls = [];
   const prisma = {
+    task: {
+      findFirst: async () => ({ id: 123, projectId: 15, status: "Normal", updatedAt: null, createdAt: new Date(0) }),
+    },
     drafts: {
       upsert: async (args) => {
         calls.push(args);
@@ -34,6 +37,7 @@ test("concurrent first autosaves use the atomic draft upsert key", async () => {
     "@/lib/auth/getSessionUser": {
       getSessionUser: async () => ({ userId: 6, source: "legacy", needsBridge: true }),
     },
+    "@/utils/controllers/projects/getAllIncludes": { taskWriteAccessWhere: () => ({}) },
   }).default;
 
   const request = (content) => ({
