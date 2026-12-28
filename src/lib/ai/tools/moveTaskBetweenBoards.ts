@@ -103,7 +103,7 @@ export function createMoveTaskBetweenBoardsTool(context: ToolContext) {
           return { success: false, error: "Task moved but could not be retrieved" };
         }
 
-        const [mappedTask] = await nameMovedTicketKeys(user.id, [
+        const [mappedTask] = await nameMovedTicketKeys(user.id as UserId, [
           finalTask
             ? mapTaskToDetail(finalTask, user.id as UserId)
             : mapTaskToDetail(result.task, user.id as UserId),

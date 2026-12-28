@@ -1,3 +1,4 @@
+import type { CommentId } from "@/lib/ids";
 import { useCommentsContext } from "@/lib/contexts/CommentsContext";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useContext, useMemo, useRef } from "react";
@@ -119,7 +120,7 @@ const CommentsContainer = () => {
     [comment, currentUser?.id]
   );
   const _mbl = useContext(MobileViewContext);
-  const commentId = Number(comment.id);
+  const commentId = Number(comment.id) as CommentId;
   const isNewComment = newCommentIds.includes(commentId);
   const isFirstNewComment = isNewComment && newCommentIds[0] === commentId;
   const openCommentCommands = () => {

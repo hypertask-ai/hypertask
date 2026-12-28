@@ -1,4 +1,4 @@
-import type { TaskId, UserId } from "@/lib/ids";
+import type { CommentId, TaskId, UserId } from "@/lib/ids";
 import { IUser, IAttachment, IAssignees } from "@/models/model";
 
 import { useCallback, useRef } from "react";
@@ -34,7 +34,7 @@ export function useTaskDetailCommentActions(getContext: () => TaskDetailContext)
         "🚀 ~ handleStarCommentFromHTC ~ commentIndex:",
         comments[commentIndex]
       );
-      handlePinComment(comments[commentIndex]?.id, type);
+      handlePinComment(comments[commentIndex]?.id as `${CommentId}`, type);
     },
     [currentId, comments]
   );

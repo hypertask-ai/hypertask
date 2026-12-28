@@ -5,6 +5,8 @@ import { Archive, Columns3, Tag, UserRoundPlus } from "lucide-react";
 import { CommandMode } from "@/models/enums";
 import { useMyTasksBulkSelection } from "@/lib/contexts/MyTasks/BulkSelectionContext";
 import { sharedProjectId } from "@/lib/myTasksBulkSelection";
+import type { TaskProjectRef } from "@/lib/myTasksBulkSelection";
+import type { ITask } from "@/models/model";
 
 const iconButtonClass =
   "rounded-[4px] p-1.5 text-white-black transition-colors hover:bg-hover-active disabled:cursor-not-allowed disabled:opacity-40";
@@ -76,7 +78,7 @@ const MyTasksBulkActionBar = () => {
     clearSelection,
   } = useMyTasksBulkSelection();
 
-  const sameBoard = sharedProjectId(selectedTasks) !== null;
+  const sameBoard = sharedProjectId(selectedTasks as (ITask & TaskProjectRef)[]) !== null;
 
   return selectedCount > 0 ? (
     <div

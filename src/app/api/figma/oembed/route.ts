@@ -407,7 +407,7 @@ export async function GET(request: NextRequest) {
   let token: string | null | undefined;
   let degraded = false;
   try {
-    token = await getFigmaAccessToken(principal.userId);
+    token = await getFigmaAccessToken(principal.userId as UserId);
   } catch {
     degraded = true;
   }
@@ -435,7 +435,7 @@ export async function GET(request: NextRequest) {
 
   let cacheKey: string | null = null;
   if (token) {
-    const connection = await getFigmaConnection(principal.userId).catch((error: unknown) => {
+    const connection = await getFigmaConnection(principal.userId as UserId).catch((error: unknown) => {
       console.warn("[figma/oembed] Could not load Figma connection", error instanceof Error ? error.name : "unknown");
       return null;
     });

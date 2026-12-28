@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { TaskId } from "@/lib/ids";
 import { hasValidCronAuthorization } from "@/lib/cronAuthorization";
 import prisma from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
         where: { projectId: BOARD_PROJECT_ID, description_: { is: { content: { contains: marker } } } },
         select: { id: true },
       });
-      return existing ? existing.id : null;
+      return existing ? existing.id as TaskId : null;
     },
     createTicket: async (ticket) => {
       const project = await prisma.project.findFirst({
@@ -63,7 +64,7 @@ export async function GET(request: NextRequest) {
         labelIds: project.labels.map((label) => label.id),
         createDrafts: false,
       });
-      return Number(created.task.id);
+      return Number(created.task.id) as TaskId;
     },
   });
   if (result.error) return NextResponse.json({ error: result.error }, { status: 502 });

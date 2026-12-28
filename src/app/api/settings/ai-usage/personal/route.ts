@@ -6,6 +6,7 @@ import prisma from "@/lib/prisma";
 import { computePersonalTeamSharePct } from "../gatewayUsage";
 import { storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
 import { teamAiAllowanceUsd } from "@/lib/aiAllowancePolicy";
+import type { TeamId, UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 
-  const teamId = new URL(request.url).searchParams.get("teamId")?.trim();
+  const teamId = new URL(request.url).searchParams.get("teamId")?.trim() as TeamId | undefined;
   if (!teamId) {
     return NextResponse.json({ message: "teamId required" }, { status: 400 });
   }
@@ -78,11 +79,11 @@ export async function GET(request: Request) {
     members: isOwner
       ? users.map((member) => ({
           displayName: displayNameForUser(member),
-          userId: member.id,
+          userId: member.id as UserId,
         }))
       : undefined,
     teamId,
-    userId: user.id,
+    userId: user.id as UserId,
   });
 
   return NextResponse.json({

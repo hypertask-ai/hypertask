@@ -17,6 +17,7 @@ import {
   verifyGoogleCalendarOAuthAttempt,
 } from "@/lib/googleCalendar/oauth";
 import { GOOGLE_CALENDAR_SETTINGS_PATH } from "@/lib/googleCalendar/paths";
+import type { UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -73,7 +74,7 @@ export async function GET(request: NextRequest) {
       config,
     );
     await connectGoogleCalendarUser(
-      principal.userId,
+      principal.userId as UserId,
       authorization,
       attempt.accountGeneration,
     );

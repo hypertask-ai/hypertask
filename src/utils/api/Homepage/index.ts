@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { getJsonWithResponse, postJsonWithResponse } from "@/lib/httpClient";
 import { type BoardTasksPayload, BOARD_TASKS_KEY, hydrateBoardSections, hydrateBoardWithPayload, isBoardPayloadHydrated } from "@/lib/firstScreen/boardPayload";
 export { type BoardTasksPayload, BOARD_TASKS_KEY, hydrateBoardSections, hydrateBoardWithPayload, isBoardPayloadHydrated } from "@/lib/firstScreen/boardPayload";
@@ -106,8 +107,8 @@ export const fetchBoardTasks = async (
     markBoardReadinessPhase("boardRequestStart", readinessTraceScope)
     const earlyPayload = await consumeEarlyBoardBootstrap<BoardTasksPayload>(
         "boardTasks",
-        userId,
-        projectId,
+        userId as UserId,
+        projectId as ProjectId,
     )
     if (isBoardTasksPayload(earlyPayload)) {
         markBoardReadinessPhase("boardRequestFinish", readinessTraceScope)
@@ -215,8 +216,8 @@ export const getAllProjects = async(
     const earlyProjectsPayload = Number.isFinite(targetId)
       ? await consumeEarlyBoardBootstrap<IProject[]>(
           "projectsAll",
-          user.id,
-          targetId,
+          user.id as UserId,
+          targetId as ProjectId,
         )
       : undefined
     const earlyProjects = Array.isArray(earlyProjectsPayload)

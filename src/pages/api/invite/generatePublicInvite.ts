@@ -1,5 +1,5 @@
 import { processAnalyticsIntentSoon } from "@/lib/telemetry/analyticsIntents";
-import { enqueueInviteSent } from "@/lib/telemetry/inviteAnalytics";
+import { enqueueInviteSent, type Invitation } from "@/lib/telemetry/inviteAnalytics";
 
 import type { NextApiRequest, NextApiResponse } from 'next'
 import prisma from "@/lib/prisma";
@@ -89,7 +89,7 @@ export default  async function handler(
                 include:{project:{select:{name:true}}},
                 relationLoadStrategy: "join",
             })
-            const analyticsKey = await enqueueInviteSent(tx, newInvite, "link", session.userId);
+            const analyticsKey = await enqueueInviteSent(tx, newInvite as typeof newInvite & Invitation, "link", session.userId);
             return { newInvite, analyticsKey };
         });
         processAnalyticsIntentSoon(analyticsKey);

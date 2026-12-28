@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import type { CommentId, TaskId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
 import { pickDecisionComments, type DecisionMentionComment } from "@/lib/inboxDecisions";
@@ -34,8 +35,8 @@ export async function getDecisionComments(
   const candidates: DecisionMentionComment[] = mentions.flatMap((row) =>
     row.taskId != null && row.commentId != null && row.comment
       ? [{
-          taskId: row.taskId,
-          commentId: row.commentId,
+          taskId: row.taskId as TaskId,
+          commentId: row.commentId as CommentId,
           text: row.comment.text,
           commentText: row.comment.commentText,
           createdAt: row.comment.createdAt,
@@ -58,5 +59,9 @@ export async function getDecisionComments(
       select: { taskId: true, createdAt: true },
     }),
   ]);
-  return pickDecisionComments(candidates, viewerComments, blockerClears);
+  return pickDecisionComments(
+    candidates,
+    viewerComments as { taskId: TaskId; createdAt: Date }[],
+    blockerClears as { taskId: TaskId; createdAt: Date }[],
+  );
 }

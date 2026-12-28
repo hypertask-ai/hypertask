@@ -204,7 +204,7 @@ export async function addExistingUserToProject(
               });
             }
 
-            const analyticsKey = await enqueueMemberJoined(tx, member.id, userId, projectId, null, inviterUserId);
+            const analyticsKey = await enqueueMemberJoined(tx, member.id, userId as UserId, projectId as ProjectId, null, inviterUserId);
             return {
               analyticsKey,
               memberId: member.id,
@@ -303,7 +303,7 @@ export async function addExistingUserToProject(
         teamId,
       });
       const analyticsKey = result.outcome === "added" && result.memberId !== null
-        ? await enqueueMemberJoined(tx, result.memberId, userId, projectId, null, inviterUserId) : null;
+        ? await enqueueMemberJoined(tx, result.memberId, userId as UserId, projectId as ProjectId, null, inviterUserId) : null;
       return { result, analyticsKey };
     }, actingAgentId ? { isolationLevel: "Serializable" } : undefined);
     join = joined.result;

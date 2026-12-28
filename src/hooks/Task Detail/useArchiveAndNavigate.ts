@@ -10,6 +10,8 @@ import { useUndoContext } from '../General/useUndo';
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import useHypertasksNavigate from '../MultiPages/Route/useHypertasksNavigate';
 import { useSearchParams } from 'next/navigation';
+import type { INotification, ITask, ITasksPlaylist } from '@/models/model';
+import type { ProjectId, TaskId } from '@/lib/ids';
 import { withDecisionCommentAnchor } from '@/lib/inboxDecisions';
 import { inboxDataQueryKey } from '../Inbox/useGetNotifications';
 import {
@@ -17,7 +19,9 @@ import {
   nextRemainingInboxTask,
   resolveTaskPlaylistNavigation,
   shouldApplyLocalArchivedStatus,
+  type InboxMessage,
   type TaskArchiveNavigationOutcome,
+  type TaskPlaylistIdentity,
 } from '@/lib/taskDetailArchiveNavigation';
 
 const useArchiveAndNavigate = () => {
@@ -48,14 +52,17 @@ const navigateToNextTask = (archiveNotification?:boolean,shouldNavigate?:boolean
   const earlyInboxMembership = archiveNotification
   const inInbox = earlyInboxMembership
     ? inboxMessageForTask(
-        queryClient.getQueryData<INotificationsFromTQ>(inboxDataQueryKey(currentUser.id))?.notifications,
-        currentTask,
+        queryClient.getQueryData<INotificationsFromTQ>(inboxDataQueryKey(currentUser.id))?.notifications as (INotification & InboxMessage)[] | undefined,
+        currentTask as (ITask & { id: TaskId; projectId: ProjectId }) | null,
         currentUser.id,
         true,
       ) ?? (currentTask?._count?.notifications ? currentTask?.notifications?.[0] : undefined)
     : currentTask?.notifications&&currentTask?.notifications[0]
   const missingInboxTarget = activeInboxFlow && indexOf === -1 && tasksPlayList
-    ? nextRemainingInboxTask(tasksPlayList, currentItemInTasksPlaylist)
+    ? nextRemainingInboxTask(
+        tasksPlayList as (ITasksPlaylist & TaskPlaylistIdentity)[],
+        currentItemInTasksPlaylist as TaskPlaylistIdentity,
+      )
     : undefined
 
 

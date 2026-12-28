@@ -61,7 +61,7 @@ function noteHtml(toSection: string, urls: readonly string[]): string {
   return `<p>${sentence} Open changes still linked: ${urls.map((url) => `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`).join(", ")}.</p>`;
 }
 const KEPT: { outcome: "kept"; deliveryIds: string[] } = { outcome: "kept", deliveryIds: [] };
-async function releaseOne(row: AbandonedRow, board: BoardSpec, sections: Map<string, { id: SectionId | number; projectId: ProjectId | number }>, nowMs: number) {
+async function releaseOne(row: AbandonedRow, board: BoardSpec, sections: Map<string, { id: SectionId; projectId: ProjectId }>, nowMs: number) {
   const { outcome, deliveryIds } = await prisma.$transaction(async (tx) => {
     await lockAgentMutationFence(tx, row.id as TaskId);
     const freshRows = await tx.$queryRaw<Raw[]>(snapshotSql(Prisma.sql`t.id = ${row.id}`));
@@ -87,7 +87,7 @@ async function releaseOne(row: AbandonedRow, board: BoardSpec, sections: Map<str
 export async function sweepAbandonedWork(options: { dryRun?: boolean } = {}) {
   const nowMs = Date.now();
   const [sectionRows, runnerRows] = await Promise.all([
-    prisma.$queryRaw<Array<{ id: SectionId | number; projectId: ProjectId | number; title: string }>>`SELECT id, "projectId", "section_title" AS title FROM "Section" WHERE "projectId" IN (15, 4060) AND deleted = false`,
+    prisma.$queryRaw<Array<{ id: SectionId; projectId: ProjectId; title: string }>>`SELECT id, "projectId", "section_title" AS title FROM "Section" WHERE "projectId" IN (15, 4060) AND deleted = false`,
     prisma.$queryRaw<Array<{ n: number }>>`SELECT COUNT(*)::int AS n FROM (
       SELECT a.id FROM "Agent" a WHERE a."revokedAt" IS NULL AND a."archivedAt" IS NULL AND a."heartbeatAt" >= now() - interval '45 minutes'
       UNION SELECT r."agentId" FROM "AgentRun" r WHERE r."agentId" IS NOT NULL AND r."lastActivityAt" >= now() - interval '45 minutes'
@@ -97,7 +97,7 @@ export async function sweepAbandonedWork(options: { dryRun?: boolean } = {}) {
   const sections = new Map(sectionRows.map((row) => [`${row.projectId}:${row.title}`, row]));
   const liveRunners = runnerRows[0]?.n ?? 0;
   const boards = [];
-  const touched = new Set<TaskId | number>();
+  const touched = new Set<TaskId>();
   for (const board of BOARDS) {
     const raw = await prisma.$queryRaw<Raw[]>(snapshotSql(Prisma.sql`t."projectId" = ${board.projectId} AND t.status = 'Normal' AND t.section = 'In Progress'`));
     const rows = raw.map(toRow);
@@ -107,7 +107,7 @@ export async function sweepAbandonedWork(options: { dryRun?: boolean } = {}) {
       hand: plan.ok ? plan.releases.length : plan.hand, mismatch: !plan.ok, released: 0, kept: 0, failed: 0,
       capacityWarning: false, dryRun: options.dryRun === true,
     };
-    const releasedIds = new Set<TaskId | number>();
+    const releasedIds = new Set<TaskId>();
     if (plan.ok && !options.dryRun) {
       for (const release of plan.releases) {
         const row = rows.find((candidate) => candidate.id === release.id);

@@ -22,7 +22,7 @@ export type CalendarTaskV1 = Omit<ITask, "waitingOnUser"> & {
 export type CalendarLabelSummary = {
   id: string;
   value: string;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
 };
 
 export type CalendarProjectV1 = {
@@ -147,7 +147,7 @@ const isCalendarAgentSummary = (value: unknown): boolean =>
   typeof value.displayName === "string" &&
   (typeof value.photoURL === "string" || value.photoURL === null);
 
-const isCalendarTaskProject = (value: unknown, projectId: ProjectId | number): boolean =>
+const isCalendarTaskProject = (value: unknown, projectId: ProjectId): boolean =>
   isRecord(value) &&
   value.id === projectId &&
   typeof value.name === "string" &&
@@ -184,8 +184,8 @@ const isCalendarEstimate = (value: unknown): boolean =>
 
 const isCalendarTaskLabel = (
   value: unknown,
-  taskId: TaskId | number,
-  projectId: ProjectId | number,
+  taskId: TaskId,
+  projectId: ProjectId,
 ): boolean =>
   isRecord(value) &&
   isPositiveInteger(value.id) &&
@@ -234,14 +234,14 @@ const isCalendarTaskV1 = (value: unknown): value is CalendarTaskV1 => {
       (typeof value.agentId === "string" && value.agentId.length > 0)) &&
     Array.isArray(value.updatedByUserIds) &&
     value.updatedByUserIds.every(isPositiveInteger) &&
-    isCalendarTaskProject(value.project, projectId) &&
+    isCalendarTaskProject(value.project, projectId as ProjectId) &&
     Array.isArray(value.assignees) &&
     value.assignees.every(isCalendarAssignee) &&
     isCalendarPriority(value.priority) &&
     isCalendarEstimate(value.estimate) &&
     Array.isArray(value.taskLabels) &&
     value.taskLabels.every((taskLabel) =>
-      isCalendarTaskLabel(taskLabel, id, projectId),
+      isCalendarTaskLabel(taskLabel, id as TaskId, projectId as ProjectId),
     ) &&
     Array.isArray(value.blockingTasks) &&
     value.blockingTasks.every(isCalendarBlockingTask) &&

@@ -1,3 +1,4 @@
+import type { TeamId, UserId } from "@/lib/ids";
 import { userIdSchema } from "@/lib/identity";
 import { enqueueBoardCreated, processAnalyticsIntentSoon } from "@/lib/telemetry/savedWork";
 import { CreateLogInput, IUser } from "@/models/model";
@@ -223,7 +224,7 @@ export const createOnboardingSampleBoardProject = async (
     ? STARTER_BOARD_SECTIONS.flatMap((section, sectionIndex) => section.tasks.map((task) => ({ ...task, sectionIndex, labelNames: [], priority: 0, estimate: 0 })))
     : [];
   const result = await createBoardFromManifest({
-    teamId: Team.id,
+    teamId: Team.id as TeamId,
     googleAccountId: googleAccount.id,
     manifest: {
       title: boardTitle,
@@ -234,7 +235,7 @@ export const createOnboardingSampleBoardProject = async (
         { ...connectAiTask, sectionIndex: 0, labelNames: [], priority: 0, estimate: 0 },
       ],
     },
-    userId: exist_user.id,
+    userId: exist_user.id as UserId,
     userEmail: exist_user.email ?? "",
     userDisplayName: exist_user.displayName,
     creation: {

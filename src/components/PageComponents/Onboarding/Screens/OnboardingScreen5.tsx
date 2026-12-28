@@ -1,6 +1,7 @@
 import { IOnboardingScreen } from "@/models/model";
 import { useState, useLayoutEffect, useCallback } from "react";
 import { getTeamInviteUrl } from "@/lib/serverActions";
+import type { TeamId } from "@/lib/ids";
 import { useRecoilState } from "@/lib/state";
 import { currentProjectAtom } from "@/store";
 import useCurrentUser from "@/hooks/General/useCurrentUserCheckFromCookies";
@@ -11,7 +12,7 @@ import { GetStartedButton } from "../GetStartedButton";
 
 interface IOnboardingScreen5 extends IOnboardingScreen {
   teamToInviteTo: {
-    id: string;
+    id: TeamId;
     title: string;
   };
 }

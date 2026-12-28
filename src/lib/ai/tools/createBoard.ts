@@ -8,6 +8,7 @@ import { createBoardFromManifest } from "@/lib/mcp/boards/createBoardFromManifes
 import { withToolErrors } from "@/lib/ai/tools/execution";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
 
+import type { AgentId, TeamId, UserId } from "@/lib/ids";
 import type { ToolContext } from "./context";
 
 export function createCreateBoardTool(context: ToolContext) {
@@ -237,13 +238,13 @@ export function createCreateBoardTool(context: ToolContext) {
         let result;
         try {
           result = await createBoardFromManifest({
-            teamId: team.id,
+            teamId: team.id as TeamId,
             googleAccountId: team.googleAccountId,
             manifest: validated.data,
-            userId: user.id,
+            userId: user.id as UserId,
             userEmail: dbUser.email,
             userDisplayName: dbUser.displayName,
-            creation: { method: "agent", channel: "agent", agentId: planLimitsEnabled ? context.actingAgentId : undefined },
+            creation: { method: "agent", channel: "agent", agentId: planLimitsEnabled ? context.actingAgentId as AgentId | null : undefined },
           });
         } catch (error) {
           if (isPlanLimitReachedError(error)) return planLimitResponse(error).body;

@@ -14,26 +14,26 @@ export interface InboxTab {
   project: string;
   length: number;
   hasUnseen: boolean;
-  projectId: ProjectId | number | null;
+  projectId: ProjectId | null;
 }
 
 export interface InboxNotification {
   id: number;
   type: string;
   status: string;
-  userId: UserId | number;
-  taskId: TaskId | number;
-  projectId: ProjectId | number;
+  userId: UserId;
+  taskId: TaskId;
+  projectId: ProjectId;
   seen: boolean;
   createdAt: string;
   comment?: unknown;
   reaction?: unknown;
   assignee?: unknown;
   notification_invite?: unknown;
-  project?: { id: number; title: string; name?: string; teamId?: TeamId | number };
+  project?: { id: number; title: string; name?: string; teamId?: TeamId };
   task?: {
     id: number;
-    projectId: ProjectId | number;
+    projectId: ProjectId;
     uniqueIndex: number;
     title: string;
     ticketNumber: string;
@@ -72,8 +72,8 @@ export type InboxUnarchiveResponse = InboxArchiveResponse;
 export interface MoveTaskToInboxResponse {
   success: boolean;
   message?: string;
-  taskId?: TaskId | number;
-  userId?: UserId | number;
+  taskId?: TaskId;
+  userId?: UserId;
   error?: string;
 }
 

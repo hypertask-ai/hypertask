@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
+import type { ProjectId } from "@/lib/ids";
 import { buildCalendarAuthorizationRevision } from "@/lib/calendarSync/access";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
 import type {
@@ -238,7 +239,7 @@ export const getCalendarReadModel = async ({
             {
               id: label.id,
               value: label.value,
-              projectId: label.projectId,
+              projectId: label.projectId as ProjectId,
             },
           ],
     ),

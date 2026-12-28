@@ -117,7 +117,7 @@ export class SearchService {
         if (requestedFields.length > 0 || task.link) return task
         const linkInfo = getTaskLinkInfo({
           ticketNumber: task.ticketNumber,
-          projectId: task.projectId,
+          projectId: task.projectId as ProjectId,
         });
         if (linkInfo) {
           return { ...task, link: linkInfo };

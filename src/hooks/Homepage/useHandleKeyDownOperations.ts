@@ -27,6 +27,7 @@ import { CommandMode } from '@/models/enums'
 import { MobileViewContext } from '@/lib/contexts/mobileContext'
 import { toggleTaskTimer } from '@/hooks/Task Detail/useTimeTracking'
 import { buildBuiltinViewContext, isBuiltinViewId, taskInColumn } from '@/lib/constants/builtinViews'
+import type { SectionId } from '@/lib/ids'
 import { useToggleShowArchivedOnBoard } from './useShowArchivedOnBoard'
 import useKanbanViews from '@/hooks/Homepage/Views/useKanbanViews'
 import { shouldIgnoreTaskShortcutTarget } from '@/lib/keyboard/taskShortcuts'
@@ -437,7 +438,7 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
     }
 
     const newItem = {
-      ...taskInColumn(item, { sectionId: newSecId, section_title: displayDestination.section_title }),
+      ...taskInColumn(item as ITask & { sectionId?: SectionId }, { sectionId: newSecId as SectionId, section_title: displayDestination.section_title }),
       ranking,
       updatedAt: updatedAt.toString(),
     };

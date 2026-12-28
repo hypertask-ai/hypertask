@@ -36,7 +36,7 @@ import {
   streamStoppedOnDailyAllowance,
   streamStoppedOnSpentAllowance,
 } from "@/lib/nativeAgent/heartbeatTurnEnvelope";
-import type { TeamId, UserId } from "@/lib/ids";
+import type { AgentId, TeamId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -74,8 +74,8 @@ function heartbeatSelfCallBase(): string {
 }
 
 type AgentCandidate = {
-  id: string;
-  userId: UserId | number;
+  id: AgentId;
+  userId: UserId;
   displayName: string;
   heartbeatAt: Date | null;
 };
@@ -168,7 +168,7 @@ const deliverCompletedExecution = async (
   if (delivery === "busy") return false;
   await markHeartbeatNotificationDelivered(state.executionId);
   if (delivery === "created") {
-    void broadcastInboxChange(state.userId as UserId, { originUserId: state.userId as UserId });
+    void broadcastInboxChange(state.userId, { originUserId: state.userId });
   }
   return true;
 };
@@ -186,7 +186,7 @@ const deliverAllowanceExhaustedNotice = async (
     content: teamId ? ALLOWANCE_NOTICE + allowanceTeamStamp(teamId) : ALLOWANCE_NOTICE,
   });
   if (delivery === "created") {
-    void broadcastInboxChange(agent.userId as UserId, { originUserId: agent.userId as UserId });
+    void broadcastInboxChange(agent.userId, { originUserId: agent.userId });
   }
 };
 
@@ -201,7 +201,7 @@ const deliverReconciliationNotice = async (state: HeartbeatExecutionState) => {
   if (delivery === "busy") return false;
   await markHeartbeatNotificationDelivered(state.executionId);
   if (delivery === "created") {
-    void broadcastInboxChange(state.userId as UserId, { originUserId: state.userId as UserId });
+    void broadcastInboxChange(state.userId, { originUserId: state.userId });
   }
   return true;
 };
@@ -238,8 +238,8 @@ const recoverPriorExecution = async (
         });
         if (delivery === "busy") return "pending";
         if (delivery === "created") {
-          void broadcastInboxChange(agent.userId as UserId, {
-            originUserId: agent.userId as UserId,
+          void broadcastInboxChange(agent.userId, {
+            originUserId: agent.userId,
           });
         }
         return delivery === "created" ? "delivered" : "clear";
@@ -315,8 +315,8 @@ const recoverPriorExecution = async (
         });
         if (delivery === "busy") return "pending";
         if (delivery === "created") {
-          void broadcastInboxChange(agent.userId as UserId, {
-            originUserId: agent.userId as UserId,
+          void broadcastInboxChange(agent.userId, {
+            originUserId: agent.userId,
           });
         }
         failures.push(
@@ -437,11 +437,11 @@ async function runHeartbeat(request: NextRequest) {
     );
   }
 
-  const candidates: AgentCandidate[] = await prisma.agent.findMany({
+  const candidates = await prisma.agent.findMany({
     where: { runtimeType: "NATIVE", revokedAt: null },
     select: { id: true, userId: true, displayName: true, heartbeatAt: true },
     orderBy: [{ heartbeatAt: { sort: "asc", nulls: "first" } }],
-  });
+  }) as AgentCandidate[];
   const agents = (await orderByOldestHeartbeatAttempt(candidates)).slice(
     0,
     MAX_AGENTS_PER_RUN,
