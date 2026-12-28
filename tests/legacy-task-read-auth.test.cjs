@@ -53,7 +53,7 @@ function harness(userId = 42) {
     "@/utils/controllers/notifications/visibleInboxScope": {},
   };
   async function request(route, body) {
-    const handler = route === "estimate/getByTask"
+    const handler = ["estimate/getByTask", "drafts/getDrafts"].includes(route)
       ? callAppRoute(load(`src/app/api/${route}/route.ts`, mocks))
       : loadEndpoint(route, mocks);
     const res = { setHeader() {}, status(code) { this.statusCode = code; return this; }, json(value) { this.body = value; return this; } };

@@ -2,15 +2,20 @@ import fetchUrls, { resolveTicketUrls } from '@/utils/controllers/urls/fetchUrls
 import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
-import { NextApiHandler, NextApiRequest, NextApiResponse } from 'next';
+import type { NextRequest } from "next/server";
+import { allMethods, res } from "@/lib/api/legacyRoute";
 
 
-const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse) => {
+export const runtime = "nodejs";
+
+const handler = async (req: NextRequest) => {
     if (req.method === "GET") {
         try {
-            const session = await getSessionUser(new Headers(req.headers as Record<string, string>));
+            const session = await getSessionUser(req.headers);
             if (!session) return res.status(401).json({ message: "Unauthorized" });
-            const { taskId, commentId } = req.query;
+            const { searchParams } = new URL(req.url);
+            const taskId = searchParams.get("taskId");
+            const commentId = searchParams.get("commentId") ?? undefined;
             if (!taskId) {
                 return res.status(400).json({ message: "User id is required" });
             }
@@ -30,10 +35,8 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
             return res.status(500).json({ message: "Internal server error" });
         }
     } else {
-        res.status(405).json({ message: "Method not allowed" });
+        return res.status(405).json({ message: "Method not allowed" });
     }
 }
 
-export default handler;
-
-
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = allMethods(handler);
