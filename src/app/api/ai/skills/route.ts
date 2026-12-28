@@ -38,6 +38,11 @@ const createSchema = z.object({
   enabled: z.boolean().optional().default(true),
 });
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 export async function GET(request: NextRequest) {
   const user = await getCurrentUserFromCookies();
   if (!user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -49,8 +54,12 @@ export async function GET(request: NextRequest) {
     if (projectIdValue && (!Number.isInteger(projectId) || Number(projectId) <= 0)) {
       throw new Error("projectId must be a positive integer");
     }
-    if (projectId) await assertProjectAccess(user.id, projectId);
-    if (teamId && !(await hasTeamMembershipAccess(user.id, teamId))) {
+    const [projectAccessResult, teamAccessResult] = await Promise.allSettled([
+      projectId ? assertProjectAccess(user.id, projectId) : Promise.resolve(),
+      teamId ? hasTeamMembershipAccess(user.id, teamId) : Promise.resolve(true),
+    ]);
+    settledValue(projectAccessResult);
+    if (!settledValue(teamAccessResult)) {
       return NextResponse.json({ error: "Team access denied" }, { status: 403 });
     }
 
@@ -86,17 +95,14 @@ export async function POST(request: NextRequest) {
 
   try {
     const input = createSchema.parse(await request.json());
-    if (
-      input.teamId &&
-      !(await hasTeamMembershipAccess(user.id, input.teamId))
-    ) {
+    const [teamAccessResult, scopeResult] = await Promise.allSettled([
+      input.teamId ? hasTeamMembershipAccess(user.id, input.teamId) : Promise.resolve(true),
+      assertSkillScopeAccess(user.id, input.scope, input.projectId),
+    ]);
+    if (!settledValue(teamAccessResult)) {
       return NextResponse.json({ error: "Team access denied" }, { status: 403 });
     }
-    const scope = await assertSkillScopeAccess(
-      user.id,
-      input.scope,
-      input.projectId
-    );
+    const scope = settledValue(scopeResult);
     const parsed = parseCreateInput(input);
     const skill = await prisma.aI_Skill.create({
       data: {
