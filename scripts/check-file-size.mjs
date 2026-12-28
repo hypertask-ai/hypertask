@@ -7,7 +7,6 @@ export const MAX_LINES = 800;
 export const STATIC_DATA = new Set(["src/lib/constants/emojiData.ts"]);
 
 export const LEGACY_MAX_LINES = {
-  "src/components/RTE/Components/InlineDraftAiFloat.tsx": 1033,
   "src/utils/controllers/stripe/createAuthorizedCheckoutSession.ts": 819,
 };
 
