@@ -11,7 +11,6 @@ import {
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { hasManagementWritePermission } from '@/lib/mcp/managementPermissions'
 import { agentWithinTeamWhere } from '@/lib/mcp/managementKeyTeamScope'
-import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import prisma from '@/lib/prisma'
 import { crossTeamAgentsEnabled, ownerTeamWhere } from '@/lib/agents/crossTeam'
 import { getAccessibleAgentBoard } from '@/utils/controllers/agents/boardMembers'
@@ -188,7 +187,7 @@ export async function createAgentForUser(
     if (
       !Array.isArray(body.project_ids) ||
       !body.project_ids.every(
-        (projectId) => typeof projectId === 'number' && parseInt32Id(projectId) !== null
+        (projectId) => Number.isSafeInteger(projectId) && projectId > 0 && projectId <= 2_147_483_647
       )
     ) {
       return fieldError(

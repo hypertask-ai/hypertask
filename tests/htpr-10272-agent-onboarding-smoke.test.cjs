@@ -25,7 +25,6 @@ function loadCreateModule({ validateManagementOrSessionAuth = async () => null, 
         };
       }
       if (request === "@/lib/mcp/fieldError") return { buildFieldError: () => ({}) };
-      if (request === "@/lib/mcp/parseInt32Id") return require("./task-route-loader.cjs").load("src/lib/mcp/parseInt32Id.ts", {});
       if (request === "@/lib/mcp/managementPermissions") return { hasManagementWritePermission: () => true };
       if (request === "@/lib/mcp/managementKeyTeamScope") return { agentWithinTeamWhere: () => ({}) };
       if (request === "@/lib/agents/crossTeam") return { crossTeamAgentsEnabled: async () => false };
