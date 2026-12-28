@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadRoute({ sessionUserId = null, ownerUserId = 6, transferAfterRead = false } = {}) {
@@ -33,10 +34,9 @@ function loadRoute({ sessionUserId = null, ownerUserId = 6, transferAfterRead = 
         ? { userId: sessionUserId, source: "legacy" }
         : null,
     },
-    "@/lib/auth/desktopCliTokenUser": { logDesktopCliResponse() {} },
     "@/lib/prisma": { __esModule: true, default: prisma },
   };
-  return { handler: loadModule("src/pages/api/teams/changeTeamName.ts", stubs).default, calls };
+  return { handler: callAppRoute(loadModule("src/app/api/teams/changeTeamName/route.ts", stubs)), calls };
 }
 
 function responseRecorder() {
