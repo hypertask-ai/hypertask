@@ -9,10 +9,10 @@ export const FLEET_ASK_TIMEOUT_MS = 45_000;
 export const FLEET_ASK_MAX_ANSWER_LENGTH = 20_000;
 
 export async function askFleetAgent(input: {
-  agentId: AgentId | string;
+  agentId: AgentId;
   question: string;
   context: {
-    boardId: ProjectId | number;
+    boardId: ProjectId;
     taskId?: unknown;
     requesterName?: string;
   };

@@ -1,4 +1,4 @@
-import type { ProjectId, SectionId, UserId } from "@/lib/ids";
+import type { ProjectId, SectionId, UserId, AgentId } from "@/lib/ids";
 import { z } from "zod";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
@@ -181,7 +181,7 @@ async function confirmProposal(
     };
 
     const [projectResult, roleResult, sectionResult] = await Promise.allSettled([
-      validateProjectAccess(proposal.targetProjectId, userId, agentId),
+      validateProjectAccess(proposal.targetProjectId as ProjectId, userId, agentId as AgentId | null | undefined),
       getAgentRole({ agentId }),
       (async () =>
         getSectionForTask(

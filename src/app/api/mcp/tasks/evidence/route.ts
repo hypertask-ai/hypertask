@@ -39,10 +39,10 @@ const evidenceBodySchema = z.looseObject({
 })
 
 type EvidenceIds = {
-  taskId: TaskId | number | null
+  taskId: TaskId | null
   ticketNumber: string | null
   uniqueIndex: number | null
-  projectId: ProjectId | number | null
+  projectId: ProjectId | null
 }
 
 async function resolveEvidenceTask(ctx: McpAuthContext, ids: EvidenceIds) {
@@ -108,10 +108,10 @@ export async function POST(request: NextRequest) {
     }
 
     const ids = {
-      taskId: idFor(body.task_id),
+      taskId: idFor(body.task_id) as TaskId | null,
       ticketNumber: ticketFor(body.ticket_number),
       uniqueIndex: idFor(body.unique_index),
-      projectId: idFor(body.project_id),
+      projectId: idFor(body.project_id) as ProjectId | null,
     }
     if (ids.taskId === null && ids.ticketNumber === null && ids.uniqueIndex === null) {
       return validationError('Provide task_id or ticket_number', 'task_id')
@@ -166,10 +166,10 @@ export async function GET(request: NextRequest) {
 
     const sp = request.nextUrl.searchParams
     const ids = {
-      taskId: idFor(Number(sp.get('task_id'))),
+      taskId: idFor(Number(sp.get('task_id'))) as TaskId | null,
       ticketNumber: ticketFor(sp.get('ticket_number')),
       uniqueIndex: idFor(Number(sp.get('unique_index'))),
-      projectId: idFor(Number(sp.get('project_id'))),
+      projectId: idFor(Number(sp.get('project_id'))) as ProjectId | null,
     }
     if (ids.taskId === null && ids.ticketNumber === null && ids.uniqueIndex === null) {
       return validationError('Provide task_id or ticket_number', 'task_id')

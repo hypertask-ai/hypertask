@@ -8,7 +8,7 @@ if count == 1 then redis.call('EXPIRE', KEYS[1], 3600) end
 return count
 `
 
-export async function reserveFeedbackAttempt(userId?: UserId | number): Promise<boolean> {
+export async function reserveFeedbackAttempt(userId?: UserId): Promise<boolean> {
   const redis = await getRedis()
   return Number(await redis.eval(FEEDBACK_ATTEMPT_SCRIPT, 1, `ai-feedback:attempt:${userId ?? 'anonymous'}`)) <= 60
 }
@@ -21,7 +21,7 @@ redis.call('PEXPIRE', KEYS[1], 3600000)
 return 1
 `
 
-export async function reserveFeedbackQuota(userId: UserId | number | undefined, deduped: boolean) {
+export async function reserveFeedbackQuota(userId: UserId | undefined, deduped: boolean) {
   const redis = await getRedis()
   const bucket = userId === undefined ? 'anonymous' : `${userId}:${deduped ? 'bump' : 'new'}`
   const key = `ai-feedback:quota:${bucket}`

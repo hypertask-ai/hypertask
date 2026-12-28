@@ -1,4 +1,4 @@
-import type { Agent, Member, Prisma } from "@prisma/client";
+import type { Agent, Member, Prisma, User } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 
@@ -54,12 +54,12 @@ export function accessibleAgentMembershipWhere(
 }
 
 export function boardAgentVisibilityWhere(
-  userId: UserId | number,
+  userId: UserId,
 ): Prisma.AgentWhereInput {
   return { OR: [{ userId }, { visibility: "TEAM" }] };
 }
 
-export function accessibleAgentWhere(userId: UserId | number): Prisma.AgentWhereInput {
+export function accessibleAgentWhere(userId: User["id"]): Prisma.AgentWhereInput {
   return {
     OR: [
       { userId },

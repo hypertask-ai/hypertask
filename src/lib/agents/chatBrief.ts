@@ -118,8 +118,8 @@ export async function buildAgentChatBrief({
   agentId,
   db = prisma,
 }: {
-  userId: UserId | number;
-  agentId: AgentId | string;
+  userId: UserId;
+  agentId: AgentId;
   db?: BriefDatabase;
 }): Promise<AgentWebhookChatBrief> {
   const credential = await db.agent.findFirst({

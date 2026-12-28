@@ -261,9 +261,9 @@ export async function POST(
       const scopeError = await requireRole(ctx, 'write')
       if (scopeError) return scopeError
       const projectCheck = await validateProjectAccess(
-        parsedProposal.proposal.targetProjectId,
-        session.userId,
-        ctx.agentId, ctx.teamScope
+        parsedProposal.proposal.targetProjectId as ProjectId,
+        session.userId as UserId,
+        ctx.agentId as AgentId | null, ctx.teamScope
       )
       if (projectCheck.error) {
         return NextResponse.json(
