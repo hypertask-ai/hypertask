@@ -104,7 +104,7 @@ export async function persistTaskCreatedWebhook(
       task: {
         id: task.id,
         ticketNumber: task.ticketNumber,
-        projectId: task.projectId,
+        projectId: task.projectId as ProjectId,
         title: task.title,
       },
       state: {
@@ -123,7 +123,7 @@ export async function persistTaskCreatedWebhook(
         dueDate: task.dueDate ? task.dueDate.toISOString() : null,
         startDate: task.startDate ? task.startDate.toISOString() : null,
       },
-      actor: { userId: actorUserId, agentId: actorAgentId },
+      actor: { userId: actorUserId as UserId | null, agentId: actorAgentId as AgentId | null },
     },
   }
   return persistBoardWebhookEvent(tx, task.projectId, createdEvent)

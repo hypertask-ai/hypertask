@@ -1,7 +1,8 @@
 import { Prisma, type Status, type Task } from "@prisma/client";
+import type { ProjectId } from "@/lib/ids";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import type { TaskMovedActivityProps, createTaskMovedActivityInTransaction } from "../activities/createTaskMovedActivity";
-import type { WebhookDelivery, WebhookTaskChanges } from "@/lib/mcp/webhooks/events";
+import type { WebhookActor, WebhookDelivery, WebhookTaskChanges } from "@/lib/mcp/webhooks/events";
 
 export type UpdateTaskSingleOptions = {
   saveDeadline?: number;
@@ -140,11 +141,11 @@ export function taskUpdatedEvent(updatedTask: Pick<Task, "id" | "ticketNumber" |
       task: {
         id: updatedTask.id,
         ticketNumber: updatedTask.ticketNumber,
-        projectId: updatedTask.projectId,
+        projectId: updatedTask.projectId as ProjectId,
         title: updatedTask.title,
       },
       changes: changes as unknown as WebhookTaskChanges,
-      actor: { userId, agentId: agentId ?? null },
+      actor: { userId, agentId: agentId ?? null } as WebhookActor,
     },
   };
 }

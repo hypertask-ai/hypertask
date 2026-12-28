@@ -1,4 +1,5 @@
 import { agentIdSchema, userIdSchema } from "@/lib/identity";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { columnRoleFor } from "@/lib/mcp/boards/columnRole";
@@ -361,7 +362,7 @@ export async function POST(request: NextRequest) {
         ignored: "Board GitHub connection is not enabled",
       });
     }
-    const boardId = routing?.boardId ?? null;
+    const boardId = routing?.boardId as ProjectId | undefined ?? null;
     const repository = repositoryParts(repositoryFullName);
     if (!boardId || !repository) {
       return NextResponse.json({
@@ -539,7 +540,7 @@ export async function POST(request: NextRequest) {
         | "reopened"
         | "synchronize"
         | "closed",
-      actorUserId: generalConfig.hyperAiId,
+      actorUserId: generalConfig.hyperAiId as UserId,
     });
 
     if (syncResult.taskIds.length > 0) {
