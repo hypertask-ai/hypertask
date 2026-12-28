@@ -28,7 +28,10 @@ SELECT event,
   coalesce(toString(properties.$ai_model), '') AS model,
   countIf(properties.ht_outcome = 'failed') AS failed,
   countIf(properties.ht_outcome = 'ok') AS succeeded,
-  groupUniqArrayIf(coalesce(toString(properties.ht_error_class), ''), properties.ht_outcome = 'failed') AS classes
+  groupUniqArrayIf(coalesce(toString(properties.ht_error_class), ''), properties.ht_outcome = 'failed') AS classes,
+  groupUniqArrayIf(coalesce(toString(properties.ht_provider_status), ''), properties.ht_outcome = 'failed') AS statuses,
+  groupUniqArrayIf(coalesce(toString(properties.ht_provider_error_reason), ''), properties.ht_outcome = 'failed') AS reasons,
+  countIf(properties.ht_outcome = 'failed' AND toString(properties.ht_provider_status) = '400' AND properties.ht_provider_error_type = 'invalid_request_error') AS rejected
 FROM events
 WHERE timestamp >= now() - INTERVAL ${WINDOW_MINUTES} MINUTE
   AND properties.ht_environment = 'production'
@@ -45,11 +48,13 @@ const count = (value) => {
   return value;
 };
 
+const SAFE_LABEL = /^[a-z0-9_]{1,40}$/;
+
 function parseRow(row) {
-  if (!Array.isArray(row) || row.length !== 8 || !Object.hasOwn(MIN_FAILURES, row[0]) || !Array.isArray(row[7])) {
+  if (!Array.isArray(row) || row.length !== 11 || !Object.hasOwn(MIN_FAILURES, row[0]) || !row.slice(7, 10).every(Array.isArray)) {
     throw new Error("PostHog AI health row is malformed");
   }
-  const [event, team, user, provider, model, failed, succeeded, classes] = row;
+  const [event, team, user, provider, model, failed, succeeded, classes, statuses, reasons, rejected] = row;
   return {
     event,
     client: team ? `team ${safe(team)}` : `user ${safe(user)}`,
@@ -57,11 +62,15 @@ function parseRow(row) {
     model: safe(model),
     failed: count(failed),
     succeeded: count(succeeded),
-    classes: classes.filter((name) => /^[a-z_]{1,40}$/.test(name)),
+    classes: classes.filter((name) => SAFE_LABEL.test(name)),
+    statuses: statuses.filter((status) => /^[1-5]\d{2}$/.test(status)),
+    reasons: reasons.filter((name) => SAFE_LABEL.test(name)),
+    rejected: count(rejected),
   };
 }
 
-function isBroken({ event, failed, succeeded }) {
+function isBroken({ event, failed, succeeded, rejected }) {
+  if (event === "ai_chat_turn" && rejected >= 1) return true;
   const minimum = MIN_FAILURES[event];
   if (succeeded === 0) return failed >= minimum.withoutSuccess;
   if (event === "$ai_generation") {
@@ -75,16 +84,16 @@ export function findOutages(rows) {
   const outages = new Map();
   for (const row of rows.map(parseRow).filter(isBroken)) {
     const title = `[BUGFIX] Client AI is failing: ${row.provider} ${row.model} (${row.client})`;
-    const outage = outages.get(title) ?? { title, client: row.client, provider: row.provider, model: row.model, failed: 0, succeeded: 0, classes: [] };
+    const outage = outages.get(title) ?? { title, client: row.client, provider: row.provider, model: row.model, failed: 0, succeeded: 0, classes: [], statuses: [], reasons: [] };
     outage.failed += row.failed;
     outage.succeeded += row.succeeded;
-    outage.classes = [...new Set([...outage.classes, ...row.classes])].sort();
+    for (const field of ["classes", "statuses", "reasons"]) outage[field] = [...new Set([...outage[field], ...row[field]])].sort();
     outages.set(title, outage);
   }
   return [...outages.values()];
 }
 
-export function describeOutage({ client, provider, model, failed, succeeded, classes }) {
+export function describeOutage({ client, provider, model, failed, succeeded, classes, statuses, reasons }) {
   const funding = FUNDING.find(([pattern]) => pattern.test(provider))?.[1] ?? "an unrecognized route";
   return renderPlainLanguageTicketDescription({
     whatWrongOrWanted: `AI requests are failing for one client: ${failed} failed and ${succeeded} succeeded in the last ${WINDOW_MINUTES} minutes.`,
@@ -92,11 +101,15 @@ export function describeOutage({ client, provider, model, failed, succeeded, cla
     recommendedCourseAndWhy: `Check ${funding} for this client and restore a working reply. Why: the client cannot rely on AI until this is fixed.`,
     whatValentinMustDecide: "nothing",
     howToUndo: "close this ticket when the client's AI requests succeed again",
-  }) + `<p>Provider: ${provider}<br>Model: ${model}<br>Funding route: ${funding}<br>Error class: ${classes.join(", ") || "not recorded"}</p>`;
+  }) + `<p>Provider: ${provider}<br>Model: ${model}<br>Funding route: ${funding}<br>Error class: ${classes.join(", ") || "not recorded"}<br>Provider status: ${statuses.join(", ") || "not recorded"}<br>Error reason: ${reasons.join(", ") || "not recorded"}</p>`;
+}
+
+export function posthogApiKey(env) {
+  return env.POSTHOG_READONLY_API_KEY?.trim() || env.POSTHOG_FULL_API_KEY?.trim();
 }
 
 export async function readHealth({ fetchImpl = fetch, apiKey, wait = sleep }) {
-  if (!apiKey) throw new Error("POSTHOG_FULL_API_KEY is missing");
+  if (!apiKey) throw new Error("PostHog API key is missing");
   let response;
   for (const delay of [0, 1000, 2000]) {
     if (delay) await wait(delay);
@@ -139,7 +152,7 @@ export async function runMonitor({ fetchImpl = fetch, apiKey, token, runId, fixt
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const flag = process.argv.indexOf("--fixture");
   const load = async () => runMonitor({
-    apiKey: process.env.POSTHOG_FULL_API_KEY, token: process.env.HYPERTASK_MCP_TOKEN, runId: process.env.GITHUB_RUN_ID,
+    apiKey: posthogApiKey(process.env), token: process.env.HYPERTASK_MCP_TOKEN, runId: process.env.GITHUB_RUN_ID,
     fixture: flag < 0 ? undefined : JSON.parse(readFileSync(process.argv[flag + 1], "utf8")),
   });
   load().then((reported) => {

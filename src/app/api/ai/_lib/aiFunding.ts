@@ -263,7 +263,7 @@ export function createFundingGatewayClient(options: { apiKey: string }) {
 }
 
 function safeProviderError(error: unknown): Error {
-  const { errorClass: message, statusCode, providerErrorType } = providerErrorDetails(error);
+  const { errorClass: message, statusCode, ...safeDetails } = providerErrorDetails(error);
   const normalized = APICallError.isInstance(error)
     ? new APICallError({
       message,
@@ -273,7 +273,7 @@ function safeProviderError(error: unknown): Error {
       isRetryable: error.isRetryable === true,
     })
     : new Error(message);
-  Object.assign(normalized, { providerErrorType, ...(statusCode !== null ? { statusCode } : {}) });
+  Object.assign(normalized, { ...safeDetails, ...(statusCode !== null ? { statusCode } : {}) });
   if (error instanceof Error && error.name === "AbortError") normalized.name = "AbortError";
   return normalized;
 }
