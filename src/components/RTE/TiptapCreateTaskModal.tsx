@@ -3,17 +3,13 @@ import { escapeHtml } from "@/utils/helperFunctions/escapeHtml";
 import { creationScreenshotAttachments, guaranteeCreationScreenshots } from "@/lib/media/inlineAgentImages";
 import { hostedScreenshotFiles } from "@/lib/media/hostedScreenshotFiles";
 import { useRecoilValue, useSetRecoilState , useRecoilState } from "@/lib/state";
-import { showCommandsAtom ,
-  currentProjectAtom,
-  showCreateTaskModalAtom,
-  uploadingStateCreateTaskModalAtom,
-} from "@/store";
+import { showCommandsAtom, currentProjectAtom, showCreateTaskModalAtom, uploadingStateCreateTaskModalAtom } from "@/store";
 import { CommandMode } from "@/models/enums";
 import { isComposePaletteShortcut } from "@/lib/constants/commandCenterShortcut";
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import useTiptap from "./Tiptap";
 import { runCreateTaskEditorShortcut } from "./createTaskEditorShortcuts";
-import { createNewTaskWriter, createTaskDivIds, createTaskEditorId, insertDictation, insertDroppedImages, markGuestWriterSeen, resolveOpeningAiPrompt } from "./createTaskModalHelpers";
+import { applyMergedWriterResult, createNewTaskWriter, createTaskDivIds, createTaskEditorId, insertDictation, insertDroppedImages, resolveOpeningAiPrompt, useDescriptionEditMode, useEditorUpdateHandler, useInlineWriteShortcut, useWriterOpened } from "./createTaskModalHelpers";
 import { useCreateTaskAttachmentsRef, useCreateTaskBoardOptions, useDescriptionUpdateEvent, useEditorRecordingLock, useOpeningSectionId, usePopoverMinHeight } from "./useCreateTaskModalEffects";
 import styles from "@/styles/tiptap.module.scss";
 
@@ -39,36 +35,13 @@ import { useTourContext } from "@/lib/tours/context/TourContext";
 import { usePathname } from "next/navigation";
 import { closeBackDismissBeforeNavigation } from "@/lib/mobile/backDismiss";
 import { cn } from "@/utils/undoActions/helperFuncs";
-import type {
-  ITaskWriterAttachment,
-  ITaskWriterResult,
-} from "@/models/AI_Task_writer_model";
+import type { ITaskWriterAttachment, ITaskWriterResult } from "@/models/AI_Task_writer_model";
 import { mergeMobileCreateTaskWriterResult } from "@/utils/aiWriterUtils";
 import InlineDraftAiFloat from "@/components/RTE/Components/InlineDraftAiFloat";
-import { isNewTaskCtrlJ } from "@/lib/ai/newTaskWrite";
 import { useNewTaskWriteChips } from "@/hooks/MultiPages/Tasks/useNewTaskWriteChips";
-import {
-  applyChangedFormProperties,
-  applyTaskWriterProperties,
-  describeMobileCreateForm,
-  readAiStepMs,
-  resolveCreateTaskWriterSeed,
-  startAiStepTimer,
-  toFormAttachments,
-  type PendingCreateTaskUpload,
-} from "@/lib/createTaskWriterDraft";
-import {
-  completeTaskCreatePerformanceTrace,
-  completeTaskCreatePerformanceTraceAfterElementRemoved,
-  completeTaskCreatePerformanceTraceAfterPaint,
-  getTaskCreatePerformanceTraceScope,
-  type TaskCreateTraceScope,
-} from "@/lib/analytics/productPerformance";
-import {
-  createTaskUploadCount,
-  releaseCreateTaskUploadReservations,
-  reserveCreateTaskUploads,
-} from "@/lib/createTaskAttachmentUploads";
+import { applyTaskWriterProperties, describeMobileCreateForm, readAiStepMs, resolveCreateTaskWriterSeed, startAiStepTimer, toFormAttachments, type PendingCreateTaskUpload } from "@/lib/createTaskWriterDraft";
+import { completeTaskCreatePerformanceTrace, completeTaskCreatePerformanceTraceAfterElementRemoved, completeTaskCreatePerformanceTraceAfterPaint, getTaskCreatePerformanceTraceScope, type TaskCreateTraceScope } from "@/lib/analytics/productPerformance";
+import { createTaskUploadCount, releaseCreateTaskUploadReservations, reserveCreateTaskUploads } from "@/lib/createTaskAttachmentUploads";
 
 const TiptapCreateTaskModal = () => {
   const isMbl = useContext(MobileViewContext);
@@ -120,9 +93,7 @@ const TiptapCreateTaskModal = () => {
   const [trigger, setTrigger] = useState(false);
   const [attachmentComposerEpoch, setAttachmentComposerEpoch] = useState(0);
   const attachmentComposerEpochRef = useRef(0);
-  const [newCommentAttachments, setNewCommentAttachments] = useState<any[]>(
-    formValues.attachments
-  );
+  const [newCommentAttachments, setNewCommentAttachments] = useState<any[]>(formValues.attachments);
   const pendingAttachmentUploadsRef = useRef(new Map<string, PendingCreateTaskUpload>());
   const onFilesSelected = (files: File[], preparation?: Promise<FileItem[]>) => {
     if (attachmentComposerEpoch !== attachmentComposerEpochRef.current) return;
@@ -157,9 +128,7 @@ const TiptapCreateTaskModal = () => {
     pending.reject(error ?? new Error(`Could not upload "${fileName}". Please try again.`));
   };
   const createTaskAttachmentsRef = useCreateTaskAttachmentsRef(newCommentAttachments);
-  const [canSave, setUploadingStateCreateTaskModal] = useRecoilState(
-    uploadingStateCreateTaskModalAtom
-  );
+  const [canSave, setUploadingStateCreateTaskModal] = useRecoilState(uploadingStateCreateTaskModalAtom);
   const { continueTourInModal, isTourActive, endTour } = useTourContext();
   const mobileWriterSave = Boolean(isMbl);
   let composeShortcutCapture = true;
@@ -169,9 +138,7 @@ const TiptapCreateTaskModal = () => {
   const [inlineAiOpen, setInlineAiOpen] = useState(false);
   const setCommands = useSetRecoilState(showCommandsAtom);
   const showCommands = useRecoilValue(showCommandsAtom);
-  const [writerOpen, setShouldShowAITaskWriter] = useState(
-    editMode === "Description-ai" ? true : false
-  );
+  const [writerOpen, setShouldShowAITaskWriter] = useState(editMode === "Description-ai");
   const [hasOpenedClassicForm, setHasOpenedClassicForm] = useState(false);
   const openingSectionIdRef = useOpeningSectionId(formValues);
   const [_currentProject, __] = useRecoilState(currentProjectAtom);
@@ -194,16 +161,8 @@ const TiptapCreateTaskModal = () => {
     if (shouldShowAiTaskWriter) aiPromptRef.current = undefined;
     setShouldShowAITaskWriter((current) => !current);
   };
-  const { taskWriterDescription, taskWriterOpening } = resolveCreateTaskWriterSeed(
-    editor?.getHTML(),
-    formValues,
-    aiPromptRef.current,
-  );
-  useEffect(() => {
-    if (!shouldShowAiTaskWriter) return;
-    enableAutoTitleGeneration();
-    markGuestWriterSeen();
-  }, [enableAutoTitleGeneration, shouldShowAiTaskWriter]);
+  const { taskWriterDescription, taskWriterOpening } = resolveCreateTaskWriterSeed(editor?.getHTML(), formValues, aiPromptRef.current);
+  useWriterOpened(shouldShowAiTaskWriter, enableAutoTitleGeneration);
   const pathname = usePathname();
   const projectForContext =
     formValues.currentProject ?? _currentProject ?? undefined;
@@ -221,19 +180,13 @@ const TiptapCreateTaskModal = () => {
     window.addEventListener("keydown", openNewTask, composeShortcutCapture);
     return () => window.removeEventListener("keydown", openNewTask, composeShortcutCapture);
   }, [newTaskWindow, composeShortcutCapture, isApple, pathname, projectForContext, setCommands, closeComposedTaskForm]);
-  useEffect(() => {
-    if (!newTaskWindow || isMbl) return;
-    const toggleInlineWrite = (event: KeyboardEvent) => {
-      if (!isNewTaskCtrlJ(event, isApple) || showCommands.show || showAssignModal) return;
-      if (document.activeElement?.closest("#htc, .chatwindow, [data-ai-chat-panel]") || document.querySelector("#htc")) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (event.repeat) return;
-      setInlineAiOpen((open) => !open);
-    };
-    window.addEventListener("keydown", toggleInlineWrite, true);
-    return () => window.removeEventListener("keydown", toggleInlineWrite, true);
-  }, [newTaskWindow, isMbl, isApple, showCommands.show, showAssignModal]);
+  useInlineWriteShortcut({
+    enabled: newTaskWindow && !isMbl,
+    isApple,
+    blocked: showCommands.show || showAssignModal,
+    isAiPanelActive: () => Boolean(document.activeElement?.closest("#htc, .chatwindow, [data-ai-chat-panel]") || document.querySelector("#htc")),
+    toggle: () => setInlineAiOpen((open) => !open),
+  });
   const { projectLabels, projectSections, projectAssignees } = useCreateTaskBoardOptions(projectForContext);
   useEffect(() => {
     if (!editor) return;
@@ -260,15 +213,9 @@ const TiptapCreateTaskModal = () => {
   const id = createTaskEditorId;
   const divIds = createTaskDivIds;
 
-  const toggleHighlightHandler = (state: boolean) => {
-    setToggleHighlight(state);
-  };
+  const toggleHighlightHandler = (state: boolean) => setToggleHighlight(state);
 
-  const onDropHandler = (e: any) => {
-    e.preventDefault();
-    e.stopPropagation();
-    insertDroppedImages(editor, e.dataTransfer);
-  };
+  const onDropHandler = (e: React.DragEvent) => insertDroppedImages(editor, e);
   const handleFocus = (forceFocus?: boolean) => {
     if (editor?.isFocused || inlineAiOpen || (shouldShowAiTaskWriter && !forceFocus)) return false;
     editor?.commands.focus("end");
@@ -325,10 +272,7 @@ const TiptapCreateTaskModal = () => {
     setTrigger(prev=>!prev)
   };
 
-  useEffect(() => {
-    editor?.off("update");
-    editor?.on("update", onChangeHandler);
-  }, [editor, scheduleTitleGeneration]);
+  useEditorUpdateHandler(editor, onChangeHandler, scheduleTitleGeneration);
 
   const resetComposerAfterCreate = () => {
     attachmentComposerEpochRef.current += 1;
@@ -482,18 +426,11 @@ const TiptapCreateTaskModal = () => {
           resetComposerAfterCreate();
           setUploadInProgress(false);
           if (isMbl && pathname !== "/new") {
-            await closeBackDismissBeforeNavigation(
-              window,
-              "createTaskModal",
-              closeHandler,
-            );
+            await closeBackDismissBeforeNavigation(window, "createTaskModal", closeHandler);
           }
           await asyncPush(taskUrl);
           if (!isMbl && pathname !== "/new") closeHandler();
-          completeTaskCreatePerformanceTraceAfterPaint(
-            "task_detail",
-            traceScope,
-          );
+          completeTaskCreatePerformanceTraceAfterPaint("task_detail", traceScope);
           if (backgroundUploadCount) toast.success(savedMessage);
           releaseSubmission();
           return true;
@@ -522,11 +459,7 @@ const TiptapCreateTaskModal = () => {
         setUploadInProgress(false);
         releaseSubmission();
         closeHandler(true);
-        completeTaskCreatePerformanceTraceAfterElementRemoved(
-          "modal_closed",
-          traceScope,
-          divIds.wrapperId,
-        );
+        completeTaskCreatePerformanceTraceAfterElementRemoved("modal_closed", traceScope, divIds.wrapperId);
         toast.success(savedMessage, { id: toastId });
       }).catch((error: unknown) => {
         completeTaskCreatePerformanceTrace("error", traceScope);
@@ -549,10 +482,7 @@ const TiptapCreateTaskModal = () => {
         resetComposerAfterCreate();
         document.getElementById(DIV_ID_CONSTANTS.titleInputModal)?.focus();
         setUploadInProgress(false);
-        completeTaskCreatePerformanceTraceAfterPaint(
-          "composer_reset",
-          traceScope,
-        );
+        completeTaskCreatePerformanceTraceAfterPaint("composer_reset", traceScope);
         releaseSubmission();
         toast.success(savedMessage, { id: toastId });
       }).catch((error: unknown) => {
@@ -572,10 +502,7 @@ const TiptapCreateTaskModal = () => {
       return;
     }
     editor?.chain().selectAll().setHighlight({ color: "#F0D8FF" }).run();
-    document.getElementById(divIds.popoverContainer)?.scrollIntoView({
-      behavior: "smooth",
-      block: "center",
-    });
+    document.getElementById(divIds.popoverContainer)?.scrollIntoView({ behavior: "smooth", block: "center" });
     if (!shouldShowAiTaskWriter) setHasOpenedClassicForm(true);
     toggleAiTaskWriterVisibility();
     if (editMode === "Description" && !shouldShowAiTaskWriter)
@@ -605,11 +532,7 @@ const TiptapCreateTaskModal = () => {
       responseProjectId: number | undefined,
     ) => {
       const currentProjectId = projectForContext?.id;
-      if (
-        !currentProjectId ||
-        responseProjectId === undefined ||
-        responseProjectId !== currentProjectId
-      ) {
+      if (!currentProjectId || responseProjectId !== currentProjectId) {
         showClassicForm();
         return true;
       }
@@ -622,39 +545,19 @@ const TiptapCreateTaskModal = () => {
         openingSectionIdRef.current,
       );
 
-      if (mergedFormValues.title !== formValues.title) {
-        applyTaskWriterTitle(mergedFormValues.title);
-      }
-      if (mergedFormValues.description !== currentDescription) {
-        editor?.commands.setContent(mergedFormValues.description);
-        handleChange("description", mergedFormValues.description);
-      }
-      applyChangedFormProperties(formValues, mergedFormValues, handleChange);
-      if (mergedFormValues.attachments !== formValues.attachments) {
-        void callbackAttachments(mergedFormValues.attachments);
-      }
-
+      applyMergedWriterResult(editor, { ...formValues, description: currentDescription }, mergedFormValues, {
+        applyTaskWriterTitle,
+        handleChange,
+        onAttachments: callbackAttachments,
+      });
       setTaskWriterFilled(true);
       return (await CtrlEnterHandler("Save", mergedFormValues)) === true;
     },
-    [
-      applyTaskWriterTitle,
-      callbackAttachments,
-      editor,
-      formValues,
-      handleChange,
-      projectForContext,
-      showClassicForm,
-    ],
+    [applyTaskWriterTitle, callbackAttachments, editor, formValues, handleChange, projectForContext, showClassicForm],
   );
 
   const mobileCreateFormDescription = editor?.getText().trim() || "";
-  const { assigneeLabel: mobileCreateAssigneeLabel, formSummary: mobileCreateFormSummary } = describeMobileCreateForm(
-    formValues,
-    mobileCreateFormDescription,
-    openingSectionIdRef.current,
-    hasOpenedClassicForm,
-  );
+  const { assigneeLabel: mobileCreateAssigneeLabel, formSummary: mobileCreateFormSummary } = describeMobileCreateForm(formValues, mobileCreateFormDescription, openingSectionIdRef.current, hasOpenedClassicForm);
   const mobileCreateTask = isMbl
     ? {
         boardLabel: formValues.currentProject?.title ?? "Choose board",
@@ -673,12 +576,7 @@ const TiptapCreateTaskModal = () => {
     var cmdControl = (isApple && e.metaKey) || (!isApple && e.ctrlKey);
     if (showAssignModal || isRecording || (newTaskWindow && showCommands.show)) return;
     if (cmdControl && e.key === "Enter") {
-      if (shouldShowAiTaskWriter) {
-        const aiWriterEl = document.getElementById(divIds.popoverId);
-        if (aiWriterEl?.contains(document.activeElement)) {
-          return;
-        }
-      }
+      if (shouldShowAiTaskWriter && document.getElementById(divIds.popoverId)?.contains(document.activeElement)) return;
       if (!e.altKey && !e.shiftKey) CtrlEnterHandler("Save");
       if (e.altKey && !e.shiftKey) CtrlEnterHandler("SaveAndClose");
       if (e.altKey && e.shiftKey) CtrlEnterHandler("SaveAndNew");
@@ -698,20 +596,14 @@ const TiptapCreateTaskModal = () => {
       toggleAiTaskWriterVisibility,
     });
   };
-  useEffect(() => {
-    if (editMode === "Description" && !shouldShowAiTaskWriter) {
-      handleFocus();
-      if (_currentProject?.id === 2) {
-        console.log("🚀 ~ useEffect ~ hereiam");
-
-        editor?.setEditable(true);
-        editor?.view.dispatch(editor?.view.state.tr);
-      }
-    } else if (editMode === "Description-ai") {
-      setShouldShowAITaskWriter(true);
-      editor?.chain().toggleHighlight({ color: "#b89bdd" });
-    }
-  }, [shouldShowAiTaskWriter, editMode, editor]);
+  useDescriptionEditMode({
+    editor,
+    editMode,
+    isWriterOpen: shouldShowAiTaskWriter,
+    projectId: _currentProject?.id,
+    focusEditor: handleFocus,
+    openWriter: () => setShouldShowAITaskWriter(true),
+  });
   useEffect(() => {
     document.addEventListener("keydown", handleKeyDown, { capture: true });
     return () => {

@@ -1,13 +1,14 @@
+import { useEffect, type DragEvent } from "react";
 import type { Editor } from "@tiptap/react";
-import { requestNewTaskWrite, shapeNewTaskWriteResult, type NewTaskWriter } from "@/lib/ai/newTaskWrite";
-import { applyTaskWriterProperties } from "@/lib/createTaskWriterDraft";
+import { isNewTaskCtrlJ, requestNewTaskWrite, shapeNewTaskWriteResult, type NewTaskWriter } from "@/lib/ai/newTaskWrite";
+import { applyChangedFormProperties, applyTaskWriterProperties } from "@/lib/createTaskWriterDraft";
 import {
   GUEST_DEMO_TASK_PROMPT,
   GUEST_WRITER_SEEN_KEY,
   shouldShowGuestWriterIntro,
 } from "@/lib/demo/guestBoardBuild";
 import { isGuestCookieUser } from "@/lib/demo/isGuestClient";
-import type { ITaskGlobalStates } from "@/models/CreateTaskModalModels/model";
+import type { IForm, ITaskGlobalStates, TEditModeCTModal } from "@/models/CreateTaskModalModels/model";
 import type { IAgent, ILabel, IProject, ISection, IUser } from "@/models/model";
 import type { ICreateTaskModalAtom } from "@/store";
 import { extractTaskProperties } from "@/utils/aiWriterUtils";
@@ -43,7 +44,10 @@ export function markGuestWriterSeen(): boolean {
   }
 }
 
-export function insertDroppedImages(editor: Editor | null, { files }: DataTransfer) {
+export function insertDroppedImages(editor: Editor | null, event: DragEvent) {
+  event.preventDefault();
+  event.stopPropagation();
+  const { files } = event.dataTransfer;
   console.log(files);
 
   if (files && files.length > 0) {
@@ -126,4 +130,92 @@ export function createNewTaskWriter({
       };
     },
   };
+}
+
+interface MergedWriterResultHandlers
+  extends Pick<ITaskGlobalStates, "applyTaskWriterTitle" | "handleChange"> {
+  onAttachments: (attachments: IForm["attachments"]) => Promise<void>;
+}
+
+export function applyMergedWriterResult(
+  editor: Editor | null,
+  current: IForm,
+  merged: IForm,
+  { applyTaskWriterTitle, handleChange, onAttachments }: MergedWriterResultHandlers,
+) {
+  if (merged.title !== current.title) applyTaskWriterTitle(merged.title);
+  if (merged.description !== current.description) {
+    editor?.commands.setContent(merged.description);
+    handleChange("description", merged.description);
+  }
+  applyChangedFormProperties(current, merged, handleChange);
+  if (merged.attachments !== current.attachments) void onAttachments(merged.attachments);
+}
+
+export function useWriterOpened(isWriterOpen: boolean, enableAutoTitleGeneration: () => void) {
+  useEffect(() => {
+    if (!isWriterOpen) return;
+    enableAutoTitleGeneration();
+    markGuestWriterSeen();
+  }, [enableAutoTitleGeneration, isWriterOpen]);
+}
+
+export function useEditorUpdateHandler(
+  editor: Editor | null,
+  onUpdate: () => void,
+  scheduleTitleGeneration: ITaskGlobalStates["scheduleTitleGeneration"],
+) {
+  useEffect(() => {
+    editor?.off("update");
+    editor?.on("update", onUpdate);
+  }, [editor, scheduleTitleGeneration]);
+}
+
+interface InlineWriteShortcut {
+  enabled: boolean;
+  isApple: boolean;
+  blocked: boolean;
+  isAiPanelActive: () => boolean;
+  toggle: () => void;
+}
+
+export function useInlineWriteShortcut({ enabled, isApple, blocked, isAiPanelActive, toggle }: InlineWriteShortcut) {
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const toggleInlineWrite = (event: KeyboardEvent) => {
+      if (!isNewTaskCtrlJ(event, isApple) || blocked || isAiPanelActive()) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.repeat) return;
+      toggle();
+    };
+    window.addEventListener("keydown", toggleInlineWrite, true);
+    return () => window.removeEventListener("keydown", toggleInlineWrite, true);
+  }, [enabled, isApple, blocked]);
+}
+
+interface DescriptionEditMode {
+  editor: Editor | null;
+  editMode: TEditModeCTModal;
+  isWriterOpen: boolean;
+  projectId: number | undefined;
+  focusEditor: () => void;
+  openWriter: () => void;
+}
+
+export function useDescriptionEditMode({ editor, editMode, isWriterOpen, projectId, focusEditor, openWriter }: DescriptionEditMode) {
+  useEffect(() => {
+    if (editMode === "Description" && !isWriterOpen) {
+      focusEditor();
+      if (projectId === 2) {
+        console.log("🚀 ~ useEffect ~ hereiam");
+
+        editor?.setEditable(true);
+        editor?.view.dispatch(editor?.view.state.tr);
+      }
+    } else if (editMode === "Description-ai") {
+      openWriter();
+      editor?.chain().toggleHighlight({ color: "#b89bdd" });
+    }
+  }, [isWriterOpen, editMode, editor]);
 }
