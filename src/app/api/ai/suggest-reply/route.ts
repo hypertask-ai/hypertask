@@ -16,7 +16,7 @@ import {
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
 import { warnIfAllowanceRefused } from "@/app/api/ai/_lib/allowanceRefusal";
-import type { TaskId, UserId } from "@/lib/ids";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -116,7 +116,7 @@ async function fetchReplyContext(taskId: TaskId | number, userId: UserId | numbe
   });
 }
 
-async function generateSuggestion(task: NonNullable<ReplyContext>, userId: UserId | number) {
+async function generateSuggestion(task: NonNullable<ReplyContext>, userId: UserId) {
   const comments = [...task.comments].reverse();
   const commentTranscript = comments.length
     ? comments
@@ -143,7 +143,7 @@ async function generateSuggestion(task: NonNullable<ReplyContext>, userId: UserI
   const prompt = renderPrompt("suggest-reply-context-1", (task.title), (task.ticketNumber ? `- Ticket: ${task.ticketNumber}` : ""), (task.project.title), (task.section || "Unknown"), (assignees ? `- Assignees: ${assignees}` : "- Assignees: none"), (task.dueDate ? `- Due date: ${task.dueDate.toISOString().slice(0, 10)}` : ""), (clamp(htmlToPlainText(task.description), MAX_DESCRIPTION_CHARS) || "(empty)"), (commentTranscript));
 
   const selected = await selectTaskWriterModel({
-    projectId: task.projectId,
+    projectId: task.projectId as ProjectId,
     userId,
     feature: "suggest-reply",
   });
@@ -196,7 +196,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Task not found" }, { status: 404 });
     }
 
-    const safeHtml = await generateSuggestion(task, cookieUser.id);
+    const safeHtml = await generateSuggestion(task, cookieUser.id as UserId);
 
     if (!safeHtml) {
       return NextResponse.json(
