@@ -59,6 +59,7 @@ registry_proxy="ht-smoke-registry-proxy-$run_key"
 dependencies="ht-smoke-dependencies-$run_key"
 prepare="ht-smoke-prepare-$run_key"
 seed="ht-smoke-seed-$run_key"
+next_cache_seed="ht-smoke-next-cache-seed-$run_key"
 builder="ht-smoke-builder-$run_key"
 probe="ht-smoke-probe-$run_key"
 harness="ht-smoke-harness-$run_key"
@@ -74,7 +75,7 @@ cleanup() {
   result=${1:-$?}
   trap - EXIT INT TERM
   if [ "$result" -ne 0 ]; then docker logs "$app" 2>/dev/null | tail -200 || true; fi
-  docker rm -f "$app" "$database" "$redis" "$install" "$generate" "$engine_fetch" "$posthog_fetch" "$registry_proxy" "$prepare" "$seed" "$builder" "$probe" "$harness" "$mock" "$volume_keeper" "$relay" >/dev/null 2>&1 || true
+  docker rm -f "$app" "$database" "$redis" "$install" "$generate" "$engine_fetch" "$posthog_fetch" "$registry_proxy" "$prepare" "$seed" "$next_cache_seed" "$builder" "$probe" "$harness" "$mock" "$volume_keeper" "$relay" >/dev/null 2>&1 || true
   docker network rm "$network" "$egress_network" "$publish_network" >/dev/null 2>&1 || true
   docker volume rm "$build" "$state" "$dependencies" >/dev/null 2>&1 || true
   docker image rm "$runtime_image" >/dev/null 2>&1 || true
@@ -365,6 +366,27 @@ docker run -d --name "$mock" --network "$network" \
   --env-file "$scratch/smoke.env" \
   -v "$trusted_root/scripts/turbopuffer-smoke-mock.mjs:/trusted/turbopuffer-smoke-mock.mjs:ro" \
   "$runtime_image" node /trusted/turbopuffer-smoke-mock.mjs >/dev/null
+
+next_cache_dir=${CORE_SMOKE_NEXT_CACHE_DIR:-}
+if [ -n "$next_cache_dir" ] && [ -d "$next_cache_dir" ] && [ ! -L "$next_cache_dir" ] &&
+  [ "$(cd "$next_cache_dir" && pwd -P)" = "$trusted_root/.next/cache" ]; then
+  docker run --rm --name "$next_cache_seed" --network none \
+    --cap-drop ALL \
+    --security-opt no-new-privileges \
+    --read-only \
+    --pids-limit 64 \
+    --memory 6g \
+    -v "$next_cache_dir:/next-cache:ro" \
+    -v "$build:/app/.next" \
+    "$runtime_image" sh -c '
+      if cp -a --no-preserve=ownership /next-cache /app/.next/cache.partial; then
+        mv /app/.next/cache.partial /app/.next/cache
+      else
+        rm -rf /app/.next/cache.partial
+        exit 1
+      fi
+    ' || echo "Next.js build cache was not seeded; building cold." >&2
+fi
 
 docker run --rm --name "$builder" --network "$network" "${runtime[@]}" "${common_env[@]}" \
   --env-file "$scratch/smoke.env" \
