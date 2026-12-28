@@ -79,7 +79,7 @@ test("write schemas preserve truthy inputs and reject missing fields without coe
     "@/utils/controllers/tasks/invokeTaskDelete", "@/lib/db/softDeleteReads",
     "@/utils/controllers/projects/getAllIncludes", "@/utils/controllers/projects/archivedBoardTickets",
     "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove",
-    "@/utils/controllers/activities/createArchiveActivity", "@/pages/api/queues/duedateQueue",
+    "@/utils/controllers/activities/createArchiveActivity", "@/utils/controllers/tasks/duedateQueue",
     "@/utils/controllers/notifications/broadcastInboxForTask",
   ].map((name) => [name, {}]));
   for (const [file, valid, invalid] of [

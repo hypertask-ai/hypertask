@@ -166,7 +166,7 @@ function updaterHarness({ conflict = false, editedProperties = false, inferredLa
     } },
     "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": { default: async () => {} },
     "@/utils/controllers/activities/createArchiveActivity": { default: async () => {} },
-    "@/pages/api/queues/duedateQueue": {},
+    "@/utils/controllers/tasks/duedateQueue": {},
     "@/utils/controllers/activities/createTaskDueDateActivity": { default: async () => {} },
     "@/lib/mcp/tasks/services": { mutateTaskLabels: async (...args) => { labelMutations.push(args); } },
     "@/lib/mcp/tasks/mappers": { taskDetailInclude: () => ({}) },

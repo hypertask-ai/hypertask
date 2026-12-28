@@ -5,7 +5,7 @@ import { createTaskCore } from "./createTaskCore";
 import { isRecurrenceRule, nextOccurrence } from "@/lib/recurrence";
 import { columnRoleFor } from "@/lib/mcp/boards/columnRole";
 import { broadcastBoardChange } from "@/lib/realtime/server";
-import { scheduleDueDateJob } from "@/pages/api/queues/duedateQueue";
+import { scheduleDueDateJob } from "@/utils/controllers/tasks/duedateQueue";
 
 export async function spawnNextRecurrence(
   taskId: number,

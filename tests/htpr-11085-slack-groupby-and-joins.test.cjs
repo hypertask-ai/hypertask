@@ -64,7 +64,7 @@ function loadActions(prisma) {
       broadcastTaskChange: noop,
       broadcastTaskComment: noop,
     },
-    "@/pages/api/queues/duedateQueue": {},
+    "@/utils/controllers/tasks/duedateQueue": {},
     "@/pages/api/queues/FAST/generateSummary": { default: noop },
     "@/utils/controllers/activities/createArchiveActivity": { default: noop },
     "@/utils/controllers/activities/CreatePriorityActivity": { default: noop },

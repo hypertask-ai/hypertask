@@ -8,7 +8,7 @@ import generateRank from "@/utils/generateRank";
 import { updateTaskSingle } from "@/utils/controllers/tasks/single";
 import sendNotificationForTask from "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove";
 import createArchiveActivity from "@/utils/controllers/activities/createArchiveActivity";
-import { cancelDueDateJob, scheduleDueDateJob } from "@/pages/api/queues/duedateQueue";
+import { cancelDueDateJob, scheduleDueDateJob } from "@/utils/controllers/tasks/duedateQueue";
 import createTaskDueDateActivity from "@/utils/controllers/activities/createTaskDueDateActivity";
 import { setTaskLabels, mutateTaskLabels } from "@/lib/mcp/tasks/services";
 import { taskDetailInclude } from "@/lib/mcp/tasks/mappers";

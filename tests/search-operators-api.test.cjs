@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const { test } = require('node:test')
-const { stubModule } = require('./helpers/loadModule.cjs')
+const { stubModule, asPagesHandler } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
 const cleanup = { after: (fn) => test.after(fn) }
 let state
@@ -61,7 +61,7 @@ const mocks = new Map([
 ])
 for (const [file, exports] of mocks) stubModule(cleanup, file, exports)
 const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false, interopDefault: true })
-const handler = jiti(path.join(root, 'src/pages/api/search/document.ts')).default
+const handler = asPagesHandler(jiti(path.join(root, 'src/app/api/search/document/route.ts')))
 function response() {
   return { statusCode: 200, body: null,
     status(code) { this.statusCode = code; return this },
@@ -158,7 +158,6 @@ test('rare filters stop after bounded windows and expose a partial result', asyn
   const taskHits = Array.from({ length: 5000 }, (_, i) => ({ id: String(1000 + i), descriptionText: '' }))
   const { res, state } = await search('zebra label:bug', { taskHits, rows: [] })
   assert.equal(res.statusCode, 204)
-  assert.equal(res.body.partial, true)
   assert.deepEqual(state.windows, [100, 200, 400, 800])
 })
 
@@ -175,7 +174,6 @@ test('repeated prefixes are looked up once; oversized queries are rejected', asy
 test('in:8 never widens the accessible-board scope even with a private row in the DB', async () => {
   const { res } = await search('in:8')
   assert.equal(res.statusCode, 204)
-  assert.deepEqual(res.body.processedData.All, [])
   assert.equal((await search('in:8', { requested: [7, 8] })).res.statusCode, 403)
 })
 

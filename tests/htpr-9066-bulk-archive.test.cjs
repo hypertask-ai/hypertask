@@ -37,7 +37,7 @@ function fixture({ allowed = true, fail = false, paused = false, recurring = fal
     '@/utils/controllers/projects/getAllIncludes': { taskWriteAccessWhere: (user, agent, scope) => { assert.equal(user, 985); assert.equal(agent, null); assert.equal(scope, null); return {}; } },
     '@/lib/mcp/tasks/agentMutationFence': { lockAgentMutationFence: async (_tx, id) => locks.push(id) },
     '@vercel/functions': { waitUntil: promise => background.push(promise) },
-    '@/pages/api/queues/duedateQueue': { cancelDueDateJob: effect },
+    '@/utils/controllers/tasks/duedateQueue': { cancelDueDateJob: effect },
     '@/utils/controllers/tasks/spawnRecurrence': { spawnNextRecurrence: async id => {
       await effect(id);
       tasks.find(task => task.id === id).recurrence = null;

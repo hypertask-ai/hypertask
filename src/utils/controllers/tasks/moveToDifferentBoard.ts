@@ -8,7 +8,7 @@ import type { TicketNumber } from "@/lib/tasks/ticketNumber";
 import {
   cancelDueDateJob,
   scheduleDueDateJob,
-} from "@/pages/api/queues/duedateQueue";
+} from "@/utils/controllers/tasks/duedateQueue";
 import { subMinutes } from "date-fns";
 import {
   TASK_IDENTITY_CONFLICT_CODE,

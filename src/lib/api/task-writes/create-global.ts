@@ -207,7 +207,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         await saveWriterCustomFieldValues(taskId, customFields);
       }
       if (writerDueDate) {
-        const { cancelDueDateJob, scheduleDueDateJob } = await import("@/pages/api/queues/duedateQueue");
+        const { cancelDueDateJob, scheduleDueDateJob } = await import("@/utils/controllers/tasks/duedateQueue");
         await cancelDueDateJob(taskId, projectId);
         await scheduleDueDateJob({ taskId, projectId }, writerDueDate);
       }
@@ -572,7 +572,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         : Promise.resolve(),
       dueDate
         ? (async () => {
-            const { scheduleDueDateJob } = await import("@/pages/api/queues/duedateQueue");
+            const { scheduleDueDateJob } = await import("@/utils/controllers/tasks/duedateQueue");
             await scheduleDueDateJob(
               { taskId: newTask.id, projectId: newTask.projectId },
               new Date(dueDate),

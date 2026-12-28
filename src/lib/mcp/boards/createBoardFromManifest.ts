@@ -436,7 +436,7 @@ async function createManifestBoardAtomically(
       }))
     })(),
     ...committed.createdTasks.filter((task) => task.dueDate).map(async (task) => {
-      const { scheduleDueDateJob } = await import('@/pages/api/queues/duedateQueue')
+      const { scheduleDueDateJob } = await import('@/utils/controllers/tasks/duedateQueue')
       await scheduleDueDateJob({ taskId: task.id, projectId: task.projectId }, task.dueDate!)
     }),
   ]).then((results) => {
