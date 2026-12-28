@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import type { UserId } from "@/lib/ids";
 
 process.env.DATABASE_URL = "postgresql://unused:unused@localhost:5432/unused";
 
@@ -31,9 +32,9 @@ test("member spend rows reconcile to the team total", async () => {
   const { buildGatewayMemberSpendRows } = await gatewayUsage();
   const rows = buildGatewayMemberSpendRows(
     [
-      { displayName: "Ada", userId: 1 },
-      { displayName: "Bo", userId: 2 },
-      { displayName: "Cy", userId: 3 },
+      { displayName: "Ada", userId: 1 as UserId },
+      { displayName: "Bo", userId: 2 as UserId },
+      { displayName: "Cy", userId: 3 as UserId },
     ],
     {
       results: [
@@ -53,7 +54,7 @@ test("member spend rows reconcile to the team total", async () => {
   ]);
   assert.deepEqual(
     buildGatewayMemberSpendRows(
-      [{ displayName: "Ada", userId: 1 }],
+      [{ displayName: "Ada", userId: 1 as UserId }],
       { results: [{ tag: "user:1", total_cost: "12" }] },
       8,
     ),

@@ -232,7 +232,7 @@ export async function POST(request: NextRequest) {
 
   let heartbeatExecutionTerminal = false;
   if (heartbeatExecutionId) {
-    const agentId = request.headers.get("x-hypertask-heartbeat-agent-id");
+    const agentId = request.headers.get("x-hypertask-heartbeat-agent-id") as AgentId | null;
     const claimedAt = request.headers.get("x-hypertask-heartbeat-claimed-at");
     if (
       !agentId ||
@@ -248,7 +248,7 @@ export async function POST(request: NextRequest) {
       await startHeartbeatExecution({
         executionId: heartbeatExecutionId,
         agentId,
-        userId: dbUser.id,
+        userId: dbUser.id as UserId,
         sessionId: body.session_id,
         userMessageId: body.user_message_id,
         assistantMessageId: body.assistant_message_id,
