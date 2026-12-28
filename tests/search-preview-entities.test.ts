@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import path from 'node:path'
-import vm from 'node:vm'
 import { createJiti } from 'jiti'
 import ts from 'typescript'
 import React from 'react'
@@ -11,9 +9,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { parse } from 'node-html-parser'
 import { highlightedSearchSnippet } from '../src/lib/search/autocomplete'
 import { parseSearchQuery } from '../src/lib/search/operators'
-import { asPagesHandler } from './helpers/loadModule.cjs'
+import { asPagesHandler, loadSource, stubModule } from './helpers/loadModule.cjs'
 
-const require = createRequire(import.meta.url)
 const root = path.resolve(__dirname, '..')
 let taskRows: any[] = []
 let commentRows: any[] = []
@@ -40,8 +37,7 @@ for (const [file, exports] of [
     commentHasPhrases: () => true,
   }],
 ] as const) {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports } as NodeModule
+  stubModule({ after() {} }, file, exports)
 }
 const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false })
 const helper = jiti(path.join(root, 'src/utils/controllers/turbopuffer/turbopufferHelper.ts')) as typeof import('../src/utils/controllers/turbopuffer/turbopufferHelper')
@@ -53,18 +49,16 @@ const ast = ts.createSourceFile('SearchComp.tsx', source, ts.ScriptTarget.Latest
 const row = ast.statements.find((statement) => ts.isVariableStatement(statement) &&
   statement.declarationList.declarations.some((declaration) => declaration.name.getText(ast) === 'TaskListRow'))!
 assert.ok(row, 'production search row exists')
-const compiled = ts.transpileModule(`${row.getText(ast)}\nmodule.exports = TaskListRow`, {
-  compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText
-const sandbox = {
-  module: { exports: {} }, exports: {}, require, styles: {}, cn: () => '',
+const globals = {
+  styles: {}, cn: () => '',
   formatDateDifference: () => '', Check: () => null,
   LabelWrapper: ({ children }: { children: React.ReactNode }) => children,
   useFlag: () => false,
   RowCommandDoor: () => null, useOpenTaskCommands: () => () => {},
 }
-vm.runInNewContext(compiled, sandbox)
-const TaskListRow = sandbox.module.exports as React.ComponentType<any>
+const TaskListRow = loadSource<{ default: React.ComponentType<any> }>(
+  `${row.getText(ast)}\nexport default TaskListRow`, {}, { tsx: true, globals },
+).default
 function renderRow(task: any, query: string, clientHighlights: boolean) {
   return parse(renderToStaticMarkup(React.createElement(TaskListRow, {
     task, highlight: task.highlight, index: 0, isActive: false, liRef: { current: null },

@@ -5,6 +5,7 @@ const { test } = require('node:test')
 const React = require('react')
 const { JSDOM } = require('jsdom')
 const { createJiti } = require('jiti')
+const { reloadModule, stubModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
 
 async function withSearch(t, config, check) {
@@ -16,9 +17,10 @@ async function withSearch(t, config, check) {
   dom.window.HTMLElement.prototype.attachEvent = () => {}
   dom.window.HTMLElement.prototype.detachEvent = () => {}
   dom.window.HTMLElement.prototype.scrollIntoView = () => {}
-  const cached = new Map(Object.entries(require.cache))
-  const stub = (filename, exports) => { require.cache[filename] = { id: filename, filename, loaded: true, exports } }
-  const source = (file, exports) => stub(path.join(root, file), exports)
+  const cached = new Set(Object.keys(require.cache))
+  const restores = []
+  const stubScope = { after: (restore) => restores.push(restore) }
+  const stub = (specifier, exports) => stubModule(stubScope, specifier, exports)
   const flags = {}
   Object.assign(flags, config.flags)
   const requests = []
@@ -43,37 +45,37 @@ async function withSearch(t, config, check) {
     return { ok: true, json: async () => ({ candidates, ...(resolved ? { resolved } : {}) }) }
   }
   try {
-    source('src/utils/index.ts', { taskBaseUri: '/detail/' })
-    source('src/utils/undoActions/helperFuncs.ts', { cn: (...values) => require('tailwind-merge').twMerge(require('clsx').clsx(values)) })
-    source('src/hooks/useFlag.tsx', { useFlagLoaded: () => true, useFlagReady: () => config.flagsReady?.() ?? true, useFlag: (key) => (config.flagsBeforeReady && !(config.flagsReady?.() ?? true) ? config.flagsBeforeReady[key] : flags[key]) ?? false })
-    source('src/lib/contexts/deviceContext.tsx', { useDeviceContext: () => false })
+    stub('src/utils/index.ts', { taskBaseUri: '/detail/' })
+    stub('src/utils/undoActions/helperFuncs.ts', { cn: (...values) => require('tailwind-merge').twMerge(require('clsx').clsx(values)) })
+    stub('src/hooks/useFlag.tsx', { useFlagLoaded: () => true, useFlagReady: () => config.flagsReady?.() ?? true, useFlag: (key) => (config.flagsBeforeReady && !(config.flagsReady?.() ?? true) ? config.flagsBeforeReady[key] : flags[key]) ?? false })
+    stub('src/lib/contexts/deviceContext.tsx', { useDeviceContext: () => false })
     const allProjects = [{ id: 7, title: 'Product Board' }]
-    source('src/hooks/MultiPages/useGetAllProjectsMinimal.ts', { useGetAllProjectsMinimal: () => ({ data: config.projects?.() ?? allProjects, refetch: () => config.refetch?.() ?? Promise.resolve({ data: allProjects }) }) })
-    source('src/hooks/RecoilRoot/useHypertasksRecoilStates.ts', { default: () => ({ toggleShowCommands() {} }) })
+    stub('src/hooks/MultiPages/useGetAllProjectsMinimal.ts', { useGetAllProjectsMinimal: () => ({ data: config.projects?.() ?? allProjects, refetch: () => config.refetch?.() ?? Promise.resolve({ data: allProjects }) }) })
+    stub('src/hooks/RecoilRoot/useHypertasksRecoilStates.ts', { default: () => ({ toggleShowCommands() {} }) })
     const SearchTaskIndexAtom = {}
-    source('src/lib/state.tsx', {
+    stub('src/lib/state.tsx', {
       useRecoilState: (atom) => [atom === SearchTaskIndexAtom ? 0 : { show: false }, () => {}],
       useSetRecoilState: () => (prompt) => prompts.push(prompt), useRecoilValue: () => false,
     })
-    source('src/lib/contexts/mobileContext.tsx', { MobileViewContext: React.createContext(config.mobile ?? false) })
-    source('src/components/ProviderGlobal/useGlobalUIState.ts', { useGlobalUIState: () => ({ openAIChatInterface() { aiOpened++ } }) })
-    source('src/components/commands.tsx', { default: () => null })
-    source('src/components/PageComponents/Kanban/HeaderComponents/AppShellRail.tsx', { default: () => null })
-    source('src/styles/search.module.scss', { default: { links_modal: 'links_modal', list_container: 'list_container', list_container_pane: 'list_container_pane', links_list: 'links_list' } })
-    source('src/app/search/search-autocomplete.css', {})
-    source('src/store/index.ts', { inViewObjectAtom: {}, SearchTaskIndexAtom, showCommandsAtom: {}, tasksPlayListAtom: {}, aiChatPendingPromptAtom: {}, appShellRailAtom: {} })
-    source('src/hooks/Search/useSearchCache.ts', { useGetSearchCache: () => ({ data: cache }) })
-    source('src/lib/constants/index.ts', { default: { multipleKeys: {}, gThenKeyDelay: 500 } })
-    source('src/lib/constants/APIRouteConstants.ts', { searchDocumentsRoute: '/api/search/document' })
-    source('src/lib/constants/keyboard-handler.ts', { KeyCodes: { ARROW_DOWN: 40, ARROW_UP: 38, ENTER: 13, ESCAPE: 27, J: 74, K: 75, TAB: 9, FORWARD_SLASH: 191 } })
+    stub('src/lib/contexts/mobileContext.tsx', { MobileViewContext: React.createContext(config.mobile ?? false) })
+    stub('src/components/ProviderGlobal/useGlobalUIState.ts', { useGlobalUIState: () => ({ openAIChatInterface() { aiOpened++ } }) })
+    stub('src/components/commands.tsx', { default: () => null })
+    stub('src/components/PageComponents/Kanban/HeaderComponents/AppShellRail.tsx', { default: () => null })
+    stub('src/styles/search.module.scss', { default: { links_modal: 'links_modal', list_container: 'list_container', list_container_pane: 'list_container_pane', links_list: 'links_list' } })
+    stub('src/app/search/search-autocomplete.css', {})
+    stub('src/store/index.ts', { inViewObjectAtom: {}, SearchTaskIndexAtom, showCommandsAtom: {}, tasksPlayListAtom: {}, aiChatPendingPromptAtom: {}, appShellRailAtom: {} })
+    stub('src/hooks/Search/useSearchCache.ts', { useGetSearchCache: () => ({ data: cache }) })
+    stub('src/lib/constants/index.ts', { default: { multipleKeys: {}, gThenKeyDelay: 500 } })
+    stub('src/lib/constants/APIRouteConstants.ts', { searchDocumentsRoute: '/api/search/document' })
+    stub('src/lib/constants/keyboard-handler.ts', { KeyCodes: { ARROW_DOWN: 40, ARROW_UP: 38, ENTER: 13, ESCAPE: 27, J: 74, K: 75, TAB: 9, FORWARD_SLASH: 191 } })
     const post = (_url, body) => new Promise((resolve) => requests.push({ body, resolve }))
-    stub(require.resolve('axios'), { default: { post }, post })
-    source('src/lib/httpClient.ts', { postJsonWithResponse: post })
-    stub(require.resolve('next/navigation'), { useSearchParams: () => new URLSearchParams(dom.window.location.search), useRouter: () => ({ replace(url) { navigations.push(url) }, push(url) { navigations.push(url); if (config.browserHistory) dom.window.history.pushState(null, '', url) }, back() { navigations.push('back') } }) })
-    stub(require.resolve('@tanstack/react-query'), { useQueryClient: () => ({ invalidateQueries() {}, setQueryData(_key, data) { cache.history = data.history } }) })
+    stub('axios', { default: { post }, post })
+    stub('src/lib/httpClient.ts', { postJsonWithResponse: post })
+    stub('next/navigation', { useSearchParams: () => new URLSearchParams(dom.window.location.search), useRouter: () => ({ replace(url) { navigations.push(url) }, push(url) { navigations.push(url); if (config.browserHistory) dom.window.history.pushState(null, '', url) }, back() { navigations.push('back') } }) })
+    stub('@tanstack/react-query', { useQueryClient: () => ({ invalidateQueries() {}, setQueryData(_key, data) { cache.history = data.history } }) })
     const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false, jsx: { runtime: 'automatic' } })
     const { useSearch } = jiti(path.join(root, 'src/hooks/Search/useSearch.ts'))
-    source('src/hooks/Search/useSearch.ts', { useSearch: (...args) => { state = useSearch(...args); return state } })
+    stub('src/hooks/Search/useSearch.ts', { useSearch: (...args) => { state = useSearch(...args); return state } })
     const SearchComp = jiti(path.join(root, 'src/app/search/SearchComp.tsx')).default
     reactRoot = require('react-dom/client').createRoot(document.getElementById('root'))
     let counter = 0
@@ -104,8 +106,8 @@ async function withSearch(t, config, check) {
   } finally {
     t.mock.timers.reset()
     if (reactRoot) await React.act(async () => reactRoot.unmount())
-    for (const key of Object.keys(require.cache)) if (!cached.has(key)) delete require.cache[key]
-    for (const [key, value] of cached) require.cache[key] = value
+    for (const restore of restores) restore()
+    for (const key of Object.keys(require.cache)) if (!cached.has(key)) reloadModule(key)
     for (const [key, descriptor] of globals) {
       if (descriptor) Object.defineProperty(global, key, descriptor)
       else delete global[key]
