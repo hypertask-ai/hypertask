@@ -140,7 +140,6 @@ function fixture(kind, scenario) {
     "@/lib/realtime/server": { broadcastBoardChange: record("board", undefined), broadcastTaskChange: record("detail", undefined) },
     "@/utils/controllers/tasks/duedateQueue": queue, "../queues/duedateQueue": queue,
     "@/lib/queues/generateSummary": { default: record("summary", undefined) },
-    "../queues/FAST/generateSummary": { default: record("summary", undefined) },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertTaskToTurbopuffer: record("search", undefined), upsertCommentToTurbopuffer: record("comment-search", undefined) },
     "@/lib/ai/labelClassifier": { classifyNewTaskAiLabels: record("ai-labels", undefined) },
     "@/utils/controllers/assignees/autoAssignForSection": { autoAssignForSection: record("auto-assign", scenario.pendingAssignment ? "pending" : "ready") },

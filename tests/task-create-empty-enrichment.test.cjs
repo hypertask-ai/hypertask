@@ -232,7 +232,7 @@ function loadCreateRoute() {
     "@/utils/controllers/turbopuffer/turbopufferHelper": {
       upsertTaskToTurbopuffer: async () => undefined,
     },
-    "../queues/FAST/generateSummary": {
+    "@/lib/queues/generateSummary": {
       __esModule: true,
       default: async () => undefined,
     },
@@ -244,7 +244,6 @@ function loadCreateRoute() {
     },
   };
 
-  stubs["@/lib/queues/generateSummary"] = stubs["../queues/FAST/generateSummary"];
   stubs["./create-global-effects"] = execute(
     compile("src/lib/api/task-writes/create-global-effects.ts"), stubs,
   );
