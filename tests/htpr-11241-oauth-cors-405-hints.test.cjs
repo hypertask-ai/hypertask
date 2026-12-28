@@ -22,11 +22,11 @@ const proxy = loadModule("src/proxy.ts", {
 }).default;
 const send = (method, pathname) => proxy(new NextRequest(`${ORIGIN}${pathname}`, { method }));
 
-test("authorization-server metadata is readable from any origin unless its flag is off", async (t) => {
+test("authorization-server metadata is readable from any origin while its flag is on", async (t) => {
   t.mock.method(console, "warn", () => {});
   for (const [isFeatureEnabled, origin, methods] of [
     [async (key) => key === CORS_FLAG, "*", "GET, OPTIONS"],
-    [async () => { throw new Error("database unavailable"); }, "*", "GET, OPTIONS"],
+    [async () => { throw new Error("database unavailable"); }, null, null],
     [async () => false, null, null],
   ]) {
     const route = discovery(isFeatureEnabled);

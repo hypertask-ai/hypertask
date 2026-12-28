@@ -6,8 +6,8 @@ const openCorsHeaders = (method: 'GET' | 'POST') => ({
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, Accept, MCP-Protocol-Version',
 })
 
-export function openCorsPreflight(method: 'GET' | 'POST' = 'POST'): Response {
-  return new Response(null, { status: 204, headers: openCorsHeaders(method) })
+export function openCorsPreflight(): Response {
+  return new Response(null, { status: 204, headers: openCorsHeaders('POST') })
 }
 
 export function withOpenCors(response: NextResponse, method: 'GET' | 'POST' = 'POST'): NextResponse {
