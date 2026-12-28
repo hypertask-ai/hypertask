@@ -2,6 +2,7 @@
 import Unauthorized from "../unauthorized/page";
 import { createBoardReadinessRouteEntryId, flushBoardReadinessTrace, markBoardNetworkQueryPublished } from "@/lib/analytics/boardReadinessPhases";
 import { boardSwitchIntentHoldsAddressRepair } from "@/lib/analytics/boardSwitchLatency";
+import type { ProjectId } from "@/lib/ids";
 import { useLandingSection } from "./LandingPageSection";
 import type { SectionCompProps } from "./LandingPageSection";
 import FirstScreenMobileChrome from "@/components/Global/FirstScreenMobileChrome";
@@ -482,7 +483,7 @@ useEffect(() => {
 useEffect(() => {
   if (!searchParams || !slugs || surfaceInitializedFor !== surfaceInitializationKey) return;
   if (window.location.pathname.startsWith("/detail/") && window.history.state?.cachedTaskDetail) return;
-  if (boardSwitchIntentHoldsAddressRepair(Number(slugs))) return;
+  if (boardSwitchIntentHoldsAddressRepair(Number(slugs) as ProjectId)) return;
   if (addressNamesAnotherBoard(window.location, slugs)) return;
   const currentProject = data?.updatedProjects?.[projectIndex]
   const allViews = currentProject?.project_view?.allViews

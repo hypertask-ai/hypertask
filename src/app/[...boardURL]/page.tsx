@@ -121,7 +121,7 @@ export default async function Page(
   );
 
   if (!projectValidation.success || !projectValidation.project) {
-    await switchToSiblingAccount(userObj.id, buildCanonicalBoardUrl(String(slugs), searchParams));
+    await switchToSiblingAccount(userObj.id as UserId, buildCanonicalBoardUrl(String(slugs), searchParams));
     return <Unauthorized />;
   }
 

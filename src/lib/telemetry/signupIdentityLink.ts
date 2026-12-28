@@ -48,7 +48,7 @@ export async function recordSignupIdentityLink(
     if (!isNewUser) return null;
     const decision: SignupLinkDecision = context && strictestConsent("all", cookieHeader) !== "all"
       ? { link: false, reason: "consent_withdrawn", attribution: {}, attributionStatus: "withheld" }
-      : decideSignupIdentityLink(userId, context);
+      : decideSignupIdentityLink(userId as UserId, context);
     if (decision.link) {
       let row;
       try {

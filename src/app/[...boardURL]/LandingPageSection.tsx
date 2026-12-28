@@ -30,6 +30,7 @@ import { buildBoardDocumentTitle } from "@/lib/boardDocumentTitle";
 
 import { completeBoardReadinessTrace, emitBoardReadinessAfterPaint, markBoardReadinessPhase } from "@/lib/analytics/boardReadinessPhases";
 import { markBoardSwitchIntent, resolveBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
+import type { ProjectId } from "@/lib/ids";
 export const useLandingSection = ({
   _notifications,
   _allProjects,
@@ -180,7 +181,7 @@ const handleBoardChange = (idx:number) => {
   if (favoritesindex<0)return ;
   const index = projects.findIndex((project: { id: number; })=>project.id===favorites[favoritesindex].projectId)
   if (index < 0) return;
-  markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: favorites[favoritesindex].projectId })
+  markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: favorites[favoritesindex].projectId as ProjectId })
   return handleStateChangesOnBoardChange(index)
   }
 

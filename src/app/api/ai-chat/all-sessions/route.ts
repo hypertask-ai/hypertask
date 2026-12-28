@@ -146,7 +146,7 @@ export async function GET(request: NextRequest) {
         : NextResponse.json({ success: false, error: "Session not found" }, { status: 404 });
     }
 
-    const limited = await checkRestRateLimit(userId, "read");
+    const limited = await checkRestRateLimit(userId as UserId, "read");
     if (limited) return limited;
 
 

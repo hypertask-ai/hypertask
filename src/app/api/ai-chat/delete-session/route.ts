@@ -1,5 +1,6 @@
 import { chatAudienceWhere } from "@/lib/agents/chatContentScope";
 import { checkRestRateLimit } from "@/lib/api/rateLimit";
+import type { UserId } from "@/lib/ids";
 import { loadCurrentUser } from "@/lib/auth/currentUser";
 import prisma from "@/lib/prisma";
 import { deleteTaskAttachmentFromS3 } from "@/lib/storage/uploadTaskAttachmentToS3";
@@ -40,7 +41,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     if (currentUser) {
-      const limited = await checkRestRateLimit(currentUser.userId, "write");
+      const limited = await checkRestRateLimit(currentUser.userId as UserId, "write");
       if (limited) return limited;
     }
 

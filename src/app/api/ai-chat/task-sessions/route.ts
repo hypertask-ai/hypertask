@@ -1,5 +1,6 @@
 import { chatAudienceWhere } from "@/lib/agents/chatContentScope";
 import { checkRestRateLimit } from "@/lib/api/rateLimit";
+import type { UserId } from "@/lib/ids";
 import { loadCurrentUser } from "@/lib/auth/currentUser";
 import prisma from "@/lib/prisma";
 import { isValidUser } from "@/utils/edgeHelpers";
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (currentUser) {
-      const limited = await checkRestRateLimit(currentUser.userId, "read");
+      const limited = await checkRestRateLimit(currentUser.userId as UserId, "read");
       if (limited) return limited;
     }
 
