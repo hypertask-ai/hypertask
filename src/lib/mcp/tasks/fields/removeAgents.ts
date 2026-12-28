@@ -1,3 +1,4 @@
+import type { ProjectId } from '@/lib/ids';
 import prisma from '@/lib/prisma';
 import { agentIdSchema, userIdSchema, type AgentId } from '@/lib/identity';
 import { boardAgentVisibilityWhere } from '@/lib/agents/visibility';
@@ -24,7 +25,7 @@ export async function resolveRemovalAgentIds(context: TaskUpdateFieldContext, ta
     if (requestBody.sectionId && sectionInfo?.projectId !== task.projectId) {
         await updateTaskSection(context, task);
     }
-    await resolveLabelIds(task.projectId, [
+    await resolveLabelIds(task.projectId as ProjectId, [
         ...(requestBody.labels ?? []), ...(requestBody.add_labels ?? []),
         ...(requestBody.remove_labels ?? []), ...(requestBody.skip_if_labels_present ?? []),
     ]);

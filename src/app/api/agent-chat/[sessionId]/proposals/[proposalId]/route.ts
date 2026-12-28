@@ -1,3 +1,4 @@
+import type { ProjectId, SectionId, UserId } from "@/lib/ids";
 import { z } from "zod";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
@@ -188,9 +189,9 @@ async function confirmProposal(
       return fail("This agent may only read, so it cannot create tickets", 403);
     }
     const sectionCheck = await getSectionForTask(
-      proposal.targetProjectId,
-      proposal.targetSectionId,
-      userId
+      proposal.targetProjectId as ProjectId,
+      proposal.targetSectionId as SectionId,
+      userId as UserId
     );
     if (sectionCheck.error) {
       return fail(sectionCheck.error.message, sectionCheck.error.status);

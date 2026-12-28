@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, SectionId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { createSection, updateSection, deleteSection } from "@/lib/mcp/sections/services";
@@ -41,10 +42,10 @@ export function createSectionTool(context: ToolContext) {
             return { success: false, error: "title is required to create a section" };
           }
           const result = await createSection({
-            projectId: input.project_id,
+            projectId: input.project_id as ProjectId,
             title,
-            userId: user.id,
-            afterSectionId: input.after_section_id,
+            userId: user.id as UserId,
+            afterSectionId: input.after_section_id as SectionId | undefined,
           });
           if (!result.success) {
             return {
@@ -76,9 +77,9 @@ export function createSectionTool(context: ToolContext) {
             return { success: false, error: "title is required to rename a section" };
           }
           const result = await updateSection({
-            projectId: input.project_id,
-            sectionId: input.section_id,
-            userId: user.id,
+            projectId: input.project_id as ProjectId,
+            sectionId: input.section_id as SectionId,
+            userId: user.id as UserId,
             title,
           });
           if (!result.success) {
@@ -177,10 +178,10 @@ export function createSectionTool(context: ToolContext) {
             }
           }
           const result = await deleteSection({
-            projectId: input.project_id,
-            sectionId: input.section_id,
-            userId: user.id,
-          }, actingAgentId);
+            projectId: input.project_id as ProjectId,
+            sectionId: input.section_id as SectionId,
+            userId: user.id as UserId,
+          }, actingAgentId as AgentId | null | undefined);
           if (!result.success) {
             return {
               success: false,

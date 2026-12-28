@@ -1,4 +1,5 @@
-import type { ProjectId, SectionId } from '@/lib/ids'
+import type { AgentId, ProjectId, SectionId, UserId } from '@/lib/ids'
+import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { parseInt32IdOrNaN } from '@/lib/mcp/parseInt32Id'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
@@ -9,6 +10,8 @@ import prisma from '@/lib/prisma'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { updateSection, deleteSection } from '@/lib/mcp/sections/services'
 import { broadcastBoardChange } from '@/lib/realtime/server'
+
+type SectionWriteContext = McpAuthContext & { user: { id: UserId }; agentId: AgentId | null }
 
 export interface SectionListItem {
   id: number
@@ -31,7 +34,7 @@ export async function PATCH(
   try {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
-    const ctx = await validateMcpAuth(request)
+    const ctx = await validateMcpAuth(request) as SectionWriteContext | null
 
     if (!ctx) {
       return NextResponse.json(
@@ -48,8 +51,8 @@ export async function PATCH(
       if (roleError) return roleError
     }
     const user = ctx.user;
-    const projectId: ProjectId | number = parseInt32IdOrNaN(params.projectId)
-    const sectionId: SectionId | number = parseInt32IdOrNaN(params.sectionId)
+    const projectId = parseInt32IdOrNaN(params.projectId) as ProjectId
+    const sectionId = parseInt32IdOrNaN(params.sectionId) as SectionId
 
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
@@ -100,7 +103,7 @@ export async function PATCH(
     const title = typeof body?.title === 'string' ? body.title.trim() : undefined
     const moveAfterSectionId =
       body?.move_after_section_id != null
-        ? parseInt32IdOrNaN(body.move_after_section_id)
+        ? parseInt32IdOrNaN(body.move_after_section_id) as SectionId
         : undefined
 
     const isDoneProvided = typeof body === 'object' && body !== null && 'is_done' in body
@@ -240,7 +243,7 @@ export async function DELETE(
   try {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
-    const ctx = await validateMcpAuth(request)
+    const ctx = await validateMcpAuth(request) as SectionWriteContext | null
 
     if (!ctx) {
       return NextResponse.json(
@@ -257,8 +260,8 @@ export async function DELETE(
       if (roleError) return roleError
     }
     const user = ctx.user;
-    const projectId: ProjectId | number = parseInt32IdOrNaN(params.projectId)
-    const sectionId: SectionId | number = parseInt32IdOrNaN(params.sectionId)
+    const projectId = parseInt32IdOrNaN(params.projectId) as ProjectId
+    const sectionId = parseInt32IdOrNaN(params.sectionId) as SectionId
 
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(

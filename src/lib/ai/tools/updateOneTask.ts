@@ -15,7 +15,7 @@ import { taskDetailInclude } from "@/lib/mcp/tasks/mappers";
 import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server";
 import { buildMcpTaskUrl } from "@/lib/mcp/boards/links";
 
-import type { SectionId } from "@/lib/ids";
+import type { ProjectId, SectionId, TaskId } from "@/lib/ids";
 import { ResolveTaskForToolResult, resolveTaskForTool } from "@/lib/ai/tools/execution";
 import { buildActivityUser, applyPriorityUpdate, applyEstimateUpdate, sanitizeForJson, mapTaskToDetail } from "@/lib/ai/tools/helpers";
 
@@ -242,12 +242,12 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
       photoURL: userObj.photoURL,
     };
     if (input.labels !== undefined) {
-      await setTaskLabels(task.id, task.projectId, input.labels, labelActor);
+      await setTaskLabels(task.id as TaskId, task.projectId as ProjectId, input.labels, labelActor);
     }
     if (input.add_labels !== undefined || input.remove_labels !== undefined) {
       await mutateTaskLabels(
-        task.id,
-        task.projectId,
+        task.id as TaskId,
+        task.projectId as ProjectId,
         { add: input.add_labels, remove: input.remove_labels, ...(guards ? { onlyIfUnedited: true } : {}) },
         labelActor
       );
