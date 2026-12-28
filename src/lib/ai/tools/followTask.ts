@@ -3,6 +3,7 @@ import { z } from "zod";
 import { TOOL_TASK_ID_DESCRIPTION } from "@/lib/ai/tools/constants";
 import { withToolErrors, resolveTaskForTool } from "@/lib/ai/tools/execution";
 import { setTaskTracking } from "@/lib/tasks/taskTracking";
+import type { AgentId, TaskId } from "@/lib/ids";
 
 import type { ToolContext } from "./context";
 
@@ -35,10 +36,10 @@ export function createFollowTaskTool(context: ToolContext) {
         }
         const result = await setTaskTracking({
           action: input.action,
-          taskId: taskResult.task.id,
+          taskId: taskResult.task.id as TaskId,
           remindAt: input.remind_at,
           currentUser: { id: user.id },
-          agentId: actingAgentId,
+          agentId: actingAgentId as AgentId | null | undefined,
           teamScope,
         });
         if ("message" in result.body) {
