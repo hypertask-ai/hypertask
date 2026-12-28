@@ -109,7 +109,7 @@ test("role and label lookups overlap the board check and keep its errors first",
 });
 
 test("team area checks keep their order when the flag is on", async () => {
-  const { readTeamArea } = loadAreas(true, { project: { findFirst: async () => null } });
+  const { readTeamArea } = loadAreas(true, { project: { findFirst: async () => null }, section: { findFirst: async () => null } });
   const scope = { section: "board-general", projectId: 15 };
   await assert.rejects(readTeamArea(OWNER, { section: "board-general" }, area("column", "bad")), /Select a board first/);
   await assert.rejects(readTeamArea(OWNER, scope, area("column", "bad")), /Choose a listed item/);
