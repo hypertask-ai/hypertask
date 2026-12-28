@@ -13,7 +13,7 @@ test("every assignment activity snapshot preserves the user profile photo", () =
   const assignmentSource = read(
     "src/utils/controllers/assignees/assign.ts"
   );
-  const globalCreateSource = read("src/pages/api/tasks/createGlobally.ts");
+  const globalCreateSource = read("src/app/api/tasks/createGlobally/route.ts");
   const taskDetailLoadSource = read(
     "src/utils/controllers/taskDetail/load.ts"
   );

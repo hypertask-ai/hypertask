@@ -6,6 +6,7 @@ const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 const { loadSharedRoute } = require("./helpers/groupb-route.cjs");
+const { withNativeGet } = require("./helpers/app-route-pages.cjs");
 
 const root = path.resolve(__dirname, "..");
 
@@ -251,11 +252,18 @@ function loadCreateRoute() {
     compile("src/lib/api/task-writes/create-global.ts"), stubs,
   );
 
+  let createHandler;
+  stubs["@/lib/api/task-writes/read-query"] = execute(compile("src/lib/api/task-writes/read-query.ts"), {});
+  stubs["@/lib/api/task-writes/appRoute"] = {
+    appTaskWriteHandlers: (routes) => {
+      createHandler = sharedRoute.taskWriteHandler(routes);
+      return {};
+    },
+  };
+  const route = execute(compile("src/app/api/tasks/createGlobally/route.ts"), stubs);
+
   return {
-    handler: execute(
-      compile("src/pages/api/tasks/createGlobally.ts"),
-      stubs,
-    ).default,
+    handler: withNativeGet(createHandler, route),
     calls,
     background,
     createdTaskData,
