@@ -9,7 +9,8 @@ const { withSchemaExtensions } = require("./helpers/schema-extensions.cjs");
 
 const root = path.resolve(__dirname, "..");
 
-const PG_IMAGE = process.env.HTPR_PG_IMAGE || "ghcr.io/hypertask-ai/ci-postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea";
+const mirror = require(path.join(root, ".github/ci-images.json")).find((entry) => entry.image === "postgres" && entry.tag === "16-alpine");
+const PG_IMAGE = process.env.HTPR_PG_IMAGE || `${mirror.source}:${mirror.tag}@${mirror.digest}`;
 const PG_USER = "ht";
 const PG_PASSWORD = "ht";
 const PG_DB = "ht_test";
@@ -356,6 +357,28 @@ test("the helper holds a real two-int advisory lock on the task's own key", asyn
   );
   assert.equal(Number(lock.classid), writeLocks.TASK_INBOX_REMINDER_LOCK_CLASS);
   assert.equal(Number(lock.objid), task.id);
+});
+
+test("withTaskReminderLock takes the inbox reminder lock inside the caller's transaction", async (t) => {
+  if (state.skipReason) return t.skip(state.skipReason);
+
+  const { prisma, writeLocks } = state;
+  const { task } = await seedTask();
+
+  const held = await prisma.$transaction((tx) =>
+    writeLocks.withTaskReminderLock(tx, task.id, async (lockedTx) => {
+      assert.equal(lockedTx, tx);
+      return lockedTx.$queryRaw`
+        SELECT classid, objid, objsubid
+        FROM pg_locks
+        WHERE locktype = 'advisory' AND pid = pg_backend_pid()`;
+    }),
+  );
+
+  assert.deepEqual(
+    held.map((lock) => [Number(lock.classid), Number(lock.objid), Number(lock.objsubid)]),
+    [[writeLocks.TASK_INBOX_REMINDER_LOCK_CLASS, task.id, 2]],
+  );
 });
 
 test("canary: the SQL the helper executes still narrows both args with ::int", async (t) => {

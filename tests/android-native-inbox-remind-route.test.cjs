@@ -23,7 +23,6 @@ test('native archive route validates reminder bounds and persists atomically', (
   assert.match(route, /MAX_NOTIFICATION_IDS = 100/)
   assert.match(route, /MAX_REMINDER_DELAY_MS/)
   assert.match(route, /prisma\.\$transaction/)
-  assert.match(route, /pg_advisory_xact_lock/)
   assert.match(route, /invokeCondition: 'DurationComplete'/)
   assert.match(route, /projectId: item\.projectId!/)
 })
