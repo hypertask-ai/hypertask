@@ -8,7 +8,10 @@ export const POST = wrapMcpRoute(async (request: NextRequest) => {
   if (limited) return limited;
   const ctx = await validateMcpRouteAuth(request);
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const input = createBoardAccessRequestSchema.safeParse(await request.json().catch(() => null));
+  const input = createBoardAccessRequestSchema.safeParse(await request.json().catch((error: unknown) => {
+    console.warn("[mcp/agents/board-access-requests] Could not parse the request", error instanceof Error ? error.name : "unknown");
+    return null;
+  }));
   if (!input.success) {
     await recordBoardAccessDenial({ userId: ctx.user.id, agentId: ctx.agentId, credential: "agent_bearer" }, "create", "invalid_input");
     return NextResponse.json({ error: "Expected project_id and a plain text reason (1–1000 characters)" }, { status: 400 });
