@@ -12,6 +12,7 @@ import {
   CORE_SMOKE_RUN_ID_PATTERN,
   CORE_SMOKE_TASK_TITLE,
   runCoreActionsSmoke,
+  type CoreActionsFixture,
 } from "@/lib/productionSmoke/coreActions";
 import { SESSION_COOKIE, signSession } from "@/lib/auth/session";
 import {
@@ -153,7 +154,7 @@ export async function POST(request: NextRequest) {
       signal,
       fixture: { projectId, taskId, baseSectionId, altSectionId, userId: user.id,
         userDisplayName: user.displayName?.trim() || "Core smoke user",
-        agentId: agent.id, agentDisplayName: agent.displayName },
+        agentId: agent.id, agentDisplayName: agent.displayName } as CoreActionsFixture,
       runId,
     });
 

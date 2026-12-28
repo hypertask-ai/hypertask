@@ -2,7 +2,7 @@ import { assertAgentBoardInviteScope } from "@/lib/mcp/agents/delegatedAccess";
 import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import type { Prisma } from "@prisma/client";
 import { enqueueOutsideSaveAndProcessSoon, processAnalyticsIntentSoon } from "@/lib/telemetry/analyticsIntents";
-import { enqueueInviteSent, enqueueMemberJoined } from "@/lib/telemetry/inviteAnalytics";
+import { enqueueInviteSent, enqueueMemberJoined, type Invitation } from "@/lib/telemetry/inviteAnalytics";
 import { NextApiHandler, NextApiRequest, NextApiResponse } from "next";
 import { LogType, Status } from "@prisma/client";
 import { CreateLogInput, IMember, IViewType } from "@/models/model";
@@ -207,7 +207,7 @@ async function sendInviteToNonMember(
     title: invite.project.title ?? "",
     link: inviteLink,
   });
-  if (sent) await enqueueOutsideSaveAndProcessSoon(() => enqueueInviteSent(prisma, invite, "email", invite.userId));
+  if (sent) await enqueueOutsideSaveAndProcessSoon(() => enqueueInviteSent(prisma, invite as typeof invite & Invitation, "email", invite.userId));
 }
 
 export const generateInviteLink = async (
@@ -320,7 +320,7 @@ const sendInviteToAlreadyExistingMember = async (
           user: true,
         },
       });
-      const analyticsKey = await enqueueMemberJoined(tx, member.id, user.id, projectId, null, inviterUserId);
+      const analyticsKey = await enqueueMemberJoined(tx, member.id, user.id as UserId, projectId as ProjectId, null, inviterUserId);
       return { member, analyticsKey };
     }, actingAgentId ? { isolationLevel: "Serializable" } : undefined);
     processAnalyticsIntentSoon(analyticsKey);

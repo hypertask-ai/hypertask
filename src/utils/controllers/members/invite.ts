@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { processAnalyticsIntentSoon } from "@/lib/telemetry/analyticsIntents";
 import { enqueueMemberJoined } from "@/lib/telemetry/inviteAnalytics";
 import { LogType, Prisma, PrismaClient, Status } from "@prisma/client";
@@ -223,7 +224,7 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                                     project: { include: { team: true } }
                                 }
                             });
-                            const analyticsKey = await enqueueMemberJoined(tx, createdMember.id, userId, projectId, fetchedInvite.id, fetchedInvite.userId);
+                            const analyticsKey = await enqueueMemberJoined(tx, createdMember.id, userId as UserId, projectId as ProjectId, fetchedInvite.id, fetchedInvite.userId);
                             assertHeld();
                             return {
                                 value: {
@@ -419,7 +420,7 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                                     }
                                 })
 
-                                const analyticsKey = await enqueueMemberJoined(tx, member.id, userId, projectId, fetchedInvite.id, fetchedInvite.userId);
+                                const analyticsKey = await enqueueMemberJoined(tx, member.id, userId as UserId, projectId as ProjectId, fetchedInvite.id, fetchedInvite.userId);
                                 return { member, analyticsKey };
                             });
                             member = joined.member;
