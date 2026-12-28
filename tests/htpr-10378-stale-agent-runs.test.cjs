@@ -8,7 +8,7 @@ const AGENT_A = "11111111-1111-4111-8111-111111111111", AGENT_B = "22222222-2222
 const HOUR = 60 * 60 * 1000;
 const noop = async () => {};
 const jsonRes = { NextResponse: { json: (body, init = {}) => ({ body, status: init.status ?? 200 }) } };
-const FLAGS = { "@/lib/flags": { HTPR_10378_STALE_AGENT_RUN_CLEANUP_FLAG: "htpr-10378-stale-agent-run-cleanup", ...stubFlags({ "htpr-10378-stale-agent-run-cleanup": true }) } };
+const FLAGS = { "@/lib/flags": stubFlags({}) };
 
 function webhookOutbox(state) {
   const lookups = [], stopped = [], published = [];

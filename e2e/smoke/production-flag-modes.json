@@ -12,7 +12,6 @@
     "htpr-10317-guest-cleanup-trashed-rows": "EVERYONE",
     "htpr-10374-cancel-all-plans": "OWNER_AND_QA",
     "htpr-10376-lock-agent-oauth-scope": "EVERYONE",
-    "htpr-10378-stale-agent-run-cleanup": "EVERYONE",
     "htpr-10381-reminders-trash-filter": "EVERYONE",
     "htpr-10388-byok-openai-embeddings": "OWNER_AND_QA",
     "htpr-10417-sidebar-onboarding": "OWNER_AND_QA",
