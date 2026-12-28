@@ -25,6 +25,7 @@ import {
 } from "../turbopuffer/turbopufferHelper";
 import { autoAssignForSection } from "../assignees/autoAssignForSection";
 import { scheduleClassifyTaskAiLabels } from "@/lib/ai/labelClassifier";
+import type { AgentId, ProjectId, TaskId } from "@/lib/ids";
 import { sectionIsDone, spawnNextRecurrence } from "./spawnRecurrence";
 import { scheduleAgentFirstTaskEmail } from "../notifications/agentFirstTaskEmail";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -658,7 +659,7 @@ export async function updateTaskSingle(
           taskBeforeWrite.description);
     scheduleTaskSummaryGeneration(taskSummaryOptions(newTask.id, agentId, taskBeforeWrite.userId, requestedMutation, titleChanged, descriptionChanged));
     if (titleChanged || descriptionChanged) {
-      scheduleClassifyTaskAiLabels(task.id, task.projectId, agentId);
+      scheduleClassifyTaskAiLabels(task.id as TaskId, task.projectId as ProjectId, agentId as AgentId | null | undefined);
     }
     return committedResult;
     });

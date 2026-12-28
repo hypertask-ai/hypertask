@@ -12,7 +12,7 @@ import {
   publishAgentWebhookDeliveries,
 } from '@/lib/agentWebhooks/outbox';
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-import type { ProjectId, TaskId } from "@/lib/ids";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import type { IUser } from "@/models/model";
 
 export const runtime = "nodejs";
@@ -77,7 +77,7 @@ const createLabel: TaskWriteRoute = async (request) => {
         const createdLabel= await prisma.label.create({
             data: { value, projectId, ai_prompt: aiPrompt },
         })
-        if (aiPrompt) scheduleBackfillAiLabel(createdLabel.id, userRow.id)
+        if (aiPrompt) scheduleBackfillAiLabel(createdLabel.id, userRow.id as UserId)
         void broadcastBoardChange(projectId, { originUserId: userObj.id })
         return NextResponse.json(createdLabel)
     }
@@ -139,7 +139,7 @@ const createLabel: TaskWriteRoute = async (request) => {
         return { createdLabel, taskLabels, agentWebhookDeliveryIds };
       });
 
-    if (aiPrompt) scheduleBackfillAiLabel(createdLabel.id, userRow.id)
+    if (aiPrompt) scheduleBackfillAiLabel(createdLabel.id, userRow.id as UserId)
 
     try {
       await publishAgentWebhookDeliveries(agentWebhookDeliveryIds);

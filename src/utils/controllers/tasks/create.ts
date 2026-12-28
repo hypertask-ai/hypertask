@@ -8,6 +8,7 @@ import prisma from "@/lib/prisma";
 import { logPersonal } from "@/utils/controllers/logs/quietPersonalLog";
 import { waitUntil } from "@vercel/functions";
 import { scheduleClassifyNewTaskAiLabels } from "@/lib/ai/labelClassifier";
+import type { ProjectId, TaskId } from "@/lib/ids";
 import { getNextUniqueTaskIndex } from "./getNextUniqueTaskIndex";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { ArchivedBoardTicketError, assertBoardTakesNewTickets } from "@/utils/controllers/projects/archivedBoardTickets";
@@ -217,7 +218,7 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                 const { upsertTaskToTurbopuffer } = await import("@/utils/controllers/turbopuffer/turbopufferHelper");
                 await upsertTaskToTurbopuffer(task.id);
             })().catch((error) => console.error("[task-create] search indexing failed", { taskId: task.id, error })));
-            scheduleClassifyNewTaskAiLabels(task.id, projectId)
+            scheduleClassifyNewTaskAiLabels(task.id as TaskId, projectId as ProjectId)
 
             const autoAssigned = await autoAssignForSection({
                 taskId: task.id,

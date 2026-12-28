@@ -46,15 +46,29 @@ export type LabelClassifierTask = {
   description: string;
 };
 
+type ClassificationSnapshot = { inputHash: string; assigned: boolean };
+
+type ClassifiableTask = {
+  id: TaskId;
+  title: string;
+  description: string | null;
+  userId: UserId;
+  agentId: AgentId | null;
+  projectId: ProjectId;
+  updatedAt: Date | null;
+  description_: { content: string } | null;
+  project: { teamId: TeamId | null };
+};
+
 export async function classifyTaskAgainstLabels(
   task: LabelClassifierTask,
   definitions: AiLabelDefinition[],
   tags?: {
-    userId?: UserId | number | null;
-    projectId?: ProjectId | number | null;
-    teamId?: TeamId | string | null;
-    taskId?: TaskId | number | null;
-    agentId?: AgentId | string | null;
+    userId?: UserId | null;
+    projectId?: ProjectId | null;
+    teamId?: TeamId | null;
+    taskId?: TaskId | null;
+    agentId?: AgentId | null;
   }
 ): Promise<string[] | null> {
   if (definitions.length === 0) return [];
@@ -153,14 +167,14 @@ export async function applyAiLabelVerdict({
   contentHash,
   classificationSnapshot,
 }: {
-  taskId: TaskId | number;
-  projectId: ProjectId | number;
+  taskId: TaskId;
+  projectId: ProjectId;
   definitions: AiLabelDefinition[];
   matchingLabelIds: string[];
   actor: IUser;
   snapshotAt: Date;
   contentHash?: string;
-  classificationSnapshot?: { inputHash: string; assigned: boolean };
+  classificationSnapshot?: ClassificationSnapshot;
 }) {
   const [currentTask, currentLabels] = await Promise.all([
     prisma.task.findFirst({
@@ -353,8 +367,8 @@ export async function applyAiLabelVerdict({
 }
 
 export async function classifyLabelItemInstantly(
-  taskId: TaskId | number,
-  projectId: ProjectId | number,
+  taskId: TaskId,
+  projectId: ProjectId,
   definitions: AiLabelDefinition[],
 ) {
   const task = await prisma.task.findFirst({
@@ -371,7 +385,7 @@ export async function classifyLabelItemInstantly(
       description_: { select: { content: true } },
       project: { select: { teamId: true } },
     },
-  });
+  }) as ClassifiableTask | null;
   if (!task?.updatedAt) return;
   await classifyTaskWithDefinitions({
     task,
@@ -388,20 +402,11 @@ async function classifyTaskWithDefinitions({
   snapshotAt,
   classificationSnapshot,
 }: {
-  task: {
-    id: number;
-    title: string;
-    description: string | null;
-    userId: UserId | number;
-    agentId: AgentId | string | null;
-    projectId: ProjectId | number;
-    description_: { content: string } | null;
-    project: { teamId: TeamId | string | null };
-  };
+  task: ClassifiableTask;
   definitions: AiLabelDefinition[];
   actor: IUser;
   snapshotAt: Date;
-  classificationSnapshot?: { inputHash: string; assigned: boolean };
+  classificationSnapshot?: ClassificationSnapshot;
 }) {
   const matchingLabelIds = await classifyTaskAgainstLabels(
     {
@@ -435,7 +440,7 @@ async function classifyTaskWithDefinitions({
   });
 }
 
-export async function classifyNewTaskAiLabels(taskId: TaskId | number, projectId: ProjectId | number) {
+export async function classifyNewTaskAiLabels(taskId: TaskId, projectId: ProjectId) {
   const labelsPickedByCreator = await prisma.taskLabel.findMany({
     where: { taskId },
     select: { labelId: true },
@@ -448,23 +453,23 @@ export async function classifyNewTaskAiLabels(taskId: TaskId | number, projectId
   );
 }
 
-export function scheduleClassifyTaskAiLabels(taskId: TaskId | number, projectId: ProjectId | number, agentId?: AgentId | string | null) {
+export function scheduleClassifyTaskAiLabels(taskId: TaskId, projectId: ProjectId, agentId?: AgentId | null) {
   waitUntil(classifyTaskAiLabels(taskId, projectId, new Set(), { agentId }).catch(console.error));
 }
 
-export function scheduleClassifyNewTaskAiLabels(taskId: TaskId | number, projectId: ProjectId | number) {
+export function scheduleClassifyNewTaskAiLabels(taskId: TaskId, projectId: ProjectId) {
   waitUntil(classifyNewTaskAiLabels(taskId, projectId).catch(console.error));
 }
 
-export function scheduleBackfillAiLabel(labelId: string, userId?: UserId | number) {
+export function scheduleBackfillAiLabel(labelId: string, userId?: UserId) {
   waitUntil(backfillAiLabel(labelId, userId).catch(console.error));
 }
 
 export async function classifyTaskAiLabels(
-  taskId: TaskId | number,
-  projectId: ProjectId | number,
+  taskId: TaskId,
+  projectId: ProjectId,
   labelIdsLeftToCreator: ReadonlySet<string> = new Set(),
-  trigger?: { agentId?: AgentId | string | null; skipAgentCreated?: boolean },
+  trigger?: { agentId?: AgentId | null; skipAgentCreated?: boolean },
 ) {
   if (trigger?.agentId) return;
   const labels = await prisma.label.findMany({
@@ -490,7 +495,7 @@ export async function classifyTaskAiLabels(
       description_: { select: { content: true } },
       project: { select: { teamId: true } },
     },
-  });
+  }) as ClassifiableTask | null;
   if (!task?.updatedAt) return;
   if (trigger?.skipAgentCreated && task.agentId) return;
 
@@ -503,18 +508,9 @@ export async function classifyTaskAiLabels(
 }
 
 async function trySmartLabelBatch(
-  userId: UserId | number | undefined,
+  userId: UserId | undefined,
   label: { id: string; prompt: string },
-  tasks: Array<{
-    id: number;
-    title: string;
-    description: string | null;
-    projectId: ProjectId | number;
-    updatedAt: Date | null;
-    description_: { content: string } | null;
-    project: { teamId: TeamId | string | null };
-    classificationSnapshot?: { inputHash: string; assigned: boolean };
-  }>,
+  tasks: Array<ClassifiableTask & { classificationSnapshot?: ClassificationSnapshot }>,
 ): Promise<boolean> {
   try {
     if (userId == null || !(await batchBackgroundAiEnabled(userId))) return false;
@@ -557,7 +553,7 @@ async function trySmartLabelBatch(
   }
 }
 
-export async function backfillAiLabel(labelId: string, userId?: UserId | number) {
+export async function backfillAiLabel(labelId: string, userId?: UserId) {
   const label = await prisma.label.findUnique({
     where: { id: labelId },
     select: { id: true, projectId: true, ai_prompt: true },
@@ -581,9 +577,9 @@ export async function backfillAiLabel(labelId: string, userId?: UserId | number)
       description_: { select: { content: true } },
       project: { select: { teamId: true } },
     },
-  });
+  }) as ClassifiableTask[];
   const definition = { labelId: label.id, prompt };
-  let tasks: Array<(typeof candidates)[number] & { classificationSnapshot?: { inputHash: string; assigned: boolean } }> = candidates;
+  let tasks: Array<ClassifiableTask & { classificationSnapshot?: ClassificationSnapshot }> = candidates;
   if (candidates.length) {
     const taskIds = candidates.map(({ id }) => id);
     const [records, assignments] = await Promise.all([

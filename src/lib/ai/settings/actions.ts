@@ -60,7 +60,7 @@ export async function readSettingsPage(userId: UserId | number, scope: SettingsS
     if (!project) throw new Error("Board not found or access denied.");
     return { board: project.title, ownerId: project.ownerId, canChangeRoles: project.ownerId === userId, members: project.members, ...settledValue(teamRead) };
   }
-  const teamPage = await readTeamAreaPage(userId, scope);
+  const teamPage = await readTeamAreaPage(userId as UserId, scope);
   if (teamPage) return teamPage;
   return { manualOnly: true };
 }
@@ -95,7 +95,7 @@ export async function readSettingChange(userId: UserId | number, scope: Settings
       value: notificationCellValue(settings.notificationMatrix, settings.notificationPreference ?? "all", change.category, change.channel),
     };
   }
-  if (change.kind === "team-area") return readTeamArea(userId, scope, change);
+  if (change.kind === "team-area") return readTeamArea(userId as UserId, scope, change);
   const page = await readSettingsPage(userId, scope);
   if (!("canChangeRoles" in page) || !page.canChangeRoles) throw new Error("Only the board owner can change member roles. Open Board settings, Members.");
   if (change.targetUserId === userId || change.targetUserId === page.ownerId) throw new Error("You cannot change your own role or the board owner's role.");
@@ -112,13 +112,13 @@ export async function applySettingChange(proposal: SettingProposal, undo: boolea
   const next = undo ? proposal.before : proposal.after;
   const change = proposal.change;
   const receipt = operation
-    ? { id: operation.id, userId: proposal.userId, proposalId: proposal.id, action: operation.action }
+    ? { id: operation.id, userId: proposal.userId as UserId, proposalId: proposal.id, action: operation.action }
     : undefined;
   if (change.kind === "team-area") {
     assertSettingPage(scope, change);
-    const current = await readTeamAreaState(proposal.userId, scope, change);
+    const current = await readTeamAreaState(proposal.userId as UserId, scope, change);
     if (current.value !== expected) throw new SettingChangeRejectedError("This setting changed since the preview. Ask for a fresh proposal.");
-    const snapshot = await applyTeamArea(proposal.userId, scope, change, expected as boolean, next as boolean, receipt, undo ? proposal.columnVisibilitySnapshot : undefined, current);
+    const snapshot = await applyTeamArea(proposal.userId as UserId, scope, change, expected as boolean, next as boolean, receipt, undo ? proposal.columnVisibilitySnapshot : undefined, current);
     if (snapshot) proposal.columnVisibilitySnapshot = snapshot;
     if (change.area === "column" && scope.projectId) void broadcastBoardChange(scope.projectId, { originUserId: proposal.userId });
     return {};
