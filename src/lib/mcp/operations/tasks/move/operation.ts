@@ -291,7 +291,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const targetAccess = await validateProjectAccess(target_project_id, user.id, ctx.agentId, ctx.teamScope, { refuseArchivedBoard: true });
+    const targetAccess = await validateProjectAccess(target_project_id as ProjectId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope, { refuseArchivedBoard: true });
     if (targetAccess.error) {
       return NextResponse.json(
         {

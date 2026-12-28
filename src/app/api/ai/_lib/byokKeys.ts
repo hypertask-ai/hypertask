@@ -505,7 +505,7 @@ export async function getTeamGatewayApiKey(lookup?: ByokLookupContext) {
 async function internalCompAnthropicCredit(lookup?: ByokLookupContext, modelId?: string, plan?: AiDefaultModelContext["plan"]) {
   const teamId = await resolveLookupTeamId(lookup);
   const enabled = await import("@/app/api/ai/_lib/internalCompAnthropicFirst")
-    .then(({ internalCompAnthropicFirstEnabled }) => internalCompAnthropicFirstEnabled(teamId, lookup?.userId ?? undefined))
+    .then(({ internalCompAnthropicFirstEnabled }) => internalCompAnthropicFirstEnabled(teamId as TeamId | null, lookup?.userId as UserId | null | undefined ?? undefined))
     .catch(() => false);
   if (!enabled || (await resolveForcedTeamKey(lookup))) return null;
   const funding = await getTeamGatewayFunding(lookup);
