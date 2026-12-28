@@ -37,9 +37,9 @@ async function setReaction(
 ): Promise<CommentReactionResult> {
   const webhookInput = {
     commentId: target.commentId,
-    reactorUserId: userId,
+    reactorUserId: userId as UserId,
     reactorIsAgent: Boolean(agentId),
-    reactorAgentId: agentId ?? null,
+    reactorAgentId: agentId as AgentId | null ?? null,
     emoji,
     added: active,
   };

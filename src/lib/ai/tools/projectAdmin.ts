@@ -156,7 +156,7 @@ export function createProjectAdminTool(context: ToolContext) {
           assertAgentBoardInviteScope(prisma.member, input.project_id as ProjectId, user.id as UserId, actingAgentId as AgentId);
         const agentChecks = actingAgentId
           ? await Promise.allSettled([
-            validateProjectAccess(input.project_id, user.id, actingAgentId, teamScope),
+            validateProjectAccess(input.project_id as ProjectId, user.id as UserId, actingAgentId as AgentId | null | undefined, teamScope),
             isProjectAdmin(user.id, input.project_id),
             typeof input.userToAdd === "string" && PROJECT_ADMIN_MEMBER_UUID_PATTERN.test(input.userToAdd)
               ? checkAgentBoardDelegation(ctx, input.userToAdd as AgentId, { projectId: input.project_id as ProjectId })
@@ -166,7 +166,7 @@ export function createProjectAdminTool(context: ToolContext) {
           : null;
         const access = actingAgentId && agentChecks
           ? settledValue(agentChecks[0])
-          : await validateProjectAccess(input.project_id, user.id);
+          : await validateProjectAccess(input.project_id as ProjectId, user.id as UserId);
         if (access.error) {
           return {
             success: false,

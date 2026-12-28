@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, UserId } from '@/lib/ids';
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
@@ -39,9 +40,9 @@ export async function DELETE(
     }
 
     const access = await validateProjectAccess(
-      field.projectId,
-      ctx.user.id,
-      ctx.agentId, ctx.teamScope
+      field.projectId as ProjectId,
+      ctx.user.id as UserId,
+      ctx.agentId as AgentId | null, ctx.teamScope
     );
     if (access.error) {
       return NextResponse.json(

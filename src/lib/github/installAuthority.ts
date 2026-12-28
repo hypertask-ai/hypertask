@@ -10,13 +10,13 @@ import {
   type GithubUserInstallation,
 } from "./userApi";
 
-export type BoardGithubAdmin = { projectId: ProjectId | number; teamId: TeamId | string };
+export type BoardGithubAdmin = { projectId: ProjectId; teamId: TeamId };
 
 type ProjectReader = Pick<Prisma.TransactionClient, "project">;
 
 export async function findBoardGithubAdmin(
-  userId: UserId | number,
-  projectId: ProjectId | number,
+  userId: UserId,
+  projectId: ProjectId,
   db: ProjectReader = prisma,
 ): Promise<BoardGithubAdmin | null> {
   const project = await db.project.findFirst({
@@ -47,7 +47,7 @@ export async function findBoardGithubAdmin(
     project.teamId,
     String(projectId),
   );
-  return allowed ? { projectId, teamId: project.teamId } : null;
+  return allowed ? { projectId, teamId: project.teamId as TeamId } : null;
 }
 
 export type GithubOwnerProof =

@@ -1,3 +1,4 @@
+import type { CommentId } from "@/lib/ids";
 import styles from "@/styles/tiptap.module.scss";
 import { useCommentsContext } from "@/lib/contexts/CommentsContext";
 import EmojiComponent from "./EmojiComponent";
@@ -112,7 +113,7 @@ const CommentReactions = () => {
           (reaction, index) => (
             <>
               <EmojiComponent
-                commentId={parseInt(comment.id)}
+                commentId={parseInt(comment.id) as CommentId}
                 currentUser={currentUser}
                 initialCount={reaction.count}
                 reaction={reaction}
@@ -135,7 +136,7 @@ const CommentReactions = () => {
                 emojiClickHandler(
                   thumbsUpEmoji,
                   undefined,
-                  parseInt(comment.id)
+                  parseInt(comment.id) as CommentId
                 )
               }
              strokeWidth={1.75}/>
@@ -166,7 +167,7 @@ const CommentReactions = () => {
           (reaction, index) => (
             <>
               <EmojiComponent
-                commentId={parseInt(comment.id)}
+                commentId={parseInt(comment.id) as CommentId}
                 currentUser={currentUser}
                 initialCount={reaction.count}
                 reaction={reaction}
@@ -190,7 +191,7 @@ const CommentReactions = () => {
                   emojiClickHandler(
                     thumbsUpEmoji,
                     undefined,
-                    parseInt(comment.id)
+                    parseInt(comment.id) as CommentId
                   )
                 }
                strokeWidth={1.75}/>

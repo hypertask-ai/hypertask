@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
@@ -33,7 +34,7 @@ export function createCreatePageTool(context: ToolContext) {
           return { success: false, error: "Task not found" };
         }
 
-        const access = await validateProjectAccess(task.projectId, user.id);
+        const access = await validateProjectAccess(task.projectId as ProjectId, user.id as UserId);
         if (access.error) {
           return { success: false, error: access.error.message };
         }

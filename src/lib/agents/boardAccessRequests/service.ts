@@ -261,8 +261,8 @@ export async function getOwnerBoardAccessNotifications(principal: Pick<SessionUs
       if (!notification.boardAccessRequest) continue;
       const { row, state } = await refresh(db, notification.boardAccessRequest, actor, now);
       if (state.invalid || (row.resolvedAt && row.resolvedAt.getTime() + 30 * DAY <= now.getTime())) continue;
-      visible.push({ ...notification, task: null, isDecision: true, boardAccessRequest: { ...receipt(row, state), agentId: state.agent!.id,
-        agentName: state.agent!.displayName, agentPhotoURL: state.agent!.photoURL, projectId: state.board!.id,
+      visible.push({ ...notification, task: null, isDecision: true, boardAccessRequest: { ...receipt(row, state), agentId: state.agent!.id as AgentId,
+        agentName: state.agent!.displayName, agentPhotoURL: state.agent!.photoURL, projectId: state.board!.id as ProjectId,
         boardName: state.board!.title ?? state.board!.name ?? "Board", sameTeam: Boolean(state.canApprove), reason: row.reason } });
     }
     await boardAccessAudit(db, actor, "list", "allowed", "owner_requests");
