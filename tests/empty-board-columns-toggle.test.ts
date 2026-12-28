@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "../src/lib/ids";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -133,8 +134,8 @@ test("a saved Hidden view still removes empty columns after snapshot restore", (
     tasks: [],
   };
   const snapshot = createBoardReadModelSnapshot({
-    accountId: 6,
-    projectId: project.id,
+    accountId: 6 as UserId,
+    projectId: project.id as ProjectId,
     payload: { project: project as never, tasks: [], allViews: [] },
   });
 
@@ -205,8 +206,8 @@ test("a URL-pinned view keeps its personal setting through snapshot restore", ()
   );
 
   const snapshot = createBoardReadModelSnapshot({
-    accountId: 6,
-    projectId: project.id,
+    accountId: 6 as UserId,
+    projectId: project.id as ProjectId,
     payload: { project: project as never, tasks: [], allViews: [] },
   });
   assert.ok(snapshot);
