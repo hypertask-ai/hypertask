@@ -23,6 +23,10 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
     },
     intent: "assign" | "unassign"
   ) => {
+    const settledValue = <T,>(result: PromiseSettledResult<T>): T => {
+      if (result.status === "rejected") throw result.reason;
+      return result.value;
+    };
     const targets = resolveBulkTaskTargets(input);
     if (!(input.user_ids?.length || input.users?.length)) {
       return {
@@ -33,12 +37,19 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
       };
     }
 
-    const resolvedTargets = await Promise.all(
-      targets.map(async (identifier) => ({
-        identifier,
-        resolution: await resolveTaskForTool(user, identifier),
-      }))
-    );
+    const [resolvedTargetsRead, userRead] = await Promise.allSettled([
+      Promise.all(
+        targets.map(async (identifier) => ({
+          identifier,
+          resolution: await resolveTaskForTool(user, identifier),
+        }))
+      ),
+      (async () => prisma.user.findUnique({
+        where: { id: user.id },
+        select: { id: true, email: true, displayName: true, photoURL: true },
+      }))(),
+    ]);
+    const resolvedTargets = settledValue(resolvedTargetsRead);
     const seenTaskIds = new Set<number>();
     const operationTargets = resolvedTargets.filter(({ resolution }) => {
       const taskId = resolution.task?.id;
@@ -69,8 +80,10 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
         resolution.task ? [resolution.task.projectId] : []
       )
     );
-    for (const projectId of projectIds) {
-      const memberResult = await getMembers(projectId);
+    const memberResults = await Promise.all(
+      [...projectIds].map(async (projectId) => [projectId, await getMembers(projectId)] as const)
+    );
+    for (const [projectId, memberResult] of memberResults) {
       if (memberResult.error) {
         for (const reference of assigneeReferences) {
           assigneeChanges.add(
@@ -156,10 +169,7 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
       });
     }
 
-    const userObj = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { id: true, email: true, displayName: true, photoURL: true },
-    });
+    const userObj = settledValue(userRead);
     if (!userObj) {
       return {
         success: false,
