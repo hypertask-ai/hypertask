@@ -13,7 +13,6 @@ import { readChatOpenForSession } from "@/lib/aiChat/chatOpenSession";
 import { aiChatAutoOpenPage } from "@/lib/aiChat/autoOpenPreferences";
 import { guestAutoOpenAllowed, hasSidebarOnboardingWelcome, markSidebarOnboardingWelcome, sidebarOnboardingAutoOpenAllowed, signedInBoardAutoOpenAllowed } from "@/lib/aiChat/guestAutoOpen";
 import { useConnectAgentOverlay } from "@/hooks/useConnectAgentOverlay";
-import type { ProjectId } from "@/lib/ids";
 import { useAiChatOpenPreferences, useSyncAiChatOpenPreferences } from "./useAiChatOpenPreferences";
 import { useHydrated } from "./useHydrated";
 import { useKeepChatClosed } from "./useKeepChatClosed";
