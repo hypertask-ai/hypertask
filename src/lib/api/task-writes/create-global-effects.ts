@@ -132,7 +132,7 @@ function schedulePostCreateWork({
     import("@/utils/controllers/turbopuffer/turbopufferHelper").then(
       ({ upsertTaskToTurbopuffer }) => upsertTaskToTurbopuffer(task.id),
     ),
-    import("@/pages/api/queues/FAST/generateSummary").then(
+    import("@/utils/controllers/queues/generateSummary").then(
       ({ default: scheduleTaskSummaryGeneration }) =>
         scheduleTaskSummaryGeneration({ taskId: task.id, agentId: agentId ?? null, ownerUserId: task.userId ?? userId }),
     ),
@@ -407,7 +407,7 @@ async function createNewTaskFromComment(
         ({ upsertCommentToTurbopuffer }) =>
           upsertCommentToTurbopuffer(comment.id),
       ),
-      import("@/pages/api/queues/FAST/generateSummary").then(
+      import("@/utils/controllers/queues/generateSummary").then(
         ({ default: scheduleTaskSummaryGeneration }) =>
           scheduleTaskSummaryGeneration({
             taskId: createTaskFromComment.task.id,

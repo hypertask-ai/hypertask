@@ -7,6 +7,7 @@
   "cutovers": {
     "src/pages/api/queues/AiSummary/NewTaskActivityQueue.ts": "Same URL, now served by the App Router; no provider change.",
     "src/pages/api/queues/AiSummary/generateSummaryAfterUpsertionQueue.ts": "Same URL, now served by the App Router; no provider change.",
+    "src/pages/api/queues/FAST/generateSummary.ts": "Same URL, now served by the App Router; no provider change.",
     "src/pages/api/queues/duedateQueue.ts": "Same URL, now served by the App Router; no provider change.",
     "src/pages/api/queues/inboxQueue.ts": "Same URL, now served by the App Router; no provider change.",
     "src/pages/api/queues/FAST/generateSummaryQueue.ts": "Same URL, now served by the App Router; no provider change.",
@@ -53,7 +54,6 @@
     "src/pages/api/projects/views/delete-rename-view.ts": "active-internal",
     "src/pages/api/pusher/auth.ts": "active-internal",
     "src/pages/api/queues/AiSummary/generateSummaryAfterUpsertionReminder.ts": "external-webhook-or-queue",
-    "src/pages/api/queues/FAST/generateSummary.ts": "external-webhook-or-queue",
     "src/pages/api/queues/agentNudgeEmailQueue.ts": "external-webhook-or-queue",
     "src/pages/api/queues/notificationDigestQueue.ts": "external-webhook-or-queue",
     "src/pages/api/queues/sweep.ts": "external-webhook-or-queue",

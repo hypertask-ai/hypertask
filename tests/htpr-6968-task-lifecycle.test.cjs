@@ -139,7 +139,7 @@ function fixture(kind, scenario) {
     "@/utils/controllers/notifications/creation-service/check-reminder_create-notification": { default: record("user-inbox", undefined) },
     "@/lib/realtime/server": { broadcastBoardChange: record("board", undefined), broadcastTaskChange: record("detail", undefined) },
     "@/utils/controllers/tasks/duedateQueue": queue, "../queues/duedateQueue": queue,
-    "@/pages/api/queues/FAST/generateSummary": { default: record("summary", undefined) },
+    "@/utils/controllers/queues/generateSummary": { default: record("summary", undefined) },
     "../queues/FAST/generateSummary": { default: record("summary", undefined) },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertTaskToTurbopuffer: record("search", undefined), upsertCommentToTurbopuffer: record("comment-search", undefined) },
     "@/lib/ai/labelClassifier": { classifyNewTaskAiLabels: record("ai-labels", undefined) },

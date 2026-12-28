@@ -37,7 +37,7 @@ function fixture({ flags = [own, dependency], projectId = 15, section = "Flag: E
     "../activities/sendTaskMoveNotification": {},
     "../notifications/creation-service/createAndSendNotificationTaskMove": { default: noop },
     "../description/common-description-create": { default: async ({ content }) => { saved = { ...saved, description_: { content } }; } },
-    "@/pages/api/queues/FAST/generateSummary": { default() {} },
+    "@/utils/controllers/queues/generateSummary": { default() {} },
     "../turbopuffer/turbopufferHelper": { upsertTaskToTurbopuffer() {} },
     "../assignees/autoAssignForSection": {}, "@/lib/ai/labelClassifier": { scheduleClassifyTaskAiLabels() {} }, "./spawnRecurrence": {},
     "../notifications/agentFirstTaskEmail": { scheduleAgentFirstTaskEmail() {} },

@@ -44,7 +44,7 @@ export interface CommentDependencies {
   checkRemindersAndCreateNotifications: typeof import("@/utils/controllers/notifications/creation-service/check-reminder_create-notification").checkRemindersAndCreateNotifications;
   includeSenderInRecipients: typeof import("@/utils/controllers/notifications/agentActionRecipients").includeSenderInRecipients;
   shouldNotifyTaskOwnerForComment: typeof import("@/utils/controllers/notifications/agentActionRecipients").shouldNotifyTaskOwnerForComment;
-  scheduleTaskSummaryGeneration: typeof import("@/pages/api/queues/FAST/generateSummary").default;
+  scheduleTaskSummaryGeneration: typeof import("@/utils/controllers/queues/generateSummary").default;
   upsertCommentToTurbopuffer: typeof import("@/utils/controllers/turbopuffer/turbopufferHelper").upsertCommentToTurbopuffer;
   getMentionedUserIdsFromCommentText: typeof import("@/utils/controllers/comments/processMentions").getMentionedUserIdsFromCommentText;
   processMentionsFromCommentText: typeof import("@/utils/controllers/comments/processMentions").processMentionsFromCommentText;

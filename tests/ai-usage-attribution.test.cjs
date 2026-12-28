@@ -53,7 +53,7 @@ test("agent attribution survives MCP calls and summary debounce/retry", () => {
     /agentId: ctx\.agentId/,
   );
 
-  const scheduler = read("src/pages/api/queues/FAST/generateSummary.ts");
+  const scheduler = read("src/utils/controllers/queues/generateSummary.ts");
   const worker = read("src/app/api/queues/FAST/generateSummaryQueue/route.ts");
   const summaries = read("src/app/api/ai/_lib/taskSummaries.ts");
   assert.match(scheduler, /agentId\?: string \| null/);

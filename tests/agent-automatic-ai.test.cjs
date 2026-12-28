@@ -18,7 +18,7 @@ function scheduler(relativePath) {
 }
 
 test("agent ticket and comment summaries are not scheduled, and a person's change still is", async () => {
-  const tasks = scheduler("src/pages/api/queues/FAST/generateSummary.ts");
+  const tasks = scheduler("src/utils/controllers/queues/generateSummary.ts");
   await tasks.schedule({ taskId: 10, agentId: "agent-1", ownerUserId: 6 });
   await tasks.schedule({ taskId: 11, agentId: "agent-1", ownerUserId: 42 });
   await tasks.schedule({ taskId: 12, ownerUserId: 6 });

@@ -5,7 +5,7 @@ import idsToSendNotificationsTo from "@/utils/controllers/notifications/IdsToSen
 import { broadcastBoardChange, broadcastInboxChange, broadcastTaskComment } from "@/lib/realtime/server";
 import { checkRemindersAndCreateNotifications } from "@/utils/controllers/notifications/creation-service/check-reminder_create-notification";
 import { includeSenderInRecipients, shouldNotifyTaskOwnerForComment } from "@/utils/controllers/notifications/agentActionRecipients";
-import scheduleTaskSummaryGeneration from "@/pages/api/queues/FAST/generateSummary";
+import scheduleTaskSummaryGeneration from "@/utils/controllers/queues/generateSummary";
 import { updateTaskSingle } from "@/utils/controllers/tasks/single";
 import { upsertCommentToTurbopuffer } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 import { getMentionedUserIdsFromCommentText, getMentionedAgentIdsFromCommentText, processMentionsFromCommentText } from "@/utils/controllers/comments/processMentions";

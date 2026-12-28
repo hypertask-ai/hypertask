@@ -215,7 +215,7 @@ function taskController(h: Harness) {
     "@/utils/controllers/activities/sendTaskMoveNotification": { sendTaskMoveNotificationIfNeeded: noop },
     "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": { default: noop },
     "@/utils/controllers/description/common-description-create": { default: noop },
-    "@/pages/api/queues/FAST/generateSummary": { default: noop },
+    "@/utils/controllers/queues/generateSummary": { default: noop },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertTaskToTurbopuffer: noop, upsertAllCommentsToTurbopuffer: noop },
     "@/utils/controllers/assignees/autoAssignForSection": { autoAssignForSection: async () => "ready" },
     "@/lib/ai/labelClassifier": { scheduleClassifyTaskAiLabels: noop },

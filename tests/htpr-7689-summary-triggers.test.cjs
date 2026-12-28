@@ -110,7 +110,7 @@ function harness({ enabled = true, comments = [comment(1)] } = {}) {
     },
   };
   const api = load("src/app/api/ai/_lib/taskSummaries.ts", stubs);
-  const scheduler = load("src/pages/api/queues/FAST/generateSummary.ts", stubs).default;
+  const scheduler = load("src/utils/controllers/queues/generateSummary.ts", stubs).default;
   return { ...api, scheduler, task, requests, writes, checks, queries, jobs, stubs };
 }
 
@@ -189,7 +189,7 @@ test("skips activity scheduling for the task owner, not the actor", async () => 
       comment: { create: async ({ data }) => ({ id: 1, ...data }) },
       task: { findUnique: async () => ({ updatedByUserIds: [6], userId: 123 }) },
     } },
-    "@/pages/api/queues/FAST/generateSummary": { __esModule: true, default: schedule },
+    "@/utils/controllers/queues/generateSummary": { __esModule: true, default: schedule },
     "@/lib/agents/publicAgent": { sanitizeAgentCredentials: (value) => value },
     "@/lib/agents/activityAttribution": load("src/lib/agents/activityAttribution.ts"),
   }).default;

@@ -23,7 +23,7 @@ function fixture(notificationType = "Comment") {
     } },
     "@/lib/realtime/server": Object.fromEntries(["broadcastBoardChange", "broadcastInboxChange", "broadcastTaskChange", "broadcastTaskComment"].map((name) => [name, record(name)])),
     "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: record("cancel-due"), scheduleDueDateJob: record("schedule-due") },
-    "@/pages/api/queues/FAST/generateSummary": defaultMock(record("summary")),
+    "@/utils/controllers/queues/generateSummary": defaultMock(record("summary")),
     "@/utils/controllers/activities/createArchiveActivity": defaultMock(record("archive-activity")),
     "@/utils/controllers/activities/CreatePriorityActivity": defaultMock(record("priority-activity")),
     "@/utils/controllers/activities/createTaskDueDateActivity": defaultMock(record("due-activity")),

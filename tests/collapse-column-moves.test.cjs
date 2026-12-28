@@ -21,7 +21,7 @@ const { sendTaskMoveNotificationIfNeeded } = jiti(
 const controllerJiti = createJiti(__filename, {
   alias: {
     "@/lib/prisma": path.join(__dirname, "stubs/task-move-prisma.cjs"),
-    "@/pages/api/queues/FAST/generateSummary": path.join(
+    "@/utils/controllers/queues/generateSummary": path.join(
       __dirname,
       "stubs/schedule-summary-noop.cjs",
     ),

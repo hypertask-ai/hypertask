@@ -87,7 +87,7 @@ function loadDeleteController(deleteOutcome) {
     "../notifications/creation-service/createAndSendNotificationTaskMove": () =>
       undefined,
     "../description/common-description-create": () => undefined,
-    "@/pages/api/queues/FAST/generateSummary": () => undefined,
+    "@/utils/controllers/queues/generateSummary": () => undefined,
     "../turbopuffer/turbopufferHelper": {
       upsertAllCommentsToTurbopuffer: () => undefined,
       upsertTaskToTurbopuffer: () => undefined,

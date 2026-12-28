@@ -4,7 +4,7 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 
 test("summary scheduling preserves omitted versus human agent attribution", async () => {
   const jobs = [];
-  const loaded = loadModule("src/pages/api/queues/FAST/generateSummary.ts", {
+  const loaded = loadModule("src/utils/controllers/queues/generateSummary.ts", {
     "@/lib/qstash": {
       scheduleJobById: async (job) => {
         jobs.push(job);

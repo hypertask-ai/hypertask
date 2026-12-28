@@ -302,7 +302,7 @@ function loadUpdateController(
     },
     "../notifications/creation-service/createAndSendNotificationTaskMove": noop,
     "../description/common-description-create": noop,
-    "@/pages/api/queues/FAST/generateSummary": noop,
+    "@/utils/controllers/queues/generateSummary": noop,
     "../turbopuffer/turbopufferHelper": {
       upsertAllCommentsToTurbopuffer: noop,
       upsertTaskToTurbopuffer: async () => { noop(); await indexingGate; },

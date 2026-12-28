@@ -18,7 +18,7 @@ import {
 import { sendTaskMoveNotificationIfNeeded } from "../activities/sendTaskMoveNotification";
 import sendNotificationForTask from "../notifications/creation-service/createAndSendNotificationTaskMove";
 import upsertTaskDescription from "../description/common-description-create";
-import scheduleTaskSummaryGeneration from "@/pages/api/queues/FAST/generateSummary";
+import scheduleTaskSummaryGeneration from "@/utils/controllers/queues/generateSummary";
 import {
   upsertAllCommentsToTurbopuffer,
   upsertTaskToTurbopuffer,

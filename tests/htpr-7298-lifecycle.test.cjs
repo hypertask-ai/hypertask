@@ -213,7 +213,7 @@ function harness({ tasks = [task(20)], pages = [page(10)], links = [link(10, 20)
     "../activities/sendTaskMoveNotification": {},
     "../notifications/creation-service/createAndSendNotificationTaskMove": {},
     "../description/common-description-create": {},
-    "@/pages/api/queues/FAST/generateSummary": { default: noop, __esModule: true },
+    "@/utils/controllers/queues/generateSummary": { default: noop, __esModule: true },
     "../turbopuffer/turbopufferHelper": { upsertTaskToTurbopuffer: noop, upsertAllCommentsToTurbopuffer: noop, deleteTaskInTurbopuffer: noop, deleteManyCommentsInTurbopuffer: noop, upsertPageToTurbopuffer: async (id) => { assert.equal(inTx, false); calls.push(`page-index:${id}`); } },
     "../assignees/autoAssignForSection": {},
     "@/lib/ai/labelClassifier": {}, "./spawnRecurrence": {},

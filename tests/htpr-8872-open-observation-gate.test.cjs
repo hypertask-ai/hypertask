@@ -56,7 +56,7 @@ function harness({ description = "", rowDescription = "", acceptanceCriteria = "
     "../activities/sendTaskMoveNotification": {},
     "../notifications/creation-service/createAndSendNotificationTaskMove": { default: noop },
     "../description/common-description-create": { default: async ({ content }) => { saved = { ...saved, description_: { content } }; } },
-    "@/pages/api/queues/FAST/generateSummary": { default() {} },
+    "@/utils/controllers/queues/generateSummary": { default() {} },
     "../turbopuffer/turbopufferHelper": { upsertTaskToTurbopuffer() {} },
     "../assignees/autoAssignForSection": {}, "@/lib/ai/labelClassifier": { scheduleClassifyTaskAiLabels() {} }, "./spawnRecurrence": { sectionIsDone: async () => false },
     "../notifications/agentFirstTaskEmail": { scheduleAgentFirstTaskEmail() {} },

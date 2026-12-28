@@ -9,7 +9,7 @@ const stubs = path.join(__dirname, "stubs");
 const jiti = createJiti(__filename, {
   alias: {
     "@/lib/prisma": path.join(stubs, "prisma-noop.cjs"),
-    "@/pages/api/queues/FAST/generateSummary": path.join(
+    "@/utils/controllers/queues/generateSummary": path.join(
       stubs,
       "schedule-summary-noop.cjs",
     ),
