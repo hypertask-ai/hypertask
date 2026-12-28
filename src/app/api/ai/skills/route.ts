@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { reportError } from "@/lib/errors/reportError";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest) {
     if (projectIdValue && (!Number.isInteger(projectId) || Number(projectId) <= 0)) {
       throw new Error("projectId must be a positive integer");
     }
-    if (projectId) await assertProjectAccess(user.id, projectId);
+    if (projectId) await assertProjectAccess(user.id as UserId, projectId as ProjectId);
     if (teamId && !(await hasTeamMembershipAccess(user.id, teamId))) {
       return NextResponse.json({ error: "Team access denied" }, { status: 403 });
     }

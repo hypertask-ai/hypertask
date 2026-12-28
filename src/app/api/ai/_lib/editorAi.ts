@@ -730,7 +730,7 @@ export async function retrieveTaskWriterContext(args: {
   taskSearch?: Promise<TurbopufferTaskRow[]>;
 }) {
   if (args.principal?.teamScope != null) {
-    await (await import("./customInstructions")).assertProjectAccess(args.principal.userId, args.projectId, args.principal.agentId, args.principal.teamScope);
+    await (await import("./customInstructions")).assertProjectAccess(args.principal.userId as UserId, args.projectId as ProjectId, args.principal.agentId as AgentId | null | undefined, args.principal.teamScope);
   }
   const taskIds = (args.taskIds ?? []).filter((id) => Number.isInteger(id));
   const projectIds = args.projectIds?.length
@@ -755,7 +755,7 @@ export async function retrieveTaskWriterContext(args: {
       }),
       retrieveCustomInstructionFileContext({
         principal: args.principal,
-        projectId: args.projectId,
+        projectId: args.projectId as ProjectId,
         prompt: args.prompt,
       }),
     ]);

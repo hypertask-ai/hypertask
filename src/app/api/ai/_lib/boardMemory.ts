@@ -82,7 +82,7 @@ export type BoardMemoryEntry = {
 };
 
 export async function getBoardMemoryState(userId: BoardMemoryUserId, projectId: BoardMemoryProjectId) {
-  await assertProjectAccess(userId, projectId);
+  await assertProjectAccess(userId as UserId, projectId as ProjectId);
   return loadBoardMemoryState(projectId);
 }
 
@@ -120,7 +120,7 @@ export async function setBoardMemoryEnabled(args: {
   projectId: BoardMemoryProjectId;
   userId: BoardMemoryUserId;
 }) {
-  const project = await assertProjectAccess(args.userId, args.projectId);
+  const project = await assertProjectAccess(args.userId as UserId, args.projectId as ProjectId);
   return withBoardMemoryLock(project.id, async (lease) => {
     await bumpBoardMemoryRevision(project.id);
     if (!args.enabled) {
@@ -150,7 +150,7 @@ export async function deleteBoardMemory(args: {
   source: string;
   userId: BoardMemoryUserId;
 }) {
-  await assertProjectAccess(args.userId, args.projectId);
+  await assertProjectAccess(args.userId as UserId, args.projectId as ProjectId);
   if (!isBoardMemoryFactSource(args.source)) {
     throw new Error("Invalid board memory source");
   }
@@ -171,7 +171,7 @@ export async function saveBoardMemoryRule(args: {
   projectId: BoardMemoryProjectId;
   rule: string;
 }) {
-  const project = await assertProjectAccess(args.userId, args.projectId);
+  const project = await assertProjectAccess(args.userId as UserId, args.projectId as ProjectId);
   const rule = args.rule.replace(/\s+/g, " ").trim();
   if (!rule || rule.length > BOARD_MEMORY_MAX_FACT_LENGTH) {
     throw new Error("That rule is too long to save as a board memory.");
@@ -210,7 +210,7 @@ export async function learnBoardMemoryFromSignal(args: {
   signal: BoardMemorySignal;
   userId: BoardMemoryUserId;
 }) {
-  const project = await assertProjectAccess(args.userId, args.projectId);
+  const project = await assertProjectAccess(args.userId as UserId, args.projectId as ProjectId);
   const revisionBeforeInference = await getBoardMemoryRevision(project.id);
   const state = await loadBoardMemoryState(project.id);
   if ((await getBoardMemoryRevision(project.id)) !== revisionBeforeInference) {

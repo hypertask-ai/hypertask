@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { taskIdSchema } from "@/lib/ids";
+import { taskIdSchema, type AgentId } from "@/lib/ids";
 import { withQstashSignatureAppRouter } from "@/lib/qstash";
 import {
   generateAndStoreTaskSummary,
@@ -21,7 +21,7 @@ const POST = withQstashSignatureAppRouter(async (request) => {
     const job = parsed.data;
 
     const result = await generateAndStoreTaskSummary(job.taskId, {
-      agentId: job.agentId,
+      agentId: job.agentId as AgentId | null | undefined,
     });
     if (!result) {
       console.log("generateAndStoreTaskSummary returned empty");
