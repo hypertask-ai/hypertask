@@ -78,7 +78,7 @@ test("the committed method table matches the route files and covers every export
   assert.deepEqual(table["/api/ai/generate-board"].methods, ["POST"]);
   assert.deepEqual(table["/api/tasks/single"].methods, METHODS);
   assert.deepEqual(table["/api/queues/inboxQueue"].methods, METHODS);
-  assert.deepEqual(table["/api/comments/create"].methods, []);
+  assert.deepEqual(table["/api/stripe/webhook"].methods, []);
   assert.deepEqual(table["/api/agents/{agentId}"].methods, ["GET", "PATCH", "DELETE"]);
   assert.equal(Object.keys(table).some((route) => route.startsWith("/api/mcp/") || route.includes("[")), false);
 });
