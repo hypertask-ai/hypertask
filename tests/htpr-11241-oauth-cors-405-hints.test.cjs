@@ -7,6 +7,7 @@ const { stubFlags } = require("./helpers/flags.cjs");
 const ORIGIN = "https://app.hypertask.ai";
 const CORS_FLAG = "htpr-11241-oauth-metadata-cors";
 const REFUSAL_FLAG = "htpr-11255-oauth-discovery-405";
+const MCP_REFUSAL_FLAG = "htpr-11407-oauth-mcp-resource-405";
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"];
 
 const discovery = (isFeatureEnabled) => loadModule("src/app/.well-known/oauth-authorization-server/route.ts", {
@@ -47,7 +48,7 @@ for (const [name, file] of [
   ["oauth-protected-resource/mcp", "src/app/.well-known/oauth-protected-resource/mcp/route.ts"],
 ]) {
   test(`wrong methods on ${name} answer 405 Problem Details with Allow, CORS and a request id`, async () => {
-    const route = loadModule(file, { "@/lib/flags": stubFlags({ [CORS_FLAG]: true, [REFUSAL_FLAG]: true }) });
+    const route = loadModule(file, { "@/lib/flags": stubFlags({ [CORS_FLAG]: true, [REFUSAL_FLAG]: true, [MCP_REFUSAL_FLAG]: true }) });
     const pathname = `/.well-known/${name}`;
     for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
       const response = await route[method](new Request(`${ORIGIN}${pathname}`, { method, headers: { "x-request-id": "req-11255" } }));
@@ -64,8 +65,10 @@ for (const [name, file] of [
 
   test(`wrong methods on ${name} keep the empty 405 while the flag is off or unreadable`, async (t) => {
     t.mock.method(console, "warn", () => {});
+    const ownFlag = name.endsWith("/mcp") ? MCP_REFUSAL_FLAG : REFUSAL_FLAG;
     for (const refusal of [false, () => { throw new Error("database unavailable"); }]) {
-      const route = loadModule(file, { "@/lib/flags": stubFlags({ [CORS_FLAG]: true, [REFUSAL_FLAG]: refusal }) });
+      const flags = { [CORS_FLAG]: true, [REFUSAL_FLAG]: true, [MCP_REFUSAL_FLAG]: true, [ownFlag]: refusal };
+      const route = loadModule(file, { "@/lib/flags": stubFlags(flags) });
       const response = await route.POST(new Request(`${ORIGIN}/.well-known/${name}`, { method: "POST" }));
       assert.deepEqual([response.status, await response.text(), response.headers.get("allow")], [405, "", null]);
     }
