@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { getAiDefaultModelContext } from "@/app/api/ai/_lib/byokKeys";
 import { getDefaultAiModelOptionForPlan ,
     defaultAiModelOption,
@@ -117,7 +118,7 @@ export default async function handler(
             })
             if (!project) return res.status(404).json({ message: "Project not found" })
 
-            const defaultContext = haiku55Enabled ? await getAiDefaultModelContext({ projectId: Number(projectId), userId: session.userId }, true) : undefined;
+            const defaultContext = haiku55Enabled ? await getAiDefaultModelContext({ projectId: Number(projectId) as ProjectId, userId: session.userId as UserId }, true) : undefined;
             const hasModelSelection =
                 typeof modelOptionId === "string" || typeof modelSelected === "string";
             const selectedModelOption = hasModelSelection

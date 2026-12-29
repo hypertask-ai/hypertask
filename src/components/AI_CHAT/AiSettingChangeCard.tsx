@@ -1,5 +1,6 @@
 "use client";
 
+import type { ProjectId } from "@/lib/ids";
 import { useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -38,7 +39,7 @@ export function AiSettingChangeCard({ id }: { id: string }) {
 
   const act = async (action: "apply" | "cancel" | "undo") => {
     if (processing.current) return;
-    const scope = settingsScopeFromPath(pathname, project?.id);
+    const scope = settingsScopeFromPath(pathname, project?.id as ProjectId | undefined);
     if (!scope && action !== "cancel") { setError("Open the original Settings page to review this change."); return; }
     processing.current = true;
     setBusy(true);

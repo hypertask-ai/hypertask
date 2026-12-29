@@ -109,7 +109,7 @@ export async function uploadCustomInstructionFiles(args: {
     "openai",
     undefined,
     {
-      projectId: project.id,
+      projectId: project.id as ProjectId,
       userId: args.userId,
     }
   );
@@ -303,7 +303,7 @@ async function extractBinaryDocumentTextWithOpenAI(
     { type: "text", text: `${prompt}\n\nFile: ${fileName}` },
     { type: "file", mediaType, data: new URL(url) },
   ];
-  const loadedContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ projectId: usageContext?.projectId ?? gatewayTags?.projectId, userId: usageContext?.userId ?? gatewayTags?.userId, trustedTeamId: usageContext?.teamId ?? gatewayTags?.teamId }) : { haiku55Enabled: false, byok: undefined };
+  const loadedContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ projectId: usageContext?.projectId ?? gatewayTags?.projectId as ProjectId | null | undefined, userId: usageContext?.userId ?? gatewayTags?.userId as UserId | null | undefined, trustedTeamId: usageContext?.teamId ?? gatewayTags?.teamId }) : { haiku55Enabled: false, byok: undefined };
   const defaultContext = isImage && !("backgroundClaudeEnabled" in loadedContext && loadedContext.backgroundClaudeEnabled)
     ? { haiku55Enabled: false, byok: undefined }
     : loadedContext;
@@ -312,8 +312,8 @@ async function extractBinaryDocumentTextWithOpenAI(
   const provider = useHaiku ? defaultContext.byok?.provider === "openrouter" ? "openrouter" : "claude" : "openai";
   const modelInput = useHaiku
     ? defaultContext.byok?.credential ?? await getByokOrTeamGatewayApiKeyForProvider(provider, undefined, {
-        projectId: usageContext?.projectId ?? gatewayTags?.projectId,
-        userId: usageContext?.userId ?? gatewayTags?.userId,
+        projectId: usageContext?.projectId ?? gatewayTags?.projectId as ProjectId | null | undefined,
+        userId: usageContext?.userId ?? gatewayTags?.userId as UserId | null | undefined,
         trustedTeamId: usageContext?.teamId ?? gatewayTags?.teamId,
       })
     : gatewayApiKey;
@@ -324,8 +324,8 @@ async function extractBinaryDocumentTextWithOpenAI(
     {
       haiku55Enabled: defaultContext.haiku55Enabled,
       lookup: {
-        projectId: usageContext?.projectId ?? gatewayTags?.projectId,
-        userId: usageContext?.userId ?? gatewayTags?.userId,
+        projectId: usageContext?.projectId ?? gatewayTags?.projectId as ProjectId | null | undefined,
+        userId: usageContext?.userId ?? gatewayTags?.userId as UserId | null | undefined,
         trustedTeamId: usageContext?.teamId ?? gatewayTags?.teamId,
       },
       feature: "custom-instructions",

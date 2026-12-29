@@ -1,7 +1,7 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { statusUpdateSchema } from "@/lib/api/bodySchemas";
-import type { ProjectId, UserId } from "@/lib/ids";
 import {
   generateStatusUpdateReport,
   StatusUpdateBoardNotFoundError,

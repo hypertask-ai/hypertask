@@ -1,5 +1,5 @@
 import type { Agent, Project, Team, User } from "@prisma/client";
-import { projectIdSchema, teamIdSchema, type ProjectId, type TeamId } from "@/lib/ids";
+import { projectIdSchema, teamIdSchema, type ProjectId, type TeamId, type AgentId, type UserId } from "@/lib/ids";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
 import prisma from "@/lib/prisma";
@@ -20,13 +20,13 @@ export type ChatProviderContext = {
   planGateProjectId: ProjectId | null;
   keyLookupContext: {
     trustedTeamId?: TeamId;
-    userId: User["id"];
-    agentId?: Agent["id"] | null;
+    userId: UserId;
+    agentId?: AgentId | null;
   };
 };
 
 export function buildChatProviderContext(
-  userId: User["id"],
+  userId: UserId,
   context: ChatTeamContext | null,
   requestedProjectId?: Project["id"],
   requestedTeamId?: Team["id"],

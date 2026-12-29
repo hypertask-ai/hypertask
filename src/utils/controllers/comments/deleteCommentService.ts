@@ -49,7 +49,7 @@ async function removeComment(db: Prisma.TransactionClient, { commentId, actor }:
     })) throw commentNotFound()
   }
 
-  if (!mayDelete(comment, actor.userId)) throw deletionForbidden('You can only delete your own comments')
+  if (!mayDelete(comment, actor.userId as UserId)) throw deletionForbidden('You can only delete your own comments')
 
   if (isPullRequestUnlinkActivity(comment.activity)) {
     throw deletionForbidden('Comment cannot be deleted')

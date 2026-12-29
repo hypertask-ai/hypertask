@@ -1,4 +1,3 @@
-import type { UserId } from "@/lib/ids";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { INBOX_QUERY_KEY } from "@/lib/inboxQueryKeys";
@@ -9,6 +8,7 @@ import type { BoardAccessReceipt } from "@/lib/agents/boardAccessRequests/contra
 import { INotification, TRemoveFromInboxMode } from "@/models/model";
 import formatDateDifference from "@/utils/generateTime";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
+import type { CommentId, UserId } from "@/lib/ids";
 import { projectDisplayDate } from "@/lib/firstScreen/display";
 import dynamic from "next/dynamic";
 import type * as CommentProjection from "@/lib/firstScreen/comment";
@@ -264,7 +264,7 @@ function inboxRowFillDecor({
     const parts = buildInboxRowFillParts({
         commentText: commentLeads ? toPlain(commentText) : "",
         commentAuthor: notification.fromUser?.displayName ?? notification.fromAgent?.displayName ?? "",
-        commentId: commentLeads ? notification.commentId ?? null : null,
+        commentId: commentLeads ? notification.commentId as CommentId | undefined ?? null : null,
         latestCommentText: latestCommentText === toPlain(commentText) ? "" : latestCommentText,
         latestCommentAuthor: latestHumanComment?.creator?.displayName ?? "",
         descriptionText: toPlain(notification.task?.description_?.content ?? ""),

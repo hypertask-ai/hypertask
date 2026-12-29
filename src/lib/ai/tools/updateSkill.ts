@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { getAccessibleSkill } from "@/app/api/ai/_lib/skillAccess";
@@ -30,7 +31,7 @@ export function createUpdateSkillTool(context: ToolContext) {
       }),
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_update_skill");
-        const skill = await getAccessibleSkill(user.id, input.skill_id);
+        const skill = await getAccessibleSkill(user.id as UserId, input.skill_id);
         const markdown = input.markdown ?? input.raw_markdown;
         let data: Record<string, string | boolean | null>;
         if (markdown) {

@@ -31,7 +31,7 @@ export interface HelloResponse {
   boardsTruncated: boolean;
   capabilities: Record<string, string>;
   conventions: Array<{
-    projectId: ProjectId | number;
+    projectId: ProjectId;
     boardTitle: string;
     playbook: unknown;
     instructions: string | null;
