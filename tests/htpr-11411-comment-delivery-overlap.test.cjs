@@ -2,7 +2,6 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const tick = () => new Promise((resolve) => setImmediate(resolve));
 const processingAt = new Date("2026-12-29T09:00:00.000Z");
 const comment = { id: 501, taskId: 99, text: "<p>Ship it.</p>" };
 const phones = [{ userId: 9, firebaseId: "phone-9" }];
@@ -65,30 +64,20 @@ for (const agentRun of [false, true]) {
   });
 }
 
-for (const slowest of ["fcm", "emails"]) {
-  test(`inbound delivery overlaps push and email and completes only after ${slowest}`, async () => {
-    const gates = { fcm: Promise.withResolvers(), emails: Promise.withResolvers() };
-    const { run, calls, prisma } = delivery({
-      userIds: [9], inbound: true, fcm: () => gates.fcm.promise, emails: () => gates.emails.promise,
-    });
-    const pending = run();
-    await tick();
-    assert.equal(calls.fcm.length, 1);
-    assert.equal(calls.emails.length, 1);
-    gates[slowest === "fcm" ? "emails" : "fcm"].resolve();
-    await tick();
-    assert.deepEqual(calls.completed, []);
-    gates[slowest].resolve();
-    await pending;
-    assert.deepEqual(calls.completed, [[prisma, "received-1", 501, processingAt]]);
-  });
-}
-
-test("inbound delivery surfaces a push failure without completing", async () => {
+test("inbound delivery waits for push before sending emails so failed pushes never duplicate emails", async () => {
   const down = new Error("push down");
   const { run, calls } = delivery({ userIds: [9], inbound: true, fcm: async () => { throw down; } });
   await assert.rejects(run(), down);
+  assert.deepEqual(calls.emails, []);
   assert.deepEqual(calls.completed, []);
+});
+
+test("inbound delivery completes after push and email succeed", async () => {
+  const { run, calls, prisma } = delivery({ userIds: [9], inbound: true });
+  await run();
+  assert.equal(calls.fcm.length, 1);
+  assert.equal(calls.emails.length, 1);
+  assert.deepEqual(calls.completed, [[prisma, "received-1", 501, processingAt]]);
 });
 
 test("inbound delivery warns on an email failure and still completes", async (t) => {

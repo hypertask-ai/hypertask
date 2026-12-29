@@ -133,7 +133,8 @@ export async function deliverCommentNotifications(
       comment,
     );
     if (inboundEmailId) {
-      const emailDelivery = sendCommentEmails(dependencies, {
+      await fcmDelivery;
+      await sendCommentEmails(dependencies, {
         task,
         text: committedText,
         creatorId,
@@ -144,7 +145,6 @@ export async function deliverCommentNotifications(
       }).catch((err) =>
         console.warn("[createCommentService] sendCommentEmails failed:", err),
       );
-      await Promise.all([fcmDelivery, emailDelivery]);
       if (!inboundProcessingStartedAt) {
         throw new Error("Inbound email processing lease is missing");
       }
