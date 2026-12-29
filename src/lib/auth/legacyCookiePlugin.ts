@@ -130,7 +130,7 @@ async function setLegacyCookiesForUser(ctx: LegacyCookieCtx, userId: UserId | nu
 
 export async function endSessionsBeforeEmailProof(userId: UserId | number, currentToken: string): Promise<void> {
   if (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userId)) {
-    const ended = await endAllSessionsForUser(userId, { exceptBetterAuthToken: currentToken })
+    const ended = await endAllSessionsForUser(userId as UserId, { exceptBetterAuthToken: currentToken })
     if (!ended) console.error('Email sign-in could not end the earlier sessions for user', userId)
   }
 }
