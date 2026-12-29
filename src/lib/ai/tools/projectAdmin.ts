@@ -151,7 +151,7 @@ export function createProjectAdminTool(context: ToolContext) {
           if (result.status === "rejected") throw result.reason;
           return result.value;
         };
-        const ctx = { user, agentId: actingAgentId, teamScope };
+        const ctx = { user, agentId: actingAgentId as AgentId | null, teamScope };
         const checkInviteScope = () =>
           assertAgentBoardInviteScope(prisma.member, input.project_id as ProjectId, user.id as UserId, actingAgentId as AgentId);
         const agentChecks = actingAgentId

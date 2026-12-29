@@ -10,6 +10,7 @@ import {
   type AgentLifecycleDeps,
   type AgentLifecycleRow,
 } from "../src/lib/mcp/agents/lifecycle";
+import type { TeamId } from "../src/lib/ids";
 import type { AgentTokenTeamScope } from "../src/lib/mcp/auth";
 
 type FakeState = {
@@ -312,7 +313,7 @@ test("renaming an agent the caller does not own is not found", async () => {
 });
 
 test("launching a revoked team-locked agent preserves saved team scope and rejects invalid or incomplete grants", async () => {
-  const scope = { teamId: "team-a", accessBinding: "owner:acct-a:3" };
+  const scope = { teamId: "team-a" as TeamId, accessBinding: "owner:acct-a:3" };
   const okState: FakeState = { row: agentRow({ credentialTeamId: scope.teamId, credentialTeamAccessBinding: scope.accessBinding }), ownerEmail: "valentin@example.com", updateManyCount: 0, mintCalls: 0, clearCalls: 0, mintedTeamScopes: [], resolveTeamScope: async () => scope };
   const okSetup = fakeSetup(okState);
   const ok = await launchOwnedAgent(okSetup.database, okSetup.deps, userIdSchema.parse(6), agentIdSchema.parse("agent-1"));

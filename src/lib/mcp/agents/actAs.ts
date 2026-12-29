@@ -17,13 +17,13 @@ type ActAsAgentRow = {
   id: string
   runtimeGeneration: number
   permissions: unknown
-  members: Array<{ projectId: ProjectId | number }>
+  members: Array<{ projectId: ProjectId }>
 }
 
 export type ActAsAgentDatabase = {
   agent: {
     findFirst(args: {
-      where: { id: string; userId: UserId | number; revokedAt: null; archivedAt: null; credentialTeamId: null }
+      where: { id: string; userId: UserId; revokedAt: null; archivedAt: null; credentialTeamId: null }
       select: {
         id: true
         runtimeGeneration: true
@@ -35,8 +35,8 @@ export type ActAsAgentDatabase = {
 }
 
 export type ActAsAgentRequest = {
-  agentId: AgentId | string
-  projectIds: readonly number[]
+  agentId: AgentId
+  projectIds: readonly ProjectId[]
   write: boolean
   requireBoard: boolean
 }
@@ -53,7 +53,7 @@ export async function actAsAgentContext(
     throw new ActAsAgentError('as_agent needs a signed-in person\'s connection, not a management key.')
   }
   const agent = await database.agent.findFirst({
-    where: { id: request.agentId, userId: auth.user.id, revokedAt: null, archivedAt: null, credentialTeamId: null },
+    where: { id: request.agentId, userId: auth.user.id as UserId, revokedAt: null, archivedAt: null, credentialTeamId: null },
     select: {
       id: true,
       runtimeGeneration: true,
@@ -78,7 +78,7 @@ export async function actAsAgentContext(
   return {
     user: auth.user,
     teamScope: null,
-    agentId: agent.id,
+    agentId: agent.id as AgentId,
     agentRuntimeGeneration: agent.runtimeGeneration,
   }
 }

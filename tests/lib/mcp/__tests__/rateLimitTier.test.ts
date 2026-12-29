@@ -1,3 +1,4 @@
+import type { AgentId } from '@/lib/ids'
 import assert from 'node:assert/strict'
 import {
   classifyMcpRateLimitCount,
@@ -79,7 +80,7 @@ function demo() {
       id: 6,
       email: 'agent-owner@example.com',
     },
-    agentId: 'agent-123',
+    agentId: 'agent-123' as AgentId,
     teamScope: null,
   }
   assert.equal(

@@ -235,7 +235,7 @@ export async function handlePatchAgentRequest(
           { status: 403 }
         )
       }
-      return updateOwnAgentProfile(ownerId, agentId, body)
+      return updateOwnAgentProfile(ownerId, agentId as AgentId, body)
     }
   }
 
@@ -491,7 +491,7 @@ function describe(agent: AgentLifecycleRecord) {
 
 async function updateOwnAgentProfile(
   userId: UserId | number,
-  agentId: AgentId | string,
+  agentId: AgentId,
   body: AgentPatchBody
 ): Promise<NextResponse> {
   const data: { displayName?: string; photoURL?: string } = {}
