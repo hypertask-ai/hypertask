@@ -38,7 +38,7 @@ type FigmaOAuthAttempt = {
   issuedAt: number;
   returnTo: string;
   state: string;
-  userId: UserId | number;
+  userId: UserId;
   version: 1;
 };
 
@@ -113,7 +113,7 @@ function sameValue(left: string, right: string): boolean {
 }
 
 export function createFigmaOAuthAttempt(
-  userId: UserId | number,
+  userId: UserId,
   returnTo: string | null | undefined,
   secret: string,
   nowMs = Date.now(),

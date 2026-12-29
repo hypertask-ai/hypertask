@@ -31,6 +31,7 @@ import { isStaleInboxHydration } from "@/lib/inboxSync/hydrationStaleness";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { getInboxDocument } from "@/lib/firstScreen/inboxDocument";
+import type { UserId } from "@/lib/ids";
 import { getBoardDocument } from "@/lib/firstScreen/boardDocument";
 
 import { INBOX_QUERY_KEY, inboxAccessQueryKey, inboxDataQueryKey } from "@/lib/inboxQueryKeys";
@@ -420,7 +421,7 @@ export const useGetNotificationCount = (
 ) => {
   const hydrated = useHydrated();
   const snapshot = useFirstScreenSurface(userId);
-  const document = getBoardDocument(snapshot, userId) ?? getInboxDocument(snapshot, userId);
+  const document = getBoardDocument(snapshot, userId as UserId) ?? getInboxDocument(snapshot, userId);
   return useQuery({
     ...notificationCountQueryOptions(userId),
     enabled: options?.enabled ?? true,

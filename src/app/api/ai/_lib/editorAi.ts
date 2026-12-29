@@ -764,7 +764,7 @@ export async function retrieveTaskWriterContext(args: {
   const excluded = excludeLoadedTaskRows({
     taskRows: authorized.taskRows,
     commentRows: authorized.commentRows,
-    loadedTaskIds: taskIds,
+    loadedTaskIds: taskIds as TaskId[],
   });
   const { taskRows, commentRows } = args.reserveCommentBudget
     ? mergeTaskWriterContextBudget(excluded)

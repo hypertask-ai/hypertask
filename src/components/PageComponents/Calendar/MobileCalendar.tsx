@@ -18,7 +18,7 @@ import { getVisibleWeekDays } from "@/utils/helperFunctions/calendar.functions";
 import KanbanTaskCard from "@/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard";
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
 import CalendarSplitsRow from "./CalendarSplitsRow";
-import { splitAssignees } from "@/lib/assignees";
+import { type BrandedAssignees, splitAssignees } from "@/lib/assignees";
 import type { CardPart } from "@/lib/kanban/cardParts";
 
 const WeekStrip = () => {
@@ -164,7 +164,7 @@ export const AgendaRow = ({
   sentCardParts?: readonly CardPart[];
 }) => {
   const openFromCardControl = () => onOpen();
-  const { humanAssignees, agentAssignees } = splitAssignees(task.assignees);
+  const { humanAssignees, agentAssignees } = splitAssignees(task.assignees as BrandedAssignees | undefined);
 
   return (
     <KanbanTaskCard

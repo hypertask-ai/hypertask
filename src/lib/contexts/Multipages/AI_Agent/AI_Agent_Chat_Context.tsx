@@ -65,14 +65,14 @@ export interface ChatContextType {
   chatMounted: boolean;
   setChatMounted: Dispatch<SetStateAction<boolean>>;
   currentAiOption: TAiModal;
-  modelTeamId: TeamId | string | null;
+  modelTeamId: TeamId | null;
   modelBilling: TeamBillingSnapshot | null;
   displayAiOptions: TAiModal[];
   editor: Editor | null;
   editorEnabled: boolean;
   editorMountProps: {
     contextCallback: (node: any) => void;
-    projectId?: ProjectId | number;
+    projectId?: ProjectId;
     onEditor: (editor: Editor | null) => void;
     listening?: boolean;
   };

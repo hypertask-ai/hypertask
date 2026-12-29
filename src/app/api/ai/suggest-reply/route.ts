@@ -77,7 +77,7 @@ function sanitizeReplyHtml(html: string): string {
 
 type ReplyContext = Awaited<ReturnType<typeof fetchReplyContext>>;
 
-async function fetchReplyContext(taskId: TaskId | number, userId: UserId | number) {
+async function fetchReplyContext(taskId: TaskId, userId: UserId) {
   return prisma.task.findFirst({
     relationLoadStrategy: "join",
     where: {
@@ -179,10 +179,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let taskId: TaskId | number;
+  let taskId: TaskId;
   try {
     const body = suggestReplyRequestSchema.parse(await request.json());
-    taskId = body.taskId;
+    taskId = body.taskId as TaskId;
   } catch (error) {
     return NextResponse.json(
       { error: `Invalid request: ${errorMessage(error)}` },
@@ -191,7 +191,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const task = await fetchReplyContext(taskId, cookieUser.id);
+    const task = await fetchReplyContext(taskId, cookieUser.id as UserId);
     if (!task) {
       return NextResponse.json({ error: "Task not found" }, { status: 404 });
     }

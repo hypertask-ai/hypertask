@@ -2,7 +2,7 @@ import type { LabelResponse } from "@/lib/api/contracts/taskWrites";
 import { addFieldOptions, filledRightColumnFields, type CustomFieldValueEdits, type RightColumnFieldValues } from "@/lib/taskDetail/rightColumnFields";
 import type { ICustomField, ICustomFieldValue } from "@/lib/taskDetail/taskInfoRail";
 import type { IAssignees, ICycle, ISection, ITask, ITaskLabel, IUser } from "@/models/model";
-import { splitAssignees } from "@/lib/assignees";
+import { type BrandedAssignees, splitAssignees } from "@/lib/assignees";
 import { postJsonWithResponse } from "@/lib/httpClient";
 import { EstimateConstants } from "@/lib/constants/constants";
 import { daysSince, stalenessLevel } from "@/lib/staleness";
@@ -92,7 +92,7 @@ export function buildRightColumnFields({
   size: string | undefined;
   customEdits: CustomFieldValueEdits;
 }) {
-  const { humanAssignees, agentAssignees } = splitAssignees(task.assignees);
+  const { humanAssignees, agentAssignees } = splitAssignees(task.assignees as BrandedAssignees | undefined);
   const values: RightColumnFieldValues = {
     assigneeCount: humanAssignees.length,
     agentCount: agentAssignees.length,
