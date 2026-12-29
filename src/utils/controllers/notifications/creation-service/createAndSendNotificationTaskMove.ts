@@ -14,8 +14,6 @@ interface ICreateNotification {
   fromAgentId?: string | null;
 }
 
-const RECIPIENT_WRITE_CONCURRENCY = 5;
-
 const DELIVERED_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>([
   "TaskArchived",
   "TaskDueDate",
@@ -69,7 +67,7 @@ async function notifyUsers(
     isBounceBackNotification(task, type),
   ]);
 
-  const notifyUser = async (userId: number) => {
+  for (const userId of userIds) {
     const notificationCreated = await createNotification({
       taskId: task.id,
       projectId,
@@ -78,7 +76,7 @@ async function notifyUsers(
       type,
       fromAgentId,
     });
-    if (!notificationCreated) return;
+    if (!notificationCreated) continue;
 
     const devices = devicesByUserId.get(userId) ?? [];
 
@@ -135,18 +133,12 @@ async function notifyUsers(
         break;
       }
       default:
-        return;
+        continue;
     }
 
     await emailAndDeviceNotification(
       spamming || bouncing,
       body,
-    );
-  };
-
-  for (let start = 0; start < userIds.length; start += RECIPIENT_WRITE_CONCURRENCY) {
-    await Promise.all(
-      userIds.slice(start, start + RECIPIENT_WRITE_CONCURRENCY).map(notifyUser),
     );
   }
   return true;

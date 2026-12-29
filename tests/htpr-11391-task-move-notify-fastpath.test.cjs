@@ -81,7 +81,7 @@ test("archive starts device, spam and bounce reads before any resolves", async (
   assert.equal(pushes.length, 2);
 });
 
-test("recipients are notified concurrently with unchanged push payloads", async () => {
+test("recipients are notified sequentially without task-lock contention and keep push payloads", async () => {
   const createGate = deferred();
   const { dispatch, created, pushes } = harness({
     devices: [device("a", 1), device("b", 2), device("c", 1)],
@@ -89,10 +89,11 @@ test("recipients are notified concurrently with unchanged push payloads", async 
   });
   const pending = dispatch(6, "TaskArchived", 99, 15);
   await settle();
-  assert.deepEqual(created, [1, 2]);
+  assert.deepEqual(created, [1]);
   assert.deepEqual(pushes, []);
   createGate.resolve();
   assert.equal(await pending, true);
+  assert.deepEqual(created, [1, 2]);
   const push = (userId, devices) => ({
     type: "TaskArchived",
     notificationTitle: 'Actor archived "Fixture"',
@@ -107,19 +108,6 @@ test("recipients are notified concurrently with unchanged push payloads", async 
     push(1, [device("a", 1), device("c", 1)]),
     push(2, [device("b", 2)]),
   ]);
-});
-
-test("a large audience is written in bounded batches and reaches everyone", async () => {
-  const createGate = deferred();
-  const userIds = Array.from({ length: 12 }, (_, index) => index + 1);
-  const { dispatch, created, pushes } = harness({ userIds, createGate });
-  const pending = dispatch(6, "TaskArchived", 99, 15);
-  await settle();
-  assert.deepEqual(created, [1, 2, 3, 4, 5]);
-  createGate.resolve();
-  assert.equal(await pending, true);
-  assert.deepEqual(created, userIds);
-  assert.deepEqual(pushes.map(({ payload }) => payload.userId), userIds);
 });
 
 for (const [name, options] of [
