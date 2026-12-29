@@ -24,7 +24,7 @@ export type BoardReadinessSource = "indexeddb" | "network" | "unknown";
 
 export type BoardReadinessCompletion = {
   accountId: number;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   authenticated: boolean;
   localDatabasePilot: boolean;
   readinessSource: BoardReadinessSource;
@@ -33,7 +33,7 @@ export type BoardReadinessCompletion = {
 
 type BoardReadinessRuntime = {
   accountId?: number;
-  projectId?: ProjectId | number;
+  projectId?: ProjectId;
   routeEntryId?: number;
   generation?: number;
   completion?: BoardReadinessCompletion;
@@ -44,7 +44,7 @@ type BoardReadinessRuntime = {
 
 export type BoardReadinessTraceScope = {
   accountId: number;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   routeEntryId: number;
   generation: number;
 };
@@ -273,7 +273,7 @@ export const prepareBoardReadinessTrace = ({
   routeEntryId,
 }: {
   accountId: number;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   routeEntryId: number;
 }): void => {
   if (typeof window === "undefined") return;

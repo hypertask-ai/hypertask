@@ -7,6 +7,7 @@ import { HTPR_7582_AGENT_ACCESS_REQUEST_FLAG } from "@/lib/flags/definitions/htp
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { NEEDS_YOU_SPLIT } from "@/lib/inbox/needsYou";
 import type { INotification } from "@/models/model";
+import type { ProjectId } from "@/lib/ids";
 import { useRouter } from "next/navigation";
 import { ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { useRecoilState } from "@/lib/state";
@@ -738,7 +739,7 @@ const InboxSplit = ({
                                   notification.type !== "Invited"
                                     ? withDecisionCommentAnchor(
                                         inboxConfig.urls.taskDetail(
-                                          notification.projectId,
+                                          notification.projectId as ProjectId,
                                           notification.task?.uniqueIndex,
                                           `&split=${encodeURIComponent(selectedSplit)}${mentionedQueryParam}`,
                                         ),

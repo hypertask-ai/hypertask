@@ -67,7 +67,7 @@ export async function getBoardAgentMembers(
       agent: {
         revokedAt: null,
         archivedAt: null,
-        ...boardAgentVisibilityWhere(requestingUserId),
+        ...boardAgentVisibilityWhere(requestingUserId as UserId),
       },
     },
     include: {

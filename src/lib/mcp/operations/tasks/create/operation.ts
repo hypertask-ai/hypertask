@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
         const { project_id, title, description, section_id, priority, estimate, due_date, images, labels, parent_task_id, assignee_ids } = validation.data;
 
         const [projectCheckResult, onBoardResult] = await Promise.allSettled([
-            validateProjectAccess(project_id, user.id, ctx.agentId, ctx.teamScope, { refuseArchivedBoard: true }),
+            validateProjectAccess(project_id as ProjectId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope, { refuseArchivedBoard: true }),
             ctx.agentId ? isAgentOnBoard(project_id, ctx.agentId) : Promise.resolve(true),
         ]);
         const projectCheck = settledValue(projectCheckResult);
