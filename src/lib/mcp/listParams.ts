@@ -8,12 +8,12 @@ export function parseSortOrderParam(raw: string | null, defaultValue: SortOrder)
   return value === 'asc' || value === 'desc' ? value : null
 }
 
-export type SectionFilter = { sectionId?: SectionId | number; section?: string }
+export type SectionFilter = { sectionId?: SectionId; section?: string }
 
 export function parseSectionFilter(raw: string | null | undefined): SectionFilter {
   const value = raw?.trim()
   if (!value) return {}
-  if (/^\d+$/.test(value)) return { sectionId: Number(value) }
+  if (/^\d+$/.test(value)) return { sectionId: Number(value) as SectionId }
   return { section: value }
 }
 

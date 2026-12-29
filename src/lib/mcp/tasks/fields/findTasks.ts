@@ -13,7 +13,7 @@ export async function findTasksByIdentifier(
         unique_index?: number | null
         project_id?: number | null
     },
-    agentId?: AgentId | string | null,
+    agentId?: AgentId | null,
     teamScope?: AgentTokenTeamScope | null,
 ) {
     const { task_id, ticket_number, unique_index, project_id } = options
