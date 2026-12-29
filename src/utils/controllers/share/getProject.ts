@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { sanitizeProjectBoardFilters } from "@/utils/helperFunctions/Views/BoardFilterSanitizer";
 import { stripForeignTaskRelations } from "@/lib/tasks/sameBoardRelations";
 import prisma from "@/lib/prisma";
@@ -39,7 +40,7 @@ export default async function getProject(shareId: string) {
 
         const projectId = inviteObj.projectId;
 
-        const showsSubtasksPromise = inviteObj.userId ? boardDefaultShowsSubtasks(inviteObj.userId) : Promise.resolve(false);
+        const showsSubtasksPromise = inviteObj.userId ? boardDefaultShowsSubtasks(inviteObj.userId as UserId) : Promise.resolve(false);
         void showsSubtasksPromise.catch((error: unknown) => {
             console.warn("[share-get-project] Could not load the subtasks display default", error instanceof Error ? error.message : String(error));
         });

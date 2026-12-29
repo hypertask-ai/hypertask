@@ -34,7 +34,7 @@ export async function lookupBoardForGithubRepository(repository: {
       installationId: true,
       revokedAt: true,
     },
-  });
+  }) as BoardGithubRepositoryMapping[];
 
   const boardId = resolveBoardGithubRepository(repository, rows);
   if (boardId === null) return null;

@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { savedViewBoardAccessWhere } from "../projects/getAllIncludes";
 import { sanitizeProjectBoardFilters } from "@/utils/helperFunctions/Views/BoardFilterSanitizer";
 import { boardDefaultShowsSubtasks } from "@/lib/savedViews/boardDefaultSubtasks";
@@ -39,7 +40,7 @@ const sectionGetProjectSections = async (
         },
         relationLoadStrategy: "join",
       }),
-      boardDefaultShowsSubtasks(currentUserId),
+      boardDefaultShowsSubtasks(currentUserId as UserId),
     ]);
 
     if (!loadedProject) return { status: 404, json: { message: "Project not found" } };

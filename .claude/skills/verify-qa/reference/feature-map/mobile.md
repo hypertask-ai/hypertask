@@ -186,7 +186,7 @@ it with Playwright's `reducedMotion: "reduce"`, or turn on "Emulate CSS
 prefers-reduced-motion: reduce" in DevTools. Then open a board, `/inbox`, a
 ticket and `/search`, hold `j` on the inbox, and open Ctrl+J. Rows and cards
 must switch with no slide or scale, and the command menu highlight must change
-colour only. `getComputedStyle(row).transitionDuration` reads `0.001s` under
+colour only. `getComputedStyle(row).transitionDuration` reads `0.01ms` (`1e-05s`) under
 the preference and the normal duration without it.
 
 The static half is `tests/htpr-9887-reduced-motion-zoom-cap.test.cjs`. It

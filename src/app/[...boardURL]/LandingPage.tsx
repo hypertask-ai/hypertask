@@ -136,7 +136,7 @@ const boardRevocationRef = useRef<{
 const revokeActiveBoard = useCallback(
   (
     accountId: number,
-    projectId: number,
+    projectId: ProjectId,
     authorization: ProjectsAuthorizationContext,
   ) => {
     const revocationKey = `${accountId}:${projectId}`
@@ -172,7 +172,7 @@ const revokeActiveBoard = useCallback(
           boardRevocationRef.current = null
         }
       })
-      .catch(() => undefined)
+      .catch(() => console.warn("[LandingPage] Could not finish revoking board access"))
     return promise
   },
   [cancelPreparedLocalPublication, queryClient, router],
@@ -356,7 +356,7 @@ const {
           refetchType: "active",
         }),
       )
-      .catch(() => undefined)
+      .catch(() => console.warn("[LandingPage] Could not refresh the board switcher"))
     latestBoardAuthorizationProofRef.current =
       !pilotExplicitlyDisabled
         ? authorizationProof

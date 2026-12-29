@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-- `pages` Pages, served by `src/app/pages/page.tsx` and `src/app/api/pages/` (`src/app/api/pages/create/route.ts`, `src/app/api/pages/list/route.ts`, `src/app/api/pages/[publicId]/links/route.ts`). Standalone pages are permanently enabled for everyone (`htpr-7298-standalone-pages` retired).
+- `pages` Pages, served by `src/app/pages/page.tsx` and `src/app/api/pages/` (`src/app/api/pages/create/route.ts`, `src/app/api/pages/list/route.ts`, `src/app/api/pages/[publicId]/links/route.ts`). Standalone pages are permanently enabled for everyone (`htpr-7298-standalone-pages` and `htpr-7309-pages-screens` retired ON).
 - `layout-stability` The Pages header row (`src/app/pages/PagesListScreen.tsx`) stays on one line on a 390px phone: the page count reserves its width and New page never wraps to a second row.
 - `snippets` `/snippets` is the Snippets screen. Saved snippets lists each title and a text preview, or No snippets yet. New snippet clears the editor. A title and content, then Create or Save. Delete removes the open snippet.
 - `page-image-gallery` A plain click on a page image that is not a Figma embed preview opens the full-size gallery of that page's images, including images inside an HTML block, and the gallery download control. A modifier-click does not open it. The gallery and the HTML block bridge live in `src/app/page/[publicId]/PageEditor.tsx` and `src/components/RTE/Extensions/HtmlBlock/HtmlCanvasFrame.tsx` (flag retired in Bulk Sweep 16; always on).
@@ -28,10 +28,8 @@ The address is `https://app.hypertask.ai/snippets`. A signed-out visit is sent t
 
 ## Driving it with agent-browser
 
-Headless Playwright or `phone-shot.sh` against production. Use the QA flag
-identity (`storageState-qa.json`, user 985) for the flagged API and the plain
-account (`storageState-qa-normal.json`, user 2343) for the flag-off path: the
-three flagged calls answer 404 for it, and its ticket pages behave as before.
+Headless Playwright or `phone-shot.sh` against production. Use the QA
+identity (`storageState-qa.json`, user 985). The pages API is on for every account.
 Call the API from the page context (`page.evaluate(fetch)`) so the session
 cookie is used. Work on a board the QA account owns.
 
@@ -55,8 +53,8 @@ index. This is permanent: `htpr-9017-smart-page-search` is retired. A page on
 a board you cannot open stays hidden. `/pages` loads with
 `Pages <count>`, `Archived pages`, `New page`, `This board`, `All boards` and a
 `Search pages…` field. A standalone page (created with `project_id` and no
-`task_id`) reads **Back to Pages** at the top left; only a page whose flags are
-off, or that has a linked ticket, reads **Back to board** / **Back to task**.
+`task_id`) reads **Back to Pages** at the top left; a page
+with a linked ticket reads **Back to task**.
 
 ### Hands-free drive on production
 
@@ -84,12 +82,9 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 Ticket with "Pages (1)", the page editor with "Saved", reload keeping the
 title, and "Back to task" returning to the ticket, desktop and 390x844.
-Flagged: a standalone page opening with "Back to Pages", a link making it
+Also a standalone page opening with "Back to Pages", a link making it
 appear on the ticket, unlink removing it, and the Pages list including it. Search, board scope, Archived pages,
-Commands entries and Link page from the ticket must also work. On a fresh ticket load, search for Link page immediately; late flag or route updates must refresh the open search without retyping or reloading. Repeat at desktop and phone width. Flag-off: 404 from
-`POST /api/pages/create` with `project_id`, `GET /api/pages/list` and the
-`/api/pages/<publicId>/links` routes. `GET /api/pages/search` is not gated and
-still answers 200 with plain matches. Shoot the changed page screen in
+Commands entries and Link page from the ticket must also work. On a fresh ticket load, search for Link page immediately; late flag or route updates must refresh the open search without retyping or reloading. Repeat at desktop and phone width. Shoot the changed page screen in
 all four themes. Also shoot `/snippets` after creating and after deleting a
 snippet, a page image gallery open and closed,
 and a Pages search that finds a non-literal page from the page index.

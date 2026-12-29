@@ -21,7 +21,7 @@ export default async function TimePage({
   Object.entries(await searchParams).forEach(([key, value]) =>
     [value ?? []].flat().forEach((item) => params.append(key, item))
   );
-  const parsed = parseTimeReportFilters(params, user.id);
+  const parsed = parseTimeReportFilters(params, user.id as UserId);
   const initialCanViewOthers =
     parsed.success &&
     (

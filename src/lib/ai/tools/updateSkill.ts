@@ -81,7 +81,7 @@ export function createUpdateSkillTool(context: ToolContext) {
         };
         const draft = { ...skill, ...changes };
         if (skillDraftsEnabled && await requireCrossMessageConfirmation({
-          userId: user.id,
+          userId: user.id as UserId,
           sessionId: confirmationSessionId,
           operationKey: `update-skill:${skill.id}:${JSON.stringify(draft)}`,
           confirmed: input.confirmed,

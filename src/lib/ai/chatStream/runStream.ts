@@ -192,7 +192,7 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
       );
     });
     const alertObservation = recordAiChatAlertSample({
-      userId: dbUser.id,
+      userId: dbUser.id as UserId,
       outcome,
       latencyMs: Date.now() - state.generationStartedAt,
     });

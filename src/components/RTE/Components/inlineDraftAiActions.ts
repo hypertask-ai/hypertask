@@ -179,7 +179,7 @@ export async function requestInlineDraftAiHtml(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
   });
-  const data = await response.json().catch(() => null);
+  const data = await response.json().catch(() => { console.warn("[inlineDraftAi] Response was not valid JSON", { status: response.status }); return null; });
   if (!response.ok) {
     throw Object.assign(
       new Error(

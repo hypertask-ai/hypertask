@@ -11,10 +11,10 @@ Fuzzy-person search is permanent for everyone: typed `from:`/`assignee:` names o
 - `search-main-landmark` `/search` exposes one main landmark, with a visually hidden h1 reading Search above the input, and its split counts use fixed-width digits. The screen shell is `src/app/search/SearchComp.tsx`.
 - `search-autocomplete` Search autocomplete.
 - `ask-ai-fullscreen` Ask AI on `/search` opens the full-screen AI chat with that question in a new conversation (`htpr-6936-ask-ai-fullscreen` retired; always on). Exit full-screen AI chat returns to the search address, which still has the query.
-- `search-server-start` With `htpr-7501-search-server-start` on, a full page load of `/search` with a query starts that search on the server. Results, tabs and order are that same search. A missing or mismatched server result falls back to the page searching itself.
-- `search-once` With `htpr-7502-search-once` on, that full page load does not send the search a second time when the server already started the same query. Off, the page sends the search again.
+- `search-server-start` A full page load of `/search` with a query starts that search on the server. Results, tabs and order are that same search. A missing or mismatched server result falls back to the page searching itself (`htpr-7501-search-server-start` retired ON).
+- `search-once` That full page load does not send the search a second time when the server already started the same query. `htpr-7502-search-once` is retired ON.
 - `index-drift-cron` `GET /api/cron/search-index-drift` (`src/app/api/cron/search-index-drift/route.ts`) compares every indexed comment copy with its ticket on each pass, repairs drifted rows, and posts the daily drift count once on ticket HTPR-9016. This is permanent: `htpr-9016-comment-copy-labels` is retired. Proof: `node --test tests/htpr-9016-index-sync.test.cjs`.
-- `search-lookups` With `htpr-9015-search-lookups` on, AI search remembers one team route for a minute, reuses the Task Writer ticket search, and skips the memory list when board memory is off. The tickets returned stay the same. Off repeats those lookups.
+- `search-lookups` AI search remembers one team route for a minute, reuses the Task Writer ticket search, and skips the memory list when board memory is off. The tickets returned stay the same. `htpr-9015-search-lookups` is retired ON.
 - `phone-search-stable` Phone `/search` (`src/app/search/SearchChipsInput.tsx`) reserves a 44px chip row, and suggestions stay invisible and out of the page flow until their fixed position is measured. The suggestions sit 16px below the field both before and after they are placed.
 - `phone-search-dock` Phone `/search` at 390x844 (`src/styles/globals.scss` rule `.mobile-tab-bar-content .search-autocomplete`) ends at the top of the bottom navigation bar and scrolls on its own; the last Recent search, Tip or result row sits fully above the bar and a scroll at the end does not move the page behind. The focused suggestion overlay (`mobileSearchPickerStyle`, `watchMobileDockHeight` in `src/lib/search/mobile.ts`) contains overscroll and re-measures when the bar mounts or changes height, so it never paints over the bar icons. Desktop is unchanged. Proof: `node --test tests/htpr-9882-mobile-search-dock.test.cjs`.
 
@@ -53,23 +53,21 @@ Search layout is permanent for everyone: Escape leaves search, empty searches sh
 5. `after:`/`before:`/`on:` offer Today, Yesterday, Last 7 days, This week and a valid typed `YYYY-MM-DD`. Shortcuts insert real ISO dates, not unsupported words. Dates are UTC; This week is Monday. `after:` excludes the chosen day and `before:` excludes it too: the shortcut selects a boundary, not an implicit range. `on:` matches that day. `2024-02-29` is accepted; `2026-02-30` is not suggested. Advanced typed `created:YYYY-MM-DD` and `updated:YYYY-MM-DD` remain supported.
 6. While entering an operator value (including a fully typed value before acceptance), a coloured border frames just that filter, not the free text before it. Accepted chips use six distinct palettes: violet people, blue boards, rose labels, emerald status, amber dates, cyan `has`. Verify Porcelain and Graphite/AMOLED: chip text remains primary theme text; colours never replace readable labels.
 7. Search for an existing text term such as `login is:open`: literal, case-insensitive matches in result titles are marked. Filter values are not highlighted as text. Title text is rendered by React, not injected as HTML.
-8. Full page load: open a search address with a query in a new tab, not by moving inside the app. With `htpr-7501-search-server-start` and `htpr-7502-search-once` on, the results come from that one search. Ask AI on a non-empty query opens the full-screen chat; Exit full-screen AI chat returns to the same query. With `htpr-9015-search-lookups` on, an AI search still returns the same tickets.
+8. Full page load: open a search address with a query in a new tab, not by moving inside the app. The results come from that one search. Ask AI on a non-empty query opens the full-screen chat; Exit full-screen AI chat returns to the same query. An AI search still returns the same tickets.
 
 ## Gotchas
 
 - Keyboard acceptance loses focus, Escape returns to the wrong page, or suggestions stop following the selected operator.
 - Entity suggestions lose their access scope, date shortcuts use invalid boundaries, or result highlighting marks filter values.
 - Ask AI from search opening the docked panel, or Exit full-screen AI chat dropping the query.
-- A full page load of a search sending a second search while `htpr-7502-search-once` and `htpr-7501-search-server-start` are on.
-- `htpr-9015-search-lookups` changing which tickets an AI search returns.
+- A full page load of a search sending a second search.
+- Remembered lookups changing which tickets an AI search returns.
 
 ### What proof to collect
 
-`node --test tests/search-autocomplete*.test.cjs` exercises the real search input and reused `MentionListRows`, including keyboard acceptance, Escape propagation, typed dates, exclusions and entity lookup scope. Unit tests check parser-aligned operators and values, UTC dates, six colour mappings, full tips coverage and safe literal title highlighting. `npm test` also covers existing chip/parser/API regressions. For the search
-load flags, record one full page load of a search query with
-`htpr-7501-search-server-start` and `htpr-7502-search-once` on, Ask AI leaving
-for the full-screen chat and returning with the query, and the same AI search tickets with
-`htpr-9015-search-lookups` on and off.
+`node --test tests/search-autocomplete*.test.cjs` exercises the real search input and reused `MentionListRows`, including keyboard acceptance, Escape propagation, typed dates, exclusions and entity lookup scope. Unit tests check parser-aligned operators and values, UTC dates, six colour mappings, full tips coverage and safe literal title highlighting. `npm test` also covers existing chip/parser/API regressions. For search
+loading, record one full page load of a search query, Ask AI leaving
+for the full-screen chat and returning with the query.
 
 ### Cleanup
 

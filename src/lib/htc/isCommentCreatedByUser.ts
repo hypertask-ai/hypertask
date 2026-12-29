@@ -14,7 +14,7 @@ const asUserId = (value: number | string | null | undefined): number | null => {
 
 export function isCommentCreatedByUser(
   comment: CommentAuthor | null | undefined,
-  userId: UserId | number | string | null | undefined,
+  userId: UserId | null | undefined,
 ): boolean {
   const id = asUserId(userId);
   if (comment == null || id == null) return false;

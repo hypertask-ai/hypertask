@@ -104,7 +104,7 @@ async function authenticate(request: NextRequest, requiresWrite = false) {
   return { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope };
 }
 
-async function loadSkill(userId: UserId | number, context: RouteContext, principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
+async function loadSkill(userId: UserId, context: RouteContext, principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
   const params = skillsGetOperation.restRequest.safeParse(await context.params);
   if (!params.success) throw new RefusalError({ status: 400, reason: "invalid_field", field: "skill_id", message: "Invalid skill id" });
   return getAccessibleSkill(userId as UserId, params.data.skill_id, principal);

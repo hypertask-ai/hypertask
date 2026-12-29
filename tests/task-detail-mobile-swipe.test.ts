@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error jsdom is installed without its separate declaration package.
 import { JSDOM } from "jsdom";
+import type { ProjectId } from "../src/lib/ids";
 import {
   getTaskPlaylistBounds,
   resistedTaskSwipeOffset,
@@ -11,9 +12,9 @@ import {
 } from "../src/lib/taskDetailSwipe";
 
 const playlist = [
-  { projectId: 15, uniqueIndex: 101 },
-  { projectId: 15, uniqueIndex: 102 },
-  { projectId: 15, uniqueIndex: 103 },
+  { projectId: 15 as ProjectId, uniqueIndex: 101 },
+  { projectId: 15 as ProjectId, uniqueIndex: 102 },
+  { projectId: 15 as ProjectId, uniqueIndex: 103 },
 ];
 
 test("playlist bounds disable navigation at each end and outside the context", () => {
@@ -23,7 +24,7 @@ test("playlist bounds disable navigation at each end and outside the context", (
   assert.deepEqual(getTaskPlaylistBounds(playlist, playlist[2]), {
     currentIndex: 2, previousDisabled: false, nextDisabled: true,
   });
-  assert.deepEqual(getTaskPlaylistBounds(playlist, { projectId: 15, uniqueIndex: 999 }), {
+  assert.deepEqual(getTaskPlaylistBounds(playlist, { projectId: 15 as ProjectId, uniqueIndex: 999 }), {
     currentIndex: -1, previousDisabled: true, nextDisabled: true,
   });
 });

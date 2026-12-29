@@ -16,7 +16,7 @@ export type RecordAgentLogThoughtResult = { status: "unreachable" } | { status: 
 
 export async function recordAgentLogThought(
   principal: AgentRunPrincipal,
-  taskId: TaskId | number,
+  taskId: TaskId,
   input: AgentRunActivityInput,
   idempotencyKey: string | null,
   now = new Date(),

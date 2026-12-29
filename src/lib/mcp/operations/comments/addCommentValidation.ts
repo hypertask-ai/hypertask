@@ -4,7 +4,7 @@ import { CONTENT_TYPE_ALLOWED_VALUES } from '@/lib/mcp/tasks/validators'
 import type { AddCommentRequest } from './addCommentContract'
 import { refuseField } from './fieldRefusal'
 
-export function refuseReplyTarget(body: AddCommentRequest, agentId: AgentId | string | null | undefined) {
+export function refuseReplyTarget(body: AddCommentRequest, agentId: AgentId | null | undefined) {
   for (const field of ['reply_to_comment_id', 'reply_to_invocation_id'] as const) {
     const id = body[field]
     if (id === undefined) continue

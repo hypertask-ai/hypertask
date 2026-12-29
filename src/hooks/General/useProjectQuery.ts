@@ -6,6 +6,7 @@ import { activeItemAtom, currentUserAtom, inViewObjectAtom, lastUsedBoardsAtom }
 import { buildProjectSurfaceUrl, getViewFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
+import type { TeamId } from "@/lib/ids";
 import { setLastBoardTeam } from "@/lib/lastBoardTeam";
 import { getNextRouterAwareHistoryState } from "@/lib/navigation/nextHistoryState";
 import {
@@ -61,7 +62,7 @@ export const useProjectQuery = () => {
     );
     const activeView = getViewFromProject(project);
 
-    if (project?.teamId) setLastBoardTeam(project.teamId);
+    if (project?.teamId) setLastBoardTeam(project.teamId as TeamId);
 
     if (updateBoardCookie) {
       destroyClientCookie("previousBoard");

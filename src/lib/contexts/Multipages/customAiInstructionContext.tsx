@@ -1,4 +1,5 @@
 'use client'
+import type { ProjectId } from "@/lib/ids";
 import useFileUploadingStates from "@/hooks/General/useFileUploadingStates";
 import type { ChangeEvent } from "react";
 import useLoadingState from "@/hooks/General/useLoadingState";
@@ -11,7 +12,7 @@ export const CustomAIPromptContext = createContext<TCustomPromptContextType | un
 
 export const CustomAiProvider: FC<TCustomAIProviderProps> = ({ children, initialInstruction, projectId, closeHandler }) => {
   const { uploadInProgress, uploadingFiles, setUploadingFiles } = useFileUploadingStates(
-    REACT_QUERY_KEYS.CustomPrompt(projectId),
+    REACT_QUERY_KEYS.CustomPrompt(projectId as ProjectId),
     REACT_QUERY_KEYS.uploadStates
   );
     const { loading, setLoading } = useLoadingState()

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import type { ProjectId } from "@/lib/ids";
 import { isFavoriteBoardShortcut } from "@/lib/constants/shortcuts";
 import {
   FIRST_VIEW_REQUEST_TTL_MS,
@@ -50,7 +51,7 @@ export const useFavoriteBoardDoubleTap = (options: Options) => {
       event.stopImmediatePropagation();
       if (kind === "double") {
         setFirstViewRequest({
-          projectId: favorite.projectId,
+          projectId: favorite.projectId as ProjectId,
           expiresAt: Date.now() + FIRST_VIEW_REQUEST_TTL_MS,
         });
       }

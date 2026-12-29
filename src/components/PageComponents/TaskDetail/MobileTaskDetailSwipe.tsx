@@ -18,8 +18,10 @@ import {
   resolveTaskSwipeNavigation,
   shouldIgnoreTaskSwipeStart,
   TASK_SWIPE_DURATION_MS,
+  type TaskPlaylistItem,
   type TaskSwipeIntent,
 } from "@/lib/taskDetailSwipe";
+import type { ITasksPlaylist } from "@/models/model";
 import { tasksPlayListAtom } from "@/store";
 
 const navigationDistance = () =>
@@ -45,7 +47,7 @@ const MobileTaskDetailSwipe = ({
 }: MobileTaskDetailSwipeProps) => {
   const tasksPlayList = useRecoilValue(tasksPlayListAtom);
   const bounds = useMemo(
-    () => getTaskPlaylistBounds(tasksPlayList, currentItem),
+    () => getTaskPlaylistBounds(tasksPlayList as (ITasksPlaylist & TaskPlaylistItem)[] | null, currentItem as TaskPlaylistItem),
     [currentItem.projectId, currentItem.uniqueIndex, tasksPlayList],
   );
   const [dragX, setDragX] = useState(0);

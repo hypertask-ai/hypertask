@@ -349,6 +349,7 @@ const MyTasks = ({
         }
         setRemoteOverdueCounts(parsed);
       } catch {
+        console.warn("[MyTasks] Could not load overdue counts");
       }
     })();
     return () => {

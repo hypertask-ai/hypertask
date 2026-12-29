@@ -66,7 +66,7 @@ export function useTableRows(context: Context) {
             type: "task" as const,
             task,
             sid,
-            rowKey: tableTaskRowKey(task.id, sid),
+            rowKey: tableTaskRowKey(task.id as TaskId, sid),
           };
         });
       }
@@ -82,7 +82,7 @@ export function useTableRows(context: Context) {
             type: "task",
             task,
             sid,
-            rowKey: tableTaskRowKey(task.id, sid),
+            rowKey: tableTaskRowKey(task.id as TaskId, sid),
           }),
         );
         if (items.length > shown.length)
@@ -104,7 +104,7 @@ export function useTableRows(context: Context) {
           type: "task",
           task,
           sid,
-          rowKey: tableTaskRowKey(task.id, sid),
+          rowKey: tableTaskRowKey(task.id as TaskId, sid),
         }),
       );
       if (items.length > shown.length)

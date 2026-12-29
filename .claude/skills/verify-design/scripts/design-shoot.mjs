@@ -1,17 +1,18 @@
-import { createRequire } from 'node:module';
-import { existsSync, writeFileSync, mkdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { isPurple, isRoundMarker, radiusVerdict } from './design-lib.mjs';
 import landing from '../../verify-on-phone/scripts/landing-check.cjs';
+import runtime from '../../verify-hypertask/bin/lib/playwright-runtime.cjs';
 const { isStaleSignInLanding } = landing;
-const repoPackage = fileURLToPath(new URL('../../../../package.json', import.meta.url));
-const repoModules = fileURLToPath(new URL('../../../../node_modules', import.meta.url));
-const require = createRequire(existsSync(repoModules) ? repoPackage : '/home/valentin/projects/hypertask/package.json');
 const [url, out, state, themes, viewport, allow, doctor, press = ''] = process.argv.slice(2);
+const pageAddress = (value) => {
+  const address = new URL(value);
+  if (address.searchParams.get('view') === 'default') address.searchParams.delete('view');
+  return address.href;
+};
 const [width,height] = viewport.split('x').map(Number);
 try {
-  const { chromium } = require('playwright');
-  const browser = await chromium.launch();
+  const { chromium } = runtime.loadPlaywright();
+  const browser = await chromium.launch(runtime.chromiumLaunchOptions(chromium));
   try {
     mkdirSync(out, {recursive:true});
     for (const theme of themes.split(',')) {
@@ -24,7 +25,7 @@ try {
         await page.waitForTimeout(3000);
         const landed = page.url();
         if (isStaleSignInLanding(url, landed)) throw new Error(`login page ${landed}; refresh QA state`);
-        if (new URL(landed).href !== new URL(url).href && allow !== 'yes') throw new Error(`requested ${url}, landed ${landed}; check access or use --allow-redirect`);
+        if (pageAddress(landed) !== pageAddress(url) && allow !== 'yes') throw new Error(`requested ${url}, landed ${landed}; check access or use --allow-redirect`);
         if (doctor === 'yes') console.log(`url ok: ${landed}`);
         const resolved = await page.locator('html').getAttribute('data-theme');
         if (resolved !== theme) throw new Error(`theme ${theme} resolved as ${resolved}; check theme cookie`);

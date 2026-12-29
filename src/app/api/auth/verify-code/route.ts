@@ -29,9 +29,9 @@ import {
 import { signupAttributionFromHeaders } from '@/lib/telemetry/signupAnalytics'
 import { HTPR_11119_END_UNPROVEN_SESSIONS_FLAG } from '@/lib/flags/definitions/htpr-11119-end-unproven-sessions'
 import { endAllSessionsForUser, revokeOtherUserSessions } from '@/lib/auth/sessionRevocation'
-import type { UserId } from '@/lib/ids'
+import type { ProjectId, UserId } from '@/lib/ids'
 
-type AuthUser = Prisma.UserGetPayload<{ include: { UserSetting: true } }>
+type AuthUser = Prisma.UserGetPayload<{ include: { UserSetting: true } }> & { id: UserId }
 
 export async function GET(request: NextRequest) {
   return NextResponse.json({ error: 'Method not allowed' }, { status: 405 })
@@ -156,7 +156,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    let userData: AuthUser | null | undefined = userUpdateResult.res.user
+    let userData: AuthUser | null | undefined = userUpdateResult.res.user as AuthUser | null | undefined
     if (!userData) {
       console.error('❌ User data not found in response')
       return NextResponse.json(
@@ -195,13 +195,13 @@ export async function POST(request: NextRequest) {
         include: { UserSetting: true, userPicture: true },
       })
       if (updatedUser) {
-        userData = updatedUser
+        userData = updatedUser as typeof updatedUser & { id: UserId }
       }
     }
 
     await logPersonal(userData!.id, '✅ User updated successfully:', { id: userData!.id, email: userData!.email, outcome: 'signed-in', }, { id: userData!.id, email: userData!.email, onboardingTourStatus: userData.UserSetting?.onboardingTourStatus, trialStatus: userData.UserSetting?.trialStatus, displayName: userData!.displayName, })
 
-    let welcomeBoardId: number | undefined
+    let welcomeBoardId: ProjectId | undefined
     if (userUpdateResult.res.isNewUser && authConfig.onboarding.skipOnboarding) {
       try {
         console.log('🚀 Completing onboarding step 1 for new email-code user')
@@ -213,7 +213,7 @@ export async function POST(request: NextRequest) {
           companySizeOptions[0],
           companyRoleOptions[0]
         )
-        welcomeBoardId = onboardingResult?.Project?.id
+        welcomeBoardId = onboardingResult?.Project?.id as ProjectId | undefined
         console.log('✅ Onboarding step 1 completed:', onboardingResult)
       } catch (onboardingError) {
         console.error('⚠️ Failed to complete onboarding step 1:', onboardingError)

@@ -14,7 +14,7 @@
 
 `agent-browser` or `ht-verify`, headless, `https://app.hypertask.ai/...?realtime=on`, QA state `~/.config/hypertask-videos/storageState-qa.json`.
 
-Open `/calendar` with QA 985. Wait for the calendar grid or the muted **Loading calendar…** shell when `htpr-7397-calendar-loading-shell` is on (`src/app/calendar/page.tsx:15-28`). Confirm the app rail stays visible during hydration. Do not drag events unless the ticket requires a write check.
+Open `/calendar` with QA 985. Wait for the calendar grid or the muted **Loading calendar…** shell; `CalendarLoadingShell` always renders while the page loads (`src/app/calendar/page.tsx`, `htpr-7397-calendar-loading-shell` retired ON). Confirm the app rail stays visible during hydration. Do not drag events unless the ticket requires a write check.
 
 ## Gotchas
 

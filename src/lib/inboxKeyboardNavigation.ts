@@ -62,7 +62,7 @@ export function resolveInboxOpeningPosition({
   lastIndex,
 }: {
   split?: string | null;
-  projectId?: ProjectId | string | number | null;
+  projectId?: `${ProjectId}` | null;
   lastIndex?: number | null;
 }): InboxOpeningPosition {
   const lastRow =

@@ -18,6 +18,7 @@ import { releaseFlagSnapshotUnless, upstashFlagAudience, withFeatureFlagSnapshot
 import { NextRequest } from 'next/server'
 import { withMcpExecutionContext } from '@/lib/mcp/operationContext'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
+import type { UserId } from '@/lib/ids'
 import { handleMcpHttp } from './mcp-http'
 import { mcpTransportRetryAfter, withMcpTransportRateLimitHeaders } from './mcpTransportRateLimit'
 import {
@@ -146,6 +147,6 @@ export async function mcpHandler(request: Request): Promise<Response> {
     }
     return withMcpTransportRateLimitHeaders(working, await serve())
   } finally {
-    recordLegacyMcpRequest(request, telemetryUserId, timestamp)
+    recordLegacyMcpRequest(request, telemetryUserId as UserId | undefined, timestamp)
   }
 }

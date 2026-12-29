@@ -62,9 +62,9 @@ async function demo() {
     mcpTokensRevokedAt: null,
   }
   const humanCtx = { teamScope: null, user, agentId: null }
-  const readCtx = { teamScope: null, user, agentId: 'read-agent' }
-  const emptyCtx = { teamScope: null, user, agentId: 'empty-agent' }
-  const nullCtx = { teamScope: null, user, agentId: 'null-agent' }
+  const readCtx = { teamScope: null, user, agentId: 'read-agent' as AgentId }
+  const emptyCtx = { teamScope: null, user, agentId: 'empty-agent' as AgentId }
+  const nullCtx = { teamScope: null, user, agentId: 'null-agent' as AgentId }
   const humanToken = createMcpToken(user.id as UserId, user.email)
   const agentTokens = new Map([
     [

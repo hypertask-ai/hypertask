@@ -10,17 +10,16 @@
 
 Two MCP read and write doors on the existing `hypertask_reports` tool, both backed by the same computation the board report screen uses.
 
-- Board speed report numbers: `GET /api/mcp/reports/velocity?project_id=<id>` (action `velocity`). Flag `htpr-8219-velocity-report`.
-- Board status update draft: `POST /api/mcp/reports/status-update` with `{ project_id, range }` (action `status_update`). Flag `htpr-8219-status-update-door`. It writes the same saved `status-update` report the board report screen's button writes.
+- Board speed report numbers: `GET /api/mcp/reports/velocity?project_id=<id>` (action `velocity`). `htpr-8219-velocity-report` is retired ON.
+- Board status update draft: `POST /api/mcp/reports/status-update` with `{ project_id, range }` (action `status_update`). `htpr-8219-status-update-door` is retired ON. It writes the same saved `status-update` report the board report screen's button writes.
 
-Saved reports and the velocity list live at `/report`. One saved report lives at `/report/<projectSlug>/<reportSlug>`. The velocity screen stays at `https://app.hypertask.ai/report/<projectSlug>/velocity` (board 15 is `project-15`). Both doors are flag-gated server-side; with a flag off the route answers 404 `{"success":false,"error":"Not found"}` and every other report action keeps working.
+Saved reports and the velocity list live at `/report`. One saved report lives at `/report/<projectSlug>/<reportSlug>`. The velocity screen stays at `https://app.hypertask.ai/report/<projectSlug>/velocity` (board 15 is `project-15`). Both doors are always on.
 
 ## Driving it with agent-browser
 
 Both doors need an agent token, not a human session, so a cookie-only QA run proves the door is
 refused and the pages render, and records the doors as `verified-unreachable` until an agent
-token on board 15's team is in hand. Both flags read EVERYONE live, so no flag switch is needed:
-`ht-verify flags show htpr-8219-velocity-report` and `ht-verify flags show htpr-8219-status-update-door`.
+token on board 15's team is in hand.
 
 ```bash
 curl -s -w '\nHTTP %{http_code}\n' "https://app.hypertask.ai/api/mcp/reports/velocity?project_id=15"
@@ -70,7 +69,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 ### What proof to collect
 
-Checklist first, then: the agent door JSON, the matching screen text, desktop and phone screenshots of the report page, the flag-off 404 for each door, and the core inbox cycle (every app deployment). Record the account id and role, never credentials.
+Checklist first, then: the agent door JSON, the matching screen text, desktop and phone screenshots of the report page, and the core inbox cycle (every app deployment). Record the account id and role, never credentials.
 
 ### Cleanup
 

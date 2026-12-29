@@ -139,7 +139,7 @@ export async function captureColumnRenamed(columnId: number, actor: SavedWorkAct
   await captureColumnOccurrence(board, columnId, "column_renamed", `analytics:column_renamed:${columnId}:${occurredAt.getTime()}`, actor, occurredAt, {});
 }
 
-export async function captureTaskCreated(taskId: TaskId | number, actor: SavedWorkActor, channel: CreationChannel): Promise<void> {
+export async function captureTaskCreated(taskId: TaskId, actor: SavedWorkActor, channel: CreationChannel): Promise<void> {
   const task = await prisma.task.findUnique({ where: { id: taskId }, select: { id: true, projectId: true, createdAt: true } });
   if (!task) return;
   const board = await loadBoard(task.projectId);

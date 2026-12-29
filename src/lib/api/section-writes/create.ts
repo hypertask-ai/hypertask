@@ -11,7 +11,7 @@ export const POST = taskWriteRoute({
   schema: z.custom<Record<string, any>>(() => true),
   validationMessage: "Missing projectId or title",
   allowNullBody: true,
-  prepare: session => loadSessionUserRecord(session.userId),
+  prepare: session => loadSessionUserRecord(session.userId as UserId),
   operation: async (body, user) => {
     const req = { body };
     try {

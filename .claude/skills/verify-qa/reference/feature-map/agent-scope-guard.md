@@ -6,7 +6,7 @@
 
 ## How to get to it (user POV)
 
-The "Guard agent board scope" step inside the required `ci-tests` check runs on production pushes and non-draft pull requests that need a build. Docs-only PRs skip the scanner; draft PRs skip the job. It inventories App Router APIs, Pages APIs and MCP operations, then scans agent-capable entry files for direct `prisma.project/task/comment` reads, updates and deletes that skip the shared agent scope helpers, against the reviewed exceptions and the debt list in `.github/scripts/agent-scope/`. This is infrastructure, with no app UI or account writes.
+The `agent-board-scope` lane of the `Run independent static checks` step in `ci-checks` runs on production pushes and non-draft pull requests that need a build. Docs-only PRs skip the scanner; draft PRs skip the job. It inventories App Router APIs, Pages APIs and MCP operations, then scans agent-capable entry files for direct `prisma.project/task/comment` reads, updates and deletes that skip the shared agent scope helpers, against the reviewed exceptions and the debt list in `.github/scripts/agent-scope/`. This is infrastructure, with no app UI or account writes.
 
 ## Driving it with agent-browser
 
@@ -27,7 +27,7 @@ and belongs in a separate run.
 After the guard is merged and its production deployment succeeds, read the production push
 `ci-checks` run for the merge commit: the lane `agent-board-scope` (log group
 `static gate agent-board-scope`) must pass and print `Agent scope: findings=..., new=0`
-(`.github/workflows/ci-tests.yml:457,559`, `.github/scripts/agent-scope/scope_scan.py:86-88`).
+(`.github/workflows/ci-tests.yml:465,615`, `.github/scripts/agent-scope/scope_scan.py:86-88`).
 `ci-tests` is the required summary job that needs `ci-checks`; it carries no guard step of its
 own. That is the positive control.
 

@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids'
 import { NextRequest, NextResponse } from 'next/server'
 import { wrapMcpRoute, validateMcpRouteAuth, mcpRouteUnauthorizedResponse } from '@/lib/mcp/routeWrapper'
 import { cliErrorReportSchema, reserveCliErrorReport } from '@/lib/cliErrorReport'
@@ -11,7 +12,7 @@ export const POST = wrapMcpRoute(async (request: NextRequest) => {
   }))
   if (!parsed.success) return NextResponse.json({ error: 'Invalid CLI error report' }, { status: 400 })
   try {
-    if (!await reserveCliErrorReport(ctx.user.id)) return new NextResponse(null, { status: 204 })
+    if (!await reserveCliErrorReport(ctx.user.id as UserId)) return new NextResponse(null, { status: 204 })
   } catch {
     return NextResponse.json({ error: 'Unable to report CLI error' }, { status: 503 })
   }

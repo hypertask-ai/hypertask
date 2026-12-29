@@ -259,4 +259,4 @@ export function getActiveTableCollapsedSectionsFromProject(project?: IProject | 
   return parseTableCollapsedSections(activeView?.table_collapsed_sections);
 }
 
-export const tableTaskRowKey = (taskId: TaskId | number, sid: string | number) => `${taskId}:${sid}`;
+export const tableTaskRowKey = (taskId: TaskId, sid: string | number) => `${taskId}:${sid}`;

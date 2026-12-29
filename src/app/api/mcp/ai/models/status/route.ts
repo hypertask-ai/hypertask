@@ -40,7 +40,7 @@ const JEV = {
   model: DUPLICATE_DECISION_MODEL_SLUG,
 };
 
-async function readJev(userId: UserId | number) {
+async function readJev(userId: UserId) {
   try {
     return { ...JEV, enabled: true };
   } catch (error) {
@@ -54,7 +54,7 @@ async function readJev(userId: UserId | number) {
 }
 
 async function readSettings(ctx: AuthContext, request: NextRequest) {
-  const jev = await readJev(ctx.user.id);
+  const jev = await readJev(ctx.user.id as UserId);
   try {
     const requested = request.nextUrl.searchParams.get("team_id")?.trim() || null;
     const findAccount = async () => prisma.user.findUnique({

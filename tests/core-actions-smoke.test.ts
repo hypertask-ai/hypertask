@@ -45,7 +45,7 @@ test("the operations route admits only a user token with the exact fixture", () 
     true,
   );
   assert.equal(agent.ok ? null : agent.status, 403);
-  const emptyAgent = decideCoreSmokeAccess({ ...user, agentId: "" }, true);
+  const emptyAgent = decideCoreSmokeAccess({ ...user, agentId: "" as AgentId }, true);
   assert.equal(emptyAgent.ok ? null : emptyAgent.status, 403);
   const mismatch = decideCoreSmokeAccess(user, false);
   assert.equal(mismatch.ok ? null : mismatch.status, 409);

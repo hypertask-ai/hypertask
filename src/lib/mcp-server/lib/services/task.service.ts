@@ -608,7 +608,7 @@ export class TaskService {
     const body = FollowTaskInputSchema.parse(params);
     return this.apiClient.makeRequest<{
       success: true;
-      taskId: TaskId | number;
+      taskId: TaskId;
       action: string;
       following: boolean;
       starred: boolean;
@@ -643,7 +643,7 @@ export class TaskService {
     const body = ShareTaskInputSchema.parse(params);
     return this.apiClient.makeRequest<{
       success: true;
-      share: { taskId: TaskId | number; ticketNumber: string; isPublic: boolean; link: string; shareType: string };
+      share: { taskId: TaskId; ticketNumber: string; isPublic: boolean; link: string; shareType: string };
     }>('/mcp/tasks/share', {
       method: 'POST',
       body: JSON.stringify(body),
@@ -662,7 +662,7 @@ export class TaskService {
     const body = GetTaskShareInputSchema.parse(params);
     return this.apiClient.makeRequest<{
       success: true;
-      share: { taskId: TaskId | number; ticketNumber: string; isPublic: boolean; link: string | null; shareType: string | null };
+      share: { taskId: TaskId; ticketNumber: string; isPublic: boolean; link: string | null; shareType: string | null };
     }>(`/mcp/tasks/share?taskId=${body.taskId}`, {
       method: 'GET',
     }, generateCorrelationId());

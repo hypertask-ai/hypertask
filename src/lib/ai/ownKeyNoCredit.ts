@@ -7,7 +7,7 @@ export const OWN_KEY_NO_CREDIT_ERROR_NAME = "OwnKeyNoCreditError";
 export async function ownKeyNoCreditRefusal(
   provider: string | null | undefined,
   error: unknown,
-  userId: UserId | number,
+  userId: UserId,
 ) {
   const name = ownKeyProviderName(provider);
   if (!name || classifySafeProviderError(error) !== "credit_exhausted") return null;

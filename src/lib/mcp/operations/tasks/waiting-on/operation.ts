@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: false, error: idOutOfRangeMessage(outOfRange), code: "invalid_field" }, { status: 400 });
       }
 
-      const currentUser = await loadSessionUserRecord(ctx.user.id);
+      const currentUser = await loadSessionUserRecord(ctx.user.id as UserId);
       const result = await withMcpRouteMutationLease(
         prisma,
         { agentId: ctx.agentId as AgentId | null, userId: ctx.user.id as UserId },
