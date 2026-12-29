@@ -1,3 +1,4 @@
+import type { AgentId } from '@/lib/ids'
 import { EstimateConstants, PriorityConstants } from '@/lib/constants/constants'
 import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
@@ -37,7 +38,7 @@ type UpdatePlan = Exclude<Awaited<ReturnType<typeof validate>>, NextResponse>
 
 async function preflight(options: ExecuteTaskUpdateOptions, plan: UpdatePlan) {
   const { ctx, requestBody, dryRun = false } = options
-  const tasks = await findTasksByIdentifier(ctx.user, plan.identifiers, ctx.agentId, ctx.teamScope)
+  const tasks = await findTasksByIdentifier(ctx.user, plan.identifiers, ctx.agentId as AgentId | null, ctx.teamScope)
   const would = { task_ids: tasks.map((task) => task.id), request: plan.identifiers.normalizedRequestBody }
   if (!tasks.length) {
     return {

@@ -1,3 +1,4 @@
+import type { ProjectId } from '@/lib/ids'
 import { internalServerProblem } from '@/lib/api/problemDetails'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { standalonePagesEnabled } from '@/utils/controllers/pages/standalonePagesEnabled'
@@ -100,7 +101,7 @@ export async function GET(request: NextRequest) {
         standalonePagesEnabled(ctx.user.id),
       ])
       const task = settledValue(taskResult)
-      if (!task || !(await canAccessProject(task.projectId, ctx))) {
+      if (!task || !(await canAccessProject(task.projectId as ProjectId, ctx))) {
         return NextResponse.json(
           buildFieldError(
             'not_found',
@@ -116,7 +117,7 @@ export async function GET(request: NextRequest) {
     }
 
     const [accessResult, standaloneEnabledResult] = await Promise.allSettled([
-      canAccessProject(projectId, ctx),
+      canAccessProject(projectId as ProjectId, ctx),
       standalonePagesEnabled(ctx.user.id),
     ])
     if (!settledValue(accessResult)) {
