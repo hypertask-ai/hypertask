@@ -45,6 +45,11 @@ type EvidenceIds = {
   projectId: ProjectId | null
 }
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === 'rejected') throw result.reason
+  return result.value
+}
+
 async function resolveEvidenceTask(ctx: McpAuthContext, ids: EvidenceIds) {
   const lookup = (options: {
     task_id?: number | null
@@ -55,16 +60,21 @@ async function resolveEvidenceTask(ctx: McpAuthContext, ids: EvidenceIds) {
   if (ids.taskId === null && ids.ticketNumber === null && ids.uniqueIndex !== null && ids.projectId === null) {
     return { missingProject: true as const, task: null }
   }
-  const task = await lookup({
+  const identifier = {
     task_id: ids.taskId,
     ticket_number: ids.ticketNumber,
     unique_index: ids.uniqueIndex,
     project_id: ids.projectId,
-  })
-  if (ids.ticketNumber || ids.uniqueIndex != null || ids.taskId === null || ids.projectId === null) {
-    return { task }
   }
-  const byBoardNumber = await lookup({ unique_index: ids.taskId, project_id: ids.projectId })
+  if (ids.ticketNumber || ids.uniqueIndex != null || ids.taskId === null || ids.projectId === null) {
+    return { task: await lookup(identifier) }
+  }
+  const [taskResult, byBoardNumberResult] = await Promise.allSettled([
+    lookup(identifier),
+    lookup({ unique_index: ids.taskId, project_id: ids.projectId }),
+  ])
+  const task = settledValue(taskResult)
+  const byBoardNumber = settledValue(byBoardNumberResult)
   if (task && byBoardNumber && byBoardNumber.id !== task.id) return { ambiguous: true as const, task: null }
   return { task: task ?? byBoardNumber }
 }
