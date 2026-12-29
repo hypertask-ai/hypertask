@@ -40,7 +40,7 @@ Verified on production 2026-11-20, board 7049:
    success. An empty string is a valid save, not an error.
 9. The command-palette entry is `"Settings: Custom instructions"`; it is not a task command
    menu item.
-10. Capture desktop and phone in Light, AMOLED and Graphite 2; compare controls
+10. Capture desktop and phone in Light, AMOLED and Graphite; compare controls
     and layout against production before the fix. Run the core inbox cycle
     after deployment.
 
@@ -67,7 +67,7 @@ no longer clobbers a dirty draft; an empty save persists as empty.
 ### What proof to collect
 
 Record response status, saved text and textarea values after reload/reopen.
-Capture desktop and phone in Light, AMOLED and Graphite 2. Compare with
+Capture desktop and phone in Light, AMOLED and Graphite. Compare with
 production before the fix: controls and layout must not change.
 Run the core inbox cycle after deployment.
 

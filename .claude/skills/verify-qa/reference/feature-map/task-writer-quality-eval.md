@@ -56,7 +56,7 @@ Plain language and house writing rules:
 Timing and board memory:
 
 17. Save a Ctrl+J New Task. On `app_task_create_latency`, `ai_task_writer_ms` is set when the writer step ran. On the New Task window, `ai_title_ms` is set when a title was generated. Off leaves the measurement that did not run null. See `src/lib/analytics/productPerformance.ts`.
-18. On the New Task window, accept a Task Writer draft that changes the title or priority, then save. The browser POSTs `task_writer_field_diff` to POST /api/ai/project/memory. The client caps the note at 2,000 characters (`src/lib/ai/boardMemoryClient.ts:5,137`); the route itself accepts up to 20,000 (`src/app/api/ai/project/memory/route.ts:63`). Changed fields are title, priority, size, labels, status, due date, and start date. If board memory is off, the response has enabled false and an empty learned list. A note with an email, a phone number, a street address, or a secret is not learned. Off does not post.
+18. On the New Task window, accept a Task Writer draft that changes the title or priority, then save. The browser POSTs `task_writer_field_diff` to POST /api/ai/project/memory. The client caps the note at 2,000 characters (`src/lib/ai/boardMemoryClient.ts:6,138`); the route itself accepts up to 20,000 (`src/app/api/ai/project/memory/route.ts:63`). Changed fields are title, priority, size, labels, status, due date, and start date. If board memory is off, the response has enabled false and an empty learned list. A note with an email, a phone number, a street address, or a secret is not learned. Off does not post.
 
 Read-only live evidence, 2026-11-20: scheduled run
 [44531722737](https://github.com/hypertask-ai/hypertask/actions/runs/44531722737) on

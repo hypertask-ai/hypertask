@@ -23,7 +23,7 @@
 ## How to get to it (user POV)
 
 - Sign in, open an owned board, then Settings > Team > Billing (`/settings/billing`). A read-only check of this page is: open it, read the `Billing` heading and the `Plan` row, and take a shot. The heading and the `Plan` row show at 1440x900 and at 390x844 alike.
-- Free plan limits are permanent, so every environment shows the same Free card. The Plans Free card lists `Up to 2 GB attachment storage per team`. The rollout switch `htpr-7686-free-plan-limits` was retired, so nothing depends on a saved flag row. The proof is `GET /api/flags` answering 200 with `"htpr-7924-free-storage-2gb":true`. That call does not change the page URL, so the expect list stays empty.
+- Free plan limits are permanent, so every environment shows the same Free card. The Plans Free card lists `Up to 2 GB attachment storage per team`. The rollout switch `htpr-7686-free-plan-limits` was retired, so nothing depends on a saved flag row. The proof is `GET /api/flags` answering 200 with `"htpr-7924-free-storage-2gb":true`: retired-ON keys still read `true` there. That call does not change the page URL, so the expect list stays empty.
 - Plans is its own sidebar entry at `/settings/plans`, not the Manage subscription row. On phone the settings sidebar is hidden, so open `/settings/plans` by URL. `/pricing` is a legacy entry that defaults to Plans. Its `preSelect` query also routes `API Keys` to Bring your own key, `Billing` to Billing, `Members` to Team > Members, and `Settings` to Profile > General.
 - `Manage` on the Manage subscription row and Update under Billing > Payment both open the Stripe customer portal and leave the app, so a read-only check presses neither. The portal card is titled **Payment**
   and its row shows the saved card (`src/components/Modals/Settings/BillingSection.tsx:413-427`).
@@ -190,15 +190,15 @@ Record the account, scope, existing ticket count, returned ticket identifiers an
 
 Legacy board admission follows the shared paid-access policy. Active, trialing, past_due, replacement paid subscriptions and explicit comps retain admission. The newer Free-plan limits are permanent, so the legacy precheck no longer runs on any environment; do not reintroduce a switch to manufacture a live test.
 
-Live QA remains read-only: record actual plan snapshots and reload persistence. A full cancellation or failed-payment event needs an authorized Stripe test-mode fixture, never a customer subscription. If unavailable, mark those paths UNREACHABLE and cite the behavioral suite as local evidence, not live proof. QA 985 may also bypass legacy admission through the newer Free-plan rollout; record that limitation explicitly.
+Live QA remains read-only: record actual plan snapshots and reload persistence. A full cancellation or failed-payment event needs an authorized Stripe test-mode fixture, never a customer subscription. If unavailable, mark those paths UNREACHABLE and cite the behavioral suite as local evidence, not live proof.
 
 `htpr-11122-past-due-plan-continuity` (`OWNER_AND_QA`) keeps a `past_due` plan on a status check and includes that team in seat sync and the nightly `src/app/api/cron/reconcile-seat-billing/route.ts`. Off expires the plan on a status check and skips its seat billing. A failed seat count bills nothing for everyone. `node --test tests/htpr-11122-subscription-entitlement.test.cjs tests/seat-billing-reconciliation-route.test.cjs` covers both. Never add a member to a live past-due team to prove it: that charges the card.
 
 ### Free board admission
 
-`htpr-7922-unlimited-free-boards` is retired in Bulk Sweep 17, so board admission is unlimited wherever the Free-plan rollout is on (`src/lib/planLimits.ts`). Only board admission changes: the Free-plan ticket and attachment limits stay, and existing boards are never deleted. The legacy three-board rule remains when the original rollout is Off.
+`htpr-7922-unlimited-free-boards` is retired in Bulk Sweep 17, so board admission is always unlimited (`src/lib/planLimits.ts`). Tickets are unlimited too (`htpr-7923-unlimited-free-tickets` retired ON). Attachment limits stay, and existing boards are never deleted.
 
-On an owned Free QA scope with the Free-plan rollout on, create the third and twentieth board through the app and MCP/API; read each back after creation. Restore an empty archived test board. Check Slack and AI board creation only with configured QA integrations; otherwise record UNREACHABLE with the reason. Verify a ticket or attachment refusal still applies when its respective bypass is Off. Never alter a rollout or plan to manufacture a live path.
+On an owned Free QA scope, create the third and twentieth board through the app and MCP/API; read each back after creation. Restore an empty archived test board. Check Slack and AI board creation only with configured QA integrations; otherwise record UNREACHABLE with the reason. Verify an over-limit attachment is still refused. Never alter a plan to manufacture a live path.
 
 Settings > Team > Plans must show Unlimited boards, retaining the correct ticket and file lines. Capture desktop and phone in all themes, reload, and compare paid plan prices against baseline. Archive only boards created during this run.
 
