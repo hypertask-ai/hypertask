@@ -13608,7 +13608,7 @@
                 "type": "object",
                 "properties": {
                   "userToAdd": {
-                    "description": "User to add to the board",
+                    "description": "Email, numeric user ID or agent UUID to add to the board",
                     "anyOf": [
                       {
                         "type": "integer",
@@ -19090,7 +19090,7 @@
                     "description": "Lease length in seconds, kept between 60 and 1800"
                   },
                   "lease_token": {
-                    "description": "UUID of a lease you already hold, to keep it"
+                    "description": "UUID you choose for this lease; send it again to extend it"
                   },
                   "require_assignment": {
                     "type": "boolean",
@@ -19213,7 +19213,7 @@
                     "description": "Lease length in seconds, kept between 60 and 1800"
                   },
                   "lease_token": {
-                    "description": "UUID that identifies the lease holder"
+                    "description": "UUID you sent when you claimed the lease"
                   }
                 },
                 "required": [
@@ -19319,7 +19319,7 @@
                     "description": "Numeric ID of the task"
                   },
                   "lease_token": {
-                    "description": "UUID that identifies the lease holder"
+                    "description": "UUID you sent when you claimed the lease"
                   }
                 },
                 "required": [

@@ -20,7 +20,7 @@ const FIELD_DESCRIPTIONS = {
   key: "Key of the feature flag",
   label_match: "Show tasks with all, any or none of the labels",
   label_names: "Label names to filter by",
-  lease_token: "UUID that identifies the lease holder",
+  lease_token: "UUID you sent when you claimed the lease",
   markdown: "Full skill file in Markdown, including frontmatter",
   match: "Whether tasks must meet all filters or any",
   minutes: "Time spent in whole minutes, up to 24 hours",
@@ -219,7 +219,7 @@ export const OPERATION_FIELD_DESCRIPTIONS = {
   "PUT /api/mcp/projects/[projectId]/github": { repositoryIds: "GitHub repository IDs to link; replaces the current list" },
   "PUT /api/mcp/projects/[projectId]/instructions": { custom_instruction: "Instructions the AI follows on this board", model_selected: "ID of the AI model the board uses" },
   "POST /api/mcp/projects/[projectId]/labels": { name: "Name of the label" },
-  "POST /api/mcp/projects/[projectId]/members": { userToAdd: "User to add to the board" },
+  "POST /api/mcp/projects/[projectId]/members": { userToAdd: "Email, numeric user ID or agent UUID to add to the board" },
   "PUT /api/mcp/projects/[projectId]/playbook": {
     definition_of_done: "Conditions a task must meet before it is done",
     working_rules: "Rules everyone follows on this board",
@@ -259,7 +259,7 @@ export const OPERATION_FIELD_DESCRIPTIONS = {
     summary: "What the evidence shows",
   },
   "POST /api/mcp/tasks/lease/claim": {
-    lease_token: "UUID of a lease you already hold, to keep it",
+    lease_token: "UUID you choose for this lease; send it again to extend it",
     require_assignment: "Claim only if you are the only assigned agent",
     require_unassigned: "Claim only if the task has no assignees",
     require_no_agent_assignment: "Claim only if no agent is assigned",
