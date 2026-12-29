@@ -58,7 +58,7 @@ export function isNativeReadOnlyCall(toolName: string, input: unknown): boolean 
 }
 
 export async function refuseReadAgentToolCall(
-  actor: { agentId: AgentId | string },
+  actor: { agentId: AgentId },
   toolName: string,
   input: unknown
 ): Promise<Record<string, unknown> | null> {

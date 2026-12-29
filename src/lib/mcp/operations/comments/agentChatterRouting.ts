@@ -14,7 +14,7 @@ export function parseCommentKind(value: unknown): CommentKind | undefined {
 }
 
 export function routeComment({ agentId, kind, legacy }: {
-  agentId?: AgentId | string | null
+  agentId?: AgentId | null
   kind?: CommentKind
   legacy?: { flagEnabled: boolean; replyToCommentId?: number; replyToInvocationId?: number; mentionsPerson: boolean; hasImages: boolean }
 }): 'comments' | 'log' {

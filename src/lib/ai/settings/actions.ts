@@ -12,7 +12,7 @@ import { applyTeamArea, readTeamArea, readTeamAreaPage, readTeamAreaState } from
 
 export class SettingChangeRejectedError extends Error {}
 
-export async function readSettingsPage(userId: UserId | number, scope: SettingsScope) {
+export async function readSettingsPage(userId: UserId, scope: SettingsScope) {
   if (scope.section === "appearance") {
     const [graphite2, rounded, visibility] = await Promise.all([
       Promise.resolve(false),
@@ -65,7 +65,7 @@ export async function readSettingsPage(userId: UserId | number, scope: SettingsS
   return { manualOnly: true };
 }
 
-export async function readSettingChange(userId: UserId | number, scope: SettingsScope, change: SettingChange, destination: SettingValue = change.value) {
+export async function readSettingChange(userId: UserId, scope: SettingsScope, change: SettingChange, destination: SettingValue = change.value) {
   assertSettingPage(scope, change);
   if (isTeamSettingChange(change)) return readTeamSettingChange(userId as UserId, scope, change);
   if (change.kind === "theme") {

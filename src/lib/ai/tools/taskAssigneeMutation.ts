@@ -118,7 +118,7 @@ export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, i
       }
 
       const responseRows = (
-        response.json as { body?: { userId: UserId | number; agentId: AgentId | string | null }[] }
+        response.json as unknown as { body?: { userId: UserId; agentId: AgentId | null }[] }
       ).body;
       const nowAssigned = Array.isArray(responseRows)
         ? responseRows.some(
@@ -201,7 +201,7 @@ export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, i
       }
 
       const responseRows = (
-        response.json as { body?: { userId: UserId | number; agentId: AgentId | string | null }[] }
+        response.json as unknown as { body?: { userId: UserId; agentId: AgentId | null }[] }
       ).body;
       const nowAssigned = Array.isArray(responseRows)
         ? responseRows.some((row) => row.agentId === agentId)

@@ -36,7 +36,7 @@ export function createSettingsTool(context: ToolContext) {
           return { success: true, path, settings: teamSettingsChatEnabled ? teamSettingsPages[section] : settingsPages[section], message: "Opened the setting's page. No setting was changed. The next message uses the newly open page." };
         }
         if (input.action === "read") {
-          return { success: true, section: scope.section, catalog: teamSettingsChatEnabled ? teamSettingsPages : settingsPages, current: await readSettingsPage(context.user.id, scope) };
+          return { success: true, section: scope.section, catalog: teamSettingsChatEnabled ? teamSettingsPages : settingsPages, current: await readSettingsPage(context.user.id as UserId, scope) };
         }
         if (proposalIssued) return { success: false, error: "Review the existing card first. Only one proposal is shown per reply." };
         if (!input.change || !context.body.session_id) return { success: false, error: "A change and a personal chat session are required." };
