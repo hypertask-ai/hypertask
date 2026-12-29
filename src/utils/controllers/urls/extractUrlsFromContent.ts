@@ -1,3 +1,4 @@
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
 import type { Agent, User } from "@prisma/client";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 import prisma from "@/lib/prisma";
@@ -188,7 +189,7 @@ export async function persistUrlsForComment(
 
   if (principal?.teamScope != null) {
     await prisma.$transaction(async (tx) => {
-      await lockTaskTeamScope(tx, taskId, principal.userId, principal.agentId, principal.teamScope);
+      await lockTaskTeamScope(tx, taskId as TaskId, principal.userId as UserId, principal.agentId as AgentId | null | undefined, principal.teamScope);
       if (!await tx.comment.findFirst({ where: { id: commentId, taskId, task: { project: taskWriteAccessWhere(principal.userId, principal.agentId, principal.teamScope) } }, select: { id: true } })) throw new TaskTeamScopeError();
       await addIntoTask(urlsToAdd.map((url) => ({ ...url, TaskId: taskId })), commentId, method, tx, planLimitContext);
     });
@@ -213,7 +214,7 @@ export async function persistUrlsForDescription(
 
   if (principal?.teamScope != null) {
     await prisma.$transaction(async (tx) => {
-      await lockTaskTeamScope(tx, taskId, principal.userId, principal.agentId, principal.teamScope);
+      await lockTaskTeamScope(tx, taskId as TaskId, principal.userId as UserId, principal.agentId as AgentId | null | undefined, principal.teamScope);
       await addIntoTaskDesc(urlsToAdd.map((url) => ({ ...url, TaskId: taskId })), taskId, 'PUT', tx, planLimitContext);
     });
     return;

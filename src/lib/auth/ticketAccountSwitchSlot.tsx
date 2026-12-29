@@ -10,11 +10,12 @@ import {
   syncSwitchedAccountTabs,
 } from "@/lib/auth/ticketDetailLocator";
 import { HTPR_10695_STOP_ACCOUNT_BOOMERANG_FLAG } from "@/lib/flags/keys";
+import type { UserId } from "@/lib/ids";
 
 const SHARED_ACCOUNT_PATH =
   /^\/(?:(?:inbox|my-tasks|all-tasks|scheduled|calendar|chat|reminders|archived|agents|settings(?:\/[^/]+)?)\/?)?$/;
 
-function leaveAccountPagesOnSwitch(loadedAccountId: number) {
+function leaveAccountPagesOnSwitch(loadedAccountId: UserId) {
   consumeAccountSwitchNotice();
   try {
     window.localStorage.setItem(ACTIVE_ACCOUNT_TAB, String(loadedAccountId));
@@ -34,9 +35,9 @@ export function TicketAccountSwitchSlot() {
   const [userId] = useState(signedInUserId);
   const stopBoomerang = useFlag(HTPR_10695_STOP_ACCOUNT_BOOMERANG_FLAG);
   useEffect(stopBoomerang ? (): void | (() => void) => {
-    if (userId > 0) return leaveAccountPagesOnSwitch(userId);
+    if (userId > 0) return leaveAccountPagesOnSwitch(userId as UserId);
   } : (): void | (() => void) => {
-    if (userId > 0) return syncSwitchedAccountTabs(userId, () => {});
+    if (userId > 0) return syncSwitchedAccountTabs(userId as UserId, () => {});
   }, [userId, stopBoomerang]);
   return null;
 }
