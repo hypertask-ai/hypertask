@@ -19,7 +19,7 @@ type NormalizedTaskAssignee = {
 const isAgentAssignee = (assignee: IUser | IAgent): assignee is IAgent =>
   typeof assignee.id === "string";
 
-async function getActiveAgentOwnerId(agentId: AgentId) {
+async function getActiveAgentOwnerId(agentId: string) {
   const agent = await prisma.agent.findFirst({
     where: { id: agentId, revokedAt: null },
     select: { userId: true },

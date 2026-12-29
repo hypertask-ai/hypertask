@@ -248,7 +248,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     let priorityCreated: any = undefined;
     let estimateCreated: any = undefined;
     let relatedTasks: any = { status: 200, json: [] };
-    const normalizedAssignees: NormalizedTaskAssignee[] = [];
+    const normalizedAssignees: { userId: number; agentId?: string }[] = [];
     if (assignees && assignees.length > 0) {
       const [{ validateProjectMemberIds }, { isAgentOnBoard }] =
         await Promise.all([
@@ -261,19 +261,19 @@ const route = (requestStartedAt: number) => taskWriteRoute({
       for (const assignee of assignees as (IUser | IAgent)[]) {
         if (isAgentAssignee(assignee)) {
           agentAssigneeIds.push(assignee.id);
-          const agentOwnerId = await getActiveAgentOwnerId(assignee.id as AgentId);
+          const agentOwnerId = await getActiveAgentOwnerId(assignee.id);
           if (agentOwnerId != null) {
             assigneeUserIds.push(agentOwnerId);
             normalizedAssignees.push({
-              userId: agentOwnerId as UserId,
-              agentId: assignee.id as AgentId,
+              userId: agentOwnerId,
+              agentId: assignee.id,
             });
           } else {
             hasInvalidAssignee = true;
           }
         } else if (typeof assignee.id === "number") {
           assigneeUserIds.push(assignee.id);
-          normalizedAssignees.push({ userId: assignee.id as UserId });
+          normalizedAssignees.push({ userId: assignee.id });
         } else {
           hasInvalidAssignee = true;
         }
@@ -486,7 +486,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
               tx,
               currentUser,
               task.id as TaskId,
-              assignee,
+              assignee as NormalizedTaskAssignee,
               agentId,
             ),
           );
