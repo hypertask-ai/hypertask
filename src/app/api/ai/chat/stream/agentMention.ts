@@ -20,7 +20,7 @@ export function extractMentionedAgentIds(contextList: unknown): string[] {
 }
 
 export type AgentMentionDecision =
-  | { route: true; agentId: AgentId | string }
+  | { route: true; agentId: AgentId }
   | { route: false; reason: string };
 
 export function decideAgentMentionRouting(input: {
@@ -36,5 +36,5 @@ export function decideAgentMentionRouting(input: {
     return { route: false, reason: "no-mention" };
   if (input.mentionedAgentIds.length > 1)
     return { route: false, reason: "multiple-mentions" };
-  return { route: true, agentId: input.mentionedAgentIds[0] };
+  return { route: true, agentId: input.mentionedAgentIds[0] as AgentId };
 }

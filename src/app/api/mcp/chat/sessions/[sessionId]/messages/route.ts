@@ -88,7 +88,7 @@ export async function GET(
       latestMessage?.role === 'human' &&
       asksForAgentActivity(latestMessage.content)
     const [readableContextIds, activity] = await Promise.all([
-      readableAgentChatContextIds(prisma, { userId: ctx.user.id, agentId: tokenAgentId, teamScope: ctx.teamScope }, messages),
+      readableAgentChatContextIds(prisma, { userId: ctx.user.id as UserId, agentId: tokenAgentId, teamScope: ctx.teamScope }, messages),
       needsActivity
         ? listAgentChatActivity({
             agentId: tokenAgentId,
@@ -260,9 +260,9 @@ export async function POST(
       const scopeError = await requireRole(ctx, 'write')
       if (scopeError) return scopeError
       const projectCheck = await validateProjectAccess(
-        parsedProposal.proposal.targetProjectId,
-        session.userId,
-        ctx.agentId, ctx.teamScope
+        parsedProposal.proposal.targetProjectId as ProjectId,
+        session.userId as UserId,
+        ctx.agentId as AgentId | null, ctx.teamScope
       )
       if (projectCheck.error) {
         return NextResponse.json(

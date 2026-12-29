@@ -1,3 +1,4 @@
+import type { TeamId } from "@/lib/ids";
 import { getJson } from "@/lib/httpClient";
 import { useQuery } from "@tanstack/react-query";
 import { useRecoilValue } from "@/lib/state";
@@ -41,11 +42,11 @@ export function useAiChatModelPreference() {
   const { data: userPreferences } = useGetUserPreferences();
   const [override, setOverride] = useState<{ teamId: typeof teamId; auto: boolean } | null>(null);
   const autoOverride = override?.teamId === teamId ? override.auto : null;
-  const stored = getAiModelPreferenceIds(userPreferences.aiModelPreferences, "aiChat", teamId);
+  const stored = getAiModelPreferenceIds(userPreferences.aiModelPreferences, "aiChat", teamId as TeamId | null);
   const storedPick = stored.teamScoped ?? stored.global;
   const derivedAuto = storedPick === AUTO_MODEL_OPTION_ID ||
     (!getAiModelOptionById(storedPick) && preference.usesPlanDefault);
-  const base = { ...preference, modelTeamId: teamId, modelBilling: billing };
+  const base = { ...preference, modelTeamId: teamId as TeamId | null, modelBilling: billing };
   const autoActive = autoOverride ?? derivedAuto;
   const setAiOption = (option: TAiModal) => {
     setOverride({ teamId, auto: option.id === AUTO_MODEL_OPTION_ID });

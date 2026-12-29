@@ -2,6 +2,7 @@ import { createChatInteraction } from "@/lib/aiChat/interaction";
 import { createSessionStreams } from "@/lib/aiChat/sessionStreams";
 import { useAiChatDraft } from "./useAiChatDraft";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ProjectId } from "@/lib/ids";
 import type { Editor } from "@tiptap/react";
 import { TAiModal } from "@/models/AI_Task_writer_model";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
@@ -220,7 +221,7 @@ export function useAiChatState(parallelChatsEnabled = false, windowScope?: AiCha
   const editorMountProps = useMemo(
     () => ({
       contextCallback: stableContextCallback,
-      projectId: scopedProjectId,
+      projectId: scopedProjectId as ProjectId | undefined,
       onEditor: setEditor,
       listening: isRecording,
     }),

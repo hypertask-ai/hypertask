@@ -116,7 +116,7 @@ export function createCreateTaskTool(context: ToolContext) {
           let description: string | undefined;
           let estimateIndex = 0;
           let labels = input.labels || [];
-          const projectCheck = await validateProjectAccess(input.project_id, user.id);
+          const projectCheck = await validateProjectAccess(input.project_id as ProjectId, user.id as UserId);
           if (projectCheck.error) {
             return { success: false, error: projectCheck.error.message };
           }
@@ -234,7 +234,7 @@ export function createCreateTaskTool(context: ToolContext) {
               requestKind: "manual",
               PROMPT: input.brief,
               userRetrievalTexts: [input.brief],
-            }), user.id, actingAgentId, abortSignal, undefined, publishTicket);
+            }), user.id as UserId, actingAgentId as AgentId | null | undefined, abortSignal, undefined, publishTicket);
             if (!draft.success) throw new Error(draft.error);
             if (!draft.title?.trim()) throw new Error("Task Writer returned an empty title. Try again.");
             if (!labels.length && draft.labelIds?.length) {

@@ -17,7 +17,7 @@ async function main() {
     upsertOwnedAgentProviderKeyInTransaction,
   } = await import("@/lib/agents/visibility");
 
-  assert.deepEqual(boardAgentVisibilityWhere(42), {
+  assert.deepEqual(boardAgentVisibilityWhere(42 as UserId), {
     OR: [{ userId: 42 }, { visibility: "TEAM" }],
   });
   const accessibleMembership = {

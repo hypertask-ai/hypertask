@@ -14,7 +14,7 @@ export function trackToolSetExecutions(
   tools: ToolSet,
   recordToolExecution: ToolExecutionRecorder,
   recordToolStart?: ToolStartRecorder,
-  leaseActor: { agentId: AgentId | string; userId: UserId | number } | null = null
+  leaseActor: { agentId: AgentId; userId: UserId } | null = null
 ) {
   for (const [name, rawTool] of Object.entries(tools)) {
     const trackedTool = rawTool as {
@@ -34,7 +34,7 @@ export function trackToolSetExecutions(
       try {
         const result = await withAdoptedAgentMutationLease(
           prisma,
-          leaseActor as { agentId: AgentId; userId: UserId } | null ?? {},
+          leaseActor ?? {},
           async () => execute(...args)
         );
         recordToolExecution({ name, result });

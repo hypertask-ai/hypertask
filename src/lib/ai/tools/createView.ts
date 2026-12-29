@@ -59,7 +59,7 @@ export function createCreateViewTool(context: ToolContext) {
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_create_view");
 
-        const access = await validateProjectAccess(input.project_id, user.id);
+        const access = await validateProjectAccess(input.project_id as ProjectId, user.id as UserId);
         if (access.error) {
           return { success: false, error: access.error.message };
         }
