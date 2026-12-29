@@ -1,7 +1,7 @@
 import React from "react";
 import type { DraggableProvided, DraggableStateSnapshot } from "@hello-pangea/dnd";
 
-import { splitAssignees } from "@/lib/assignees";
+import { type BrandedAssignees, splitAssignees } from "@/lib/assignees";
 import type { IProject, ITask } from "@/models/model";
 import type { TBoardSubtaskSetting } from "@/models/Views/model";
 import { useBoardCardData } from "./BoardCardData";
@@ -29,7 +29,7 @@ const TaskCardPreview = ({
   onReveal,
   onOpen,
 }: TaskCardPreviewProps) => {
-  const { humanAssignees, agentAssignees } = splitAssignees(task.assignees);
+  const { humanAssignees, agentAssignees } = splitAssignees(task.assignees as BrandedAssignees | undefined);
   const hasDraft = useBoardCardData(task.projectId)?.draftTaskIds.has(task.id) ?? false;
   const reveal = () => onReveal(task.id);
   const open = () => onOpen(task);

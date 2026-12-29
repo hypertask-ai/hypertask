@@ -43,7 +43,7 @@ async function requireOwnedAgent(request: NextRequest, ref: string) {
   const userId = await authenticatedUserId(request);
   if (!userId) return { error: "Unauthorized" as const, status: 401 };
 
-  const resolved = await resolveOwnedAgent(userId, ref);
+  const resolved = await resolveOwnedAgent(userId as UserId, ref);
   if (!resolved) return { error: "Agent does not exist" as const, status: 404 };
 
   return { agentId: resolved.id, userId };
