@@ -8,7 +8,6 @@ import {
 } from "@/lib/realtime/client";
 import { INBOX_EVENT, userChannel } from "@/lib/realtime/shared";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
-import type { UserId } from "@/lib/ids";
 import { getInboxDocument } from "@/lib/firstScreen/inboxDocument";
 import { runRealtimeReconciliation } from "@/lib/realtime/latencyCanary";
 
