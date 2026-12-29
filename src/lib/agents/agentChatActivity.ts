@@ -338,7 +338,7 @@ export async function listAgentChatActivity(
         chatSessionId: input.sessionId,
         taskId: null,
         chatSession: {
-          is: { userId: input.userId, agentId: input.agentId, ...await chatContentScopeWhere({ userId: input.userId, agentId: input.agentId, teamScope: input.teamScope }) },
+          is: { userId: input.userId, agentId: input.agentId, ...await chatContentScopeWhere({ userId: input.userId as UserId, agentId: input.agentId as AgentId, teamScope: input.teamScope }) },
         },
       },
       { task: visibleTask },

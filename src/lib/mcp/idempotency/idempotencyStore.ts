@@ -1,6 +1,7 @@
 import type { AgentId, UserId } from "@/lib/ids"
 import { RefusalError, ServerError, refusalOf } from '@/lib/api/refusal'
 import type { AgentTokenTeamScope, McpAuthContext } from "@/lib/mcp/auth/types"
+import type { BoardKnowledgePrincipal } from "@/lib/rag/retrieveBoardKnowledge"
 import { authorizeIdempotencyReplay } from "./authorizeReplay"
 export { IdempotencyAccessError } from "./authorizeReplay"
 import crypto from 'crypto'
@@ -198,7 +199,7 @@ export async function withIdempotency<T extends object>(
       if (raw === claim) break
       const replay = replayIfCached<T>(raw, acceptedBodyHashes)
       if (replay) {
-        await authorizeIdempotencyReplay(replay, { userId, agentId, teamScope })
+        await authorizeIdempotencyReplay(replay, { userId, agentId, teamScope } as BoardKnowledgePrincipal)
         return replay
       }
       if (raw == null && await redis.set(redisKey, claim, 'EX', ttlSeconds, 'NX') === 'OK') break

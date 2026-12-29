@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 
 import { loadAgentTokenRoom } from "@/lib/agents/roomAccess";
-import type { AgentId } from "@/lib/ids";
+import type { AgentId, UserId } from "@/lib/ids";
 import { markAgentRoomMessageHandled } from "@/lib/agents/roomService";
 
 export const runtime = "nodejs";
@@ -39,7 +39,7 @@ export async function POST(
   });
   if (
     !delivery ||
-    !(await loadAgentTokenRoom(delivery.message.roomId, ctx.agentId as AgentId, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }))
+    !(await loadAgentTokenRoom(delivery.message.roomId, ctx.agentId as AgentId, { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope }))
   ) {
     return NextResponse.json(
       { success: false, error: "Pending room message not found" },
@@ -47,7 +47,7 @@ export async function POST(
     );
   }
   if (ctx.teamScope != null && delivery.message.taskId != null && !await prisma.task.findFirst({ where: { id: delivery.message.taskId, project: projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope) }, select: { id: true } })) return NextResponse.json({ success: false, error: "Pending room message not found" }, { status: 404 });
-  await markAgentRoomMessageHandled({ messageId, agentId: ctx.agentId as AgentId, principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope } });
+  await markAgentRoomMessageHandled({ messageId, agentId: ctx.agentId as AgentId, principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope } });
   return NextResponse.json({ success: true });
 
   })(request)

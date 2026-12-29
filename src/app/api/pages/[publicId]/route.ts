@@ -32,6 +32,11 @@ type UpdatePageBody = {
 const CONTENT_TYPES = ['markdown', 'html', 'html_canvas'] as const
 const UPDATE_MODES = ['replace', 'append', 'prepend'] as const
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === 'rejected') throw result.reason
+  return result.value
+}
+
 export async function GET(request: NextRequest, { params }: RouteContext) {
   try {
     const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
@@ -39,24 +44,28 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
       return null
     })
 
-    let userId: UserId | number
+    let userId: UserId
     if (currentUser) {
-      userId = currentUser.userId
+      userId = currentUser.userId as UserId
     } else {
       const userCookie = (await cookies()).get('nookies_user')
       if (!userCookie?.value) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
       const { isValid, user } = isValidUser(userCookie.value)
       if (!isValid || !user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-      userId = user.id
+      userId = user.id as UserId
     }
 
-    if (currentUser) {
-      const limited = await checkRestRateLimit(currentUser.userId, 'read')
-      if (limited) return limited
-    }
+    const [limitedResult, paramsResult, standaloneResult] = await Promise.allSettled([
+      currentUser ? checkRestRateLimit(currentUser.userId, 'read') : Promise.resolve(null),
+      params,
+      standalonePagesEnabled(userId),
+    ])
+    const limited = settledValue(limitedResult)
+    if (limited) return limited
 
-    const { publicId } = await params
-    const page = await getPage({ publicId, userId, standalonePagesEnabled: await standalonePagesEnabled(userId) })
+    const { publicId } = settledValue(paramsResult)
+    const standaloneEnabled = settledValue(standaloneResult)
+    const page = await getPage({ publicId, userId, standalonePagesEnabled: standaloneEnabled })
     if (!page) {
       return NextResponse.json({ error: 'Page not found' }, { status: 404 })
     }
@@ -89,30 +98,31 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       return null
     })
 
-    let userId: UserId | number
+    let userId: UserId
     if (currentUser) {
-      userId = currentUser.userId
+      userId = currentUser.userId as UserId
     } else {
       const userCookie = (await cookies()).get('nookies_user')
       if (!userCookie?.value) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
       const { isValid, user } = isValidUser(userCookie.value)
       if (!isValid || !user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-      userId = user.id
+      userId = user.id as UserId
     }
 
-    if (currentUser) {
-      const limited = await checkRestRateLimit(currentUser.userId, 'write')
-      if (limited) return limited
-    }
+    const [limitedResult, paramsResult, standaloneResult] = await Promise.allSettled([
+      currentUser ? checkRestRateLimit(currentUser.userId, 'write') : Promise.resolve(null),
+      params,
+      standalonePagesEnabled(userId),
+    ])
+    const limited = settledValue(limitedResult)
+    if (limited) return limited
 
-    let parsedBody: unknown
     const result = await readJsonBody<Record<string, unknown>>(request, {
       invalidJson: () => NextResponse.json({ error: 'Request body must be valid JSON' }, { status: 400 }),
       invalidObject: () => NextResponse.json({ error: 'Request body must be a JSON object' }, { status: 400 }),
     })
     if (!result.ok) return result.response
-    parsedBody = result.body
-    const body = parsedBody as UpdatePageBody
+    const body = result.body as UpdatePageBody
 
     const hasTitle = body.title !== undefined
     const hasContent = body.content !== undefined
@@ -164,8 +174,9 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       return NextResponse.json({ error: 'note must be a string' }, { status: 400 })
     }
 
-    const { publicId } = await params
-    const existingPage = await getPage({ publicId, userId, standalonePagesEnabled: await standalonePagesEnabled(userId) })
+    const { publicId } = settledValue(paramsResult)
+    const standaloneEnabled = settledValue(standaloneResult)
+    const existingPage = await getPage({ publicId, userId, standalonePagesEnabled: standaloneEnabled })
     if (!existingPage) {
       return NextResponse.json({ error: 'Page not found' }, { status: 404 })
     }

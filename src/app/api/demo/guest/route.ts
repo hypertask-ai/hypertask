@@ -67,7 +67,7 @@ function consumeGuestCreation(ip: string): { allowed: boolean; retryAfter: numbe
   return { allowed: true, retryAfter: 0 };
 }
 
-function consumeBoardRegeneration(userId: UserId | number): {
+function consumeBoardRegeneration(userId: UserId): {
   allowed: boolean;
   retryAfter: number;
 } {
@@ -192,7 +192,7 @@ async function getExistingGuest(request: NextRequest) {
   }
 
   return {
-    projectId: project.id,
+    projectId: project.id as ProjectId,
     boardUrl: `/project?id=${project.id}`,
     uniqueIdentifier: project.uniqueIdentifier,
     owner: {
@@ -206,7 +206,7 @@ async function getExistingGuest(request: NextRequest) {
 async function existingGuestResponse(
   request: NextRequest,
   payload: {
-    projectId: ProjectId | number;
+    projectId: ProjectId;
     boardUrl: string;
     uniqueIdentifier: string;
   },

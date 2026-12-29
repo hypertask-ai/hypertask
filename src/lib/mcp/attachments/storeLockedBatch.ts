@@ -18,7 +18,7 @@ import {
   type AttachmentTargetLock,
 } from './targetLock';
 import type { ValidatedFileSpec } from './validateBody';
-import type { TaskId } from "@/lib/ids";
+import type { CommentId, TaskId } from "@/lib/ids";
 
 const ATTACHMENT_TRANSACTION_TIMEOUT_MS = 10_000;
 
@@ -67,9 +67,9 @@ async function persistOrReconcile(
         );
         if (persistenceTarget.planLimitContext) {
           await verifyTaskAttachmentLinks(tx, uploads.map((upload) => upload.url), {
-            taskId: persistenceTarget.taskId,
+            taskId: persistenceTarget.taskId as TaskId,
             newlyUploadedSources: uploads.map((upload) => upload.url),
-            ...(persistenceTarget.commentId !== null ? { commentId: persistenceTarget.commentId } : {}),
+            ...(persistenceTarget.commentId !== null ? { commentId: persistenceTarget.commentId as CommentId } : {}),
           }, persistenceTarget.planLimitContext);
         }
         await authorizeAttachmentTarget(tx, persistenceTarget);
@@ -130,7 +130,7 @@ type LockedBatchDependencies = Partial<AttachmentBatchDependencies> & {
 export async function storeAttachmentBatchWithTargetLock(
   db: LockingPrismaClient,
   files: ValidatedFileSpec[],
-  target: { taskId: TaskId | number; targetKey: string },
+  target: { taskId: TaskId; targetKey: string },
   persistenceTarget: Parameters<typeof persistAttachmentRows>[2],
   dependencyOverrides: LockedBatchDependencies = {}
 ) {

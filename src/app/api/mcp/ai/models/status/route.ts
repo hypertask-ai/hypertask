@@ -19,6 +19,11 @@ const headers = { "Cache-Control": "private, no-store" };
 
 type AuthContext = NonNullable<Awaited<ReturnType<typeof validateMcpRouteAuth>>>;
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 async function resolveTeamId(ctx: AuthContext, requested: string | null) {
   const scoped = ctx.teamScope?.teamId ?? ctx.management?.teamId ?? null;
   if (scoped) return requested && requested !== scoped ? null : scoped;
@@ -51,16 +56,19 @@ async function readJev(userId: UserId | number) {
 async function readSettings(ctx: AuthContext, request: NextRequest) {
   const jev = await readJev(ctx.user.id);
   try {
-    const teamId = await resolveTeamId(
-      ctx,
-      request.nextUrl.searchParams.get("team_id")?.trim() || null,
-    );
-    if (!teamId) return { teamId: null, gateway: null, jev };
-
-    const account = await prisma.user.findUnique({
+    const requested = request.nextUrl.searchParams.get("team_id")?.trim() || null;
+    const findAccount = async () => prisma.user.findUnique({
       where: { id: ctx.user.id },
       select: { accountId: true },
     });
+    const [teamIdResult, accountResult] = await Promise.allSettled([
+      resolveTeamId(ctx, requested),
+      findAccount(),
+    ]);
+    const teamId = settledValue(teamIdResult);
+    if (!teamId) return { teamId: null, gateway: null, jev };
+
+    const account = settledValue(accountResult);
     const lookup = await getTeamAiSettingsForViewer(
       ctx.user.id,
       account?.accountId ?? undefined,
@@ -108,8 +116,13 @@ export const GET = wrapMcpRoute(async (request: NextRequest) => {
     if (!ctx) {
       return NextResponse.json({ success: false, error: "Invalid or missing authentication token." }, { status: 401, headers });
     }
-    const status = await readModelCanaryStatus();
-    return NextResponse.json({ success: true, ...status, settings: await readSettings(ctx, request) }, { headers });
+    const [statusResult, settingsResult] = await Promise.allSettled([
+      readModelCanaryStatus(),
+      readSettings(ctx, request),
+    ]);
+    const status = settledValue(statusResult);
+    const settings = settledValue(settingsResult);
+    return NextResponse.json({ success: true, ...status, settings }, { headers });
   } catch (error) {
     await reportAiRequestError({
       url: "/api/mcp/ai/models/status",

@@ -13,7 +13,7 @@ import {
   createAgentRoomReply,
   listAgentRoom,
 } from "@/lib/agents/roomService";
-import type { AgentId, ProjectId } from "@/lib/ids";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -53,7 +53,7 @@ async function roomAgent(
       agentId: null,
     };
   }
-  const room = await loadAgentTokenRoom(roomId, ctx.agentId as AgentId, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope });
+  const room = await loadAgentTokenRoom(roomId, ctx.agentId as AgentId, { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope });
   if (!room) {
     return {
       response: NextResponse.json(
@@ -63,7 +63,7 @@ async function roomAgent(
       agentId: null,
     };
   }
-  return { response: null, agentId: ctx.agentId, ctx, projectId: room.projectId, principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope } };
+  return { response: null, agentId: ctx.agentId, ctx, projectId: room.projectId, principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope } };
 }
 
 export async function GET(

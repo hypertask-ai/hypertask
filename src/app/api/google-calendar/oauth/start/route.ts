@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
     return noStore({ error: "Unauthorized" }, 401);
   }
   const attempt = createGoogleCalendarOAuthAttempt(
-    principal.userId,
+    principal.userId as UserId,
     request.nextUrl.searchParams.get("returnTo"),
     config.clientSecret,
     accountGeneration,

@@ -20,9 +20,9 @@ export const pageVersionsRoute = (id: string) =>
   "/api/pages/" + id + "/versions";
 export const pageRestoreRoute = (id: string) =>
   "/api/pages/" + id + "/restore";
-export const taskDescriptionVersionsRoute = (taskId: TaskId | string) =>
+export const taskDescriptionVersionsRoute = (taskId: TaskId) =>
   "/api/tasks/" + taskId + "/description-versions";
-export const taskDescriptionRestoreRoute = (taskId: TaskId | string) =>
+export const taskDescriptionRestoreRoute = (taskId: `${TaskId}`) =>
   "/api/tasks/" + taskId + "/description-restore";
 
 export const getInboxSplitSettingRoute = "/api/inboxSplitSetting/get";

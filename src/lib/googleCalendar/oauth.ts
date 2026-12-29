@@ -46,7 +46,7 @@ type OAuthAttempt = {
   nonce: string;
   returnTo: string;
   state: string;
-  userId: UserId | number;
+  userId: UserId;
   version: 1;
 };
 
@@ -120,7 +120,7 @@ function sameValue(left: string, right: string): boolean {
 }
 
 export function createGoogleCalendarOAuthAttempt(
-  userId: UserId | number,
+  userId: UserId,
   returnTo: string | null | undefined,
   secret: string,
   accountGeneration: number,

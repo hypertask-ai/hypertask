@@ -7,6 +7,7 @@ import type { SectionCompProps } from "./LandingPageSection";
 import FirstScreenMobileChrome from "@/components/Global/FirstScreenMobileChrome";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import BoardDocumentBoundary from "@/lib/firstScreen/BoardDocumentBoundary";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { getBoardDocument } from "@/lib/firstScreen/boardDocument";
 import type { LandingPageInput } from "./LandingPageShared";
 import { findLocalBoardProject, isWaitingForBoardHydration, repairBoardUrlParams, resolveLocalDatabasePilot } from "./landingPageHelpers";
@@ -63,7 +64,7 @@ const [surfaceInitializedFor, setSurfaceInitializedFor] = useState<string | null
 const surfaceResolutionRef = useRef<SurfaceResolution | null>(null)
 const pendingProgrammaticSurfaceRef = useRef<"board" | "table" | null>(null)
 const requestedProjectId = normalizeRequestedProjectId(slugs)
-const document = getBoardDocument(useFirstScreenSurface(user.id), user.id, requestedProjectId);
+const document = getBoardDocument(useFirstScreenSurface(user.id as UserId), user.id as UserId, requestedProjectId);
 const isGuest = isGuestUser(user);
 const boardAccessKey = `${user.id}:${requestedProjectId ?? "none"}`
 const readinessRouteEntryId = useMemo(() => createBoardReadinessRouteEntryId(), [boardAccessKey])
@@ -472,7 +473,7 @@ useLandingSurfaceReconciliation(context)
 useEffect(() => {
   if (searchParams?.get("welcome_ai") !== "1" || welcomeAiHandledRef.current) return;
   const projectId = Number(searchParams.get("id") || slugs || 0);
-  if (projectId > 0) markSidebarOnboardingWelcome(projectId);
+  if (projectId > 0) markSidebarOnboardingWelcome(projectId as ProjectId);
   welcomeAiHandledRef.current = true;
   setAiChatAutoOpenSuppressed(false);
   setAiChatExplicitOpenAt(Date.now());
@@ -493,7 +494,7 @@ useEffect(() => {
   let shouldReplaceUrl = false;
 
   if (params.get("welcome_ai") === "1") {
-    markSidebarOnboardingWelcome(currentProject.id);
+    markSidebarOnboardingWelcome(currentProject.id as ProjectId);
     if (!welcomeAiHandledRef.current) { welcomeAiHandledRef.current = true; setAiChatAutoOpenSuppressed(false); setAiChatExplicitOpenAt(Date.now()); setShowAiChatInterface(true); }
   }
 

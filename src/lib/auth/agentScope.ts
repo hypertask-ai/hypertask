@@ -46,7 +46,7 @@ export async function prepareAgentScope(ownerUserId: UserId | number, agentId?: 
   if (!scope || !agentId) return;
   await (scope.prepared ??= (async () => {
     const { crossTeamProjectFence } = await import("@/lib/agents/crossTeam");
-    setCrossTeamRequestFence(await crossTeamProjectFence(agentId, ownerUserId));
+    setCrossTeamRequestFence(await crossTeamProjectFence(agentId as AgentId, ownerUserId as UserId));
     if (crossTeamRequestFence() !== null || await agentScopeMode(ownerUserId) === "ENFORCE") {
       scope.enforced = true;
       return;

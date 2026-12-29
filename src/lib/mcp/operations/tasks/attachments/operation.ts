@@ -184,7 +184,7 @@ export async function POST(request: NextRequest) {
     const createdAttachments = await storeAttachmentBatchWithTargetLock(
       prisma,
       parsed.files,
-      { taskId: task.id, targetKey },
+      { taskId: task.id as TaskId, targetKey },
       {
         taskId: task.id as TaskId,
         userId: ctx.user.id as UserId,

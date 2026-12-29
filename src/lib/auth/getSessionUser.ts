@@ -9,9 +9,9 @@ import { isSessionTokenRevoked } from '@/lib/auth/sessionRevocation'
 import type { UserId, AgentId } from '@/lib/ids';
 
 export type SessionUser = { teamScope: AgentTokenTeamScope | null; agentTokenGeneration?: string | null } & (
-  | { userId: UserId | number; agentId?: AgentId | string; source: 'better-auth' }
-  | { userId: UserId | number; agentId?: AgentId | string; source: 'legacy'; needsBridge: true }
-  | { userId: UserId | number; agentId?: never; source: 'cli-bearer' })
+  | { userId: UserId; agentId?: AgentId; source: 'better-auth' }
+  | { userId: UserId; agentId?: AgentId; source: 'legacy'; needsBridge: true }
+  | { userId: UserId; agentId?: never; source: 'cli-bearer' })
 
 export async function getSessionUser(headers: Headers): Promise<SessionUser | null> {
   const session = await readSessionUser(headers);
@@ -40,13 +40,13 @@ async function readSessionUser(headers: Headers): Promise<SessionUser | null> {
       const teamScope = await resolveAgentTeamScope(legacySession.id, agent)
       if (legacySession.teamScope != null &&
         (teamScope?.teamId !== legacySession.teamScope.teamId || teamScope.accessBinding !== legacySession.teamScope.accessBinding)) return null
-      return { userId: legacySession.id, agentId: legacySession.agentId, teamScope, agentTokenGeneration: agent.mcpTokenJti, source: 'legacy', needsBridge: true }
+      return { userId: legacySession.id as UserId, agentId: legacySession.agentId as AgentId, teamScope, agentTokenGeneration: agent.mcpTokenJti, source: 'legacy', needsBridge: true }
     } catch {
       return null
     }
   }
   if (process.env.AUTH_LEGACY_FAST_PATH === '1' && legacySession) {
-    return { teamScope: null, userId: legacySession.id, ...(legacySession.agentId ? { agentId: legacySession.agentId } : {}), source: 'legacy', needsBridge: true }
+    return { teamScope: null, userId: legacySession.id as UserId, ...(legacySession.agentId ? { agentId: legacySession.agentId as AgentId } : {}), source: 'legacy', needsBridge: true }
   }
 
   if (process.env.BETTER_AUTH_ENABLED === '1') {
@@ -58,10 +58,10 @@ async function readSessionUser(headers: Headers): Promise<SessionUser | null> {
       session = null
     }
     if (session && session.user && typeof session.user === 'object') {
-      const userId = Number(session.user.id)
+      const userId = Number(session.user.id) as UserId
       if (Number.isFinite(userId)) {
         if (legacySession && legacySession.id !== userId) {
-          return { teamScope: null, userId: legacySession.id, source: 'legacy', needsBridge: true }
+          return { teamScope: null, userId: legacySession.id as UserId, source: 'legacy', needsBridge: true }
         }
         return { userId, teamScope: null, source: 'better-auth' }
       }
@@ -75,7 +75,7 @@ async function readSessionUser(headers: Headers): Promise<SessionUser | null> {
   }
 
   return {
-    userId: legacySession.id,
+    userId: legacySession.id as UserId,
     teamScope: null,
     source: 'legacy',
     needsBridge: true,

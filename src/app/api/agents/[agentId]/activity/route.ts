@@ -3,8 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-import type { AgentId, ProjectId } from "@/lib/ids";
-import type { Agent, Project } from "@prisma/client";
+import type { ProjectId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 
@@ -23,7 +22,7 @@ type FeedItem = {
 };
 
 const taskRef = (
-  task: { id: number; uniqueIndex: number; title: string; projectId: ProjectId | Project["id"] } | null,
+  task: { id: number; uniqueIndex: number; title: string; projectId: ProjectId } | null,
 ) =>
   task
     ? {
@@ -39,14 +38,14 @@ const taskSelect = {
 
 export async function GET(
   request: NextRequest,
-  props: { params: Promise<{ agentId: AgentId | Agent["id"] }> },
+  props: { params: Promise<Record<"agentId", string>> },
 ) {
   return withAgentScopeRequest(request, () => getAgentActivity(request, props));
 }
 
 async function getAgentActivity(
   request: NextRequest,
-  props: { params: Promise<{ agentId: AgentId | Agent["id"] }> },
+  props: { params: Promise<Record<"agentId", string>> },
 ) {
   const params = await props.params;
 
@@ -182,7 +181,7 @@ async function getAgentActivity(
       kind: "comment" as const,
       did: "Commented",
       detail: row.commentText.trim().slice(0, 160) || null,
-      task: taskRef(row.task),
+      task: taskRef(row.task as Parameters<typeof taskRef>[0]),
       tokens: null,
     })),
     ...evidence.map((row) => ({
@@ -191,7 +190,7 @@ async function getAgentActivity(
       kind: "evidence" as const,
       did: "Attached evidence",
       detail: row.title ?? row.type,
-      task: taskRef(row.task),
+      task: taskRef(row.task as Parameters<typeof taskRef>[0]),
       tokens: null,
     })),
     ...questions.map((row) => ({
@@ -200,7 +199,7 @@ async function getAgentActivity(
       kind: "question" as const,
       did: "Asked a question",
       detail: row.question.trim().slice(0, 160) || null,
-      task: taskRef(row.task),
+      task: taskRef(row.task as Parameters<typeof taskRef>[0]),
       tokens: null,
     })),
     ...sessions.map((row) => ({
@@ -209,7 +208,7 @@ async function getAgentActivity(
       kind: "session" as const,
       did: "Started work",
       detail: row.status,
-      task: taskRef(row.task),
+      task: taskRef(row.task as Parameters<typeof taskRef>[0]),
       tokens: null,
     })),
     ...usage.map((row) => ({

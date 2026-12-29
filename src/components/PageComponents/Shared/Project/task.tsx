@@ -7,7 +7,7 @@ import {
   ITaskLabel,
   IUser,
 } from "@/models/model";
-import { splitAssignees } from "@/lib/assignees";
+import { type BrandedAssignees, splitAssignees } from "@/lib/assignees";
 import { TBoardSubtaskSetting } from "@/models/Views/model";
 import TaskDraggableContainer from "../../Kanban/KanbanTaskComponents/TaskDraggableContainer";
 import FlattenedParentTask from "../../Kanban/KanbanTaskComponents/FlattenedParentTask";
@@ -31,7 +31,7 @@ export const ReadOnlyTask = ({
   currentSetting: TBoardSubtaskSetting;
   project: IProject;
 }) => {
-  const { humanAssignees, agentAssignees } = splitAssignees(task.assignees);
+  const { humanAssignees, agentAssignees } = splitAssignees(task.assignees as BrandedAssignees | undefined);
   const assignees = [...humanAssignees, ...agentAssignees];
 
   return (

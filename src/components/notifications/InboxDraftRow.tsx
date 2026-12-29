@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
+import type { UserId } from "@/lib/ids";
 import { projectDisplayDate } from "@/lib/firstScreen/display";
 import { postJsonWithResponse } from "@/lib/httpClient";
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,7 +33,7 @@ const InboxDraftRow = ({
   onFocus,
   onOpen,
 }: InboxDraftRowProps) => {
-  const snapshot = useFirstScreenSurface(userId);
+  const snapshot = useFirstScreenSurface(userId as UserId);
   const queryClient = useQueryClient();
   const [isArchiving, setIsArchiving] = useState(false);
 

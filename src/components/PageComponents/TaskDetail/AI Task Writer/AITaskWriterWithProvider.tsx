@@ -1,4 +1,5 @@
 import React from "react";
+import type { SectionId } from "@/lib/ids";
 import { AITaskWriterProvider } from "@/lib/contexts/TaskDetail/AITaskWriterContext";
 import AITaskWriterContainer from "./AITaskWriterContainer";
 import { IAITaskWriterContainerProps } from "@/models/AI_Task_writer_model";
@@ -43,7 +44,7 @@ const AITaskWriterWithProvider: React.FC<AITaskWriterWithProviderProps> = ({
       description={backgroundContent}
       currentTask={currentTask}
       projectLabels={projectLabels}
-      projectSections={projectSections}
+      projectSections={projectSections as { id?: SectionId; section_title?: string }[] | undefined}
       projectAssignees={projectAssignees}
       project={project}
       requestKind={requestKind}

@@ -156,7 +156,7 @@ async function getAgentDetails(
         },
         _max: { createdAt: true },
       }),
-      workingOnByAgent([agent.id], user.id, actingAgentId),
+      workingOnByAgent([agent.id as AgentId], user.id as UserId, actingAgentId as AgentId | undefined),
       prisma.project.findMany({
         relationLoadStrategy: "join",
         where: {
@@ -187,7 +187,7 @@ async function getAgentDetails(
             ...getProjectWhere(user.id, actingAgentId),
             id: { in: accessibleBoards.map((board) => board.id) },
             status: "Normal",
-            team: ownerTeamWhere(user.id),
+            team: ownerTeamWhere(user.id as UserId),
             ...(agent.credentialTeamId ? { teamId: agent.credentialTeamId } : {}),
           },
           select: { id: true },
@@ -574,7 +574,7 @@ async function patchAgent(
             runtimeGeneration: { increment: 1 },
           },
         });
-        await releaseRevokedAgentWork(tx, existing.id, user.id);
+        await releaseRevokedAgentWork(tx, existing.id as AgentId, user.id as UserId);
       });
       await clearRuntimeBestEffort();
     }

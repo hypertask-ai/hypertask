@@ -21,7 +21,7 @@ type AgentRunActivityTransaction = Pick<
 export type AgentRunActivityPersistenceInput = AgentRunActivityInput & {
   id: string;
   runId: string;
-  agentId: AgentId | string;
+  agentId: AgentId;
   context: AgentRunContext;
   idempotencyKey: string | null;
   access?: BoardKnowledgePrincipal;
@@ -32,7 +32,7 @@ async function recordRunHeartbeat(
   tx: AgentRunActivityTransaction,
   input: {
     runId: string;
-    agentId: AgentId | string;
+    agentId: AgentId;
     context: AgentRunContext;
     at: Date;
     access?: BoardKnowledgePrincipal;
@@ -43,7 +43,7 @@ async function recordRunHeartbeat(
   }
   if (input.access?.teamScope != null) {
     if (input.context.taskId != null) {
-      await lockTaskTeamScope(tx as Prisma.TransactionClient, input.context.taskId, input.access.userId, input.access.agentId, input.access.teamScope);
+      await lockTaskTeamScope(tx as Prisma.TransactionClient, input.context.taskId as TaskId, input.access.userId as UserId, input.access.agentId as AgentId | null | undefined, input.access.teamScope);
     } else {
       await tx.$queryRaw`SELECT id FROM "ChatSession" WHERE id = ${input.context.chatSessionId} FOR UPDATE`;
       if (!await tx.chatSession.findFirst({ where: { id: input.context.chatSessionId!, ...await chatContentScopeWhere(input.access, tx) }, select: { id: true } })) throw new AgentRunNotActiveError("Run is no longer available");
@@ -105,11 +105,11 @@ export async function persistAgentRunActivity(
 
 export type AgentRunSelectionPersistenceInput = {
   runId: string;
-  agentId: AgentId | string;
+  agentId: AgentId;
   activityId: string;
   context: AgentRunContext;
   option: AgentRunActivityOption;
-  selectedById: UserId | number;
+  selectedById: UserId;
   selectedAt: Date;
 };
 
