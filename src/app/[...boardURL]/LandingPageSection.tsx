@@ -181,7 +181,7 @@ const handleBoardChange = (idx:number) => {
   if (favoritesindex<0)return ;
   const index = projects.findIndex((project: { id: number; })=>project.id===favorites[favoritesindex].projectId)
   if (index < 0) return;
-  markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: favorites[favoritesindex].projectId })
+  markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: favorites[favoritesindex].projectId as ProjectId })
   return handleStateChangesOnBoardChange(index)
   }
 

@@ -1,4 +1,4 @@
-import type { ProjectId, UserId } from "@/lib/ids";
+import type { ProjectId, UserId, TaskId } from "@/lib/ids";
 import { stripForeignTaskRelations } from "@/lib/tasks/sameBoardRelations";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { Prisma, PrismaClient, Status } from "@prisma/client";
@@ -484,7 +484,7 @@ export async function fetchTaskDetail(
               pullRequest.checkState !== saved.checkState ||
               pullRequest.headSha !== saved.headSha;
           });
-          if (changed) await broadcastTaskChange(task.id);
+          if (changed) await broadcastTaskChange(task.id as TaskId);
         })
         .catch((error) => console.warn("[Pull requests] Background refresh failed", task.id, error)),
     );

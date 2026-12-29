@@ -1,4 +1,4 @@
-import type { ProjectId } from '@/lib/ids'
+import type { ProjectId, UserId } from '@/lib/ids'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
@@ -54,7 +54,7 @@ export async function PATCH(
       )
     }
 
-    void broadcastBoardChange(projectId, { originUserId: user.id })
+    void broadcastBoardChange(projectId as ProjectId, { originUserId: user.id as UserId })
     const { id, title, name } = result.json
     return NextResponse.json({ success: true, project: { id, title, name } })
   } catch (error) {

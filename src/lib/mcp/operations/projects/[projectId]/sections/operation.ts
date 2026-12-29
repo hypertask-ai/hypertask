@@ -126,7 +126,7 @@ export async function POST(request: NextRequest, props: { params: Promise<Record
       }
     })
 
-    void broadcastBoardChange(projectId, { originUserId: user.id })
+    void broadcastBoardChange(projectId, { originUserId: user.id as UserId })
 
     return NextResponse.json(
       {

@@ -285,7 +285,7 @@ export function useTaskCommentsRealtime(
           return;
         }
 
-        const channelName = taskChannel(activeTaskId);
+        const channelName = taskChannel(activeTaskId as TaskId);
         if (unsubscribe) {
           const channelStillRegistered = client
             .allChannels()

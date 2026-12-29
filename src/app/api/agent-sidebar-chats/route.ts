@@ -150,7 +150,7 @@ export async function POST(request: NextRequest) {
   const viewer = await getSessionUser(request.headers);
   if (!viewer || viewer.agentId) return respond({ error: "Unauthorized" }, 401);
   if (viewer.source !== "cli-bearer" && !browserMutationIsSameOrigin(request)) return respond({ error: "Cross-origin request rejected" }, 403);
-  const limited = await checkRestRateLimit(viewer.userId, "write");
+  const limited = await checkRestRateLimit(viewer.userId as UserId, "write");
   if (limited) return limited;
   const body = await request.json().catch((error: unknown) => {
     console.warn("[agent-sidebar-chats] unreadable request body", error instanceof Error ? error.name : "unknown");

@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { IProject, IProjectsAll, IUser } from "@/models/model";
@@ -95,7 +96,7 @@ export function useArchivedRealtime(userId: number | null | undefined): void {
         return;
       }
 
-      const channelName = userChannel(userId);
+      const channelName = userChannel(userId as UserId);
       const channel = retainRealtimeChannel(client, channelName);
       const onInboxEvent = createArchivedRealtimeEventHandler(refetch);
       channel.bind(INBOX_EVENT, onInboxEvent);
@@ -137,7 +138,7 @@ export function useArchivedRealtime(userId: number | null | undefined): void {
       }
 
       const channels = projectIds.map((projectId) => {
-        const channel = retainRealtimeChannel(client, boardChannel(projectId));
+        const channel = retainRealtimeChannel(client, boardChannel(projectId as ProjectId));
         const onBoardEvent = createArchivedRealtimeEventHandler(refetch);
         channel.bind(BOARD_EVENT, onBoardEvent);
         return channel;

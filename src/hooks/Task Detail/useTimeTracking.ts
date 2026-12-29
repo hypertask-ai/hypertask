@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId } from "@/lib/ids";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,7 +11,6 @@ import {
 } from "@/lib/realtime/client";
 import { TIME_EVENT, timeBoardChannel, timeTaskChannel } from "@/lib/realtime/shared";
 import { currentProjectAtom } from "@/store";
-import type { ProjectId, TaskId } from "@/lib/ids";
 import type { IProject } from "@/models/model";
 import {
   legacyBoardTimeTotal,
@@ -233,7 +233,7 @@ export function useTaskTime(taskId: number | null) {
     ]);
   };
 
-  useTimeChannel(taskId === null ? null : timeTaskChannel(taskId), () => {
+  useTimeChannel(taskId === null ? null : timeTaskChannel(taskId as TaskId), () => {
     void queryClient.invalidateQueries({ queryKey: taskTimeQueryKey(taskId) });
     if (taskId)
       void queryClient.invalidateQueries({
@@ -302,7 +302,7 @@ export function useBoardRunningTimers(
   const enabled = (options?.enabled ?? true) && projectEligible;
   const queryClient = useQueryClient();
   useTimeChannel(
-    enabled && projectId !== null ? timeBoardChannel(projectId) : null,
+    enabled && projectId !== null ? timeBoardChannel(projectId as ProjectId) : null,
     () => {
       void queryClient.invalidateQueries({
         queryKey: boardRunningTimersQueryKey(projectId),

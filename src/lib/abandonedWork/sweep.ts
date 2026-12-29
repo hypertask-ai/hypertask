@@ -133,6 +133,6 @@ export async function sweepAbandonedWork(options: { dryRun?: boolean } = {}) {
   }
   const expiredRuns = options.dryRun ? 0 : await expireStaleAgentTaskRuns(new Date(nowMs), VALENTIN_USER_ID);
   for (const projectId of new Set(boards.filter((board) => board.released > 0 || board.capacityWarning).map((board) => board.projectId))) void broadcastBoardChange(projectId);
-  for (const taskId of touched) void broadcastTaskChange(taskId);
+  for (const taskId of touched) void broadcastTaskChange(taskId as TaskId);
   return { enabled: true, liveRunners, expiredRuns, boards };
 }

@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { useEffect, useRef } from "react";
 import {
   connectRealtimeClient,
@@ -57,7 +58,7 @@ export function useCalendarRealtime(
       }
 
       const channels = projectIds.map((id) => {
-        const channel = retainRealtimeChannel(client, boardChannel(id));
+        const channel = retainRealtimeChannel(client, boardChannel(id as ProjectId));
         const onBoardEvent = createCalendarRealtimeEventHandler(refresh);
         channel.bind(BOARD_EVENT, onBoardEvent);
         return channel;
