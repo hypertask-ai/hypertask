@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import type { NextApiRequest, NextApiResponse } from "next";
@@ -19,7 +20,7 @@ function memo<T>(load: (key: number) => Promise<T>) {
 }
 
 async function mayAccessChecker(userId: number, actingAgentId: string | null) {
-  const project = memo(async (projectId: number) => !(await validateProjectAccess(projectId, userId, actingAgentId)).error);
+  const project = memo(async (projectId: number) => !(await validateProjectAccess(projectId as ProjectId, userId as UserId, actingAgentId as AgentId | null)).error);
   const taskProject = memo(async (taskId: number) => {
     const task = await prisma.task.findUnique({
       where: { id: taskId, project: getProjectWhere(userId, actingAgentId) },

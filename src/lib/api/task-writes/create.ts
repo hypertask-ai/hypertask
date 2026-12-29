@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { NextResponse } from "next/server";
@@ -41,7 +42,7 @@ export const POST = taskWriteRoute({
       };
 
       if (fullScreenTask) {
-        const newTask = await createFullScreenTaskAndReturn(projectId, session.userId, projectIdentifier, title, userObj, agentId);
+        const newTask = await createFullScreenTaskAndReturn(projectId, session.userId as UserId, projectIdentifier, title, userObj as typeof userObj & { id: UserId }, agentId as AgentId | undefined);
         if (newTask.error && newTask.status) return NextResponse.json({ message: newTask.message }, { status: newTask.status });
         if (newTask.error) return NextResponse.json({ newTask }, { status: 406 });
         boardChanged();

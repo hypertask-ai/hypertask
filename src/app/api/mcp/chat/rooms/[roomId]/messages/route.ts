@@ -53,7 +53,7 @@ async function roomAgent(
       agentId: null,
     };
   }
-  const room = await loadAgentTokenRoom(roomId, ctx.agentId, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope });
+  const room = await loadAgentTokenRoom(roomId, ctx.agentId as AgentId, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope });
   if (!room) {
     return {
       response: NextResponse.json(

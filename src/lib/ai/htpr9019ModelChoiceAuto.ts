@@ -5,7 +5,7 @@ import { getRedis } from "@/lib/redis";
 import type { UserId } from "@/lib/ids";
 
 export async function sweepHtpr9019ModelChoices() {
-  const users = await prisma.$queryRaw<{ userId: UserId | number }[]>`
+  const users = await prisma.$queryRaw<{ userId: UserId }[]>`
     SELECT settings."userId" FROM "UserSetting" settings
     LEFT JOIN htpr_9019_model_choice_auto_done done ON done.user_id = settings."userId"
     WHERE done.user_id IS NULL ORDER BY settings."userId" LIMIT 100
@@ -25,7 +25,7 @@ export async function sweepHtpr9019ModelChoices() {
   return { scanned: users.length, switched, failed, remaining: Number(coverage.remaining) };
 }
 
-export const ensureHtpr9019ModelChoiceAuto = cache(async (userId: UserId | number): Promise<"done" | "switched" | "failed"> => {
+export const ensureHtpr9019ModelChoiceAuto = cache(async (userId: UserId): Promise<"done" | "switched" | "failed"> => {
   try {
     const done = await prisma.htpr9019ModelChoiceAutoDone.findUnique({ where: { userId }, select: { userId: true } });
     if (done) return "done";

@@ -1,4 +1,3 @@
-import type { Project, Team } from "@prisma/client";
 import type { LanguageModelMiddleware } from "ai";
 import { isCustomEndpointConfig } from "@/lib/ai/customEndpoint";
 import { resolveTeamProviderEnabled, type TAiProviderKey } from "@/lib/aiProviders";
@@ -27,7 +26,7 @@ export type AiModelRoute = {
   directProvider?: TAiProviderKey;
 };
 
-type TeamProviderScope = { teamId?: TeamId | Team["id"] | null; projectId?: ProjectId | Project["id"] | null };
+type TeamProviderScope = { teamId?: TeamId | null; projectId?: ProjectId | null };
 type TeamSettingsLookup = { found: false } | { found: true; settings: unknown };
 
 export class AiProviderNotAllowedError extends Error {

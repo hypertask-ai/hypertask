@@ -116,7 +116,7 @@ export function createCreateTaskTool(context: ToolContext) {
           let description: string | undefined;
           let estimateIndex = 0;
           let labels = input.labels || [];
-          const projectCheck = await validateProjectAccess(input.project_id, user.id);
+          const projectCheck = await validateProjectAccess(input.project_id as ProjectId, user.id as UserId);
           if (projectCheck.error) {
             return { success: false, error: projectCheck.error.message };
           }

@@ -1,5 +1,6 @@
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
+import type { TaskId } from '@/lib/ids'
 
 import {
   handleRelatedTasksGet,
@@ -97,7 +98,7 @@ export async function GET(request: NextRequest) {
   const limitParam = searchParams.get('limit')
 
   return handleRelatedTasksGet(request, ctx, {
-    taskId: task.id,
+    taskId: task.id as TaskId,
     limit: limitParam === null ? null : Number(limitParam),
     resolvedTaskId: true,
   })
@@ -201,7 +202,7 @@ export async function POST(request: NextRequest) {
 
       const limit = input.limit === undefined ? null : Number(input.limit)
       return handleRelatedTasksGet(request, ctx, {
-        taskId: task.id,
+        taskId: task.id as TaskId,
         limit,
       })
     }

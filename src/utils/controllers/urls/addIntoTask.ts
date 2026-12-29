@@ -1,6 +1,7 @@
 import { verifyTaskAttachmentLinks } from "@/lib/storage/verifyTaskAttachmentLinks";
 import { isPlanLimitReachedError, isPlanLimitsEnabled, type PlanLimitContext } from "@/lib/planLimits";
 import type { Prisma } from "@prisma/client";
+import type { CommentId } from "@/lib/ids";
 import { IUrl } from '@/models/model';
 import type { CommentId } from '@/lib/ids';
 
@@ -18,7 +19,7 @@ const addIntoTask = async (urlsToAdd:IUrl[],commentId:number,method:string|undef
   return prisma.$transaction((tx) => addIntoTask(urlsToAdd, commentId, method, tx, planLimitContext), { timeout: 10_000 });
 }
 const measuredSizes = planLimitContext && method === "POST"
-    ? await verifyTaskAttachmentLinks(db, urlsToAdd.filter((url) => url.Attachment).map((url) => url.urlString), { commentId }, planLimitContext)
+    ? await verifyTaskAttachmentLinks(db, urlsToAdd.filter((url) => url.Attachment).map((url) => url.urlString), { commentId } as { commentId: CommentId }, planLimitContext)
     : new Map<string, number>();
 
   if (method === "POST") {
