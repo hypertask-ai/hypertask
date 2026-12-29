@@ -7,6 +7,7 @@ import {
   nearestFutureSnoozeUntil,
   parseMyTasksSnoozeUntil,
 } from "../src/lib/myTasksSnooze";
+import type { UserId } from "../src/lib/ids";
 import { applyMyTasksView } from "../src/lib/myTasksFiltering";
 import type { MyTasksViewConfig } from "../src/models/MyTasksView";
 import { DEFAULT_MY_TASKS_VIEW_CONFIG } from "../src/models/MyTasksView";
@@ -39,7 +40,7 @@ test("parseMyTasksSnoozeUntil rejects garbage and distant futures", () => {
 });
 
 test("myTasksActiveSnoozeWhere hides current-user future snoozes", () => {
-  assert.deepEqual(myTasksActiveSnoozeWhere(6, NOW), {
+  assert.deepEqual(myTasksActiveSnoozeWhere(6 as UserId, NOW), {
     NOT: {
       assignees: {
         some: {
@@ -59,20 +60,20 @@ test("annotateMyTasksSnoozeFields keeps only the caller's snooze", () => {
         assignees: [
           {
             id: 10,
-            userId: 6,
+            userId: 6 as UserId,
             agentId: null,
             snoozeUntil: new Date("2026-09-16T09:00:00.000Z"),
           },
           {
             id: 11,
-            userId: 7,
+            userId: 7 as UserId,
             agentId: null,
             snoozeUntil: new Date("2026-09-20T09:00:00.000Z"),
           },
         ],
       },
     ],
-    6,
+    6 as UserId,
   );
   assert.equal(task.currentUserAssignmentId, 10);
   assert.equal(task.currentUserSnoozeUntil, "2026-09-16T09:00:00.000Z");

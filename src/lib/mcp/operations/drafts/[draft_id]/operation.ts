@@ -11,7 +11,7 @@ import prisma from '@/lib/prisma'
 
 interface DraftResponse {
   id: number
-  taskId: TaskId | number
+  taskId: TaskId
   ticketNumber?: string
   draftType: string
   text: string
@@ -35,7 +35,7 @@ interface DeleteDraftResponse {
   message: string
 }
 
-async function findDraftWithAccess(draftId: number, userId: UserId | number) {
+async function findDraftWithAccess(draftId: number, userId: UserId) {
   return prisma.drafts.findUnique({
     where: { id: draftId },
     include: {
@@ -124,7 +124,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ dra
     }
     const { text } = parsed.data
 
-    const draft = await findDraftWithAccess(draftId, user.id)
+    const draft = await findDraftWithAccess(draftId, user.id as UserId)
 
     if (!draft) {
       return NextResponse.json({ success: false, error: 'Draft not found' }, { status: 404 })
@@ -215,7 +215,7 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ dr
     }
     const draftId = path.data.draft_id
 
-    const draft = await findDraftWithAccess(draftId, user.id)
+    const draft = await findDraftWithAccess(draftId, user.id as UserId)
 
     if (!draft) {
       return NextResponse.json({ success: false, error: 'Draft not found' }, { status: 404 })

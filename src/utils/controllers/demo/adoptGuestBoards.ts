@@ -4,6 +4,7 @@ import { Status } from "@prisma/client";
 import { verifySession } from "@/lib/auth/session";
 import { isSessionTokenRevoked } from "@/lib/auth/sessionRevocation";
 import { GUEST_UID_PREFIX } from "@/lib/demo/guest";
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 
 export const ADOPTED_GUEST_UID_PREFIX = "exguest_";
@@ -100,7 +101,7 @@ export async function adoptGuestBoards(
       });
       const keys: string[] = [];
       for (const projectId of projectIds) {
-        keys.push(await enqueueBoardCreated(tx, projectId, "adopted_demo", { userId: targetUserId }));
+        keys.push(await enqueueBoardCreated(tx, projectId, "adopted_demo", { userId: targetUserId as UserId }));
       }
       return keys;
     });

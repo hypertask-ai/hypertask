@@ -1,4 +1,3 @@
-import type { User } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
 import { getSessionUser, type SessionUser } from "@/lib/auth/getSessionUser";
@@ -11,7 +10,7 @@ import { GOOGLE_CALENDAR_OAUTH_CALLBACK_PATH } from "@/lib/googleCalendar/paths"
 import type { UserId } from "@/lib/ids";
 
 export type GoogleCalendarPrincipal =
-  | { status: "allowed"; userId: UserId | User["id"]; source: SessionUser["source"] }
+  | { status: "allowed"; userId: UserId; source: SessionUser["source"] }
   | { status: "error" }
   | { status: "unauthorized" };
 
@@ -21,7 +20,7 @@ export async function getGoogleCalendarPrincipal(
   try {
     const session = await getSessionUser(request.headers);
     return session
-      ? { status: "allowed", userId: session.userId, source: session.source }
+      ? { status: "allowed", userId: session.userId as UserId, source: session.source }
       : { status: "unauthorized" };
   } catch (error) {
     console.error("Google Calendar session lookup failed", error);

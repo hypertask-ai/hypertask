@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import type { UserId } from "@/lib/ids";
 import { isCalendarViewsPreference } from "@/models/Calendar/model";
 import { isCalendarViewVisibleToViewer } from "@/models/Calendar/visibility";
 import {
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
         where: { userId: session.userId },
         select: { calendarViews: true },
       }),
-      getAccessibleCalendarProjectIds(session.userId),
+      getAccessibleCalendarProjectIds(session.userId as UserId),
     ]);
 
     const initialCalendarViews = initialSettings?.calendarViews;
@@ -164,7 +165,7 @@ export async function POST(request: NextRequest) {
         );
       }
       const accessibleProjectIds = new Set(
-        await getAccessibleCalendarProjectIds(session.userId),
+        await getAccessibleCalendarProjectIds(session.userId as UserId),
       );
       if (
         !canAccessEveryCalendarProject(body.projectIds, accessibleProjectIds)

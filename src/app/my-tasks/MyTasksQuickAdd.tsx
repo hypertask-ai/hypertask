@@ -10,6 +10,7 @@ import {
   resolveMyTasksQuickAddBoardId,
 } from "@/lib/myTasks/quickAdd";
 import { MY_TASKS_QUICK_ADD_DEFAULT_BOARD_KEY } from "@/lib/myTasks/quickAddHelpers";
+import type { ProjectId } from "@/lib/ids";
 import type { MyTasksScope } from "@/lib/myTasksScopes";
 import type { MyTasksViewConfig } from "@/models/MyTasksView";
 import type { IProject, IUser } from "@/models/model";
@@ -22,7 +23,7 @@ type Props = {
   activeViewId: number | null;
   viewConfig: MyTasksViewConfig;
   scopes: readonly MyTasksScope[];
-  accessibleProjectIds: readonly number[];
+  accessibleProjectIds: readonly ProjectId[];
   onPersistDefaultBoard: (
     viewId: number | null,
     defaultBoardId: number,
@@ -69,7 +70,7 @@ const MyTasksQuickAdd = ({
 
   const createOnBoard = useCallback(
     async (project: IProject, taskTitle: string, viewId: number | null) => {
-      const section = await fetchMyTasksQuickAddSectionDefaults(project.id);
+      const section = await fetchMyTasksQuickAddSectionDefaults(project.id as ProjectId);
       const created = await createMyTasksQuickAddTask({
         title: taskTitle,
         project,
@@ -184,7 +185,7 @@ const MyTasksQuickAdd = ({
     }
   };
 
-  const writableIds = new Set(accessibleProjectIds);
+  const writableIds = new Set<number>(accessibleProjectIds);
   const pickerProjects = (projects as IProject[]).filter(
     (project) => writableIds.size === 0 || writableIds.has(project.id),
   );

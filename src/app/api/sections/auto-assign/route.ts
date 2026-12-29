@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { validateProjectMemberIds } from "@/lib/mcp/tasks/services";
 import { isAgentOnBoard } from "@/utils/controllers/agents/boardMembers";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
+import type { UserId } from "@/lib/ids";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { sectionAutoAssignSchema } from "@/lib/api/bodySchemas";
 import { NextRequest, NextResponse } from "next/server";
@@ -79,7 +80,7 @@ export async function POST(request: NextRequest) {
           prisma.agent.findFirst({
             where: {
               id: autoAssignAgentId,
-              ...boardAgentVisibilityWhere(session.userId),
+              ...boardAgentVisibilityWhere(session.userId as UserId),
             },
             select: { id: true },
           }),

@@ -16,6 +16,7 @@ import { bridgeSessionPlugin } from '@/lib/auth/bridgePlugin'
 import authConfig from '@/lib/configs/auth.config'
 import { legacyCookiePlugin, newGoogleSignupRequests } from '@/lib/auth/legacyCookiePlugin'
 import { sendEmail } from '@/lib/email/sendEmail'
+import type { UserId } from '@/lib/ids'
 import { MANAGEMENT_KEY_PERMISSIONS } from '@/lib/mcp/managementPermissions'
 import prisma from '@/lib/prisma'
 import { signupAttributionFromHeaders } from '@/lib/telemetry/signupAnalytics'
@@ -219,7 +220,7 @@ export const auth = betterAuth({
               throw new Error(`Invalid Better Auth user id: ${user.id}`)
             }
 
-            const decision = await recordSignupIdentityLink(userId, true, context?.path === '/callback/google'
+            const decision = await recordSignupIdentityLink(userId as UserId, true, context?.path === '/callback/google'
               ? await consumeGoogleSignupContext(await getOAuthState().catch(() => null))
               : await consumeSignupCookie(context, { method: 'magic_link', email: user.email }),
             context?.request?.headers.get('cookie'))

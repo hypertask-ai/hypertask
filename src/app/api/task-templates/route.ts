@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
       },
     }),
     prisma.section.findMany({
-      where: taskTemplateSectionWhere(projectId),
+      where: taskTemplateSectionWhere(projectId as ProjectId),
       orderBy: { ranking: "asc" },
       select: { id: true, section_title: true, isDone: true },
     }),

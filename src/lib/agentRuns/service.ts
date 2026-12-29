@@ -146,7 +146,7 @@ export async function createRuntimeAgentRun(
   if (!principal.agentId) return null;
   const agentId = principal.agentId;
   const result = await prisma.$transaction(async (tx) => {
-    await lockAgentMutationFence(tx, input.taskId as TaskId);
+    await lockAgentMutationFence(tx, input.taskId);
     await lockTaskTeamScope(tx, input.taskId, principal.userId, principal.agentId, principal.teamScope);
     const task = await tx.task.findFirst({
       where: {
@@ -376,7 +376,7 @@ export type ActivityRunWithContext = AgentRun & {
 
 function activityRunContext(run: ActivityRunWithContext): AgentRunContext {
   if (run.taskId !== null && run.chatSessionId === null) {
-    return { taskId: run.taskId, chatSessionId: null };
+    return { taskId: run.taskId as TaskId, chatSessionId: null };
   }
   if (run.taskId === null && run.chatSessionId !== null) {
     return { taskId: null, chatSessionId: run.chatSessionId };
@@ -554,7 +554,7 @@ export async function createAgentRunActivity(
     access: principal,
     id: crypto.randomUUID(),
     runId: run.id,
-    agentId: run.agentId,
+    agentId: run.agentId as AgentId,
     context: activityRunContext(run),
     idempotencyKey,
     createdAt: now,
@@ -695,11 +695,11 @@ export async function selectAgentRunActivity(
 
   const selectionInput: AgentRunSelectionPersistenceInput = {
     runId: run.id,
-    agentId: run.agentId,
+    agentId: run.agentId as AgentId,
     activityId: activity.id,
     context: activityRunContext(run),
     option,
-    selectedById: principal.userId,
+    selectedById: principal.userId as UserId,
     selectedAt: now,
   };
   if (run.task) {

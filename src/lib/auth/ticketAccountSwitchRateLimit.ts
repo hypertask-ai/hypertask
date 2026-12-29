@@ -37,7 +37,7 @@ export function getTicketAccountSwitchClientIp(request: Request): string | null 
 }
 
 export function getTicketAccountSwitchAttemptKeys(
-  userId: UserId | number,
+  userId: UserId,
   clientIp: string,
   nowMs = Date.now(),
 ) {
@@ -79,7 +79,7 @@ function claimMemoryCount(key: string): number {
 }
 
 export async function claimTicketAccountSwitchAttempt(
-  userId: UserId | number,
+  userId: UserId,
   clientIp: string,
   nowMs = Date.now(),
 ): Promise<TicketAccountSwitchAttemptDecision> {

@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { REPORT_CAPABILITIES, REPORT_SLUG_RE, REPORT_BODY_MAX, updateReport, getReportUrl, ReportValidationError } from "@/utils/controllers/reports/reportService";
 import { z } from "zod";
@@ -21,7 +22,7 @@ export function createUpdateReportTool(context: ToolContext) {
       }),
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_update_report");
-        const access = await validateProjectAccess(input.project_id, user.id);
+        const access = await validateProjectAccess(input.project_id as ProjectId, user.id as UserId);
         if (access.error) {
           return { success: false, error: access.error.message };
         }
