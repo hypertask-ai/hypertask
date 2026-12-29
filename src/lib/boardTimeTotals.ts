@@ -12,13 +12,13 @@ export type BoardTimeTotal = {
 };
 
 export type BoardTimeProjectSettings = {
-  id: ProjectId | number;
+  id: ProjectId;
   showTimeTotals?: boolean;
   timeTrackingEnabled?: boolean;
 };
 
 export function resolveBoardTimeProjectSettings(
-  projectId: ProjectId | number | null,
+  projectId: ProjectId | null,
   currentProject: BoardTimeProjectSettings | null,
   renderedProject?: BoardTimeProjectSettings,
 ) {

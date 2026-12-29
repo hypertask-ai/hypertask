@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, UserId } from '@/lib/ids'
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams'
@@ -91,7 +92,7 @@ export async function POST(request: NextRequest) {
       where: { id: taskId, project: getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope) },
       select: { projectId: true },
     })
-    if (!task || (await validateProjectAccess(task.projectId, ctx.user.id, ctx.agentId, ctx.teamScope)).error) {
+    if (!task || (await validateProjectAccess(task.projectId as ProjectId, ctx.user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope)).error) {
       return NextResponse.json(
         buildFieldError('not_found', 'task_id', 'Task not found'),
         { status: 404 }

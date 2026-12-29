@@ -7,7 +7,7 @@ import type { CommentId, TaskId } from "@/lib/ids"
 
 export interface DecisionRequestDetail {
   id: number
-  taskId: TaskId | number
+  taskId: TaskId
   question: string
   options: string[]
   status: 'pending' | 'answered' | 'cancelled'
@@ -15,7 +15,7 @@ export interface DecisionRequestDetail {
   answerNote: string | null
   createdAt: string
   answeredAt: string | null
-  commentId: CommentId | number | null
+  commentId: CommentId | null
 }
 
 export interface DecisionRequestResponse {

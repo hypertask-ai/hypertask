@@ -10,6 +10,7 @@ import {
   getDefaultAiModelOptionForPlan,
   getAiModelOptionById,
 } from '@/lib/aiModelOptions';
+import type { TeamId } from '@/lib/ids';
 import { getAiModelPreferenceIds } from '@/lib/aiModelPreferences';
 
 export const useAIResponseHandler = (defaultMode: string, flaskUrl: string) => {
@@ -27,7 +28,7 @@ export const useAIResponseHandler = (defaultMode: string, flaskUrl: string) => {
   const improveWritingOptionIds = getAiModelPreferenceIds(
     userPreferences.aiModelPreferences,
     "improveWriting",
-    currentProject?.teamId,
+    currentProject?.teamId as TeamId | undefined,
   );
   const improveWritingOption =
     getAiModelOptionById(improveWritingOptionIds.teamScoped, haiku55Enabled) ??
