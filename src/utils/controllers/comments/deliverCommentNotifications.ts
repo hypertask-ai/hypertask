@@ -28,9 +28,11 @@ export async function deliverCommentNotifications(
       throw new Error("Run activity notification claim is missing");
     }
     if (!agentRunCommentNotificationState.commentFcmAttemptedAt) {
-      const devices = await prisma.subscribedDevices.findMany({
-        where: { userId: { in: userIds } },
-      });
+      const devices = userIds.length === 0
+        ? []
+        : await prisma.subscribedDevices.findMany({
+            where: { userId: { in: userIds } },
+          });
       await sendDataOnlyFcm(
         devices,
         commentCreator!,
@@ -116,9 +118,11 @@ export async function deliverCommentNotifications(
     }
     agentRunCommentNotificationClaim = null;
   } else {
-    const devices = await prisma.subscribedDevices.findMany({
-      where: { userId: { in: userIds } },
-    });
+    const devices = userIds.length === 0
+      ? []
+      : await prisma.subscribedDevices.findMany({
+          where: { userId: { in: userIds } },
+        });
     const fcmDelivery = sendDataOnlyFcm(
       devices,
       commentCreator!,
@@ -129,8 +133,7 @@ export async function deliverCommentNotifications(
       comment,
     );
     if (inboundEmailId) {
-      await fcmDelivery;
-      await sendCommentEmails(dependencies, {
+      const emailDelivery = sendCommentEmails(dependencies, {
         task,
         text: committedText,
         creatorId,
@@ -141,6 +144,7 @@ export async function deliverCommentNotifications(
       }).catch((err) =>
         console.warn("[createCommentService] sendCommentEmails failed:", err),
       );
+      await Promise.all([fcmDelivery, emailDelivery]);
       if (!inboundProcessingStartedAt) {
         throw new Error("Inbound email processing lease is missing");
       }

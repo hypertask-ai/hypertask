@@ -155,7 +155,7 @@ test("a failed inbound reply resumes its comment without repeating durable effec
     "src/lib/prisma.ts": { __esModule: true, default: prisma },
     "src/utils/controllers/notifications/IdsToSendNotificationsTo.ts": {
       __esModule: true,
-      default: async () => [],
+      default: async () => [9],
     },
     "src/lib/realtime/server.ts": {
       broadcastBoardChange: async () => {},
