@@ -69,7 +69,7 @@ export type SignupLinkDecision = ({ link: true; anonymousId: string } | { link: 
   attributionStatus: AttributionStatus;
 };
 
-export function decideSignupIdentityLink(userId: UserId | number, context: SignupIdentityContext | null): SignupLinkDecision {
+export function decideSignupIdentityLink(userId: UserId, context: SignupIdentityContext | null): SignupLinkDecision {
   const attribution = context?.attribution ?? {};
   const attributionStatus = context?.attributionStatus ?? "unknown";
   const result = { attribution, attributionStatus };

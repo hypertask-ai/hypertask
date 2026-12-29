@@ -21,6 +21,7 @@ import {
   shouldInstallAuthenticatedProjectWebVitals,
   type AppWebVitalMetric,
 } from "@/lib/analytics/appWebVitals";
+import type { UserId } from "@/lib/ids";
 import {
   dropNetworkBlipException,
   dropResizeObserverLoopException,
@@ -49,7 +50,7 @@ const AUTHENTICATED_ANALYTICS_MAX_WAIT_MS = 8_000;
 const ANONYMOUS_ANALYTICS_FALLBACK_MS = 1_000;
 
 type AnalyticsIdentity = {
-  userId: number | null;
+  userId: UserId | null;
   isGuest: boolean;
 };
 
@@ -174,7 +175,7 @@ export default function PostHogAnalytics({
   const currentPathname = usePathname();
   const identifyEventIdsRef = useRef(identifyEventIds);
   const latestIdentityRef = useRef<AnalyticsIdentity>({
-    userId: authenticatedUserId,
+    userId: authenticatedUserId as UserId | null,
     isGuest: authenticatedIsGuest,
   });
   const appliedIdentityRef = useRef<AnalyticsIdentity>(
@@ -212,7 +213,7 @@ export default function PostHogAnalytics({
 
   useLayoutEffect(() => {
     const committedIdentity = {
-      userId: authenticatedUserId,
+      userId: authenticatedUserId as UserId | null,
       isGuest: authenticatedIsGuest,
     };
     const committedIdentityKey = identityKey(committedIdentity);

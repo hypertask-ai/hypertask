@@ -51,7 +51,7 @@ export function createCreateLabelTool(context: ToolContext) {
           },
         });
 
-        void broadcastBoardChange(input.project_id, { originUserId: user.id });
+        void broadcastBoardChange(input.project_id as ProjectId, { originUserId: user.id as UserId });
 
         return sanitizeForJson({
           success: true,

@@ -29,7 +29,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     }
 
     if (currentUser) {
-      const limited = await checkRestRateLimit(currentUser.userId, 'read')
+      const limited = await checkRestRateLimit(currentUser.userId as UserId, 'read')
       if (limited) return limited
     }
 

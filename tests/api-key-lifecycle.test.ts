@@ -11,6 +11,7 @@ import {
   withApiKeyExpiryGuard,
 } from "../src/lib/apiKeyExpiry";
 import { rotateApiKeyInTransaction } from "../src/lib/apiKeyRotation";
+import type { UserId } from "../src/lib/ids";
 
 const NOW = new Date("2026-08-19T12:00:00.000Z");
 const day = 24 * 60 * 60 * 1000;
@@ -180,7 +181,7 @@ const rotationStore = () => {
 
 const rotationInput = (keyHash: string) => ({
   id: "key-1",
-  userId: 6,
+  userId: 6 as UserId,
   name: "CLI",
   keyHash,
   keyPrefix: "htk_abc",
