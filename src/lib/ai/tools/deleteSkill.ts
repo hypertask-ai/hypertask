@@ -30,7 +30,7 @@ export function createDeleteSkillTool(context: ToolContext) {
           const operationKey = `delete-project-skill:${skill.id}`;
           if (
             await requireCrossMessageConfirmation({
-              userId: user.id,
+              userId: user.id as UserId,
               sessionId: confirmationSessionId,
               operationKey,
               confirmed: input.confirmed,

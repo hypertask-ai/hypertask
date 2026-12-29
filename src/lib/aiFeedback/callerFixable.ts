@@ -40,7 +40,7 @@ export function filedRecently<T extends { createdAt: Date | string }>(ticket: T 
   return filedWithinLastDay(ticket?.createdAt, now);
 }
 
-export async function quietFixableReports(userId?: UserId | number): Promise<boolean> {
+export async function quietFixableReports(userId?: UserId): Promise<boolean> {
   try {
     return true;
   } catch {
