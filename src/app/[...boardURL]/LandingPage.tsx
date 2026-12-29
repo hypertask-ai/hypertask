@@ -7,7 +7,7 @@ import type { SectionCompProps } from "./LandingPageSection";
 import FirstScreenMobileChrome from "@/components/Global/FirstScreenMobileChrome";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import BoardDocumentBoundary from "@/lib/firstScreen/BoardDocumentBoundary";
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { getBoardDocument } from "@/lib/firstScreen/boardDocument";
 import type { LandingPageInput } from "./LandingPageShared";
 import { findLocalBoardProject, isWaitingForBoardHydration, repairBoardUrlParams, resolveLocalDatabasePilot } from "./landingPageHelpers";
@@ -34,7 +34,6 @@ import { pinProjectToUrlView } from "@/utils/helperFunctions/Views/ViewsHelperFu
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { isGuestUser } from "@/lib/demo/guest";
 import { markSidebarOnboardingWelcome } from "@/lib/aiChat/guestAutoOpen";
-import type { ProjectId } from "@/lib/ids";
 import NoBoardsEmptyState from "./NoBoardsEmptyState";
 import { getActiveBoardViewId } from "@/lib/constants/builtinViews";
 import CycleBoardMeta from "@/components/PageComponents/Kanban/HeaderComponents/CycleBoardMeta";
