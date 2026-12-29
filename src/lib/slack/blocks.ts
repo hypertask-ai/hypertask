@@ -8,7 +8,7 @@ export type SlackTaskView = {
   commentCount?: number;
   dueDate?: Date | string | null;
   priority?: string | { Priority_Value?: string } | null;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   section?: string | null;
   status?: string;
   ticketNumber?: string | null;
@@ -30,7 +30,7 @@ export type SlackInboxView = {
   id: number | string;
   project?: { title?: string | null } | null;
   task?: {
-    projectId: ProjectId | number;
+    projectId: ProjectId;
     ticketNumber?: string | null;
     title: string;
     uniqueIndex: number;
@@ -38,7 +38,7 @@ export type SlackInboxView = {
 };
 
 export function taskCard(task: SlackTaskView): SlackBlock[] {
-  const url = buildTaskLink(task.projectId as ProjectId, task.uniqueIndex);
+  const url = buildTaskLink(task.projectId, task.uniqueIndex);
   const ticket = task.ticketNumber || `Task ${task.uniqueIndex}`;
   const fields: SlackBlock[] = [
     field("Project", task.boardTitle || "Unknown"),
@@ -77,7 +77,7 @@ export function taskCard(task: SlackTaskView): SlackBlock[] {
 export function taskList(tasks: SlackTaskView[]): SlackBlock[] {
   if (tasks.length === 0) return section("No tasks found.");
   return tasks.slice(0, 20).map((task) => {
-    const url = buildTaskLink(task.projectId as ProjectId, task.uniqueIndex);
+    const url = buildTaskLink(task.projectId, task.uniqueIndex);
     const ticket = task.ticketNumber || `Task ${task.uniqueIndex}`;
     return {
       type: "section",
@@ -118,7 +118,7 @@ export function inboxList(notifications: SlackInboxView[]): SlackBlock[] {
       notification.fromUser?.displayName ||
       "Someone";
     const ticket = task.ticketNumber || `Task ${task.uniqueIndex}`;
-    const url = buildTaskLink(task.projectId as ProjectId, task.uniqueIndex);
+    const url = buildTaskLink(task.projectId, task.uniqueIndex);
     return {
       type: "section",
       text: {

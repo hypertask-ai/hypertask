@@ -246,7 +246,7 @@ async function listTasks(
   ]);
   return [
     headerBlock(`*Tasks:* (${total} found)`),
-    ...taskList(tasks.map((task) => mapSlackTask(task, actor.user.id))),
+    ...taskList(tasks.map((task) => mapSlackTask(task, actor.user.id as UserId))),
   ];
 }
 
@@ -296,7 +296,7 @@ async function searchTasks(
     : rows;
   return [
     headerBlock(`*Search: "${query}"* (${total} found)`),
-    ...taskList(tasks.map((task) => mapSlackTask(task!, actor.user.id))),
+    ...taskList(tasks.map((task) => mapSlackTask(task!, actor.user.id as UserId))),
   ];
 }
 
@@ -545,7 +545,7 @@ async function listInbox(actor: SlackActor, limit: number): Promise<SlackBlock[]
   const accessibleProjects = new Set(accessibleProjectIds);
   const notifications =
     result.status === 200 && result.json && "notifications" in result.json
-      ? (result.json.notifications as SlackInboxView[])
+      ? (result.json.notifications as unknown as SlackInboxView[])
           .filter(
             (notification) =>
               notification.task &&
@@ -688,7 +688,7 @@ async function resolveSection(projectId: ProjectId, reference: string) {
 
 async function findTask(actor: SlackActor, ticket: string): Promise<SlackTaskView | null> {
   const task = await findTaskRecord(actor, ticket, true);
-  return task ? mapSlackTask(task, actor.user.id) : null;
+  return task ? mapSlackTask(task, actor.user.id as UserId) : null;
 }
 
 async function findTaskById(actor: SlackActor, taskId: TaskId): Promise<SlackTaskView | null> {
@@ -697,7 +697,7 @@ async function findTaskById(actor: SlackActor, taskId: TaskId): Promise<SlackTas
     where: { id: taskId, project: accessibleProjectWhere(actor) },
     include: taskMcpGetInclude(actor.user.id),
   });
-  return task ? mapSlackTask(task, actor.user.id) : null;
+  return task ? mapSlackTask(task, actor.user.id as UserId) : null;
 }
 
 async function findTaskRecord(actor: SlackActor, ticket: string, full = false): Promise<any | null> {

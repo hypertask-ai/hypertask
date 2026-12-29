@@ -49,7 +49,7 @@ export function invalidateSlashSkills() {
 }
 
 export async function fetchSlashSkills(
-  projectId?: ProjectId | number | null
+  projectId?: ProjectId | null
 ): Promise<SlashSkill[]> {
   const key = projectId ? String(projectId) : "personal";
   const hit = cache.get(key);

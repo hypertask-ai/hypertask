@@ -22,6 +22,7 @@ import { inter } from "@/lib/fonts/inter";
 import { newsreader } from "@/lib/fonts/newsreader";
 import { ibmPlexSans } from "@/lib/fonts/ibmPlexSans";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
+import type { UserId } from "@/lib/ids";
 import {
   normalizeThemePreference,
   availableThemePreference,
@@ -113,7 +114,7 @@ export default async function RootLayout(
   const [roundedEnabled, graphite2Enabled, visibility] = batched ? [batched.roundedEnabled, batched.graphite2Enabled, batched.visibility] as const : await Promise.all([
     Promise.resolve(false),
     Promise.resolve(false),
-    readThemeVisibility(themeUserId),
+    readThemeVisibility(themeUserId as UserId),
   ]);
   const flagReaderSubscribe = batched ? batched.flagReaderSubscribe : true;
   const themeValue = availableThemePreference(normalizeThemePreference(theme.value, roundedEnabled, graphite2Enabled, visibility.restore), roundedEnabled, graphite2Enabled, visibility);
@@ -175,7 +176,7 @@ export default async function RootLayout(
                   overlayTicket: true,
                   autoOpenSwitches: autoOpenSwitchesUserId !== null,
                   manualChat,
-                  userId: autoOpenSwitchesUserId,
+                  userId: autoOpenSwitchesUserId as UserId | null,
                 }),
               }}
             />
