@@ -50,7 +50,7 @@
 - `ai-chat-open-switches` The three per-person auto-open switches are stored and validated by `POST /api/users/preferences` (flag `htpr-7650-ai-chat-open-switches` retired).
 - `prompt-caching` Prompt caching is permanent: Claude gateway chat uses automatic caching and OpenAI gateway chat uses a session cache key. Stable rules stay before live context (flag `htpr-7689-prompt-caching` retired; always on).
 - `deepseek-flash-fast` The picker lists DeepSeek V4.1 Flash Fast. Saved and requested choices of it are kept.
-- `ctrl-tab-session-switch` Desktop full-screen chat uses Ctrl+Tab and Ctrl+Shift+Tab to move along the visible rail without wrapping, then focuses the message box (`htpr-7763-ctrl-tab-session-switch` retired ON).
+- `ctrl-tab-session-switch` With `htpr-7763-ctrl-tab-session-switch` on, desktop full-screen chat uses Ctrl+Tab and Ctrl+Shift+Tab to move along the visible rail without wrapping, then focuses the message box.
 - `docs-routing` Product, plan, price, limit, shortcut and setup questions search the help docs before the answer, and claim only what those docs state (flag retired).
 - `ai-thinking-opt-in` Each signed-in AI feature sends the reasoning effort from one map.
 - `chat-prompt-lean` The chat system prompt drops repeated instructions and names the tools this turn can call (flag retired; always on).
@@ -60,7 +60,7 @@
 - `chat-cleanup` The floating and sidebar composer puts the microphone left of a word Send and shows a Dictation pill, with no sparkle or purple.
 - `full-screen-chat-cleanup` `/chat` uses a title-only header, the microphone left of a text Send button, a plain placeholder, 4px corners and tighter list rows.
 - `ai-chat-one-composer` Full-screen, sidebar and floating chat share one text box. The plus menu and microphone sit inside it with Send. The board picker and model picker sit below (flag retired; always on).
-- `evlog-chat-log` Each AI chat request writes one structured log line: model, outcome, duration, and on a failure the reason and the next step. The reply does not wait on that line (`htpr-8863-evlog-chat-log` retired ON).
+- `evlog-chat-log` With `htpr-8863-evlog-chat-log` on, each AI chat request writes one structured log line: model, outcome, duration, and on a failure the reason and the next step. The reply does not wait on that line.
 - `ai-chat-header-menus` The header title and chevron are one Chat history button. History is searchable and grouped. The overflow menu lists Pin chat open and Keep chat closed on their own lines.
 - `phone-chat-drawer` A phone chat header button opens past chats in a side drawer instead of a dropdown. Tapping a chat switches and closes it. Desktop stays unchanged.
 - `sidebar-sections` The full-screen rail sections Pinned, Today, Previous 7 days and Older collapse from their headers, and a pinned chat keeps a pin mark.
@@ -70,7 +70,7 @@
 - `sidebar-onboarding` With `htpr-10417-sidebar-onboarding` on (Owner + QA), a new owner's first board opens the AI chat on desktop with a three-choice guide (`src/components/AI_CHAT/OnboardingSidebarGuide.tsx`) instead of the Connect your agent popup (`src/components/PageComponents/Kanban/KanbanHomepageComponents/Homepage.tsx`). Opening `/project?id={id}&welcome_ai=1` (the post-signup welcome landing parameter) opens the AI chat sidebar with `OnboardingSidebarGuide` on both desktop and phone so the three choices and dismissal can be verified on any board.
 - `copy-agent-prompt` Inside the `htpr-10417-sidebar-onboarding` guide, the connect step leads with a one-click Copy prompt and collapses to a connected state with Start first task (`src/components/AI_CHAT/OnboardingSidebarGuide.tsx`, `src/lib/onboarding/agentPromptCopy.ts`).
 - `answer-buttons` With `htpr-8043-answer-buttons` on (Owner + QA), the latest assistant message that asks a question with 2 to 4 clear choices shows clickable answer buttons directly beneath it in `src/components/AI_CHAT/MessageList.tsx`. Choices come from `src/lib/ai/questionAnswerChoices.ts`. Tapping one sends that answer and logs it through `src/lib/ai/chipEvents.ts`. Off keeps the current transcript.
-- `jev-auto-model-shadow` Every Auto turn also asks Jev which effort fits and logs that guess beside Auto's choice. The person still sees Auto's model (`htpr-9048-jev-auto-model-shadow` retired ON).
+- `jev-auto-model-shadow` With `htpr-9048-jev-auto-model-shadow` on, every Auto turn also asks Jev which effort fits and logs that guess beside Auto's choice. The person still sees Auto's model.
 - `chat-board-skills` Picking a board in full-screen `/chat` loads that board's skills in the `/` menu (`src/components/RTE/Extensions/SlashCommands/CommandsList.tsx`). With `All boards` picked, the `/` menu lists personal skills and shows one line asking to pick a board for board skills.
 - `older-rail-folded` The full-screen chat rail starts with Older folded shut and Today and Previous 7 days open. Opening or folding a group is saved (flag retired; always on).
 
@@ -82,7 +82,7 @@ without a native-chat flag; demo chat uses `/api/demo/chat/stream`.
 
 ### First message in an empty chat
 
-`htpr-8812-chat-first-message` is retired ON. Open AI chat from a ticket with no
+With `htpr-8812-chat-first-message`, open AI chat from a ticket with no
 selected conversation. Type a message and press Send: the existing session
 setup must create/select a conversation before the stream starts. There must
 be one request to `/api/ai/chat/stream`, using the created session ID, rather
@@ -129,7 +129,7 @@ bounds and composer placement before and after; no controls or layout change.
 
 ### Leaving the full-screen chat for a ticket
 
-`htpr-7772-fullscreen-chat-handoff` is retired ON. Open `/chat`, pick a
+Flag `htpr-7772-fullscreen-chat-handoff` (Everyone). Open `/chat`, pick a
 conversation with a ticket link in an answer, and click the link at 1440x900.
 The ticket must open with the chat side panel already open, showing the same
 conversation and its last message. No new conversation may start: the app
@@ -243,7 +243,7 @@ Open the model picker in chat or in Settings. DeepSeek V4.1 Flash Fast is listed
 
 ### Ctrl+Tab between chats
 
-Open `/chat` on a desktop window at least 768px wide, with at least two chats visible in the rail. The listener in `src/app/chat/Chat.tsx` runs while `htpr-7766-chat-shortcuts` is off. Ctrl+Tab selects the next visible session. Ctrl+Shift+Tab selects the previous one. Neither wraps past the end of the rail. The address becomes `/chat/<sessionId>` and the message box takes focus. Docked chat is unchanged. A phone-width window ignores the keys.
+With `htpr-7763-ctrl-tab-session-switch` on, open `/chat` on a desktop window at least 768px wide, with at least two chats visible in the rail. The listener in `src/app/chat/Chat.tsx` runs while `htpr-7766-chat-shortcuts` is off. Ctrl+Tab selects the next visible session. Ctrl+Shift+Tab selects the previous one. Neither wraps past the end of the rail. The address becomes `/chat/<sessionId>` and the message box takes focus. Docked chat is unchanged. A phone-width window ignores the keys.
 
 ### Answers from the docs
 
@@ -289,7 +289,7 @@ Open `/chat`, the docked sidebar and the floating window. All three use one text
 
 ### One log line per chat request
 
-Send a chat message. After the turn, one structured log records the model, the provider, the outcome and the duration. A failed turn also records why it stopped and the next step. The line carries no prompt text and no keys. The reply is not held back while the line is written.
+With `htpr-8863-evlog-chat-log` on, send a chat message. After the turn, one structured log records the model, the provider, the outcome and the duration. A failed turn also records why it stopped and the next step. The line carries no prompt text and no keys. The reply is not held back while the line is written. Off leaves today's logs.
 
 ### Header menus
 
@@ -337,7 +337,7 @@ The `e2e/smoke/lib/onboardingSidebarSmoke.ts` browser smoke (registered in `e2e/
 
 ### Jev's effort guess
 
-Send a message while the selected model is Auto, on a team that is not paying with its own key. Auto still chooses the model the person sees. After that choice, Jev is asked which effort level fits the message, and the guess is stored next to Auto's level. The extra call does not delay the reply. A customer-funded team skips the call. There is nothing new on screen.
+With `htpr-9048-jev-auto-model-shadow` on, send a message while the selected model is Auto, on a team that is not paying with its own key. Auto still chooses the model the person sees. After that choice, Jev is asked which effort level fits the message, and the guess is stored next to Auto's level. The extra call does not delay the reply. A customer-funded team skips the call. Off stops the extra call and the log. There is nothing new on screen.
 
 ### Agent ticket proposals
 
@@ -377,12 +377,12 @@ conversation across those pages inside one team. All three auto-open switches ar
 Open chat from a task, use the overflow menu's **Floating window**, then
 navigate to Inbox and reopen chat if navigation closed it. The row reads
 **Sidebar** while the chat is already floating
-(`src/components/AI_CHAT/ChatHeader.tsx:602`). In AMOLED the
+(`src/components/AI_CHAT/ChatHeader.tsx:642`). In AMOLED the
 floating window has a quiet 1px outline and 5px corners, including the outer
 phone sheet. Capture 1440x900 and 390x844 over the inbox. Compare the window
 size with the outline disabled; it must not change. Porcelain, Graphite and
-Dia keep their existing outlines and corners. `htpr-8042-amoled-chat-border`
-is retired ON.
+Dia keep their existing outlines and corners. The rollback flag is
+`htpr-8042-amoled-chat-border`.
 
 ### Running chat indicators
 
@@ -392,8 +392,8 @@ both saved-chat rows show their own indicator, even after selecting idle C.
 Finish or stop A: only A clears. Finish B: B clears too. Failed replies
 also clear their indicator. Minimize a running chat: its header still
 shows the indicator. Selection, rename, delete and new-chat controls remain
-unchanged. Verify desktop and phone in all four themes. `htpr-7764-chat-running`
-is retired ON.
+unchanged. Verify desktop and phone in all four themes. The rollback flag
+is `htpr-7764-chat-running`; Off hides indicators without stopping replies.
 
 ### Unsent message drafts
 
@@ -559,7 +559,7 @@ If startup adds `view=default` to the same board URL after Open, chat must
 stay open, including when automatic board opening is off. A different board
 or a genuinely different view retains its existing automatic-opening policy.
 
-`htpr-8030-chat-open-race` is retired ON. Load a board with chat closed,
+With `htpr-8030-chat-open-race` enabled, load a board with chat closed,
 wait for `[data-ai-chat-ready="true"]`, then select **Open AI chat** once.
 Server-rendered buttons exist before their client handlers attach; board
 columns and `data-board-tasks-hydrated` alone do not prove interaction readiness.
@@ -580,13 +580,14 @@ saved automatic-opening choices. No chat message needs sending.
 
 ### Remembered sidebar width
 
-`htpr-8013-sidebar-width` is retired ON. Use QA 985's existing sidebar resize
+With `htpr-8013-sidebar-width` enabled, use QA 985's existing sidebar resize
 handle on a desktop board. Drag to a new width, close and reopen, then reload
 and open a ticket or another board. Each opening must retain the dragged width.
 Shrink the window until the sidebar hits its existing 85% viewport limit, then
 expand it again: the original dragged width must return. Temporary viewport
 clamping must not replace the preference. A second account starts at 420px and
-keeps its own drags. Phone chat remains full-width.
+keeps its own drags. Phone chat remains full-width. The flag-off path retains
+the previous shared width and viewport clamping behavior.
 
 ### Automatic heartbeat step budget
 
@@ -745,15 +746,15 @@ whether to follow guidance; the server cannot guarantee external model choices.
 
 ### Compact automatic ticket context
 
-`htpr-7856-summary-context` is retired ON. Current ticket chat and `/api/ai/hyper-mentioned`
+With `htpr-7856-summary-context`, Current ticket chat and `/api/ai/hyper-mentioned`
 use the stored ticket summary plus the newest 20 comments, in chronological
 order. Missing summaries fall back to description text. Ask a read-only question
 about a recent comment and an older decision retained in the summary; compare
 the answer with the ticket. Full-ticket tools remain available for detail and
 edits. Task Writer retains its full description HTML and 200-comment context.
-Use
+The flag-off path retains previous automatic chat context. Use
 `tests/htpr-7856-summary-context.test.cjs` for exact provider-message assertions
-with 200-comment fixtures, and both entry points. A live answer alone
+with 200-comment fixtures, both entry points and rollback. A live answer alone
 does not prove the token reduction; compare recorded input usage on equivalent
 workloads before claiming savings.
 
@@ -768,13 +769,14 @@ Resize to 390x844: the chat sheet must report no shadow.
 
 ### Returning from Settings
 
-`htpr-7783-remember-chat` is retired ON. Select an older conversation, scroll upward,
+With `htpr-7783-remember-chat`, select an older conversation, scroll upward,
 and leave an unsent draft. Visit Settings and return. Confirm the same
 conversation, draft, scroll position and panel visibility survive. Reload,
 then explicitly choose New chat: only that action starts another conversation.
 Check both full-screen chat and the docked panel. With manual chat enabled,
 board navigation must not replace the selected conversation; team and account
-switches must not restore another account or team selection. Reuse existing draft storage; do not send a
+switches must not restore another account or team selection. Flag off retains
+existing navigation defaults. Reuse existing draft storage; do not send a
 message merely to verify navigation.
 
 ### Floating window layout
