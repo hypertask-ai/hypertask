@@ -178,7 +178,7 @@ async function generateAndStoreTaskSummaryWithLease(
   if (!task) return null;
 
   const description = convertHtmlToText(task.description_?.content ?? "");
-  const defaultContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ trustedTeamId: task.project.teamId, userId: task.userId }) : { haiku55Enabled: false, byok: undefined };
+  const defaultContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ trustedTeamId: task.project.teamId, userId: task.userId as UserId }) : { haiku55Enabled: false, byok: undefined };
   const systemModel = resolveSystemModel(
     "summaries",
     task.project.team?.aiProviderSettings,

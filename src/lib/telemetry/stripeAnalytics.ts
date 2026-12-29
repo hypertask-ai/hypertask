@@ -126,7 +126,7 @@ export async function captureStripeSubscriptionEvent(
 ): Promise<void> {
   const customerId = idOf(subscription.customer);
   const team = await billedTeam(customerId);
-  if (!team || !(await isActivationEligible(team.googleAccount.userId))) return;
+  if (!team || !(await isActivationEligible(team.googleAccount.userId as UserId))) return;
   const properties = subscriptionAnalyticsProperties(subscription);
   const canceled = event.type === "customer.subscription.deleted";
   const previousItems = previousAttributes?.items?.data.map((item) => ({
@@ -207,7 +207,7 @@ export async function captureStripeInvoicePaid(
     if (!subscriptionId) return;
     const customerId = idOf(invoice.customer);
     const team = await (teamLookup ??= billedTeam(customerId));
-    if (!team || !customerId || !(await isActivationEligible(team.googleAccount.userId))) return;
+    if (!team || !customerId || !(await isActivationEligible(team.googleAccount.userId as UserId))) return;
     const history = paidInvoiceHistory(invoice, subscriptionId, await listPaidInvoices(customerId));
     if (!history.isFirstForSubscription) return;
     const subscription = await retrieveSubscription(subscriptionId);

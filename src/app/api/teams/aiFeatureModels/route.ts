@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { haiku55ModelEnabled } from "@/app/api/ai/_lib/planGate";
@@ -52,7 +53,7 @@ const handler: TaskWriteRoute = async (req, authenticatedSession) => {
 
     const [customEndpoint, defaultContext] = await Promise.all([
       resolveTeamCustomEndpoint({ trustedTeamId: teamId }),
-      getAiDefaultModelContext({ trustedTeamId: teamId, userId: user.id }, haiku55Enabled),
+      getAiDefaultModelContext({ trustedTeamId: teamId, userId: user.id as UserId }, haiku55Enabled),
     ]);
     const customEndpointConfigured = Boolean(customEndpoint);
     return NextResponse.json(
@@ -92,7 +93,7 @@ const handler: TaskWriteRoute = async (req, authenticatedSession) => {
       return NextResponse.json({ message: "Team not found" }, { status: 404 });
     }
 
-    const defaultContext = await getAiDefaultModelContext({ trustedTeamId: teamId, userId: user.id }, haiku55Enabled);
+    const defaultContext = await getAiDefaultModelContext({ trustedTeamId: teamId, userId: user.id as UserId }, haiku55Enabled);
     return NextResponse.json(
       featureModelsResponse(nextSettings, customEndpointConfigured, haiku55Enabled, defaultContext),
     );

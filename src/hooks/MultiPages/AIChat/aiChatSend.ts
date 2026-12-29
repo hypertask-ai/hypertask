@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId } from "@/lib/ids";
 import type { SessionStreams } from "@/lib/aiChat/sessionStreams";
 import { sidebarChatHeaders } from "@/lib/agents/chatViewerState";
 import { settingsScopeFromPath } from "@/lib/ai/settings/catalog";
@@ -11,7 +12,6 @@ import { extractStreamRefusalMessage } from "@/lib/aiChat/streamRefusal";
 import { isGuestBoardBuild } from "@/lib/demo/guestBoardBuild";
 import { CHAT_TRANSPORT_RETRY_DELAYS_MS, ChatRequestRefusedError, shouldRetryChatTransport } from "@/lib/aiChat/transportRetry";
 import { chatModelRequestFields } from "@/lib/aiModelOptions";
-import type { AgentId } from "@/lib/ids";
 import { signalAiChip } from "@/lib/ai/chipEvents";
 
 
@@ -268,7 +268,7 @@ export function createAiChatSend(context: Context, searchHandoff?: { preserveCom
       assistant_message_id: assistantMessageId,
       stream_id: streamId,
       context_list: contextList,
-      ...(surface === "settings" && !session.agentId ? { settings_context: settingsScopeFromPath(pathname, currentProject?.id, savedTheme === "graphite-2" ? "graphite-2" : normalizeThemePreference(savedTheme, true, false) ?? "system") } : {}),
+      ...(surface === "settings" && !session.agentId ? { settings_context: settingsScopeFromPath(pathname, currentProject?.id as ProjectId | undefined, savedTheme === "graphite-2" ? "graphite-2" : normalizeThemePreference(savedTheme, true, false) ?? "system") } : {}),
       ...chatModelRequestFields({ currentOption: currentAiOption, agentSessionOption: agentSessionAiOption, usesPlanDefault }, session.agentId as AgentId | null | undefined),
       default_context: {
         project_id:

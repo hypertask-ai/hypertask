@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import globalConstants from "@/lib/constants";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { markBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
-import type { ProjectId, UserId } from "@/lib/ids";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import { previousBoardIdFromCookie, type boardFromDeviceFirst } from "@/lib/keyboard/boardShortcutTarget";
 import { armGPrefix, consumeGPrefix, createGlobalGShortcutCapture, isGShortcutFocusBlocked, resolveGlobalPageShortcut, type GlobalGShortcutAction } from "@/lib/keyboard/globalGShortcuts";
 import { isAppShellShortcutRoute, isGlobalCreateTaskShortcut } from "@/lib/keyboard/globalShortcutRoutes";
@@ -98,7 +98,7 @@ export async function handleGlobalPageKeys(e: KeyboardEvent, cmdControl: boolean
         const nextTeam = adjacentTeamForSwitcher(allTeamsForCycle ?? [], lastUsedBoardsForCycle, _currentProject?.teamId ?? getLastBoardTeam(), direction);
         const nextBoard = nextTeam?.projects?.[0];
         if (nextTeam && nextBoard) {
-          setLastBoardTeam(nextTeam.id);
+          setLastBoardTeam(nextTeam.id as TeamId);
           markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: nextBoard.id as ProjectId });
           goToProjectShortcut(nextBoard.id, true);
         }

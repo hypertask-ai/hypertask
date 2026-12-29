@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
     const input = createSchema.parse(await request.json());
     const [teamAccessResult, scopeResult] = await Promise.allSettled([
       input.teamId ? hasTeamMembershipAccess(user.id, input.teamId) : Promise.resolve(true),
-      assertSkillScopeAccess(user.id, input.scope, input.projectId),
+      assertSkillScopeAccess(user.id as UserId, input.scope, input.projectId as ProjectId | undefined),
     ]);
     if (!settledValue(teamAccessResult)) {
       return NextResponse.json({ error: "Team access denied" }, { status: 403 });

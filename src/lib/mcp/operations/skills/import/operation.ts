@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const input = skillsImportOperation.restRequest.parse(await request.json());
-    const scope = await assertSkillScopeAccess(userId, input.scope, input.project_id, { userId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope });
+    const scope = await assertSkillScopeAccess(userId, input.scope, input.project_id as ProjectId | undefined, { userId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope });
     const parsed = await importSkillsFromGitHub(input.url);
     const selected = input.slugs
       ? parsed.filter((skill) => input.slugs?.includes(skill.slug))

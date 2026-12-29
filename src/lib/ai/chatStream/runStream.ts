@@ -85,7 +85,7 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
           db: prisma,
           messageId: body.assistant_message_id,
           sessionId: body.session_id,
-          userId: dbUser.id,
+          userId: dbUser.id as UserId,
           content: AI_CHAT_TURN_DEADLINE_USER_MESSAGE,
           linkify: linkifyTicketRefs,
         }),
@@ -237,8 +237,8 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
     const skillResolution = await resolveSkillsForAiRequest(
       requestMessage,
       {
-        userId: dbUser.id,
-        projectId: body.default_context?.project_id,
+        userId: dbUser.id as UserId,
+        projectId: body.default_context?.project_id as ProjectId | undefined,
         agentId: actingAgent?.id ?? null,
         teamScope: actingAgent ? actingAgent.teamScope : null,
       },

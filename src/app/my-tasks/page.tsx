@@ -64,7 +64,7 @@ export default async function Page({
       snoozeEnabled: true,
       showSnoozed,
     }),
-    savedCardParts(sessionUser.userId),
+    savedCardParts(sessionUser.userId as UserId),
   ]);
 
   const accessibleProjectIds = myTasks.boards.map((board) => board.id);

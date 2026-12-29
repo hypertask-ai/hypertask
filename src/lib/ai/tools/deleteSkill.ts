@@ -1,8 +1,8 @@
+import type { UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { getAccessibleSkill } from "@/app/api/ai/_lib/skillAccess";
 import { requireCrossMessageConfirmation } from "@/lib/ai/bulkConfirmation";
-import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { withToolErrors } from "@/lib/ai/tools/execution";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
@@ -25,7 +25,7 @@ export function createDeleteSkillTool(context: ToolContext) {
       }),
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_delete_skill");
-        const skill = await getAccessibleSkill(user.id, input.skill_id);
+        const skill = await getAccessibleSkill(user.id as UserId, input.skill_id);
         if (skill.projectId !== null) {
           const operationKey = `delete-project-skill:${skill.id}`;
           if (

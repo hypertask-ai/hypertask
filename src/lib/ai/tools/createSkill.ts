@@ -1,10 +1,10 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { assertSkillScopeAccess } from "@/app/api/ai/_lib/skillAccess";
 import { parseSkillMarkdown, slugifySkill, MAX_SKILL_BODY_BYTES } from "@/app/api/ai/_lib/skillMarkdown";
 import prisma from "@/lib/prisma";
 import { requireCrossMessageConfirmation } from "@/lib/ai/bulkConfirmation";
-import type { UserId } from "@/lib/ids";
 import { Prisma } from "@prisma/client";
 import { withToolErrors } from "@/lib/ai/tools/execution";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
@@ -33,9 +33,9 @@ export function createCreateSkillTool(context: ToolContext) {
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_create_skill");
         const scope = await assertSkillScopeAccess(
-          user.id,
+          user.id as UserId,
           input.scope,
-          input.project_id
+          input.project_id as ProjectId | undefined
         );
         const markdown = input.markdown ?? input.raw_markdown;
         let parsed;
