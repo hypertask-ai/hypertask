@@ -14,6 +14,22 @@ interface ICreateNotification {
   fromAgentId?: string | null;
 }
 
+const RECIPIENT_WRITE_CONCURRENCY = 5;
+
+const DELIVERED_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>([
+  "TaskArchived",
+  "TaskDueDate",
+  "TaskUpdateDescription",
+]);
+
+function isQuietNotification(
+  type: NotificationType,
+  fromAgentId: string | null | undefined,
+) {
+  if (!DELIVERED_TYPES.has(type)) return true;
+  return Boolean(fromAgentId) && type === "TaskUpdateDescription";
+}
+
 const sendNotificationForTask = async (
   senderId: number,
   type: NotificationType,
@@ -21,6 +37,8 @@ const sendNotificationForTask = async (
   projectId: number,
   fromAgentId?: string | null,
 ) => {
+  if (isQuietNotification(type, fromAgentId)) return true;
+
   const task = await prisma.task.findUnique({ where: { id: taskId } });
   if (!task) return false;
 
@@ -32,24 +50,7 @@ const sendNotificationForTask = async (
     fromAgentId
   );
 
-  let result = true;
-  switch (type) {
-    case "TaskMoved":
-      result = await notifyUsers(userIds, task, senderId, projectId, fromAgentId, "TaskMoved");
-      break;
-    case "TaskArchived":
-      result = await notifyUsers(userIds, task, senderId, projectId, fromAgentId, "TaskArchived");
-      break;
-    case "TaskDueDate":
-      result = await notifyUsers(userIds, task, senderId, projectId, fromAgentId, "TaskDueDate");
-      break;
-    case "TaskUpdateDescription":
-      result = await notifyUsers(userIds, task, senderId, projectId, fromAgentId, "TaskUpdateDescription");
-      break;
-    default:
-      break;
-  }
-  return result;
+  return notifyUsers(userIds, task, senderId, projectId, fromAgentId, type);
 };
 
 async function notifyUsers(
@@ -60,19 +61,15 @@ async function notifyUsers(
   fromAgentId: string | null | undefined,
   type: NotificationType,
 ) {
-  if (type === "TaskMoved") return true;
+  if (userIds.length === 0) return true;
 
-  if (fromAgentId && type === "TaskUpdateDescription") return true;
+  const [devicesByUserId, spamming, bouncing] = await Promise.all([
+    loadDevicesByUserId(userIds),
+    avoidSpamNotification(userIds, task.id),
+    isBounceBackNotification(task, type),
+  ]);
 
-  const devicesPromise = loadDevicesByUserId(userIds);
-  void devicesPromise.catch((error) => {
-    console.error("[notifications/task-move] subscribed devices prefetch failed", error);
-  });
-  const spamming = await avoidSpamNotification(userIds, task.id);
-  const bouncing = !spamming && (await isBounceBackNotification(task, type));
-  const devicesByUserId = await devicesPromise;
-
-  for (const userId of userIds) {
+  const notifyUser = async (userId: number) => {
     const notificationCreated = await createNotification({
       taskId: task.id,
       projectId,
@@ -81,7 +78,7 @@ async function notifyUsers(
       type,
       fromAgentId,
     });
-    if (!notificationCreated) continue;
+    if (!notificationCreated) return;
 
     const devices = devicesByUserId.get(userId) ?? [];
 
@@ -138,12 +135,18 @@ async function notifyUsers(
         break;
       }
       default:
-        continue;
+        return;
     }
 
     await emailAndDeviceNotification(
       spamming || bouncing,
       body,
+    );
+  };
+
+  for (let start = 0; start < userIds.length; start += RECIPIENT_WRITE_CONCURRENCY) {
+    await Promise.all(
+      userIds.slice(start, start + RECIPIENT_WRITE_CONCURRENCY).map(notifyUser),
     );
   }
   return true;
@@ -151,7 +154,6 @@ async function notifyUsers(
 
 async function loadDevicesByUserId(userIds: number[]) {
   const devicesByUserId = new Map<number, IFCMReqBody["devices"]>();
-  if (!userIds.length) return devicesByUserId;
   const allDevices = await prisma.subscribedDevices.findMany({
     relationLoadStrategy: "join",
     where: { userId: { in: userIds } },
