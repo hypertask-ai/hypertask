@@ -23,7 +23,6 @@ import { inter } from "@/lib/fonts/inter";
 import { newsreader } from "@/lib/fonts/newsreader";
 import { ibmPlexSans } from "@/lib/fonts/ibmPlexSans";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
-import type { UserId } from "@/lib/ids";
 import {
   normalizeThemePreference,
   availableThemePreference,
