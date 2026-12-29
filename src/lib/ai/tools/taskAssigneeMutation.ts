@@ -14,7 +14,7 @@ import { errorMessage } from "@/lib/ai/chatStream/errors";
 import type { TaskAssigneeContext, TaskAssigneeTarget } from "./taskAssignees";
 import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 
-export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, input: ToolTaskIdentifierInput & { user_ids?: number[]; users?: (number | string)[] }, intent: "assign" | "unassign", activityUser: ReturnType<typeof buildActivityUser>, getMembers: (projectId: ProjectId | number) => ReturnType<typeof getProjectMembers>) {
+export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, input: ToolTaskIdentifierInput & { user_ids?: number[]; users?: (number | string)[] }, intent: "assign" | "unassign", activityUser: ReturnType<typeof buildActivityUser>, getMembers: (projectId: ProjectId) => ReturnType<typeof getProjectMembers>) {
   const { user, actingAgentId } = context;
   return async ({
     identifier,
@@ -35,7 +35,7 @@ export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, i
         where: { id: taskResult.task.id },
         select: { id: true, title: true, projectId: true, uniqueIndex: true },
       }),
-      getMembers(taskResult.task.projectId),
+      getMembers(taskResult.task.projectId as ProjectId),
       prisma.assignees.findMany({
         where: { taskId: taskResult.task.id },
         select: { userId: true, agentId: true },
@@ -46,7 +46,7 @@ export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, i
 
     const memberResult = task.projectId === taskResult.task.projectId
       ? settledValue(memberRead)
-      : await getMembers(task.projectId);
+      : await getMembers(task.projectId as ProjectId);
     if (memberResult.error) {
       return { success: false, error: memberResult.error.message };
     }
@@ -118,7 +118,7 @@ export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, i
       }
 
       const responseRows = (
-        response.json as { body?: { userId: UserId | number; agentId: AgentId | string | null }[] }
+        response.json as unknown as { body?: { userId: UserId; agentId: AgentId | null }[] }
       ).body;
       const nowAssigned = Array.isArray(responseRows)
         ? responseRows.some(
@@ -201,7 +201,7 @@ export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, i
       }
 
       const responseRows = (
-        response.json as { body?: { userId: UserId | number; agentId: AgentId | string | null }[] }
+        response.json as unknown as { body?: { userId: UserId; agentId: AgentId | null }[] }
       ).body;
       const nowAssigned = Array.isArray(responseRows)
         ? responseRows.some((row) => row.agentId === agentId)

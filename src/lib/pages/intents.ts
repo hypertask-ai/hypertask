@@ -13,7 +13,7 @@ export const taskSurface = ({
   projectId,
   uniqueIndex,
 }: {
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   uniqueIndex: number;
 }) => `project-${projectId}/${uniqueIndex}`;
 
@@ -21,7 +21,7 @@ export const ticketSurface = (pathname: string | null) => {
   const match = pathname?.match(/^\/detail\/project-(\d+)\/(\d+)/);
   if (!match) return null;
   return taskSurface({
-    projectId: Number(match[1]),
+    projectId: Number(match[1]) as ProjectId,
     uniqueIndex: Number(match[2]),
   });
 };

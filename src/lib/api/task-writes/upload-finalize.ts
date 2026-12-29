@@ -97,7 +97,7 @@ const route = taskWriteRoute({
         return NextResponse.json({ error: "This upload cannot be linked" }, { status: 403 });
       }
       try {
-        const attachment = await linkTaskAttachment(taskId as TaskId, session.userId, receipt);
+        const attachment = await linkTaskAttachment(taskId as TaskId, session.userId as UserId, receipt);
         try {
           await broadcastTaskChange(taskId as TaskId, { originUserId: session.userId as UserId });
         } catch (error) {
@@ -130,7 +130,7 @@ const route = taskWriteRoute({
         return NextResponse.json({ error: "This upload cannot be discarded" }, { status: 403 });
       }
       try {
-        const discarded = await discardTaskAttachment(session.userId, receipt);
+        const discarded = await discardTaskAttachment(session.userId as UserId, receipt);
         return NextResponse.json({ success: true, discarded }, { status: 200 });
       } catch (error) {
         if (error instanceof TaskAttachmentLinkError) {

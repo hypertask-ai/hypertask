@@ -44,8 +44,8 @@ type CommentDrift = (task: DriftTask, indexed: IndexedCommentCopy | null) => boo
 
 type DriftDeps = {
   loadPage: (afterId: number, take: number) => Promise<Page>;
-  reindexTask: (taskId: TaskId | number) => Promise<unknown>;
-  reindexComments: (taskId: TaskId | number) => Promise<unknown>;
+  reindexTask: (taskId: TaskId) => Promise<unknown>;
+  reindexComments: (taskId: TaskId) => Promise<unknown>;
   today: () => string;
   now?: () => number;
   commentDrift?: CommentDrift;

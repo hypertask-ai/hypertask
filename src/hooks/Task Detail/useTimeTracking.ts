@@ -516,7 +516,7 @@ export function useCreateTimeEntry() {
       }),
     onSuccess: async (_data, { taskId }) => {
       await Promise.all(
-        timeEntryCreatedInvalidationKeys(taskId).map((queryKey) =>
+        timeEntryCreatedInvalidationKeys(taskId as TaskId).map((queryKey) =>
           queryClient.invalidateQueries({ queryKey }),
         ),
       );

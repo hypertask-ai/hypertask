@@ -3,7 +3,7 @@
 ## Sub-features
 
 - `needs-you` `htpr-9055-needs-you` was retired in HTPR-10430 with the switch Off, so the Needs you split, its scoring and its cron route are gone and the inbox ranks by the ordinary order. While the switch existed: with `htpr-9055-needs-you` at Owner + QA, open `/inbox?split=Needs%20you`: one row per ticket, ordered by action priority first and stored score as the tiebreak, across dates. Click, Enter, next-ticket, reload, archive and undo preserve ranking; ordinary tabs and flag-off order stay unchanged.
-  Own-AI teams send nothing; outages use rules; reads never call models. Record daily cost and before/after inbox-read timings. Another runner compares Light, AMOLED and Graphite 2.
+  Own-AI teams send nothing; outages use rules; reads never call models. Record daily cost and before/after inbox-read timings. Another runner compares Light, AMOLED and Graphite.
 - `inbox-list-first` With `htpr-10737-inbox-list-first` on (Owner + QA), a returning desktop visitor sees the list, the tabs and the notification notice in the first picture, as phone does. The server sends them with the page (`src/lib/firstScreen/serverInboxDocument.ts`), also when the AI chat opens by default, and `src/utils/Providers.tsx` restores the saved chat column. Off loads the list after an empty page. Check: open `/inbox` twice on desktop and look for `id="inbox-` rows in the second page's HTML.
 - `quiet-agent-moves-and-description-edits` Quiet agent moves and description edits.
 - `blocked-by-you-bulk-archive` Blocked by you bulk archive.
@@ -159,7 +159,7 @@ Leaving the signed-in app for a page like `/share` removes the attribute and put
 ### What proof to collect
 
 For Inbox visual changes, an independent reviewer must compare the live Inbox
-against its Figma frame in Light, AMOLED and Graphite 2. Capture three
+against its Figma frame in Light, AMOLED and Graphite. Capture three
 side-by-side screenshot pairs, one per theme, and record pass or fail for
 each brief item. Return mismatches to Bugs.
 

@@ -37,7 +37,7 @@ export function buildTicketSidebarBootScript({
   overlayTicket: boolean;
   autoOpenSwitches?: boolean;
   manualChat?: boolean;
-  userId?: UserId | number | null;
+  userId?: UserId | null;
 }): string {
   return `(function(){try{
     var ticket=location.pathname.startsWith('/detail');

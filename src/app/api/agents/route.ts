@@ -169,13 +169,13 @@ export async function GET(request: NextRequest) {
   >();
 
   if (agentIds.length > 0) {
-    type CommentRow = { agentId: AgentId | string | null; createdAt: Date | string | null };
+    type CommentRow = { agentId: AgentId | null; createdAt: Date | string | null };
     type OAuthRow = { agent_id: string | null; clientId: string; clientName: string | null; createdAt: Date | string };
     const toIso = (value: Date | string) => (value instanceof Date ? value : new Date(value)).toISOString();
     const raw = typeof prisma.$queryRaw === "function";
     const [lastPosts, usedCodes] = await Promise.all([
       raw
-        ? prisma.$queryRaw<{ agentId: AgentId | string; createdAt: Date | string }[]>`
+        ? prisma.$queryRaw<{ agentId: AgentId; createdAt: Date | string }[]>`
             SELECT a."agentId", latest."createdAt"
             FROM unnest(${agentIds}::text[]) AS a("agentId")
             CROSS JOIN LATERAL (
@@ -193,7 +193,7 @@ export async function GET(request: NextRequest) {
             by: ["agentId"],
             where: { agentId: { in: agentIds }, task: { project: { teamId } } },
             _max: { createdAt: true },
-          }).then((rows): CommentRow[] => rows.map((row) => ({ agentId: row.agentId, createdAt: row._max.createdAt }))),
+          }).then((rows): CommentRow[] => rows.map((row) => ({ agentId: row.agentId as AgentId | null, createdAt: row._max.createdAt }))),
       raw
         ? prisma.$queryRaw<{ agent_id: string; client_id: string; client_name: string | null; createdAt: Date | string }[]>`
             SELECT a."agent_id", latest."client_id", latest."client_name", latest."createdAt"

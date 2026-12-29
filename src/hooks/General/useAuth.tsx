@@ -1,4 +1,5 @@
 
+import type { UserId } from "@/lib/ids";
 import { createContext, useContext, useState, useEffect, useRef } from "react";
 import { parseClientCookies, setClientCookie, destroyClientCookie } from "@/lib/clientCookies";
 
@@ -100,7 +101,7 @@ export const AuthProvider = ({
     process.env.NODE_ENV !== "production";
 
   const { data } = useQuery({
-    ...getUserProfileQueryOptions(authenticatedAccountId),
+    ...getUserProfileQueryOptions(authenticatedAccountId as UserId | undefined),
     queryFn: fetchUserById,
   });
 

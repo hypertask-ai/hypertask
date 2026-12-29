@@ -67,7 +67,7 @@
 
 `https://app.hypertask.ai/project?id=<id>` for a board; `/detail/project-<id>` is a task-detail
 path that redirects there (`src/lib/boardRoutePath.ts:11-24`,
-`src/app/detail/[...slug]/page.tsx:80-84`). Real selector:
+`src/app/detail/[...slug]/page.tsx:82-85`). Real selector:
 `.kanban-column-title`, `src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx`,
 per `e2e/smoke/prod.spec.ts`), `/all-tasks` for the task list (`#users-list`),
 or the board/table/calendar view switcher inside a board
@@ -85,7 +85,7 @@ Calendar is where Google Calendar connects. G then B is Go to task board.
 switch views, then switch to a second board and back, since the bugs below
 cluster around what happens on that second switch, not the first load. The
 rail switches views by accessible name: Board layout, Table layout, Go to
-calendar (`src/components/PageComponents/Kanban/HeaderComponents/AppShellRail.tsx:273,286,314`).
+calendar (`src/components/PageComponents/Kanban/HeaderComponents/AppShellRail.tsx:266,279,308`).
 The table view is a div grid, not a `<table>`, so assert its header row
 (`TICKET TITLE ASSIGNEE`) and the `surface=table` address rather than a tag.
 The first draw can still say `Loading Board controls`, so wait for a saved-view
@@ -108,7 +108,7 @@ Repeat hide/filter in Column, Assignee, Priority and Size, including with table 
 active. Changing grouping clears the previous group's visibility restriction.
 Save a private QA view and reload; check that another view and the board layout
 remain unchanged. Restore the QA account's original view and remove only that fixture.
-Capture desktop and phone in Light, AMOLED and Graphite 2, plus the action menu.
+Capture desktop and phone in Light, AMOLED and Graphite, plus the action menu.
 CI behavior coverage: `tests/htpr-8974-table-groups.test.ts`.
 
 **Hands-free drive:**
@@ -402,7 +402,7 @@ and controller tests as the closest checks.
 
 ### Card hover layout
 
-https://app.hypertask.ai/detail/project-15/8629 covers the always-on card hover layout (`htpr-8629-kanban-hover-layout` retired): the card lives at `src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx`. In porcelain, AMOLED and graphite-2, compare card ID, title, parent row and notification positions before and during hover; none should move. Check plain, active and blocked cards, including column edges: no hover checkbox renders (`selectionControl={null}`; border-only selection is always on), so nothing covers content or clips. Use X on a focused card, and check selected and selection-mode cards keep the one-pixel border. Capture each theme on an isolated fixture. Board mutation toasts and the shared move picker live at `src/components/undoToast/` (`src/components/undoToast/index.tsx`) and `src/components/Modals/MoveTaskToBoard/index.tsx`. On a board the card's lightning button selects the card and opens the board menu; phone My Tasks and the phone calendar pass `commandsOpenForCard`, so the menu there belongs to the tapped card.
+https://app.hypertask.ai/detail/project-15/8629 covers the always-on card hover layout (`htpr-8629-kanban-hover-layout` retired): the card lives at `src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx`. In porcelain, AMOLED and graphite, compare card ID, title, parent row and notification positions before and during hover; none should move. Check plain, active and blocked cards, including column edges: no hover checkbox renders (`selectionControl={null}`; border-only selection is always on), so nothing covers content or clips. Use X on a focused card, and check selected and selection-mode cards keep the one-pixel border. Capture each theme on an isolated fixture. Board mutation toasts and the shared move picker live at `src/components/undoToast/` (`src/components/undoToast/index.tsx`) and `src/components/Modals/MoveTaskToBoard/index.tsx`. On a board the card's lightning button selects the card and opens the board menu; phone My Tasks and the phone calendar pass `commandsOpenForCard`, so the menu there belongs to the tapped card.
 
 ### Card People visibility (HTPR-9026)
 
@@ -412,7 +412,7 @@ Switch People off, return to a board containing human and agent assignees,
 and confirm both disappear while task names and other selected parts stay.
 Reload the board and settings; People remains off. Switch it on and confirm
 both kinds of assignee return without changing assignments. Check Light,
-AMOLED and Graphite 2 on desktop and phone. Switches use 4px corners.
+AMOLED and Graphite on desktop and phone. Switches use 4px corners.
 Restore the QA account's preferences afterward.
 
 ### Card settings on reload (HTPR-9097)
@@ -436,6 +436,6 @@ center keycaps, the bar's corners are 4px, and no round dot is left in
 `src/components/Global/BottomSettings_QuickTips.tsx`. The bar ends with
 **All shortcuts**; click it and the shortcuts panel opens over the board
 while the Command center stays closed. Press Escape to close. Check the bar in
-Light, AMOLED and Graphite 2. The bar is hidden on a phone, so a phone check must record it as unreachable, never as a failure.
+Light, AMOLED and Graphite. The bar is hidden on a phone, so a phone check must record it as unreachable, never as a failure.
 
 - Board bulk selection state: `src/lib/contexts/Kanban/BulkSelectionContext.tsx`.

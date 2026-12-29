@@ -32,7 +32,7 @@ export function effectiveMyTasksScopes(
 }
 
 export function buildMyTasksScopeOr(
-  userId: UserId | number,
+  userId: UserId,
   scopes: MyTasksScope[],
 ): Prisma.TaskWhereInput[] {
   const clauses: Prisma.TaskWhereInput[] = [];

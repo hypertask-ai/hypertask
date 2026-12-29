@@ -21,16 +21,16 @@ const schema = z.custom<{ newTask: Record<string, any>; agentId?: unknown; saveD
   (body) => !!(body as { newTask?: { id?: unknown } } | null)?.newTask?.id,
 );
 
-function taskIdentityFromJson(json: unknown): { projectId?: ProjectId | number; id?: number } {
+function taskIdentityFromJson(json: unknown): { projectId?: ProjectId; id?: number } {
   if (typeof json !== "object" || json === null) return {};
   const body = json as { projectId?: unknown; id?: unknown };
   return {
-    projectId: typeof body.projectId === "number" ? body.projectId : undefined,
+    projectId: typeof body.projectId === "number" ? body.projectId as ProjectId : undefined,
     id: typeof body.id === "number" ? body.id : undefined,
   };
 }
 
-async function userCanAccessProject(userId: UserId | number, projectId: ProjectId | number, agentId: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
+async function userCanAccessProject(userId: UserId, projectId: ProjectId, agentId: AgentId | null, teamScope?: AgentTokenTeamScope | null) {
   const project = await prisma.project.findFirst({
     where: { id: projectId, ...taskWriteAccessWhere(userId, agentId, teamScope) },
     select: { id: true },
@@ -85,7 +85,7 @@ export const PUT = taskWriteRoute({
       if (actingAgentId && !ownedAgent) {
         return NextResponse.json({ message: "Forbidden" }, { status: 403 });
       }
-      if (taskToUpdate && !(await userCanAccessProject(session.userId, taskToUpdate.projectId, actingAgentId, session.teamScope))) {
+      if (taskToUpdate && !(await userCanAccessProject(session.userId, taskToUpdate.projectId as ProjectId, actingAgentId, session.teamScope))) {
         return NextResponse.json({ message: "Forbidden" }, { status: 403 });
       }
       if (taskToUpdate && newTask.projectId != null && newTask.projectId !== taskToUpdate.projectId &&

@@ -108,4 +108,13 @@ function loadPlaywright(options = {}) {
   return createRequire(path.join(resolved.path, "package.json"))(resolved.path);
 }
 
-module.exports = { installCommand, loadPlaywright, managedRuntime, playwrightCandidates, resolvePlaywright };
+function chromiumLaunchOptions(chromium, base = {}) {
+  const configured = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+  if (configured) return { ...base, executablePath: configured };
+  const bundled = chromium.executablePath?.();
+  if (!bundled || existsSync(bundled)) return base;
+  const executablePath = ["/usr/bin/google-chrome", "/usr/bin/chromium"].find((candidate) => existsSync(candidate));
+  return executablePath ? { ...base, executablePath } : base;
+}
+
+module.exports = { chromiumLaunchOptions, installCommand, loadPlaywright, managedRuntime, playwrightCandidates, resolvePlaywright };

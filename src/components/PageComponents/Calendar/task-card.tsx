@@ -1,4 +1,5 @@
 "use client";
+import type { TaskId } from "@/lib/ids";
 import {
   IAgent,
   IBlockingTask,
@@ -65,14 +66,14 @@ export function TaskCard({
   return (
     <Draggable
       shouldRespectForcePress={false}
-      key={calendarConfig.element_ids.task_card(task.id)}
-      draggableId={calendarConfig.element_ids.task_card(task.id)}
+      key={calendarConfig.element_ids.task_card(task.id as TaskId)}
+      draggableId={calendarConfig.element_ids.task_card(task.id as TaskId)}
       index={index}
     >
       {(provided, snapshot) => (
         <div
           tabIndex={0}
-          id={calendarConfig.element_ids.task_card(task.id)}
+          id={calendarConfig.element_ids.task_card(task.id as TaskId)}
           className={`${calendarConfig.ui.task_card.parent_classname} ${
             view === "month" ? "relative group" : ""
           }`}
@@ -379,8 +380,8 @@ export function DaySection({
               const openTask = () => handleTaskClick(day, task);
               return (
                 <div
-                  key={calendarConfig.element_ids.task_card(task.id)}
-                  id={calendarConfig.element_ids.task_card(task.id)}
+                  key={calendarConfig.element_ids.task_card(task.id as TaskId)}
+                  id={calendarConfig.element_ids.task_card(task.id as TaskId)}
                   tabIndex={0}
                   onClick={openTask}
                   onMouseEnter={() => setCurrentTask(task.id)}
@@ -443,7 +444,7 @@ export function DaySection({
                 active={currentTask === task.id}
                 task={task}
                 index={dayIndex}
-                key={calendarConfig.element_ids.task_card(task.id)}
+                key={calendarConfig.element_ids.task_card(task.id as TaskId)}
                 taskDay={day}
                 view={view}
               />

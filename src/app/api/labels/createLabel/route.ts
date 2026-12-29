@@ -87,7 +87,7 @@ const createLabel: TaskWriteRoute = async (request) => {
     const taskId = taskIdSchema.parse(body.taskId) as TaskId;
     const { createdLabel, taskLabels, agentWebhookDeliveryIds } =
       await prisma.$transaction(async (tx) => {
-        const lockedTasks = await tx.$queryRaw<Array<{ id: TaskId | number; projectId: ProjectId | number }>>`
+        const lockedTasks = await tx.$queryRaw<Array<{ id: TaskId; projectId: ProjectId }>>`
           SELECT "id", "projectId"
           FROM "Task"
           WHERE "id" = ${taskId}

@@ -44,7 +44,7 @@ function isStorageNotFound(error: unknown): boolean {
 
 export async function linkTaskAttachment(
   taskId: TaskId,
-  userId: UserId | number,
+  userId: UserId,
   receipt: TaskAttachmentLinkReceipt,
 ) {
   if (receipt.userId !== userId) {
@@ -185,7 +185,7 @@ export async function linkTaskAttachment(
 }
 
 export async function discardTaskAttachment(
-  userId: UserId | number,
+  userId: UserId,
   receipt: TaskAttachmentLinkReceipt,
 ): Promise<boolean> {
   if (receipt.userId !== userId) {

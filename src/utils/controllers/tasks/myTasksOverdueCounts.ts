@@ -29,7 +29,7 @@ import {
 } from "@/models/MyTasksView";
 
 const taskIdsForScope = async (
-  userId: number,
+  userId: UserId,
   taskIds: number[],
   scope: MyTasksScope,
 ): Promise<Set<TaskId>> => {
@@ -115,7 +115,7 @@ export async function getMyTasksOverdueCounts(
     }
   }
   const neededScopes = [...neededScopeSet];
-  const scopeOr = buildMyTasksScopeOr(args.userId, neededScopes);
+  const scopeOr = buildMyTasksScopeOr(args.userId as UserId, neededScopes);
   const needsRichRelations = parsedViews.some((config) => {
     const filters = config.filters;
     return (

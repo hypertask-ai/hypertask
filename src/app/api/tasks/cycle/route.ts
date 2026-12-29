@@ -22,9 +22,9 @@ const jsonId = (value: unknown): number | null =>
   typeof value === "number" ? parsePositiveInt(value, { max: MAX_DATABASE_ID }) : null;
 
 const accessibleTask = (
-  taskId: TaskId | number,
-  userId: UserId | number,
-  agentId?: AgentId | string,
+  taskId: TaskId,
+  userId: UserId,
+  agentId?: AgentId,
 ) =>
   prisma.task.findFirst({
     relationLoadStrategy: "join",
@@ -66,7 +66,7 @@ async function getTaskCycle(request: NextRequest) {
       return jsonError("A valid taskId is required", 400);
     }
 
-    const task = await accessibleTask(taskId, session.userId, actingAgentId);
+    const task = await accessibleTask(taskId as TaskId, session.userId, actingAgentId);
     if (!task) return jsonError("Task not found", 404);
 
     const cursor = queryId(request.nextUrl.searchParams.get("cursor"));
@@ -128,7 +128,7 @@ async function setTaskCycle(request: NextRequest) {
       return jsonError("taskId and a valid cycleId or null are required", 400);
     }
 
-    const task = await accessibleTask(taskId, session.userId, actingAgentId);
+    const task = await accessibleTask(taskId as TaskId, session.userId, actingAgentId);
     if (!task) return jsonError("Task not found", 404);
 
     let cycle = null;

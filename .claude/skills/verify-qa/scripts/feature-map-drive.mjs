@@ -122,7 +122,7 @@ async function assertAccounts(feature) {
 }
 
 async function api(account, method, route, data) {
-  const { request } = playwright();
+  const { request } = playwrightRuntime.loadPlaywright();
   const context = await request.newContext({
     baseURL: PRODUCTION,
     ...(account ? { storageState: state(account) } : {}),
@@ -144,13 +144,11 @@ async function api(account, method, route, data) {
   }
 }
 
-function playwright() {
-  return createRequire(import.meta.url)("../../verify-hypertask/bin/lib/playwright-runtime.cjs").loadPlaywright();
-}
+const playwrightRuntime = createRequire(import.meta.url)("../../verify-hypertask/bin/lib/playwright-runtime.cjs");
 
 async function withBrowser(account, run, options = {}) {
-  const { chromium } = playwright();
-  const browser = await chromium.launch({ headless: true });
+  const { chromium } = playwrightRuntime.loadPlaywright();
+  const browser = await chromium.launch(playwrightRuntime.chromiumLaunchOptions(chromium, { headless: true }));
   const context = await browser.newContext({
     baseURL: PRODUCTION,
     ...(account ? { storageState: state(account) } : {}),
@@ -408,7 +406,7 @@ const featureRuns = {
     }
     secrets.add(fixture.token);
     secrets.add(fixture.id);
-    const { request } = playwright();
+    const { request } = playwrightRuntime.loadPlaywright();
     const context = await request.newContext({ baseURL: PRODUCTION, failOnStatusCode: false });
     try {
       const response = await context.post("/mcp", {
@@ -471,7 +469,7 @@ const featureRuns = {
       step(`${method} ${route.split("?")[0]} denies without a login`, result.status === 401 && result.json?.error === "Unauthorized" && result.contentType.includes("json"), { status: result.status, body: result.text.slice(0, 80) });
     }
     await fs.writeFile(path.join(dir, "no-login-probes.json"), JSON.stringify(results, null, 2));
-    const { request } = playwright();
+    const { request } = playwrightRuntime.loadPlaywright();
     const context = await request.newContext({ baseURL: PRODUCTION, failOnStatusCode: false });
     try {
       const bogus = await context.post("/api/admin/postAnnouncement", { headers: { authorization: "Bearer not-a-real-firebase-token", "content-type": "application/json" }, data: {} });

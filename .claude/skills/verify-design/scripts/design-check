@@ -7,7 +7,7 @@ Usage:
   design-check doctor [--state PATH]
   design-check frames TICKET OUTDIR
   design-check checklist TICKET
-  design-check shoot URL OUTDIR [--themes porcelain,amoled,graphite-2] [--viewport 1920x1032] [--state PATH] [--allow-redirect] [--press KEYS]
+  design-check shoot URL OUTDIR [--themes porcelain,graphite,amoled,dia] [--viewport 1920x1032] [--state PATH] [--allow-redirect] [--press KEYS]
   design-check compare FRAME.png LIVE.png SIDE.png
   design-check fail-column SECTION...
   design-check run TICKET URL --frame NAME.png [--themes ...] [--viewport ...] [--state PATH] [--allow-redirect] [--press KEYS]
@@ -51,7 +51,7 @@ case "$cmd" in
  compare) [ "$#" = 3 ] || die 'Usage: design-check compare FRAME LIVE SIDE'; compare_images "$@" ;;
  fail-column) [ "$#" -ge 1 ] || die 'Usage: design-check fail-column SECTION...'; node "$DIR/design-fail-column.mjs" "$@" ;;
  doctor|shoot|run)
-  state="$("$QA/qa-login" flags --state)"; themes='porcelain,amoled,graphite-2'; viewport='1920x1032'; allow=no; frame=''; press=''
+  state="$("$QA/qa-login" flags --state)"; themes='porcelain,amoled'; viewport='1920x1032'; allow=no; frame=''; press=''
   if [ "$cmd" = shoot ] || [ "$cmd" = run ]; then [ "$#" -ge 2 ] || die 'Missing arguments; run --help.'; first="$1"; second="$2"; shift 2; fi
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -63,10 +63,10 @@ case "$cmd" in
   if [ "$cmd" = doctor ]; then
     if [ -f "$state" ]; then echo 'state ok'; else die 'state failed: file missing; refresh QA login.'; fi
     if "$QA/qa-identity" "$state" --expect 985; then echo 'identity ok'; else die 'identity failed; refresh the flags QA login.'; fi
-    temp="$(mktemp -d)"; if node "$DIR/design-shoot.mjs" 'https://app.hypertask.ai/project?id=7049' "$temp" "$state" graphite-2 1920x1032 no yes; then rm -rf "$temp"; echo 'doctor ok'; else rm -rf "$temp"; die 'browser check failed; check the error and refresh QA login if needed.'; fi
+    temp="$(mktemp -d)"; if node "$DIR/design-shoot.mjs" 'https://app.hypertask.ai/project?id=7049' "$temp" "$state" amoled 1920x1032 no yes; then rm -rf "$temp"; echo 'doctor ok'; else rm -rf "$temp"; die 'browser check failed; check the error and refresh QA login if needed.'; fi
   else
     [[ "$viewport" =~ ^[1-9][0-9]{0,4}x[1-9][0-9]{0,4}$ ]] || die 'Invalid viewport; use WxH.'
-    [[ "$themes" =~ ^(porcelain|amoled|graphite-2)(,(porcelain|amoled|graphite-2))*$ ]] || die 'Unknown themes; use porcelain, amoled, graphite-2.'
+    [[ "$themes" =~ ^(porcelain|graphite|amoled|dia)(,(porcelain|graphite|amoled|dia))*$ ]] || die 'Unknown themes; use porcelain, graphite, amoled, dia.'
     [ -f "$state" ] || die 'State file missing; refresh QA login.'
     if [ "$cmd" = shoot ]; then node "$DIR/design-shoot.mjs" "$first" "$second" "$state" "$themes" "$viewport" "$allow" no "$press"
     else

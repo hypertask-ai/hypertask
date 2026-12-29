@@ -5,11 +5,11 @@
 - `feature-map-automatic-ai-feedback-tickets` Feature map: automatic AI feedback tickets.
 - `plain-ai-feedback` The ticket is plain sentences: what happened, who hit it, whether it looks like a bug, and what to do. An agent access refusal (wrong key, or a board or action the agent may not use) updates an open matching ticket and does not open a new one. A 5xx still files. The wording is permanent; there is no flag.
 - `quiet-fixable-reports` An MCP 400 the caller can correct from the named field or listed value does not file a ticket. The same fingerprint already filed in the last 24 hours is not filed again. A refusal that names nothing the caller can fix still files. The rule is permanent; there is no flag. `fileAiFeedback` drops an automatic 400 through `quietInputRefusal` in `src/lib/aiFeedback/callerFixable.ts` when the code is `unrecognized_keys`, `invalid_enum_value` or `unrecognized`, or a named-field code such as `invalid_type` that includes a field. Proof is `tests/htpr-7941-quiet-fixable-reports.test.cjs`.
-- `agent-feedback-note` With `htpr-8275-agent-feedback-note` on, an internal Hypertask account keeps `kind` (`bug`, `friction`, `missing` or `idea`) and a short note of plain words, with credentials stripped. Any other account drops that free text. The title becomes `Agent feedback, <kind>: <note>`. Flag off drops the kind before filing.
+- `agent-feedback-note` An internal Hypertask account keeps `kind` (`bug`, `friction`, `missing` or `idea`) and a short note of plain words, with credentials stripped. Any other account drops that free text. The title becomes `Agent feedback, <kind>: <note>`. `htpr-8275-agent-feedback-note` is retired ON.
 - `feedback-pr-repeat` A repeat of the same failure joins the open ticket when the note only changes the pull request number. The error code, surface, tool, HTTP status, field, category, kind, the words before the number and the words after it all have to match. A missing line matches only a log that also omitted it. The rule is permanent; there is no flag. Proof is `tests/htpr-9581-feedback-pr-repeat.test.cjs`.
 - `agent-feedback-board` Server agent feedback files on board 12057 (HT Agent Feedback) in Todo through `src/lib/aiFeedback/report.ts`.
 - `feedback-reopen-friction` Friction, missing and idea reports add the `agent-friction` label beside `ai-feedback`, a repeat of a closed fingerprint reopens that ticket to Backlog (or another open section when the board has no Backlog) and updates its tally comment, and an internal agent's scrubbed short error text is kept on the comment. Automatic reports closed within the last day still do not reopen. The rule is permanent; there is no flag. Proof is `tests/htpr-9367-feedback-reopen.test.cjs`.
-- `feedback-slack-line` With `htpr-8276-feedback-slack-line` on, a new board-12057 ticket that carries the `ai-feedback` label posts one Slack line: kind, summary, and `https://app.hypertask.ai/detail/project-12057/<index>`. No channel or no Slack install posts nothing and still creates the ticket. Flag off posts nothing.
+- `feedback-slack-line` A new board-12057 ticket that carries the `ai-feedback` label posts one Slack line: kind, summary, and `https://app.hypertask.ai/detail/project-12057/<index>`. No channel or no Slack install posts nothing and still creates the ticket. `htpr-8276-feedback-slack-line` is retired ON.
 
 ## How to get to it (user POV)
 
@@ -17,7 +17,7 @@ An agent's MCP, CLI or API call can file a board-12057 ticket in Todo by itself.
 `src/lib/aiFeedback/automatic.ts` queues the report, `fileAiFeedback` in
 `src/lib/aiFeedback/report.ts` decides whether it becomes a ticket on board 12057, bumps an
 open one, or is dropped, and the fingerprint in `src/lib/aiFeedback/input.ts`
-keys the dedupe. The four flags above change that same filing path:
+keys the dedupe. Four rules, all permanent (flags retired ON), shape that filing path:
 plain wording, skipping a caller-fixable refusal, keeping an internal
 note, and posting the Slack line. None of them add a screen.
 

@@ -8,13 +8,13 @@
 
 ## How to get to it (user POV)
 
-Ticket metadata APIs: `src/pages/api/labels/*`, `priority/*`, `follower/*`, `favorites/*`, `assignees/assign.ts`, `section/*`, `estimate/*`, `reminders/*` (see inventory). UI uses labels on boards and task detail.
+Ticket metadata APIs: `src/pages/api/labels/*`, `priority/*`, `follower/*`, `favorites/*`, `assignees/assign.ts`, `estimate/*`, `reminders/*` (see inventory). Section routes moved to `src/app/api/section/*`, and the other areas keep their migrated App Router routes under `src/app/api/`. UI uses labels on boards and task detail.
 
 ## Driving it with agent-browser
 
 `agent-browser` or `ht-verify`, headless, `https://app.hypertask.ai/...?realtime=on`, QA state `~/.config/hypertask-videos/storageState-qa.json`.
 
-On QA Sandbox, `GET /api/labels/getByProject?projectId=7049` and `GET /api/priority/getByTask?taskId=<fixture>` as QA 985. Confirm 200 JSON. Followers and assignees read through `GET /api/tasks/detailMeta?taskId=<fixture>` (`getTaskDetailMeta` in `src/utils/api/global/apiHelpers/getTaskDetailMeta.ts:21`, handler `src/app/api/tasks/detailMeta/route.ts:6`); it answers 200 for a ticket, 400 for a missing id. `POST /api/favorites/addEditFavorites` only with a throwaway toggle you revert.
+On QA Sandbox, `GET /api/labels/getByProject?projectId=7049` and `GET /api/priority/getByTask?taskId=<fixture>` as QA 985. Confirm 200 JSON. Followers and assignees read through `GET /api/tasks/detailMeta?taskId=<fixture>` (`getTaskDetailMeta` in `src/utils/api/global/apiHelpers/getTaskDetailMeta.ts:16`, handler `src/app/api/tasks/detailMeta/route.ts:6`); it answers 200 for a ticket, 400 for a missing id. `POST /api/favorites/addEditFavorites` only with a throwaway toggle you revert.
 
 ### Hands-free drive on production
 

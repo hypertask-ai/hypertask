@@ -106,7 +106,7 @@ const TiptapCreateTaskModal = () => {
         resolve = done;
         reject = fail;
       });
-      void promise.catch(() => undefined);
+      void promise.catch(() => console.warn("[CreateTaskModal] Attachment upload failed"));
       pendingAttachmentUploadsRef.current.set(file.name, { promise, resolve, reject, failed: false, seen: false });
     });
     void preparation?.then((prepared) => {
@@ -118,7 +118,7 @@ const TiptapCreateTaskModal = () => {
         pendingAttachmentUploadsRef.current.delete(name);
         pendingAttachmentUploadsRef.current.set(file.name, pending);
       });
-    }).catch(() => undefined);
+    }).catch(() => console.warn("[CreateTaskModal] Could not prepare attachments"));
   };
   const onUploadFailed = (fileName: string, error?: Error) => {
     if (attachmentComposerEpoch !== attachmentComposerEpochRef.current) return;

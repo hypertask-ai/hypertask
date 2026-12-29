@@ -16,5 +16,5 @@ export async function resolveAgentTeamScope(
   if (!team || team.id !== teamId || team.accessBinding !== accessBinding) {
     throw new Error('Agent credential team grant is no longer valid')
   }
-  return { teamId, accessBinding }
+  return { teamId, accessBinding } as AgentTokenTeamScope
 }

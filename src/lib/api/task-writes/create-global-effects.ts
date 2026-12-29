@@ -12,19 +12,19 @@ type TaskCreatedGlobally = Prisma.TaskGetPayload<{
 }> & { id: TaskId };
 
 type NormalizedTaskAssignee = {
-  userId: UserId | number;
-  agentId?: AgentId | string;
+  userId: UserId;
+  agentId?: AgentId;
 };
 
 const isAgentAssignee = (assignee: IUser | IAgent): assignee is IAgent =>
   typeof assignee.id === "string";
 
-async function getActiveAgentOwnerId(agentId: AgentId | string) {
+async function getActiveAgentOwnerId(rawId: string): Promise<UserId | null> {
   const agent = await prisma.agent.findFirst({
-    where: { id: agentId, revokedAt: null },
+    where: { id: rawId, revokedAt: null },
     select: { userId: true },
   });
-  return agent?.userId ?? null;
+  return (agent?.userId as UserId | undefined) ?? null;
 }
 
 function schedulePostCreateWork({
@@ -36,11 +36,11 @@ function schedulePostCreateWork({
   agentId,
 }: {
   task: TaskCreatedGlobally;
-  userId: UserId | number;
-  projectId: ProjectId | number;
+  userId: UserId;
+  projectId: ProjectId;
   originUserId: number;
   createTaskFromComment?: { task: ITask; commentIndex: number };
-  agentId?: AgentId | string | null;
+  agentId?: AgentId | null;
 }) {
   const autoAssignWork = import("@/utils/controllers/assignees/autoAssignForSection")
     .then(({ autoAssignForSection }) =>
@@ -166,7 +166,7 @@ function schedulePostCreateWork({
 async function persistAssignee(
   tx: Prisma.TransactionClient,
   currentUser: IUser,
-  taskId: TaskId | number,
+  taskId: TaskId,
   assignee: NormalizedTaskAssignee,
   agentAssignerId?: string | null
 ) {
@@ -213,12 +213,12 @@ async function persistAssignee(
 
 async function createAssigneeActivityAndNotification(
   currentUser: IUser,
-  taskId: TaskId | number,
-  projectId: ProjectId | number,
+  taskId: TaskId,
+  projectId: ProjectId,
   assign: Awaited<ReturnType<typeof persistAssignee>>,
   agentAssignerId?: string | null,
 ) {
-  let commentId: CommentId | number | undefined = undefined;
+  let commentId: CommentId | undefined = undefined;
   const agentId = assign.agentId ?? undefined;
 
   if (assign.assigner && assign.assignerId) {
@@ -309,7 +309,7 @@ async function createEstimateAndActivity(
   task: any,
   currentUser: IUser,
   estimate_: any,
-  agentId?: AgentId | string | null
+  agentId?: AgentId | null
 ) {
   const estimate = await prisma.estimate.create({
     relationLoadStrategy: "join",
@@ -345,7 +345,7 @@ async function createEstimateAndActivity(
   return { estimate, commentId };
 }
 
-async function createCommentActivity(taskId: TaskId | number, activityBody: any) {
+async function createCommentActivity(taskId: TaskId, activityBody: any) {
   const [comment, task] = await Promise.all([
     prisma.comment.create({
       data: {
@@ -373,14 +373,14 @@ async function createCommentActivity(taskId: TaskId | number, activityBody: any)
     });
   }
 
-  return comment.id;
+  return comment.id as CommentId;
 }
 
 async function createNewTaskFromComment(
   createTaskFromComment: { task: ITask; commentIndex: number },
   newTask: any,
   creatorId: number,
-  agentId?: AgentId | string | null,
+  agentId?: AgentId | null,
 ) {
   try {
     const commentLink = `<a target="_blank" rel="noopener noreferrer nofollow" href="/detail/project-${createTaskFromComment.task?.projectId}/${createTaskFromComment.task?.uniqueIndex}#comment-${createTaskFromComment.commentIndex}">Comment-${createTaskFromComment.commentIndex}</a>`;

@@ -214,7 +214,7 @@ export function legacyCookiePlugin() {
             const newSession = ctx.context.newSession
             if (!newSession) return
 
-            const userId = Number(newSession.user.id)
+            const userId = Number(newSession.user.id) as UserId
             if (!Number.isFinite(userId)) return
 
             if (ctx.request && newlyProvenEmailRequests.delete(ctx.request)) {

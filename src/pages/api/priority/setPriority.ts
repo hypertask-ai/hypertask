@@ -1,7 +1,7 @@
+import type { AgentId, UserId } from '@/lib/ids';
 import type { Prisma } from '@prisma/client';
 import { withAgentScopeRequest, prepareAgentScope, agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
-import type { AgentId } from "@/lib/ids";
 import { userCanAccessTask } from "@/utils/controllers/tasks/assertTaskAccess";
 import prisma from "@/lib/prisma";
 import createPriorityActivity from "@/utils/controllers/activities/CreatePriorityActivity";
@@ -40,7 +40,7 @@ const handler: NextApiHandler = async (req, res) => {
     }
 
     const [user, agent] = await Promise.all([
-      loadSessionUserRecord(session.userId),
+      loadSessionUserRecord(session.userId as UserId),
       agentId
         ? prisma.agent.findUnique({
             where: { id: agentId },

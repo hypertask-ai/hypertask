@@ -157,7 +157,7 @@ export function createSectionTool(context: ToolContext) {
             }
             if (
               await requireCrossMessageConfirmation({
-                userId: user.id,
+                userId: user.id as UserId,
                 sessionId: confirmationSessionId,
                 operationKey,
                 confirmed: input.confirmed,

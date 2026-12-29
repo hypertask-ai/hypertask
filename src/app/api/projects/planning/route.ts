@@ -65,7 +65,7 @@ const projectIdFrom = (value: unknown) => {
   return Number.isInteger(projectId) && projectId > 0 ? projectId : null;
 };
 
-const planningResponse = async (projectId: ProjectId | number, userId: UserId | number, agentId?: AgentId | string) => {
+const planningResponse = async (projectId: ProjectId, userId: UserId, agentId?: AgentId) => {
   const projectPromise = prisma.project.findFirst({
     where: withProjectAccess(getProjectWhere(userId, agentId), (await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, userId))
       ? withProjectAccess(getProjectWhere(userId), { id: projectId })
@@ -110,7 +110,7 @@ async function getPlanning(request: NextRequest) {
   const projectId = projectIdFrom(request.nextUrl.searchParams.get("projectId"));
   if (!projectId) return invalid("A valid projectId is required");
 
-  const planning = await planningResponse(projectId, session.userId, session.agentId);
+  const planning = await planningResponse(projectId as ProjectId, session.userId, session.agentId);
   if (!planning) {
     return NextResponse.json(
       { success: false, error: "Board not found or access denied" },
@@ -223,7 +223,7 @@ async function updatePlanning(request: NextRequest) {
   }
 
   broadcastBoardChange(projectId as ProjectId, { originUserId: session.userId as UserId });
-  const planning = await planningResponse(projectId, session.userId, session.agentId);
+  const planning = await planningResponse(projectId as ProjectId, session.userId, session.agentId);
   return NextResponse.json({ success: true, planning });
 }
 

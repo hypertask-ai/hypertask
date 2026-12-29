@@ -285,8 +285,8 @@ test("MCP CLI API contract reuses smoke server before reseeding with explicit pa
   assert.ok(contract < serve.indexOf("npx playwright test"));
   assert.ok(contract < serve.indexOf("--instant-open-control"));
   const cli = smoke.steps.find(step => step.name === "Download checksum-verified pinned native CLI");
-  assert.equal(cli.env.TRUSTED_CLI_BINARY_VERSION, "0.2.83");
-  assert.equal(cli.env.TRUSTED_CLI_BINARY_SHA256, "58032c8ad9dd9042540544d0e9169fc10a53ca9b0ae3ad4cf13c04b710994798");
+  assert.equal(cli.env.TRUSTED_CLI_BINARY_VERSION, "0.2.85");
+  assert.equal(cli.env.TRUSTED_CLI_BINARY_SHA256, "f96189d9ba564f7b9bf8d0c2ce7429a0ff5c9f5ad70a6f8272d44b045bf5dfe2");
   const evalWorkflow = yaml.load(await source(".github/workflows/mcp-client-eval.yml"));
   const evalCli = evalWorkflow.jobs["mcp-client-eval"].steps.find(step => step.name === "Install the native hypertask CLI").run;
   assert.ok(evalCli.includes(`releases/download/v${cli.env.TRUSTED_CLI_BINARY_VERSION}/hypertask-linux-x86_64`));
