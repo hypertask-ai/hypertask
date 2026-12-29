@@ -551,6 +551,7 @@ test("trusted parity workflows pin the current native CLI and carry no transitio
     productionJob.env.TRUSTED_CLI_BINARY_SHA256,
     verifierJob.env.TRUSTED_CLI_BINARY_SHA256,
   );
+  assertBinaryPinsMatchLatestRelease(root, contract.latestCliRelease.version);
   assert.match(
     verifierJob.env.TRUSTED_CLI_NPM_INTEGRITY,
     /^sha512-[A-Za-z0-9+/]+={0,2}$/,
@@ -682,6 +683,33 @@ test("trusted parity workflows pin the current native CLI and carry no transitio
     assert.equal(curl, downloadCurl);
   }
 });
+
+function assertBinaryPinsMatchLatestRelease(root, latestVersion) {
+  const readJobs = (relative) =>
+    yaml.load(fs.readFileSync(path.join(root, relative), "utf8")).jobs;
+  const ciJobs = readJobs(".github/workflows/ci-tests.yml");
+  const trustedJobs = readJobs(".github/workflows/parity-contract-trusted.yml");
+  const smokePin = ciJobs["browser-smoke-desktop"].steps.find(
+    (step) => step.name === "Download checksum-verified pinned native CLI",
+  ).env;
+  const pins = {
+    "browser-smoke-desktop": smokePin,
+    "production-cli-parity": ciJobs["production-cli-parity"].env,
+    "parity-contract-trusted": trustedJobs["parity-contract-trusted"].env,
+  };
+  for (const [jobName, env] of Object.entries(pins)) {
+    assert.equal(
+      env.TRUSTED_CLI_BINARY_VERSION,
+      latestVersion,
+      `${jobName} must run latestCliRelease.version from config/parity/contract.json`,
+    );
+    assert.equal(
+      env.TRUSTED_CLI_BINARY_SHA256,
+      smokePin.TRUSTED_CLI_BINARY_SHA256,
+      `${jobName} must verify the pinned Linux x86_64 SHA-256`,
+    );
+  }
+}
 
 function assertNativeBinaryVerified(logicalCommands, label) {
   const download = logicalCommands.findIndex((line) =>
@@ -832,11 +860,11 @@ test("trusted validation permits date-only renewals from seven days before expir
   );
 
   const changedIssue = structuredClone(renewedContract);
-  plannedTransition(changedIssue, "inbox.manage", "cli").issue =
+  plannedTransition(changedIssue, "boards.structure", "mcp").issue =
     "https://app.hypertask.ai/detail/project-15/9999";
   rejected(
     run(expiredContract, changedIssue),
-    /inbox\.manage: cli transition changed before every trusted entry was implemented/,
+    /boards\.structure: mcp transition changed before every trusted entry was implemented/,
   );
 
   const changedEntries = structuredClone(renewedContract);
@@ -850,10 +878,10 @@ test("trusted validation permits date-only renewals from seven days before expir
 
   const unexpiredContract = setAllExpiry(structuredClone(contract), renewed);
   const changedUnexpired = structuredClone(unexpiredContract);
-  plannedTransition(changedUnexpired, "inbox.manage", "cli").expires = alternate;
+  plannedTransition(changedUnexpired, "boards.structure", "mcp").expires = alternate;
   rejected(
     run(unexpiredContract, changedUnexpired),
-    /inbox\.manage: cli transition changed before every trusted entry was implemented/,
+    /boards\.structure: mcp transition changed before every trusted entry was implemented/,
   );
 
   const expiringSoon = setAllExpiry(structuredClone(contract), dayFromNow(6));
@@ -866,11 +894,11 @@ test("trusted validation permits date-only renewals from seven days before expir
 
   rejected(
     run(setAllExpiry(structuredClone(contract), dayFromNow(8)), renewedContract),
-    /inbox\.manage: cli transition changed before every trusted entry was implemented/,
+    /boards\.structure: mcp transition changed before every trusted entry was implemented/,
   );
   rejected(
     run(expiringSoon, changedIssue),
-    /inbox\.manage: cli transition changed before every trusted entry was implemented/,
+    /boards\.structure: mcp transition changed before every trusted entry was implemented/,
   );
   rejected(
     run(expiringSoon, changedEntries),
@@ -881,7 +909,7 @@ test("trusted validation permits date-only renewals from seven days before expir
       expiringSoon,
       setAllExpiry(structuredClone(contract), dayFromNow(3)),
     ),
-    /inbox\.manage: cli transition changed before every trusted entry was implemented/,
+    /boards\.structure: mcp transition changed before every trusted entry was implemented/,
   );
   rejected(
     run(

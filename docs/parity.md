@@ -4,7 +4,7 @@
 
 The first landing is bootstrapped by the pre-existing, exact-head GitHub AI Review (`ai-review`) required check plus manual sensitive-path merge. After landing, `parity-contract-trusted` evaluates candidate source with the verifier and policy from the protected base branch; PR code cannot replace or relax the rules judging that PR.
 
-Regenerate it with `node scripts/parity-contract.mjs --write --cli-capabilities <production-capabilities.json>`. Inventory: api: 189, mcp: 88, cli: 175, ai_chat: 88, hyperai: 88. A number is the count of concrete routes, tools, or leaf commands implementing the canonical job. ↪ records an intentional exclusion; 🛠 is a reviewed, temporary two-step transition and must be removed by its implementation PR. The CLI inventory is pinned to `@hypertask/hypertask_cli@2.0.10`; HyperAI keys are independently validated as the identity projection of the canonical MCP registry.
+Regenerate it with `node scripts/parity-contract.mjs --write --cli-capabilities <production-capabilities.json>`. Inventory: api: 189, mcp: 88, cli: 177, ai_chat: 88, hyperai: 88. A number is the count of concrete routes, tools, or leaf commands implementing the canonical job. ↪ records an intentional exclusion; 🛠 is a reviewed, temporary two-step transition and must be removed by its implementation PR. The CLI inventory is pinned to `@hypertask/hypertask_cli@2.0.10`; HyperAI keys are independently validated as the identity projection of the canonical MCP registry.
 
 | Job | api | mcp | cli | ai_chat | hyperai |
 |---|---|---|---|---|---|
@@ -27,7 +27,7 @@ Regenerate it with `node scripts/parity-contract.mjs --write --cli-capabilities 
 | **Create, archive, invite to, and configure boards** | ✅ 8 | ✅ 5 | ✅ 7 | ✅ 4 | ✅ 5 |
 | **Manage labels, columns, and custom fields** | ✅ 10 | ✅ 5 (transition) | ✅ 15 (transition) | ✅ 5 (transition) | ✅ 5 (transition) |
 | **Read, add, edit, and delete task comments** | ✅ 5 | ✅ 4 | ✅ 8 | ✅ 4 | ✅ 4 |
-| **Read and triage inbox notifications** | ✅ 7 | ✅ 5 | ✅ 6 (transition) | ✅ 5 | ✅ 5 |
+| **Read and triage inbox notifications** | ✅ 7 | ✅ 5 | ✅ 7 | ✅ 5 | ✅ 5 |
 | **Create, read, search, update, archive, and restore pages** | ✅ 8 | ✅ 6 | ✅ 9 | ✅ 6 | ✅ 6 |
 | **Create, read, update, and delete saved reports** | ✅ 7 | ✅ 1 | ✅ 5 | ✅ 5 | ✅ 1 |
 | **Create, read, update, delete, and switch saved views** | ✅ 6 | ✅ 6 | ✅ 6 | ✅ 6 | ✅ 6 |
@@ -41,4 +41,4 @@ Regenerate it with `node scripts/parity-contract.mjs --write --cli-capabilities 
 | **Create, inspect, test, and delete webhooks** | ✅ 4 | ✅ 1 | ✅ 14 | ✅ 1 | ✅ 1 |
 | **Report anonymous, deduplicated AI feedback** | ✅ 1 | ✅ 1 | ✅ 1 | ↪ Native AI Chat keeps the existing in-app feedback surface rather than exposing the MCP feedback tool. | ✅ 1 |
 | **The CLI reports its own unexpected failures (command and error type only)** | ✅ 1 | ↪ Only the CLI binary reports its own crashes; MCP clients already have hypertask_report_feedback. | ↪ The CLI calls this endpoint automatically after a failed command; it is not a user command. | ↪ AI Chat runs in the app, whose errors already reach the runtime logs directly. | ↪ HyperAI runs in the app, whose errors already reach the runtime logs directly. |
-| **Inspect client capabilities and reject unknown routes** | ✅ 5 | ↪ MCP protocol discovery already returns the live tool catalog. | ✅ 5 | ↪ AI Chat tool discovery is internal to the model runtime. | ↪ HyperAI inherits the canonical MCP registry at runtime. |
+| **Inspect client capabilities and reject unknown routes** | ✅ 5 | ↪ MCP protocol discovery already returns the live tool catalog. | ✅ 6 | ↪ AI Chat tool discovery is internal to the model runtime. | ↪ HyperAI inherits the canonical MCP registry at runtime. |

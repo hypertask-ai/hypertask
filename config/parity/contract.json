@@ -333,13 +333,6 @@
         "cli": ["^(inbox (list|composition|archive|unarchive)|task move-to-inbox)$", "^messages poll$", "^task follow$"],
         "ai_chat": ["^hypertask_(inbox_list|inbox_archive|inbox_unarchive|move_task_to_inbox)$", "^hypertask_follow_task$"],
         "hyperai": ["^hypertask_(inbox_list|inbox_archive|inbox_unarchive|move_task_to_inbox)$", "^hypertask_follow_task$"]
-      },
-      "planned": {
-        "cli": {
-          "issue": "https://app.hypertask.ai/detail/project-15/8217",
-          "expires": "2027-01-04",
-          "entries": ["task follow"]
-        }
       }
     },
     {
@@ -515,7 +508,7 @@
       "title": "Inspect client capabilities and reject unknown routes",
       "matches": {
         "api": ["^(GET|POST|PATCH|PUT|DELETE) /api/mcp/\\[...notFound\\]$"],
-        "cli": ["^capabilities$", "^completion bash$", "^completion fish$", "^completion zsh$", "^version$"]
+        "cli": ["^capabilities$", "^completion bash$", "^completion fish$", "^completion powershell$", "^completion zsh$", "^version$"]
       },
       "exclusions": {
         "mcp": "MCP protocol discovery already returns the live tool catalog.",
