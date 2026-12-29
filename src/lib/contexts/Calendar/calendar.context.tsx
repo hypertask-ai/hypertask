@@ -78,7 +78,7 @@ interface IContextProps {
   setCurrentDay: Dispatch<SetStateAction<Date>>;
   setCurrentTask: Dispatch<SetStateAction<number>>;
   handleDateSelect: (date: Date | undefined) => void;
-  handleProjectToggle: (projectId: ProjectId | number, checked: boolean) => void;
+  handleProjectToggle: (projectId: ProjectId, checked: boolean) => void;
   handleTaskFilterToggle: (
     filterName:
       | "assignees"
@@ -118,7 +118,7 @@ export const CalendarProvider = ({
   accountId,
 }: {
   children: ReactNode;
-  accountId: UserId | number;
+  accountId: UserId;
 }) => {
   const contextProps = useCalendarView(accountId);
   const projectIds = useMemo(
