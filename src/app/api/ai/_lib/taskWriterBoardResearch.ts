@@ -63,15 +63,15 @@ export function mergeTaskWriterContextBudget(args: {
 }
 
 export function taskWriterCandidateUrl(args: {
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   uniqueIndex: number;
 }) {
-  return buildTaskLink(args.projectId as ProjectId, args.uniqueIndex);
+  return buildTaskLink(args.projectId, args.uniqueIndex);
 }
 
 export function formatRelatedTicketCandidates(
   rows: Array<{
-    projectId: ProjectId | number;
+    projectId: ProjectId;
     uniqueIndex: number;
     ticketNumber?: string | null;
     title?: string | null;
@@ -101,7 +101,7 @@ export function formatRelatedTicketCandidates(
 
 export function formatStyleExamples(
   rows: Array<{
-    projectId: ProjectId | number;
+    projectId: ProjectId;
     uniqueIndex: number;
     ticketNumber?: string | null;
     title?: string | null;

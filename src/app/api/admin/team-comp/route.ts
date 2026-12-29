@@ -6,6 +6,7 @@ import {
   FEATURE_FLAG_OWNER_USER_ID,
   isFeatureFlagOwner,
 } from "@/lib/flags";
+import type { UserId } from "@/lib/ids";
 import { TEAM_COMP_PLANS } from "@/lib/teamComp";
 import {
   describeTeamComp,
@@ -13,6 +14,7 @@ import {
   searchTeamsForComp,
   setTeamComp,
   TeamCompLookupError,
+  type TeamCompTarget,
 } from "@/lib/teamCompAdmin";
 
 export const runtime = "nodejs";
@@ -104,7 +106,7 @@ export async function GET(request: NextRequest) {
       teamId: params.get("teamId") ?? undefined,
       email: params.get("email") ?? undefined,
     });
-    const team = await findTeamForComp(target);
+    const team = await findTeamForComp(target as TeamCompTarget);
     return noStore({ success: true, comp: describeTeamComp(team) });
   } catch (error) {
     return errorResponse(error);
@@ -118,8 +120,8 @@ export async function POST(request: NextRequest) {
     const body = await readJson(request);
     if (!body) return noStore({ success: false, error: "JSON body required" }, 415);
     const input = setSchema.parse(body);
-    const team = await findTeamForComp(input);
-    const updated = await setTeamComp(team, { plan: input.plan, until: input.until }, FEATURE_FLAG_OWNER_USER_ID);
+    const team = await findTeamForComp(input as typeof input & TeamCompTarget);
+    const updated = await setTeamComp(team, { plan: input.plan, until: input.until }, FEATURE_FLAG_OWNER_USER_ID as UserId);
     return noStore({ success: true, comp: describeTeamComp(updated) });
   } catch (error) {
     return errorResponse(error);
@@ -132,8 +134,8 @@ export async function DELETE(request: NextRequest) {
     if (denied) return denied;
     const body = await readJson(request);
     if (!body) return noStore({ success: false, error: "JSON body required" }, 415);
-    const team = await findTeamForComp(targetSchema.parse(body));
-    const updated = await setTeamComp(team, null, FEATURE_FLAG_OWNER_USER_ID);
+    const team = await findTeamForComp(targetSchema.parse(body) as TeamCompTarget);
+    const updated = await setTeamComp(team, null, FEATURE_FLAG_OWNER_USER_ID as UserId);
     return noStore({ success: true, comp: describeTeamComp(updated) });
   } catch (error) {
     return errorResponse(error);

@@ -30,7 +30,7 @@ export async function captureInviteSent(payload: InviteSentPayload): Promise<voi
   const { invite, method, inviterUserId } = payload;
   const occurredAt = new Date(payload.occurredAt);
   const [eligible, project] = await Promise.all([
-    isActivationEligible(inviterUserId),
+    isActivationEligible(inviterUserId as UserId),
     prisma.project.findUnique({ where: { id: invite.projectId }, select: { teamId: true } }),
   ]);
   if (!eligible || !project) return;

@@ -1,5 +1,5 @@
 import { IUser } from "@/models/model";
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { currentProjectAtom, taskDetailNonEssentialReadyAtom } from "@/store";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -145,7 +145,7 @@ export function useTaskDetailState({
   const lastM_APress = useRef<number | null>(null);
   const [movingItem, setMovingItem] = useState(false);
   const currentItemInTasksPlaylist = {
-    projectId: parseInt(_parsedTask.projectId),
+    projectId: parseInt(_parsedTask.projectId) as ProjectId,
     uniqueIndex: _parsedTask.uniqueIndex,
   };
 

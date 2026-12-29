@@ -223,7 +223,7 @@ const route = taskWriteRoute({
             if (!file) return null;
             return signTaskAttachmentLinkReceipt(
               {
-                userId: session.userId,
+                userId: session.userId as UserId,
                 key,
                 fileName: file.fileName,
                 contentType: file.contentType,

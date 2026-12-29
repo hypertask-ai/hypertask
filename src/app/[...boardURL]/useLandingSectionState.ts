@@ -11,7 +11,7 @@ import { getFilteredSections } from "@/utils/helperFunctions/Views/FilterHelperF
 import { getAppliedSubtaskSections } from "@/utils/helperFunctions/Views/SubtaskHelperFunction";
 import { getFilteredEmptySections } from "@/utils/helperFunctions/Views/EmptySectionsHelperFunction";
 import { buildBuiltinViewContext, builtinViewIdFromViewParam, getActiveBoardViewId, isBuiltinViewId, BUILTIN_VIEW_IDS } from "@/lib/constants/builtinViews";
-import type { UserId } from "@/lib/ids";
+import type { TeamId, UserId } from "@/lib/ids";
 import { useBoardRunningTimers } from "@/hooks/Task Detail/useTimeTracking";
 import { useBoardStartup } from "@/lib/contexts/boardStartupContext";
 import { setLastBoardTeam } from "@/lib/lastBoardTeam";
@@ -80,7 +80,7 @@ const filterRuntimeContext = useMemo(() => ({
 
 useEffect(() => {
   const project = _allProjects?.[_projectIndex]
-  if (project?.teamId) setLastBoardTeam(project.teamId)
+  if (project?.teamId) setLastBoardTeam(project.teamId as TeamId)
 }, [_allProjects, _projectIndex])
 
 const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom);

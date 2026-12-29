@@ -139,10 +139,10 @@ export async function routeAgentMention(state: StreamState, resolvedBody: ChatRe
             db: prisma,
             messageId: body.assistant_message_id,
             sessionId: body.session_id,
-            userId: dbUser.id,
+            userId: dbUser.id as UserId,
             content: chunks.join(""),
             linkify: linkifyTicketRefs,
-            authorAgentId: fleet.success ? routedAgent.id : null,
+            authorAgentId: fleet.success ? routedAgent.id as AgentId : null,
           });
         } catch (error) {
           console.error(

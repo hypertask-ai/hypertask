@@ -10,7 +10,7 @@ const LEASE_MS = 300000;
 type DeliveryResult = "delivered" | "failed" | "skipped";
 
 export async function isAnalyticsOutboxEnabled(userId: UserId | number): Promise<boolean> {
-  return await isActivationEligible(userId);
+  return await isActivationEligible(userId as UserId);
 }
 
 export async function deliverAnalyticsOutbox(row: AnalyticsOutbox): Promise<DeliveryResult> {

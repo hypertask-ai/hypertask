@@ -12,9 +12,9 @@ export type ByokProviderFlag = {
 export type ByokLookupContext = {
   teamId?: unknown;
   trustedTeamId?: unknown;
-  projectId?: ProjectId | number | null;
-  userId?: UserId | number | null;
-  agentId?: AgentId | string | null;
+  projectId?: ProjectId | null;
+  userId?: UserId | null;
+  agentId?: AgentId | null;
   teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null;
 };
 

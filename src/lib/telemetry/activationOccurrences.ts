@@ -168,7 +168,7 @@ export async function captureAgentTaskCompletion(payload: AgentTaskCompletionPay
   const completedAt = new Date(payload.completedAt);
   const project = await prisma.project.findUnique({ where: { id: after.projectId }, select: { ownerId: true } });
   const { isActivationEligible } = await import("./activationAnalytics");
-  if (!project || !(await isActivationEligible(project.ownerId))) return;
+  if (!project || !(await isActivationEligible(project.ownerId as UserId))) return;
   const sections = await prisma.section.findMany({ where: { id: { in: [before.sectionId, after.sectionId].filter((id): id is SectionId => id !== null) } }, select: { id: true, section_title: true, isDone: true } });
   const done = (task: TaskState) => task.status === Status.Archive || columnRoleFor(
     sections.find((section) => section.id === task.sectionId) ?? { section_title: task.section ?? "" },

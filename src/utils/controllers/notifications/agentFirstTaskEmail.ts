@@ -103,5 +103,5 @@ async function sendAgentFirstTaskEmail(
     html,
     headers: unsubscribeHeaders(userId as UserId, board.owner.email),
   });
-  trackActivation(userId, "lifecycle_email_sent", { type: "agent_first_task" });
+  trackActivation(userId as UserId, "lifecycle_email_sent", { type: "agent_first_task" });
 }

@@ -210,7 +210,7 @@ export async function storeAttachmentBatch(
         assertBatchActive(batchSignal);
 
         const storageKey = dependencies.buildKey({
-          taskId: target.taskId,
+          taskId: target.taskId as TaskId,
           targetKey: target.targetKey,
           fileName: spec.filename,
           contentType,

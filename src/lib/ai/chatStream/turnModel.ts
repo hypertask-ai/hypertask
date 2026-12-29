@@ -101,7 +101,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       sessionId: body.session_id,
     });
     const providerContext = buildChatProviderContext(
-      dbUser.id,
+      dbUser.id as UserId,
       chatTeamContext,
       requestedProjectId,
       body.teamId ?? undefined,
