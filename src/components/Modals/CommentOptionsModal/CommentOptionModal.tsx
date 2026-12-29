@@ -10,6 +10,7 @@ import useHandleKeydownBasic from "@/hooks/General/useHandleKeydownBasic";
 import useHandleMouseGlobal from "@/hooks/General/useHandleMouse";
 import { getCommentOptions } from "@/lib/constants/constants";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import {
@@ -137,14 +138,14 @@ const CommentOptionsModal = ({
 
   const toggleCreateSubTask = () => {
     const linkhtml = taskDetailConfig.urls.templates.commentLink(
-      currentTask?.projectId!,
+      currentTask?.projectId! as ProjectId,
       String(currentTask?.uniqueIndex),
       currentTask?.ticketNumber ?? "",
       commentIndex
     );
     const mentionhtml = taskDetailConfig.urls.templates.mention(
       comment.creator?.displayName ?? "",
-      comment.creator?.id!
+      comment.creator?.id! as UserId
     );
     const heading = `${mentionhtml} said in ${linkhtml}`;
     toggleCreateTaskGlobally({

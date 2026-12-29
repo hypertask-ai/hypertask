@@ -20,6 +20,7 @@ import {
 import { useRememberedAccountSwitch } from "@/lib/auth/accountLastRoute";
 import { authClient } from "@/lib/auth/betterAuthClient";
 import { forgetTicketAccountSwitch, openSwitchedTicketAccount, rememberSwitchedAccount, ticketAccountSwitchStays } from "@/lib/auth/ticketDetailLocator";
+import type { UserId } from "@/lib/ids";
 import { accountSwitchIndex, rememberSwitchConfirmation } from "@/lib/keyboard/accountSwitchShortcut";
 
 interface ISwitchAccountModal {
@@ -103,7 +104,7 @@ const SwitchAccountModal: React.FC<ISwitchAccountModal> = ({ closeHandler }) => 
       }
       if (switched) {
         if (byKeyboard) rememberSwitchConfirmation(account);
-        rememberSwitchedAccount(account.name ?? account.email ?? "Account", account.id);
+        rememberSwitchedAccount(account.name ?? account.email ?? "Account", account.id as UserId);
         if (stay) openSwitchedTicketAccount();
         return;
       }

@@ -15,6 +15,7 @@ import {
   FIGMA_OAUTH_SCOPE,
   FIGMA_SETTINGS_PATH,
 } from "@/lib/figma/paths";
+import type { UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest) {
   }
 
   const attempt = createFigmaOAuthAttempt(
-    principal.userId,
+    principal.userId as UserId,
     request.nextUrl.searchParams.get("returnTo"),
     config.clientSecret,
   );

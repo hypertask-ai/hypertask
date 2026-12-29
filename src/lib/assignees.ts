@@ -1,20 +1,22 @@
 import type { AgentId, UserId } from "@/lib/ids";
-import type { IAgent, IUser } from "@/models/model";
+import type { IAgent, IAssignees, IUser } from "@/models/model";
 
 type AssigneeRow = {
   id: number | string;
-  userId?: UserId | number | null;
+  userId?: UserId | null;
   user?: IUser | null;
-  agentId?: AgentId | string | null;
+  agentId?: AgentId | null;
   agent?: IAgent | null;
   displayName?: string;
   photoURL?: string;
 };
 
+export type BrandedAssignees = (IAssignees & { userId: UserId; agentId?: AgentId })[];
+
 export const isAgentAssigneeRow = (assignee: AssigneeRow) =>
   assignee.agentId != null || assignee.agent != null;
 
-export const assigneePublicName = (assignee: AssigneeRow) =>
+export const assigneePublicName = (assignee: Pick<AssigneeRow, "agent" | "user" | "displayName">) =>
   assignee.agent?.displayName ??
   assignee.user?.displayName ??
   assignee.displayName ??
@@ -47,7 +49,7 @@ export const splitAssignees = (assignees?: readonly AssigneeRow[]) => {
       agentAssignees.push(
         assignee.agent ??
           ({
-            id: assignee.agentId,
+            id: assignee.agentId as IAgent["id"],
             displayName: assignee.displayName,
             photoURL: assignee.photoURL,
           } as IAgent),

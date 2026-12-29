@@ -53,7 +53,7 @@ export interface VelocityTaskRow {
 }
 
 export interface VelocityCommentRow {
-  userId: UserId | number;
+  userId: UserId;
   comments: number;
   lastCommentAt: Date | string | null;
 }
@@ -90,7 +90,7 @@ export interface VelocityReport {
     }[];
   };
   people: {
-    userId: UserId | number;
+    userId: UserId;
     displayName: string;
     completed: number;
     comments: number;
@@ -218,7 +218,7 @@ export function completedAt(
 export function buildVelocityReport(
   tasks: VelocityTaskRow[],
   comments: VelocityCommentRow[],
-  members: { userId: UserId | number; displayName: string; email: string }[],
+  members: { userId: UserId; displayName: string; email: string }[],
   now: Date,
   range: VelocityRange = resolveVelocityRange(DEFAULT_VELOCITY_RANGE_KEY),
   thresholds?: StalenessThresholds,
@@ -338,7 +338,7 @@ export function buildVelocityReport(
     ])
   );
 
-  const updateLastActive = (userId: UserId | number, date: Date | null) => {
+  const updateLastActive = (userId: UserId, date: Date | null) => {
     const activity = memberActivity.get(userId);
     if (!activity || !date || date.getTime() > nowTime) return;
     if (!activity.lastActiveAt || date > activity.lastActiveAt) {
@@ -353,7 +353,7 @@ export function buildVelocityReport(
       completed.getTime() <= nowTime
     ) {
       new Set(task.assigneeUserIds).forEach((userId) => {
-        const activity = memberActivity.get(userId);
+        const activity = memberActivity.get(userId as UserId);
         if (activity) activity.completed += 1;
       });
     }

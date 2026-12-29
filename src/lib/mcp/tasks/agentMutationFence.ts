@@ -174,9 +174,9 @@ async function joinAdoptedAgentMutationLease(
 
 export async function lockTaskTeamScope(
   tx: Prisma.TransactionClient,
-  taskId: TaskId | number,
-  userId: UserId | number,
-  agentId?: AgentId | string | null,
+  taskId: TaskId,
+  userId: UserId,
+  agentId?: AgentId | null,
   teamScope?: AgentTokenTeamScope | null,
 ): Promise<void> {
   if (teamScope == null) return
