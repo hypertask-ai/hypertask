@@ -2,7 +2,6 @@ import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpR
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
-import type { UserId } from "@/lib/ids";
 
 import {
   saveAgentRuntimeSnapshot,
@@ -54,7 +53,7 @@ export async function POST(request: NextRequest) {
   try {
     const snapshot = await acceptAgentRuntimeHeartbeat({
       agentId: ctx.agentId,
-      userId: ctx.user.id as UserId,
+      userId: ctx.user.id,
       authenticatedGeneration: ctx.agentRuntimeGeneration,
       projectWhere: getProjectWhere(ctx.user.id, undefined, ctx.teamScope),
       body: parsed.success ? parsed.data : {},
