@@ -26,7 +26,7 @@ type Connection = {
   agent_display_name: string | null;
 };
 
-async function listConnections(userId: UserId | number): Promise<Connection[]> {
+async function listConnections(userId: UserId): Promise<Connection[]> {
   if (typeof prisma.$queryRaw === "function") {
     const rows = await prisma.$queryRaw<ConnectionRow[]>`
       SELECT
@@ -123,7 +123,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const connections = await listConnections(user.id);
+    const connections = await listConnections(user.id as UserId);
 
     return NextResponse.json({
       success: true,
