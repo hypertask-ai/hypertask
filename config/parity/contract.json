@@ -515,7 +515,14 @@
       "title": "Inspect client capabilities and reject unknown routes",
       "matches": {
         "api": ["^(GET|POST|PATCH|PUT|DELETE) /api/mcp/\\[...notFound\\]$"],
-        "cli": ["^capabilities$", "^completion bash$", "^completion fish$", "^completion zsh$", "^version$"]
+        "cli": ["^capabilities$", "^completion bash$", "^completion fish$", "^completion powershell$", "^completion zsh$", "^version$"]
+      },
+      "planned": {
+        "cli": {
+          "issue": "https://app.hypertask.ai/detail/project-15/11408",
+          "expires": "2027-01-12",
+          "entries": ["completion powershell"]
+        }
       },
       "exclusions": {
         "mcp": "MCP protocol discovery already returns the live tool catalog.",
