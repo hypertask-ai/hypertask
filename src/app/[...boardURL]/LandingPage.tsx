@@ -6,7 +6,7 @@ import { useLandingSection } from "./LandingPageSection";
 import type { SectionCompProps } from "./LandingPageSection";
 import FirstScreenMobileChrome from "@/components/Global/FirstScreenMobileChrome";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 import BoardDocumentBoundary from "@/lib/firstScreen/BoardDocumentBoundary";
 import { getBoardDocument } from "@/lib/firstScreen/boardDocument";
 import type { LandingPageInput } from "./LandingPageShared";
@@ -473,7 +473,7 @@ useLandingSurfaceReconciliation(context)
 useEffect(() => {
   if (searchParams?.get("welcome_ai") !== "1" || welcomeAiHandledRef.current) return;
   const projectId = Number(searchParams.get("id") || slugs || 0);
-  if (projectId > 0) markSidebarOnboardingWelcome(projectId);
+  if (projectId > 0) markSidebarOnboardingWelcome(projectId as ProjectId);
   welcomeAiHandledRef.current = true;
   setAiChatAutoOpenSuppressed(false);
   setAiChatExplicitOpenAt(Date.now());
@@ -494,7 +494,7 @@ useEffect(() => {
   let shouldReplaceUrl = false;
 
   if (params.get("welcome_ai") === "1") {
-    markSidebarOnboardingWelcome(currentProject.id);
+    markSidebarOnboardingWelcome(currentProject.id as ProjectId);
     if (!welcomeAiHandledRef.current) { welcomeAiHandledRef.current = true; setAiChatAutoOpenSuppressed(false); setAiChatExplicitOpenAt(Date.now()); setShowAiChatInterface(true); }
   }
 

@@ -3,8 +3,8 @@ import type { AgentId, UserId } from "@/lib/ids";
 
 export async function refreshAgentChatHeartbeat(
   db: Pick<PrismaClient, "agent">,
-  agentId: AgentId | string,
-  userId: UserId | number,
+  agentId: AgentId,
+  userId: UserId,
   now = new Date(),
 ): Promise<Date | null> {
   const where = { id: agentId, userId, revokedAt: null };

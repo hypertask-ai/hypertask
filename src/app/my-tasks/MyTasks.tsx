@@ -46,6 +46,7 @@ import { returnIfModalOrInputActive } from "@/utils/helperFunctions/helperFuncti
 import { ISection, IUser } from "@/models/model";
 import type { TBoardSortingViewMode } from "@/models/Views/model";
 import type { CardPart } from "@/lib/kanban/cardParts";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { appShellRailAtom, mobileTopBarTitleAtom,
   myTasksTableColumnsPickerRequestAtom, showCommandsAtom } from "@/store";
 import styles from "@/styles/search.module.scss";
@@ -82,7 +83,7 @@ interface IProps {
   boards: MyTasksBoardMetadata[];
   accessibleProjectIds?: number[];
   nearestSnoozeUntil?: string | null;
-  currentUser: IUser;
+  currentUser: IUser & { id: UserId };
   initialViews: MyTasksSavedView[];
   initialViewId: number | null;
   cardParts?: readonly CardPart[];
@@ -424,7 +425,7 @@ const MyTasks = ({
       pickedBoard.current = true;
       const sources = groupBy === "time" ? boardSplitSources : filteredSections;
       const nextIndex = Math.max(0, Math.min(index, activeTabs.length - 1));
-      rememberMyTasksView(currentUser.id, { boardId: sources[nextIndex - 1]?.projectId ?? null });
+      rememberMyTasksView(currentUser.id, { boardId: sources[nextIndex - 1]?.projectId as ProjectId | undefined ?? null });
       if (groupBy === "time") {
         const nextBoardId = availableBoards[nextIndex - 1]?.id ?? null;
         activeBoardId.current = nextBoardId;

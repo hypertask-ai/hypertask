@@ -32,5 +32,5 @@ export async function buildCallerCatalog(
     ...(ctx && actAsAgentAvailable(ctx) ? { actAsAgent: true } : {}),
   }, CALLER_CATALOG_OPTIONS)
   const withChat = await appendAgentChatTools(selected, ctx)
-  return appendCodeModeTools(observeFeedbackTools(withChat, userId), userId as UserId, { ...options, agentId: ctx?.agentId as AgentId | null | undefined })
+  return appendCodeModeTools(observeFeedbackTools(withChat, userId as UserId), userId as UserId, { ...options, agentId: ctx?.agentId as AgentId | null | undefined })
 }

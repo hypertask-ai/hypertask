@@ -17,7 +17,9 @@ import {
   githubPkceVerifier,
   isGithubId,
   verifyGithubInstallState,
+  type GithubInstallState,
 } from "@/lib/github/oauthState";
+import type { ProjectId, UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -37,7 +39,7 @@ export async function GET(request: NextRequest) {
     attemptCookieNonce(request),
     "install",
     config.stateSecret,
-  );
+  ) as (GithubInstallState & { projectId: ProjectId }) | null;
   if (!state) return finishAttempt(request, null, { error: "invalid_state" });
   if (state.userId !== principal.userId) {
     return finishAttempt(request, null, { error: "user_mismatch" });
@@ -50,7 +52,7 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const admin = await findBoardGithubAdmin(principal.userId, state.projectId);
+  const admin = await findBoardGithubAdmin(principal.userId as UserId, state.projectId as ProjectId);
   if (!admin || admin.teamId !== state.teamId) {
     return finishAttempt(request, state.projectId, { error: "board_access_denied" });
   }

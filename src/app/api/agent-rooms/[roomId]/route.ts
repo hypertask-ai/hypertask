@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { loadUserAgentRoom } from "@/lib/agents/roomAccess";
+import type { UserId } from "@/lib/ids";
 import { AgentRoomError, listAgentRoom } from "@/lib/agents/roomService";
 
 export const runtime = "nodejs";
@@ -16,7 +17,7 @@ export async function GET(
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
     const { roomId } = await params;
-    if (!(await loadUserAgentRoom(roomId, userId))) {
+    if (!(await loadUserAgentRoom(roomId, userId as UserId))) {
       return NextResponse.json(
         { success: false, error: "Room not found" },
         { status: 404 },
