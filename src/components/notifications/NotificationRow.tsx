@@ -9,7 +9,6 @@ import type { BoardAccessReceipt } from "@/lib/agents/boardAccessRequests/contra
 import { INotification, TRemoveFromInboxMode } from "@/models/model";
 import formatDateDifference from "@/utils/generateTime";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
-import type { UserId } from "@/lib/ids";
 import { projectDisplayDate } from "@/lib/firstScreen/display";
 import dynamic from "next/dynamic";
 import type * as CommentProjection from "@/lib/firstScreen/comment";
