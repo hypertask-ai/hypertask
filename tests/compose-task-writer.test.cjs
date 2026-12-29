@@ -7,6 +7,14 @@ const { loadSharedRoute } = require('./helpers/groupb-route.cjs');
 const { loadModule, loadSource, stubModule, reloadModule } = require('./helpers/loadModule.cjs');
 const root = path.resolve(__dirname, '..');
 
+const sharedDom = new JSDOM('');
+test.after(() => sharedDom.window.close());
+
+function once(load) {
+  let loaded;
+  return () => (loaded ??= load());
+}
+
 function isolateModules() {
   const cached = new Set(Object.keys(require.cache));
   const restorers = [];
@@ -20,51 +28,73 @@ function isolateModules() {
   };
 }
 
-async function withWriter(config, check) {
-  const dom = new JSDOM('');
-  const saved = ['DOMParser', 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]);
+function loadWithStubs(sources, load) {
   const { source, restore } = isolateModules();
-  const defaults = [], writes = [], creates = [], linked = [], uploaded = [];
-  global.DOMParser = dom.window.DOMParser;
-  global.fetch = async (url, options) => {
-    writes.push({ url, body: JSON.parse(options.body) });
-    if (config.writerThrows) throw new Error('Network unavailable');
-    if (config.response) return config.response;
-    return { ok: config.writerOk ?? true, text: async () => config.html ?? '<h1 id="ai-generated-task-title">Fix checkout spacing</h1><p>Match the screenshot.</p>' };
-  };
   try {
-    source('src/lib/deriveCurrentBoardBilling.ts', { deriveCurrentBoardBilling: () => ({ byokProviderFlags: [] }) });
-    source('src/lib/createTaskAttachmentUploads.ts', {
+    for (const [file, exports] of Object.entries(sources)) source(file, exports);
+    const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false });
+    return load((file) => jiti(path.join(root, file)));
+  } finally {
+    restore();
+  }
+}
+
+const loadComposeTaskTarget = once(() => createJiti(__filename)(path.join(root, 'src/lib/ai/composeTaskTarget.ts')));
+
+let activeWriter = null;
+const loadWriterApi = once(() => {
+  const axios = { get: async (_url, options) => {
+    const { config, defaults } = activeWriter;
+    defaults.push(options.params);
+    return { data: config.defaults ?? { sectionId: 12, section: 'Todo', ranking: 'a' } };
+  } };
+  return loadWithStubs({
+    'src/lib/deriveCurrentBoardBilling.ts': { deriveCurrentBoardBilling: () => ({ byokProviderFlags: [] }) },
+    'src/lib/createTaskAttachmentUploads.ts': {
       startCreateTaskUpload(file) {
+        const { config, uploaded } = activeWriter;
         uploaded.push(file);
         return { id: file.name, promise: config.uploadFails ? Promise.reject(new Error('Upload failed')) : Promise.resolve({ url: `https://files.hypertask.app/${file.name}` }) };
       },
       createTaskUploadById() {}, retryCreateTaskUpload() {},
-      bindCreateTaskUploads(taskId, files) { linked.push({ taskId, files }); },
-    });
-    source('src/utils/api/global/apiHelpers/createTaskGloballycontroller.ts', { default: async (body) => {
+      bindCreateTaskUploads(taskId, files) { activeWriter.linked.push({ taskId, files }); },
+    },
+    'src/utils/api/global/apiHelpers/createTaskGloballycontroller.ts': { default: async (body) => {
+      const { config, creates } = activeWriter;
       creates.push(body);
       if (config.onCreate) await config.onCreate(body);
       if (config.createThrows) throw new Error('Create failed');
       if (config.createFails) return { error: true, ErrorMessage: config.createFailure };
       if (config.missingTask) return { error: false, resposne: {} };
       return { resposne: { newTask: { id: 91, uniqueIndex: 44, projectId: body.projectId, sectionId: body.sectionId, ticketNumber: 'QASA-44' } } };
-    } });
-    const axios = { get: async (_url, options) => { defaults.push(options.params); return { data: config.defaults ?? { sectionId: 12, section: 'Todo', ranking: 'a' } }; } };
-    source('src/lib/httpClient.ts', { getJson: async (url) => {
+    } },
+    'src/lib/httpClient.ts': { getJson: async (url) => {
       const params = Object.fromEntries(new URL(url, 'https://test.local').searchParams);
       for (const key of ['projectId', 'sectionId']) if (key in params) params[key] = Number(params[key]);
       return (await axios.get(url.split('?')[0], { params })).data;
-    } });
-    source('axios', { default: axios });
-    const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false });
-    const api = jiti(path.join(root, 'src/lib/ai/composeTask.ts'));
+    } },
+    axios: { default: axios },
+  }, (load) => load('src/lib/ai/composeTask.ts'));
+});
+
+async function withWriter(config, check) {
+  assert.equal(activeWriter, null, 'writer harness calls must not overlap');
+  const saved = ['DOMParser', 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]);
+  const defaults = [], writes = [], creates = [], linked = [], uploaded = [];
+  activeWriter = { config, defaults, creates, linked, uploaded };
+  try {
+    global.DOMParser = sharedDom.window.DOMParser;
+    global.fetch = async (url, options) => {
+      writes.push({ url, body: JSON.parse(options.body) });
+      if (config.writerThrows) throw new Error('Network unavailable');
+      if (config.response) return config.response;
+      return { ok: config.writerOk ?? true, text: async () => config.html ?? '<h1 id="ai-generated-task-title">Fix checkout spacing</h1><p>Match the screenshot.</p>' };
+    };
     const project = { id: 7, uniqueIdentifier: 'QASA', teamId: 'team-a', ai_custom_instructions: [{ customInstruction: 'Use our board template', source_selected: 'openai', model_selected: 'board-model' }] };
-    await check({ ...api, source, defaults, writes, creates, linked, uploaded, project });
+    await check({ ...loadWriterApi(), defaults, writes, creates, linked, uploaded, project });
   } finally {
-    restore();
+    activeWriter = null;
     for (const [key, descriptor] of saved) descriptor ? Object.defineProperty(global, key, descriptor) : delete global[key];
-    dom.window.close();
   }
 }
 
@@ -115,14 +145,14 @@ test('images use existing uploads, writer media tokens and task attachment linki
   });
 });
 
-function manualImagePaste(url, source) {
+const loadManualPaste = once(() => loadWithStubs({
+  'src/components/RTE/Extensions/resizableMedia/ResizableMediaNodeView.tsx': { ResizableMediaNodeView: () => null },
+}, (load) => {
   const { getSchema } = require('@tiptap/core');
   const { DOMParser, DOMSerializer } = require('prosemirror-model');
   const { EditorState } = require('prosemirror-state');
-  source('src/components/RTE/Extensions/resizableMedia/ResizableMediaNodeView.tsx', { ResizableMediaNodeView: () => null });
-  const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false });
-  const { ResizableMedia } = jiti(path.join(root, 'src/components/RTE/Extensions/resizableMedia/resizableMedia.ts'));
-  const { getMediaPasteDropPlugin } = jiti(path.join(root, 'src/components/RTE/Extensions/resizableMedia/mediaPasteDropPlugin/mediaPasteDropPlugin.ts'));
+  const { ResizableMedia } = load('src/components/RTE/Extensions/resizableMedia/resizableMedia.ts');
+  const { getMediaPasteDropPlugin } = load('src/components/RTE/Extensions/resizableMedia/mediaPasteDropPlugin/mediaPasteDropPlugin.ts');
   const schema = getSchema([
     require('@tiptap/extension-document').default,
     require('@tiptap/extension-paragraph').default,
@@ -131,6 +161,11 @@ function manualImagePaste(url, source) {
     require('@tiptap/extension-link').default.configure({ HTMLAttributes: { target: '_blank' } }),
     ResizableMedia,
   ]);
+  return { DOMParser, DOMSerializer, EditorState, getMediaPasteDropPlugin, schema };
+}));
+
+function manualImagePaste(url) {
+  const { DOMParser, DOMSerializer, EditorState, getMediaPasteDropPlugin, schema } = loadManualPaste();
   const view = { state: EditorState.create({ schema }), dispatch(tr) { this.state = this.state.apply(tr); } };
   let prevented = false;
   const plugin = getMediaPasteDropPlugin({});
@@ -155,8 +190,8 @@ function manualImagePaste(url, source) {
 
 for (const url of ['https://screencast2.com/hCUBu.png', 'https://cdn.example.com/PHOTO.JPEG?version=2&size=large#preview']) {
   test(`compose saves the same link and image as manual paste: ${url}`, async () => {
-    await withWriter({ html: '<h1 id="ai-generated-task-title">Screenshot</h1><p>[[HT_MEDIA_1]]</p>' }, async ({ createComposedTask, project, writes, creates, source }) => {
-      const manual = manualImagePaste(url, source);
+    await withWriter({ html: '<h1 id="ai-generated-task-title">Screenshot</h1><p>[[HT_MEDIA_1]]</p>' }, async ({ createComposedTask, project, writes, creates }) => {
+      const manual = manualImagePaste(url);
       try {
         const result = await createComposedTask({ text: url, files: [], project, userId: 985 });
         assert.equal(result.writerFailed, false);
@@ -281,23 +316,29 @@ test('missing first column and failed uploads cannot create an incomplete task',
   }
 });
 
+let activeWriterPrisma = null;
+const loadTaskWriterRun = once(() => loadWithStubs({
+  'src/lib/flags.ts': { isFeatureEnabled: async (key) => { throw new Error(`the writer must not read the ${key} switch for compose`); } },
+  'src/lib/prisma.ts': { default: {
+    task: { findFirst: (query) => activeWriterPrisma.task.findFirst(query) },
+    project: { findFirst: (query) => activeWriterPrisma.project.findFirst(query) },
+  } },
+  ...Object.fromEntries(['src/app/api/ai/_lib/editorAi.ts', 'src/app/api/ai/_lib/currentTaskContext.ts', 'src/app/api/ai/_lib/providerGate.ts', 'src/app/api/ai/_lib/skills.ts', 'src/utils/controllers/turbopuffer/turbopufferHelper.ts'].map((file) => [file, {}])),
+  'src/utils/controllers/projects/getAllIncludes.ts': { projectContentAccessWhere: () => ({}), taskWriteAccessWhere: (userId, agentId) => ({ writer: userId, agentId }) },
+}, (load) => load('src/app/api/ai/_lib/taskWriterRun.ts')));
+
 test('shared server writer sends Compose through the same board access check as the legacy writer', async () => {
-  const { source, restore } = isolateModules();
   let accesses = 0;
   try {
-    source('src/lib/flags.ts', { isFeatureEnabled: async () => { throw new Error('the writer must not read a switch for compose'); } });
-    source('src/lib/prisma.ts', { default: { project: { findFirst: async () => { accesses++; return null; } } } });
-    for (const file of ['src/app/api/ai/_lib/editorAi.ts', 'src/app/api/ai/_lib/currentTaskContext.ts', 'src/app/api/ai/_lib/providerGate.ts', 'src/app/api/ai/_lib/skills.ts', 'src/utils/controllers/turbopuffer/turbopufferHelper.ts']) source(file, {});
-    source('src/utils/controllers/projects/getAllIncludes.ts', { projectContentAccessWhere: () => ({}) });
-    const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false });
-    const { prepareTaskWriterRun, taskWriterRequestSchema, ProjectAccessError } = jiti(path.join(root, 'src/app/api/ai/_lib/taskWriterRun.ts'));
+    activeWriterPrisma = { project: { findFirst: async () => { accesses++; return null; } } };
+    const { prepareTaskWriterRun, taskWriterRequestSchema, ProjectAccessError } = loadTaskWriterRun();
     const body = taskWriterRequestSchema.parse({ projectId: 7, PROMPT: 'note', requestKind: 'compose-task' });
     await assert.rejects(prepareTaskWriterRun(body, 985), ProjectAccessError);
     assert.equal(accesses, 1, 'compose enforces board membership before retrieval or AI work');
     await assert.rejects(prepareTaskWriterRun({ ...body, requestKind: 'manual' }, 985), ProjectAccessError);
     assert.equal(accesses, 2, 'the legacy writer takes the same path');
   } finally {
-    restore();
+    activeWriterPrisma = null;
   }
 });
 
@@ -331,7 +372,7 @@ test('actual create endpoint authorizes Compose by board access, not a switch, a
     './create-global-effects': {},
     '@/lib/ai/taskWriterDueDate': {},
     '@/lib/flags/keys': {},
-    '@/lib/ai/composeTaskTarget': createJiti(__filename)(path.join(root, 'src/lib/ai/composeTaskTarget.ts')),
+    '@/lib/ai/composeTaskTarget': loadComposeTaskTarget(),
     '@/lib/flags': { isFeatureEnabled: async (key) => { throw new Error(`create read the ${key} switch before board access`); } },
     '@/lib/prisma': { __esModule: true, default: {
       user: { findUnique: async () => { userReads++; return { id: 985 }; } },
@@ -403,7 +444,7 @@ test('standalone dictation improvement never prefixes undefined and disabled mic
 });
 
 test('empty task detection rejects named tasks, meaningful text and media with positive empty controls', () => {
-  const { isEmptyComposeTarget } = createJiti(__filename)(path.join(root, 'src/lib/ai/composeTaskTarget.ts'));
+  const { isEmptyComposeTarget } = loadComposeTaskTarget();
   for (const title of ['', 'Enter task title here', 'New Task']) {
     for (const description of [null, '', ' \n\t', '<p></p>', '<p>&nbsp;</p>', '<p>&#160;</p>', '<p><strong> </strong></p>', '<p>&nb<b></b>sp;</p>']) assert.equal(isEmptyComposeTarget({ title, description }), true);
     for (const description of ['Written', '<p>Written</p>', '<p>&amp;</p>', '<scr<script>ipt>alert(1)</scr</script>ipt>', '<p><img src="x"></p>', '<video></video>', '<audio></audio>', '<iframe></iframe>', '<embed>', '<hr>']) assert.equal(isEmptyComposeTarget({ title, description }), false);
@@ -437,7 +478,7 @@ test('document attachments stay links rather than broken images and are still bo
 });
 
 test('save existing target enforces edit permissions, board match and empty state before normal update controller', async () => {
-  const { isEmptyComposeTarget } = createJiti(__filename)(path.join(root, 'src/lib/ai/composeTaskTarget.ts'));
+  const { isEmptyComposeTarget } = loadComposeTaskTarget();
   let authorized = true, target = null;
   const taskReads = [], updates = [], broadcasts = [], flags = [];
   const sharedRoute = loadSharedRoute(async () => ({ userId: 985 }));
@@ -495,17 +536,12 @@ test('save existing target enforces edit permissions, board match and empty stat
 test('writer existing-task requests gate task edit scope before any AI or board retrieval', async () => {
   let target = null;
   const taskQueries = []; let boardReads = 0;
-  const { source, restore } = isolateModules();
   try {
-    source('src/lib/flags.ts', { isFeatureEnabled: async (key) => { throw new Error(`writer read the ${key} switch`); } });
-    source('src/lib/prisma.ts', { default: {
+    activeWriterPrisma = {
       task: { findFirst: async (query) => { taskQueries.push(query); return target; } },
       project: { findFirst: async () => { boardReads++; return null; } },
-    } });
-    for (const file of ['src/app/api/ai/_lib/editorAi.ts', 'src/app/api/ai/_lib/currentTaskContext.ts', 'src/app/api/ai/_lib/providerGate.ts', 'src/app/api/ai/_lib/skills.ts', 'src/utils/controllers/turbopuffer/turbopufferHelper.ts']) source(file, {});
-    source('src/utils/controllers/projects/getAllIncludes.ts', { projectContentAccessWhere: () => ({}), taskWriteAccessWhere: (userId, agentId) => ({ writer: userId, agentId }) });
-    const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false });
-    const { prepareTaskWriterRun, taskWriterRequestSchema, AiFeatureDisabledError, ProjectAccessError } = jiti(path.join(root, 'src/app/api/ai/_lib/taskWriterRun.ts'));
+    };
+    const { prepareTaskWriterRun, taskWriterRequestSchema, AiFeatureDisabledError, ProjectAccessError } = loadTaskWriterRun();
     const body = taskWriterRequestSchema.parse({ projectId: 7, PROMPT: 'note', requestKind: 'compose-task', existingTaskId: 52 });
     await assert.rejects(prepareTaskWriterRun(body, 985), ProjectAccessError);
     assert.deepEqual(taskQueries[0].where, { id: 52, projectId: 7, status: 'Normal', project: { writer: 985, agentId: undefined } });
@@ -515,7 +551,7 @@ test('writer existing-task requests gate task edit scope before any AI or board 
     assert.equal(boardReads, 1, 'an editable empty task still takes the normal board gate');
     await assert.rejects(prepareTaskWriterRun({ ...body, requestKind: 'manual' }, 985), AiFeatureDisabledError);
   } finally {
-    restore();
+    activeWriterPrisma = null;
   }
 });
 
