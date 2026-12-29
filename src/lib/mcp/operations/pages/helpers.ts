@@ -113,11 +113,11 @@ export function resolvePageIdentifierAlias(
 }
 
 export async function canAccessProject(
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   ctx: McpAuthContext
 ): Promise<boolean> {
   const projectCheck = await validateProjectAccess(
-    projectId as ProjectId,
+    projectId,
     ctx.user.id as UserId,
     ctx.agentId as AgentId | null, ctx.teamScope
   )

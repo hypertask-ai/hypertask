@@ -30,7 +30,7 @@ export const actingAgentSelect = {
 
 export type ActingAgent = {
   id: string;
-  userId: UserId | number;
+  userId: UserId;
   displayName: string;
   photoURL: string | null;
 };

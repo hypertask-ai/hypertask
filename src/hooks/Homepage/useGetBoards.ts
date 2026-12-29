@@ -302,7 +302,7 @@ export const useGetAllBoards = (
   const accountIdRef = useRef(user.id);
   const optionsRef = useRef(options);
   const renderedProjectId = normalizeRequestedProjectId(slugs);
-  const document = getBoardDocument(useFirstScreenSurface(user.id), user.id, renderedProjectId);
+  const document = getBoardDocument(useFirstScreenSurface(user.id as UserId), user.id as UserId, renderedProjectId);
   const currentScopeRef = useRef({
     accountId: user.id,
     projectId: renderedProjectId,
@@ -652,7 +652,7 @@ export const useWarmProjectsAllQuery = ({
 
     void queryClient
       .prefetchQuery({
-        queryKey: BOARD_TASKS_KEY(Number(projectId), user.id),
+        queryKey: BOARD_TASKS_KEY(Number(projectId) as ProjectId, user.id as UserId),
         queryFn: ({ signal }) =>
           fetchBoardTasks(Number(projectId), user.id, signal, getBoardDetail),
         staleTime: BOARD_TASKS_STALE_TIME_MS,

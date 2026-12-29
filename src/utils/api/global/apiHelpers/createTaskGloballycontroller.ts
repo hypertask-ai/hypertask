@@ -1,5 +1,6 @@
 import type { TaskWriterCustomFieldValue } from "@/lib/ai/taskWriterCustomFields";
 import globalConstants from "@/lib/constants";
+import type { ProjectId } from "@/lib/ids";
 import {
   IEstimateConstants,
   IPrioritiesConstants,
@@ -48,7 +49,7 @@ const recordCreateResponse = ({
   traceScope,
 }: {
   userId: number;
-  projectId: number;
+  projectId: ProjectId;
   startedAt: number;
   result: "success" | "error";
   responseStatus: number;
@@ -98,7 +99,7 @@ const createNewTaskGloballyAPIHandler = async (
     );
     recordCreateResponse({
       userId: props.userId,
-      projectId: props.projectId,
+      projectId: props.projectId as ProjectId,
       startedAt,
       result: response.status === 200 ? "success" : "error",
       responseStatus: response.status,
@@ -116,7 +117,7 @@ const createNewTaskGloballyAPIHandler = async (
     const failure = error as { response?: { status?: number } };
     recordCreateResponse({
       userId: props.userId,
-      projectId: props.projectId,
+      projectId: props.projectId as ProjectId,
       startedAt,
       result: "error",
       responseStatus: failure.response?.status ?? 0,

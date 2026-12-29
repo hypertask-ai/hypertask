@@ -61,7 +61,7 @@ export function normalizeTaskInput<T extends Record<string, unknown>>(
   }
   delete normalized.id;
   let urlFound = false;
-  let urlParseResult: { projectId: ProjectId | number; uniqueIndex: number } | null = null;
+  let urlParseResult: { projectId: ProjectId; uniqueIndex: number } | null = null;
   let ticketNumberFound: string | null = null;
 
   for (const [key, value] of Object.entries(normalized)) {

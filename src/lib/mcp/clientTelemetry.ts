@@ -8,7 +8,7 @@ export type McpCliIdentity = {
 
 type McpCliAuthContext = {
   user: { id: number }
-  agentId: AgentId | string | null
+  agentId: AgentId | null
 }
 
 const CLI_USER_AGENT = /^(hypertask-cli|htz)\/(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)$/

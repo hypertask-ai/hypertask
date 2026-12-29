@@ -1,5 +1,6 @@
 import { parseSearchQuery } from "@/lib/search/operators";
 import { searchConfig } from "@/lib/configs/search.config";
+import type { ProjectId } from "@/lib/ids";
 import { isServerSearchFor, type ServerStartedSearch } from "@/lib/search/serverStartedSearch";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { useQueryClient } from "@tanstack/react-query";
@@ -192,7 +193,7 @@ export function useSearch(
       uniqueIndex: item.uniqueIndex,
     }));
     setTasksPlayList(tasksPlayList);
-    const url = searchConfig.urls.taskDetail(task.projectId, task.uniqueIndex);
+    const url = searchConfig.urls.taskDetail(task.projectId as ProjectId, task.uniqueIndex);
     if (task.commentId &&
       parseSearchQuery(inputValue, {}, true).filters.commenter?.some((filter) => !filter.negated)) {
       router.push(`${url}?commentId=comment-${task.commentId}`);

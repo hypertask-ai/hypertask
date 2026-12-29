@@ -46,7 +46,7 @@ import {
   runTaskShortcutTail,
 } from "./kanbanTaskHelpers";
 import type { BlockerUser } from "./BlockerChip";
-import { splitAssignees } from "@/lib/assignees";
+import { type BrandedAssignees, splitAssignees } from "@/lib/assignees";
 import type { SectionId, TaskId } from "@/lib/ids";
 import { useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionContext";
 import type { DraggableProvided, DraggableStateSnapshot } from "@hello-pangea/dnd";
@@ -163,7 +163,7 @@ const TaskContent = ({
   const { addFollowerKanban, removeFollowerKanban } = useFollowerKanban();
 
   const { humanAssignees, agentAssignees } = useMemo(
-    () => splitAssignees(task.assignees),
+    () => splitAssignees(task.assignees as BrandedAssignees | undefined),
     [task.assignees],
   );
 

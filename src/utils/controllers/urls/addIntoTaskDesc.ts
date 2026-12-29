@@ -25,7 +25,7 @@ if (method==="POST"){
   }
   try {
     const urlRecords = await db.url.createMany({
-        data: urlsToAdd.map(urlData => urlRowData(urlData, { taskId }))
+        data: urlsToAdd.map(urlData => urlRowData(urlData, { taskId } as { taskId: TaskId }))
         });
     return({
       status:200,

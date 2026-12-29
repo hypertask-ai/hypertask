@@ -31,7 +31,7 @@ export async function loadCurrentUser(
   return currentUser
 }
 
-async function loadProfileFromSession(userId: UserId | number): Promise<Pick<CurrentUserWithProfile, "userId" | "user"> | null> {
+async function loadProfileFromSession(userId: UserId): Promise<Pick<CurrentUserWithProfile, "userId" | "user"> | null> {
   try {
     const row = await prisma.user.findUnique({
       where: { id: userId },

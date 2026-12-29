@@ -28,9 +28,9 @@ export interface CreateBoardTaskResult {
   id: number;
   ticketNumber?: string;
   uniqueIndex?: number;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   title: string;
-  sectionId: SectionId | number;
+  sectionId: SectionId;
   link?: { url: string; format: string; example: string };
 }
 
@@ -119,13 +119,13 @@ export class BoardService {
     const tasksWithLinks = (response.tasks ?? []).map((task) => {
       const fromTicket = getTaskLinkInfo({
         ticketNumber: task.ticketNumber,
-        projectId: task.projectId as ProjectId,
+        projectId: task.projectId,
       });
       if (fromTicket) {
         return { ...task, link: fromTicket };
       }
       if (task.uniqueIndex != null && task.projectId) {
-        const url = buildTaskLink(task.projectId as ProjectId, task.uniqueIndex);
+        const url = buildTaskLink(task.projectId, task.uniqueIndex);
         return {
           ...task,
           link: {
