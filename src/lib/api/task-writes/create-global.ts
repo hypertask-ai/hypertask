@@ -66,7 +66,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     if (body.existingTaskId != null && body.requestKind !== "compose-task") {
       return NextResponse.json({ message: "New Task window is turned off" }, { status: 403, headers: responseHeaders });
     }
-    const projectId = Number(requestedProjectId);
+    const projectId = Number(requestedProjectId) as ProjectId;
     if (!Number.isInteger(projectId) || projectId <= 0) {
       return NextResponse.json({ message: "Invalid project id" }, { status: 400, headers: responseHeaders });
     }
@@ -261,19 +261,19 @@ const route = (requestStartedAt: number) => taskWriteRoute({
       for (const assignee of assignees as (IUser | IAgent)[]) {
         if (isAgentAssignee(assignee)) {
           agentAssigneeIds.push(assignee.id);
-          const agentOwnerId = await getActiveAgentOwnerId(assignee.id);
+          const agentOwnerId = await getActiveAgentOwnerId(assignee.id as AgentId);
           if (agentOwnerId != null) {
             assigneeUserIds.push(agentOwnerId);
             normalizedAssignees.push({
-              userId: agentOwnerId,
-              agentId: assignee.id,
+              userId: agentOwnerId as UserId,
+              agentId: assignee.id as AgentId,
             });
           } else {
             hasInvalidAssignee = true;
           }
         } else if (typeof assignee.id === "number") {
           assigneeUserIds.push(assignee.id);
-          normalizedAssignees.push({ userId: assignee.id });
+          normalizedAssignees.push({ userId: assignee.id as UserId });
         } else {
           hasInvalidAssignee = true;
         }
@@ -380,7 +380,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
       agentId: agentId ?? null,
     } as { userId: UserId; agentId: AgentId | null };
     const requestedAnalyticsAgentId = agentId ? null : request.headers.get(CREATION_AGENT_HEADER);
-    const analyticsAgentId = requestedAnalyticsAgentId && (await getActiveAgentOwnerId(requestedAnalyticsAgentId)) === session.userId
+    const analyticsAgentId = requestedAnalyticsAgentId && (await getActiveAgentOwnerId(requestedAnalyticsAgentId as AgentId)) === session.userId
       ? requestedAnalyticsAgentId
       : null;
     try {
@@ -485,7 +485,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
             await persistAssignee(
               tx,
               currentUser,
-              task.id,
+              task.id as TaskId,
               assignee,
               agentId,
             ),
@@ -627,7 +627,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         createAssigneeActivityAndNotification(
           currentUser,
           newTask.id,
-          newTask.projectId,
+          newTask.projectId as ProjectId,
           assignment,
           agentId,
         ),

@@ -158,7 +158,7 @@ function preparationFailures(
 
 export async function storeAttachmentBatch(
   files: ValidatedFileSpec[],
-  target: { taskId: TaskId | number; targetKey: string },
+  target: { taskId: TaskId; targetKey: string },
   persist: (
     uploads: UploadedAttachmentSpec[],
     signal: AbortSignal
