@@ -7,7 +7,7 @@ type EnsureNativeChatTurnArgs = {
   db: NativeChatPersistenceDb;
   sessionId: string;
   messageId: string;
-  userId: UserId | number;
+  userId: UserId;
   content: string;
 };
 
@@ -22,7 +22,7 @@ type FindNativeAssistantReplayArgs = {
   db: Pick<PrismaClient, "chatMessage">;
   sessionId: string;
   messageId: string;
-  userId: UserId | number;
+  userId: UserId;
 };
 
 export async function findNativeAssistantReplay({

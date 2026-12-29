@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import type { UserId } from "@/lib/ids";
 import {
   calendarViewSelect,
   canAccessEveryCalendarProject,
@@ -47,7 +48,7 @@ export async function PATCH(
         where: { id },
         select: calendarViewSelect,
       }),
-      sharesView ? getAccessibleCalendarProjectIds(session.userId) : null,
+      sharesView ? getAccessibleCalendarProjectIds(session.userId as UserId) : null,
     ]);
     if (existingRead.status === "rejected") throw existingRead.reason;
     const existing = existingRead.value;
@@ -90,7 +91,7 @@ export async function PATCH(
       if (sharedAccessRead.status === "rejected") throw sharedAccessRead.reason;
       const accessibleProjectIds = new Set(
         sharedAccessRead.value ??
-          (await getAccessibleCalendarProjectIds(session.userId)),
+          (await getAccessibleCalendarProjectIds(session.userId as UserId)),
       );
       if (
         !canAccessEveryCalendarProject(nextProjectIds, accessibleProjectIds)

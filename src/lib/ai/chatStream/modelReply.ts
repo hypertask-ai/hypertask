@@ -37,7 +37,7 @@ export async function generateModelReply(state: StreamState, inputs: { instructi
   const modelInstructions = `${instructions}\n\nOnly the listed tools are immediately available. For other actions, find the tool with hypertask_search_tools, then call hypertask_describe_tool with its exact name before calling it. Describing a tool does not execute the requested action.`;
 
   const handleModelError = async (error: unknown) => {
-    error = await normalizeProviderAuthError(error, dbUser.id);
+    error = await normalizeProviderAuthError(error, dbUser.id as UserId);
     state.recordTurnOutcome(state.cancelled ? "cancelled" : "failed", error);
     if (state.errorSent) return;
     state.errorSent = true;
@@ -256,7 +256,7 @@ export async function generateModelReply(state: StreamState, inputs: { instructi
           state.send("content", { content: retryText });
         }
       } catch (retryError) {
-        const normalized = await normalizeProviderAuthError(retryError, dbUser.id);
+        const normalized = await normalizeProviderAuthError(retryError, dbUser.id as UserId);
         if (normalized instanceof Error && normalized.name === "AiProviderAuthenticationError") {
           await handleModelError(normalized);
           return;

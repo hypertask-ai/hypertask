@@ -43,7 +43,7 @@ export function useAiChatAutoOpen(mobile: boolean, authenticatedUserId: number |
   const boardId = board?.id ?? chatBoardIdFromUrl(pathname, search?.get("id"));
   const navigationKey = chatNavigationKey(user?.id, boardId as ProjectId | undefined);
   const isWelcomeQuery = search?.get("welcome_ai") === "1";
-  const welcomeBoardId = Number(search?.get("id") || board?.id || 0);
+  const welcomeBoardId = Number(search?.get("id") || board?.id || 0) as ProjectId;
   const handledWelcomeBoards = useRef<Record<number, boolean>>({});
   if (typeof window !== "undefined" && isWelcomeQuery)
     markSidebarOnboardingWelcome(welcomeBoardId);

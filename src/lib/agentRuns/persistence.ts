@@ -21,7 +21,7 @@ type AgentRunActivityTransaction = Pick<
 export type AgentRunActivityPersistenceInput = AgentRunActivityInput & {
   id: string;
   runId: string;
-  agentId: AgentId | string;
+  agentId: AgentId;
   context: AgentRunContext;
   idempotencyKey: string | null;
   access?: BoardKnowledgePrincipal;
@@ -32,7 +32,7 @@ async function recordRunHeartbeat(
   tx: AgentRunActivityTransaction,
   input: {
     runId: string;
-    agentId: AgentId | string;
+    agentId: AgentId;
     context: AgentRunContext;
     at: Date;
     access?: BoardKnowledgePrincipal;
@@ -105,11 +105,11 @@ export async function persistAgentRunActivity(
 
 export type AgentRunSelectionPersistenceInput = {
   runId: string;
-  agentId: AgentId | string;
+  agentId: AgentId;
   activityId: string;
   context: AgentRunContext;
   option: AgentRunActivityOption;
-  selectedById: UserId | number;
+  selectedById: UserId;
   selectedAt: Date;
 };
 

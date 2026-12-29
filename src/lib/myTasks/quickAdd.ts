@@ -4,7 +4,7 @@ import { getJson } from "@/lib/httpClient";
 import type { ProjectId, TaskId, SectionId } from "@/lib/ids";
 
 export type MyTasksQuickAddSectionDefaults = {
-  sectionId: SectionId | number;
+  sectionId: SectionId;
   sectionTitle: string;
   ranking: string;
 };
@@ -30,7 +30,7 @@ const friendlyHttpError = (error: unknown, fallback: string): Error => {
 };
 
 export async function fetchMyTasksQuickAddSectionDefaults(
-  projectId: ProjectId | number,
+  projectId: ProjectId,
 ): Promise<MyTasksQuickAddSectionDefaults> {
   let response;
   try {
@@ -38,7 +38,7 @@ export async function fetchMyTasksQuickAddSectionDefaults(
   } catch (error) {
     throw friendlyHttpError(error, "Could not load a column for that board");
   }
-  const sectionId = Number(response?.sectionId);
+  const sectionId = Number(response?.sectionId) as SectionId;
   const ranking = response?.ranking;
   const sectionTitle = response?.section;
   if (
@@ -57,7 +57,7 @@ export async function createMyTasksQuickAddTask(args: {
   project: Pick<IProject, "id" | "uniqueIdentifier">;
   currentUser: IUser;
   section: MyTasksQuickAddSectionDefaults;
-}): Promise<{ id: TaskId | number }> {
+}): Promise<{ id: TaskId }> {
   let result;
   try {
     result = await createNewTaskGloballyAPIHandler({
@@ -76,7 +76,7 @@ export async function createMyTasksQuickAddTask(args: {
   if (result?.error) {
     throw new Error("Could not create the task");
   }
-  const id = Number(result?.resposne?.newTask?.id);
+  const id = Number(result?.resposne?.newTask?.id) as TaskId;
   if (!Number.isSafeInteger(id) || id <= 0) {
     throw new Error("Task was created but the response had no id");
   }

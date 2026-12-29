@@ -51,8 +51,8 @@ export type VerifiedSkillOffer = {
 
 export type SkillOfferRecord = VerifiedSkillOffer & {
   id: string;
-  userId: UserId | number;
-  projectId: ProjectId | number;
+  userId: UserId;
+  projectId: ProjectId;
   sessionId: string;
   createdAt: string;
   status: SkillOfferStatus;

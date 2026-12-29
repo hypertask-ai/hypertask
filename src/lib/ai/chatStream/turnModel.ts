@@ -26,9 +26,9 @@ import { AuthedUser, ProviderId } from "@/lib/ai/chatStream/types";
 import { loadActingAgent } from "@/lib/ai/tools/helpers";
 import { resolveModelSelection, selectionFromModelOption, ModelSelection, defaultModelSelection, selectModel } from "@/lib/ai/chatStream/models";
 import type { AutoModelShadowTurn } from "@/lib/ai/jevAutoModelShadow";
-import type { ProjectId, UserId } from "@/lib/ids";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 
-const autoModelShadowAllowed = (userId: UserId | number) => import("@/app/api/ai/_lib/autoModelShadow").then(({ autoModelShadowEnabled }) => autoModelShadowEnabled(userId)).catch((error: unknown) => {
+const autoModelShadowAllowed = (userId: UserId) => import("@/app/api/ai/_lib/autoModelShadow").then(({ autoModelShadowEnabled }) => autoModelShadowEnabled(userId)).catch((error: unknown) => {
   console.warn("[ai/chat/stream] Could not check the auto model shadow flag", error instanceof Error ? error.name : "unknown");
   return false;
 });
@@ -146,7 +146,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       | null
       | undefined,
       body.aiFeature as TAiModelPreferenceSurface,
-      gatewayTags.teamId,
+      gatewayTags.teamId as TeamId | null | undefined,
     );
     const personalModelOptionId =
       personalIds.teamScoped ?? personalIds.global ?? null;
@@ -211,7 +211,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       selection = selectionFromModelOption(getAiModelOptionById("gpt-6-luna", true)!);
     }
     let autoSelected = false;
-    if (autoRequested && !usesTeamOpenAiDefault && !actingAgent?.modelOptionId && (personalAuto || await autoModelEnabled(dbUser.id))) {
+    if (autoRequested && !usesTeamOpenAiDefault && !actingAgent?.modelOptionId && (personalAuto || await autoModelEnabled(dbUser.id as UserId))) {
       const stepUp = chatStepUp({ message: body.message, history: body.chat_history });
       const autoPick = pickAutoModelOption({
         feature: body.aiFeature,
@@ -225,7 +225,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       if (autoPick) {
         autoSelected = true;
         selection = selectionFromModelOption(autoPick);
-        if (await autoModelShadowAllowed(dbUser.id)) startAutoModelShadow({
+        if (await autoModelShadowAllowed(dbUser.id as UserId)) startAutoModelShadow({
           userId: dbUser.id,
           teamId: gatewayTags.teamId ?? null,
           projectId: usageProjectId,
