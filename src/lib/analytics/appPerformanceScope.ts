@@ -1,4 +1,3 @@
-import type { User } from "@prisma/client";
 import type { CaptureResult } from "posthog-js";
 import type { UserId } from "@/lib/ids";
 
@@ -7,7 +6,7 @@ export const PROJECT_ROUTE_PATH = "/project";
 export const PROJECT_WEB_VITAL_EVENT = "app_project_web_vitals";
 
 export type AppPerformanceIdentity = {
-  userId: UserId | User["id"] | null;
+  userId: UserId | null;
   isGuest: boolean;
 };
 

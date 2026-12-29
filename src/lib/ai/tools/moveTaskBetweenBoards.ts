@@ -91,8 +91,8 @@ export function createMoveTaskBetweenBoardsTool(context: ToolContext) {
           return { success: false, error: result.error || "Failed to move task" };
         }
 
-        void broadcastBoardChange(task.projectId, { originUserId: user.id });
-        void broadcastBoardChange(input.target_project_id, { originUserId: user.id });
+        void broadcastBoardChange(task.projectId as ProjectId, { originUserId: user.id as UserId });
+        void broadcastBoardChange(input.target_project_id as ProjectId, { originUserId: user.id as UserId });
 
         const finalTask = await prisma.task.findUnique({
           relationLoadStrategy: "join",

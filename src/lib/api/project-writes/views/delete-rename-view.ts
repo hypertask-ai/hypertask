@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { z } from "zod";
 import { taskWriteRoute, type TaskWriteRoute } from "@/lib/api/task-writes/route";
 import { viewWriteJson } from "./response";
@@ -65,7 +66,7 @@ const route = (method: string) => taskWriteRoute({
       });
       if (!result) return notFound();
       const project_view_updated = await getProjectView(viewProjectId, userId);
-      broadcastBoardChange(viewProjectId, { originUserId: userId });
+      broadcastBoardChange(viewProjectId as ProjectId, { originUserId: userId as UserId });
       return viewWriteJson(method === "POST"
         ? { view: newSlug === null ? undefined : sanitizeViewBoardFilters(result), project_view_updated }
         : project_view_updated, 200);
