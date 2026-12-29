@@ -1,4 +1,5 @@
-import type { AgentId, ProjectId, UserId as CoreUserId } from "@/lib/ids";
+import type { Agent, Project, User } from "@prisma/client";
+import type { ProjectId, UserId as CoreUserId } from "@/lib/ids";
 import { agentIdSchema, userIdSchema, type UserId } from "@/lib/identity";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
@@ -31,7 +32,7 @@ export function mapTaskAssignee(a: {
     user: { id: number; email: string; displayName: string | null };
     agent?: Parameters<typeof mapVisibleMcpAgent>[0];
     agentAssigner?: Parameters<typeof mapVisibleMcpAgent>[0];
-}, userId: UserId, projectId: ProjectId | number): McpTaskAssignee | undefined {
+}, userId: UserId, projectId: Project["id"]): McpTaskAssignee | undefined {
     const agent = mapVisibleMcpAgent(a.agent, userId, projectId);
     if (a.agent && !agent) return undefined;
 
@@ -196,7 +197,7 @@ export function taskDetailInclude(userId: CoreUserId) {
     };
 }
 
-export function taskMcpGetInclude(userId: CoreUserId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
+export function taskMcpGetInclude(userId: User["id"], agentId?: Agent["id"] | null, teamScope?: AgentTokenTeamScope | null) {
     return {
     ...taskDetailInclude(userId as CoreUserId),
     attachments: {
@@ -285,7 +286,7 @@ export function mapTaskWaitingOn(task: {
     };
 }
 
-export function mapTaskToMcpGetResponse(task: any, userId: CoreUserId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
+export function mapTaskToMcpGetResponse(task: any, userId: User["id"], agentId?: Agent["id"] | null, teamScope?: AgentTokenTeamScope | null) {
     recordAgentBoardScopeMiss(task.projectId);
     task = stripForeignTaskRelations(task);
     const subTasks = Array.isArray(task.subTasks)
