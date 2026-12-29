@@ -236,8 +236,9 @@ test("HTPR-10906: 503 is documented exactly on idempotent writes", () => {
   for (const { name, operation } of operations) {
     const keyed = Boolean(operation.parameters?.some(({ $ref }) => $ref === "#/components/parameters/IdempotencyKey"));
     assert.equal(operation.responses["503"]?.$ref === "#/components/responses/ServiceUnavailable", keyed, name);
+    assert.equal("503" in operation.responses, keyed, name);
   }
-  assert.match(spec.paths["/api/mcp/feedback"].post.responses["503"].description, /feedback/);
+  assert.match(spec.paths["/api/mcp/feedback"].post.responses.default.description, /feedback/);
 });
 
 test("HTPR-10915: every published request body is typed and bodyless writes omit it", () => {
@@ -337,4 +338,42 @@ test("HTPR-11106: project, AI and hello replies publish the fields handlers retu
     assert.equal(hello.nextSteps.items.$ref, "#/components/schemas/HelloStep");
     assert.equal(hello.boards.items.$ref, "#/components/schemas/HelloBoard");
   }
+});
+
+function schemaNodes(node, location) {
+  const { properties = {}, items, additionalProperties } = node;
+  const children = [
+    ...Object.entries(properties).map(([name, property]) => [property, `${location}.${name}`]),
+    ...[items, additionalProperties].filter((child) => child && typeof child === "object").map((child) => [child, `${location}[]`]),
+    ...["anyOf", "oneOf", "allOf"].flatMap((keyword) => (node[keyword] ?? []).map((variant, index) => [variant, `${location}<${index}>`])),
+  ];
+  return [{ node, location }, ...children.flatMap(([child, childLocation]) => schemaNodes(child, childLocation))];
+}
+
+const bodies = operations.flatMap(({ name, operation }) => {
+  const schema = operation.requestBody?.content["application/json"].schema;
+  return schema ? schemaNodes(schema, name) : [];
+});
+
+test("HTPR-11399: every request body property at every depth has a description", () => {
+  const properties = bodies.flatMap(({ node, location }) => Object.entries(node.properties ?? {}).map(([name, property]) => ({ location: `${location}.${name}`, property })));
+  assert.ok(properties.length >= 400, String(properties.length));
+  assert.deepEqual(properties.filter(({ property }) => !property.description?.trim()).map(({ location }) => location), []);
+});
+
+test("HTPR-11399: every numeric input except free-form custom field values has a maximum", () => {
+  const parameters = operations.flatMap(({ name, operation }) =>
+    (operation.parameters ?? []).filter(({ $ref }) => !$ref).flatMap((parameter) => schemaNodes(parameter.schema ?? parameter.content["application/json"].schema, `${name} ?${parameter.name}`)),
+  );
+  const unbounded = [...bodies, ...parameters].filter(({ node }) =>
+    [node.type].flat().some((type) => type === "integer" || type === "number") && !("maximum" in node) && !("enum" in node) && !("const" in node),
+  );
+  assert.deepEqual(unbounded.map(({ location }) => location), ["post /api/mcp/custom-fields/value.value"]);
+});
+
+test("HTPR-11399: the generator rejects undescribed and stale body fields", async () => {
+  const { documentRequestSchema } = await import("../scripts/openapi-request-fields.mjs");
+  const planted = { type: "object", properties: { rows: { type: "array", description: "Rows to add", items: { type: "object", properties: { undocumented_field: { type: "string" } } } } } };
+  assert.throws(() => documentRequestSchema("POST /planted", planted), /"rows\.undocumented_field" needs a description/);
+  assert.throws(() => documentRequestSchema("PATCH /api/mcp/drafts/[draft_id]", { type: "object", properties: {} }), /no body field "text"/);
 });
