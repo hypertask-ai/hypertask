@@ -46,9 +46,14 @@ const notFoundResponse = () =>
     { status: 404 }
   );
 
+type ListedEntries = NonNullable<Awaited<ReturnType<typeof listEntries>>>;
+type BrandedEntries = Omit<ListedEntries, "entries"> & {
+  entries: Array<ListedEntries["entries"][number] & { userId: UserId }>;
+};
+
 const serializeEntry = <T extends {
   id: number;
-  userId: UserId | number;
+  userId: UserId;
   note: string | null;
   startedAt: Date;
   endedAt: Date | null;
@@ -79,7 +84,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const result = await listEntries(auth.userId, taskId as TaskId);
+  const result = await listEntries(auth.userId, taskId as TaskId) as BrandedEntries | null;
   if (!result) return notFoundResponse();
 
   return NextResponse.json({
@@ -187,7 +192,7 @@ export async function PATCH(request: NextRequest) {
       note
     );
     if (!entry) return notFoundResponse();
-    return NextResponse.json({ success: true, entry: serializeEntry(entry) });
+    return NextResponse.json({ success: true, entry: serializeEntry(entry as typeof entry & { userId: UserId }) });
   } catch (error) {
     if (error instanceof RangeError) {
       return NextResponse.json(

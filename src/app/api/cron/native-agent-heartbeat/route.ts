@@ -176,7 +176,7 @@ const deliverCompletedExecution = async (
 const deliverAllowanceExhaustedNotice = async (
   agent: AgentCandidate,
   periodKey: string,
-  teamId: TeamId | string | null,
+  teamId: TeamId | null,
 ) => {
   const delivery = await deliverAgentMessageNotification({
     db: prisma,
