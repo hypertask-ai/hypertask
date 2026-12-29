@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { findTaskByIdentifier } from "@/lib/mcp/tasks/resolveTask";
@@ -58,7 +59,7 @@ export function createClearTaskBlockerTool(context: ToolContext) {
           taskId: task.id,
           blockerCommentId: null,
           reason: input.reason,
-          currentUser: await loadSessionUserRecord(user.id),
+          currentUser: await loadSessionUserRecord(user.id as UserId),
           agentId: actingAgentId,
           teamScope,
         });

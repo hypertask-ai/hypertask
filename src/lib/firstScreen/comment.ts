@@ -1,7 +1,7 @@
 import type { UserId } from "@/lib/ids";
 import { parse } from "node-html-parser";
 
-export function projectCommentPreview(html: string, userId?: UserId | string | number) {
+export function projectCommentPreview(html: string, userId?: UserId) {
   const root = parse(html);
   root.querySelectorAll("br").forEach((node) => node.remove());
   const fullText = root.textContent;

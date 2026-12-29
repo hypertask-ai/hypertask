@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { readThemeVisibility } from "@/lib/themeVisibilityServer";
 import "@/styles/globals.scss";
 import "@/styles/tailwindThemes/rounded.css";
@@ -22,7 +23,6 @@ import { inter } from "@/lib/fonts/inter";
 import { newsreader } from "@/lib/fonts/newsreader";
 import { ibmPlexSans } from "@/lib/fonts/ibmPlexSans";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
-import type { UserId } from "@/lib/ids";
 import {
   normalizeThemePreference,
   availableThemePreference,
@@ -77,7 +77,7 @@ export default async function RootLayout(
   ]);
   const [device, boardDocument, inboxDocument, ticketShellCandidate] = await firstScreenPromise;
   const batched = batchLayoutFlags
-    ? await resolveLayoutFlags(analyticsSession?.id ?? null, device.isMobile, [boardDocument, inboxDocument, ticketShellCandidate])
+    ? await resolveLayoutFlags(analyticsSession?.id as UserId | undefined ?? null, device.isMobile, [boardDocument, inboxDocument, ticketShellCandidate])
     : null;
   const phoneZoom = batched ? batched.phoneZoom : device.isMobile;
   const ticketShellEnabled = batched ? batched.ticketShellEnabled : true;

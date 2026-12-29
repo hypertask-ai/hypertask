@@ -13,7 +13,7 @@ export const POST = taskWriteRoute({
   schema: z.custom<Record<string, any>>(() => true),
   validationMessage: "Invalid request",
   allowNullBody: true,
-  prepare: (session) => loadSessionUserRecord(session.userId),
+  prepare: (session) => loadSessionUserRecord(session.userId as UserId),
   operation: async (body, userObj) => {
     const req = { body };
     try {

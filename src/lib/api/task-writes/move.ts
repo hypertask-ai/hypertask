@@ -37,7 +37,7 @@ const schema = z.custom<MoveTaskBody>((body) => {
 export const PUT = taskWriteRoute({
   schema,
   validationMessage: "Missing Required Information",
-  prepare: async (session) => ({ user: await loadSessionUserRecord(session.userId), session }),
+  prepare: async (session) => ({ user: await loadSessionUserRecord(session.userId as UserId), session }),
   operation: async ({ taskId, section_title, sectionId, ranking, projectId, agentId: requestedAgentId, expectedSectionId, expectedUpdatedAt }, { user: userObj, session }) => {
     try {
       const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId as AgentId | undefined, bodyAgentId: requestedAgentId });

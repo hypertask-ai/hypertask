@@ -1,7 +1,7 @@
 import type { ProjectId } from "@/lib/ids";
 
 export interface BoardGithubRepositoryMapping {
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   fullName: string;
   repositoryId: string | null;
   provenance: "legacy" | "installed";
@@ -66,7 +66,7 @@ export function resolveBoardGithubRepository(
 
   if (mapping.provenance === "legacy") {
     if (repository.isPrivate !== false) return null;
-    return mapping.projectId === 15 && mapping.installationId === null
+    return mapping.projectId === 15 as ProjectId && mapping.installationId === null
       ? mapping.projectId
       : null;
   }

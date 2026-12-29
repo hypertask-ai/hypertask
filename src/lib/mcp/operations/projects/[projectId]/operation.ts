@@ -44,7 +44,7 @@ export async function PATCH(
         { status: 400 }
       )
     }
-    const user = await loadSessionUserRecord(ctx.user.id)
+    const user = await loadSessionUserRecord(ctx.user.id as UserId)
     const result = await updateProject(projectId, body?.title, undefined, undefined, user, ctx.agentId, ctx.teamScope)
     if (result.status !== 200 || !('id' in result.json)) {
       const message = 'message' in result.json ? result.json.message : 'Unable to rename board'
