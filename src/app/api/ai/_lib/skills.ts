@@ -10,9 +10,9 @@ import {
 import { STRUCTURED_WRITING_STYLE } from "@/app/api/ai/_lib/writingSkills";
 
 type SkillContext = {
-  userId: UserId | number;
-  projectId?: ProjectId | number;
-  agentId?: AgentId | string | null;
+  userId: UserId;
+  projectId?: ProjectId;
+  agentId?: AgentId | null;
   teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null;
 };
 type SkillLookup = (

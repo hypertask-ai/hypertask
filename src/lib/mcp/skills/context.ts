@@ -1,4 +1,4 @@
-import type { ProjectId } from '@/lib/ids'
+import type { ProjectId, AgentId, UserId } from '@/lib/ids'
 import { parse } from 'node-html-parser'
 import { resolveSkills } from '@/app/api/ai/_lib/skills'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
@@ -10,7 +10,7 @@ export async function getMcpSkillContext(
   projectId: ProjectId | number,
   texts: string[],
 ) {
-  const context = { userId: ctx.user.id, projectId, agentId: ctx.agentId, teamScope: ctx.teamScope }
+  const context = { userId: ctx.user.id, projectId, agentId: ctx.agentId, teamScope: ctx.teamScope } as { userId: UserId; projectId: ProjectId; agentId: AgentId | null; teamScope: McpAuthContext['teamScope'] }
   const available = await prisma.aI_Skill.findMany({
     where: {
       enabled: true,

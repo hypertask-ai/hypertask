@@ -1,9 +1,9 @@
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { resolveAiModel as resolveLegacyAiModel } from "@/app/api/ai/_lib/modelProvider";
 import { getAiDefaultModelContext, resolveAutomaticAiModel } from "@/app/api/ai/_lib/byokKeys";
 import { configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
 import type { Project, Section, Team, User } from "@prisma/client";
-import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import {
@@ -142,7 +142,7 @@ export async function generateStatusUpdateReport({
     throw new StatusUpdateBoardNotFoundError("Board not found");
   }
 
-  const defaultContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ projectId: project.id, userId: userId }) : { haiku55Enabled: false, byok: undefined };
+  const defaultContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ projectId: project.id as ProjectId, userId: userId }) : { haiku55Enabled: false, byok: undefined };
   const systemModel = resolveSystemModel(
     "statusUpdates",
     project.team?.aiProviderSettings,

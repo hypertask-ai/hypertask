@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { withAgentScopeRequest, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
@@ -63,7 +64,7 @@ async function getComposer(request: NextRequest) {
         })),
       ),
     ]);
-    const defaultContext = await getAiDefaultModelContext({ trustedTeamId: project.teamId, userId: ctx.user.id }, undefined, storePlanId);
+    const defaultContext = await getAiDefaultModelContext({ trustedTeamId: project.teamId, userId: ctx.user.id as UserId }, undefined, storePlanId);
     const providersWithByok = new Set(
       providerCredentials
         .filter(
