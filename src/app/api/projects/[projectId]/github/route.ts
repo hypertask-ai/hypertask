@@ -27,7 +27,7 @@ async function handle(request: NextRequest, context: RouteContext, mutation: boo
   if (principal.status !== "allowed") return noStore({ error: "github_unavailable" }, 503);
   if (mutation && !isTrustedMutationOrigin(request)) return noStore({ error: "forbidden" }, 403);
   const { projectId: rawProjectId } = await context.params;
-  const projectId: ProjectId | number = /^[1-9][0-9]{0,9}$/.test(rawProjectId) ? Number(rawProjectId) : NaN;
+  const projectId = /^[1-9][0-9]{0,9}$/.test(rawProjectId) ? Number(rawProjectId) as ProjectId : NaN as ProjectId;
   if (!Number.isSafeInteger(projectId) || projectId > 2147483647) return noStore({ error: "not_found" }, 404);
   let selection: z.infer<typeof repositorySelectionSchema> | undefined;
   if (mutation) {
@@ -47,8 +47,8 @@ async function handle(request: NextRequest, context: RouteContext, mutation: boo
   }
   try {
     const settings = mutation
-      ? await saveBoardGithubRepositories(principal.userId as UserId, projectId as ProjectId, selection)
-      : await getBoardGithubSettings(principal.userId as UserId, projectId as ProjectId);
+      ? await saveBoardGithubRepositories(principal.userId as UserId, projectId, selection)
+      : await getBoardGithubSettings(principal.userId as UserId, projectId);
     return noStore(settings, 200);
   } catch (error) {
     if (error instanceof BoardGithubSettingsError) {

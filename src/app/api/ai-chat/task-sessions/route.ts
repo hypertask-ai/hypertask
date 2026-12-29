@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import { chatAudienceWhere } from "@/lib/agents/chatContentScope";
 import { checkRestRateLimit } from "@/lib/api/rateLimit";
 import type { UserId } from "@/lib/ids";
@@ -44,7 +45,7 @@ export async function GET(request: NextRequest) {
     const sessions = await prisma.chatSession.findMany({
       where: {
         userId: user.id,
-        ...chatAudienceWhere({ userId: user.id, agentId: currentUser?.agentId }),
+        ...chatAudienceWhere({ userId: user.id as UserId, agentId: currentUser?.agentId as AgentId | null | undefined }),
         taskId: parsedTaskId.data,
         messages: { some: {} },
       },

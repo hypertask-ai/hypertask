@@ -224,7 +224,7 @@ export default function GlobalProvider({
   const isApple = useDeviceContext();
   const mbl = useContext(MobileViewContext);
   const pathname = useShownPath(usePathname());
-  const firstScreen = useFirstScreenSurface(authenticatedUserId);
+  const firstScreen = useFirstScreenSurface(authenticatedUserId as UserId | null);
   const routeOwnsMobileChrome = Boolean(firstScreen);
   const ticketBarShown = useTicketBarShown();
   let boardShortcutLookup = boardFromFreshList;

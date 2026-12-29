@@ -1,3 +1,4 @@
+import type { ProjectId, SectionId } from "@/lib/ids";
 import { updateSection as writeSection } from "@/lib/api/typedClient";
 import { IProject, IProjectsAll, ISection, IUser } from "@/models/model";
 import type { IAgent } from "@/models/model";
@@ -378,8 +379,8 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
   };
 
   const updateProjectAutoAssignCaches = async (
-    projectId: number,
-    sectionId: number,
+    projectId: ProjectId,
+    sectionId: SectionId,
     autoAssignUserId: number | null,
     autoAssignAgentId: string | null,
   ) => {
@@ -415,7 +416,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
           : current,
       );
       updateManageColumnsAutoAssignCache(projectId, sectionId, autoAssignUserId, null);
-      await updateProjectAutoAssignCaches(projectId, sectionId, autoAssignUserId, null);
+      await updateProjectAutoAssignCaches(projectId as ProjectId, sectionId as SectionId, autoAssignUserId, null);
     } catch (error) {
       notifyError(error, { action: "update-column-auto-assign", fallback: "Unable to update column auto-assign" });
     }
@@ -438,7 +439,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
           : current,
       );
       updateManageColumnsAutoAssignCache(projectId, sectionId, null, autoAssignAgentId);
-      await updateProjectAutoAssignCaches(projectId, sectionId, null, autoAssignAgentId);
+      await updateProjectAutoAssignCaches(projectId as ProjectId, sectionId as SectionId, null, autoAssignAgentId);
     } catch (error) {
       notifyError(error, { action: "update-column-auto-assign", fallback: "Unable to update column auto-assign" });
     }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
+import type { UserId } from "@/lib/ids";
 import { projectDisplayDay } from "@/lib/firstScreen/display";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -32,7 +33,7 @@ const MobileTabBar = ({ currentUserId }: MobileTabBarProps) => {
   const openerDisabled = !hydrated;
   const dockRef = useRef<HTMLElement>(null);
   const dockOwner = useRef({});
-  const snapshot = useFirstScreenSurface(currentUserId);
+  const snapshot = useFirstScreenSurface(currentUserId as UserId);
   const [currentDay, setCurrentDay] = useState(() => snapshot ? projectDisplayDay(snapshot) : new Date().getDate());
   const { data: notificationCount } = useGetNotificationCount(currentUserId);
   const { navigateToBoard } = useAppShellSurfaceShortcuts({ listen: false });
