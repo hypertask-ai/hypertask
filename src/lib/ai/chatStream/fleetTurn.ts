@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 
 
 import prisma from "@/lib/prisma";
@@ -34,7 +34,7 @@ export async function routeAgentMention(state: StreamState, resolvedBody: ChatRe
   });
 
   if (mentionDecision.route) {
-    const routedBoardId = Number(body.default_context?.project_id);
+    const routedBoardId = Number(body.default_context?.project_id) as ProjectId;
     let routedAgent: { id: string; displayName: string } | null = null;
     if (await getAccessibleAgentBoard(routedBoardId, dbUser.id)) {
       const boardAgents = await getBoardAgentMembers(
@@ -61,7 +61,7 @@ export async function routeAgentMention(state: StreamState, resolvedBody: ChatRe
       state.observedModel = "fleet-agent";
       state.observedProvider = "hypertask";
       const fleet = await askFleetAgent({
-        agentId: routedAgent.id,
+        agentId: routedAgent.id as AgentId,
         question: resolvedBody.message,
         context: {
           boardId: routedBoardId,

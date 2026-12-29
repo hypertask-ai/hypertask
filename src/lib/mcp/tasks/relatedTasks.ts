@@ -19,7 +19,7 @@ const MAX_LIMIT = 25
 const MAX_QUERY_LENGTH = 2000
 
 export type RelatedTasksGetInput = {
-  taskId: TaskId | number | null
+  taskId: TaskId | null
   limit: number | null
   resolvedTaskId?: boolean
 }
@@ -31,7 +31,7 @@ export type RelatedTasksDependencies = {
 type RelatedTask = {
   ticketNumber: string
   title: string
-  projectId: ProjectId | number
+  projectId: ProjectId
   url: string
   score?: number
 }
@@ -90,7 +90,7 @@ function mapRelatedTask(row: TurbopufferTaskRow): RelatedTask {
   return {
     ticketNumber: row.ticketNumber,
     title: row.title,
-    projectId: row.projectId,
+    projectId: row.projectId as ProjectId,
     url: `https://app.hypertask.ai/detail/project-${row.projectId}/${row.uniqueIndex}`,
     score: row.$dist,
   }

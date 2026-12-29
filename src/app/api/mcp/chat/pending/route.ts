@@ -6,7 +6,7 @@ import { chatContentScopeWhere } from "@/lib/agents/chatContentScope";
 import prisma from "@/lib/prisma";
 import { agentChatContextPayload, readableAgentChatContextIds } from "@/lib/agents/chatContext";
 import { refreshAgentChatHeartbeat } from "@/lib/agents/chatHeartbeat";
-import type { UserId } from "@/lib/ids";
+import type { AgentId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
         { status: 401 },
       );
     }
-    const agentId = ctx.agentId;
+    const agentId = ctx.agentId as AgentId | null;
     if (!agentId) {
       return NextResponse.json(
         { success: false, error: "Agent Chat requires an agent token" },
@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
       `;
       if (agents.length !== 1) return { found: false, messages: [], readableContextIds: new Set<string>() };
       const agent = agents[0];
-      if (unanswered && !await refreshAgentChatHeartbeat(tx, agentId, ctx.user.id)) {
+      if (unanswered && !await refreshAgentChatHeartbeat(tx, agentId as AgentId, ctx.user.id as UserId)) {
         return { found: false, messages: [], readableContextIds: new Set<string>() };
       }
 

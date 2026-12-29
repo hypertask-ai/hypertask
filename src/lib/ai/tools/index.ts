@@ -4,6 +4,7 @@ import type { ToolSet } from "ai";
 import { AuthedUser, ToolExecutionRecorder } from "@/lib/ai/chatStream/types";
 import { ChatRequest, SendSse } from "@/lib/ai/chatStream/request";
 import { trackToolSetExecutions } from "@/lib/ai/tools/execution";
+import type { AgentId, UserId } from "@/lib/ids";
 
 import { createListAgentsTool } from "./listAgents";
 import { createAgentWebhookTool } from "./agentWebhook";
@@ -200,6 +201,6 @@ export function buildTools(
     tools,
     recordToolExecution,
     recordToolStart,
-    actingAgentId ? { agentId: actingAgentId, userId: user.id } : null
+    actingAgentId ? { agentId: actingAgentId as AgentId, userId: user.id as UserId } : null
   );
 }

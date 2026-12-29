@@ -9,7 +9,7 @@ import { getActiveEmptySectionSettingFromProject } from "@/utils/helperFunctions
 import { TOUR_IDS } from "@/lib/tours/types";
 import { isSettingsSectionId } from "./Modals/Settings/settingsNavigation";
 import { getLastFocusedTiptapEditor, putSnippetDraftHandoff, openSnippetPicker } from "@/lib/snippets";
-import type { UserId } from "@/lib/ids";
+import type { TaskId, UserId } from "@/lib/ids";
 import { timeQuickLogTaskUrl } from "@/lib/timeQuickLog";
 import { buildFullScreenChatPath } from "@/lib/aiChatDisplayMode";
 import { taskCommandHandlers } from "./taskCommandHandlers";
@@ -344,7 +344,7 @@ function dispatchCommandGroup2(context: Context, mode?: CommandMode, action?: st
       case CommandMode.GoToTimeThisTask:
         {
           const url = timeQuickLogTaskUrl(
-            inViewObject.taskId,
+            inViewObject.taskId as TaskId | null,
             inViewObject.taskProjectId,
             _currentProject?.id
           );
@@ -354,7 +354,7 @@ function dispatchCommandGroup2(context: Context, mode?: CommandMode, action?: st
       case CommandMode.LogTimeOnTask:
         {
           const url = timeQuickLogTaskUrl(
-            inViewObject.taskId,
+            inViewObject.taskId as TaskId | null,
             inViewObject.taskProjectId,
             _currentProject?.id
           );

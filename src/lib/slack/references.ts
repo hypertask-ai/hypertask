@@ -5,7 +5,7 @@ const TASK_URL_PATTERN =
   /\b(?:https?:\/\/)?app\.hypertask\.ai\/detail\/project-(\d+)\/(\d+)\b/g;
 
 export type SlackTaskUrlReference = {
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   uniqueIndex: number;
 };
 
@@ -19,7 +19,7 @@ export function extractSlackTaskReferences(text: string): SlackTaskReferences {
   const taskUrls = new Map<string, SlackTaskUrlReference>();
 
   for (const match of text.matchAll(TASK_URL_PATTERN)) {
-    const projectId = Number(match[1]);
+    const projectId = Number(match[1]) as ProjectId;
     const uniqueIndex = Number(match[2]);
     if (!Number.isSafeInteger(projectId) || !Number.isSafeInteger(uniqueIndex)) {
       continue;
@@ -35,8 +35,8 @@ export function hasSlackTaskReferences(refs: SlackTaskReferences): boolean {
 }
 
 export function filterSlackTaskIdsForTeam(
-  tasks: Array<{ id: number; project: { teamId: TeamId | string | null } }>,
-  teamId: TeamId | string,
+  tasks: Array<{ id: number; project: { teamId: TeamId | null } }>,
+  teamId: TeamId,
 ): number[] {
   return tasks
     .filter((task) => task.project.teamId === teamId)
