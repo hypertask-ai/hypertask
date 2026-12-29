@@ -223,7 +223,7 @@ export async function createAgentForUser(
       }
       if (enabled) {
         const ownerTeamBoard = await tx.project.findFirst({
-          where: { id: projectId, status: 'Normal', team: ownerTeamWhere(user.id) },
+          where: { id: projectId, status: 'Normal', team: ownerTeamWhere(user.id as UserId) },
           select: { id: true },
         })
         if (!ownerTeamBoard) {
