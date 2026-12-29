@@ -72,7 +72,7 @@ export const addMemberController = async (
   actingAgentId?: string | null,
   teamScope?: SessionUser["teamScope"],
 ) => {
-  if ((await unverifiedEmailAccount(userId)) !== "allowed") return { status: 403, json: { message: "Please confirm your email before inviting people." } };
+  if ((await unverifiedEmailAccount(userId as UserId)) !== "allowed") return { status: 403, json: { message: "Please confirm your email before inviting people." } };
   try {
     const currentProject = await prisma.project.findFirst({
       where: {

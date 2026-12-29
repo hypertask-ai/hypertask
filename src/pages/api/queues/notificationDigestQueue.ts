@@ -66,7 +66,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         .json({ ok: true, sent: false, reason: "board muted" });
     }
 
-    if (await accountNotificationsBlocked(userId)) {
+    if (await accountNotificationsBlocked(userId as UserId)) {
       if (!releaseFirst) await clearDigestWindow(userId, taskId);
       return res
         .status(200)

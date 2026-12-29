@@ -2,7 +2,7 @@ import type { UserId, AgentId, ProjectId, TaskId, SectionId } from '@/lib/ids'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { persistBoardWebhookEvent } from './outbox'
 import type { WebhookDelivery, WebhookTaskStatus } from './events'
-import { enqueueTaskCreated, processAnalyticsIntentSoon, type CreationChannel } from '../../telemetry/savedWork'
+import { enqueueTaskCreated, processAnalyticsIntentSoon, type CreationChannel, type SavedWorkActor } from '../../telemetry/savedWork'
 
 
 type TaskCreatedDb = Pick<Prisma.TransactionClient, "agent" | "project" | "task" | "comment" | "chatSession" | "agentRun"> & {
@@ -85,7 +85,7 @@ async function createTaskWithOutbox<T>(
         data: { firstRealTaskCreatedAt: new Date() },
       })
     }
-    const analyticsKey = await enqueueTaskCreated(tx, created.taskId, { userId: actor.userId, agentId: actor.agentId ?? analyticsAgentId }, channel)
+    const analyticsKey = await enqueueTaskCreated(tx, created.taskId as TaskId, { userId: actor.userId, agentId: actor.agentId ?? analyticsAgentId } as SavedWorkActor, channel)
     return { analyticsKey, result: created.result, boardWebhookDeliveryIds }
   })
   processAnalyticsIntentSoon(committed.analyticsKey)

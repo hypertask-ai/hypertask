@@ -5,11 +5,11 @@ import prisma from "@/lib/prisma";
 import { AGENT_TASK_RUN_EXPIRE_AFTER_MS, NONTERMINAL_AGENT_RUN_STATUSES } from "./model";
 import { stopAgentRuns, type StoppedAgentRuns } from "./stopRuns";
 
-export async function closeTaskAgentRuns(tx: Prisma.TransactionClient, taskId: TaskId | number, userId: UserId | number, now = new Date()): Promise<StoppedAgentRuns> {
+export async function closeTaskAgentRuns(tx: Prisma.TransactionClient, taskId: TaskId, userId: UserId, now = new Date()): Promise<StoppedAgentRuns> {
   return stopAgentRuns(tx, { taskId }, now);
 }
 
-export async function releaseRevokedAgentWork(tx: Pick<Prisma.TransactionClient, "agentRun" | "taskLease">, agentId: AgentId | string, userId: UserId | number, now = new Date()): Promise<{ closedRuns: number; clearedLeases: number }> {
+export async function releaseRevokedAgentWork(tx: Pick<Prisma.TransactionClient, "agentRun" | "taskLease">, agentId: AgentId, userId: UserId, now = new Date()): Promise<{ closedRuns: number; clearedLeases: number }> {
   const { count: closedRuns } = await tx.agentRun.updateMany({
     where: { agentId, status: { in: NONTERMINAL_AGENT_RUN_STATUSES } },
     data: { status: "STOPPED", stoppedById: null, lastActivityAt: now },
