@@ -6,6 +6,7 @@ import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 
+import type { UserId } from '@/lib/ids'
 import { getFeaturePageWarnings } from '@/lib/mcp/featureCatalog'
 import { storedPageContentType } from '@/utils/controllers/pages/standaloneContent'
 import { buildFieldError } from '@/lib/mcp/fieldError'
@@ -270,7 +271,7 @@ export async function POST(request: NextRequest) {
     )
 
     const warnings = ctx.agentId
-      ? await getFeaturePageWarnings(response.page.title, ctx.user.id).catch((error: unknown) => {
+      ? await getFeaturePageWarnings(response.page.title, ctx.user.id as UserId).catch((error: unknown) => {
           console.warn('[mcp-pages-create] feature page warnings failed', { errorName: error instanceof Error ? error.name : 'unknown' })
           return []
         })

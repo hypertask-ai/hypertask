@@ -14,7 +14,7 @@ export function isUnverifiedStraightBoardAccount(user: AccountVerification | nul
   return !user.emailVerified && !user.UserSetting?.isVerified;
 }
 
-export async function unverifiedEmailAccount(userId: UserId | number) {
+export async function unverifiedEmailAccount(userId: UserId) {
   try {
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -26,7 +26,7 @@ export async function unverifiedEmailAccount(userId: UserId | number) {
   }
 }
 
-export async function accountNotificationsBlocked(userId: UserId | number) {
+export async function accountNotificationsBlocked(userId: UserId) {
   try {
     const user = await prisma.user.findUnique({
       where: { id: userId },

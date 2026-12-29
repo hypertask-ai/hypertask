@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
         db: prisma,
         sessionId: body.session_id,
         messageId: body.user_message_id,
-        userId: dbUser.id,
+        userId: dbUser.id as UserId,
         content: body.message,
       });
       if (nativeTurnPersistence === "conflict") {
@@ -143,7 +143,7 @@ export async function POST(request: NextRequest) {
         db: prisma,
         sessionId: body.session_id,
         messageId: body.assistant_message_id,
-        userId: dbUser.id,
+        userId: dbUser.id as UserId,
       });
       if (replay.status === "conflict") {
         return createSseErrorResponse(

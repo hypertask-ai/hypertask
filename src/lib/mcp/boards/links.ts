@@ -1,3 +1,4 @@
+import type { Project } from "@prisma/client"
 import type { ProjectId } from "@/lib/ids"
 
 export function mcpPublicBaseUrl(): string {
@@ -7,12 +8,12 @@ export function mcpPublicBaseUrl(): string {
   )
 }
 
-export function buildMcpBoardUrl(projectId: ProjectId | number): string {
+export function buildMcpBoardUrl(projectId: ProjectId): string {
   const base = mcpPublicBaseUrl().replace(/\/$/, '')
   return `${base}/project?id=${projectId}`
 }
 
-export function buildMcpTaskUrl(projectId: ProjectId | number, uniqueIndex: number): string {
+export function buildMcpTaskUrl(projectId: Project["id"], uniqueIndex: number): string {
   const base = mcpPublicBaseUrl().replace(/\/$/, '')
   return `${base}/detail/project-${projectId}/${uniqueIndex}`
 }

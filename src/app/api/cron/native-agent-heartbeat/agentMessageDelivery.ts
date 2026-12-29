@@ -40,8 +40,8 @@ export async function deliverAgentMessageNotification({
 }: {
   db: NotificationDb;
   assistantMessageId: string;
-  userId: UserId | number;
-  agentId: AgentId | string;
+  userId: UserId;
+  agentId: AgentId;
   content: string;
   redisClient?: DeliveryRedis;
 }): Promise<"created" | "existing" | "busy"> {

@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { validateProjectAccess } from "@/lib/mcp/tasks/services";
@@ -18,7 +19,7 @@ export function createListCustomFieldsTool(context: ToolContext) {
       }),
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_list_custom_fields");
-        const access = await validateProjectAccess(input.project_id, user.id);
+        const access = await validateProjectAccess(input.project_id as ProjectId, user.id as UserId);
         if (access.error) {
           return { success: false, error: access.error.message };
         }

@@ -1,4 +1,4 @@
-import type { CommentId } from "@/lib/ids";
+import type { CommentId, TaskId } from "@/lib/ids";
 import { verifyTaskAttachmentLinks } from "@/lib/storage/verifyTaskAttachmentLinks";
 import { assertUploadAllowedForProject, isPlanLimitsEnabled, isPlanLimitReachedError } from "@/lib/planLimits";
 import { tool } from "ai";
@@ -291,9 +291,9 @@ export function createAttachFilesTool(context: ToolContext) {
             const created = planLimitContext
               ? await prisma.$transaction(async (tx) => {
                   await verifyTaskAttachmentLinks(tx, [url], {
-                    taskId: task.id,
+                    taskId: task.id as TaskId,
                     newlyUploadedSources: [url],
-                    ...(commentId !== null ? { commentId } : {}),
+                    ...(commentId !== null ? { commentId } as { commentId: CommentId } : {}),
                   }, planLimitContext);
                   return tx.attachment.create(createArgs);
                 }, { timeout: 10_000 })

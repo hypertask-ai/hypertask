@@ -266,7 +266,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const access = await validateProjectAccess(projectId, user.id, ctx.agentId, ctx.teamScope)
+    const access = await validateProjectAccess(projectId as ProjectId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope)
     if (access.error) {
       return NextResponse.json(
         { success: false, error: access.error.message },

@@ -380,10 +380,10 @@ async function createManifestBoardAtomically(
       deliveryIds.push(...await persistTaskCreatedWebhook(tx, {
         id: created.id, ticketNumber: created.ticketNumber, projectId,
         title: created.title, status: 'Normal', dueDate: created.dueDate,
-        startDate: created.startDate, sectionId: section.id, section: section.section_title,
+        startDate: created.startDate, sectionId: section.id as SectionId, section: section.section_title,
         priority: created.priority,
       }, userId, creation.agentId ?? null))
-      analyticsKeys.push(await enqueueTaskCreated(tx, created.id, actor, creation.channel))
+      analyticsKeys.push(await enqueueTaskCreated(tx, created.id as TaskId, actor, creation.channel))
       tasks.push({
         id: created.id, ticketNumber: created.ticketNumber ?? undefined,
         uniqueIndex: index + 1, projectId, title: created.title, sectionId: section.id as SectionId,

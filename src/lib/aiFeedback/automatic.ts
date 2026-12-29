@@ -15,7 +15,7 @@ function answerIsExpected(status: number): boolean {
   return status === 404 || status === 409
 }
 
-function fileAutomaticFeedback(input: AutomaticFeedbackInput, userId?: UserId | number) {
+function fileAutomaticFeedback(input: AutomaticFeedbackInput, userId?: UserId) {
   const report = { ...input, category: input.category ?? (input.status === 401 ? 'auth_failed' : input.errorCode === 'empty-tools-list' ? 'empty_result' : 'call_failed') }
   for (const field of ['tool', 'client', 'errorCode', 'field'] as const) {
     if (!automaticFeedbackSchema.shape[field].safeParse(report[field]).success) delete report[field]
@@ -23,7 +23,7 @@ function fileAutomaticFeedback(input: AutomaticFeedbackInput, userId?: UserId | 
   return import('./report').then(({ fileAiFeedback }) => fileAiFeedback(report, userId, { origin: 'automatic' })).catch((error: unknown) => warnFeedbackFailure('automatic report failed', error))
 }
 
-export function queueAiFeedback(input: AutomaticFeedbackInput, userId?: UserId | number): void {
+export function queueAiFeedback(input: AutomaticFeedbackInput, userId?: UserId): void {
   try {
     waitUntil(fileAutomaticFeedback(input, userId))
   } catch (error) {
@@ -69,17 +69,17 @@ export function queueRestFailure(request: Request, status: number, auth?: McpAut
   const tool = feedbackRouteTemplate(pathname)
   const cli = /^(?:hypertask-cli|hypertask|htz)\//i.test(request.headers.get('user-agent') ?? '')
   const input: AiFeedbackInput = { surface: cli ? 'cli' : 'api', ...(cli ? { client: 'hypertask-cli' } : {}), tool, status, errorCode: 'http-server-error' }
-  if (auth) queueAiFeedback(input, auth.user.id)
+  if (auth) queueAiFeedback(input, auth.user.id as UserId)
   else {
     try {
       waitUntil(import('@/lib/mcp/auth').then(async ({ validateMcpAuth }) => {
         const { NextRequest } = await import('next/server')
         const ctx = await validateMcpAuth(new NextRequest(request.url, { headers: request.headers }))
-        if (ctx) queueAiFeedback(input, ctx.user.id)
+        if (ctx) queueAiFeedback(input, ctx.user.id as UserId)
         else if (!request.headers.has('Authorization')) {
           const { getSessionUser } = await import('@/lib/auth/getSessionUser')
           const session = await getSessionUser(request.headers)
-          if (session) queueAiFeedback(input, session.userId)
+          if (session) queueAiFeedback(input, session.userId as UserId)
         }
       }).catch((error: unknown) => warnFeedbackFailure('REST failure report failed', error)))
     } catch (error) {
@@ -128,7 +128,7 @@ function feedbackErrorDetails(value: unknown, depth = 0): Pick<AutomaticFeedback
   }
 }
 
-function deferAutomaticFeedback(key: string, input: AutomaticFeedbackInput, userId?: UserId | number): void {
+function deferAutomaticFeedback(key: string, input: AutomaticFeedbackInput, userId?: UserId): void {
   try {
     waitUntil(deferFailure(key, () => fileAutomaticFeedback(input, userId)))
   } catch (error) {
@@ -136,7 +136,7 @@ function deferAutomaticFeedback(key: string, input: AutomaticFeedbackInput, user
   }
 }
 
-export function observeFeedbackTools(tools: readonly PortableTool[], userId: UserId | number): PortableTool[] {
+export function observeFeedbackTools(tools: readonly PortableTool[], userId: UserId): PortableTool[] {
   return tools.map((tool) => ({
     ...tool,
     execute: async (args, token, invocation) => {

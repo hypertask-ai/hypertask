@@ -41,7 +41,7 @@ async function readResult(response: Response): Promise<InternalTaskWriteResult> 
 
 const USER_NOT_FOUND: InternalTaskWriteResult = { ok: false, status: 404, data: { message: 'User not found' } }
 
-export async function archiveTaskAsSession(ctx: InternalTaskWriteContext, taskId: TaskId | number): Promise<InternalTaskWriteResult> {
+export async function archiveTaskAsSession(ctx: InternalTaskWriteContext, taskId: TaskId): Promise<InternalTaskWriteResult> {
   const cookie = await sessionCookieFor(ctx)
   if (!cookie) return USER_NOT_FOUND
   const baseUrl = appBaseUrl()
@@ -54,7 +54,7 @@ export async function archiveTaskAsSession(ctx: InternalTaskWriteContext, taskId
   return readResult(response)
 }
 
-export async function trashTaskAsSession(ctx: InternalTaskWriteContext, taskId: TaskId | number): Promise<InternalTaskWriteResult> {
+export async function trashTaskAsSession(ctx: InternalTaskWriteContext, taskId: TaskId): Promise<InternalTaskWriteResult> {
   const cookie = await sessionCookieFor(ctx)
   if (!cookie) return USER_NOT_FOUND
   const baseUrl = appBaseUrl()

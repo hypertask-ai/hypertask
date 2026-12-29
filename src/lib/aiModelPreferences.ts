@@ -36,14 +36,14 @@ function asRecord(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-function normalizeTeamId(teamId: TeamId | string | number | null | undefined) {
+function normalizeTeamId(teamId: TeamId | null | undefined) {
   if (teamId === null || teamId === undefined) return null;
   const normalized = String(teamId).trim();
   return normalized || null;
 }
 
 export const teamAiFeatureModelsQueryKey = (
-  teamId: TeamId | string | number | null | undefined,
+  teamId: TeamId | null | undefined,
   haiku55Enabled: boolean,
   haikuDefaultEnabled: boolean,
 ) => [
@@ -56,7 +56,7 @@ export const teamAiFeatureModelsQueryKey = (
 export function getAiModelPreferenceIds(
   preferences: TAiModelPreferences | null | undefined,
   surface: TAiModelPreferenceSurface,
-  teamId: TeamId | string | number | null | undefined,
+  teamId: TeamId | null | undefined,
 ) {
   const storedPreferences = asRecord(preferences);
   const normalizedTeamId = normalizeTeamId(teamId);
@@ -80,7 +80,7 @@ export function getAiModelPreferenceIds(
 export function mergeAiModelPreferenceUpdates(
   preferences: TAiModelPreferences | null | undefined,
   updates: TAiModelPreferencesBySurface,
-  teamId?: TeamId | string | number | null,
+  teamId?: TeamId | null,
 ): TAiModelPreferences {
   const storedPreferences = asRecord(preferences) ?? {};
   const normalizedTeamId = normalizeTeamId(teamId);

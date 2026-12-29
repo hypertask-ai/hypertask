@@ -26,10 +26,10 @@ export interface TaskDetail {
     description: string;
     descriptionJson?: unknown;
     section: string;
-    sectionId: SectionId | number;
+    sectionId: SectionId;
     boardId: number;
     boardTitle: string;
-    projectId: ProjectId | number;
+    projectId: ProjectId;
     status: 'Normal' | 'Archive' | 'Deleted';
     priority?: {
         id: string;

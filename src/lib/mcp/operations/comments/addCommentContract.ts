@@ -42,7 +42,7 @@ export type AddCommentResponse = {
     text: string
     createdAt: string
     editedAt: string | null
-    editedBy: { userId: UserId | number; agentId: AgentId | string | null; isAgent?: true } | null
+    editedBy: { userId: UserId; agentId: AgentId | null; isAgent?: true } | null
     creatorId?: number
     agent?: McpAgentSummary
     agent_display_name?: string
