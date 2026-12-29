@@ -3,7 +3,6 @@ import { getJson } from "@/lib/httpClient";
 import { useQuery } from "@tanstack/react-query";
 import { useRecoilValue } from "@/lib/state";
 import { currentProjectAtom, currentUserAtom } from "@/store";
-import type { TeamId } from "@/lib/ids";
 import type { ITeam } from "@/models/model";
 import { deriveTeamBilling } from "@/lib/deriveCurrentBoardBilling";
 import { getLastBoardTeam } from "@/lib/lastBoardTeam";
