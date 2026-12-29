@@ -130,50 +130,46 @@ async function generateAndStoreTaskSummaryWithLease(
   taskId: TaskId,
   options: { force?: boolean; agentId?: AgentId | null },
 ) {
-  const staleMarker = await readTaskSummaryStaleMarker(taskId as TaskId);
-  const owner = await prisma.task.findUnique({
-    where: { id: taskId },
-    select: { userId: true },
-  });
-  if (!owner) return null;
-
-  const task = await prisma.task.findUnique({
-    relationLoadStrategy: "join",
-    where: { id: taskId },
-    select: {
-      id: true,
-      userId: true,
-      agentId: true,
-      projectId: true,
-      title: true,
-      ticketNumber: true,
-      project: {
-        select: {
-          teamId: true,
-          team: { select: { aiProviderSettings: true } },
+  const [staleMarker, task] = await Promise.all([
+    readTaskSummaryStaleMarker(taskId as TaskId),
+    prisma.task.findUnique({
+      relationLoadStrategy: "join",
+      where: { id: taskId },
+      select: {
+        id: true,
+        userId: true,
+        agentId: true,
+        projectId: true,
+        title: true,
+        ticketNumber: true,
+        project: {
+          select: {
+            teamId: true,
+            team: { select: { aiProviderSettings: true } },
+          },
+        },
+        description_: { select: { content: true } },
+        Task_Summary: {
+          take: 1,
+          select: { content: true },
+        },
+        comments: {
+          ...({ where: { activity: { equals: Prisma.DbNull } } }),
+          orderBy: { createdAt: "desc" },
+          take: MAX_COMMENT_SOURCES,
+          select: {
+            id: true,
+            text: true,
+            activity: true,
+            createdAt: true,
+            agentDisplayName: true,
+            agent: { select: { displayName: true } },
+            creator: { select: { displayName: true, email: true } },
+          },
         },
       },
-      description_: { select: { content: true } },
-      Task_Summary: {
-        take: 1,
-        select: { content: true },
-      },
-      comments: {
-        ...({ where: { activity: { equals: Prisma.DbNull } } }),
-        orderBy: { createdAt: "desc" },
-        take: MAX_COMMENT_SOURCES,
-        select: {
-          id: true,
-          text: true,
-          activity: true,
-          createdAt: true,
-          agentDisplayName: true,
-          agent: { select: { displayName: true } },
-          creator: { select: { displayName: true, email: true } },
-        },
-      },
-    },
-  });
+    }),
+  ]);
 
   if (!task) return null;
 
