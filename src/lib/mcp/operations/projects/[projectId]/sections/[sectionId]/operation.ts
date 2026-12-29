@@ -17,7 +17,7 @@ export interface SectionListItem {
   id: number
   section_title: string
   name?: string
-  projectId: ProjectId | number
+  projectId: ProjectId
   visibility: boolean
   deleted: boolean
   ranking: string

@@ -21,13 +21,13 @@ export async function setTaskWaitingOn({
   agentId,
   teamScope,
 }: {
-  taskId: TaskId | number;
-  userId?: UserId | number | null;
-  waitingAgentId?: AgentId | string | null;
-  blockerCommentId?: CommentId | number | null;
+  taskId: TaskId;
+  userId?: UserId | null;
+  waitingAgentId?: AgentId | null;
+  blockerCommentId?: CommentId | null;
   reason?: string | null;
   currentUser: { id: number };
-  agentId?: AgentId | string | null;
+  agentId?: AgentId | null;
   teamScope?: AgentTokenTeamScope | null;
 }) {
 
