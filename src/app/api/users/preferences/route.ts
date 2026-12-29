@@ -52,6 +52,11 @@ const MAX_CALENDAR_VIEW_WRITE_ATTEMPTS = 3;
 
 class InvalidCalendarViewsOperationError extends Error {}
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 async function getCurrentUserFromCookies() {
   try {
     const cookieStore = await cookies();
@@ -138,12 +143,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const modelReset = await ensureHtpr7038ModelReset(user.id);
+    const userId = user.id;
+    const [modelResetResult, bodyReadResult] = await Promise.allSettled([
+      ensureHtpr7038ModelReset(userId),
+      readJsonBody<Record<string, unknown>>(request, {
+        invalidJson: () => NextResponse.json({ success: false, error: "Invalid JSON" }, { status: 400 }),
+        invalidObject: () => NextResponse.json({ success: false, error: "Invalid preferences" }, { status: 400 }),
+      }),
+    ]);
+    const modelReset = settledValue(modelResetResult);
     let body: Record<string, unknown>;
-    const bodyResult = await readJsonBody<Record<string, unknown>>(request, {
-      invalidJson: () => NextResponse.json({ success: false, error: "Invalid JSON" }, { status: 400 }),
-      invalidObject: () => NextResponse.json({ success: false, error: "Invalid preferences" }, { status: 400 }),
-    });
+    const bodyResult = settledValue(bodyReadResult);
     if (!bodyResult.ok) return bodyResult.response;
     body = bodyResult.body;
 

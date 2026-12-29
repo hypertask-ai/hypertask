@@ -26,6 +26,7 @@ import {
   useTimerNow,
 } from "@/hooks/Task Detail/useTimeTracking";
 import { formatElapsed, hoursMinutesToMinutes } from "@/lib/timeDuration";
+import type { TaskId } from "@/lib/ids";
 import {
   shouldHydrateTimeQuickLog,
   timeQuickLogRequestKey,
@@ -215,7 +216,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   );
   const quickAddRequestKey = timeQuickLogRequestKey(
     entryBoard,
-    task,
+    task as `${TaskId}` | undefined,
     quickAdd
   );
 

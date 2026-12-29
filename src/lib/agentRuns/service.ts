@@ -554,7 +554,7 @@ export async function createAgentRunActivity(
     access: principal,
     id: crypto.randomUUID(),
     runId: run.id,
-    agentId: run.agentId,
+    agentId: run.agentId as AgentId,
     context: activityRunContext(run),
     idempotencyKey,
     createdAt: now,
@@ -695,11 +695,11 @@ export async function selectAgentRunActivity(
 
   const selectionInput: AgentRunSelectionPersistenceInput = {
     runId: run.id,
-    agentId: run.agentId,
+    agentId: run.agentId as AgentId,
     activityId: activity.id,
     context: activityRunContext(run),
     option,
-    selectedById: principal.userId,
+    selectedById: principal.userId as UserId,
     selectedAt: now,
   };
   if (run.task) {

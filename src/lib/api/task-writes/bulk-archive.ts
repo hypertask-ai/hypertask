@@ -77,7 +77,7 @@ export const POST = taskWriteRoute({
       const recurring = result.changed.filter((task) => task.recurrence);
       for (let offset = 0; offset < recurring.length; offset += 5) {
         const outcomes = await Promise.allSettled(recurring.slice(offset, offset + 5).map((task) =>
-          spawnNextRecurrence(task.id, task.dueDate, user.id, null),
+          spawnNextRecurrence(task.id as TaskId, task.dueDate, user.id, null),
         ));
         for (const outcome of outcomes) if (outcome.status === "rejected") console.error("Bulk archive recurrence failed", outcome.reason);
       }

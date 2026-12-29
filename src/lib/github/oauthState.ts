@@ -21,9 +21,9 @@ export type GithubInstallState = {
   issuedAt: number;
   nonce: string;
   phase: GithubInstallPhase;
-  projectId: ProjectId | number;
-  teamId: TeamId | string;
-  userId: UserId | number;
+  projectId: ProjectId;
+  teamId: TeamId;
+  userId: UserId;
   version: 1;
 };
 

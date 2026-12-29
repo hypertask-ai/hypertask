@@ -67,7 +67,7 @@ export async function allowAgentSelfJoin(
           id: projectId,
           status: 'Normal',
           teamId: pinnedTeamId ?? { not: null },
-          team: ownerTeamWhere(userId),
+          team: ownerTeamWhere(userId as UserId),
           OR: [
             { ownerId: userId },
             { members: { some: { userId, status: 'Accepted', agentId: null, role: 'Admin' } } },

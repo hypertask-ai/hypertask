@@ -111,7 +111,7 @@ const measuredSizes = planLimitContext && method === "POST"
                 urlData.TaskId === existingUrl.TaskId
             )
         )
-        .map((urlData: IUrl) => urlRowData(urlData, { commentId }));
+        .map((urlData: IUrl) => urlRowData(urlData, { commentId } as { commentId: CommentId }));
 
       if (newUrlsToAdd.length > 0) {
         await db.url.createMany({

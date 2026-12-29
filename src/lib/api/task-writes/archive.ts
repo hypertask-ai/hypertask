@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { AgentId, UserId } from "@/lib/ids";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -39,7 +39,7 @@ const route = taskWriteRoute({
     const signedSession = verifySession(request.cookies ? request.cookies[SESSION_COOKIE] : parseCookies(request.headers.get("cookie") ?? "").get(SESSION_COOKIE));
 
     const actingAgent = resolveActingAgent({
-      sessionAgentId: signedSession?.agentId ?? null,
+      sessionAgentId: signedSession?.agentId as AgentId | undefined ?? null,
       bodyAgentId: agentId,
     });
     if (!actingAgent.ok) {

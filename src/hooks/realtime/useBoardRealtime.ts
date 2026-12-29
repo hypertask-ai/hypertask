@@ -36,7 +36,7 @@ export function useBoardRealtime(
   options?: { accountId?: UserId },
 ): void {
   const queryClient = useQueryClient();
-  const seeded = Boolean(getBoardDocument(useFirstScreenSurface(options?.accountId), options?.accountId ?? 0, projectId));
+  const seeded = Boolean(getBoardDocument(useFirstScreenSurface(options?.accountId), options?.accountId ?? 0 as UserId, projectId));
   const wasConnected = useRef(false);
   const hasSubscribedOnce = useRef(false);
   const skipFirstSubscription = () => {
