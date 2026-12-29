@@ -1,6 +1,7 @@
+import type { ProjectId } from "@/lib/ids";
 import type { ShippedTicket } from "./entries";
 
-export const DIGEST_PROJECT_ID = 15;
+export const DIGEST_PROJECT_ID = 15 as ProjectId;
 const NO_FLAG_SECTION_TITLE = "No Flag";
 export const RELEASE_SECTION_TITLES = ["Flag: Everyone", NO_FLAG_SECTION_TITLE];
 export const REVERTED_SECTION_TITLES = ["Flag: Off"];

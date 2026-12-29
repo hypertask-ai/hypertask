@@ -1,5 +1,6 @@
 "use client";
 
+import type { TaskId } from "@/lib/ids";
 import { ExternalLink, Lightbulb } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -19,7 +20,7 @@ const AgentRunActivityRow = ({
   taskId,
 }: {
   activity: SerializedAgentRunActivity;
-  taskId: number;
+  taskId: TaskId;
 }) => {
   const queryClient = useQueryClient();
   const [pendingValue, setPendingValue] = useState<string | null>(null);

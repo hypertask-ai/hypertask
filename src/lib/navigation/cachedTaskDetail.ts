@@ -76,13 +76,13 @@ export function openSavedComposeTask(fastOpen: boolean, openCached: () => boolea
 
 export function cachedTaskDetailLocation(
   pathname: string | null,
-  accountId: UserId | number | null,
+  accountId: UserId | null,
   state: { cachedTaskDetail?: CachedTaskDetailLocation } | null,
 ): CachedTaskDetailLocation | undefined {
   const location = state?.cachedTaskDetail;
   if (!location || accountId === null || location.accountId !== accountId) return;
   if (pathname !== `/detail/project-${location.projectId}/${location.uniqueIndex}`) return;
-  if (isBoardRevocationTombstoned(accountId as UserId, location.projectId)) return;
+  if (isBoardRevocationTombstoned(accountId, location.projectId)) return;
   return location;
 }
 
