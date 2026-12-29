@@ -44,8 +44,13 @@ const loadPreview = async (
   db: Pick<Prisma.TransactionClient, "notification" | "section">,
   now: Date
 ) => {
-  const jevOn = await isFeatureEnabled(HTPR_9045_JEV_INBOX_TRIAGE_FLAG, userId);
-  const notifications = await loadActiveInboxZeroNotifications(userId, db, undefined, Boolean(rules.safeUpdates) || jevOn);
+  const jevOnPromise = isFeatureEnabled(HTPR_9045_JEV_INBOX_TRIAGE_FLAG, userId);
+  const loadNotifications = (includeContext: boolean) =>
+    loadActiveInboxZeroNotifications(userId, db, undefined, includeContext);
+  const [jevOn, notifications] = await Promise.all([
+    jevOnPromise,
+    rules.safeUpdates ? loadNotifications(true) : jevOnPromise.then(loadNotifications),
+  ]);
   const doneTitlesByProject = await loadInboxZeroDoneTitlesByProject(
     notifications,
     db
