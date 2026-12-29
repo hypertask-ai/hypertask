@@ -1,8 +1,7 @@
-import type { UserId } from '@/lib/ids';
+import type { AgentId, UserId } from '@/lib/ids';
 import type { Prisma } from '@prisma/client';
 import { withAgentScopeRequest, prepareAgentScope, agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
-import type { AgentId } from "@/lib/ids";
 import { userCanAccessTask } from "@/utils/controllers/tasks/assertTaskAccess";
 import prisma from "@/lib/prisma";
 import createEstimateActivity from "@/utils/controllers/activities/createEstimateActivity";
