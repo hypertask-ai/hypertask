@@ -31,10 +31,10 @@ export function useBoardPayloadHydration({
     let retryTimer: ReturnType<typeof setTimeout> | undefined
     ;(async () => {
       try {
-        const warm = queryClient.getQueryData(BOARD_TASKS_KEY(proj.id, user.id))
+        const warm = queryClient.getQueryData(BOARD_TASKS_KEY(proj.id as ProjectId, user.id as UserId))
         if (isBoardTasksPayload(warm)) discardEarlyBoardBootstrap(user.id as UserId, proj.id as ProjectId, "boardTasks")
         const boardPayload = isBoardTasksPayload(warm) ? warm : await fetchBoardTasks(proj.id, user.id)
-        queryClient.setQueryData(BOARD_TASKS_KEY(proj.id, user.id), boardPayload)
+        queryClient.setQueryData(BOARD_TASKS_KEY(proj.id as ProjectId, user.id as UserId), boardPayload)
         queryClient.setQueryData<IProjectsAll>(PROJECTS_ALL_QUERY_KEY, (old) => hydrateCachedBoard(old, proj.id, boardPayload))
         delete hydrationRetryAttemptsRef.current[proj.id]
         setHydrationFailedProjectId((failedId) => failedId === proj.id ? null : failedId)

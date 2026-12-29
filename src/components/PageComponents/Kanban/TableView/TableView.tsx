@@ -1,5 +1,6 @@
 "use client";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
+import type { UserId } from "@/lib/ids";
 import { TableViewProps, TABLE_GRID_CLASS, isTaskRow, SECTION_CAP } from "./tableViewShared";
 export { renderAssigneeAvatars } from "./tableViewShared";
 
@@ -234,7 +235,7 @@ const TableView = ({
   const {
   renderTaskRow,
   } = createTableRowRenderer({
-    snapshot: useFirstScreenSurface(currentUser?.id),
+    snapshot: useFirstScreenSurface(currentUser?.id as UserId | undefined),
     tagGroupingActive,
     selectedIndex, dragOverSectionId, currentProjectSectionIds, sortState, openTask,
     customFieldBySortColumn, frozenColumnOffset, getTicketText, _currentProject, sectionTitleBySid,

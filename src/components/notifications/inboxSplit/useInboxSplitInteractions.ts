@@ -9,6 +9,7 @@ import { useBulkActions } from "@/hooks/MultiPages/useBulkActions";
 import { usePrefetchInboxTaskDetail } from "@/hooks/Inbox/usePrefetchInboxTaskDetail";
 import useUpdateInView from "@/hooks/Inbox/useUpdateInView";
 import { inboxDataQueryKey } from "@/hooks/Inbox/useGetNotifications";
+import type { UserId } from "@/lib/ids";
 import { inboxConfig } from "@/lib/configs/inbox.config";
 import { reconcileInboxKeyboardRow } from "@/lib/inboxKeyboardNavigation";
 import { updateInboxOptimistically } from "@/lib/inboxSync/optimistic";
@@ -139,7 +140,7 @@ export const useInboxSplitInteractions = (
   };
   const markSeenOnOpen = (notification: INotification) => {
     if (notification.seen || !notification.id) return;
-    const cacheKey = queryKey ?? inboxDataQueryKey(currentUserId);
+    const cacheKey = queryKey ?? inboxDataQueryKey(currentUserId as UserId | undefined);
     if (currentUserId) {
       updateInboxOptimistically({
         queryClient,
@@ -154,7 +155,7 @@ export const useInboxSplitInteractions = (
   };
   const markUnseen = (notification: INotification) => {
     void markAsUnseen(Number.parseInt(notification.id), notification.seen, undefined).finally(() =>
-      queryClient.invalidateQueries({ queryKey: queryKey ?? inboxDataQueryKey(currentUserId), exact: true }),
+      queryClient.invalidateQueries({ queryKey: queryKey ?? inboxDataQueryKey(currentUserId as UserId | undefined), exact: true }),
     );
   };
   const currentHoveredDiv = useRef<number | null>(null);

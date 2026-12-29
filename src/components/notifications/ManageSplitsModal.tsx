@@ -20,6 +20,7 @@ import {
   type InboxTabMeta,
 } from "@/utils/helperFunctions/helperFunctions";
 import { getInboxSplitKey, type InboxSplitKey } from "@/lib/inboxSplitSettings";
+import type { ProjectId, UserId } from "@/lib/ids";
 import {
   INBOX_QUERY_KEY,
   inboxDataQueryKey,
@@ -69,7 +70,7 @@ const ManageSplitsModal = ({
       await queryClient.invalidateQueries({ queryKey: USER_PREFERENCES_QUERY_KEY });
     }
   };
-  const inboxQueryKey = inboxDataQueryKey(userId);
+  const inboxQueryKey = inboxDataQueryKey(userId as UserId);
   const [mutedKeys, setMutedKeys] = useState(splitsNoImportant);
   const [savingKey, setSavingKey] = useState<InboxSplitKey | null>(null);
 
@@ -86,7 +87,7 @@ const ManageSplitsModal = ({
   const toggleSplit = async (tab: InboxTabMeta) => {
     if (savingKey) return;
 
-    const splitKey = getInboxSplitKey(tab);
+    const splitKey = getInboxSplitKey(tab as InboxTabMeta & { projectId: ProjectId | null });
     const previousKeys = mutedKeys;
     const nextKeys = previousKeys.includes(splitKey)
       ? previousKeys.filter((key) => key !== splitKey)
@@ -183,7 +184,7 @@ const ManageSplitsModal = ({
         </p>
         <ul className="space-y-1.5">
           {manageableTabs.map((tab) => {
-            const splitKey = getInboxSplitKey(tab);
+            const splitKey = getInboxSplitKey(tab as InboxTabMeta & { projectId: ProjectId | null });
             return (
               <li
                 className="flex min-h-12 items-center justify-between gap-4 rounded-[5px] bg-cardBackground px-3 py-2.5 text-content transition-colors hover:bg-hover-active"
