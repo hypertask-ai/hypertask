@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from "react";
+import type { TaskId } from "@/lib/ids";
 import { returnIfModalOrInputActive } from "@/utils/helperFunctions/helperFunctions";
 import { isFavoriteBoardShortcut } from "@/lib/constants/shortcuts";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
@@ -121,7 +122,7 @@ export function useTableKeyboard(context: Context) {
         const row = rows[selectedIndex];
         if (!row || !isTaskRow(row)) return;
         e.preventDefault();
-        myTasksBulk.toggleTaskSelection(row.task.id, e.shiftKey);
+        myTasksBulk.toggleTaskSelection(row.task.id as TaskId, e.shiftKey);
         return;
       }
       if (_currentProject && e.key === "c" && !e.ctrlKey && !e.metaKey && !e.shiftKey) {

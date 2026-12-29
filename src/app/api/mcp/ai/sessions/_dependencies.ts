@@ -8,8 +8,8 @@ import { requireRole } from '@/lib/mcp/agents/scopes';
 import { validateProjectAccess } from '@/lib/mcp/tasks/services';
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes';
 import { deleteTaskAttachmentFromS3 } from '@/lib/storage/uploadTaskAttachmentToS3';
+import type { AgentId, UserId } from "@/lib/ids";
 import type { AiSessionHandlerDependencies } from '@/lib/mcp/ai/sessionHandler';
-import type { AgentId, UserId } from '@/lib/ids';
 
 const sessionSelect = {
   id: true,
@@ -120,7 +120,7 @@ export const aiSessionDependencies: AiSessionHandlerDependencies<McpAuthContext>
       prisma.chatMessage.count({ where: { sessionId: id, session: where } }),
     ]);
     const readableContextIds = contextEnabled
-      ? await readableAgentChatContextIds(prisma, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }, messages)
+      ? await readableAgentChatContextIds(prisma, { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope }, messages)
       : new Set<string>();
     return session ? { session: { ...serializeSession(session), messages: messages.map((message) => serializeMessage(message, contextEnabled && readableContextIds.has(message.id))) }, total } : null;
   },

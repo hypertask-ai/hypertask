@@ -152,13 +152,13 @@ export async function DELETE(request: NextRequest) {
   });
 }
 
-async function withUser(handler: (userId: UserId | number) => Promise<NextResponse>) {
+async function withUser(handler: (userId: UserId) => Promise<NextResponse>) {
   try {
     const user = await getCurrentUserFromCookies();
     if (!user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return await handler(user.id);
+    return await handler(user.id as UserId);
   } catch (error) {
     if (error instanceof BoardMemoryRateLimitError) {
       return NextResponse.json(

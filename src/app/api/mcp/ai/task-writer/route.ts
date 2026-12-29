@@ -3,8 +3,10 @@ import { wrapMcpRoute, reportServerFault, validateMcpRouteAuth as validateMcpAut
 import { classifySafeProviderError } from "@/app/api/ai/_lib/aiFunding";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import type { AgentId, UserId } from "@/lib/ids";
 
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
+import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { errorMessage } from "@/app/api/ai/_lib/editorAi";
 import {
   AiFeatureDisabledError,
@@ -41,9 +43,9 @@ export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const rateLimited = await checkMcpRateLimit(request);
   if (rateLimited) return rateLimited;
-  const ctx = await validateMcpAuth(request);
+  const ctx = await validateMcpAuth(request) as (McpAuthContext & { agentId: AgentId | null }) | null;
   if (!ctx) return createUnauthorizedResponse();
-  const userId = ctx.user.id;
+  const userId = ctx.user.id as UserId;
 
   let input: z.infer<typeof requestSchema>;
   try {
