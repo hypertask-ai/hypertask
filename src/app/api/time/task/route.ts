@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const accessError = await validateTimeTaskAccess(auth.userId, taskId);
+  const accessError = await validateTimeTaskAccess(auth.userId, taskId as TaskId);
   if (accessError) return accessError;
 
   const summary = await taskSummary(auth.userId, taskId as TaskId);

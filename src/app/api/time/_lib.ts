@@ -22,8 +22,8 @@ export async function getTimeRequestUser(request: NextRequest) {
 }
 
 export async function validateTimeTaskAccess(
-  userId: UserId | number,
-  taskId: TaskId | number,
+  userId: UserId,
+  taskId: TaskId,
 ) {
   const task = await prisma.task.findFirst({
     where: {
