@@ -23,11 +23,11 @@ export function feedbackTicketUrl(uniqueIndex: number): string {
 }
 
 export async function announceFeedbackTicket(input: {
-  projectId: ProjectId
+  projectId: ProjectId | number
   labelIds?: (string | number)[]
   uniqueIndex: number
   title: string
-  userId: UserId
+  userId: UserId | number
 }): Promise<void> {
   if (input.projectId !== FEEDBACK_PROJECT_ID || !input.labelIds?.length) return
   const channelId = process.env.SLACK_FEEDBACK_CHANNEL_ID?.trim()

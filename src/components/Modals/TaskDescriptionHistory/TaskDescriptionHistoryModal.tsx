@@ -14,7 +14,6 @@ import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
 
 import { getDescriptionVersions } from "@/lib/api/typedClient";
-import type { TaskId } from "@/lib/ids";
 
 type DescriptionVersion = {
   id: number;
