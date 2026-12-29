@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { TaskId, UserId } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { taskWriteRoute } from "./route";
@@ -13,7 +13,7 @@ export const POST = taskWriteRoute({
   operation: async (body, currentUser) => {
     const req = { body };
     try {
-      const taskId = Number(req.body.taskId);
+      const taskId = Number(req.body.taskId) as TaskId;
       const userId = req.body.userId == null ? req.body.userId : Number(req.body.userId);
       const waitingAgentId = req.body.agentId === undefined ? undefined : req.body.agentId;
       const blockerCommentId = req.body.blockerCommentId;

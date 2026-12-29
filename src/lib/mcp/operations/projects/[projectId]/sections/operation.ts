@@ -18,7 +18,7 @@ export interface SectionListItem {
   id: number
   section_title: string
   name?: string
-  projectId: ProjectId | number
+  projectId: ProjectId
   visibility: boolean
   deleted: boolean
   ranking: string
@@ -182,7 +182,7 @@ export async function GET(request: NextRequest, props: { params: Promise<Record<
       )
     }
     const user = ctx.user;
-    const projectId: ProjectId | number = parseInt32IdOrNaN(params.projectId)
+    const projectId = parseInt32IdOrNaN(params.projectId) as ProjectId
 
     if (isNaN(projectId)) {
       return NextResponse.json(
@@ -271,7 +271,7 @@ export async function GET(request: NextRequest, props: { params: Promise<Record<
       id: section.id,
       section_title: section.section_title,
       ...({ name: section.section_title }),
-      projectId: section.projectId,
+      projectId: section.projectId as ProjectId,
       visibility: section.visibility,
       deleted: section.deleted,
       ranking: section.ranking,

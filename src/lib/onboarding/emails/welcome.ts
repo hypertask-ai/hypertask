@@ -12,7 +12,7 @@ import type { UserId, ProjectId } from "@/lib/ids";
 
 export { WELCOME_COHORT_START } from "./eligibility";
 
-export async function maybeSendWelcomeEmail(userId: UserId | number, opts?: { boardId?: ProjectId | number }) {
+export async function maybeSendWelcomeEmail(userId: UserId, opts?: { boardId?: ProjectId }) {
   try {
     const user = await prisma.user.findUnique({
       where: { id: userId },

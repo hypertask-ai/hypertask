@@ -15,7 +15,7 @@ import type { UserId } from "@/lib/ids";
 const QUEUE_PATH = "/api/queues/agentNudgeEmailQueue";
 const NUDGE_DELAY_MS = 24 * 60 * 60 * 1000;
 
-export async function maybeScheduleAgentNudge(userId: UserId | number) {
+export async function maybeScheduleAgentNudge(userId: UserId) {
   try {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) return "missing_user";

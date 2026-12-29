@@ -10,7 +10,7 @@ import type { SignupMethod } from "./signupAnalytics";
 import type { UserId } from "@/lib/ids";
 
 export type SignupCompletedPayload = {
-  userId: UserId | number;
+  userId: UserId;
   signupMethod: SignupMethod;
   utmSource: string | null;
   consentAll: boolean;
@@ -20,7 +20,7 @@ export type SignupCompletedPayload = {
 };
 
 export async function enqueueSignupCompleted(db: Pick<Prisma.TransactionClient, "analyticsIntent">, input: {
-  userId: UserId | number;
+  userId: UserId;
   signupMethod: SignupMethod;
   utmSource?: string;
   decision: SignupLinkDecision | null;
