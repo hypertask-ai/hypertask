@@ -1,5 +1,6 @@
 "use client";
 
+import type { ProjectId } from "@/lib/ids";
 import {
   type ChangeEvent,
   type KeyboardEvent,
@@ -22,7 +23,6 @@ import {
 } from "@/lib/mobileBoardSwitcher";
 import type { BoardLastActivity } from "@/lib/boardSwitcherOrder";
 import { markBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
-import type { ProjectId } from "@/lib/ids";
 import { useProjectQuery } from "@/hooks/General/useProjectQuery";
 
 const EMPTY_BOARDS: IProject[] = [];
@@ -126,7 +126,7 @@ const MobileTitleSheet = ({ onClose }: { onClose: () => void }) => {
     if (selectedBoard) {
       window.requestAnimationFrame(() => {
         document
-          .getElementById(getMobileBoardOptionId(selectedBoard.id))
+          .getElementById(getMobileBoardOptionId(selectedBoard.id as ProjectId))
           ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       });
     }
@@ -147,7 +147,7 @@ const MobileTitleSheet = ({ onClose }: { onClose: () => void }) => {
         aria-controls="mobile-board-switcher-options"
         aria-activedescendant={
           filteredBoards[selectedIndex]
-            ? getMobileBoardOptionId(filteredBoards[selectedIndex].id)
+            ? getMobileBoardOptionId(filteredBoards[selectedIndex].id as ProjectId)
             : undefined
         }
         autoFocus
@@ -206,7 +206,7 @@ const MobileTitleSheet = ({ onClose }: { onClose: () => void }) => {
             <button
               key={board.id}
               type="button"
-              id={getMobileBoardOptionId(board.id)}
+              id={getMobileBoardOptionId(board.id as ProjectId)}
               role="option"
               aria-selected={index === selectedIndex}
               onClick={() => openBoard(board)}

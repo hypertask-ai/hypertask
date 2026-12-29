@@ -1,4 +1,4 @@
-import type { ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
+import type { ProjectId, SectionId, TaskId, TeamId, UserId } from "@/lib/ids";
 import { userIdSchema } from "@/lib/identity";
 import { isPlanLimitReachedError } from "@/lib/planLimits";
 import type { Prisma } from "@prisma/client";
@@ -660,7 +660,7 @@ async function resolveProject(actor: SlackActor, reference: string) {
 }
 
 function accessibleProjectWhere(actor: SlackActor): Prisma.ProjectWhereInput {
-  return slackAccessibleProjectWhere(actor.teamId, actor.user.id);
+  return slackAccessibleProjectWhere(actor.teamId as TeamId, actor.user.id as UserId);
 }
 
 async function listAccessibleProjectIds(actor: SlackActor): Promise<number[]> {

@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { appTaskWriteHandlers } from "@/lib/api/task-writes/appRoute";
@@ -60,7 +61,7 @@ const handler: TaskWriteRoute = async (req, authenticatedSession) => {
     }
 
     const [defaultModelContext, ownerName] = await Promise.all([
-      getOpenAiOnlyDefaultContext({ trustedTeamId: teamId, userId: user.id }).catch(() => ({ openaiOnlyDefaultEnabled: false, hasDirectOpenAiKey: false, hasClaudeRoute: false })),
+      getOpenAiOnlyDefaultContext({ trustedTeamId: teamId, userId: user.id as UserId }).catch(() => ({ openaiOnlyDefaultEnabled: false, hasDirectOpenAiKey: false, hasClaudeRoute: false })),
       lookup.canManage ? Promise.resolve(null) : teamOwnerName(lookup.ownerUserId),
     ]);
     const { openaiOnlyDefaultEnabled, hasDirectOpenAiKey, hasClaudeRoute } = defaultModelContext;
@@ -158,7 +159,7 @@ const handler: TaskWriteRoute = async (req, authenticatedSession) => {
       return NextResponse.json({ message: "Team not found" }, { status: 404 });
     }
 
-    const { openaiOnlyDefaultEnabled, hasDirectOpenAiKey, hasClaudeRoute } = await getOpenAiOnlyDefaultContext({ trustedTeamId: teamId, userId: user.id }).catch(() => ({ openaiOnlyDefaultEnabled: false, hasDirectOpenAiKey: false, hasClaudeRoute: false }));
+    const { openaiOnlyDefaultEnabled, hasDirectOpenAiKey, hasClaudeRoute } = await getOpenAiOnlyDefaultContext({ trustedTeamId: teamId, userId: user.id as UserId }).catch(() => ({ openaiOnlyDefaultEnabled: false, hasDirectOpenAiKey: false, hasClaudeRoute: false }));
     return NextResponse.json({
       canManage: true,
       defaultModelContext: { openaiOnlyDefaultEnabled, hasDirectOpenAiKey, hasClaudeRoute },

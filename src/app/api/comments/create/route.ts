@@ -25,17 +25,25 @@ const bodySchema = z.object({
   inline_images: z.unknown().optional(),
 });
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = appTaskWriteHandlers({
   POST: async () => (request, authenticated) => withAgentScopeRequest(request, async () => {
     const session = authenticated ?? (await getSessionUser(request.headers));
     if (!session) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
-    await prepareAgentScope(session.userId, session.agentId);
-    const currentUser = await prisma.user.findUnique({
+    const loadScope = async () => prepareAgentScope(session.userId, session.agentId);
+    const findUser = async () => prisma.user.findUnique({
       where: { id: session.userId },
       select: { id: true, displayName: true, email: true, photoURL: true },
     });
+    const [scopeResult, userResult] = await Promise.allSettled([loadScope(), findUser()]);
+    settledValue(scopeResult);
+    const currentUser = settledValue(userResult);
     if (!currentUser) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }

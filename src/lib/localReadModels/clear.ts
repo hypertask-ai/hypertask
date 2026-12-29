@@ -24,12 +24,12 @@ export const clearAllLocalReadModels = async (): Promise<boolean> => {
 
 export const clearRevokedBoardReadModel = async (
   accountId: number,
-  projectId: ProjectId | number,
+  projectId: ProjectId,
 ): Promise<boolean> => {
   const { revokeBoardReadModel } = await import(
     "@/lib/boardSync/indexedDbReadModel"
   );
-  return revokeBoardReadModel(accountId as UserId, projectId as ProjectId);
+  return revokeBoardReadModel(accountId as UserId, projectId);
 };
 
 export const clearRevokedBoardMarker = async (

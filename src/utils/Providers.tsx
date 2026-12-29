@@ -1,7 +1,7 @@
 "use client";
+import type { UserId } from "@/lib/ids";
 import { ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { FirstScreenSurfaceProvider } from "@/lib/firstScreen/SurfaceContext";
-import type { UserId } from "@/lib/ids";
 import { getBoardDocument, type BoardDocument } from "@/lib/firstScreen/boardDocument";
 import { adoptBoardDocument, excludeBoardDocumentRestore } from "@/lib/firstScreen/boardAdoption";
 import { HTPR_10737_INBOX_LIST_FIRST_FLAG } from "@/lib/flags/definitions/htpr-10737-inbox-list-first";
@@ -232,7 +232,7 @@ export default function Provider({
                           <BoardDisplayMirror accountId={authenticatedUserId} />
                           <FathomSignupCompleted accountId={authenticatedUserId} />
                           <MobileViewFlagBridge />
-                          <GlobalProvider authenticatedUserId={authenticatedUserId}>
+                          <GlobalProvider authenticatedUserId={authenticatedUserId as UserId | null}>
                             {children}
                           </GlobalProvider>
                         </TourProvider>

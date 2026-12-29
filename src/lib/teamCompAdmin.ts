@@ -36,7 +36,7 @@ export async function searchTeamsForComp(query: string) {
   });
 }
 
-export type TeamCompTarget = { teamId?: TeamId | string; email?: string };
+export type TeamCompTarget = { teamId?: TeamId; email?: string };
 
 export async function findTeamForComp(target: TeamCompTarget) {
   if (target.teamId) {
@@ -103,7 +103,7 @@ function compLabel(plan: string | null, until: Date | null) {
 export async function setTeamComp(
   team: { id: string },
   comp: { plan: TeamCompPlan; until: Date } | null,
-  actorUserId: UserId | number,
+  actorUserId: UserId,
 ) {
   const compedPlan = comp?.plan ?? null;
   const compedUntil = comp?.until ?? null;

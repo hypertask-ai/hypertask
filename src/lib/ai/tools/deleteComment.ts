@@ -14,7 +14,7 @@ import type { ToolContext } from "./context";
 
 export async function passesChatOwnershipCheck(comment: { creatorId: number | null }, userId: AuthedUser["id"]) {
   if (await isFeatureEnabled(HTPR_11112_COMMENT_DELETE_OWNERSHIP_FLAG, userId)) return true;
-  return canDeleteComment(comment, userId);
+  return canDeleteComment(comment, userId as UserId);
 }
 
 export function createDeleteCommentTool(context: ToolContext) {

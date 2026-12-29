@@ -15,7 +15,7 @@ export interface UserContextResponse {
   boards: Array<{
     id: number;
     title: string;
-    projectId?: ProjectId | number;
+    projectId?: ProjectId;
   }>;
   projects: ProjectListItem[];
   permissions: {

@@ -149,7 +149,7 @@ const route = taskWriteRoute({
             unsavedView: true,
           },
         }),
-        boardDefaultShowsSubtasks(userId),
+        boardDefaultShowsSubtasks(userId as UserId),
         hasBaseViewId && baseViewId != null
           ? prisma.view.findFirst({
               where: { id: baseViewId, project_view_id: loadedProjectView.id },

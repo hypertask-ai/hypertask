@@ -98,7 +98,7 @@ export async function generateAndStoreCommentSummary(commentId: CommentId) {
     allowanceFallbacksEnabled = true;
     const targetLines = getCommentSummaryTargetLines(wordCount);
     const [contextRead, gatewayKeyRead] = await Promise.allSettled([
-      typeof getAiDefaultModelContext === "function" ? getAiDefaultModelContext({ trustedTeamId: comment.task.project.teamId, userId: comment.creatorId ?? comment.task.userId }) : { haiku55Enabled: false, byok: undefined },
+      typeof getAiDefaultModelContext === "function" ? getAiDefaultModelContext({ trustedTeamId: comment.task.project.teamId, userId: comment.creatorId as UserId | null ?? comment.task.userId as UserId }) : { haiku55Enabled: false, byok: undefined },
       getTeamGatewayApiKey({ trustedTeamId: comment.task.project.teamId }),
     ]);
     if (contextRead.status === "rejected") throw contextRead.reason;
@@ -113,7 +113,7 @@ export async function generateAndStoreCommentSummary(commentId: CommentId) {
     if (gatewayKeyRead.status === "rejected") throw gatewayKeyRead.reason;
     const gatewayApiKey = gatewayKeyRead.value;
     const haikuByok = systemModel.model === "anthropic/claude-haiku-5.5" ? defaultContext.byok : undefined;
-    const model = defaultContext.haiku55Enabled ? resolveAutomaticAiModel(haikuByok?.provider === "claude" ? "claude" : haikuByok?.provider === "openrouter" ? "openrouter" : "gateway", haikuByok?.provider === "claude" ? "claude-haiku-5-5" : systemModel.model, haikuByok?.credential ?? gatewayApiKey, { haiku55Enabled: defaultContext.haiku55Enabled, lookup: { trustedTeamId: comment.task.project.teamId, projectId: comment.task.projectId, userId: comment.creatorId ?? comment.task.userId }, feature: "summary" }) : resolveLegacyAiModel("gateway", systemModel.model, gatewayApiKey);
+    const model = defaultContext.haiku55Enabled ? resolveAutomaticAiModel(haikuByok?.provider === "claude" ? "claude" : haikuByok?.provider === "openrouter" ? "openrouter" : "gateway", haikuByok?.provider === "claude" ? "claude-haiku-5-5" : systemModel.model, haikuByok?.credential ?? gatewayApiKey, { haiku55Enabled: defaultContext.haiku55Enabled, lookup: { trustedTeamId: comment.task.project.teamId, projectId: comment.task.projectId as ProjectId, userId: comment.creatorId as UserId | null ?? comment.task.userId as UserId }, feature: "summary" }) : resolveLegacyAiModel("gateway", systemModel.model, gatewayApiKey);
     configureAiModelUsage(model, {
       userId: comment.creatorId ?? comment.task.userId,
       teamId: comment.task.project.teamId,

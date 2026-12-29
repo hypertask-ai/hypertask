@@ -62,7 +62,7 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
       number,
       ReturnType<typeof getProjectMembers>
     >();
-    const getMembers = (projectId: ProjectId | number) => {
+    const getMembers = (projectId: ProjectId) => {
       const existing = projectMembers.get(projectId);
       if (existing) return existing;
       const pending = getProjectMembers(projectId, undefined, requestingUserId);
@@ -81,7 +81,7 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
       )
     );
     const memberResults = await Promise.all(
-      [...projectIds].map(async (projectId) => [projectId, await getMembers(projectId)] as const)
+      [...projectIds].map(async (projectId) => [projectId, await getMembers(projectId as ProjectId)] as const)
     );
     for (const [projectId, memberResult] of memberResults) {
       if (memberResult.error) {
@@ -132,7 +132,7 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
     const needsConfirmation = targets.length >= 4 || input.confirmed !== undefined || bulkPreviewsIssued.has(operationKey);
     if (
       needsConfirmation && await requireCrossMessageConfirmation({
-        userId: user.id,
+        userId: user.id as UserId,
         sessionId: confirmationSessionId,
         operationKey,
         confirmed: input.confirmed,

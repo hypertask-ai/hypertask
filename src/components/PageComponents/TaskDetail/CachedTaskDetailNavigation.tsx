@@ -32,7 +32,7 @@ const serverPathname = () => null;
 
 export default function CachedTaskDetailNavigation({ children, accountId }: {
   children: ReactNode;
-  accountId: number | null;
+  accountId: UserId | null;
 }) {
   const queryClient = useQueryClient();
   const [protectedSource, setProtectedSource] = useState<HTMLDivElement | null>(null);

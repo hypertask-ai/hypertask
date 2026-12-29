@@ -73,7 +73,7 @@ const getMyTasks = async (
       : Promise.resolve([]);
 
     const scopeOr = buildMyTasksScopeOr(
-      userId,
+      userId as UserId,
       effectiveMyTasksScopes(scopes),
     );
     const tasks = await prisma.task.findMany({

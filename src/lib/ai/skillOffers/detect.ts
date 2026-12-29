@@ -81,8 +81,8 @@ export async function detectRepeatedInstruction(args: {
   const { getByokOrTeamGatewayApiKeyForProvider } = await import("@/app/api/ai/_lib/byokKeys");
   const provider = await import("@/app/api/ai/_lib/modelProvider");
   const gatewayApiKey = await getByokOrTeamGatewayApiKeyForProvider("openai", undefined, {
-    projectId: args.projectId,
-    userId: args.userId,
+    projectId: args.projectId as ProjectId,
+    userId: args.userId as UserId,
   });
   const model = provider.resolveAiModel("openai", SKILL_OFFER_MODEL, gatewayApiKey);
   const gatewayTags: AiGatewayTags = { projectId: args.projectId, teamId: args.teamId ?? "" as TeamId, userId: args.userId };

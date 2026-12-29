@@ -93,8 +93,8 @@ export const toPublicSharedActivity = (activity: unknown) => {
 
 type SharedReactionRow = { emoji: string; count: number; unified: string; users: PersonSource[] };
 export type SharedCommentRow = {
-  id: number; text: string; taskId: TaskId | number; createdAt: Date; activity: unknown;
-  agentId: AgentId | string | null; agentDisplayName: string | null; reactions: SharedReactionRow[] | null;
+  id: number; text: string; taskId: TaskId; createdAt: Date; activity: unknown;
+  agentId: AgentId | null; agentDisplayName: string | null; reactions: SharedReactionRow[] | null;
   attachments: AttachmentSource<string>[] | null; creator: PersonSource | null;
   agent: { id: string; displayName: string; photoURL: string | null } | null;
 };
