@@ -19,9 +19,9 @@ The board view a user lands on: columns, cards, chips, avatars, the left rail wi
 Preconditions:
 
 - Board 7049 has at least one plain card, and ideally an active or blocked card.
-- The frame is the ticket's cleanup frame, for example `kanban-cleanup.png` on HTPR-8255.
+- The frame is the ticket's own approved frame for that theme. `kanban-cleanup.png` on HTPR-8255 was approved for the retired Graphite 2 theme, so do not reuse it.
 
-- **AMOLED board.** Run `design-check run HTPR-8255 "https://app.hypertask.ai/project?id=7049&surface=board" --frame kanban-cleanup.png --themes amoled --viewport 1920x1032`. The run folder holds `side-amoled.png`, design left and live board right.
+- **AMOLED board.** Run `design-check run <TICKET> "https://app.hypertask.ai/project?id=7049&surface=board" --frame <frame-amoled.png> --themes amoled --viewport 1920x1032`. The run folder holds `side-amoled.png`, design left and live board right.
 - **No change in other themes.** For an AMOLED-only ticket, run the same with `--themes porcelain,graphite,dia` and compare against production shots taken before the merge.
 - **Corners and colours.** Read `audit-amoled.json`. Zero corner, purple and sparkle findings, or each one named in the QA comment as a FAIL.
 - **Proof.** Attach `side-amoled.png` and `report.md` to the `--kind qa` comment.
