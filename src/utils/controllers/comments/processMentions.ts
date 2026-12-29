@@ -127,30 +127,39 @@ export async function processMentionsFromCommentText(params: ProcessMentionsPara
   const uniqueMentionIds = getMentionedUserIdsFromCommentText(mentionSource);
   const uniqueAgentMentionIds = getMentionedAgentIdsFromCommentText(mentionSource);
   const skippedUsers = new Set(skipUserIds);
+  const deliverableUserIds = uniqueMentionIds.filter(
+    (userId) =>
+      !skippedUsers.has(userId) &&
+      !shouldSkipMentionRecipient({ userId, mentionedBy, hyperAiId, fromAgentId }),
+  );
+  if (deliverableUserIds.length === 0 && uniqueAgentMentionIds.length === 0) return;
+
   const errors: unknown[] = [];
 
   const baseUrl = getBaseUrl();
 
-  const [task, mentionedByActor] = await Promise.all([
-    prisma.task.findUnique({
-      where: { id: taskId },
-      select: { title: true, uniqueIndex: true },
-    }),
-    fromAgentId
-      ? prisma.agent.findUnique({
-          where: { id: fromAgentId },
-          select: { displayName: true },
-        })
-      : prisma.user.findUnique({
-          where: { id: mentionedBy },
-          select: { displayName: true },
+  const needsMentionEmailMetadata = deliverableUserIds.some(
+    (userId) => !deliveryProgress?.has("email:user", userId),
+  );
+  const [task, mentionedByActor] = needsMentionEmailMetadata
+    ? await Promise.all([
+        prisma.task.findUnique({
+          where: { id: taskId },
+          select: { title: true, uniqueIndex: true },
         }),
-  ]);
+        fromAgentId
+          ? prisma.agent.findUnique({
+              where: { id: fromAgentId },
+              select: { displayName: true },
+            })
+          : prisma.user.findUnique({
+              where: { id: mentionedBy },
+              select: { displayName: true },
+            }),
+      ])
+    : [null, null];
 
-  for (const userId of uniqueMentionIds) {
-    if (skippedUsers.has(userId)) continue;
-    if (shouldSkipMentionRecipient({ userId, mentionedBy, hyperAiId, fromAgentId })) continue;
-
+  for (const userId of deliverableUserIds) {
     if (!deliveryProgress?.has("follower:user", userId)) {
       await deliveryProgress?.beforeDelivery();
       let delivered = false;
