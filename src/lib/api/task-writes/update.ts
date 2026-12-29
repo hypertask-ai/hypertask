@@ -97,7 +97,7 @@ export const PUT = taskWriteRoute({
         displayName: sessionUser?.displayName ?? "",
         photoURL: sessionUser?.photoURL ?? undefined,
         email: sessionUser?.email ?? undefined,
-      } as IUser;
+      } as unknown as IUser;
       if (actingAgentId && typeof newTask.description === "string") {
         newTask.description = await inlineAgentImagesForUser(newTask.description, session.userId, { inlineImages: newTask.inline_images });
       }
@@ -117,7 +117,7 @@ export const PUT = taskWriteRoute({
         const written = taskIdentityFromJson(response.json);
         committedResponse = NextResponse.json(response.json, { status: response.status });
         void broadcastBoardChange(written.projectId ?? newTask?.projectId, {
-          originUserId: currentUser?.id,
+          originUserId: currentUser?.id as UserId | undefined,
         });
         void recordHumanBoardActivity(written.projectId ?? taskToUpdate?.projectId, {
           agentId: actingAgentId, source: session.source,

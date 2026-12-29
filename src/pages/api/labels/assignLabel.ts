@@ -10,7 +10,7 @@ import {
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { validateProjectMemberIds } from "@/lib/mcp/tasks/services";
 import { labelBodySchema } from "@/lib/api/contracts/taskWrites";
-import type { TaskId, UserId } from "@/lib/ids";
+import type { TaskId, UserId, ProjectId } from "@/lib/ids";
 import type { IUser } from "@/models/model";
 
 class LabelAssignmentError extends Error {
@@ -159,8 +159,8 @@ export default  async function handler(
       });
     }
     
-    void broadcastBoardChange(projectId, { originUserId: userObj.id })
-    void broadcastTaskChange(Number(taskId), { originUserId: userObj.id as UserId })
+    void broadcastBoardChange(projectId as ProjectId, { originUserId: userObj.id as UserId })
+    void broadcastTaskChange(Number(taskId) as TaskId, { originUserId: userObj.id as UserId })
     return res.status(200).json(taskLabels)
 
   } catch (error) {

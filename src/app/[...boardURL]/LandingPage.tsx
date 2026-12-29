@@ -2,12 +2,12 @@
 import Unauthorized from "../unauthorized/page";
 import { createBoardReadinessRouteEntryId, flushBoardReadinessTrace, markBoardNetworkQueryPublished } from "@/lib/analytics/boardReadinessPhases";
 import { boardSwitchIntentHoldsAddressRepair } from "@/lib/analytics/boardSwitchLatency";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { useLandingSection } from "./LandingPageSection";
 import type { SectionCompProps } from "./LandingPageSection";
 import FirstScreenMobileChrome from "@/components/Global/FirstScreenMobileChrome";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import BoardDocumentBoundary from "@/lib/firstScreen/BoardDocumentBoundary";
-import type { ProjectId, UserId } from "@/lib/ids";
 import { getBoardDocument } from "@/lib/firstScreen/boardDocument";
 import type { LandingPageInput } from "./LandingPageShared";
 import { findLocalBoardProject, isWaitingForBoardHydration, repairBoardUrlParams, resolveLocalDatabasePilot } from "./landingPageHelpers";
@@ -64,7 +64,7 @@ const [surfaceInitializedFor, setSurfaceInitializedFor] = useState<string | null
 const surfaceResolutionRef = useRef<SurfaceResolution | null>(null)
 const pendingProgrammaticSurfaceRef = useRef<"board" | "table" | null>(null)
 const requestedProjectId = normalizeRequestedProjectId(slugs)
-const document = getBoardDocument(useFirstScreenSurface(user.id), user.id as UserId, requestedProjectId);
+const document = getBoardDocument(useFirstScreenSurface(user.id as UserId), user.id as UserId, requestedProjectId);
 const isGuest = isGuestUser(user);
 const boardAccessKey = `${user.id}:${requestedProjectId ?? "none"}`
 const readinessRouteEntryId = useMemo(() => createBoardReadinessRouteEntryId(), [boardAccessKey])
@@ -483,7 +483,7 @@ useEffect(() => {
 useEffect(() => {
   if (!searchParams || !slugs || surfaceInitializedFor !== surfaceInitializationKey) return;
   if (window.location.pathname.startsWith("/detail/") && window.history.state?.cachedTaskDetail) return;
-  if (boardSwitchIntentHoldsAddressRepair(Number(slugs))) return;
+  if (boardSwitchIntentHoldsAddressRepair(Number(slugs) as ProjectId)) return;
   if (addressNamesAnotherBoard(window.location, slugs)) return;
   const currentProject = data?.updatedProjects?.[projectIndex]
   const allViews = currentProject?.project_view?.allViews

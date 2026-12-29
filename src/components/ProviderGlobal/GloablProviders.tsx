@@ -69,7 +69,7 @@ import { usePageLoadReservations } from "@/hooks/General/usePageLoadReservations
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
 import { useGlobalUIState } from "./useGlobalUIState";
 import { useSettingsNavigation } from "@/components/Modals/Settings/settingsNavigation";
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 import {
   getLearnTutorialStorageKey,
   LEARN_TUTORIAL_STORAGE_KEY,
@@ -224,7 +224,7 @@ export default function GlobalProvider({
   const isApple = useDeviceContext();
   const mbl = useContext(MobileViewContext);
   const pathname = useShownPath(usePathname());
-  const firstScreen = useFirstScreenSurface(authenticatedUserId);
+  const firstScreen = useFirstScreenSurface(authenticatedUserId as UserId | null);
   const routeOwnsMobileChrome = Boolean(firstScreen);
   const ticketBarShown = useTicketBarShown();
   let boardShortcutLookup = boardFromFreshList;
@@ -533,7 +533,7 @@ export default function GlobalProvider({
           globalAPIHandlers.getAllProjectsMinimal("ExtraMinimal"),
       );
       if (boardId) {
-        markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: boardId });
+        markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: boardId as ProjectId });
         goToProjectShortcut(boardId, true);
       } else {
         router.push("/project");
@@ -583,7 +583,7 @@ export default function GlobalProvider({
         );
         if (index >= 0 && currentProjectIndex !== index) {
           setCurrentProjectIndex(index);
-          markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: favorites[index].project.id });
+          markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: favorites[index].project.id as ProjectId });
           goToProjectShortcut(favorites[index].project.id, true);
         }
         return;

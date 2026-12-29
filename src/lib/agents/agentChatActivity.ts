@@ -31,7 +31,7 @@ type AgentChatActivityDatabase = Pick<
 
 async function loadInvolvedTaskIds(
   db: AgentChatActivityDatabase,
-  agentId: AgentId | string,
+  agentId: AgentId,
 ): Promise<number[] | null> {
   if (typeof db.$queryRaw !== "function") return null;
   const rows = await db.$queryRaw<Array<{ id: number }>>(Prisma.sql`
@@ -48,7 +48,7 @@ async function loadInvolvedTaskIds(
 
 type ActivityTask = {
   id: number;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   uniqueIndex: number;
   ticketNumber: string | null;
   title: string;
@@ -65,7 +65,7 @@ type TimelineRow = {
   createdAt: Date;
   text: string;
   commentText: string;
-  agentId: AgentId | string | null;
+  agentId: AgentId | null;
   activity: Prisma.JsonValue | null;
   task: TimelineTask;
 };
@@ -312,9 +312,9 @@ function projectTimelineRows(
 
 export async function listAgentChatActivity(
   input: {
-    agentId: AgentId | string;
+    agentId: AgentId;
     sessionId: string;
-    userId: UserId | number;
+    userId: UserId;
     limit?: number;
     teamScope?: AgentTokenTeamScope | null;
   },
@@ -338,7 +338,7 @@ export async function listAgentChatActivity(
         chatSessionId: input.sessionId,
         taskId: null,
         chatSession: {
-          is: { userId: input.userId, agentId: input.agentId, ...await chatContentScopeWhere({ userId: input.userId, agentId: input.agentId, teamScope: input.teamScope }) },
+          is: { userId: input.userId, agentId: input.agentId, ...await chatContentScopeWhere({ userId: input.userId as UserId, agentId: input.agentId as AgentId, teamScope: input.teamScope }) },
         },
       },
       { task: visibleTask },
@@ -448,7 +448,7 @@ export async function listAgentChatActivity(
   });
 
   const feed: AgentChatActivity[] = runs.flatMap((run) => {
-    const task = activityTask(run.task);
+    const task = activityTask(run.task as ActivityTask | null);
     return task
       ? [
           {
@@ -473,10 +473,10 @@ export async function listAgentChatActivity(
       text: serialized.text,
       link: safeActivityLink(serialized.link),
       createdAt: serialized.createdAt,
-      task: activityTask(row.run.task),
+      task: activityTask(row.run.task as ActivityTask | null),
     });
   }
-  feed.push(...projectTimelineRows(timelineRows, input.agentId));
+  feed.push(...projectTimelineRows(timelineRows as TimelineRow[], input.agentId));
 
   return feed.sort(compareAgentChatFeedItems).slice(-limit);
 }

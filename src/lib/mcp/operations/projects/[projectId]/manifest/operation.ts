@@ -31,7 +31,7 @@ export async function GET(
       )
     }
 
-    const projectId: ProjectId | number = parseInt32IdOrNaN(params.projectId)
+    const projectId = parseInt32IdOrNaN(params.projectId) as ProjectId
     if (isNaN(projectId)) {
       return NextResponse.json(
         {

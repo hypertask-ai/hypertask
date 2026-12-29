@@ -1,3 +1,4 @@
+import type { ProjectId } from '@/lib/ids'
 import { internalServerProblem } from '@/lib/api/problemDetails'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { standalonePagesEnabled } from '@/utils/controllers/pages/standalonePagesEnabled'
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
     const { format } = input.data
 
     const page = await getPage({ ...identifier, userId: ctx.user.id, standalonePagesEnabled: await standalonePagesEnabled(ctx.user.id), agentId: ctx.agentId, teamScope: ctx.teamScope })
-    if (!page || !(await canAccessProject(page.projectId, ctx))) {
+    if (!page || !(await canAccessProject(page.projectId as ProjectId, ctx))) {
       return NextResponse.json(
         buildFieldError('not_found', identifierField, 'Page not found'),
         { status: 404 }

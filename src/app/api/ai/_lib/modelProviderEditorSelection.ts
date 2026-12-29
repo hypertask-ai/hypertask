@@ -151,8 +151,8 @@ const PERSONAL_MODEL_SURFACES: Partial<
 };
 
 export async function getPersonalModelOptionId(
-  userId: UserId | number | null | undefined,
-  teamId: TeamId | string | null,
+  userId: UserId | null | undefined,
+  teamId: TeamId | null,
   feature: UserFacingModelFeature
 ) {
   const surface = PERSONAL_MODEL_SURFACES[feature];
@@ -165,7 +165,7 @@ export async function getPersonalModelOptionId(
   const ids = getAiModelPreferenceIds(
     userSetting?.aiModelPreferences as TAiModelPreferences | null | undefined,
     surface,
-    teamId as TeamId | null
+    teamId
   );
   return ids.teamScoped ?? ids.global ?? null;
 }

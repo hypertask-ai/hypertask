@@ -262,7 +262,7 @@ export async function loadSidebarChatRequest(
     if (!actor) return notFound;
     const allowed = await findChatSession({
       id: sessionId,
-      ...await chatContentScopeWhere({ userId: actor.userId, agentId: actor.agentId, teamScope: actor.teamScope }),
+      ...await chatContentScopeWhere({ userId: actor.userId as UserId, agentId: actor.agentId as AgentId | null | undefined, teamScope: actor.teamScope }),
     }, {});
     return allowed ? { ok: true as const } : notFound;
   }

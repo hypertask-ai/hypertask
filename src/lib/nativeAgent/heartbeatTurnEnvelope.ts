@@ -9,7 +9,7 @@ const HEARTBEAT_TURN_SUFFIX = /\n<!--ht-heartbeat:v1:([A-Za-z0-9_-]+)-->\s*$/;
 const findAllowanceErrorFrame = (
   streamBody: string,
   expectedContent: string,
-): { periodKey: string | null; teamId: TeamId | string | null } | null => {
+): { periodKey: string | null; teamId: TeamId | null } | null => {
   const lines = streamBody.split("\n");
   for (const [index, line] of lines.entries()) {
     if (line.trim() !== "event: error") continue;
@@ -35,7 +35,7 @@ const findAllowanceErrorFrame = (
           : null,
       teamId:
         typeof frame.allowanceTeamId === "string" && frame.allowanceTeamId
-          ? frame.allowanceTeamId
+          ? frame.allowanceTeamId as TeamId
           : null,
     };
   }
@@ -51,7 +51,7 @@ export const streamStoppedOnDailyAllowance = (streamBody: string) =>
 export type HeartbeatTurnMetadata = {
   version: 1;
   executionId: string;
-  agentId: AgentId | string;
+  agentId: AgentId;
   claimedAt: string;
   scanWatermark: string;
   previousHeartbeatAt: string | null;

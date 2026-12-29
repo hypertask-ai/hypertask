@@ -156,7 +156,7 @@ export async function GET(request: NextRequest) {
         : NextResponse.json({ success: false, error: "Session not found" }, { status: 404 });
     }
 
-    const limited = await checkRestRateLimit(userId, "read");
+    const limited = await checkRestRateLimit(userId as UserId, "read");
     if (limited) return limited;
 
 
@@ -168,7 +168,7 @@ export async function GET(request: NextRequest) {
       relationLoadStrategy: "join",
       where: {
         userId,
-        ...chatAudienceWhere({ userId, agentId: currentUser?.agentId }),
+        ...chatAudienceWhere({ userId, agentId: currentUser?.agentId } as Parameters<typeof chatAudienceWhere>[0]),
         OR: [{ agentId: null }, { agent: { runtimeType: { not: "EXTERNAL" } } }],
         ...({ messages: { some: {} } }),
       },

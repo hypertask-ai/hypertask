@@ -184,7 +184,7 @@ export async function POST(request: NextRequest) {
     const createdAttachments = await storeAttachmentBatchWithTargetLock(
       prisma,
       parsed.files,
-      { taskId: task.id, targetKey },
+      { taskId: task.id as TaskId, targetKey },
       {
         taskId: task.id as TaskId,
         userId: ctx.user.id as UserId,
@@ -203,7 +203,7 @@ export async function POST(request: NextRequest) {
     if (commentId !== null) {
       void broadcastTaskComment(task.id);
     } else {
-      void broadcastTaskChange(task.id);
+      void broadcastTaskChange(task.id as TaskId);
     }
 
     return NextResponse.json({
@@ -237,7 +237,7 @@ export async function POST(request: NextRequest) {
       if (commentId !== null) {
         void broadcastTaskComment(task.id);
       } else {
-        void broadcastTaskChange(task.id);
+        void broadcastTaskChange(task.id as TaskId);
       }
     }
     return NextResponse.json(

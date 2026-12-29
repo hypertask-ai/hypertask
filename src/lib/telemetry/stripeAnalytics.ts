@@ -137,7 +137,7 @@ export async function captureStripeSubscriptionEvent(
   if (canceled && !subscription.ended_at) return;
   const name = canceled ? "subscription_canceled" : "subscription_seats_changed";
   const eventId = `${name}:${canceled ? subscription.id : event.id}`;
-  const userId = team.googleAccount.userId;
+  const userId = team.googleAccount.userId as UserId;
   const reason = subscription.cancellation_details?.reason;
   await captureAnalyticsOccurrence(userId, name, `analytics:${eventId}`, {
     ...serverAnalyticsProperties(userId, team.id, null, eventId, new Date((canceled ? subscription.ended_at! : event.created) * 1000)),
@@ -185,7 +185,7 @@ export async function captureStripeInvoicePaid(
     const customerId = idOf(invoice.customer);
     const team = await (teamLookup ??= billedTeam(customerId));
     if (!team || !customerId) return;
-    const userId = team.googleAccount.userId;
+    const userId = team.googleAccount.userId as UserId;
     if (!(await isActivationEligible(userId))) return;
     const eventId = `payment_succeeded:${invoice.id}`;
     const paidAt = invoice.status_transitions?.paid_at ?? null;
@@ -214,7 +214,7 @@ export async function captureStripeInvoicePaid(
     if (idOf(subscription.customer) !== customerId || subscription.status !== "active") return;
     const properties = subscriptionAnalyticsProperties(subscription);
     if (properties.discounted_amount === null || properties.discounted_amount <= 0) return;
-    const userId = team.googleAccount.userId;
+    const userId = team.googleAccount.userId as UserId;
     const eventId = `subscription_started:${subscriptionId}`;
     const paidAt = invoice.status_transitions.paid_at;
     let isFirstForUser = history.isFirstForCustomer;

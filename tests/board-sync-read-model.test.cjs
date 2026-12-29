@@ -1155,7 +1155,7 @@ test("the product integration restores, reconciles, measures, and clears", () =>
   assert.match(boardsHook, /generation,\s*requestId,/);
   assert.match(
     boardsHook,
-    /queryKey: BOARD_TASKS_KEY\(Number\(projectId\), user\.id\)/,
+    /queryKey: BOARD_TASKS_KEY\(Number\(projectId\) as ProjectId, user\.id as UserId\)/,
   );
   assert.match(
     boardsHook,

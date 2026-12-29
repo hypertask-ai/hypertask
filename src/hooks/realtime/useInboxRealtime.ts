@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -18,7 +19,7 @@ export const createInboxRealtimeEventHandler = (
 
 export function useInboxRealtime(userId: number | null | undefined): void {
   const queryClient = useQueryClient();
-  const seeded = Boolean(getInboxDocument(useFirstScreenSurface(userId), userId ?? 0));
+  const seeded = Boolean(getInboxDocument(useFirstScreenSurface(userId as UserId | null | undefined), userId ?? 0));
   const wasConnected = useRef(false);
 
   useEffect(() => {
@@ -59,7 +60,7 @@ export function useInboxRealtime(userId: number | null | undefined): void {
         return;
       }
 
-      const channelName = userChannel(userId);
+      const channelName = userChannel(userId as UserId);
       const channel = retainRealtimeChannel(client, channelName);
       const onInboxEvent = createInboxRealtimeEventHandler(refetch);
       channel.bind(INBOX_EVENT, onInboxEvent);

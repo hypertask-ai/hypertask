@@ -640,7 +640,7 @@ export async function deleteView(viewId: string, userId: UserId, agentId?: Agent
         }
     });
 
-    broadcastBoardChange(view.project_view.projectId, { originUserId: userId });
+    broadcastBoardChange(view.project_view.projectId as ProjectId, { originUserId: userId });
 
     return { id: view.id, title: view.title, projectId: view.project_view.projectId };
 }

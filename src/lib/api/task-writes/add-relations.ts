@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { taskWriteRoute } from "./route";
@@ -41,7 +42,7 @@ export const POST = taskWriteRoute({
         (response.json as Extract<typeof response.json, unknown[]>)?.forEach((relation) => {
           if (relation.targetTask?.projectId) projectIds.add(relation.targetTask.projectId);
         });
-        projectIds.forEach((projectId) => void broadcastBoardChange(projectId));
+        projectIds.forEach((projectId) => void broadcastBoardChange(projectId as ProjectId));
       }
 
       return NextResponse.json(response.json, { status: response.status });

@@ -83,7 +83,7 @@ export const POST = taskWriteRoute({
       }
       waitUntil((async () => {
         const published = await Promise.allSettled([
-          broadcastBoardChange(projectId, { originUserId: user.id }),
+          broadcastBoardChange(projectId as ProjectId, { originUserId: user.id as UserId }),
           publishBoardWebhookDeliveries(result.deliveries.flatMap((delivery) => delivery.board)),
           publishAgentWebhookDeliveries(result.deliveries.flatMap((delivery) => delivery.agent)),
         ]);
@@ -93,7 +93,7 @@ export const POST = taskWriteRoute({
             const work = [
               cancelDueDateJob(task.id, projectId),
               broadcastInboxForTask(task.id),
-              broadcastTaskChange(task.id, { originUserId: user.id as UserId }),
+              broadcastTaskChange(task.id as TaskId, { originUserId: user.id as UserId }),
               sendNotificationForTask(user.id, "TaskArchived", task.id, projectId, null),
               upsertTaskToTurbopuffer(task.id, { strict: true }),
               upsertAllCommentsToTurbopuffer(task.id, { strict: true }),

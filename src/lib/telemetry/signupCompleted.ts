@@ -56,8 +56,8 @@ export async function captureSignupCompleted(payload: SignupCompletedPayload): P
     select: { id: true },
   });
   const source = utmSource?.trim().slice(0, 200) || null;
-  await captureAnalyticsOccurrence(userId, "signup_completed", "analytics:signup_completed", {
-    ...serverAnalyticsProperties(userId, team?.id ?? null, null, `signup_completed:${userId}`, user.joinedAt),
+  await captureAnalyticsOccurrence(userId as UserId, "signup_completed", "analytics:signup_completed", {
+    ...serverAnalyticsProperties(userId as UserId, team?.id ?? null, null, `signup_completed:${userId}`, user.joinedAt),
     signup_method: signupMethod,
     signup_at: user.joinedAt.toISOString(),
     account_category: legacyAccountCategory(user),

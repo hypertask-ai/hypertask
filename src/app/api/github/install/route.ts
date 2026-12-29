@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const limited = await checkRestRateLimit(principal.userId, "write");
+  const limited = await checkRestRateLimit(principal.userId as UserId, "write");
   if (limited) return limited;
 
   const attempt = createGithubInstallAttempt(

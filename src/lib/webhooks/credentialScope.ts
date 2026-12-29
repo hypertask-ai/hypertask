@@ -33,7 +33,7 @@ export async function webhookCredentialAllows(
     if (agent.revokedAt != null) return false;
     if (teamScope === null && !agent.crossTeamHomeTeamId) return true;
     if (agent.crossTeamHomeTeamId && agent.archivedAt != null) return false;
-    const principal = requestingPrincipal?.teamScope != null ? requestingPrincipal : { userId: agent.userId, agentId, teamScope };
+    const principal = requestingPrincipal?.teamScope != null ? requestingPrincipal : { userId: agent.userId, agentId, teamScope } as import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal;
     const fence = agent.crossTeamHomeTeamId ? await crossTeamProjectFence(agentId as AgentId, agent.userId as UserId, db) : null;
     if (agent.crossTeamHomeTeamId && !fence) return false;
     const project = { AND: [projectContentAccessWhere(principal.userId, principal.agentId, teamScope), ...(fence ? [fence] : [])] };

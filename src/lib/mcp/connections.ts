@@ -1,7 +1,7 @@
 import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 
-export async function listOwnedConnections(userId: UserId | number) {
+export async function listOwnedConnections(userId: UserId) {
   const authorizedCodes = await prisma.oAuthAuthorizationCode.findMany({
     relationLoadStrategy: "join",
     where: { user_id: userId, used: true },

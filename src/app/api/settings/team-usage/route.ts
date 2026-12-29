@@ -20,7 +20,7 @@ export async function GET() {
       const { startDate, endDate } = gatewayBillingPeriodRange();
       const rangeStart = new Date(`${startDate}T00:00:00.000Z`);
       const rangeEnd = new Date(`${endDate}T23:59:59.999Z`);
-      const rows = await prisma.$queryRaw<Array<{ teamId: TeamId | string; total: bigint | number }>>(Prisma.sql`
+      const rows = await prisma.$queryRaw<Array<{ teamId: TeamId; total: bigint | number }>>(Prisma.sql`
         SELECT
           u."teamId" AS "teamId",
           COALESCE(SUM(u."totalTokens"), 0)::bigint AS total

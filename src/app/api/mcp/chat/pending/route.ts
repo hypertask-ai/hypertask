@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
       }
 
       const allowedSessions = ctx.teamScope != null ? await tx.chatSession.findMany({
-        where: { agentId, ...await chatContentScopeWhere({ userId: ctx.user.id, agentId, teamScope: ctx.teamScope }, tx) }, select: { id: true },
+        where: { agentId, ...await chatContentScopeWhere({ userId: ctx.user.id as UserId, agentId, teamScope: ctx.teamScope }, tx) }, select: { id: true },
       }) : null;
       const sessionScope = allowedSessions === null ? Prisma.empty : allowedSessions.length ? Prisma.sql`AND session.id IN (${Prisma.join(allowedSessions.map(({ id }) => id))})` : Prisma.sql`AND FALSE`;
       const messages = await tx.$queryRaw<PendingChatMessage[]>`

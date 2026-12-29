@@ -5,7 +5,7 @@ import { withAgentScopeRequest } from '@/lib/auth/agentScope'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { loadCurrentUser } from '@/lib/auth/currentUser'
 import { jsonError, unauthorized } from '@/lib/api/response'
-import type { TaskId, UserId } from '@/lib/ids'
+import type { TaskId, UserId, ProjectId } from '@/lib/ids'
 import { readJsonBody } from '@/lib/mcp/readJsonBody'
 import { parsePositiveInt } from '@/lib/parsePositiveInt'
 import { taskAccessWhere } from '@/utils/controllers/tasks/assertTaskAccess'
@@ -81,8 +81,8 @@ async function restoreDescription(request: NextRequest, { params }: RouteContext
     if (result.status !== 200) {
       return jsonError(result.json?.message ?? 'Unable to restore description', result.status)
     }
-    void broadcastBoardChange(task.projectId, { originUserId: userId })
-    void broadcastTaskChange(taskId, { originUserId: userId as UserId })
+    void broadcastBoardChange(task.projectId as ProjectId, { originUserId: userId as UserId })
+    void broadcastTaskChange(taskId as TaskId, { originUserId: userId as UserId })
 
     return NextResponse.json({
       ok: true,
