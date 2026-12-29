@@ -28,7 +28,6 @@ import { FEATURE_FLAG_DEFINITIONS } from "@/lib/flags/definitions";
 import { autoReleaseCommentsError, autoReleaseEligibilityError } from "@/lib/flags/autoRelease";
 import { authorize } from "@/lib/flags/agentAuthorization";
 import { lockCommentReactions } from "@/lib/mcp/comments/reactionLock";
-import type { CommentId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { broadcastFeatureFlagsChange } from "@/lib/realtime/server";
 
@@ -156,7 +155,7 @@ export async function PATCH(request: NextRequest) {
         const approval = await tx.comment.findFirst({ where: { id: commentId, task: taskWhere }, select: { taskId: true } });
         if (!approval) throw new FeatureFlagApprovalError("QA pass comment is missing or inaccessible");
         recordAgentBoardScopeMiss(Number(link[1]), "write");
-        await lockCommentReactions(tx, commentId as CommentId);
+        await lockCommentReactions(tx, commentId);
         const locked = await tx.$queryRaw<Array<{ id: number }>>`SELECT c.id FROM "Comment" c JOIN "Task" t ON t.id = c."taskId" WHERE c.id = ${commentId} AND t.id = ${approval.taskId} AND t."projectId" = ${Number(link[1])} FOR UPDATE`;
         if (!locked.length) throw new FeatureFlagApprovalError("QA pass comment is missing");
         const commentSelect = {
@@ -242,7 +241,7 @@ export async function PATCH(request: NextRequest) {
       });
       if (!approval) throw new FeatureFlagApprovalError(APPROVAL_REQUIRED_MESSAGE);
       recordAgentBoardScopeMiss(Number(link[1]), "write");
-      await lockCommentReactions(tx, commentId as CommentId);
+      await lockCommentReactions(tx, commentId);
       const locked = await tx.$queryRaw<Array<{ id: number }>>`SELECT c.id FROM "Comment" c JOIN "Task" t ON t.id = c."taskId" WHERE c.id = ${commentId} AND t.id = ${approval.taskId} AND t."projectId" = ${Number(link[1])} FOR UPDATE`;
       if (!locked.length) throw new FeatureFlagApprovalError(APPROVAL_REQUIRED_MESSAGE);
       await tx.$queryRaw`SELECT id FROM "Reaction" WHERE "commentId" = ${commentId} FOR UPDATE`;
