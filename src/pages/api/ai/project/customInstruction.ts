@@ -4,17 +4,13 @@ import { getDefaultAiModelOptionForPlan ,
     getAiModelOptionById,
 } from "@/lib/aiModelOptions";
 import { haiku55ModelEnabled } from "@/app/api/ai/_lib/planGate";
+import { reportError } from "@/lib/errors/reportError";
 import type { NextApiRequest, NextApiResponse } from 'next'
 import prisma from "@/lib/prisma";
 import { validateIntegerParam } from '@/utils/helperFunctions/multiPages';
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes';
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { reportAiRequestError } from "@/app/api/ai/_lib/aiErrorReport";
-
-function settledValue<T>(result: PromiseSettledResult<T>): T {
-    if (result.status === "rejected") throw result.reason;
-    return result.value;
-}
 
 export default async function handler(
     req: NextApiRequest,
@@ -109,46 +105,34 @@ export default async function handler(
         try {
 
             const { projectId, customInstruction, modelSelected, modelOptionId } = req.body
+            const haiku55Enabled = await haiku55ModelEnabled(session.userId);
             if (!projectId) return res.status(101).json({ message: "Missing required information" })
 
-            const checkHaiku = async () => haiku55ModelEnabled(session.userId);
-            const findProject = async () => prisma.project.findFirst({
+            const project = await prisma.project.findFirst({
                 where: {
                     id: Number(projectId),
                     ...getProjectWhere(session.userId),
                 },
                 select: { id: true },
             })
-            const findExisting = async () => prisma.aI_Custom_Instructions.findFirst({
+            if (!project) return res.status(404).json({ message: "Project not found" })
+
+            const defaultContext = haiku55Enabled ? await getAiDefaultModelContext({ projectId: Number(projectId), userId: session.userId }, true) : undefined;
+            const hasModelSelection =
+                typeof modelOptionId === "string" || typeof modelSelected === "string";
+            const selectedModelOption = hasModelSelection
+                ? getAiModelOptionById(modelOptionId, haiku55Enabled) ??
+                  getAiModelOptionById(modelSelected, haiku55Enabled) ??
+                  (haiku55Enabled ? getDefaultAiModelOptionForPlan(defaultContext?.plan, defaultContext?.hasByok, true, defaultContext?.haikuDefaultEnabled, defaultContext) : defaultAiModelOption)
+                : undefined;
+
+            var customInstructions;
+            customInstructions = await prisma.aI_Custom_Instructions.findFirst({
                 where: {
                     projectId,
                     project: getProjectWhere(session.userId),
                 }
             })
-            const [haikuResult, projectResult, existingResult] = await Promise.allSettled([
-                checkHaiku(),
-                findProject(),
-                findExisting(),
-            ]);
-            const haiku55Enabled = settledValue(haikuResult);
-            const project = settledValue(projectResult);
-            if (!project) return res.status(404).json({ message: "Project not found" })
-
-            const hasModelSelection =
-                typeof modelOptionId === "string" || typeof modelSelected === "string";
-            const explicitModelOption = hasModelSelection
-                ? getAiModelOptionById(modelOptionId, haiku55Enabled) ??
-                  getAiModelOptionById(modelSelected, haiku55Enabled)
-                : undefined;
-            const defaultContext = hasModelSelection && !explicitModelOption && haiku55Enabled
-                ? await getAiDefaultModelContext({ projectId: Number(projectId), userId: session.userId }, true)
-                : undefined;
-            const selectedModelOption = hasModelSelection
-                ? explicitModelOption ??
-                  (haiku55Enabled ? getDefaultAiModelOptionForPlan(defaultContext?.plan, defaultContext?.hasByok, true, defaultContext?.haikuDefaultEnabled, defaultContext) : defaultAiModelOption)
-                : undefined;
-
-            let customInstructions = settledValue(existingResult);
             if (!customInstructions) {
                 customInstructions = await prisma.aI_Custom_Instructions.create({
                     data: {
