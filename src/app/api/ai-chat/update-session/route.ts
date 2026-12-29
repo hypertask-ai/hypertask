@@ -2,7 +2,6 @@ import type { AgentId, UserId } from "@/lib/ids";
 import { chatAudienceWhere } from "@/lib/agents/chatContentScope";
 import { readJsonBody } from "@/lib/mcp/readJsonBody";
 import { checkRestRateLimit } from "@/lib/api/rateLimit";
-import type { UserId } from "@/lib/ids";
 import { loadCurrentUser } from "@/lib/auth/currentUser";
 import prisma from "@/lib/prisma";
 import { isValidUser } from "@/utils/edgeHelpers";

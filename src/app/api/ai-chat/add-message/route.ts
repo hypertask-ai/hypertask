@@ -3,7 +3,6 @@ import { chatAudienceWhere } from "@/lib/agents/chatContentScope";
 import { loadSidebarChatRequest } from "@/lib/agents/chatAccess";
 import { readJsonBody } from "@/lib/mcp/readJsonBody";
 import { checkRestRateLimit } from "@/lib/api/rateLimit";
-import type { UserId } from "@/lib/ids";
 import { loadCurrentUser } from "@/lib/auth/currentUser";
 import { resolveQueuedMessageCreatedAt } from "@/lib/aiChat/queuedMessageOrder";
 import prisma from "@/lib/prisma";
