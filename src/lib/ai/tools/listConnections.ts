@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { listOwnedConnections } from "@/lib/mcp/connections";
@@ -20,7 +21,7 @@ export function createListConnectionsTool(context: ToolContext) {
         }
         return sanitizeForJson({
           success: true,
-          connections: await listOwnedConnections(user.id),
+          connections: await listOwnedConnections(user.id as UserId),
         });
       }),
     }),

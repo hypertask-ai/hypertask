@@ -542,7 +542,7 @@ const useCreateTaskModalGlobalStates = () => {
       currentUser?.id && formValuesAtSave.currentProject?.id
         ? beginTaskCreatePerformanceTrace({
             accountId: currentUser.id,
-            projectId: formValuesAtSave.currentProject.id,
+            projectId: formValuesAtSave.currentProject.id as ProjectId,
             titleMs: measuredTitleMs,
           })
         : null;

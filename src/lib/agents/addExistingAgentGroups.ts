@@ -13,7 +13,7 @@ export type OwnedAgentForBoard = {
 
 export function addExistingAgentGroups(
   ownedAgents: OwnedAgentForBoard[],
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   boardTeamId: string | null,
   keyword: string,
   crossTeamEnabled = false,

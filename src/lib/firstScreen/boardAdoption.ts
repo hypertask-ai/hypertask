@@ -1,12 +1,13 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { PersistedClient } from "@tanstack/react-query-persist-client";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { BOARD_TASKS_KEY } from "./boardPayload";
 import { mergeBoardDocumentProjects, type BoardDocument } from "./boardDocument";
 
 export function adoptBoardDocument(client: QueryClient, snapshot: BoardDocument) {
   const updatedAt = Date.parse(snapshot.fetchedAt);
   client.setQueryData(["inbox", "count", snapshot.scope.accountId], snapshot.data.projects.notificationsCount, { updatedAt });
-  client.setQueryData(BOARD_TASKS_KEY(snapshot.data.projectId, snapshot.scope.accountId), snapshot.data.payload, { updatedAt });
+  client.setQueryData(BOARD_TASKS_KEY(snapshot.data.projectId as ProjectId, snapshot.scope.accountId as UserId), snapshot.data.payload, { updatedAt });
   client.setQueryData(["projectsAll"], (current: Parameters<typeof mergeBoardDocumentProjects>[0]) =>
     mergeBoardDocumentProjects(current, snapshot.data.projects), { updatedAt });
 }

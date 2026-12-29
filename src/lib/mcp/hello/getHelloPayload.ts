@@ -171,7 +171,7 @@ export async function getHelloPayload(ctx: McpAuthContext) {
   }))
 
   const conventions: Array<{
-    projectId: ProjectId | number
+    projectId: ProjectId
     boardTitle: string
     playbook: Prisma.JsonValue | null
     instructions: string | null
@@ -187,7 +187,7 @@ export async function getHelloPayload(ctx: McpAuthContext) {
     if (!hasPlaybook && !hasInstructions) continue
 
     const entry = {
-      projectId: project.id,
+      projectId: project.id as ProjectId,
       boardTitle: project.title ?? project.name,
       playbook: hasPlaybook ? truncatePlaybook(project.playbook) : null,
       instructions: hasInstructions ? truncateText(rawInstructions) : null,

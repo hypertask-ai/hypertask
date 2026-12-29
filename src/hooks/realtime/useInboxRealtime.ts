@@ -8,6 +8,7 @@ import {
 } from "@/lib/realtime/client";
 import { INBOX_EVENT, userChannel } from "@/lib/realtime/shared";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
+import type { UserId } from "@/lib/ids";
 import { getInboxDocument } from "@/lib/firstScreen/inboxDocument";
 import { runRealtimeReconciliation } from "@/lib/realtime/latencyCanary";
 
@@ -19,7 +20,7 @@ export const createInboxRealtimeEventHandler = (
 
 export function useInboxRealtime(userId: number | null | undefined): void {
   const queryClient = useQueryClient();
-  const seeded = Boolean(getInboxDocument(useFirstScreenSurface(userId), userId ?? 0));
+  const seeded = Boolean(getInboxDocument(useFirstScreenSurface(userId as UserId | null | undefined), userId ?? 0));
   const wasConnected = useRef(false);
 
   useEffect(() => {

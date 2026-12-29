@@ -19,6 +19,7 @@ import { createTaskWithBoardWebhookOutbox } from "@/lib/mcp/webhooks/taskEvents"
 import { publishBoardWebhookDeliveries } from "@/lib/mcp/webhooks/outbox";
 import { persistAgentTaskCreatedPending } from "@/lib/agentWebhooks/outbox";
 import { CREATION_AGENT_HEADER, CREATION_CHANNEL_HEADER, creationChannelFromHeader } from "@/lib/telemetry/savedWork";
+import type { ActingAgent } from "@/lib/agents/activityAttribution";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -194,7 +195,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         const actingAgent = agentId ? await prisma.agent.findUnique({
           where: { id: agentId },
           select: { id: true, userId: true, displayName: true, photoURL: true },
-        }) : null;
+        }) as ActingAgent | null : null;
         const labelActor = { id: userId, email: currentUser.email ?? "", displayName: currentUser.displayName, photoURL: currentUser.photoURL };
         await mutateTaskLabels(taskId as TaskId, projectId as ProjectId, { add: writerLabelIds, skipIfPresent: boardLabelIds }, labelActor, actingAgent);
         const writerBrainIds = writerBrain ? writerLabelIds.filter((id) => writerBrain!.ids.has(id)) : [];

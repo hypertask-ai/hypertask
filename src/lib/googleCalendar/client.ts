@@ -13,8 +13,8 @@ const TIMED_EVENT_DURATION_MS = 60 * 60 * 1000;
 
 export type GoogleCalendarTask = {
   dueDate: Date;
-  id: number;
-  projectId: ProjectId | number;
+  id: TaskId;
+  projectId: ProjectId;
   section: string;
   ticketNumber: string | null;
   title: string;
@@ -163,7 +163,7 @@ export async function revokeGoogleToken(
   await response.body?.cancel();
 }
 
-export function googleCalendarEventId(taskId: TaskId | number): string {
+export function googleCalendarEventId(taskId: TaskId): string {
   return `htask${taskId.toString(32)}`;
 }
 

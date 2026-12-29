@@ -114,7 +114,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json(
           await manageAgentWebhook({
             userId: ctx.user.id as UserId,
-            principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope },
+            principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope },
             agentId,
             action: 'get',
           })
@@ -211,7 +211,7 @@ export async function POST(request: NextRequest) {
       try {
         const result = await manageAgentWebhook({
           userId: ctx.user.id as UserId,
-          principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope },
+          principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope },
           agentId,
           action,
           url: body.url,
@@ -352,7 +352,7 @@ export async function DELETE(request: NextRequest) {
         return NextResponse.json(
           await manageAgentWebhook({
             userId: ctx.user.id as UserId,
-            principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope },
+            principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope },
             agentId,
             action: 'delete',
           })
@@ -389,7 +389,7 @@ export async function DELETE(request: NextRequest) {
         )
       }
       try {
-        await manageAgentWebhook({ userId: ctx.user.id as UserId, agentId: agentSubscription.agentId as AgentId, action: 'delete', principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope } })
+        await manageAgentWebhook({ userId: ctx.user.id as UserId, agentId: agentSubscription.agentId as AgentId, action: 'delete', principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope } })
       } catch (error) {
         if (error instanceof AgentWebhookInputError) return NextResponse.json({ success: false, error: error.message }, { status: error.status })
         throw error

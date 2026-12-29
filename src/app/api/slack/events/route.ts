@@ -168,7 +168,7 @@ export async function POST(request: NextRequest) {
   const [existing, matchedTaskIds] = await Promise.all([
     prisma.slackWatchedThread.findUnique({ where: key }),
     hasSlackTaskReferences(refs)
-      ? findReferencedTaskIds(refs, install.teamId)
+      ? findReferencedTaskIds(refs, install.teamId as TeamId)
       : [],
   ]);
 
@@ -207,7 +207,7 @@ export async function POST(request: NextRequest) {
 
 async function findReferencedTaskIds(
   refs: SlackTaskReferences,
-  teamId: TeamId | string,
+  teamId: TeamId,
 ): Promise<number[]> {
   const or: Prisma.TaskWhereInput[] = [];
   if (refs.ticketNumbers.length) {
@@ -230,7 +230,7 @@ async function findReferencedTaskIds(
   });
   return filterSlackTaskIdsForTeam(
     matches as Array<{ id: number; project: { teamId: TeamId | null } }>,
-    teamId as TeamId,
+    teamId,
   );
 }
 

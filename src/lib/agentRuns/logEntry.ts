@@ -26,7 +26,7 @@ export async function recordAgentLogThought(
   const expiredBefore = new Date(now.getTime() - AGENT_TASK_RUN_EXPIRE_AFTER_MS);
   const outcome = await prisma.$transaction(async (tx) => {
     await lockAgentMutationFence(tx, taskId as TaskId);
-    await lockTaskTeamScope(tx, taskId, principal.userId, agentId, principal.teamScope);
+    await lockTaskTeamScope(tx, taskId as TaskId, principal.userId, agentId, principal.teamScope);
     const task = await tx.task.findFirst({
       where: { id: taskId, status: { not: Status.Deleted }, project: { ...projectContentAccessWhere(principal.userId, agentId, principal.teamScope), status: { not: Status.Deleted } } },
       select: { id: true, projectId: true },

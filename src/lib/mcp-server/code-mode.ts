@@ -190,7 +190,7 @@ const SCRIPT_TOOLS: Record<ScriptMode, Pick<PortableTool, 'name' | 'description'
   },
 }
 
-export async function appendCodeModeTools(tools: readonly PortableTool[], userId: UserId | number, options: { lean?: boolean; agentId?: AgentId | string | null } = {}): Promise<readonly PortableTool[]> {
+export async function appendCodeModeTools(tools: readonly PortableTool[], userId: UserId, options: { lean?: boolean; agentId?: AgentId | null } = {}): Promise<readonly PortableTool[]> {
   try {
     if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId)) return tools
   } catch (error) {

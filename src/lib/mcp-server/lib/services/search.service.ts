@@ -15,7 +15,7 @@ export interface TaskSearchResult {
   description: string;
   boardId: number;
   boardTitle: string;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   section: string;
   createdAt: string;
   link?: {
@@ -117,7 +117,7 @@ export class SearchService {
         if (requestedFields.length > 0 || task.link) return task
         const linkInfo = getTaskLinkInfo({
           ticketNumber: task.ticketNumber,
-          projectId: task.projectId as ProjectId,
+          projectId: task.projectId,
         });
         if (linkInfo) {
           return { ...task, link: linkInfo };
