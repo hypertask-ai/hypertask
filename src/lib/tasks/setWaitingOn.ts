@@ -6,7 +6,7 @@ import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import createActivity from "@/utils/controllers/activities/createActivity";
 import { actingAgentSelect } from "@/lib/agents/activityAttribution";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
-import type { UserId, AgentId, TaskId, CommentId } from "@/lib/ids";
+import type { UserId, AgentId, TaskId, CommentId, ProjectId } from "@/lib/ids";
 
 const AGENT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_DATABASE_ID = 2_147_483_647;
@@ -163,8 +163,8 @@ export async function setTaskWaitingOn({
   }
   if (!updatedTask) return { status: 409, body: { message: "Waiting on changed while you were editing it. Try again." } };
 
-  void broadcastBoardChange(task.projectId, { originUserId: currentUser.id });
-  if (blockerCommentId !== undefined) void broadcastTaskChange(taskId, { originUserId: currentUser.id as UserId });
+  void broadcastBoardChange(task.projectId as ProjectId, { originUserId: currentUser.id as UserId });
+  if (blockerCommentId !== undefined) void broadcastTaskChange(taskId as TaskId, { originUserId: currentUser.id as UserId });
   const nextAgentId = Object.prototype.hasOwnProperty.call(data, "waitingOnAgentId")
     ? data.waitingOnAgentId
     : task.waitingOnAgentId;

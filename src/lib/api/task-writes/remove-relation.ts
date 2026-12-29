@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { taskWriteRoute } from "./route";
@@ -40,7 +41,7 @@ export const POST = taskWriteRoute({
         Array.from(new Set([
           relation?.sourceTask.projectId,
           relation?.targetTask.projectId,
-        ])).forEach((projectId) => void broadcastBoardChange(projectId));
+        ])).forEach((projectId) => void broadcastBoardChange(projectId as ProjectId));
       }
 
       return NextResponse.json(response, { status: response.status });

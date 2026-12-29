@@ -1,5 +1,6 @@
 "use client";
 
+import type { UserId } from "@/lib/ids";
 import { connectRealtimeClient, releaseRealtimeClientIfIdle, retainRealtimeChannel, } from "@/lib/realtime/client";
 import { AGENT_CHAT_EVENT, userChannel } from "@/lib/realtime/shared";
 import { useEffect } from "react";
@@ -177,7 +178,7 @@ export function useAgentChatStream({
         return;
       }
 
-      const channel = retainRealtimeChannel(client, userChannel(currentUser.id));
+      const channel = retainRealtimeChannel(client, userChannel(currentUser.id as UserId));
       const onChatEvent = (
         payload: { sessionId?: string; agentId?: string } | undefined,
       ) => {

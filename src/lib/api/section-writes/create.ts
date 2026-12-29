@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { taskWriteRoute } from "@/lib/api/task-writes/route";
@@ -32,7 +33,7 @@ export const POST = taskWriteRoute({
         return NextResponse.json(response.json, { status: response.status });
       }
       const project_view_updated = await getProjectView(projectIdNum, user.id);
-      void broadcastBoardChange(projectIdNum, { originUserId: user.id });
+      void broadcastBoardChange(projectIdNum, { originUserId: user.id as UserId });
       return NextResponse.json({
         message: "Section created successfully",
         section: response.json,

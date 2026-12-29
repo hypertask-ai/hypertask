@@ -382,8 +382,8 @@ export async function POST(request: NextRequest) {
     }
 
     keepClaim();
-    void broadcastBoardChange(taskRef.projectId, { originUserId: user.id });
-    void broadcastBoardChange(target_project_id, { originUserId: user.id });
+    void broadcastBoardChange(taskRef.projectId as ProjectId, { originUserId: user.id as UserId });
+    void broadcastBoardChange(target_project_id as ProjectId, { originUserId: user.id as UserId });
 
     const fullTaskRead = prisma.task.findUnique({
       relationLoadStrategy: "join",
