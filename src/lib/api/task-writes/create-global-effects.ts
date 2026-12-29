@@ -142,7 +142,7 @@ function schedulePostCreateWork({
     ),
     autoAssignWork.then(async () => {
       const { broadcastBoardChange } = await import("@/lib/realtime/server");
-      await broadcastBoardChange(task.projectId, { originUserId });
+      await broadcastBoardChange(task.projectId as ProjectId, { originUserId } as { originUserId: UserId });
     }),
     createTaskFromComment
       ? createNewTaskFromComment(createTaskFromComment, task, userId, agentId)

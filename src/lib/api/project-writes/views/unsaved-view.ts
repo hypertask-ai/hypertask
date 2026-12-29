@@ -327,7 +327,7 @@ const route = taskWriteRoute({
           "------------------------ need to create anew user_project_view ------------ "
         );
         const user_project_view = await createUserProjectView(
-          userId,
+          userId as UserId,
           projectView.id
         );
 
@@ -515,7 +515,7 @@ const route = taskWriteRoute({
 export const POST = route;
 
 const createUserProjectView = async (
-  userId: UserId | number,
+  userId: UserId,
   project_view_id: string
 ) => {
   const res = await prisma.user_Project_View.create({

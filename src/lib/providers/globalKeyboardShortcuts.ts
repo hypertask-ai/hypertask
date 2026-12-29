@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import globalConstants from "@/lib/constants";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { markBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { previousBoardIdFromCookie, type boardFromDeviceFirst } from "@/lib/keyboard/boardShortcutTarget";
 import { armGPrefix, consumeGPrefix, createGlobalGShortcutCapture, isGShortcutFocusBlocked, resolveGlobalPageShortcut, type GlobalGShortcutAction } from "@/lib/keyboard/globalGShortcuts";
 import { isAppShellShortcutRoute, isGlobalCreateTaskShortcut } from "@/lib/keyboard/globalShortcutRoutes";
@@ -71,7 +71,7 @@ export async function handleGlobalPageKeys(e: KeyboardEvent, cmdControl: boolean
         queryClient, currentUser?.id, boardCandidates, fetchBoardList,
       );
       if (boardId) {
-        markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: boardId });
+        markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: boardId as ProjectId });
         goToProjectShortcut(boardId, true);
       } else {
         router.push("/project");
@@ -99,7 +99,7 @@ export async function handleGlobalPageKeys(e: KeyboardEvent, cmdControl: boolean
         const nextBoard = nextTeam?.projects?.[0];
         if (nextTeam && nextBoard) {
           setLastBoardTeam(nextTeam.id);
-          markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: nextBoard.id });
+          markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: nextBoard.id as ProjectId });
           goToProjectShortcut(nextBoard.id, true);
         }
       }

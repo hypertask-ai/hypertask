@@ -214,7 +214,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         await scheduleDueDateJob({ taskId, projectId }, writerDueDate);
       }
       const { broadcastBoardChange, broadcastTaskChange } = await import("@/lib/realtime/server");
-      await Promise.all([broadcastBoardChange(projectId, { originUserId: userId }), broadcastTaskChange(taskId)]);
+      await Promise.all([broadcastBoardChange(projectId as ProjectId, { originUserId: userId as UserId }), broadcastTaskChange(taskId as TaskId)]);
       return NextResponse.json({ newTask: result.json }, { status: 200, headers: responseHeaders });
     }
     let tagIds: string[] = [];

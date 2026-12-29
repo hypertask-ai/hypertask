@@ -31,7 +31,7 @@ async function changeLink(request: NextRequest, { params }: RouteContext, remove
     }
 
     if (currentUser) {
-      const limited = await checkRestRateLimit(currentUser.userId, 'write')
+      const limited = await checkRestRateLimit(currentUser.userId as UserId, 'write')
       if (limited) return limited
     }
 

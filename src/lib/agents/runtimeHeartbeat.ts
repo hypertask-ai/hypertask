@@ -95,7 +95,7 @@ export async function acceptAgentRuntimeHeartbeat(input: {
   now?: Date;
   db: RuntimeHeartbeatDatabase;
   save: (
-    agentId: AgentId | string,
+    agentId: AgentId,
     generation: number,
     snapshot: AgentRuntimeSnapshot,
   ) => Promise<AgentRuntimeSaveResult>;
@@ -248,7 +248,7 @@ export async function acceptAgentRuntimeHeartbeat(input: {
     queue,
   };
   const saveResult = await input.save(
-    agent.id,
+    agent.id as AgentId,
     input.authenticatedGeneration,
     snapshot,
   );
