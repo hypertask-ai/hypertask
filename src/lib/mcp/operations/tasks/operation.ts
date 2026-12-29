@@ -49,6 +49,7 @@ import { tasksListOperation, type ListTasksResponse } from '@/lib/mcp/registry/t
 import { rejectUnknownQueryParams } from '@/lib/mcp/registry/unknown-query-params'
 import { parsePriorityFilter } from '@/lib/mcp/priorityFilter'
 import { findIdParamOutOfRange, findParamWithNulByte, idOutOfRangeMessage, parseSectionFilter, parseSortOrderParam } from '@/lib/mcp/listParams'
+import { parsePositiveInt32 } from '@/lib/mcp/parseInt32Id'
 import { isDoneColumn } from '@/lib/doneColumns'
 import { columnRole } from '@/lib/mcp/boards/columnRole'
 import { loadDoneTitlesByProject } from '@/utils/controllers/notifications/inboxZero'
@@ -60,6 +61,7 @@ import {
   findInvalidDateParam,
   parseNonNegativeIntegerParam,
   parsePositiveIntegerParam,
+  parseTaskIdList,
   projectTaskRows,
   rejectUnknownTaskFields,
   validationError,
@@ -172,14 +174,16 @@ export async function GET(request: NextRequest) {
     }
     const usesCursor = cursorParam !== null
 
-    const taskIdParam = searchParams.get('task_id')
-    const taskIds = taskIdParam ? taskIdParam.split(',').map(id => parseInt(id.trim())).filter(id => !isNaN(id)) : null
+    const taskIdsResult = parseTaskIdList(searchParams.get('task_id'))
+    if (!taskIdsResult.ok) return validationError(taskIdsResult.message)
+    const taskIds = taskIdsResult.value
     const ticketNumberParam = searchParams.get('ticket_number')
     const ticketNumbers = ticketNumberParam ? ticketNumberParam.split(',').map(t => t.trim()).filter(t => t.length > 0) : null
-    const uniqueIndexParam = searchParams.get('unique_index')
-    const uniqueIndex = uniqueIndexParam ? (isNaN(parseInt(uniqueIndexParam)) ? null : parseInt(uniqueIndexParam)) : null
+    const uniqueIndexResult = parsePositiveInt32(searchParams.get('unique_index') || null, 'unique_index')
+    if (!uniqueIndexResult.ok) return validationError(uniqueIndexResult.message)
+    const uniqueIndex = uniqueIndexResult.value
     const projectIdForLookup = projectIdResult.value
-    const lookupIdOutOfRange = findIdParamOutOfRange({ project_id: projectIdForLookup, board_id: boardIdResult.value, cursor: cursorId, task_id: taskIds, unique_index: uniqueIndex })
+    const lookupIdOutOfRange = findIdParamOutOfRange({ project_id: projectIdForLookup, board_id: boardIdResult.value, cursor: cursorId })
     if (lookupIdOutOfRange) return validationError(idOutOfRangeMessage(lookupIdOutOfRange))
 
     const methodCount = [!!taskIds, !!ticketNumbers, !!uniqueIndex].filter(Boolean).length

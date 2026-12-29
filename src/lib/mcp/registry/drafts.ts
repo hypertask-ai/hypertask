@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DATABASE_INT_MAX } from '@/lib/ids';
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id';
 import { getConfig } from '@/lib/mcp-server/config/index';
 import { createTaskIdentificationBaseSchema } from '@/lib/mcp-server/validations/common/task-identification';
 import { responseObject } from './list-fields';
@@ -62,16 +63,31 @@ const restDraftTextSchema = z
   .string(requiredTextMessage)
   .refine((text) => text.trim().length > 0, requiredTextMessage);
 
-const uncheckedBodyValue = <T>() => z.custom<T | null>(() => true).optional();
+const isAbsent = (value: unknown) => value === undefined || value === null;
+
+const bodyIdParam = (name: string) =>
+  z
+    .custom<number | null>(
+      (value) => isAbsent(value) || (typeof value === 'number' && parseInt32Id(value) !== null),
+      `${name} must be a positive integer no larger than ${DATABASE_INT_MAX}`,
+    )
+    .optional();
+
+const bodyTicketNumber = z
+  .custom<string | null>(
+    (value) => isAbsent(value) || (typeof value === 'string' && !value.includes('\0')),
+    'ticket_number must be a string without NUL characters',
+  )
+  .optional();
 
 const draftsCreateRestRequestSchema = z.object(
   {
     draft_type: draftTypeSchema,
     text: restDraftTextSchema,
-    task_id: uncheckedBodyValue<number>(),
-    ticket_number: uncheckedBodyValue<string>(),
-    unique_index: uncheckedBodyValue<number>(),
-    project_id: uncheckedBodyValue<number>(),
+    task_id: bodyIdParam('task_id'),
+    ticket_number: bodyTicketNumber,
+    unique_index: bodyIdParam('unique_index'),
+    project_id: bodyIdParam('project_id'),
   } satisfies Partial<Record<RequestField, z.ZodType>>,
   draftTypeMessage,
 );

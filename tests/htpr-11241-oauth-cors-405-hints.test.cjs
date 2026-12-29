@@ -44,6 +44,7 @@ test("authorization-server metadata is readable from any origin while its flag i
 for (const [name, file] of [
   ["oauth-authorization-server", "src/app/.well-known/oauth-authorization-server/route.ts"],
   ["oauth-protected-resource", "src/app/.well-known/oauth-protected-resource/route.ts"],
+  ["oauth-protected-resource/mcp", "src/app/.well-known/oauth-protected-resource/mcp/route.ts"],
 ]) {
   test(`wrong methods on ${name} answer 405 Problem Details with Allow, CORS and a request id`, async () => {
     const route = loadModule(file, { "@/lib/flags": stubFlags({ [CORS_FLAG]: true, [REFUSAL_FLAG]: true }) });

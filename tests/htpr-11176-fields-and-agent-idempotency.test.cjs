@@ -56,6 +56,22 @@ test("GET tasks keeps whole rows when no fields are asked", async () => {
   }
 });
 
+test("GET tasks refuses malformed ids and still reads well-formed ones", async () => {
+  for (const [name, values] of [
+    ["task_id", ["150abc", "150.9", "150,junk", "junk", "0", "-1", ",", "2147483648"]],
+    ["unique_index", ["1abc", "1.5", "junk", "0", "2147483648"]],
+  ]) {
+    for (const value of values) {
+      const { status, body } = await listTasks(`project_id=15&${name}=${encodeURIComponent(value)}`);
+      assert.equal(status, 400, `${name}=${value}`);
+      assert.ok(body.message.startsWith(name), body.message);
+    }
+  }
+  for (const query of ["task_id=150", "task_id=150,%20150,", "project_id=15&unique_index=1"]) {
+    assert.equal((await listTasks(query)).status, 200, query);
+  }
+});
+
 function sharedStore() {
   const cached = new Map();
   const redis = {

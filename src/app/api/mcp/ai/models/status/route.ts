@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { getTeamGatewayFunding } from "@/app/api/ai/_lib/byokKeys";
 import { isOwnKeyOnlySettings } from "@/lib/ai/forcedTeamKey";
 import { DUPLICATE_DECISION_MODEL_SLUG } from "@/lib/ai/jevDuplicateHint";
 import { readModelCanaryStatus } from "@/lib/ai/modelCanary";
 import { isGdprSafeModeEnabled } from "@/lib/aiProviders";
+import { PROBLEM_CONTENT_TYPE, problemFields } from "@/lib/api/problemDetails";
 import { reportError } from "@/lib/errors/reportError";
+import { buildFieldError } from "@/lib/mcp/fieldError";
 import { wrapMcpRoute, validateMcpRouteAuth, checkMcpRouteRateLimit } from "@/lib/mcp/routeWrapper";
 import prisma from "@/lib/prisma";
 import { providerRows } from "@/utils/controllers/teams/aiProviderSettingsView";
@@ -16,6 +19,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const headers = { "Cache-Control": "private, no-store" };
+const teamIdParam = z.guid("team_id must be a valid UUID").nullable();
 
 type AuthContext = NonNullable<Awaited<ReturnType<typeof validateMcpRouteAuth>>>;
 
@@ -53,10 +57,9 @@ async function readJev(userId: UserId) {
   }
 }
 
-async function readSettings(ctx: AuthContext, request: NextRequest) {
+async function readSettings(ctx: AuthContext, requested: string | null) {
   const jev = await readJev(ctx.user.id as UserId);
   try {
-    const requested = request.nextUrl.searchParams.get("team_id")?.trim() || null;
     const findAccount = async () => prisma.user.findUnique({
       where: { id: ctx.user.id },
       select: { accountId: true },
@@ -116,9 +119,17 @@ export const GET = wrapMcpRoute(async (request: NextRequest) => {
     if (!ctx) {
       return NextResponse.json({ success: false, error: "Invalid or missing authentication token." }, { status: 401, headers });
     }
+    const requestedTeam = teamIdParam.safeParse(request.nextUrl.searchParams.get("team_id")?.trim() || null);
+    if (!requestedTeam.success) {
+      const { message } = requestedTeam.error.issues[0];
+      return NextResponse.json(
+        { ...buildFieldError("invalid_field", "team_id", message), ...problemFields(400, message, request) },
+        { status: 400, headers: { ...headers, "Content-Type": PROBLEM_CONTENT_TYPE } },
+      );
+    }
     const [statusResult, settingsResult] = await Promise.allSettled([
       readModelCanaryStatus(),
-      readSettings(ctx, request),
+      readSettings(ctx, requestedTeam.data),
     ]);
     const status = settledValue(statusResult);
     const settings = settledValue(settingsResult);

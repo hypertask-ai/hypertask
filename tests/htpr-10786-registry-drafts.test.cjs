@@ -63,3 +63,24 @@ test("draft id routes refuse a bad id and empty text", async () => {
   const empty = await call("[draft_id]/", "PATCH", { draftId: "7", body: { text: "" } });
   assert.deepEqual([empty.status, empty.body.message], [400, "text is required and must be a non-empty string"]);
 });
+
+test("POST refuses malformed identifiers with 400 before any lookup", async () => {
+  const draft = { draft_type: "comment", text: "x" };
+  for (const field of ["task_id", "unique_index", "project_id"]) {
+    for (const value of ["abc", "150", 0, -1, 1.5, 2147483648, true, [150], {}]) {
+      const { status, body } = await call("", "POST", { body: { ...draft, ticket_number: "HTPR-15", [field]: value } });
+      const message = `${field} must be a positive integer no larger than 2147483647`;
+      assert.deepEqual([status, body], [400, { success: false, error: "Validation error", message }], `${field}=${JSON.stringify(value)}`);
+    }
+  }
+  for (const ticket_number of [15, ["HTPR-15"], "HTPR-15\0"]) {
+    const { status, body } = await call("", "POST", { body: { ...draft, ticket_number } });
+    assert.deepEqual([status, body.message], [400, "ticket_number must be a string without NUL characters"]);
+  }
+});
+
+test("POST still accepts null for identifiers the caller leaves out", async () => {
+  const model = { findFirst: async () => null, create: async ({ data }) => ({ id: 5, ...data, updatedAt: new Date(0) }) };
+  const body = { task_id: 150, ticket_number: null, unique_index: null, project_id: null, draft_type: "comment", text: "x" };
+  assert.equal((await call("", "POST", { model, body })).status, 201);
+});

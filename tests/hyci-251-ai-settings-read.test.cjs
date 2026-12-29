@@ -141,3 +141,17 @@ test("a failed settings read keeps the canary rows and says the settings are unr
   assert.deepEqual(body.settings.providers, []);
   assert.equal(body.settings.jev.enabled, true);
 });
+
+test("a malformed team id is refused before any settings read", async () => {
+  for (const teamId of ["abc", "-1", "1.5", "99999999999", `${TEAM_ID}x`]) {
+    const f = fixture();
+    const response = await f.get(`?team_id=${teamId}`);
+    assert.equal(response.status, 400, teamId);
+    assert.ok(response.headers.get("content-type").startsWith("application/problem+json"));
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    const body = await response.json();
+    assert.deepEqual([body.code, body.field, body.detail], ["invalid_field", "team_id", "team_id must be a valid UUID"]);
+    assert.deepEqual(f.viewerCalls, []);
+  }
+  assert.equal((await fixture().get("?team_id=")).status, 200);
+});
