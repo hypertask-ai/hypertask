@@ -5,9 +5,10 @@ import { generateInviteLink, setViewSlug } from "@/pages/api/invite/createInvite
 import { getProjectViewInclude } from "@/utils/controllers/projects/getAll"
 import { getViewFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions"
 import { unverifiedEmailAccount } from "@/lib/auth/unverifiedEmailAccount"
+import type { UserId } from "@/lib/ids"
 
 export const getInviteFromProjectId = async(projectId:number, userId: number, options?: { emailVerified?: boolean })=>{
-        if (options?.emailVerified !== true && (await unverifiedEmailAccount(userId)) !== "allowed") return
+        if (options?.emailVerified !== true && (await unverifiedEmailAccount(userId as UserId)) !== "allowed") return
         const [project, invite] = await Promise.all([
             prisma.project.findUnique({
                 where:{
