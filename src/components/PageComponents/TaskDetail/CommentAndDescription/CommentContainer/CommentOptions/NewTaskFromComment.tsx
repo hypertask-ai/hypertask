@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
 import { IAttachment, IComment, ITask } from "@/models/model";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
+import type { ProjectId, UserId } from "@/lib/ids";
 
 interface IProps {
   task: ITask | null;
@@ -47,14 +48,14 @@ const NewTaskFromComment: React.FC<IProps> = ({
     if (!comment || !task) return;
 
     const linkhtml = taskDetailConfig.urls.templates.commentLink(
-      task.projectId,
+      task.projectId as ProjectId,
       String(task.uniqueIndex),
       task.ticketNumber ?? "",
       currentIndex
     );
     const mentionhtml = taskDetailConfig.urls.templates.mention(
       comment.creator?.displayName ?? "",
-      comment.creator?.id!
+      comment.creator?.id! as UserId
     );
     const heading = `${mentionhtml} said in ${linkhtml}`;
     toggleCreateTaskGlobally({

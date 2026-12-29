@@ -136,7 +136,7 @@ export async function GET(request: NextRequest) {
       };
       let source: SlackThreadSource | undefined;
       if (await batchBackgroundAiEnabled(thread.install.installedByUserId)) {
-        const prepared = await prepareSlackSummaryForBatch(summaryContext, thread, tasks.map((task) => task.id));
+        const prepared = await prepareSlackSummaryForBatch(summaryContext, thread, tasks.map((task) => task.id as TaskId));
         if (prepared.type === "empty") {
           await markThreadSummarized(thread.id, thread.lastMessageTs);
           continue;

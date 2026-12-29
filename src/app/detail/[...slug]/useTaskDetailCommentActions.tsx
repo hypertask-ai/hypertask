@@ -1,4 +1,4 @@
-import type { CommentId, TaskId, UserId } from "@/lib/ids";
+import type { CommentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import { IUser, IAttachment, IAssignees } from "@/models/model";
 
 import { useCallback, useRef } from "react";
@@ -64,14 +64,14 @@ export function useTaskDetailCommentActions(getContext: () => TaskDetailContext)
     if (commentIndex == null) return;
 
     const linkhtml = taskDetailConfig.urls.templates.commentLink(
-      currentTask?.projectId!,
+      currentTask?.projectId! as ProjectId,
       String(currentTask?.uniqueIndex!),
       currentTask?.ticketNumber!,
       commentIndex
     );
     const mentionhtml = taskDetailConfig.urls.templates.mention(
       comments[commentIndex].creator?.displayName!,
-      comments[commentIndex].creator?.id!
+      comments[commentIndex].creator?.id! as UserId
     );
     const heading = `${mentionhtml} said in ${linkhtml}`;
 

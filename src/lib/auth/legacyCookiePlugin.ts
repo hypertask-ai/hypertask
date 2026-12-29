@@ -178,7 +178,7 @@ export function legacyCookiePlugin() {
 
           if (
             (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userId)) &&
-            (await unverifiedEmailAccount(userId)) !== 'allowed'
+            (await unverifiedEmailAccount(userId as UserId)) !== 'allowed'
           ) {
             throw APIError.fromStatus('FORBIDDEN', {
               message: 'Please confirm your email first',

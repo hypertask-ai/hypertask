@@ -1,4 +1,5 @@
-import type { ProjectId, SectionId, TeamId, UserId } from "@/lib/ids";
+import type { Team } from "@prisma/client";
+import type { ProjectId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
 import { createTask, validateProjectAccess } from "@/lib/mcp/tasks/services";
@@ -26,8 +27,8 @@ export type ErrorReport = {
   stack?: string;
   url?: string;
   source: "client" | "server" | "handled";
-  userId?: UserId | string | number | null;
-  teamId?: TeamId | string | number | null;
+  userId?: UserId | null;
+  teamId?: Team["id"] | null;
   sessionId?: string | null;
   extra?: Record<string, string | number | boolean | null>;
   minimumOccurrences?: number;
@@ -105,7 +106,7 @@ async function getBoardTarget(projectId: ProjectId, userId: UserId) {
       section_title: true,
     },
   });
-  const section = selectErrorBoardSection(projectId, sections, configuredSectionTitle);
+  const section = selectErrorBoardSection(projectId, sections as Parameters<typeof selectErrorBoardSection>[1], configuredSectionTitle);
 
   const projectUniqueIdentifier = projectResult.project.uniqueIdentifier;
   if (!projectUniqueIdentifier)
@@ -118,7 +119,7 @@ async function getBoardTarget(projectId: ProjectId, userId: UserId) {
 
   const target = {
     projectId,
-    sectionId: section.id as SectionId,
+    sectionId: section.id,
     sectionTitle: section.section_title,
     projectUniqueIdentifier,
     teamId: projectResult.project.teamId,

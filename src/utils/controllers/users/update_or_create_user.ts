@@ -1,5 +1,6 @@
 import { enqueueOutsideSaveAndProcessSoon } from "@/lib/telemetry/analyticsIntents";
 import { recordSignupIdentityLink } from "@/lib/telemetry/signupIdentityLink";
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import authConfig from "@/lib/configs/auth.config";
 import { generalConfig } from "@/lib/configs/general.config";
@@ -56,7 +57,7 @@ const update_or_create_user = async (
         },
       });
 
-      const decision = await recordSignupIdentityLink(exist_user.id, true, signupContextId, cookieHeader);
+      const decision = await recordSignupIdentityLink(exist_user.id as UserId, true, signupContextId, cookieHeader);
 
       exist_user = await provisionNewUser({
         userId: exist_user.id,
@@ -78,7 +79,7 @@ const update_or_create_user = async (
     }
 
     else {
-      await recordSignupIdentityLink(exist_user.id, false, signupContextId, cookieHeader);
+      await recordSignupIdentityLink(exist_user.id as UserId, false, signupContextId, cookieHeader);
       await resumeIncompleteSignup({
         userId: exist_user.id,
         displayName: user.displayName,
