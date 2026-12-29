@@ -66,7 +66,7 @@ import { getTableCreateTaskControlProps, TableCreateTaskControl } from "./TableC
 
 
 
-import { splitAssignees } from "@/lib/assignees";
+import { type BrandedAssignees, splitAssignees } from "@/lib/assignees";
 
 import { taskBaseUri } from "@/utils";
 import SelectionCheckbox from "@/components/Common/selection-checkbox";
@@ -252,7 +252,7 @@ const TableView = ({
   const listClassName = renderCard ? "flex flex-col gap-2 px-0" : "px-0";
   const groupClassName = renderCard ? "" : "shadow-md rounded-md py-2";
 
-  const selectedAssignees = splitAssignees(assignTask?.assignees);
+  const selectedAssignees = splitAssignees(assignTask?.assignees as BrandedAssignees | undefined);
   let cursor = -1;
   let bulkSelectAllHeader: ReactNode = null;
   if (enableMyTasksBulkSelection && myTasksBulk) {
