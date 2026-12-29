@@ -1,4 +1,3 @@
-import type { UserId } from "@/lib/ids";
 import OnboardingPageComponent from "@/components/PageComponents/Onboarding/OnboardingPageComponent"
 import { requireServerCookieUser } from "@/lib/auth/serverUser";
 import { checkIfUserIsNew } from "@/lib/serverActions";
@@ -21,7 +20,7 @@ export default async function Page(
     }
     console.log("🚀 ~ teamToInviteTo:", teamToInviteTo)
     const user = await requireServerCookieUser();
-    const isUserNew = (await checkIfUserIsNew(user.id as UserId)) === true
+    const isUserNew = (await checkIfUserIsNew(user.id)) === true
     console.log("🚀 ~ Page ~ isUserNew:", isUserNew)
 
     return (
