@@ -5,7 +5,7 @@ export const FIRST_VIEW_REQUEST_TTL_MS = 15_000;
 
 export type FavoriteBoardTap = { digit: number; at: number };
 export type FavoriteBoardTapKind = "single" | "double" | "repeat";
-export type FirstViewRequest = { projectId: ProjectId | number; expiresAt: number };
+export type FirstViewRequest = { projectId: ProjectId; expiresAt: number };
 
 export const readFavoriteBoardTap = (
   previous: FavoriteBoardTap | null,
