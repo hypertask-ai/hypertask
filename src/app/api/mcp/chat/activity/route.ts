@@ -35,6 +35,11 @@ function requireAgentToken(ctxAgentId: string | null): NextResponse | null {
   );
 }
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
   try {
@@ -63,10 +68,15 @@ export async function POST(request: NextRequest) {
     }
     const { text, clientMessageId } = parsed.data;
 
-    const agent = await prisma.agent.findFirst({
+    const findAgent = async () => prisma.agent.findFirst({
       where: { id: tokenAgentId, revokedAt: null },
       select: { id: true, userId: true },
     });
+    const [agentResult, scopeResult] = await Promise.allSettled([
+      findAgent(),
+      chatContentScopeWhere({ userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }),
+    ]);
+    const agent = settledValue(agentResult);
     if (!agent) {
       return NextResponse.json(
         { success: false, error: "Agent not found" },
@@ -74,7 +84,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const contentScope = await chatContentScopeWhere({ userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope });
+    const contentScope = settledValue(scopeResult);
     let session = await prisma.chatSession.findFirst({
       where: { userId: agent.userId, agentId: agent.id, ...contentScope },
       select: { id: true },
