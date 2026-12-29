@@ -248,7 +248,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     let priorityCreated: any = undefined;
     let estimateCreated: any = undefined;
     let relatedTasks: any = { status: 200, json: [] };
-    const normalizedAssignees: { userId: number; agentId?: string }[] = [];
+    const normalizedAssignees: Array<{ userId: IUser["id"]; agentId?: IAgent["id"] }> = [];
     if (assignees && assignees.length > 0) {
       const [{ validateProjectMemberIds }, { isAgentOnBoard }] =
         await Promise.all([
