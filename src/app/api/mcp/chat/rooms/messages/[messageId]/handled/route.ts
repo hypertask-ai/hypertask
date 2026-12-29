@@ -47,7 +47,7 @@ export async function POST(
     );
   }
   if (ctx.teamScope != null && delivery.message.taskId != null && !await prisma.task.findFirst({ where: { id: delivery.message.taskId, project: projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope) }, select: { id: true } })) return NextResponse.json({ success: false, error: "Pending room message not found" }, { status: 404 });
-  await markAgentRoomMessageHandled({ messageId, agentId: ctx.agentId, principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope } });
+  await markAgentRoomMessageHandled({ messageId, agentId: ctx.agentId as AgentId, principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope } });
   return NextResponse.json({ success: true });
 
   })(request)

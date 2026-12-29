@@ -9,10 +9,10 @@ export const TIME_EVENT = "time:changed";
 export const FEATURE_FLAGS_EVENT = "feature-flags:changed";
 export const MAX_BATCH_CHANNELS = 50;
 
-export const boardChannel = (projectId: ProjectId | number | string) => `private-project-${projectId}`;
-export const taskChannel = (taskId: TaskId | number | string) => `private-task-${taskId}`;
-export const userChannel = (userId: UserId | number | string) => `private-user-${userId}`;
+export const boardChannel = (projectId: ProjectId) => `private-project-${projectId}`;
+export const taskChannel = (taskId: TaskId) => `private-task-${taskId}`;
+export const userChannel = (userId: UserId) => `private-user-${userId}`;
 export const featureFlagsChannel = () => "private-feature-flags";
-export const timeTaskChannel = (taskId: TaskId | number | string) => `private-time-task-${taskId}`;
-export const timeBoardChannel = (projectId: ProjectId | number | string) =>
+export const timeTaskChannel = (taskId: TaskId) => `private-time-task-${taskId}`;
+export const timeBoardChannel = (projectId: ProjectId) =>
   `private-time-project-${projectId}`;

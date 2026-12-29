@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { taskWriteRoute, type TaskWriteRoute } from "./route";
@@ -33,7 +34,7 @@ const route = taskWriteRoute({
     );
 
     if (invokeDelete === "success") {
-      void broadcastBoardChange(visibleTask.projectId);
+      void broadcastBoardChange(visibleTask.projectId as ProjectId);
       return NextResponse.json({ message: "Success" }, { status: 200 });
     }
     return NextResponse.json({ message: "Task is being restored or permanently deleted" }, { status: 409 });

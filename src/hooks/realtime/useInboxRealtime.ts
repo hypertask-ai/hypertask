@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -7,7 +8,6 @@ import {
 } from "@/lib/realtime/client";
 import { INBOX_EVENT, userChannel } from "@/lib/realtime/shared";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
-import type { UserId } from "@/lib/ids";
 import { getInboxDocument } from "@/lib/firstScreen/inboxDocument";
 import { runRealtimeReconciliation } from "@/lib/realtime/latencyCanary";
 
@@ -60,7 +60,7 @@ export function useInboxRealtime(userId: number | null | undefined): void {
         return;
       }
 
-      const channelName = userChannel(userId);
+      const channelName = userChannel(userId as UserId);
       const channel = retainRealtimeChannel(client, channelName);
       const onInboxEvent = createInboxRealtimeEventHandler(refetch);
       channel.bind(INBOX_EVENT, onInboxEvent);

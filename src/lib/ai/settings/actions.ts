@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { UserId, ProjectId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { readThemeVisibility } from "@/lib/themeVisibilityServer";
 import { availableThemeOptions, normalizeThemePreference } from "@/lib/themePreferences";
@@ -120,7 +120,7 @@ export async function applySettingChange(proposal: SettingProposal, undo: boolea
     if (current.value !== expected) throw new SettingChangeRejectedError("This setting changed since the preview. Ask for a fresh proposal.");
     const snapshot = await applyTeamArea(proposal.userId as UserId, scope, change, expected as boolean, next as boolean, receipt, undo ? proposal.columnVisibilitySnapshot : undefined, current);
     if (snapshot) proposal.columnVisibilitySnapshot = snapshot;
-    if (change.area === "column" && scope.projectId) void broadcastBoardChange(scope.projectId, { originUserId: proposal.userId });
+    if (change.area === "column" && scope.projectId) void broadcastBoardChange(scope.projectId as ProjectId, { originUserId: proposal.userId as UserId });
     return {};
   }
   const current = await readSettingChange(proposal.userId, scope, change, next);
@@ -143,6 +143,6 @@ export async function applySettingChange(proposal: SettingProposal, undo: boolea
     const message = (result.json as { message?: string }).message ?? "Could not change member role";
     throw result.status < 500 ? new SettingChangeRejectedError(message) : new Error(message);
   }
-  void broadcastBoardChange(scope.projectId!, { originUserId: proposal.userId });
+  void broadcastBoardChange(scope.projectId as ProjectId, { originUserId: proposal.userId as UserId });
   return {};
 }

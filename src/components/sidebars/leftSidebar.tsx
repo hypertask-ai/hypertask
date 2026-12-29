@@ -43,6 +43,7 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { isFavoriteBoardShortcut } from "@/lib/constants/shortcuts";
 import { markBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
+import type { ProjectId } from "@/lib/ids";
 import {
   DragDropContext,
   Droppable,
@@ -179,7 +180,7 @@ function LeftSidebar({ toggleLeftSidebar }: { toggleLeftSidebar: () => void }) {
     if (e.keyCode === KeyCodes.ENTER && selectedProject) {
       e.preventDefault();
 
-      markBoardSwitchIntent({ surface: "sidebar", projectId: selectedProject.id });
+      markBoardSwitchIntent({ surface: "sidebar", projectId: selectedProject.id as ProjectId });
       goToProjectShortcut(selectedProject.id, true);
       setShowBoardManager(false);
       setActiveItem(null);
@@ -278,7 +279,7 @@ function LeftSidebar({ toggleLeftSidebar }: { toggleLeftSidebar: () => void }) {
     );
 
     if (index >= 0 && favoritesTQ[index].projectId !== currentProject?.id) {
-      const projectId = favoritesTQ[index].project.id;
+      const projectId = favoritesTQ[index].project.id as ProjectId;
       toggleLeftSidebar();
       markBoardSwitchIntent({ surface: "sidebar", projectId });
       goToProjectShortcut(projectId, true);
@@ -488,7 +489,7 @@ function LeftSidebar({ toggleLeftSidebar }: { toggleLeftSidebar: () => void }) {
                                             ...prev,
                                             [project.id]: Date.now(),
                                           }));
-                                          markBoardSwitchIntent({ surface: "sidebar", projectId: project.id });
+                                          markBoardSwitchIntent({ surface: "sidebar", projectId: project.id as ProjectId });
                                           goToProjectShortcut(project.id, true);
                                           setShowBoardManager(false);
                                           setActiveItem(null);

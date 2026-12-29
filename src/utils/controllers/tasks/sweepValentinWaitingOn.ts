@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { UserId, ProjectId, TaskId } from "@/lib/ids";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { isQuestionComment, toLines } from "@/lib/inboxDecisions";
@@ -111,10 +111,10 @@ export async function sweepValentinWaitingOn(): Promise<number> {
   }, { isolationLevel: "Serializable", timeout: 20_000 });
 
   for (const projectId of new Set(changed.map((task) => task.projectId))) {
-    void broadcastBoardChange(projectId);
+    void broadcastBoardChange(projectId as ProjectId);
   }
   for (const task of changed) {
-    void broadcastTaskChange(task.id);
+    void broadcastTaskChange(task.id as TaskId);
   }
   if (changed.length) {
     void broadcastInboxChange(VALENTIN_USER_ID as UserId);

@@ -11,6 +11,7 @@ import {
   rotateApiKeyInTransaction,
   type RotationTransactionClient,
 } from '@/lib/apiKeyRotation'
+import type { UserId } from '@/lib/ids'
 
 export const runtime = 'nodejs'
 
@@ -102,7 +103,7 @@ export async function POST(
     const created = await prisma.$transaction((tx: RotationTransactionClient) =>
       rotateApiKeyInTransaction(tx, {
         id: existing.id,
-        userId: existing.userId,
+        userId: existing.userId as UserId,
         name: existing.name,
         keyHash: generated.keyHash,
         keyPrefix: generated.keyPrefix,

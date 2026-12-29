@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { taskWriteRoute } from "@/lib/api/task-writes/route";
@@ -43,7 +44,7 @@ export const POST = taskWriteRoute({
         currentRank += 30;
       }
       Array.from(new Set(projectIds.map((task) => task.projectId))).forEach((projectId) =>
-        void broadcastBoardChange(projectId)
+        void broadcastBoardChange(projectId as ProjectId)
       );
       return NextResponse.json({ message: "success" }, { status: 200 });
     } catch (error) {

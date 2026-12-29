@@ -28,14 +28,14 @@ export async function getServerCookieUser(): Promise<IUser | null> {
   const cookieStore = await cookies();
   const userCookie = cookieStore.get(authConfig.cookies.user);
 
-  let userId: UserId | number;
+  let userId: UserId;
   if (!userCookie?.value) {
     const requestHeaders = await headers();
     if (!requestHeaders.get("authorization")?.startsWith("Bearer ")) return null;
     const { getSessionUser } = await import("@/lib/auth/getSessionUser");
     const session = await getSessionUser(requestHeaders);
     if (session?.source !== "cli-bearer") return null;
-    userId = session.userId;
+    userId = session.userId as UserId;
   } else {
     const claimedId = parseUserCookieId(userCookie.value);
     const token = cookieStore.get(SESSION_COOKIE)?.value;
@@ -45,7 +45,7 @@ export async function getServerCookieUser(): Promise<IUser | null> {
     }
 
     if (await isSessionTokenRevoked(token, { failClosed: false })) return null;
-    userId = session.id;
+    userId = session.id as UserId;
   }
 
   const user = await prisma.user.findUnique({
