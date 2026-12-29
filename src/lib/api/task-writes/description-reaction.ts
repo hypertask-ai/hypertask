@@ -62,7 +62,7 @@ const route = taskWriteRoute({
             await sendNotification(
                 reaction,
                 afterAppDomain,
-                userId
+                userId as UserId
 
              )
         }
@@ -103,7 +103,7 @@ const route = taskWriteRoute({
                await sendNotification(
                 reaction,
                 afterAppDomain,
-                userId
+                userId as UserId
 
                 )
            }
@@ -136,7 +136,7 @@ export const POST: TaskWriteRoute = async (request, session) => {
   }
 };
 
-const sendNotification = async(reaction:any,afterAppDomain:string,userId:UserId | number)=>{
+const sendNotification = async(reaction:any,afterAppDomain:string,userId:UserId)=>{
     const devicesPromise = prisma.subscribedDevices.findMany({
         relationLoadStrategy: "join",
         where:{

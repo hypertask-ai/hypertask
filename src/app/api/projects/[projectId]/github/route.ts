@@ -40,7 +40,7 @@ async function handle(request: NextRequest, context: RouteContext, mutation: boo
     if (!parsed.success) return noStore({ error: "invalid" }, 400);
     selection = parsed.data;
   }
-  const limited = await checkRestRateLimit(principal.userId, mutation ? "write" : "read");
+  const limited = await checkRestRateLimit(principal.userId as UserId, mutation ? "write" : "read");
   if (limited) {
     limited.headers.set("Cache-Control", "private, no-store");
     return limited;

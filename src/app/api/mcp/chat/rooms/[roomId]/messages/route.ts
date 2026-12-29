@@ -109,7 +109,7 @@ export async function POST(
       async () => {
     const result = await createAgentRoomReply({
       roomId,
-      agentId: auth.agentId,
+      agentId: auth.agentId as AgentId,
       principal: auth.principal,
       text: body?.text ?? "",
       replyToMessageId: body?.replyToMessageId ?? "",

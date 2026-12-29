@@ -36,7 +36,7 @@ export const POST = taskWriteRoute({
       }
       const agentId = actingAgent.agentId ?? undefined;
       const boardChanged = () => {
-        void broadcastBoardChange(projectId, { originUserId: userObj?.id });
+        void broadcastBoardChange(projectId, { originUserId: userObj?.id as UserId | undefined });
         void recordHumanBoardActivity(projectId, { agentId, source: session.source });
       };
 
