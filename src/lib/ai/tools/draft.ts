@@ -1,4 +1,4 @@
-import type { ProjectId, UserId } from "@/lib/ids";
+import type { ProjectId, UserId, TaskId } from "@/lib/ids";
 import { enforceAgentWriting } from "@/lib/agents/writingEnforcement";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { tool } from "ai";
@@ -297,8 +297,8 @@ export function createDraftTool(context: ToolContext) {
           }
 
           await persistUrlsForDescription(draft.content, taskId);
-          void broadcastBoardChange(draft.projectId, { originUserId: user.id });
-          void broadcastTaskChange(taskId, { originUserId: user.id as UserId });
+          void broadcastBoardChange(draft.projectId as ProjectId, { originUserId: user.id as UserId });
+          void broadcastTaskChange(taskId as TaskId, { originUserId: user.id as UserId });
 
           return sanitizeForJson({
             success: true,

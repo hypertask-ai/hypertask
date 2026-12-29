@@ -11,7 +11,7 @@ import { getManagedSmartLabelIds } from "@/lib/smartSplits";
 import { Prisma } from "@prisma/client";
 import { acquireBoardFilterWriteLock } from "@/utils/controllers/projects/views/boardFilterWriteLock";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-import type { UserId } from "@/lib/ids";
+import type { UserId, ProjectId } from "@/lib/ids";
 
 const MAX_AI_PROMPT_LENGTH = 1000;
 
@@ -130,7 +130,7 @@ export default async function handler(
       if (updatedLabel.ai_prompt && promptChanged) {
         scheduleBackfillAiLabel(updatedLabel.id, session.userId as UserId);
       }
-      void broadcastBoardChange(updatedLabel.projectId);
+      void broadcastBoardChange(updatedLabel.projectId as ProjectId | null);
       return res.status(200).json(updatedLabel);
     }
 
@@ -191,7 +191,7 @@ export default async function handler(
       });
 
       console.log("🚀 ~ deleted:", deleted);
-      void broadcastBoardChange(deleted.projectId);
+      void broadcastBoardChange(deleted.projectId as ProjectId | null);
       return res.status(200).json(deleted);
     }
 

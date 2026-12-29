@@ -286,11 +286,11 @@ async function broadcastPullRequestChanges(
   taskIds: Iterable<number>,
 ): Promise<void> {
   const results = await Promise.allSettled([
-    broadcastBoardChange(boardId, {
-      originUserId: generalConfig.hyperAiId,
+    broadcastBoardChange(boardId as ProjectId, {
+      originUserId: generalConfig.hyperAiId as UserId,
     }),
     ...[...taskIds].map((taskId) =>
-      broadcastTaskChange(taskId, {
+      broadcastTaskChange(taskId as TaskId, {
         originUserId: generalConfig.hyperAiId as UserId,
       }),
     ),
@@ -707,10 +707,10 @@ export async function POST(request: NextRequest) {
     const moved = await moveTaskForPullRequest(task as unknown as WebhookTask, targetSectionName);
     if (moved) {
       try {
-        await broadcastBoardChange(task.projectId, {
-          originUserId: generalConfig.hyperAiId,
+        await broadcastBoardChange(task.projectId as ProjectId, {
+          originUserId: generalConfig.hyperAiId as UserId,
         });
-        await broadcastTaskChange(task.id, {
+        await broadcastTaskChange(task.id as TaskId, {
           originUserId: generalConfig.hyperAiId as UserId,
         });
       } catch (error) {
@@ -723,7 +723,7 @@ export async function POST(request: NextRequest) {
       : false;
     if (assignmentsChanged && moved) {
       try {
-        await broadcastTaskChange(task.id, {
+        await broadcastTaskChange(task.id as TaskId, {
           originUserId: generalConfig.hyperAiId as UserId,
         });
       } catch (error) {
@@ -732,10 +732,10 @@ export async function POST(request: NextRequest) {
     }
     if (assignmentsChanged && !moved) {
       try {
-        await broadcastBoardChange(task.projectId, {
-          originUserId: generalConfig.hyperAiId,
+        await broadcastBoardChange(task.projectId as ProjectId, {
+          originUserId: generalConfig.hyperAiId as UserId,
         });
-        await broadcastTaskChange(task.id, {
+        await broadcastTaskChange(task.id as TaskId, {
           originUserId: generalConfig.hyperAiId as UserId,
         });
       } catch (error) {

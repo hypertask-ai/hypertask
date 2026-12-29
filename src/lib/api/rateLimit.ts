@@ -16,7 +16,7 @@ return count
 `
 
 export async function checkRestRateLimit(
-  userId: UserId | number,
+  userId: UserId,
   bucket: keyof typeof LIMITS,
 ): Promise<NextResponse | null> {
   const seconds = Math.floor(Date.now() / 1000)
