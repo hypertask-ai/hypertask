@@ -171,7 +171,7 @@ then capture signed-in `/my-tasks` and check the identity:
 
 **Design.** A design run ends with `doctor ok` from
 `.claude/skills/verify-design/scripts/design-check doctor`, which checks the QA state, the QA
-identity, QA board `https://app.hypertask.ai/project?id=7049&surface=board` opening without a
+identity, QA board `https://app.hypertask.ai/project?id=7049` opening without a
 redirect, and the theme cookie switching the page theme. Do not judge a design before it does.
 
 **Visual.** Require the current PR head, the PR's base, and a capture summary in the job log
@@ -278,8 +278,8 @@ and `ai-chat-drive.mjs` take the same arguments.
   --frame <frame-porcelain.png> --themes porcelain --viewport 1920x1032
 ```
 
-Repeat for every theme the brief changes, with `amoled` for AMOLED and `graphite-2` for
-Graphite 2. `--press "<keys>"` opens an overlay such as the AI chat or the task writer before
+Repeat for every theme the brief changes, with `amoled` for AMOLED and `graphite`
+for Graphite. `--press "<keys>"` opens an overlay such as the AI chat or the task writer before
 the shot. The theme is a cookie per browser context, so parallel runs never clobber each
 other. Every theme the brief changes needs its own approved frame; a theme with no frame
 stops the pass and asks on the ticket, and one frame compared against all the themes is not

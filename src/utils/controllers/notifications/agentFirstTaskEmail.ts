@@ -1,6 +1,6 @@
 import { waitUntil } from "@vercel/functions";
 import type { Task } from "@prisma/client";
-import type { UserId } from "@/lib/ids";
+import type { UserId, ProjectId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { columnRoleFor } from "@/lib/mcp/boards/columnRole";
 import { sendEmail } from "@/lib/email/sendEmail";
@@ -93,7 +93,7 @@ async function sendAgentFirstTaskEmail(
     agentName: agent.displayName,
     taskTitle: after.title,
     boardName: board.title || board.name,
-    projectId: after.projectId,
+    projectId: after.projectId as ProjectId,
     uniqueIndex: after.uniqueIndex,
   });
   await sendEmail({
@@ -103,5 +103,5 @@ async function sendAgentFirstTaskEmail(
     html,
     headers: unsubscribeHeaders(userId as UserId, board.owner.email),
   });
-  trackActivation(userId, "lifecycle_email_sent", { type: "agent_first_task" });
+  trackActivation(userId as UserId, "lifecycle_email_sent", { type: "agent_first_task" });
 }

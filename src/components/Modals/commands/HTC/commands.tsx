@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { useThemeVisibility } from "@/hooks/useThemeVisibility";
 import { isRailHiddenOnPage, LEFT_SIDEBAR_TOGGLE_EVENT, leftSidebarCommandName } from "@/lib/leftSidebar";
 import {
@@ -438,7 +439,7 @@ const Commands = (props: Props) => {
             void navigate(currentProject ? `/pages?project_id=${currentProject.id}` : "/pages");
             break;
           case "newPage":
-            const target = pageCreationTarget({ pathname, projectId: currentProject?.id });
+            const target = pageCreationTarget({ pathname, projectId: currentProject?.id as ProjectId | undefined });
             if (target.kind !== "current-surface") void navigate(target.href);
             else if (!requestPagesIntent("new", ticketSurface(pathname))) window.dispatchEvent(new Event("pages-new-page"));
             break;

@@ -88,7 +88,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 ### What proof to collect
 
-Capture all five themes at both sizes, the three affected surfaces, selection/reload video, exact computed colours and type, old-theme before/after comparisons, and the core inbox cycle. Use actual picker clicks, not only injected cookies.
+Capture all four themes at both sizes, the three affected surfaces, selection/reload video, exact computed colours and type, old-theme before/after comparisons, and the core inbox cycle. Use actual picker clicks, not only injected cookies.
 
 ### Cleanup
 

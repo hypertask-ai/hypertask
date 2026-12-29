@@ -31,7 +31,10 @@ async function postJson(endpoint: string, payload: unknown) {
       body: JSON.stringify(payload),
       credentials: "same-origin",
     });
-    const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    const body = (await response.json().catch(() => {
+      console.warn("[realtime-batch] Response body was not valid JSON", { status: response.status });
+      return null;
+    })) as Record<string, unknown> | null;
     return { ok: response.ok, status: response.status, body };
   } catch {
     return { ok: false, status: 0, body: null };

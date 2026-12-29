@@ -66,7 +66,7 @@ export function createInboxArchiveTool(context: ToolContext) {
               sibling: !ids.includes(notification.id),
             }));
             const outcome = await requireCrossMessageConfirmation({
-              userId: user.id,
+              userId: user.id as UserId,
               sessionId: context.confirmationSessionId,
               operationKey: JSON.stringify(["inbox-archive", ids, batch]),
               confirmed: input.confirmed,

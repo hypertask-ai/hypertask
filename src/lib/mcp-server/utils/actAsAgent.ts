@@ -1,4 +1,4 @@
-import type { AgentId, CommentId, UserId } from '@/lib/ids'
+import type { AgentId, CommentId, ProjectId, UserId } from '@/lib/ids'
 import prisma from '@/lib/prisma'
 import { ActAsAgentError, actAsAgentContext, type ActAsAgentDatabase } from '@/lib/mcp/agents/actAs'
 import { NextRequest } from 'next/server'
@@ -69,7 +69,7 @@ export async function runAsAgent<T>(
     new NextRequest('http://mcp.internal/mcp', { headers: { Authorization: `Bearer ${token}` } }),
   )
   if (!auth) throw new ActAsAgentError('Unauthorized. Invalid or missing authentication token.')
-  const projectIds = request.requireBoard ? await resolveActAsBoards(auth.user.id as UserId, request.input) : []
+  const projectIds = request.requireBoard ? await resolveActAsBoards(auth.user.id as UserId, request.input) as ProjectId[] : []
   const agentAuth = await actAsAgentContext(prisma as unknown as ActAsAgentDatabase, auth, {
     agentId: request.agentId,
     projectIds,

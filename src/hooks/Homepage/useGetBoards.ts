@@ -136,8 +136,8 @@ export const revokeBoardAccess = async ({
 }: {
   queryClient: QueryClient;
   accountId: number;
-  projectId: number;
-  clearLocalBoard: (accountId: number, projectId: number) => Promise<boolean>;
+  projectId: ProjectId;
+  clearLocalBoard: (accountId: number, projectId: ProjectId) => Promise<boolean>;
   router: { replace: (href: string) => void };
   isCurrent?: () => boolean;
 }): Promise<void> => {
@@ -176,8 +176,8 @@ export const revokeBoardAccess = async ({
       return false;
     });
   const stubWritten = (await writeStub()) || (await writeStub());
-  if (!stubWritten) persistBoardRevocationFallback(accountId as UserId, projectId as ProjectId);
-  recordBoardRevocationTombstone(accountId as UserId, projectId as ProjectId);
+  if (!stubWritten) persistBoardRevocationFallback(accountId as UserId, projectId);
+  recordBoardRevocationTombstone(accountId as UserId, projectId);
   if (stillRevokingActiveBoard()) router.replace("/");
 };
 
@@ -291,7 +291,7 @@ export const useGetAllBoards = (
       context: ProjectsAuthorizationContext,
     ) => void | boolean | Promise<void | boolean>;
     onActiveBoardDenied?: (
-      projectId: number,
+      projectId: ProjectId,
       context: ProjectsAuthorizationContext,
     ) => void | Promise<void>;
     onCriticalBoardRequestSettled?: () => void;

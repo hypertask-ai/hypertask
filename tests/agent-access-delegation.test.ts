@@ -36,7 +36,7 @@ async function demo() {
   const ctx: McpAuthContext = {
     teamScope: null,
     user: { id: 6, email: 'owner@example.com' },
-    agentId: 'ceo',
+    agentId: 'ceo' as AgentId,
   }
 
   try {

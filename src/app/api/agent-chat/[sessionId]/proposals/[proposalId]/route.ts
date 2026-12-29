@@ -15,6 +15,7 @@ import {
   chatProposalDescriptionHtml,
   chatTicketProposalSelect,
   serializeChatTicketProposal,
+  type ChatTicketProposalRow,
 } from "@/lib/agents/chatTicketProposal";
 
 export const runtime = "nodejs";
@@ -105,7 +106,7 @@ async function confirmProposal(
       notifyOtherTabs();
       return NextResponse.json({
         success: true,
-        proposal: serializeChatTicketProposal(await reread()),
+        proposal: serializeChatTicketProposal(await reread() as ChatTicketProposalRow | null),
       });
     }
 
@@ -114,7 +115,7 @@ async function confirmProposal(
         {
           success: false,
           error: "This proposal was dismissed",
-          proposal: serializeChatTicketProposal(proposal),
+          proposal: serializeChatTicketProposal(proposal as ChatTicketProposalRow),
         },
         { status: 409 }
       );
@@ -122,7 +123,7 @@ async function confirmProposal(
     if (proposal.status === "CONFIRMED" && proposal.taskId) {
       return NextResponse.json({
         success: true,
-        proposal: serializeChatTicketProposal(proposal),
+        proposal: serializeChatTicketProposal(proposal as ChatTicketProposalRow),
       });
     }
 
@@ -149,7 +150,7 @@ async function confirmProposal(
     if (claimed.count === 0) {
       return NextResponse.json({
         success: true,
-        proposal: serializeChatTicketProposal(await reread()),
+        proposal: serializeChatTicketProposal(await reread() as ChatTicketProposalRow | null),
       });
     }
 
@@ -173,7 +174,7 @@ async function confirmProposal(
           success: false,
           error: message,
           ...refusal,
-          proposal: serializeChatTicketProposal(await reread()),
+          proposal: serializeChatTicketProposal(await reread() as ChatTicketProposalRow | null),
         },
         { status }
       );
@@ -249,7 +250,7 @@ async function confirmProposal(
         {
           success: false,
           error: "This proposal changed while the ticket was being created",
-          proposal: serializeChatTicketProposal(await reread()),
+          proposal: serializeChatTicketProposal(await reread() as ChatTicketProposalRow | null),
         },
         { status: 409 }
       );
@@ -258,7 +259,7 @@ async function confirmProposal(
     notifyOtherTabs();
     return NextResponse.json({
       success: true,
-      proposal: serializeChatTicketProposal(await reread()),
+      proposal: serializeChatTicketProposal(await reread() as ChatTicketProposalRow | null),
     });
   } catch (error: any) {
     console.error("🚀 ~ POST ~ Error confirming chat ticket proposal", error);

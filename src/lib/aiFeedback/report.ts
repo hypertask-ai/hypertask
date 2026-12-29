@@ -417,7 +417,7 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
           throw new AiFeedbackError(429, 'AI feedback hourly limit reached')
         }
         let reopened = false
-        const quietFixable = !existing && reporter.origin === 'automatic' ? await quietFixableReports(userId) : false
+        const quietFixable = !existing && reporter.origin === 'automatic' ? await quietFixableReports(userId as UserId | undefined) : false
         if (!existing) {
           const closedSelect = { id: true, userId: true, ticketNumber: true, uniqueIndex: true, projectId: true, createdAt: true }
           let closed = await tx.task.findFirst({

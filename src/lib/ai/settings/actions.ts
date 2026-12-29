@@ -12,12 +12,12 @@ import { applyTeamArea, readTeamArea, readTeamAreaPage, readTeamAreaState } from
 
 export class SettingChangeRejectedError extends Error {}
 
-export async function readSettingsPage(userId: UserId | number, scope: SettingsScope) {
+export async function readSettingsPage(userId: UserId, scope: SettingsScope) {
   if (scope.section === "appearance") {
     const [graphite2, rounded, visibility] = await Promise.all([
       Promise.resolve(false),
       Promise.resolve(false),
-      readThemeVisibility(userId),
+      readThemeVisibility(userId as UserId),
     ]);
     return { theme: normalizeThemePreference(scope.theme, true, visibility.restore || graphite2, visibility.restore) ?? "system", options: availableThemeOptions(rounded, graphite2, visibility) };
   }
@@ -65,11 +65,11 @@ export async function readSettingsPage(userId: UserId | number, scope: SettingsS
   return { manualOnly: true };
 }
 
-export async function readSettingChange(userId: UserId | number, scope: SettingsScope, change: SettingChange, destination: SettingValue = change.value) {
+export async function readSettingChange(userId: UserId, scope: SettingsScope, change: SettingChange, destination: SettingValue = change.value) {
   assertSettingPage(scope, change);
   if (isTeamSettingChange(change)) return readTeamSettingChange(userId as UserId, scope, change);
   if (change.kind === "theme") {
-    const [graphite2, visibility] = await Promise.all([Promise.resolve(false), readThemeVisibility(userId)]);
+    const [graphite2, visibility] = await Promise.all([Promise.resolve(false), readThemeVisibility(userId as UserId)]);
     if (!visibility.restore && graphite2 && (["graphite", "dia", "rounded"].includes(String(destination)) || (destination === "system" && change.value === "system"))) {
       throw new Error("Theme is not available for your account.");
     }

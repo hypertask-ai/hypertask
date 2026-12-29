@@ -22,7 +22,7 @@
 2. Open `/add-to-slack`. Check the scopes describe `/ht`, not `/hypertask`, and the marketplace links appear for user 985. Click Privacy policy and Terms, checking final `hypertask.ai` destinations and HTTP 200. Click Slack app support and check `/slack/support` renders.
 3. On support, check app capabilities, personal linking and disconnect, team disconnect versus uninstall, data retained and its expiry, uninstall behavior, and `help@hypertask.ai`. Reload to verify the server still serves the same content. Follow the Add to Slack return link without completing OAuth.
 4. Set the `theme` cookie on `app.hypertask.ai` to `porcelain`, `graphite`, `amoled`, and `dia` before each load. Capture support and the changed install page at desktop 1440x900 and phone 390x844; scroll to check lower content and horizontal overflow.
-5. Repeat both page routes with plain user 2343 (`storageState-qa-normal.json`) and a fresh signed-out context. Both should see the support page and marketplace links. Switching the support flag Off returns 404. Do not infer a working login from a 404 alone; confirm the plain account independently.
+5. Repeat both page routes with plain user 2343 (`storageState-qa-normal.json`) and a fresh signed-out context. Both should see the support page and marketplace links. Both render unconditionally (`htpr-6921-slack-marketplace` retired ON). Do not infer a working login from a 404 alone; confirm the plain account independently.
 6. Check `/api/slack/install` with redirects disabled. Signed out redirects to `/login?returnTo=%2Fsettings%2Fslack` (the returnTo is URL-encoded). Signed in without an unambiguous accessible team redirects to Slack settings with `?slack_error=missing_team`; an inaccessible `teamId` yields `slack_error=team_access_denied`; an unconfigured install yields `slack_error=not_configured`. Record status and destination host/path only; never expose OAuth state, client identifiers, tokens, or cookies. Do not follow Slack redirects in a read-only run.
 7. Inspect `origin/production:docs/slack-app-manifest.json` for `app_uninstalled` and `tokens_revoked`. This proves the declared event subscriptions, not delivery or cleanup in a real workspace.
 8. Record a short WebM of `/add-to-slack`, clicking Slack app support, then scrolling the support page. Keep it under 3 MB.
@@ -58,7 +58,6 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 ## Gotchas
 
-- Flag modes expose the new links to plain or signed-out visitors, or hide the support page from QA.
 - The scope copy names the retired command, legal destinations fail, or support links lead to 404.
 - Theme contrast, phone wrapping, long support content, or scrolling hides text and links.
 - OAuth loses the team, accepts an inaccessible team, has missing configuration, or points to a noncanonical callback origin.

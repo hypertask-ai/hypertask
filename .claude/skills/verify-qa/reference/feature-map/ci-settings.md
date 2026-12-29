@@ -24,7 +24,7 @@ run. Dispatch only when the hourly cron is dead: a manual dispatch runs the same
    '[.rules[]|select(.type=="required_status_checks")|.parameters.required_status_checks[]|{context,integration_id}]'`
    prints only `pstack-verifier` / `5264284`.
 4. `gh run list --workflow=required-check-settings.yml --limit 4` shows hourly
-   `workflow_dispatch` links. Read the newest green one's `verify` job log:
+   `schedule` runs. Read the newest green one's `verify` job log:
    `Required-check settings: the live ruleset requires pstack-verifier and
    nothing else.` then `Required-check settings verified: default branch,
    production protection, and exact required contexts.`
@@ -39,7 +39,7 @@ run. Dispatch only when the hourly cron is dead: a manual dispatch runs the same
 ## Gotchas
 
 - A settings mismatch prints `::error::` and exits 1 (`verify-required-check-settings.mjs`), so it cannot silently pass.
-- A dispatch on any ref other than `production` skips the verify job entirely (`required-check-settings.yml:19`), and the job checks out `production` (`:31`), so it never executes unmerged branch code.
+- A dispatch on any ref other than `production` skips the verify job entirely (`required-check-settings.yml:13`), and the job checks out `production` (`:22`), so it never executes unmerged branch code.
 - The `verify` job is the only job; the hourly cron (`17 * * * *`) runs it even after a red verify, so default-branch drift does not stop scheduling.
 - The verifier has no fixture mode; its fakes live in `tests/verify-required-check-settings.test.cjs`, not in the script.
 - New `ci-checks` lanes such as `flag-stubs` (HTPR-10106) add no settings step; step 6 still prints 0.

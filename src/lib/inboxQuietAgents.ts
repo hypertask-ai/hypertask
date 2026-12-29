@@ -10,7 +10,7 @@ type MentionRow = {
   comment?: { text?: string | null } | null;
   earnedAt?: string | Date;
   createdAt: string | Date;
-  taskId: TaskId | number | null;
+  taskId: TaskId | null;
 };
 
 export function isQuietAgentMention(

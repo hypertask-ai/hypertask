@@ -65,7 +65,7 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
       if (result.status === "rejected") throw result.reason;
       return result.value;
     };
-    const loadLastTaskRank = (sectionId: SectionId | number) =>
+    const loadLastTaskRank = (sectionId: SectionId) =>
       prisma.task.findFirst({
         where: { sectionId, projectId: task.projectId, status: "Normal" },
         orderBy: { ranking: "desc" },
@@ -91,7 +91,7 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
         where: { id: task.id },
         select: { section: true, sectionId: true, status: true, dueDate: true },
       }),
-      typeof input.section === "number" ? loadLastTaskRank(input.section) : Promise.resolve(null),
+      typeof input.section === "number" ? loadLastTaskRank(input.section as SectionId) : Promise.resolve(null),
     ]);
 
     const sectionTarget = settledValue(sectionRead);
@@ -135,7 +135,7 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
     if (sectionTarget) {
       const lastTask = typeof input.section === "number"
         ? settledValue(earlyLastTaskRead)
-        : await loadLastTaskRank(sectionTarget.id);
+        : await loadLastTaskRank(sectionTarget.id as SectionId);
       patch.sectionId = sectionTarget.id;
       patch.section = sectionTarget.section_title;
       patch.ranking = generateRank(lastTask?.ranking, undefined);
@@ -269,7 +269,7 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
       context.provisionalTickets.set(task.id, {
         title: finalTask.title,
         description: finalTask.description_?.content ?? "",
-        projectId: finalTask.projectId,
+        projectId: finalTask.projectId as ProjectId,
       });
     }
 

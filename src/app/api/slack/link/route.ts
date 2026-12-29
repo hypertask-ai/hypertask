@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     {
       installId: state.installId,
       slackUserId: state.slackUserId,
-      userId: user.id,
+      userId: user.id as UserId,
     },
     secret,
   );

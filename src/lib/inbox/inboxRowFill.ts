@@ -7,7 +7,7 @@ export const INBOX_ROW_PREVIEW_MAX_CHARS = 240;
 export interface InboxRowFillSource {
   commentText: string;
   commentAuthor: string;
-  commentId: CommentId | number | null;
+  commentId: CommentId | null;
   latestCommentText: string;
   latestCommentAuthor: string;
   descriptionText: string;

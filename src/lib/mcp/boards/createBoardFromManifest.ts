@@ -419,7 +419,7 @@ async function createManifestBoardAtomically(
 
   for (const key of committed.analyticsKeys) processAnalyticsIntentSoon(key)
   for (const task of committed.createdTasks) {
-    schedulePostCreateWork({ task, userId, projectId: task.projectId, originUserId: userId, agentId: creation.agentId })
+    schedulePostCreateWork({ task, userId, projectId: task.projectId as ProjectId, originUserId: userId, agentId: creation.agentId })
   }
   waitUntil(Promise.allSettled([
     publishBoardWebhookDeliveries(committed.deliveryIds),

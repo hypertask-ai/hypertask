@@ -7,6 +7,7 @@ import {
   slashTokenPrefix,
   type SlashSkill,
 } from "@/lib/skills/slashSkills";
+import type { ProjectId } from "@/lib/ids";
 
 const TASKWRITER_SKILL_MENU_DOM_ID = "ht-taskwriter-skill-menu";
 
@@ -134,7 +135,7 @@ export function useSkillSlashMenu({
         return;
       }
       const gen = ++genRef.current;
-      fetchSlashSkills(projectId).then((skills) => {
+      fetchSlashSkills(projectId as ProjectId | undefined).then((skills) => {
         if (genRef.current !== gen) return;
         const el = textAreaRef.current;
         const liveCaret = el?.selectionStart ?? caret;

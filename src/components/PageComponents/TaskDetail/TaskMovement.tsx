@@ -5,7 +5,8 @@ import { tasksPlayListAtom } from "@/store";
 import { useMemo } from "react";
 import { ChevronUp, ChevronDown } from "lucide-react";
 import { useRecoilState } from "@/lib/state";
-import { getTaskPlaylistBounds } from "@/lib/taskDetailSwipe";
+import { getTaskPlaylistBounds, type TaskPlaylistItem } from "@/lib/taskDetailSwipe";
+import type { ITasksPlaylist } from "@/models/model";
 
 const NAV_CONTROL_CLASS =
     "group relative grid h-6 w-6 place-items-center text-text-light-gray transition-colors hover:text-white-black disabled:cursor-default disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-container-outline";
@@ -28,7 +29,7 @@ const TaskMovement =(
     const [tasksPlayList] = useRecoilState(tasksPlayListAtom);
     
     const { currentIndex: indexOf, previousDisabled, nextDisabled } = useMemo(
-        () => getTaskPlaylistBounds(tasksPlayList, currentItemInTasksPlaylist),
+        () => getTaskPlaylistBounds(tasksPlayList as (ITasksPlaylist & TaskPlaylistItem)[] | null, currentItemInTasksPlaylist as TaskPlaylistItem),
         [currentItemInTasksPlaylist, tasksPlayList]
     );
 

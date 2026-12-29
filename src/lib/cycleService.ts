@@ -84,7 +84,7 @@ const findWindowCycles = (db: CycleDb, projectId: ProjectId, today: Date) =>
   });
 
 const cycleOverview = (enabled: boolean, cycles: readonly Cycle[], today: Date) => {
-  const window = resolveCycleWindow(cycles, today);
+  const window = resolveCycleWindow(cycles as readonly (Cycle & { projectId: ProjectId })[], today);
   return {
     enabled,
     current: cycleJson(window.current),

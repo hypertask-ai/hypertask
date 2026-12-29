@@ -215,7 +215,7 @@ export const auth = betterAuth({
         },
         after: async (user, context) => {
           try {
-            const userId = Number(user.id)
+            const userId = Number(user.id) as UserId
             if (!Number.isFinite(userId)) {
               throw new Error(`Invalid Better Auth user id: ${user.id}`)
             }
@@ -263,7 +263,7 @@ export const auth = betterAuth({
     session: {
       create: {
         after: async (session, context) => {
-          const userId = Number(session.userId)
+          const userId = Number(session.userId) as UserId
           if (!Number.isSafeInteger(userId)) return
           const signupMethod = context?.path === '/callback/google' ? 'google' : 'email'
           await resumeIncompleteSignup({

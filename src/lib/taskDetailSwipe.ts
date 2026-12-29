@@ -7,7 +7,7 @@ const RELEASE_THRESHOLD_RATIO = 0.35;
 const EDGE_RESISTANCE = 0.2;
 
 export type TaskPlaylistItem = {
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   uniqueIndex: unknown;
 };
 export type TaskPlaylistBounds = {

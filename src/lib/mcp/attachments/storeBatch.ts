@@ -158,7 +158,7 @@ function preparationFailures(
 
 export async function storeAttachmentBatch(
   files: ValidatedFileSpec[],
-  target: { taskId: TaskId | number; targetKey: string },
+  target: { taskId: TaskId; targetKey: string },
   persist: (
     uploads: UploadedAttachmentSpec[],
     signal: AbortSignal
@@ -210,7 +210,7 @@ export async function storeAttachmentBatch(
         assertBatchActive(batchSignal);
 
         const storageKey = dependencies.buildKey({
-          taskId: target.taskId,
+          taskId: target.taskId as TaskId,
           targetKey: target.targetKey,
           fileName: spec.filename,
           contentType,

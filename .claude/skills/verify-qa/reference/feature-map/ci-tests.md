@@ -74,8 +74,8 @@ These isolated checks do not prove hosted scheduling.
 
 Confirm CI Tests' prepare job asks for no `statuses` permission and its
 PR-controlled workflow does not receive the App private key. For the current
-head, inspect mint and fallback logs in trusted App Smoke and Feature Flag Gate
-runs. Record evidence of actual App-authenticated requests without
+head, inspect mint and fallback logs in the trusted Feature Flag Gate run. App
+Smoke on a PR only reports a `moved to nightly` status and mints no token. Record evidence of actual App-authenticated requests without
 exposing credentials: a green run, successful mint, or fallback alone does not
 prove App-pool use. Inspect published status author integrations and confirm
 required writes remain authored by GitHub Actions. After merge, repeat against
@@ -104,7 +104,7 @@ Keep sanitized job records outside the worktree.
 
 For changes to `tests/helpers/loadModule.cjs`, require hosted CI to execute
 `tests/test-harness.test.cjs` and every migrated caller, including indirect
-callers through other `tests/helpers/` files. Save both shard file lists and logs.
+callers through other `tests/helpers/` files. Save all eight shard file lists and logs.
 The historical PR 1993 fixture must be rejected by the real ESLint rule,
 while the shared import remains allowed. Runtime cases must preserve isolated
 stubs, circular imports, repeated JSON identity and per-load mutable state.

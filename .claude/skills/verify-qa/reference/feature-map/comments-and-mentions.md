@@ -10,7 +10,7 @@
 - `idle-comment-mic` The closed phone comment bar shows a microphone beside "Add a comment…". One tap starts dictation before the editor opens. The spoken text then opens the editor and is inserted. The recorded stream is `src/components/RTE/Components/AudioButton.tsx` (flag retired in Bulk Sweep 16; always on). A tap on the placeholder while that recording runs does not open the editor. Desktop keeps "Tip: Hit CTRL+M to comment" and shows no idle microphone.
 - `comment-dictation` Dictation records the microphone into the comment draft through one audio graph, so the level bar moves with the recording and the words appear. It sends the open ticket's board when no current board is set (`src/components/RTE/Components/AudioButton.tsx`, `htpr-8138-comment-dictation` retired in Bulk Sweep 16; always on).
 - `blocker-comment` The comment commands include "Mark as blocker", or "Unmark as blocker" when that comment is already the blocker (flag retired; always on). The marked comment gets a red outline. An activity row cannot be the blocker. The write sends `blockerCommentId` to `POST /api/tasks/waiting-on`, and the comment must be on that task.
-- `comment-summary-reuse` With `htpr-7858-comment-summary-reuse` on, a stored comment TL;DR is reused when the comment text still matches the hash saved with it, so the model is not called again. A changed comment is summarized again. An activity row, or a comment under 120 words, stores no TL;DR. Off summarizes again on every job.
+- `comment-summary-reuse` A stored comment TL;DR is reused when the comment text still matches the hash saved with it, so the model is not called again. A changed comment is summarized again. An activity row, or a comment under 120 words, stores no TL;DR. `htpr-7858-comment-summary-reuse` is retired ON.
 - `agent-lane-collapse` Shift+O collapses the agent lane together with the comments. A collapsed lane row is one line: icon, agent name when shown, text, and time. An open lane row uses the comment card. Enter or Space on a lane row toggles that row.
 - `mention-by-name` An agent can pass a name or a user id in `mentions` on `POST /api/mcp/comments`. The name is matched to members of that board. An unknown name is refused, and the reply includes close matches when it has any. A name that matches more than one member is refused the same way, and nothing is saved. `{ user_id, display_name }` still works (`htpr-8268-mention-by-name` retired in Bulk Sweep 24; always on).
 - `comment-mic-pattern` The desktop comment box and the description editor use a white microphone and hide the microphone picker. A comment ends in a plain text Send. While dictating, that microphone is replaced by a compact pill with a stop square and the elapsed time.
@@ -54,7 +54,7 @@ Send with Ctrl+Enter (Cmd+Enter on Apple). Require `POST /api/comments/create`
 comment, same formatting. For a mention type `@` and require `[data-testid="rte-mention-list"]`
 to open with a People and an Agents group; a saved mention renders
 `a[data-type="mention"]` or `span[data-type="mention"]`. Screenshot the open
-picker in Graphite 2, AMOLED and Porcelain: no row may show a border, the
+picker in Graphite, AMOLED and Porcelain: no row may show a border, the
 section labels have space above and beside them, and ArrowDown moves the
 highlight. Type `:smi` and check `[data-testid="rte-emoji-list"]` the same way.
 Any change to either picker file needs these screenshots.
@@ -86,7 +86,7 @@ absence with the phone placeholder (`_mbl`) or by viewport, never by id alone.
 Mark one real comment, reload, and confirm the red outline. Unmark it.
 An activity row has no blocker command.
 
-With `htpr-7858-comment-summary-reuse` on, run the summary job twice on an
+Run the summary job twice on an
 unchanged comment of at least 120 words. The second run returns the stored
 TL;DR. Edit the comment and confirm the next run does not return the old one.
 
@@ -176,9 +176,7 @@ improvement. Starting from another focused text field must not move the page
 or start the comment recorder. Repeat after reload. Mobile keeps its existing
 fixed comment composer and microphone behavior.
 
-For `htpr-8139-comment-dictation-scroll` Off, starting the recorder keeps the
-previous scroll position. Do not switch a production flag to test this;
-exercise flag Off with the component test instead.
+`htpr-8139-comment-dictation-scroll` is retired ON, so there is no Off path.
 
 Targeted regression: `npm run test:file -- tests/htpr-8139-comment-dictation-scroll.test.cjs`.
 

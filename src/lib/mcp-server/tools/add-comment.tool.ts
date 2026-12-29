@@ -1,3 +1,4 @@
+import type { CommentId } from "@/lib/ids";
 import { getMcpExecutionContext } from "@/lib/mcp/operationContext";
 import {
   validateAndSanitizeAddCommentCrudInput,
@@ -69,7 +70,7 @@ export const addCommentTool = {
 
         if (validatedInput.action === 'pin' || validatedInput.action === 'star') {
           return service.saveComment({
-            commentId: validatedInput.comment_id!,
+            commentId: validatedInput.comment_id! as CommentId,
             action: validatedInput.action,
           });
         }

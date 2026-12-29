@@ -3,7 +3,7 @@
 ## Sub-features
 
 - `ai-model-canary` AI model canary.
-- `model-canary-state` With `htpr-7748-model-canary-state` on, `GET /api/mcp/ai/models/status` adds `state` (`never_run`, `enabled` or `disabled`), `reason`, `stateCheckedAt`, `configured` and `configuredReason`. `configured` is true only when `MODEL_CANARY_AI_GATEWAY_API_KEY` is a `vck_` key different from the trials key. Missing, malformed or trials-identical keys set `configured` false and `configuredReason` to `missing_internal_gateway_key`, `malformed_internal_gateway_key` or `internal_key_equals_trials_key`. No stored state and no prior check is `never_run`. Flag off returns `checkedAt` and `models` only.
+- `model-canary-state` `GET /api/mcp/ai/models/status` adds `state` (`never_run`, `enabled` or `disabled`), `reason`, `stateCheckedAt`, `configured` and `configuredReason`. `configured` is true only when `MODEL_CANARY_AI_GATEWAY_API_KEY` is a `vck_` key different from the trials key. Missing, malformed or trials-identical keys set `configured` false and `configuredReason` to `missing_internal_gateway_key`, `malformed_internal_gateway_key` or `internal_key_equals_trials_key`. No stored state and no prior check is `never_run`. `htpr-7748-model-canary-state` is retired ON.
 
 ## How to get to it (user POV)
 
@@ -14,8 +14,8 @@ is stored: a present `checkedAt` without a stored state reads `enabled`, and no
 `checkedAt` reads `never_run`. This is internal monitoring, not a customer AI
 entry point.
 Authenticated clients read the state fields on that same status route, plus a
-`settings` block (`teamId`, `gateway`, `jev`).
-There is no customer screen for `htpr-7748-model-canary-state`.
+`settings` block (`teamId`, `gdprSafeMode`, `ownKeyOnly`, `providers`, `gateway`, `jev`).
+There is no customer screen for the canary state.
 
 ## Driving it with agent-browser
 
@@ -26,9 +26,9 @@ There is no customer screen for `htpr-7748-model-canary-state`.
 curl -s https://app.hypertask.ai/api/mcp/ai/models/status -H "Authorization: Bearer <qa-agent-token>"
 ```
 
-   With `htpr-7748-model-canary-state` on, require `state` to be one of
+   Require `state` to be one of
    `never_run`, `enabled` or `disabled`, and require `configured` plus
-   `configuredReason`. Flag off must omit `state`. Never infer a state
+   `configuredReason`. Never infer a state
    the body did not return. Do not print the gateway key. On 2026-11-20
    production answered `state: disabled`, `reason: missing_internal_gateway_key`,
    `configured: false`, `checkedAt: null`, `models: []`, so the gateway lane is

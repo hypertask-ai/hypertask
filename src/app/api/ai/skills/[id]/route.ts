@@ -46,7 +46,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
   try {
     const [skillResult, inputResult] = await Promise.allSettled([
-      loadSkill(userId, context),
+      loadSkill(userId as UserId, context),
       (async () => {
         const input = updateSchema.parse(await request.json());
         const teamOk = input.teamId ? await hasTeamMembershipAccess(userId, input.teamId) : true;
@@ -95,7 +95,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     const teamId = request.nextUrl.searchParams.get("teamId")?.trim();
     const [teamAccessResult, skillResult] = await Promise.allSettled([
       teamId ? hasTeamMembershipAccess(user.id, teamId) : Promise.resolve(true),
-      loadSkill(user.id, context),
+      loadSkill(user.id as UserId, context),
     ]);
     if (!settledValue(teamAccessResult)) {
       return NextResponse.json({ error: "Team access denied" }, { status: 403 });
@@ -115,11 +115,11 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
   }
 }
 
-async function loadSkill(userId: UserId | number, context: RouteContext) {
+async function loadSkill(userId: UserId, context: RouteContext) {
   const { id: rawId } = await context.params;
   const id = Number(rawId);
   if (!Number.isInteger(id) || id <= 0) throw new Error("Invalid skill id");
-  return getAccessibleSkill(userId, id);
+  return getAccessibleSkill(userId as UserId, id);
 }
 
 function parseUpdateFields(input: z.infer<typeof updateSchema>, currentSlug: string) {

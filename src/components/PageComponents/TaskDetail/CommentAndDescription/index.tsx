@@ -1,4 +1,5 @@
 "use client";
+import type { ProjectId, TaskId } from "@/lib/ids";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { useThreadSettled } from "@/hooks/Task Detail/useThreadSettled";
 import React, { useContext, useEffect, useMemo } from "react";
@@ -231,7 +232,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
               const activity = agentRunActivities[feedItem.activityIndex];
               if (activity && activity.type !== "response" && currentTask) {
                 contentToRender = (
-                  <AgentRunActivityRow activity={activity} taskId={currentTask.id} />
+                  <AgentRunActivityRow activity={activity} taskId={currentTask.id as TaskId} />
                 );
               }
             }
@@ -313,7 +314,7 @@ const ServerRenderedDescription = (author: DescriptionAuthor) => {
             <DescriptionReactions />
           </div>
           <DescriptionSubTask />
-          <LinkedPageList onLinkPage={() => currentTask && holdPagesIntent("link", taskSurface(currentTask))} />
+          <LinkedPageList onLinkPage={() => currentTask && holdPagesIntent("link", taskSurface(currentTask as typeof currentTask & { projectId: ProjectId }))} />
         </>
       )}
     </DescriptionContainer>

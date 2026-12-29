@@ -49,7 +49,7 @@ interface AssignmentResult {
 
 async function findTaskByIdentifier(
   user: { id: number },
-  agentId: AgentId | string | null | undefined,
+  agentId: AgentId | null | undefined,
   options: {
     task_id?: number | null;
     ticket_number?: string | null;

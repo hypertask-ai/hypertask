@@ -15,7 +15,7 @@ interface UseTourStatusParams {
 
 interface TourUpdatePayload {
   tourId: TourId;
-  userId: UserId | string;
+  userId: UserId;
   completed?: boolean;
   skipped?: boolean;
   started?: boolean;

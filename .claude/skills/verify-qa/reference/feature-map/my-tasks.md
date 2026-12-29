@@ -23,7 +23,7 @@ The address is `https://app.hypertask.ai/scheduled`. A signed-out visit is sent 
 `phone-shot.sh` or `agent-browser`, headless, against production. Load the
 page, wait for the table, then look at what sits between the filter row and
 the first table row. Scopes are hardcoded on; the only flag My Tasks reads is
-`htpr-8144-phone-my-tasks`. Views, bulk selection and snooze are not
+`htpr-10891-my-tasks-phone-cards`. Views, bulk selection and snooze are not
 flag-gated, so running both storage states proves nothing extra for them. The
 board tab row is gone for every account (`htpr-6940-drop-board-tabs` retired,
 always on), so Tab and Shift+Tab no longer cycle boards and there is no flag
@@ -108,12 +108,11 @@ Nothing to clean up for a look-only check. Hard-delete any task you created.
 Signed-in people see the account avatar instead of this gear, which only guests
 keep; see `sidebar-account-avatar` in [login.md](login.md).
 
-With `htpr-8146-settings-name` on, the desktop rail gear is named Settings
+The desktop rail gear is always named Settings (`htpr-8146-settings-name` retired ON)
 without hovering. From My Tasks, Inbox and a board, locate
 `[data-testid="app-shell-settings"]`, inspect its accessible name, click it,
 and confirm Settings opens. Reload and repeat with the rail expanded.
-The button's size, position and tooltip must stay unchanged. Flag Off
-restores the original unnamed button. On phones, check the existing
+The button's size, position and tooltip must stay unchanged. On phones, check the existing
 Settings top-bar button remains named and opens Settings.
 
 - My Tasks bulk selection state: `src/lib/contexts/MyTasks/BulkSelectionContext.tsx`.

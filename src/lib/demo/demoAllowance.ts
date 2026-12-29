@@ -23,7 +23,7 @@ const GUEST_POLICY: TeamAllowancePolicy = {
   demoGlobal: true,
 };
 
-export function cappedDemoModel(model: Exclude<LanguageModel, string>, modelSlug: string, gatewayApiKey: string, teamId?: TeamId | string) {
+export function cappedDemoModel(model: Exclude<LanguageModel, string>, modelSlug: string, gatewayApiKey: string, teamId?: TeamId) {
   return wrapLanguageModel({
     model,
     middleware: teamId ? createSharedAllowanceMiddleware({

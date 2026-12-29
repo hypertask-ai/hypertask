@@ -66,7 +66,7 @@ function maskSecret(secret: string): string {
 
 function serialize(sub: {
   id: string
-  projectId: ProjectId | number | null
+  projectId: ProjectId | null
   url: string
   secret: string
   events: string[]
@@ -151,7 +151,7 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const subs = await subsPromise
+    const subs = await subsPromise as (Awaited<typeof subsPromise>[number] & { projectId: ProjectId | null })[]
 
     return NextResponse.json({
       success: true,
@@ -309,7 +309,7 @@ export async function POST(request: NextRequest) {
     })
 
     return NextResponse.json(
-      { success: true, subscription: serialize(sub), secret },
+      { success: true, subscription: serialize(sub as typeof sub & { projectId: ProjectId | null }), secret },
       { status: 201 }
     )
       },

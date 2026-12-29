@@ -15,7 +15,7 @@ import type { UserId } from "@/lib/ids";
 const QUEUE_PATH = "/api/queues/agentNudgeEmailQueue";
 const NUDGE_DELAY_MS = 24 * 60 * 60 * 1000;
 
-export async function maybeScheduleAgentNudge(userId: UserId | number) {
+export async function maybeScheduleAgentNudge(userId: UserId) {
   try {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) return "missing_user";
@@ -47,7 +47,7 @@ export async function maybeScheduleAgentNudge(userId: UserId | number) {
   }
 }
 
-export async function sendAgentNudgeEmail(userId: UserId | number) {
+export async function sendAgentNudgeEmail(userId: UserId) {
   const skip = async (reason: string) => {
     await prisma.logs.create({ data: { log: `agent_nudge_email_skipped:${reason}`, type: LogType.Signup, status: Status.Normal, LoggedById: userId } });
     return reason;

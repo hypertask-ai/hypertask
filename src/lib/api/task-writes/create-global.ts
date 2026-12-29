@@ -66,7 +66,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     if (body.existingTaskId != null && body.requestKind !== "compose-task") {
       return NextResponse.json({ message: "New Task window is turned off" }, { status: 403, headers: responseHeaders });
     }
-    const projectId = Number(requestedProjectId);
+    const projectId = Number(requestedProjectId) as ProjectId;
     if (!Number.isInteger(projectId) || projectId <= 0) {
       return NextResponse.json({ message: "Invalid project id" }, { status: 400, headers: responseHeaders });
     }
@@ -248,7 +248,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     let priorityCreated: any = undefined;
     let estimateCreated: any = undefined;
     let relatedTasks: any = { status: 200, json: [] };
-    const normalizedAssignees: NormalizedTaskAssignee[] = [];
+    const normalizedAssignees: Array<{ userId: IUser["id"]; agentId?: IAgent["id"] }> = [];
     if (assignees && assignees.length > 0) {
       const [{ validateProjectMemberIds }, { isAgentOnBoard }] =
         await Promise.all([
@@ -380,7 +380,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
       agentId: agentId ?? null,
     } as { userId: UserId; agentId: AgentId | null };
     const requestedAnalyticsAgentId = agentId ? null : request.headers.get(CREATION_AGENT_HEADER);
-    const analyticsAgentId = requestedAnalyticsAgentId && (await getActiveAgentOwnerId(requestedAnalyticsAgentId)) === session.userId
+    const analyticsAgentId = requestedAnalyticsAgentId && (await getActiveAgentOwnerId(requestedAnalyticsAgentId as AgentId)) === session.userId
       ? requestedAnalyticsAgentId
       : null;
     try {
@@ -485,8 +485,8 @@ const route = (requestStartedAt: number) => taskWriteRoute({
             await persistAssignee(
               tx,
               currentUser,
-              task.id,
-              assignee,
+              task.id as TaskId,
+              assignee as NormalizedTaskAssignee,
               agentId,
             ),
           );
@@ -627,7 +627,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         createAssigneeActivityAndNotification(
           currentUser,
           newTask.id,
-          newTask.projectId,
+          newTask.projectId as ProjectId,
           assignment,
           agentId,
         ),

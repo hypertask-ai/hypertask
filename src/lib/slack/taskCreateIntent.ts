@@ -18,7 +18,7 @@ export function missingSlackDefaultProjectReply(
 
 export function slackCreateProjectWhere(
   defaultProjectId: number,
-  teamId: TeamId | string,
+  teamId: TeamId,
 ) {
   return {
     id: defaultProjectId,

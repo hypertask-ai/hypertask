@@ -117,7 +117,7 @@ test("non-deployment environments and malformed durations do not collect samples
 test("chat schedules alerts without awaiting them and leaves PostHog tracking independent", () => {
   const stream = read("src/lib/ai/chatStream/runStream.ts");
   assert.match(stream, /if \(state.turnOutcomeRecorded\) return;[\s\S]*state.turnOutcomeRecorded = true;/);
-  assert.match(stream, /const alertObservation = recordAiChatAlertSample\(\{\s*userId: dbUser.id,\s*outcome,\s*latencyMs:/);
+  assert.match(stream, /const alertObservation = recordAiChatAlertSample\(\{\s*userId: dbUser.id as UserId,\s*outcome,\s*latencyMs:/);
   assert.match(stream, /waitUntil\(observation\);\s*waitUntil\(alertObservation\);/);
   assert.doesNotMatch(stream, /await recordAiChatAlertSample|await alertObservation/);
   assert.doesNotMatch(read("src/lib/telemetry/aiChatObservability.ts"), /chatAlerts|ManagerAlert|AiChatAlertIncident/);

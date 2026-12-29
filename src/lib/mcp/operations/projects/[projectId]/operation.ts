@@ -12,7 +12,7 @@ import { broadcastBoardChange } from '@/lib/realtime/server'
 
 export async function PATCH(
   request: NextRequest,
-  props: { params: Promise<{ projectId: `${ProjectId}` | string }> }
+  props: { params: Promise<Record<'projectId', string>> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   try {
@@ -44,7 +44,7 @@ export async function PATCH(
         { status: 400 }
       )
     }
-    const user = await loadSessionUserRecord(ctx.user.id)
+    const user = await loadSessionUserRecord(ctx.user.id as UserId)
     const result = await updateProject(projectId, body?.title, undefined, undefined, user, ctx.agentId, ctx.teamScope)
     if (result.status !== 200 || !('id' in result.json)) {
       const message = 'message' in result.json ? result.json.message : 'Unable to rename board'

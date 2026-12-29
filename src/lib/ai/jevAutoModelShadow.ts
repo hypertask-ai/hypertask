@@ -118,7 +118,7 @@ const askJev = (message: string) => {
 export async function shadowAutoModelTurn(turn: AutoModelShadowTurn): Promise<void> {
   if (!turn.teamId && turn.projectId === null) return;
   try {
-    const funding = await getTeamGatewayFunding({ trustedTeamId: turn.teamId, projectId: turn.projectId, userId: turn.userId });
+    const funding = await getTeamGatewayFunding({ trustedTeamId: turn.teamId, projectId: turn.projectId as ProjectId | null, userId: turn.userId as UserId });
     if (!funding?.apiKey || funding.source === "customer") return;
     const signals = autoModelTurnSignals({ message: turn.message, history: turn.history, longThreadMessages: AUTO_LONG_THREAD_MESSAGES });
     const autoTier = Math.min(3, tierForFeature(turn.feature) + signals.stepUp);

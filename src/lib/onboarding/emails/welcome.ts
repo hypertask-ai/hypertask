@@ -12,7 +12,7 @@ import type { UserId, ProjectId } from "@/lib/ids";
 
 export { WELCOME_COHORT_START } from "./eligibility";
 
-export async function maybeSendWelcomeEmail(userId: UserId | number, opts?: { boardId?: ProjectId | number }) {
+export async function maybeSendWelcomeEmail(userId: UserId, opts?: { boardId?: ProjectId }) {
   try {
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -61,7 +61,7 @@ export async function maybeSendWelcomeEmail(userId: UserId | number, opts?: { bo
         idempotencyKey: `htpr-7025/user/${userId}`,
       });
       sent = true;
-      void trackActivation(userId, "lifecycle_email_sent", { type: "welcome" });
+      void trackActivation(userId as UserId, "lifecycle_email_sent", { type: "welcome" });
       try {
         await prisma.logs.create({ data: { log: "welcome_email_sent", type: LogType.Signup, status: Status.Normal, LoggedById: userId } });
       } catch (error) {

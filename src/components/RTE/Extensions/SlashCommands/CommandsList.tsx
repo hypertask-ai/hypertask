@@ -10,6 +10,7 @@ import {
   SLASH_MENU_DOM_ID,
   type SkillSlashItem,
 } from "@/lib/skills/slashSkills";
+import type { ProjectId } from "@/lib/ids";
 import { COMMENT_SLASH_SKILL_EVENT, type CommentSlashSkillEventDetail } from "@/lib/skills/commentSlashPrompt";
 import { getSlashCommandsStorage } from "./items";
 
@@ -53,7 +54,7 @@ export const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
         return;
       }
       let cancelled = false;
-      fetchSlashSkills(projectId).then((skills) => {
+      fetchSlashSkills(projectId as ProjectId | null | undefined).then((skills) => {
         if (!cancelled) setSkillItems(buildSkillSlashItems(skills));
       });
       return () => {

@@ -3,7 +3,7 @@
 ## Sub-features
 
 - `mcp-and-cli-project-listing` MCP and CLI project listing.
-- `board-team-id` With `htpr-8413-board-team-id` on, each project from `GET /api/mcp/projects` includes `teamId`, the board's team id or null, when the caller does not project fields. A `fields` list includes `teamId` only when it names `teamId`. Flag off omits the field. The flag defaults to Everyone.
+- `board-team-id` Each project from `GET /api/mcp/projects` includes `teamId`, the board's team id or null, when the caller does not project fields. A `fields` list includes `teamId` only when it names `teamId`. `htpr-8413-board-team-id` is retired ON.
 
 ## How to get to it (user POV)
 
@@ -19,7 +19,7 @@
 5. Request `limit=0`, `limit=nope`, `limit=1.5`, `offset=nope`, `offset=-1`, and `sort_order=sideways`. Each returns HTTP 400 with a readable message. A blank `limit=` returns 200 with `limit: 50`.
 6. Request `sort_order=DESC` and `limit=1000`. Both succeed; the page limit stays capped at 100.
 7. Without authentication, require HTTP 401. Project visibility must remain scoped to the authenticated caller.
-8. With `htpr-8413-board-team-id` on, list projects with no `fields` parameter. Every project has `teamId` as a string or null, and no other new field. `fields=id,title` omits `teamId`. `fields=id,teamId` keeps it. Flag off omits `teamId` on the unfiltered list. Do not switch the flag on production. Read-only.
+8. List projects with no `fields` parameter. Every project has `teamId` as a string or null, and no other new field. `fields=id,title` omits `teamId`. `fields=id,teamId` keeps it. Read-only.
 9. Request `cursor=2147483648`, `/api/mcp/projects/2147483648/sections` and `/api/mcp/projects/15abc/sections`. Each returns HTTP 400. The two board paths answer Problem Details with `code: invalid_field`. Repeat a board path with `instructions`, `labels`, `manifest`, `members` or `playbook`. Read-only.
 
 ## Gotchas
@@ -29,7 +29,7 @@
 - Empty zero-sized pages dereference a missing last project while creating a cursor.
 - Invalid sort values reach the database instead of returning a readable validation error.
 - Validation accidentally changes ordinary listings, metadata, or cursor pagination.
-- A `fields` list drops `teamId` while `htpr-8413-board-team-id` is on, unless the caller names `teamId`.
+- A `fields` list drops `teamId` unless the caller names `teamId`.
 
 ### What proof to collect
 

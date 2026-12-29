@@ -640,6 +640,27 @@ test("shared lanes are chosen by measured time, so slow sharing files get lanes"
   assert.match(onBytes.stdout, /Shared lanes: 1 for 5 safe files; own-process files: 1 at pool width 3\./);
 });
 
+test("shared lane sizing counts the concurrent chains inside each lane", (t) => {
+  const directory = fixture(t, {
+    "env-writer.test.cjs": `process.env.FIXTURE_FLAG = 'set'; require('node:test')('env writer', () => {});`,
+    "clean-0.test.cjs": `require('node:test')('clean 0', () => {});`,
+    "clean-1.test.cjs": `require('node:test')('clean 1', () => {});`,
+  });
+  for (const [poolWeight, safeWeight, lanes, poolWidth] of [[494_000, 287_000, 1, 3], [200_000, 700_000, 2, 2]]) {
+    writeFileSync(path.join(directory, "config/test-duration-weights.json"), JSON.stringify({
+      defaultWorkMs: 1,
+      files: {
+        "tests/env-writer.test.cjs": poolWeight,
+        "tests/clean-0.test.cjs": safeWeight / 2,
+        "tests/clean-1.test.cjs": safeWeight / 2,
+      },
+    }));
+    const { status, stdout, stderr } = run(directory, [], { TEST_CONCURRENCY: "4", TEST_LANE_CONCURRENCY: "2" });
+    assert.equal(status, 0, stderr);
+    assert.ok(stdout.includes(`Shared lanes: ${lanes} for 2 safe files; own-process files: 1 at pool width ${poolWidth}.`), stdout);
+  }
+});
+
 test("a lane's batch chains run every batch once and stay inside the lane worker budget", async () => {
   const { batchLaneFiles, chainBatches, chainBudgets } = await import(pathToFileURL(path.join(root, "scripts/test-lanes.mjs")).href);
   const work = (file) => Number(file.replace(/\D/g, "")) + 1;

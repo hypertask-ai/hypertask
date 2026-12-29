@@ -11,8 +11,6 @@
 - `new-task-dictation-shortcut` New Task dictation shortcut.
 - `new-task-board-shortcut-tooltip` New Task board shortcut tooltip.
 - `ctrlj-board-from-text` New Task moves the board chip when the note names exactly one board after for, on, in, into, or to. A board you already picked stays put (flag retired; always on).
-- `ctrlj-footer-one-line` The desktop New Task footer hides the Esc Close hint so the other hints stay on one line. Escape still closes the window. Phones still show Close (flag retired; always on).
-- `ctrlj-footer-clickable` Always on (`htpr-7307-ctrlj-footer-clickable` retired): the footer hints are buttons. Send creates the ticket, Attach files opens the file picker, Search switches to the Search tab, Board opens the board picker, and Close closes the window.
 - `ctrlj-skills` A known `/slug` in the note is sent as a writing template and removed from the text the task writer saves. An unknown token stays in the note (`htpr-7312-ctrlj-skills` retired; always on).
 - `ctrlj-always-board-chip` The board chip is visible as soon as New Task opens, including on a board or ticket whose destination already matches that page (flag retired; always on).
 - `ctrlj-ticket-questions` A created ticket's AI sidebar shows clickable lines under "Questions and ideas for this ticket" (`src/components/Modals/commands/HTC/ComposeTaskWriter.tsx`, flag retired; always on). The default prompt asks for 2 to 4.
@@ -80,7 +78,7 @@ private"`. Never `CTRL :`.
 
 Require on desktop New Task with QA 985: visible
 `Send` (button and text), `Choose a board`, `Auto` model picker, `Attach file`
-and `Add context` inside the box, and no footer row and no `Create task` button.
+and `Add context` behind the `Add` + menu, and no footer row and no `Create task` button.
 `Escape` closes the window.
 
 **Hands-free drive, loopback only.**
@@ -119,14 +117,12 @@ boxes against the pre-release captures. No tasks need creating for this styling 
 
 Ctrl+Enter sends in the New Task composer. Open it, type a two-paragraph note,
 and press Enter: a line
-break must appear and no ticket may be created. Without the plus composer the
-footer below the box reads a spaced `Ctrl Enter` `Send` (not `CTRL+ENTER`), and
-the desktop plus composer hides the footer entirely. Press Ctrl+Enter
+break must appear and no ticket may be created. The
+desktop plus composer has no footer. Press Ctrl+Enter
 (Cmd+Enter on a Mac): exactly one ticket is created with the whole note, the
 composer closes and the new ticket opens. Repeat at 1440x900 and 390x844 in
-Porcelain, Graphite, AMOLED and Dia, and capture the footer hint in each. The
-phone New Task sheet hides the footer and keeps its Send button, so record that
-path as the closest check for the phone footer.
+Porcelain, Graphite, AMOLED and Dia. The
+phone New Task sheet has no footer either and keeps its Send button.
 
 ### Board named in the note
 
@@ -134,11 +130,7 @@ Open New Task and type a note that says "for" and then one board title you belon
 
 ### Footer on one line
 
-Open New Task on desktop. The footer must not show Close. Press Escape. The window must close. Open New Task on a phone. Close must still be in the footer (flag retired; always on).
-
-### Clickable footer
-
-Open New Task and click Send with an empty note. Nothing is created. Type two words and click Send. One ticket opens. Reopen New Task and click Attach files, Search, Board, and Close. You get the file picker, the Search tab, the board picker, and a closed window. The footer hints are buttons (`htpr-7307-ctrlj-footer-clickable` retired ON).
+Open New Task on desktop. No shortcut footer renders. Press Escape. The window must close.
 
 ### Skills in the note
 
@@ -170,7 +162,7 @@ Retired OFF (`htpr-8260-ctrlj-composer-keys`). Desktop New Task always uses the 
 
 ### Plus menu inside the box
 
-Open New Task on desktop. Inside the box you must see a + control, a filled microphone, and a Send label. The + menu must offer Attach file and Add context. The board chip and the model picker must sit under the box, and the old footer must be gone. Open New Task on a phone. This layout must not appear.
+Open New Task on desktop. Inside the box you must see a + control (a `<details>` whose summary is named `Add`), a filled microphone, and a Send label. The + menu must offer Attach file and Add context. The board chip and the model picker must sit under the box, and the old footer must be gone. Open New Task on a phone. This layout must not appear.
 
 ### Tabs inside the window
 
@@ -282,7 +274,8 @@ outside your browser context.
 
 ### New Task model picker
 
-Ctrl+J New Task shows the shared model picker left of the attach button. It starts on the board or
+Ctrl+J New Task shows the shared model picker below the box on desktop
+(`[data-compose-below-row]`) and left of the attach button only on the phone sheet. It starts on the board or
 plan default, the same as the AI chat picker, and its model list, effort
 submenu and Reset to default behave the same. Pick a non-default model,
 send a note, and confirm the task writer request carries that model id; the
@@ -305,7 +298,7 @@ Use a permitted test microphone; physical sound quality needs real hardware.
 
 With `htpr-8141-board-shortcut-tooltip` retired ON, hover the destination board chip
 inside Ctrl+J New Task. The shared tooltip shows Change board and
-Ctrl+Shift+B (Cmd+Shift+B on Apple), matching the footer. Click the chip and
+Ctrl+Shift+B (Cmd+Shift+B on Apple). Click the chip and
 use the shortcut independently; both open the existing board picker.
 Escape preserves the destination and draft. Repeat desktop and phone in
 all four themes; phone keeps the existing hidden-tooltip behavior.

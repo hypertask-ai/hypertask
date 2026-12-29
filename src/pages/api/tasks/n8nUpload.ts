@@ -1,4 +1,5 @@
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
+import type { UserId } from "@/lib/ids";
 import {
   parseHypertasksAttachmentKeyFromUrl,
   uploadTaskAttachmentToS3,
@@ -117,7 +118,7 @@ export default async function handler(
           if (!key) throw new Error("Uploaded attachment key is invalid");
           return signTaskAttachmentLinkReceipt(
             {
-              userId: session.id,
+              userId: session.id as UserId,
               key,
               fileName: files[index].fileName,
               contentType:

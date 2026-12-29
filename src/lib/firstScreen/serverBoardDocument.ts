@@ -20,7 +20,7 @@ import { pinProjectViewToUrl, projectBoardFirstScreen } from "./boardView";
 
 const SAVED_CARD_PARTS_TIMEOUT_MS = 300;
 
-async function savedCardParts(userId: UserId | number) {
+async function savedCardParts(userId: UserId) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const read = fetchUserPreferenceController(userId).then(({ status, res }) => status === 500
     ? undefined
@@ -52,7 +52,7 @@ export async function readBoardDocument(route: string, displayCookie: string | u
   const [response, counts, cardParts] = await Promise.all([
     getBoardTasks(projectId, user.id, user.id, { parallel: true }),
     notificationGetCount(user.id, principal),
-    display.cardParts ? undefined : savedCardParts(user.id),
+    display.cardParts ? undefined : savedCardParts(user.id as UserId),
   ]);
   if (performance.now() > deadline || response.status !== 200 || !("tasks" in response.json) ||
       counts.status !== 200 || !("all" in counts.json) || !("unseen" in counts.json)) return null;

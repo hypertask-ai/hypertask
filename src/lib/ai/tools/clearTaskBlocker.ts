@@ -1,3 +1,4 @@
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { findTaskByIdentifier } from "@/lib/mcp/tasks/resolveTask";
@@ -55,11 +56,11 @@ export function createClearTaskBlockerTool(context: ToolContext) {
         }
 
         const result = await setTaskWaitingOn({
-          taskId: task.id,
+          taskId: task.id as TaskId,
           blockerCommentId: null,
           reason: input.reason,
-          currentUser: await loadSessionUserRecord(user.id),
-          agentId: actingAgentId,
+          currentUser: await loadSessionUserRecord(user.id as UserId),
+          agentId: actingAgentId as AgentId | null,
           teamScope,
         });
         if ("message" in result.body) {

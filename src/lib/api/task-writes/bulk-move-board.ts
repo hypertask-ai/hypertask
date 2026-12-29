@@ -16,7 +16,7 @@ const positiveId = z.number().int().positive();
 export const POST = taskWriteRoute({
   schema: z.object({ ids: z.array(positiveId).min(1).max(BULK_MOVE_BOARD_LIMIT), sourceProjectId: positiveId, projectId: positiveId, sectionId: positiveId, agentId: z.string().optional() }),
   validationMessage: "Invalid move request",
-  prepare: async (session) => ({ session, currentUser: await loadSessionUserRecord(session.userId) }),
+  prepare: async (session) => ({ session, currentUser: await loadSessionUserRecord(session.userId as UserId) }),
   operation: async ({ ids, sourceProjectId, projectId, sectionId }, { session, currentUser }) => {
     if (sourceProjectId === projectId) {
       return NextResponse.json({ message: "Choose another board" }, { status: 400 });

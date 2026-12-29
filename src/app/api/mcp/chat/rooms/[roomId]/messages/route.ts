@@ -3,7 +3,6 @@ import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
-import type { Agent } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -36,7 +35,7 @@ async function roomAgent(
   requireWrite = false,
 ): Promise<
   | { response: NextResponse; agentId: null }
-  | { response: null; agentId: AgentId | Agent["id"]; ctx: McpAuthContext; projectId: ProjectId | number; principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal }
+  | { response: null; agentId: AgentId; ctx: McpAuthContext; projectId: ProjectId; principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal }
 > {
   const rateLimited = await checkMcpRateLimit(request);
   if (rateLimited) return { response: rateLimited, agentId: null };
@@ -76,7 +75,7 @@ async function roomAgent(
   }
   const roleRefusal = settledValue(roleResult);
   if (roleRefusal) return { response: roleRefusal, agentId: null };
-  return { response: null, agentId: ctx.agentId, ctx, projectId: room.projectId, principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope } };
+  return { response: null, agentId: ctx.agentId, ctx, projectId: room.projectId as ProjectId, principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope } };
 }
 
 export async function GET(
