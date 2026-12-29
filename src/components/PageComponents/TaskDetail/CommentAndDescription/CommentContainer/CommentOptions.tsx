@@ -1,3 +1,4 @@
+import type { CommentId } from "@/lib/ids";
 import { useCommentsContext } from "@/lib/contexts/CommentsContext";
 import styles from "@/styles/tiptap.module.scss";
 import RelativeTime from "@/components/Common/RelativeTime";
@@ -86,7 +87,7 @@ export const CommentOptions = ({
                 emojiClickHandler(
                   thumbsUpEmoji,
                   undefined,
-                  parseInt(comment.id.toString())
+                  parseInt(comment.id.toString()) as CommentId
                 );
               }}
              strokeWidth={1.75}/>

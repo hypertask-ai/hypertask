@@ -17,6 +17,7 @@ import {
   GUEST_DESCRIPTION_INTERACTIVE_TARGET,
   shouldEnterGuestDescriptionEdit,
 } from "@/lib/demo/guestDescriptionEdit";
+import type { TaskId } from "@/lib/ids";
 
 const DescriptionContainer = (
   {
@@ -47,7 +48,7 @@ const DescriptionContainer = (
     ) return;
 
     dispatchGuestDescriptionEditRequest(window, {
-      taskId: currentTask.id,
+      taskId: currentTask.id as TaskId,
       editorId: GUEST_DESCRIPTION_EDITOR_ID,
     });
     enterDescriptionEditMode();

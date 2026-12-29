@@ -7,7 +7,7 @@ export const BOARD_SHORTCUT_LIST_STALE_MS = 60_000;
 type BoardRef = { id: number };
 type FetchBoards = () => Promise<BoardRef[]>;
 
-const boardListQuery = (userId: UserId | number, fetchBoards: FetchBoards) => ({
+const boardListQuery = (userId: UserId, fetchBoards: FetchBoards) => ({
   queryKey: [PROJECTS_MINIMAL_QUERY_KEY, userId],
   queryFn: fetchBoards,
   staleTime: BOARD_SHORTCUT_LIST_STALE_MS,
@@ -25,7 +25,7 @@ export const firstAvailableBoard = (
 
 export const boardFromFreshList = async (
   queryClient: QueryClient,
-  userId: UserId | number | undefined,
+  userId: UserId | undefined,
   candidates: readonly unknown[],
   fetchBoards: FetchBoards,
 ): Promise<number | undefined> => {
@@ -39,7 +39,7 @@ export const boardFromFreshList = async (
 
 export const boardOnDevice = (
   queryClient: QueryClient,
-  userId: UserId | number,
+  userId: UserId,
   candidates: readonly unknown[],
 ): number | undefined =>
   firstAvailableBoard(
@@ -53,7 +53,7 @@ export const boardOnDevice = (
 
 export const boardFromDeviceFirst = async (
   queryClient: QueryClient,
-  userId: UserId | number | undefined,
+  userId: UserId | undefined,
   candidates: readonly unknown[],
   fetchBoards: FetchBoards,
 ): Promise<number | undefined> => {

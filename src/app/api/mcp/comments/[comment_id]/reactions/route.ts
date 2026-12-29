@@ -1,9 +1,8 @@
-import type { AgentId, UserId } from '@/lib/ids';
+import { AgentId, UserId, projectIdSchema, taskIdSchema, userIdSchema } from "@/lib/ids";
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { NextRequest } from 'next/server';
 import { validateMcpAuth, checkMcpRateLimit } from '@/lib/mcp/auth';
 import { requireRole } from '@/lib/mcp/agents/scopes';
-import { projectIdSchema, taskIdSchema, userIdSchema } from '@/lib/ids';
 import prisma from '@/lib/prisma';
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes';
 import { findTaskByIdentifier } from '@/lib/mcp/tasks/resolveTask';
@@ -37,9 +36,9 @@ async function setReaction(
 ): Promise<CommentReactionResult> {
   const webhookInput = {
     commentId: target.commentId,
-    reactorUserId: userId,
+    reactorUserId: userId as UserId,
     reactorIsAgent: Boolean(agentId),
-    reactorAgentId: agentId ?? null,
+    reactorAgentId: agentId as AgentId | null ?? null,
     emoji,
     added: active,
   };

@@ -1,5 +1,6 @@
 import { AI_CHAT_AUTO_OPEN_KEYS, type AiChatAutoOpenKey } from "@/lib/aiChat/autoOpenPreferences";
 import { ensureHtpr7038ModelReset } from "@/lib/ai/htpr7038ModelReset";
+import type { TeamId } from "@/lib/ids";
 import { readJsonBody } from "@/lib/mcp/readJsonBody";
 import { loadCurrentUser } from "@/lib/auth/currentUser";
 import { isFeatureEnabled } from "@/lib/flags";
@@ -408,7 +409,7 @@ export async function POST(request: NextRequest) {
         Object.fromEntries(
           preferenceUpdates as [string, string][],
         ) as TAiModelPreferencesBySurface,
-        teamId as string | number | undefined,
+        teamId as TeamId | undefined,
       ) as Prisma.InputJsonValue;
     }
 

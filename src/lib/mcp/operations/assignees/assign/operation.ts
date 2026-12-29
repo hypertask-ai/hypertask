@@ -318,7 +318,7 @@ export async function POST(request: NextRequest) {
           where: {
             id: targetAgentId,
             ...(isRemoval ? {} : { revokedAt: null }),
-            ...boardAgentVisibilityWhere(ctx.user.id),
+            ...boardAgentVisibilityWhere(ctx.user.id as LeaseUserId),
           },
           select: { id: true },
         }),
@@ -433,7 +433,7 @@ export async function POST(request: NextRequest) {
         taskId: task.id,
         OR: [
           { agentId: null },
-          { agent: boardAgentVisibilityWhere(ctx.user.id) },
+          { agent: boardAgentVisibilityWhere(ctx.user.id as LeaseUserId) },
         ],
       },
       select: {

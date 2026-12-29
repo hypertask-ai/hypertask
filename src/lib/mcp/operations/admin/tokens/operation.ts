@@ -15,6 +15,7 @@ import {
   mintAccountMcpToken,
   revokeAccountMcpToken,
 } from "@/lib/mcp/accountTokens";
+import type { UserId } from "@/lib/ids";
 import { openWebhookSigningKey, sealWebhookSigningKey } from "@/lib/webhooks/signingKeyStore";
 
 export const runtime = "nodejs";
@@ -122,7 +123,7 @@ export async function DELETE(request: NextRequest) {
   try {
     const input = revokeTokenSchema.parse(await request.json());
     return NextResponse.json(
-      await revokeAccountMcpToken(ctx.user.id, input),
+      await revokeAccountMcpToken(ctx.user.id as UserId, input),
     );
   } catch (error) {
     if (error instanceof z.ZodError) {
