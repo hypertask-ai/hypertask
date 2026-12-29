@@ -9,7 +9,7 @@ import { assertBoardTakesNewTickets } from '@/utils/controllers/projects/archive
 import { PriorityConstants, EstimateConstants } from '@/lib/constants/constants';
 import { autoAssignForSection } from '@/utils/controllers/assignees/autoAssignForSection';
 import { createTaskWithBoardWebhookOutbox, createProvisionedTaskWithBoardWebhookOutbox } from '@/lib/mcp/webhooks/taskEvents';
-import type { AgentId, ProjectId, SectionId, TaskId, UserId } from '@/lib/ids';
+import type { AgentId, ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import type { CreationChannel } from '@/lib/telemetry/savedWork';
 import { publishBoardWebhookDeliveries } from '@/lib/mcp/webhooks/outbox';
 import {
@@ -75,7 +75,7 @@ async function createTaskCoreWithWriter(options: CreateTaskCoreOptions, writeTas
         labelIds,
         createDrafts = true,
         updateTeamActivity = true
-    } = options as CreateTaskCoreOptions & { userId: UserId; agentId?: AgentId | null };
+    } = options as CreateTaskCoreOptions & { userId: UserId; projectId: ProjectId; agentId?: AgentId | null };
 
     const descriptionContent = normalizeBlockHtml(description);
     const board = await prisma.project.findUnique({

@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { decryptSecret } from "@/lib/crypto/byokCipher";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -193,7 +193,7 @@ async function loadDesiredTasks(
     lease.assertOwned();
     tasks.push(
       ...page.filter(
-        (task): task is typeof task & { dueDate: Date } =>
+        (task): task is typeof task & { dueDate: Date; id: TaskId; projectId: ProjectId } =>
           task.dueDate !== null,
       ),
     );

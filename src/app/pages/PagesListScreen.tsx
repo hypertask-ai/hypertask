@@ -1,5 +1,6 @@
 "use client";
 
+import type { ProjectId } from "@/lib/ids";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { FileText, Plus, Search } from "lucide-react";
@@ -42,7 +43,7 @@ export default function PagesListScreen({ currentUser }: { currentUser: IUser })
   const railOn = showRail && !isMobile;
   const pagesQuery = useQuery({
     queryKey: ["browserPages", boardOnly ? projectId : null, archived, search],
-    queryFn: ({ signal }) => listBrowserPages({ projectId: boardOnly ? projectId : undefined, archived, query: search, signal }),
+    queryFn: ({ signal }) => listBrowserPages({ projectId: boardOnly ? projectId as ProjectId | undefined : undefined, archived, query: search, signal }),
   });
 
   useEffect(() => setBoardOnly(Boolean(requestedProject)), [requestedProject]);

@@ -28,6 +28,11 @@ const setValueBodySchema = z.object({
 const requiredFieldsResponse = () =>
   NextResponse.json({ error: "fieldId and taskId are required" }, { status: 400 });
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 export async function POST(request: NextRequest) {
   return withAgentScopeRequest(request, () => setCustomFieldValue(request));
 }
@@ -46,15 +51,18 @@ async function setCustomFieldValue(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const actingAgentId = (await getSessionUser(request.headers).catch((error: unknown) => {
-      console.warn("[customFields/value] Could not load session user", error instanceof Error ? error.name : "unknown");
-      return null;
-    }))?.agentId;
-
-    const bodyResult = await readJsonBody<unknown>(request, {
-      invalidJson: () => NextResponse.json({ error: "Invalid JSON" }, { status: 400 }),
-      invalidObject: requiredFieldsResponse,
-    });
+    const [sessionSettled, bodySettled] = await Promise.allSettled([
+      getSessionUser(request.headers).catch((error: unknown) => {
+        console.warn("[customFields/value] Could not load session user", error instanceof Error ? error.name : "unknown");
+        return null;
+      }),
+      readJsonBody<unknown>(request, {
+        invalidJson: () => NextResponse.json({ error: "Invalid JSON" }, { status: 400 }),
+        invalidObject: requiredFieldsResponse,
+      }),
+    ]);
+    const actingAgentId = settledValue(sessionSettled)?.agentId;
+    const bodyResult = settledValue(bodySettled);
     if (!bodyResult.ok) return bodyResult.response;
     const parsed = setValueBodySchema.safeParse(bodyResult.body);
     if (!parsed.success) return requiredFieldsResponse();

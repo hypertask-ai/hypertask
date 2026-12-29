@@ -94,9 +94,9 @@ interface AITaskWriterContextType {
   dropDownButtonAICallback: (selected: TAiModal) => void;
 
   isByokBlocked: boolean;
-  modelTeamId: TeamId | string | null;
+  modelTeamId: TeamId | null;
   modelBilling: CurrentBoardBilling | null;
-  projectId: ProjectId | number | null;
+  projectId: ProjectId | null;
 }
 
 interface AITaskWriterProviderProps {
@@ -107,7 +107,7 @@ interface AITaskWriterProviderProps {
   description?: string;
   currentTask?: ITask;
   projectLabels?: import("@/models/model").ILabel[];
-  projectSections?: { id?: SectionId | number; section_title?: string }[];
+  projectSections?: { id?: SectionId; section_title?: string }[];
   projectAssignees?: (import("@/models/model").IUser | import("@/models/model").IAgent)[];
   project?: IProject;
   requestKind?: "manual" | "auto-description";
@@ -709,9 +709,9 @@ export const AITaskWriterProvider: React.FC<AITaskWriterProviderProps> = ({
     dropDownButtonAICallback,
 
     isByokBlocked,
-    modelTeamId: modelTeamId ? String(modelTeamId) : null,
+    modelTeamId: modelTeamId ? String(modelTeamId) as TeamId : null,
     modelBilling: billing,
-    projectId: currentProject?.id ?? null,
+    projectId: currentProject?.id as ProjectId | undefined ?? null,
   };
 
   return (

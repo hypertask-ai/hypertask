@@ -36,8 +36,8 @@ export async function captureInviteSent(payload: InviteSentPayload): Promise<voi
   if (!eligible || !project) return;
   const invitationId = pseudonymousInvitationId(invite.id);
   const eventId = `invite_sent:${invitationId}`;
-  await captureAnalyticsOccurrence(inviterUserId, "invite_sent", `analytics:${eventId}`, {
-    ...serverAnalyticsProperties(inviterUserId, project.teamId, invite.projectId, eventId, occurredAt),
+  await captureAnalyticsOccurrence(inviterUserId as UserId, "invite_sent", `analytics:${eventId}`, {
+    ...serverAnalyticsProperties(inviterUserId as UserId, project.teamId, invite.projectId, eventId, occurredAt),
     invitation_id: invitationId, invite_method: method, role: MemberRole.Member,
   }, { scope: "business" });
 }
@@ -63,8 +63,8 @@ export async function captureMemberJoined(payload: MemberJoinedPayload): Promise
   ]);
   if (!eligible || !project || project.ownerId === userId || !member) return;
   const eventId = `member_joined:${membershipId}`;
-  await captureAnalyticsOccurrence(userId, "member_joined", `analytics:${eventId}`, async (tx) => ({
-    ...serverAnalyticsProperties(userId, project.teamId, projectId, eventId, member.acceptedAt ?? occurredAt),
+  await captureAnalyticsOccurrence(userId as UserId, "member_joined", `analytics:${eventId}`, async (tx) => ({
+    ...serverAnalyticsProperties(userId as UserId, project.teamId, projectId, eventId, member.acceptedAt ?? occurredAt),
     membership_id: String(membershipId),
     invitation_id: invitationId === null ? null : pseudonymousInvitationId(invitationId),
     inviter_user_id: inviterUserId === null ? null : String(inviterUserId),

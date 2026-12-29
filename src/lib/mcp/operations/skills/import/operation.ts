@@ -1,4 +1,4 @@
-import type { ProjectId } from "@/lib/ids";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import { withScopedProjectWrite } from "@/app/api/ai/_lib/customInstructions";
@@ -25,11 +25,11 @@ export async function POST(request: NextRequest) {
   if (!ctx) return createUnauthorizedResponse();
   const roleRefusal = await requireAgentWriteRole(ctx);
   if (roleRefusal) return roleRefusal;
-  const userId = ctx.user.id;
+  const userId = ctx.user.id as UserId;
 
   try {
     const input = skillsImportOperation.restRequest.parse(await request.json());
-    const scope = await assertSkillScopeAccess(userId, input.scope, input.project_id, { userId, agentId: ctx.agentId, teamScope: ctx.teamScope });
+    const scope = await assertSkillScopeAccess(userId, input.scope, input.project_id, { userId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope });
     const parsed = await importSkillsFromGitHub(input.url);
     const selected = input.slugs
       ? parsed.filter((skill) => input.slugs?.includes(skill.slug))
@@ -62,13 +62,13 @@ export async function POST(request: NextRequest) {
             });
       });
     const skills = ctx.teamScope != null
-      ? await withScopedProjectWrite({ userId, agentId: ctx.agentId, teamScope: ctx.teamScope }, scope.projectId! as ProjectId, db => Promise.all(writes(db)))
+      ? await withScopedProjectWrite({ userId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope }, scope.projectId! as ProjectId, db => Promise.all(writes(db)))
       : await prisma.$transaction(writes(prisma));
     return NextResponse.json({ success: true, skills, total: skills.length });
   } catch (error) {
     const refusal = refusalOf(error);
     if (refusal) return refusalResponse(refusal);
-    return mcpSkillErrorResponse(error, { userId, agentId: ctx.agentId, teamScope: ctx.teamScope });
+    return mcpSkillErrorResponse(error, { userId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope });
   }
 
   })(request)

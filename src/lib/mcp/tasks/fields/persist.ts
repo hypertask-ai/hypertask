@@ -10,7 +10,7 @@ import { assertAgentAssignmentChangeAllowed } from "@/lib/mcp/tasks/agentMutatio
 import { toErrorMessage } from "@/lib/api/errorMessage";
 import { actingAgentSelect } from "@/lib/agents/activityAttribution";
 import { PullRequestLinkError } from "@/lib/pullRequests/taskPullRequests";
-import { UpdateTaskPersistenceError, type TaskUpdateFieldContext, type TaskUpdateTarget, type TaskUpdateResult, type UpdateTaskResponse } from './types';
+import { UpdateTaskPersistenceError, type TaskUpdateActingAgent, type TaskUpdateFieldContext, type TaskUpdateTarget, type TaskUpdateResult, type UpdateTaskResponse } from './types';
 import { updateTaskSection } from './section';
 import { updateTaskStatus } from './status';
 import { updateTaskText } from './text';
@@ -61,7 +61,7 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
             await updateTaskDueDate(context, task, dueDateValue);
             await updateTaskPriority(context, task);
             await updateTaskEstimate(context, task);
-            await updateTaskLabels(context, task, actingAgent);
+            await updateTaskLabels(context, task, actingAgent as TaskUpdateActingAgent);
             await updateTaskContract(context, task);
             await updateTaskPullRequest(context, task);
             await updateTaskAssignees(context, task);
