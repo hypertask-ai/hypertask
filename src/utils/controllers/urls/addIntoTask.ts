@@ -3,7 +3,6 @@ import { isPlanLimitReachedError, isPlanLimitsEnabled, type PlanLimitContext } f
 import type { Prisma } from "@prisma/client";
 import type { CommentId } from "@/lib/ids";
 import { IUrl } from '@/models/model';
-import type { CommentId } from '@/lib/ids';
 
 import { NextApiHandler, NextApiRequest, NextApiResponse } from 'next';
 import prisma from "@/lib/prisma";

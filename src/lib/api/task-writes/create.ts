@@ -12,7 +12,6 @@ import { loadSessionUserRecord } from "@/lib/auth/sessionUserRecord";
 import { createFullScreenTaskAndReturn } from "./create-fullscreen";
 import { taskWriteRoute } from "./route";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
-import type { AgentId } from "@/lib/ids";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { ArchivedBoardTicketError, assertBoardTakesNewTickets } from "@/utils/controllers/projects/archivedBoardTickets";
 
