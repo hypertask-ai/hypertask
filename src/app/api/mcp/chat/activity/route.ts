@@ -72,9 +72,10 @@ export async function POST(request: NextRequest) {
       where: { id: tokenAgentId, revokedAt: null },
       select: { id: true, userId: true },
     });
+    const loadScope = async () => chatContentScopeWhere({ userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope });
     const [agentResult, scopeResult] = await Promise.allSettled([
       findAgent(),
-      chatContentScopeWhere({ userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }),
+      loadScope(),
     ]);
     const agent = settledValue(agentResult);
     if (!agent) {
