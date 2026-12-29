@@ -52,6 +52,11 @@ export async function PATCH(request: NextRequest) {
   return withAgentScopeRequest(request, () => updateInstallation(request));
 }
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 async function updateInstallation(request: NextRequest) {
   const parsed = installationBodySchema.safeParse(await request.json().catch((error: unknown) => {
     console.warn("[slack/installation] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
@@ -62,12 +67,17 @@ async function updateInstallation(request: NextRequest) {
   }
   const body = parsed.data;
 
-  const access = await getAuthorizedTeam(body.teamId);
-  if (access instanceof NextResponse) return access;
-
-  const actingAgentId = (await getSessionUser(request.headers))?.agentId;
-
   const projectId = defaultProjectIdSchema.safeParse(body.defaultProjectId);
+  const setsProject = projectId.success && projectId.data !== null;
+  const readSession = async () => (setsProject ? getSessionUser(request.headers) : null);
+  const [accessResult, sessionResult] = await Promise.allSettled([
+    getAuthorizedTeam(body.teamId),
+    readSession(),
+  ]);
+  const access = settledValue(accessResult);
+  if (access instanceof NextResponse) return access;
+  const actingAgentId = settledValue(sessionResult)?.agentId;
+
   if (!projectId.success) {
     return NextResponse.json(
       { error: "Valid defaultProjectId required" },
