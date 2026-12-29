@@ -89,7 +89,7 @@ export async function GET(
       latestMessage?.role === 'human' &&
       asksForAgentActivity(latestMessage.content)
     const [readableContextIds, activity] = await Promise.all([
-      readableAgentChatContextIds(prisma, { userId: ctx.user.id, agentId: tokenAgentId, teamScope: ctx.teamScope }, messages),
+      readableAgentChatContextIds(prisma, { userId: ctx.user.id as UserId, agentId: tokenAgentId, teamScope: ctx.teamScope }, messages),
       needsActivity
         ? listAgentChatActivity({
             agentId: tokenAgentId,

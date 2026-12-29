@@ -17,14 +17,15 @@ import {
   consumeGithubInstallNonce,
   githubPkceVerifier,
   verifyGithubInstallState,
+  type GithubInstallState,
 } from "@/lib/github/oauthState";
+import type { ProjectId, UserId } from "@/lib/ids";
 import {
   exchangeGithubUserCode,
   fetchGithubUser,
   findGithubUserInstallation,
   GithubRequestError,
 } from "@/lib/github/userApi";
-import type { ProjectId, UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -44,7 +45,7 @@ export async function GET(request: NextRequest) {
     attemptCookieNonce(request),
     "authorize",
     config.stateSecret,
-  );
+  ) as (GithubInstallState & { projectId: ProjectId }) | null;
   if (!state || !state.installationId) {
     return finishAttempt(request, null, { error: "invalid_state" });
   }

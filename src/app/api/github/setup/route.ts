@@ -17,6 +17,7 @@ import {
   githubPkceVerifier,
   isGithubId,
   verifyGithubInstallState,
+  type GithubInstallState,
 } from "@/lib/github/oauthState";
 import type { ProjectId, UserId } from "@/lib/ids";
 
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
     attemptCookieNonce(request),
     "install",
     config.stateSecret,
-  );
+  ) as (GithubInstallState & { projectId: ProjectId }) | null;
   if (!state) return finishAttempt(request, null, { error: "invalid_state" });
   if (state.userId !== principal.userId) {
     return finishAttempt(request, null, { error: "user_mismatch" });

@@ -70,7 +70,7 @@ const MyTasksQuickAdd = ({
 
   const createOnBoard = useCallback(
     async (project: IProject, taskTitle: string, viewId: number | null) => {
-      const section = await fetchMyTasksQuickAddSectionDefaults(project.id);
+      const section = await fetchMyTasksQuickAddSectionDefaults(project.id as ProjectId);
       const created = await createMyTasksQuickAddTask({
         title: taskTitle,
         project,
