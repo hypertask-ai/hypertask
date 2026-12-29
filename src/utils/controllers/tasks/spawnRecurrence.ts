@@ -122,7 +122,7 @@ export async function spawnNextRecurrence(
       : Promise.resolve(),
     scheduleDueDateJob({ taskId: newTask.id, projectId: task.projectId }, nextDue),
   ]);
-  void broadcastBoardChange(task.projectId);
+  void broadcastBoardChange(task.projectId as ProjectId);
   return newTask.id;
 }
 

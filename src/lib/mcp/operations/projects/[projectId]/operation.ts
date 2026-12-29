@@ -54,7 +54,7 @@ export async function PATCH(
       )
     }
 
-    void broadcastBoardChange(projectId, { originUserId: user.id })
+    void broadcastBoardChange(projectId as ProjectId, { originUserId: user.id as UserId })
     const { id, title, name } = result.json
     return NextResponse.json({ success: true, project: { id, title, name } })
   } catch (error) {

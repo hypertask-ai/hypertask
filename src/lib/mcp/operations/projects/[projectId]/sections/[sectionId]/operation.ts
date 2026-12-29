@@ -205,7 +205,7 @@ export async function PATCH(
       }
     })
 
-    void broadcastBoardChange(projectId, { originUserId: user.id })
+    void broadcastBoardChange(projectId, { originUserId: user.id as UserId })
 
     return NextResponse.json(
       {
@@ -301,7 +301,7 @@ export async function DELETE(
       return NextResponse.json(payload, { status: result.status })
     }
 
-    void broadcastBoardChange(projectId, { originUserId: user.id })
+    void broadcastBoardChange(projectId, { originUserId: user.id as UserId })
 
     return NextResponse.json(
       { success: true, message: result.message },

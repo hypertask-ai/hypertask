@@ -36,7 +36,7 @@ export const POST = taskWriteRoute({
       );
 
       if (status === 200) {
-        void broadcastBoardChange(task?.projectId, { originUserId: userObj.id });
+        void broadcastBoardChange(task?.projectId, { originUserId: userObj.id as UserId });
       }
 
       return NextResponse.json(task, { status });

@@ -1,4 +1,4 @@
-import type { AgentId, UserId as LeaseUserId } from "@/lib/ids";
+import type { AgentId, UserId as LeaseUserId, ProjectId, TaskId } from "@/lib/ids";
 import { agentIdSchema, userIdSchema, type UserId } from "@/lib/identity";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
@@ -453,8 +453,8 @@ export async function POST(request: NextRequest) {
 
     const sessionAgent = await getMcpSessionAgentSummary(ctx.agentId, user.id);
 
-    void broadcastBoardChange(task.projectId, { originUserId: user.id });
-    void broadcastTaskChange(task.id, { originUserId: user.id as LeaseUserId });
+    void broadcastBoardChange(task.projectId as ProjectId, { originUserId: user.id as LeaseUserId });
+    void broadcastTaskChange(task.id as TaskId, { originUserId: user.id as LeaseUserId });
 
     return NextResponse.json(
       {

@@ -35,7 +35,7 @@ export const POST = taskWriteRoute({
       }
 
       Array.from(new Set([currentProjectId, projectId])).forEach((pid) =>
-        void broadcastBoardChange(pid, { originUserId: currentUser.id })
+        void broadcastBoardChange(pid, { originUserId: currentUser.id as UserId })
       );
 
       return NextResponse.json(result.task, { status: 200 });

@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { RenameBoardInputSchema } from "@/lib/mcp-server/validations/project.validation";
 import { loadSessionUserRecord } from "@/lib/auth/sessionUserRecord";
@@ -22,7 +22,7 @@ export function createRenameBoardTool(context: ToolContext) {
           const error = "message" in result.json ? result.json.message : "Unable to rename board";
           return { success: false, error };
         }
-        void broadcastBoardChange(input.project_id, { originUserId: user.id });
+        void broadcastBoardChange(input.project_id as ProjectId, { originUserId: user.id as UserId });
         const { id, title, name } = result.json;
         return { success: true, project: { id, title, name } };
       }),

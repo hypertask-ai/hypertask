@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { taskWriteRoute } from "./route";
@@ -92,7 +92,7 @@ export const POST = taskWriteRoute({
       }
       return movedSet.has(id) ? [] : [{ id, message: "Move was not confirmed. Check both boards before retrying." }];
     });
-    for (const id of [sourceProjectId, projectId]) void broadcastBoardChange(id, { originUserId: session.userId });
+    for (const id of [sourceProjectId, projectId]) void broadcastBoardChange(id as ProjectId, { originUserId: session.userId as UserId });
     return NextResponse.json({ movedIds, failedIds: selected.filter((id) => !movedSet.has(id)), issues });
   },
 });

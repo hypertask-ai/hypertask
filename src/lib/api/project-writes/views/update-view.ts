@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { z } from "zod";
 import { taskWriteRoute } from "@/lib/api/task-writes/route";
 import { viewWriteJson } from "./response";
@@ -137,7 +137,7 @@ const route = taskWriteRoute({
           where: { id: { in: ids }, project_view: { projectId } },
           data,
         });
-        broadcastBoardChange(projectId, { originUserId: userId });
+        broadcastBoardChange(projectId, { originUserId: userId as UserId });
         return viewWriteJson(await getProjectView(projectId, userId), 200);
       }
       const mutateView = <T>(
@@ -163,7 +163,7 @@ const route = taskWriteRoute({
             data: { board_layout: boardLayout, lastUsedAt: new Date() },
           });
         });
-        broadcastBoardChange(projectId, { originUserId: userId });
+        broadcastBoardChange(projectId, { originUserId: userId as UserId });
         return viewWriteJson({ viewId, board_layout: boardLayout }, 200);
       }
       const projectView = await prisma.project_View.upsert({
@@ -286,7 +286,7 @@ const route = taskWriteRoute({
         "🚀 ~ consthandler:NextApiHandler= ~ project_view_updated:",
         project_view_updated
       );
-      broadcastBoardChange(viewProjectId, { originUserId: userId });
+      broadcastBoardChange(viewProjectId as ProjectId, { originUserId: userId as UserId });
 
       return viewWriteJson(project_view_updated, 200);
     } catch (error) {

@@ -1,7 +1,7 @@
 import type { Task } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { type UserId, parseProjectId } from "@/lib/ids";
+import { parseProjectId, type UserId } from "@/lib/ids";
 import { taskWriteRoute } from "./route";
 import { updateTaskSingle } from "@/utils/controllers/tasks/single";
 import { broadcastBoardChange } from "@/lib/realtime/server";
@@ -24,7 +24,7 @@ export const POST = taskWriteRoute({
 
       if (response.status === 200) {
         const projectId = parseProjectId((response.json as Partial<Pick<Task, "projectId">> | null | undefined)?.projectId);
-        void broadcastBoardChange(projectId.ok ? projectId.value : undefined, { originUserId: currentUser.id });
+        void broadcastBoardChange(projectId.ok ? projectId.value : undefined, { originUserId: currentUser.id as UserId });
       }
 
       return NextResponse.json(response.json, { status: response.status });

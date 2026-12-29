@@ -13,7 +13,7 @@ export async function rotateApiKeyInTransaction<T>(
   tx: RotationTransactionClient,
   input: {
     id: string
-    userId: UserId | number
+    userId: UserId
     name: string
     keyHash: string
     keyPrefix: string

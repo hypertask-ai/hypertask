@@ -154,8 +154,8 @@ async function setTaskCycle(request: NextRequest) {
     }
 
     const broadcasts = await Promise.allSettled([
-      broadcastBoardChange(task.projectId, { originUserId: session.userId }),
-      broadcastTaskChange(task.id, { originUserId: session.userId as UserId }),
+      broadcastBoardChange(task.projectId as ProjectId, { originUserId: session.userId as UserId }),
+      broadcastTaskChange(task.id as TaskId, { originUserId: session.userId as UserId }),
     ]);
     for (const broadcast of broadcasts) {
       if (broadcast.status === "rejected") {

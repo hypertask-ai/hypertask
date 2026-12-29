@@ -171,7 +171,7 @@ export function useBoardRealtime(
         return;
       }
 
-      const channel = retainRealtimeChannel(client, boardChannel(projectId));
+      const channel = retainRealtimeChannel(client, boardChannel(projectId as ProjectId));
       const onBoardEvent = createBoardRealtimeEventHandler(refetch);
       let initialCatchUpComplete = false;
       const onSubscriptionSucceeded = () => {

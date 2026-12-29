@@ -78,7 +78,7 @@ const createLabel: TaskWriteRoute = async (request) => {
             data: { value, projectId, ai_prompt: aiPrompt },
         })
         if (aiPrompt) scheduleBackfillAiLabel(createdLabel.id, userRow.id as UserId)
-        void broadcastBoardChange(projectId, { originUserId: userObj.id })
+        void broadcastBoardChange(projectId as ProjectId, { originUserId: userObj.id as UserId })
         return NextResponse.json(createdLabel)
     }
     if (body.taskId == null) {
@@ -150,7 +150,7 @@ const createLabel: TaskWriteRoute = async (request) => {
       });
     }
 
-    void broadcastBoardChange(projectId, { originUserId: userObj.id })
+    void broadcastBoardChange(projectId as ProjectId, { originUserId: userObj.id as UserId })
     return NextResponse.json(taskLabels)
   } catch (error) {
       console.error("[labels/createLabel] request failed")

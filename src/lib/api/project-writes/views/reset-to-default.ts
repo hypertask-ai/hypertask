@@ -127,7 +127,7 @@ const route = taskWriteRoute({
       await runSerializableViewReset(projectId, userId, mode);
 
       const projectViewUpdated = await getProjectView(projectId, userId);
-      broadcastBoardChange(projectId, { originUserId: userId });
+      broadcastBoardChange(projectId as ProjectId, { originUserId: userId as UserId });
       return viewWriteJson(projectViewUpdated, 200);
     } catch (error) {
       if (error instanceof ViewResetAccessError) {
