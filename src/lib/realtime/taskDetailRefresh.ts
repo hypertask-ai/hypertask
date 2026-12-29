@@ -1,4 +1,5 @@
 import type { ProjectId, TaskId, UserId } from "@/lib/ids";
+import type { Project } from "@prisma/client";
 import type { QueryClient } from "@tanstack/react-query";
 import { COMMENT_EVENT, TASK_EVENT } from "./shared";
 
@@ -10,7 +11,7 @@ type TaskDetailRealtimeRefreshInput = {
 
 type RealtimeTaskIdentity = {
   id?: number | null;
-  projectId?: ProjectId | number | null;
+  projectId?: Project["id"] | null;
   uniqueIndex?: number | string | null;
 };
 

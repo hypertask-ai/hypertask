@@ -12,7 +12,7 @@ export function pageCommandGroups(pathname: string | null): CommandGroup[] {
   return [{ group: "Pages", commandLists }];
 }
 
-export function pageCreationTarget({ pathname, projectId }: { pathname: string | null; projectId?: ProjectId | number }):
+export function pageCreationTarget({ pathname, projectId }: { pathname: string | null; projectId?: ProjectId }):
   | { kind: "current-surface" }
   | { kind: "navigate"; href: string } {
   if (pathname === "/pages" || pathname?.startsWith("/detail/")) return { kind: "current-surface" };

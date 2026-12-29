@@ -5,7 +5,7 @@ export function renderAgentFirstTaskEmail(input: {
   agentName: string;
   taskTitle: string;
   boardName: string;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   uniqueIndex: number;
 }): { subject: string; html: string } {
   const { subject, html } = renderOnboardingEmail({

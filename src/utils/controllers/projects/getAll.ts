@@ -1,4 +1,5 @@
 
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import {
   getProjectIncludeWithoutTasks,
@@ -52,7 +53,7 @@ const getAll = async (
             relationLoadStrategy: "join",
             orderBy: { id: "asc" },
           }),
-      boardDefaultShowsSubtasks(currentUserId ?? userId),
+      boardDefaultShowsSubtasks(currentUserId as UserId | undefined ?? userId as UserId),
     ]);
     if (!user) {
       return {

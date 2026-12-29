@@ -216,7 +216,7 @@ export default function GlobalProvider({
   authenticatedUserId,
 }: {
   children: ReactNode;
-  authenticatedUserId: number | null;
+  authenticatedUserId: UserId | null;
 }) {
   useMobileToastAutoDismiss();
   useMobileToastAutoDismiss(SINGLE_UNDO_TOASTER_ID);

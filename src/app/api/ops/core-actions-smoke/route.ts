@@ -18,6 +18,7 @@ import { SESSION_COOKIE, signSession } from "@/lib/auth/session";
 import {
   decideCoreSmokeAccess,
   isProductionCoreSmokeRequest,
+  type CoreSmokePrincipal,
 } from "@/lib/productionSmoke/access";
 import {
   CoreSmokeLockUnavailableError,
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
   if (rateLimited) return rateLimited;
 
   const ctx = await validateMcpAuth(request);
-  const access = decideCoreSmokeAccess(ctx, true);
+  const access = decideCoreSmokeAccess(ctx as CoreSmokePrincipal | null, true);
   if (!access.ok) {
     return NextResponse.json(
       { success: false, error: access.error },

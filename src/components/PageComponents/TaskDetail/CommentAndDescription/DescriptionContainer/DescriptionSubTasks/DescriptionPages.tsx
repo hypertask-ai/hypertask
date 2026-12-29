@@ -1,5 +1,6 @@
 "use client";
 
+import type { ProjectId } from "@/lib/ids";
 import { formatDistanceToNow } from "date-fns";
 import { FileText, Plus } from "lucide-react";
 import Link from "next/link";
@@ -30,7 +31,7 @@ const DescriptionPages = () => {
   const mounted = useRef(true);
   const pendingRun = useRef(0);
   const linkRun = useRef(0);
-  const surface = currentTask ? taskSurface(currentTask) : null;
+  const surface = currentTask ? taskSurface(currentTask as typeof currentTask & { projectId: ProjectId }) : null;
   const surfaceRef = useRef(surface);
   useEffect(() => {
     surfaceRef.current = surface;

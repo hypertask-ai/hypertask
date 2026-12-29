@@ -1,4 +1,5 @@
 "use client";
+import type { UserId } from "@/lib/ids";
 import { ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { FirstScreenSurfaceProvider } from "@/lib/firstScreen/SurfaceContext";
 import { getBoardDocument, type BoardDocument } from "@/lib/firstScreen/boardDocument";
@@ -231,7 +232,7 @@ export default function Provider({
                           <BoardDisplayMirror accountId={authenticatedUserId} />
                           <FathomSignupCompleted accountId={authenticatedUserId} />
                           <MobileViewFlagBridge />
-                          <GlobalProvider authenticatedUserId={authenticatedUserId}>
+                          <GlobalProvider authenticatedUserId={authenticatedUserId as UserId | null}>
                             {children}
                           </GlobalProvider>
                         </TourProvider>

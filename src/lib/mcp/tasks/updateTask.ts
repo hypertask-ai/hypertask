@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids';
 import { EstimateConstants, PriorityConstants } from '@/lib/constants/constants'
 import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
@@ -20,7 +21,7 @@ async function validate(options: ExecuteTaskUpdateOptions) {
     const denied = await requireRole(ctx, 'write')
     if (denied) return denied
   }
-  const fields = await validateTaskUpdateFields(requestBody, dryRun, ctx.user.id)
+  const fields = await validateTaskUpdateFields(requestBody, dryRun, ctx.user.id as UserId)
   if (fields instanceof NextResponse) return fields
   const identifiers = validateTaskUpdateIdentifiers(requestBody, dryRun, fields)
   if (identifiers instanceof NextResponse) return identifiers
