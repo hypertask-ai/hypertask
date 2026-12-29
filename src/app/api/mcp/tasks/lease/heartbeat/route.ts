@@ -14,9 +14,9 @@ import {
 import type { AgentId, TaskId, UserId } from '@/lib/ids';
 
 type LeaseRow = {
-  taskId: TaskId | number;
+  taskId: TaskId;
   holder: number;
-  agentId: AgentId | string | null;
+  agentId: AgentId | null;
   token: string | null;
   expiresAt: Date;
   heartbeatAt: Date;

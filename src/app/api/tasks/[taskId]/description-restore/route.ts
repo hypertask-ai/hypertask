@@ -12,7 +12,7 @@ import { taskAccessWhere } from '@/utils/controllers/tasks/assertTaskAccess'
 import { updateTaskSingle } from '@/utils/controllers/tasks/single'
 import { broadcastBoardChange, broadcastTaskChange } from '@/lib/realtime/server'
 
-type RouteContext = { params: Promise<{ taskId: TaskId | string }> }
+type RouteContext = { params: Promise<Record<'taskId', string>> }
 type RestoreDescriptionBody = { version_id?: unknown }
 
 export async function POST(request: NextRequest, context: RouteContext) {

@@ -16,7 +16,7 @@ import {
   BoardMemoryBusyError,
   BoardMemoryRateLimitError,
 } from "@/app/api/ai/_lib/boardMemoryGuards";
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -70,14 +70,14 @@ export async function GET(request: NextRequest) {
   return withUser(async (userId) => {
     const projectId = projectIdSchema.parse(
       request.nextUrl.searchParams.get("projectId"),
-    );
+    ) as ProjectId;
     return NextResponse.json(await getBoardMemoryState(userId, projectId));
   });
 }
 
 export async function PATCH(request: NextRequest) {
   return withUser(async (userId) => {
-    const input = toggleSchema.parse(await request.json());
+    const input = toggleSchema.parse(await request.json()) as z.infer<typeof toggleSchema> & { projectId: ProjectId };
     return NextResponse.json(await setBoardMemoryEnabled({ ...input, userId }));
   });
 }
@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ enabled: false, learned: [] as string[] });
     }
     return NextResponse.json(
-      await learnBoardMemoryFromSignal({ projectId, signal, userId: user.id }),
+      await learnBoardMemoryFromSignal({ projectId, signal, userId: user.id } as Parameters<typeof learnBoardMemoryFromSignal>[0]),
     );
   } catch (error) {
     if (error instanceof BoardMemoryRateLimitError) {
@@ -142,7 +142,7 @@ export async function DELETE(request: NextRequest) {
   return withUser(async (userId) => {
     const projectId = projectIdSchema.parse(
       request.nextUrl.searchParams.get("projectId"),
-    );
+    ) as ProjectId;
     const source = memorySourceSchema.parse(
       request.nextUrl.searchParams.get("source"),
     );
