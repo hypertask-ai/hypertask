@@ -80,7 +80,7 @@ export function openSwitchedTicketAccount() {
   window.location.assign("/inbox");
 }
 
-export function rememberSwitchedAccount(label: string, userId: UserId | number) {
+export function rememberSwitchedAccount(label: string, userId: UserId) {
   const storage = ticketSwitchStorage();
   if (storage && label) storage.setItem(SWITCHED_ACCOUNT_LABEL, label);
   try {
@@ -139,12 +139,12 @@ export function consumeAccountSwitchNotice(): string | null {
   return label ? `Switched to ${label}` : null;
 }
 
-export function accountTabShouldReload(currentUserId: UserId | number, nextValue: string | null): boolean {
+export function accountTabShouldReload(currentUserId: UserId, nextValue: string | null): boolean {
   const next = Number(nextValue);
   return Number.isInteger(next) && next > 0 && next !== currentUserId;
 }
 
-export function syncSwitchedAccountTabs(userId: UserId | number, notify: (message: string) => void): () => void {
+export function syncSwitchedAccountTabs(userId: UserId, notify: (message: string) => void): () => void {
   const message = consumeAccountSwitchNotice();
   if (message) notify(message);
   try {

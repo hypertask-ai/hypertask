@@ -1,3 +1,4 @@
+import type { AgentId, TaskId, UserId } from "@/lib/ids"
 import { lockTaskTeamScope, TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes"
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams'
@@ -254,7 +255,7 @@ export async function PATCH(
         return updated[0] ?? null
       }
       const answeredDecisionRequest = ctx.teamScope != null ? await prisma.$transaction(async (tx) => {
-        await lockTaskTeamScope(tx, decisionRequest.taskId, ctx.user.id, ctx.agentId, ctx.teamScope)
+        await lockTaskTeamScope(tx, decisionRequest.taskId as TaskId, ctx.user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope)
         return answeredDecisionRequestWrite(tx)
       }) : await answeredDecisionRequestWrite(prisma)
       if (!answeredDecisionRequest) return conflictForResolvedDecision(decisionRequest.id)
@@ -304,7 +305,7 @@ export async function PATCH(
       return updated[0] ?? null
     }
     const cancelledDecisionRequest = ctx.teamScope != null ? await prisma.$transaction(async (tx) => {
-      await lockTaskTeamScope(tx, decisionRequest.taskId, ctx.user.id, ctx.agentId, ctx.teamScope)
+      await lockTaskTeamScope(tx, decisionRequest.taskId as TaskId, ctx.user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope)
       return cancelledDecisionRequestWrite(tx)
     }) : await cancelledDecisionRequestWrite(prisma)
     if (!cancelledDecisionRequest) return conflictForResolvedDecision(decisionRequest.id)

@@ -13,7 +13,7 @@ import {
 import Tooltip from "@/components/Common/Tooltip";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import dynamic from "next/dynamic";
-import { splitAssignees } from "@/lib/assignees";
+import { type BrandedAssignees, splitAssignees } from "@/lib/assignees";
 import {
   ADD_FIELD_EVENT,
   type AddFieldEventDetail,
@@ -41,7 +41,7 @@ const AssigneesContainer = ({
   );
 
   const { humanAssignees, agentAssignees } = useMemo(
-    () => splitAssignees(currentTask.assignees),
+    () => splitAssignees(currentTask.assignees as BrandedAssignees | undefined),
     [currentTask.assignees],
   );
   const assignedUsers = [...humanAssignees, ...agentAssignees];

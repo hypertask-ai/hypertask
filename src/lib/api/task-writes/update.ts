@@ -66,7 +66,7 @@ export const PUT = taskWriteRoute({
       if (expectedTitle !== undefined && typeof expectedTitle !== "string") {
         return NextResponse.json({ message: "Invalid expectedTitle" }, { status: 400 });
       }
-      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId, bodyAgentId: agentId });
+      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId as AgentId | undefined, bodyAgentId: agentId });
       if (!actingAgent.ok) {
         return NextResponse.json({ message: actingAgent.message }, { status: actingAgent.status });
       }
