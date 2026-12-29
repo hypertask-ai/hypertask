@@ -23,7 +23,7 @@ import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { useDescriptionAndCommentsContext } from "@/lib/contexts/TaskDetail/DescriptionProvider";
 import { Check } from "lucide-react";
 import MobileCreateTaskButton from "@/components/Global/MobileCreateTaskButton";
-import PhoneTicketActions from "../../PhoneTicket/PhoneTicketActions";
+import PhoneTicketActions, { PhoneTicketInboxActions } from "../../PhoneTicket/PhoneTicketActions";
 import { HTPR_10923_THUMB_BUTTONS_FLAG } from "@/lib/flags/definitions/htpr-10923-thumb-buttons";
 import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
 import useArchiveAndNavigate from "@/hooks/Task Detail/useArchiveAndNavigate";
@@ -47,8 +47,9 @@ import { useFlag } from "@/hooks/useFlag";
 
 const MOBILE_DOCK_FALLBACK_HEIGHT = 64;
 const RESTING_PHONE_COMPOSER_HEIGHT = 74;
-const PHONE_TICKET_ACTIONS_HEIGHT = 52;
+const PHONE_TICKET_INBOX_ROW_HEIGHT = 52;
 const INBOX_ACTIONS_ROW_HEIGHT = 32;
+const BOX_OWN_TOOLS_HIDDEN = "[&_details]:hidden [&_#create-comment-ai-writer-button]:hidden";
 
 export function inboxActionsRowClassName(currentId: string | undefined, dropSelectedBoxClass: boolean): string {
   const rowClassName = "mb-[8px] flex items-center justify-evenly gap-[8px] text-text-light-gray";
@@ -67,8 +68,8 @@ const NewCommentComponent = () => {
       const fullPhoneTicket = _mbl && !embedded;
       const [composerHeight, setComposerHeight] = useState(() => {
         if (!_mbl) return 0;
-        if (thumbButtonsOn && fullPhoneTicket) return RESTING_PHONE_COMPOSER_HEIGHT + PHONE_TICKET_ACTIONS_HEIGHT;
-        return RESTING_PHONE_COMPOSER_HEIGHT + (currentTask?._count?.notifications ? INBOX_ACTIONS_ROW_HEIGHT : 0);
+        const inboxRowHeight = thumbButtonsOn && fullPhoneTicket ? PHONE_TICKET_INBOX_ROW_HEIGHT : INBOX_ACTIONS_ROW_HEIGHT;
+        return RESTING_PHONE_COMPOSER_HEIGHT + (currentTask?._count?.notifications ? inboxRowHeight : 0);
       });
       const [viewportMetrics, setViewportMetrics] = useState<{
         layoutViewportHeight: number;
@@ -121,6 +122,7 @@ const NewCommentComponent = () => {
       } | null>(null);
       const shouldRenderCommentEditor = shouldMountCommentEditor || hasMountedCommentEditor;
 
+      const showIconsBesideBox = thumbButtonsOn && fullPhoneTicket && showTaskOptions && !idleRecording;
       const handleTaskOptions = (val:boolean) => setShowTaskOptions(val)
       const resetManualResizeIfEmpty = () => {
         if (!hasManualEditorHeight) return;
@@ -537,9 +539,10 @@ const NewCommentComponent = () => {
                     </div>
                     <div className="relative w-full px-[12px] pb-[6px]">
                       {thumbButtonsOn && fullPhoneTicket
-                        ? showTaskOptions && <PhoneTicketActions inInbox={(currentTask?._count?.notifications ?? 0) > 0} />
+                        ? showTaskOptions && (currentTask?._count?.notifications ?? 0) > 0 && <PhoneTicketInboxActions />
                         : <TaskOptions show={showTaskOptions}/>}
-                      <div className="rounded-lg [.ht-square-corners_&]:rounded-[4px] bg-newcomment-well px-[12px] py-[4px]">
+                      <div className="flex items-center gap-1">
+                      <div className={`min-w-0 flex-1 rounded-lg [.ht-square-corners_&]:rounded-[4px] bg-newcomment-well px-[12px] py-[4px] ${showIconsBesideBox ? BOX_OWN_TOOLS_HIDDEN : ""}`}>
                       {shouldRenderCommentEditor ? (
                       <Suspense fallback={<NewCommentPlaceholder isMbl={_mbl} showIdleMic onIdleDictation={handleIdleDictation} />}>
                       <Tiptap
@@ -573,7 +576,8 @@ const NewCommentComponent = () => {
                         />
                       )}
                       </div>
-
+                      {showIconsBesideBox && <PhoneTicketActions />}
+                      </div>
                     </div>
                   </div>
               )

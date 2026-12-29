@@ -143,7 +143,8 @@ test("a comment keeps its text on screen while its editor loads", async (t) => {
 
 function commentField(task, route = { pathname: "/detail/project-7049/42", dock: false }, thumbButtons = false, aiChatOpen = false) {
   return loadModule(`${FOLDER}/CommentContainer/NewCommentComponent.tsx`, {
-    ...nothingBy("@/components/Global/MobileCreateTaskButton", "../../PhoneTicket/PhoneTicketActions", "../../TaskOptions/RemindMeTaskDetail"),
+    ...nothingBy("@/components/Global/MobileCreateTaskButton", "../../TaskOptions/RemindMeTaskDetail"),
+    "../../PhoneTicket/PhoneTicketActions": { __esModule: true, default: nothing, PhoneTicketInboxActions: nothing },
     "next/dynamic": loadingEditor(),
     "@/models/model": {},
     "@/lib/state": { useRecoilState: (atom) => React.useState(atom === "ai-chat" && aiChatOpen) },
@@ -180,13 +181,13 @@ test("the phone leaves room for the inbox buttons above the comment field from t
   assert.deepEqual([plain, withButtons], [74, 106]);
 });
 
-test("Ask AI and New task get the same room with or without an inbox item", async (t) => {
+test("Ask AI and New task take no extra room; only an inbox item adds a row", async (t) => {
   const { show } = browser(t);
   const roomFor = async (inboxItems) => {
     await show(React.createElement(commentField(phoneTask(inboxItems), undefined, true), { key: inboxItems }));
     return document.querySelector('#bottom + [aria-hidden="true"]').style.height;
   };
-  assert.deepEqual([await roomFor(0), await roomFor(1)], ["126px", "126px"]);
+  assert.deepEqual([await roomFor(0), await roomFor(1)], ["74px", "126px"]);
 });
 
 test("the phone comment field moves behind the AI chat while the chat is open", async (t) => {

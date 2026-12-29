@@ -58,9 +58,9 @@ test("the phone's first picture keeps room for the inbox buttons only when it wa
   assert.deepEqual([room("inboxFlow=true"), room("")], [1, 0]);
 });
 
-test("the phone's first picture keeps the same room for Ask AI and New task however it was opened", () => {
+test("the phone's first picture adds a row above the comment box only for the inbox buttons", () => {
   const room = (query) => drawFirstPicture({ task, onPhone: true, query, thumbButtons: true }).querySelectorAll('[class~="h-[126px]"]').length;
-  assert.deepEqual([room("inboxFlow=true"), room("")], [1, 1]);
+  assert.deepEqual([room("inboxFlow=true"), room("")], [1, 0]);
 });
 
 test("a divider in a ticket is as high in the editor as in the first picture", () => {

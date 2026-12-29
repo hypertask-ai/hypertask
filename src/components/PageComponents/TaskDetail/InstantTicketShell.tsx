@@ -347,11 +347,11 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
             </div>
             {isMbl && (
               <>
-                <div className={cn("shrink-0", thumbButtonsOn ? "h-[126px]" : inboxButtons ? "h-[106px]" : "h-[74px]")} />
+                <div className={cn("shrink-0", !inboxButtons ? "h-[74px]" : thumbButtonsOn ? "h-[126px]" : "h-[106px]")} />
                 <div className="fixed bottom-0 left-0 z-floating w-full rounded-[4px] bg-cardBackground px-[12px] pb-[calc(6px+env(safe-area-inset-bottom))] shadow-md">
                   <div className="flex h-4 items-center justify-center"><span className="h-1 w-9 rounded-full bg-text-light-gray" /></div>
-                  {thumbButtonsOn ? <div className="h-[52px]" /> : inboxButtons && <div className="h-8" />}
-                  <div className="flex h-[52px] items-center rounded-[4px] bg-newcomment-well px-[12px] text-content text-[color:var(--color-comment-hint)]">Add a comment…</div>
+                  {inboxButtons && <div className={thumbButtonsOn ? "h-[52px]" : "h-8"} />}
+                  <div className={cn("flex h-[52px] items-center rounded-[4px] bg-newcomment-well px-[12px] text-content text-[color:var(--color-comment-hint)]", thumbButtonsOn && "mr-[92px]")}>Add a comment…</div>
                 </div>
               </>
             )}
