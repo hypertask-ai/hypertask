@@ -34,7 +34,6 @@ import { pinProjectToUrlView } from "@/utils/helperFunctions/Views/ViewsHelperFu
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { isGuestUser } from "@/lib/demo/guest";
 import { markSidebarOnboardingWelcome } from "@/lib/aiChat/guestAutoOpen";
-import type { ProjectId } from "@/lib/ids";
 import NoBoardsEmptyState from "./NoBoardsEmptyState";
 import { getActiveBoardViewId } from "@/lib/constants/builtinViews";
 import CycleBoardMeta from "@/components/PageComponents/Kanban/HeaderComponents/CycleBoardMeta";
