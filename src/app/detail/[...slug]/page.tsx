@@ -72,7 +72,7 @@ export default async function Page(
     {
       const task = await findTaskByTicketNumber(params.slug[1], user.id, parseProjectSlug(params.slug[0]));
       if (!task) {
-        await switchToSiblingAccount(user.id, ticketLink);
+        await switchToSiblingAccount(user.id as UserId, ticketLink);
         return <Unauthorized />;
       }
       redirect(`/detail/project-${task.projectId}/${task.uniqueIndex}`);
@@ -113,7 +113,7 @@ export default async function Page(
     if (currentTask) {
       redirect(`/detail/project-${currentTask.projectId}/${currentTask.uniqueIndex}`);
     }
-    await switchToSiblingAccount(userObj.id, ticketLink);
+    await switchToSiblingAccount(userObj.id as UserId, ticketLink);
     return <Unauthorized />;
   }
 

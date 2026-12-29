@@ -216,7 +216,7 @@ export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, i
       else assignedAgentIds.delete(agentId);
     }
 
-    void broadcastBoardChange(task.projectId, { originUserId: user.id });
+    void broadcastBoardChange(task.projectId as ProjectId, { originUserId: user.id as UserId });
 
     return {
       success: true,

@@ -12,7 +12,7 @@ export const AGENT_COOKIE_BRIDGE_ROUTES = [
 ] as const
 
 export function isAgentCookieBridgeRequestAllowed(
-  session: { agentId?: AgentId | string } | null | undefined,
+  session: { agentId?: AgentId } | null | undefined,
   method: string,
   pathname: string,
 ): boolean {

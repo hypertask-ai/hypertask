@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
 
   const requestedTeamId = request.nextUrl.searchParams.get("teamId");
   const teamId = await resolveSlackInstallTeamId(
-    user.id,
+    user.id as UserId,
     requestedTeamId,
     hasTeamMembershipAccess,
     findSoleAccessibleTeamId,

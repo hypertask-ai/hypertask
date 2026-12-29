@@ -94,7 +94,7 @@ export async function GET(
         ? listAgentChatActivity({
             agentId: tokenAgentId,
             sessionId: session.id,
-            userId: ctx.user.id,
+            userId: ctx.user.id as UserId,
             teamScope: ctx.teamScope,
           })
         : Promise.resolve(null),

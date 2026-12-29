@@ -20,7 +20,7 @@ export async function POST(
   { params }: { params: Promise<{ roomId: string }> },
 ) {
   try {
-    const userId = (await getSessionUser(request.headers))?.userId;
+    const userId = (await getSessionUser(request.headers))?.userId as UserId | undefined;
     if (!userId) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }

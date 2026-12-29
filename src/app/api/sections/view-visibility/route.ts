@@ -1,5 +1,5 @@
 import { getSessionUser, type SessionUser } from "@/lib/auth/getSessionUser";
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 import type { Section } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { broadcastBoardChange } from "@/lib/realtime/server";
@@ -20,6 +20,6 @@ export const POST = createColumnViewVisibilityHandler({
     }) as Promise<Pick<Section, "id" | "projectId" | "section_title" | "ranking"> | null> as Promise<ColumnViewVisibilitySection | null>,
   setVisibility: setSectionVisibilityInAllViews,
   afterChange: (projectId, userId) => {
-    void broadcastBoardChange(projectId, { originUserId: userId });
+    void broadcastBoardChange(projectId as ProjectId, { originUserId: userId as UserId });
   },
 });

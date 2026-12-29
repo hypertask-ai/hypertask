@@ -20,7 +20,7 @@ async function siblingSwitchUrl(userId: UserId, to: string): Promise<string | nu
   }
 }
 
-export async function switchToSiblingAccount(userId: UserId | number, to: string) {
-  const url = await siblingSwitchUrl(userId as UserId, to);
+export async function switchToSiblingAccount(userId: UserId, to: string) {
+  const url = await siblingSwitchUrl(userId, to);
   if (url) redirect(url);
 }
