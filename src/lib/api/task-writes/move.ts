@@ -1,4 +1,3 @@
-import type { Agent, Project, Section, Task } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { AgentId, ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
@@ -13,13 +12,13 @@ import { taskWriteRoute } from "./route";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
 
 type MoveTaskBody = {
-  taskId: TaskId | Task["id"];
+  taskId: TaskId;
   section_title: string;
-  sectionId: SectionId | Section["id"];
+  sectionId: SectionId;
   ranking?: string;
-  projectId: ProjectId | Project["id"];
-  agentId?: AgentId | Agent["id"] | null;
-  expectedSectionId?: SectionId | Section["id"];
+  projectId: ProjectId;
+  agentId?: AgentId | null;
+  expectedSectionId?: SectionId;
   expectedUpdatedAt?: string;
 };
 
