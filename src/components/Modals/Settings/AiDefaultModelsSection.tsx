@@ -21,6 +21,7 @@ import {
   mergeAiModelPreferenceUpdates,
   type TAiModelPreferenceSurface,
 } from "@/lib/aiModelPreferences";
+import type { TeamId } from "@/lib/ids";
 import SettingsCard from "./SettingsCard";
 import SettingsSectionShell from "./SettingsSectionShell";
 import { useSettingsTeam } from "./useSettingsTeam";
@@ -102,7 +103,7 @@ const AiDefaultModelsSection = () => {
   const imagePreferenceIds = getAiModelPreferenceIds(
     userPreferences.aiModelPreferences,
     "imageGeneration",
-    teamId,
+    teamId as TeamId | null,
   );
   const preferredImageModelKey =
     resolveAiImageModelMention(imagePreferenceIds.teamScoped)?.key ??
@@ -128,7 +129,7 @@ const AiDefaultModelsSection = () => {
         aiModelPreferences: mergeAiModelPreferenceUpdates(
           previous?.aiModelPreferences ?? userPreferences.aiModelPreferences,
           { imageGeneration: imageModel.key },
-          teamId,
+          teamId as TeamId,
         ),
       }),
     );

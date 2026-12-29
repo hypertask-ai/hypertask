@@ -505,7 +505,7 @@ export async function getTeamGatewayApiKey(lookup?: ByokLookupContext) {
 async function internalCompAnthropicCredit(lookup?: ByokLookupContext, modelId?: string, plan?: AiDefaultModelContext["plan"]) {
   const teamId = await resolveLookupTeamId(lookup);
   const enabled = await import("@/app/api/ai/_lib/internalCompAnthropicFirst")
-    .then(({ internalCompAnthropicFirstEnabled }) => internalCompAnthropicFirstEnabled(teamId, lookup?.userId ?? undefined))
+    .then(({ internalCompAnthropicFirstEnabled }) => internalCompAnthropicFirstEnabled(teamId as TeamId | null, lookup?.userId as UserId | null | undefined ?? undefined))
     .catch(() => false);
   if (!enabled || (await resolveForcedTeamKey(lookup))) return null;
   const funding = await getTeamGatewayFunding(lookup);
@@ -700,7 +700,7 @@ export async function getAiDefaultModelContext(lookup: ByokLookupContext, haiku5
   const [backgroundClaudeEnabled, storePlanId, ownModelsOnly] = await Promise.all([
     Promise.resolve(backgroundClaudeModelEnabled?.(lookup.userId)).then((v) => v ?? false),
     plan !== undefined ? Promise.resolve(plan) : storePlanIdForProject(lookup.projectId, normalizeTeamId(lookup.trustedTeamId ?? lookup.teamId)),
-    autoModelEnabled(lookup.userId),
+    autoModelEnabled(lookup.userId as UserId | null | undefined),
   ]);
   const canCheckByok = Boolean(storePlanId && storePlanId !== "Free");
   const sharedKeys = canCheckByok ? { claude: getByokApiKeyForProvider("claude", undefined, lookup, { resolveWithoutFlag: true }), gateway: getByokApiKeyForProvider("gateway", undefined, lookup, { resolveWithoutFlag: true }), openrouter: getByokApiKeyForProvider("openrouter", undefined, lookup, { resolveWithoutFlag: true }) } : undefined;

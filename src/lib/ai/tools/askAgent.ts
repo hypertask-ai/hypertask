@@ -2,6 +2,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { getAccessibleAgentBoard, getBoardAgentMembers } from "@/utils/controllers/agents/boardMembers";
 import { askFleetAgent } from "@/app/api/ai/chat/stream/fleetAsk";
+import type { AgentId, ProjectId } from "@/lib/ids";
 
 import type { ToolContext } from "./context";
 
@@ -18,7 +19,7 @@ export function createAskAgentTool(context: ToolContext) {
       execute: async (input) => {
         try {
           sendStatus("hypertask_ask_agent");
-          const boardId = Number(body.default_context?.project_id);
+          const boardId = Number(body.default_context?.project_id) as ProjectId;
 
           if (!Number.isInteger(boardId) || boardId <= 0) {
             return {
@@ -43,7 +44,7 @@ export function createAskAgentTool(context: ToolContext) {
           }
 
           return askFleetAgent({
-            agentId: input.agent_id,
+            agentId: input.agent_id as AgentId,
             question: input.question,
             context: {
               boardId,

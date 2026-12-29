@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { isPlanLimitReachedError } from "@/lib/planLimits";
 import { notifyPlanLimitOwner } from "@/lib/planLimitNotifications";
 import prisma from "@/lib/prisma";
@@ -10,7 +11,7 @@ import { scheduleDueDateJob } from "@/utils/controllers/tasks/duedateQueue";
 class RecurrenceAlreadyClaimedError extends Error {}
 
 export async function spawnNextRecurrence(
-  taskId: number,
+  taskId: TaskId,
   anchorDate: Date | null | undefined,
   actingUserId: number,
   actingAgentId?: string | null,
@@ -101,10 +102,10 @@ export async function spawnNextRecurrence(
     }
     if (isPlanLimitReachedError(error)) {
       await notifyPlanLimitOwner({
-        projectId: task.projectId,
+        projectId: task.projectId as ProjectId,
         taskId,
         title: task.title,
-        actorUserId: actingUserId,
+        actorUserId: actingUserId as UserId,
         error,
       });
       return null;

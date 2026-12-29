@@ -302,7 +302,7 @@ export const useGetAllBoards = (
   const accountIdRef = useRef(user.id);
   const optionsRef = useRef(options);
   const renderedProjectId = normalizeRequestedProjectId(slugs);
-  const document = getBoardDocument(useFirstScreenSurface(user.id), user.id, renderedProjectId);
+  const document = getBoardDocument(useFirstScreenSurface(user.id), user.id as UserId, renderedProjectId);
   const currentScopeRef = useRef({
     accountId: user.id,
     projectId: renderedProjectId,

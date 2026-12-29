@@ -3,7 +3,6 @@ import { isByokProviderKey, resolveTeamProviderEnabled, type TByokProviderKey } 
 import { modelOptionMatchesForcedKey } from "@/lib/ai/forcedTeamKey";
 import type { StorePlanKind } from "@/lib/planFromStripePriceId";
 import type { UserId } from "@/lib/ids";
-import type { User } from "@prisma/client";
 import { tierForFeature, type AutoTier } from "@/app/api/ai/_lib/reasoningEffort";
 import { isHypertaskPaidAutoContext, type AiPayer } from "@/app/api/ai/_lib/aiFunding";
 
@@ -28,7 +27,7 @@ function byokAllows(flags: AutoModelContext["byokProviderFlags"], option: TAiMod
 
 const EFFORT_RANK = { standard: 0, light: 1, high: 2 } as const;
 
-export async function autoModelEnabled(userId: UserId | User["id"] | null | undefined): Promise<boolean> {
+export async function autoModelEnabled(userId: UserId | null | undefined): Promise<boolean> {
   return typeof userId === "number" && Number.isInteger(userId) && userId > 0;
 }
 

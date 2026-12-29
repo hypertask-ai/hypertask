@@ -67,7 +67,7 @@ export async function getBoardAgentMembers(
       agent: {
         revokedAt: null,
         archivedAt: null,
-        ...boardAgentVisibilityWhere(requestingUserId),
+        ...boardAgentVisibilityWhere(requestingUserId as UserId),
       },
     },
     include: {
@@ -249,7 +249,7 @@ async function addAgentToBoardTransaction(
   }
   if (enabled || agent.crossTeamAccessGranted) {
     const ownerTeamBoard = await database.project.findFirst({
-      where: { id: projectId, status: "Normal", team: ownerTeamWhere(requestingUserId) },
+      where: { id: projectId, status: "Normal", team: ownerTeamWhere(requestingUserId as UserId) },
       select: { id: true },
     });
     if (!ownerTeamBoard || agent.archivedAt) {

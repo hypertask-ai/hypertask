@@ -1,6 +1,6 @@
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
-import { Prisma, type Agent } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 
 import prisma from '@/lib/prisma'
 import { parsePositiveInt32 } from '@/lib/mcp/parseInt32Id'
@@ -119,9 +119,9 @@ export async function GET(request: NextRequest) {
     })
 
     const resolvedDoneTitles = doneColumnTitles(project.section, mcpDoneNameFallback)
-    const perAgent = new Map<string, { agentId: AgentId | Agent['id']; tasksTotal: number; tasksDone: number; tasksOpen: number }>()
+    const perAgent = new Map<string, { agentId: AgentId; tasksTotal: number; tasksDone: number; tasksOpen: number }>()
     for (const r of rows) {
-      const agentId = r.agentId
+      const agentId = r.agentId as AgentId | null
       if (!agentId) continue
       const count = r._count._all
       const done = isDoneColumn(r.section, resolvedDoneTitles, mcpDoneNameFallback)

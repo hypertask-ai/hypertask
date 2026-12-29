@@ -151,7 +151,7 @@ export async function addExistingUserToProject(
                 teamId,
                 userId,
                 googleAccountId: team.googleAccountId,
-              },
+              } as Parameters<typeof ensureTeamMembership>[0],
               tx.member_Team as unknown as Parameters<
                 typeof ensureTeamMembership
               >[1],

@@ -3,7 +3,7 @@ import type { ProjectId } from "@/lib/ids";
 
 type BoardRoutePathResolution =
   | { kind: "canonical" }
-  | { kind: "redirect"; projectId: ProjectId | string }
+  | { kind: "redirect"; projectId: `${ProjectId}` }
   | { kind: "not-found" };
 
 export const resolveBoardRoutePath = (
@@ -17,7 +17,7 @@ export const resolveBoardRoutePath = (
     const match = /^project-(\d+)$/.exec(boardURL[0]);
     const projectId = match ? Number(match[1]) : NaN;
     if (Number.isSafeInteger(projectId) && projectId > 0) {
-      return { kind: "redirect", projectId: String(projectId) };
+      return { kind: "redirect", projectId: String(projectId) as `${ProjectId}` };
     }
   }
 
@@ -25,7 +25,7 @@ export const resolveBoardRoutePath = (
 };
 
 export const buildCanonicalBoardUrl = (
-  projectId: ProjectId | string,
+  projectId: `${ProjectId}`,
   searchParams: BoardRouteSearchParams,
 ) => {
   const canonicalParams = new URLSearchParams({ id: String(projectId) });

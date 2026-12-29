@@ -7,14 +7,13 @@ import type {
 } from "@/lib/agents/runtimeState";
 import type { AgentScopes } from "@/lib/mcp/agents/scopes";
 import type { ProjectId, UserId } from "@/lib/ids";
-import type { Project, User } from "@prisma/client";
 
 type InferredTask = {
   ticketNumber: string | null;
   uniqueIndex: number;
   title: string;
   section: string;
-  projectId: ProjectId | Project["id"];
+  projectId: ProjectId;
   dueDate: Date | null;
   project: { name: string; title: string | null };
   priority: { Priority_Value: string; priority_index: number } | null;
@@ -53,7 +52,7 @@ type AgentDetailsFields = {
   createdAt: Date;
   revokedAt: Date | null;
   archivedAt: Date | null;
-  userId: UserId | User["id"];
+  userId: UserId;
   runtimeType: string;
   prompt: string | null;
   modelOptionId: string | null;

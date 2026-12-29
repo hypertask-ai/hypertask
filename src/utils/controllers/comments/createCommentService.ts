@@ -1,7 +1,8 @@
+import type { Comment } from '@prisma/client'
+import type { AgentId, UserId } from "@/lib/ids";
 import { AgentWritingError } from '@/lib/agents/writing'
 import { agentWritingPolicyEnabled, enforceAgentWriting, peopleCommentWholeCheckEnabled } from '@/lib/agents/writingEnforcement'
 import prisma from "@/lib/prisma";
-import type { UserId } from "@/lib/ids";
 import idsToSendNotificationsTo from "@/utils/controllers/notifications/IdsToSendNotificationsTo";
 import { broadcastBoardChange, broadcastInboxChange, broadcastTaskComment } from "@/lib/realtime/server";
 import { checkRemindersAndCreateNotifications } from "@/utils/controllers/notifications/creation-service/check-reminder_create-notification";
@@ -85,6 +86,9 @@ export async function createNotificationForComment(
   return createCommentNotification(commentDependencies, task, comment, creatorId, recipientUserIds, fromAgentId, directReplyUserId, dedupeByComment);
 }
 
+type CreatedComment = Comment & { editedByUserId: UserId | null; editedByAgentId: AgentId | null };
+
+export function createCommentService(params: CreateCommentParams): Promise<CreatedComment>;
 export async function createCommentService(params: CreateCommentParams) {
   const {
     text: inputText,

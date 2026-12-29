@@ -47,7 +47,7 @@ export async function handler(
 
   const signedSession = verifySession(req.cookies[SESSION_COOKIE]);
   const actingAgent = resolveActingAgent({
-    sessionAgentId: signedSession?.agentId ?? null,
+    sessionAgentId: signedSession?.agentId as AgentId | undefined ?? null,
     bodyAgentId: agentId,
   });
   if (!actingAgent.ok) {

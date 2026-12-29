@@ -1,5 +1,6 @@
 import { completeBoardReadinessTrace, emitBoardReadinessAfterPaint, markBoardReadinessPhase } from "@/lib/analytics/boardReadinessPhases";
 import { resolveBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
+import type { ProjectId } from "@/lib/ids";
 import type { IProject } from "@/models/model";
 import { getActiveBoardLayoutPreferenceFromProject, resolveBoardLayoutFromSurface } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
@@ -109,7 +110,7 @@ export function useReadyBoardRender({
       boardDataReady && readyProject
         ? {
             accountId, projects, projectIndex, activeSortingMode, boardLayout, readinessSource,
-            readinessProjectId: readyProject.id,
+            readinessProjectId: readyProject.id as ProjectId,
             readinessRouteEntryId,
           }
         : null,

@@ -42,7 +42,7 @@ import {
   isVisibilityOnlyBody,
   setOwnedAgentVisibility,
 } from "@/lib/agents/visibility";
-import type { AgentId, UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 
 const patchAgentBodySchema = z.looseObject({
   displayName: z.unknown().optional(),
@@ -156,7 +156,7 @@ async function getAgentDetails(
         },
         _max: { createdAt: true },
       }),
-      workingOnByAgent([agent.id], user.id, actingAgentId),
+      workingOnByAgent([agent.id as AgentId], user.id as UserId, actingAgentId as AgentId | undefined),
       prisma.project.findMany({
         relationLoadStrategy: "join",
         where: {
@@ -187,7 +187,7 @@ async function getAgentDetails(
             ...getProjectWhere(user.id, actingAgentId),
             id: { in: accessibleBoards.map((board) => board.id) },
             status: "Normal",
-            team: ownerTeamWhere(user.id),
+            team: ownerTeamWhere(user.id as UserId),
             ...(agent.credentialTeamId ? { teamId: agent.credentialTeamId } : {}),
           },
           select: { id: true },
@@ -204,7 +204,7 @@ async function getAgentDetails(
     crossTeamHomeTeamId: _crossTeamHomeTeamId,
     crossTeamAccessGranted: _crossTeamAccessGranted,
     ...agentFields
-  } = agent;
+  } = agent as typeof agent & { userId: UserId };
   const boardIds = members.map(({ project }) => project.id);
   const visibleBoardIds = new Set(boardIds);
   const runtimeSnapshot = filterRuntimeSnapshotToBoards(
@@ -345,7 +345,11 @@ async function getAgentDetails(
           },
         })
       : [];
-  const inferredQueue = buildInferredAgentQueue({ runtimeIsCurrent, inferredTasks, working });
+  const inferredQueue = buildInferredAgentQueue({ runtimeIsCurrent, inferredTasks, working } as {
+    runtimeIsCurrent: typeof runtimeIsCurrent;
+    inferredTasks: ((typeof inferredTasks)[number] & { projectId: ProjectId })[];
+    working: typeof working;
+  });
   const operations = selectAgentOperationsQueue({ snapshot: runtimeSnapshot, inferredQueue, health: runtimeHealth, enabled: !agent.revokedAt });
   const boardAccess = buildAgentBoardAccess(
     accessibleBoards.map((project) => ({
@@ -570,7 +574,7 @@ async function patchAgent(
             runtimeGeneration: { increment: 1 },
           },
         });
-        await releaseRevokedAgentWork(tx, existing.id, user.id);
+        await releaseRevokedAgentWork(tx, existing.id as AgentId, user.id as UserId);
       });
       await clearRuntimeBestEffort();
     }
