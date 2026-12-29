@@ -17,6 +17,7 @@ import { ArrowLeft } from "lucide-react";
 import { useRecoilState } from "@/lib/state";
 import { inboxPlaylistHoldsTask } from "@/lib/inbox/inboxTasksPlaylist";
 import InboxPlaylistRestorer from "@/lib/inbox/InboxPlaylistRestorer";
+import type { ProjectId } from "@/lib/ids";
 
 const KeyboardShortcuts = dynamic(
   instrumentedDynamicImport("KeyboardShortcuts", () => import("@/components/sidebars/keyboardShortcuts")),
@@ -97,7 +98,7 @@ export function TaskDetailPanels(context: TaskDetailContext) {
       {restoreInboxPlaylist && (
         <InboxPlaylistRestorer
           userId={currentUser.id}
-          task={currentItemInTasksPlaylist}
+          task={currentItemInTasksPlaylist as typeof currentItemInTasksPlaylist & { projectId: ProjectId }}
         />
       )}
       {!embedded && showCommands.show && (

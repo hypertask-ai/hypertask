@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { boardMemoryRoute } from "@/lib/constants/APIRouteConstants";
 import { notifyError } from "@/lib/errors/userError";
 import { getBoardMemory } from "@/lib/api/typedClient";
+import type { ProjectId } from "@/lib/ids";
 import { patchJson } from "@/lib/httpClient";
 
 import SettingsCard from "./SettingsCard";
@@ -46,7 +47,7 @@ export default function BoardMemorySection() {
     enabled: Boolean(projectId),
     queryKey,
     queryFn: async () => {
-      if (projectId) return (await getBoardMemory(projectId)).data;
+      if (projectId) return (await getBoardMemory(projectId as ProjectId)).data;
       return undefined;
     },
   });

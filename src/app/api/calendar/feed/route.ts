@@ -1,4 +1,3 @@
-import type { User } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import type { ProjectId, TaskId, UserId } from "@/lib/ids";
@@ -21,13 +20,13 @@ export async function GET(request: NextRequest) {
     return new NextResponse("Missing token", { status: 401 });
   }
 
-  let userId: UserId | User["id"];
+  let userId: UserId;
   try {
     const payload = jwt.verify(token, JWT_SECRET, {
       issuer: JWT_ISSUER,
       audience: CALENDAR_AUDIENCE,
     }) as jwt.JwtPayload;
-    userId = Number(payload.userId);
+    userId = Number(payload.userId) as UserId;
     if (!Number.isFinite(userId)) {
       return new NextResponse("Invalid token", { status: 401 });
     }

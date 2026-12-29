@@ -226,9 +226,9 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
         autoSelected = true;
         selection = selectionFromModelOption(autoPick);
         if (await autoModelShadowAllowed(dbUser.id as UserId)) startAutoModelShadow({
-          userId: dbUser.id,
-          teamId: gatewayTags.teamId ?? null,
-          projectId: usageProjectId,
+          userId: dbUser.id as UserId,
+          teamId: gatewayTags.teamId as TeamId | null | undefined ?? null,
+          projectId: usageProjectId as ProjectId | null,
           chatSessionId: trustedChatSessionId,
           feature: body.aiFeature,
           message: body.message,

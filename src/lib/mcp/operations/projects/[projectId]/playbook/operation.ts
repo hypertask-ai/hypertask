@@ -17,9 +17,9 @@ function unauthorized() {
   )
 }
 
-function parseProjectId(raw: string): ProjectId | number | null {
+function parseProjectId(raw: string): ProjectId | null {
   const id = parseInt32IdOrNaN(raw)
-  return Number.isNaN(id) ? null : id
+  return Number.isNaN(id) ? null : id as ProjectId
 }
 
 export async function GET(

@@ -35,7 +35,7 @@ const BOARD_TITLE = "Learn Hypertask";
 const TUTORIAL_COLUMN_TITLE = "Ready to ship";
 
 const tutorialBoardUrl = (
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   tutorialInboxTargets: LearnTutorialInboxTarget[],
   returnBoardId: number | null,
 ) =>
@@ -193,7 +193,7 @@ async function learnBoard(request: NextRequest) {
     }
     return NextResponse.json({
       boardUrl: tutorialBoardUrl(
-        projectId,
+        projectId as ProjectId,
         tutorialInboxTargets,
         returnBoard?.id ?? null,
       ),

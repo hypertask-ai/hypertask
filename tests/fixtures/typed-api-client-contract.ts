@@ -1,5 +1,6 @@
 import type { AI_Skill, Cycle, DocVersion, Task, Priority, Estimate, TaskLabel, Assignees, Section, Notification } from "@prisma/client";
 import type { z } from "zod";
+import type { ProjectId, TaskId } from "@/lib/ids";
 import type { getBoardMemoryState } from "@/app/api/ai/_lib/boardMemory";
 import {
   getBoardMemory,
@@ -62,7 +63,7 @@ export type MemoryProducerParity = Assert<Equal<MemoryKnown, MemoryProducer>>;
 export type SkillProducerParity = Assert<Equal<Pick<z.output<typeof skillResponseSchema>, keyof JsonSkill>, Pick<JsonSkill, keyof JsonSkill>>>;
 export type QueryIsInferred = Assert<Equal<Parameters<typeof listSkills>[0], SkillsListQuery>>;
 
-void getBoardMemory(15);
+void getBoardMemory(15 as ProjectId);
 void listSkills({ projectId: 15, teamId: "team-1" });
 // @ts-expect-error memory callers cannot pass string IDs
 void getBoardMemory("15");
@@ -75,7 +76,7 @@ void listSkills({ teamId: null });
 // @ts-expect-error caller cannot choose a response type
 void listSkills<{ arbitrary: true }>({});
 // @ts-expect-error caller cannot choose a response type
-void getBoardMemory<{ arbitrary: true }>(15);
+void getBoardMemory<{ arbitrary: true }>(15 as ProjectId);
 // @ts-expect-error serialized skill dates are strings
 const invalidDate: z.output<typeof skillResponseSchema>["createdAt"] = new Date();
 void invalidDate;
@@ -96,7 +97,7 @@ export type BoardMethod = Assert<Equal<typeof boardDetailRoute.method, "POST">>;
 export type CycleQueryIsInferred = Assert<Equal<Parameters<typeof getTaskCycle>[0], z.input<typeof taskCycleRoute.query>>>;
 export type BoardBodyIsInferred = Assert<Equal<Parameters<typeof getBoardDetail>[0], z.input<typeof boardDetailRoute.body>>>;
 
-void getDescriptionVersions(12, new AbortController().signal);
+void getDescriptionVersions(12 as TaskId, new AbortController().signal);
 void getTaskCycle({ taskId: 12, cursor: 20, query: "Cycle 2" });
 void getBoardDetail({ projectId: 15, userId: 985 });
 // @ts-expect-error numeric task ID only
@@ -108,7 +109,7 @@ void getTaskCycle({ taskId: 12, cursor: "20" });
 // @ts-expect-error preserve existing board request body
 void getBoardDetail({ projectId: 15 });
 // @ts-expect-error no caller-selected response
-void getDescriptionVersions<{ arbitrary: true }>(12);
+void getDescriptionVersions<{ arbitrary: true }>(12 as TaskId);
 // @ts-expect-error no caller-selected response
 void getTaskCycle<{ arbitrary: true }>({ taskId: 12 });
 // @ts-expect-error no caller-selected response

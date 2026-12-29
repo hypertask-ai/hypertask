@@ -13,9 +13,9 @@ class BoardAccessDeniedError extends Error {}
 
 export async function adoptGithubInstallation(input: {
   installation: GithubUserInstallation;
-  projectId: ProjectId | number;
-  teamId: TeamId | string;
-  userId: UserId | number;
+  projectId: ProjectId;
+  teamId: TeamId;
+  userId: UserId;
 }): Promise<GithubAdoptionResult> {
   const { installation, projectId, teamId, userId } = input;
   const persistedIdentity = {
@@ -24,7 +24,7 @@ export async function adoptGithubInstallation(input: {
   };
   try {
     await prisma.$transaction(async (tx) => {
-      const admin = await findBoardGithubAdmin(userId as UserId, projectId as ProjectId, tx);
+      const admin = await findBoardGithubAdmin(userId, projectId, tx);
       if (!admin || admin.teamId !== teamId) throw new BoardAccessDeniedError();
 
       const existing = await tx.githubInstallation.findUnique({
