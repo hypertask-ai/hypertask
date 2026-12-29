@@ -142,7 +142,7 @@ export function normalizeNativeBoardFilters(value: unknown) {
   return sanitized;
 }
 
-export async function canonicalBoardColumns(projectId: ProjectId | number, visibleSectionIds: unknown) {
+export async function canonicalBoardColumns(projectId: ProjectId, visibleSectionIds: unknown) {
   if (!Array.isArray(visibleSectionIds)) {
     throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'visible_section_ids must be an array', forwarded: true });
   }
@@ -167,7 +167,7 @@ export async function canonicalBoardColumns(projectId: ProjectId | number, visib
   }));
 }
 
-export async function allBoardColumns(projectId: ProjectId | number) {
+export async function allBoardColumns(projectId: ProjectId) {
   const sections = await prisma.section.findMany({
     where: { projectId, deleted: false },
     select: { id: true },

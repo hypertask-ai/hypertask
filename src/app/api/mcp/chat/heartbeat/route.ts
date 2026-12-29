@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { wrapMcpRoute, checkMcpRouteRateLimit, validateMcpRouteAuth } from "@/lib/mcp/routeWrapper";
 import { refreshAgentChatHeartbeat } from "@/lib/agents/chatHeartbeat";
+import type { AgentId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
       }
 
-      const heartbeatAt = await refreshAgentChatHeartbeat(prisma, ctx.agentId, ctx.user.id);
+      const heartbeatAt = await refreshAgentChatHeartbeat(prisma, ctx.agentId as AgentId, ctx.user.id as UserId);
       if (!heartbeatAt) {
         return NextResponse.json({ success: false, error: "Agent not found" }, { status: 404 });
       }

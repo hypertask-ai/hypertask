@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma";
 import { NotificationType } from "@prisma/client";
 import { accountNotificationsBlocked } from "@/lib/auth/unverifiedEmailAccount";
+import type { UserId } from "@/lib/ids";
 
 type NotificationChannel = "email" | "push";
 type NotificationCategory =
@@ -73,7 +74,7 @@ export async function shouldNotify(
   type: NotificationType,
   channel: NotificationChannel
 ): Promise<boolean> {
-  if (await accountNotificationsBlocked(userId)) return false;
+  if (await accountNotificationsBlocked(userId as UserId)) return false;
 
   const userSetting = await prisma.userSetting.findUnique({
     where: { userId },
