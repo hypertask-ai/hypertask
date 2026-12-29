@@ -87,8 +87,8 @@ function queueCandidate(
 }
 
 export async function acceptAgentRuntimeHeartbeat(input: {
-  agentId: AgentId | string;
-  userId: UserId | number;
+  agentId: AgentId;
+  userId: UserId;
   authenticatedGeneration: number;
   projectWhere: Prisma.ProjectWhereInput;
   body: Record<string, unknown>;

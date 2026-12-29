@@ -1,3 +1,4 @@
+import type { Project } from '@prisma/client'
 import type { ProjectId, AgentId, UserId } from '@/lib/ids'
 import { parse } from 'node-html-parser'
 import { resolveSkills } from '@/app/api/ai/_lib/skills'
@@ -7,7 +8,7 @@ import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 
 export async function getMcpSkillContext(
   ctx: McpAuthContext,
-  projectId: ProjectId | number,
+  projectId: Project['id'],
   texts: string[],
 ) {
   const context = { userId: ctx.user.id, projectId, agentId: ctx.agentId, teamScope: ctx.teamScope } as { userId: UserId; projectId: ProjectId; agentId: AgentId | null; teamScope: McpAuthContext['teamScope'] }

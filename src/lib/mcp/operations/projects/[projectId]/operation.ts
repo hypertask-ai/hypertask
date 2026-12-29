@@ -12,7 +12,7 @@ import { broadcastBoardChange } from '@/lib/realtime/server'
 
 export async function PATCH(
   request: NextRequest,
-  props: { params: Promise<{ projectId: `${ProjectId}` | string }> }
+  props: { params: Promise<Record<'projectId', string>> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   try {
