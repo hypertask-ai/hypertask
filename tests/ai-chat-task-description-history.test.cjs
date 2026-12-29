@@ -44,7 +44,7 @@ test("task description restore checks project access before writing", () => {
   const source = fs.readFileSync(ROUTE, "utf8");
   const body = toolBody(source, "hypertask_task_description_history");
   const accessAt = body.indexOf(
-    "validateProjectAccess(task.projectId, user.id)",
+    "validateProjectAccess(task.projectId as ProjectId, user.id as UserId)",
   );
   const snapshotAt = body.indexOf("prisma.docVersion.findFirst(");
   const writeAt = body.indexOf("upsertTaskDescription({");

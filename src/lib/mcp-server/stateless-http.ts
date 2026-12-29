@@ -1,6 +1,7 @@
 import { getFeedbackClient, rememberFeedbackClient } from '@/lib/aiFeedback/clientInfo'
 import { feedbackClient } from '@/lib/aiFeedback/input'
 import { queueAiFeedback } from '@/lib/aiFeedback/automatic'
+import type { UserId } from '@/lib/ids'
 import { recordMcpAnalytics, safeMcpInputKeys } from '@/lib/telemetry/mcpAnalytics'
 import type {
   McpAnalyticsErrorType,
@@ -334,7 +335,7 @@ async function dispatchMethod(
     case 'ping':
       return jsonRpcResult(id, {})
     case 'tools/list': {
-      if (!tools.some((tool) => !tool.hidden && tool.name !== SEARCH_TOOLS_NAME && tool.name !== DESCRIBE_TOOL_NAME)) queueAiFeedback({ surface: 'mcp', tool: 'tools/list', errorCode: 'empty-tools-list' }, Number(auth.clientId))
+      if (!tools.some((tool) => !tool.hidden && tool.name !== SEARCH_TOOLS_NAME && tool.name !== DESCRIBE_TOOL_NAME)) queueAiFeedback({ surface: 'mcp', tool: 'tools/list', errorCode: 'empty-tools-list' }, Number(auth.clientId) as UserId)
       const metaTools = metaToolsFor(request, tools)
       const listedTools = metaTools.length ? metaTools : deferred
         ? listToolsDeferred(tools)

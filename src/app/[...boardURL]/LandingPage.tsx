@@ -34,6 +34,7 @@ import { pinProjectToUrlView } from "@/utils/helperFunctions/Views/ViewsHelperFu
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { isGuestUser } from "@/lib/demo/guest";
 import { markSidebarOnboardingWelcome } from "@/lib/aiChat/guestAutoOpen";
+import type { ProjectId } from "@/lib/ids";
 import NoBoardsEmptyState from "./NoBoardsEmptyState";
 import { getActiveBoardViewId } from "@/lib/constants/builtinViews";
 import CycleBoardMeta from "@/components/PageComponents/Kanban/HeaderComponents/CycleBoardMeta";
@@ -473,7 +474,7 @@ useLandingSurfaceReconciliation(context)
 useEffect(() => {
   if (searchParams?.get("welcome_ai") !== "1" || welcomeAiHandledRef.current) return;
   const projectId = Number(searchParams.get("id") || slugs || 0);
-  if (projectId > 0) markSidebarOnboardingWelcome(projectId);
+  if (projectId > 0) markSidebarOnboardingWelcome(projectId as ProjectId);
   welcomeAiHandledRef.current = true;
   setAiChatAutoOpenSuppressed(false);
   setAiChatExplicitOpenAt(Date.now());
@@ -494,7 +495,7 @@ useEffect(() => {
   let shouldReplaceUrl = false;
 
   if (params.get("welcome_ai") === "1") {
-    markSidebarOnboardingWelcome(currentProject.id);
+    markSidebarOnboardingWelcome(currentProject.id as ProjectId);
     if (!welcomeAiHandledRef.current) { welcomeAiHandledRef.current = true; setAiChatAutoOpenSuppressed(false); setAiChatExplicitOpenAt(Date.now()); setShowAiChatInterface(true); }
   }
 

@@ -25,8 +25,8 @@ export type SlackBatchEntry = {
   transcript: string;
   model: string;
   gatewayKey: string;
-  teamId: TeamId | string;
-  userId: UserId | number;
+  teamId: TeamId;
+  userId: UserId;
 };
 
 export type PreparedSlackSummary =
@@ -37,7 +37,7 @@ export type PreparedSlackSummary =
 export async function prepareSlackSummaryForBatch(
   context: SlackThreadSummaryContext,
   thread: { id: string; lastMessageTs: string },
-  taskIds: Array<TaskId | number>,
+  taskIds: TaskId[],
 ): Promise<PreparedSlackSummary> {
   const source = await loadSlackThreadSource(context);
   if (!source.transcript) return { type: "empty" };
@@ -76,8 +76,8 @@ export async function prepareSlackSummaryForBatch(
       transcript: source.transcript,
       model,
       gatewayKey: gatewayApiKey,
-      teamId: context.teamId,
-      userId: context.installedByUserId,
+      teamId: context.teamId as TeamId,
+      userId: context.installedByUserId as UserId,
     },
   };
 }
@@ -93,7 +93,7 @@ export async function submitSlackSummaryBatches(entries: SlackBatchEntry[]) {
       try {
         await submitBatch({
           kind: "slack-summary",
-          teamId: first.teamId as TeamId,
+          teamId: first.teamId,
           userId: first.userId,
           model: first.model,
           gatewayKey: first.gatewayKey,

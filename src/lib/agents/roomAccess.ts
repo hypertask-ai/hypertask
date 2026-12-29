@@ -3,7 +3,7 @@ import type { AgentId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 
-export async function loadUserAgentRoom(roomId: string, userId: UserId | number) {
+export async function loadUserAgentRoom(roomId: string, userId: UserId) {
   return prisma.agentRoom.findFirst({
     where: {
       id: roomId,
@@ -15,7 +15,7 @@ export async function loadUserAgentRoom(roomId: string, userId: UserId | number)
   });
 }
 
-export async function loadAgentTokenRoom(roomId: string, agentId: AgentId | string, principal?: BoardKnowledgePrincipal) {
+export async function loadAgentTokenRoom(roomId: string, agentId: AgentId, principal?: BoardKnowledgePrincipal) {
   const agent = await prisma.agent.findFirst({
     where: { id: agentId, revokedAt: null, archivedAt: null },
     select: { id: true, userId: true },
