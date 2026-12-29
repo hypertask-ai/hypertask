@@ -1,6 +1,6 @@
 "use client";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
-import type { UserId } from "@/lib/ids";
+import type { TaskId, UserId } from "@/lib/ids";
 import { TableViewProps, TABLE_GRID_CLASS, isTaskRow, SECTION_CAP } from "./tableViewShared";
 export { renderAssigneeAvatars } from "./tableViewShared";
 
@@ -16,7 +16,6 @@ import { ChevronDown, MoreHorizontal, RotateCcw } from "lucide-react";
 import OptionPickerModal from "@/components/Modals/OptionPicker";
 import { ViewControlButton } from "../HeaderComponents/ShellViewControls";
 import { getActiveTableGroupingFromProject, tableTaskRowKey } from "@/lib/table-view/tableGroupByTag";
-import type { TaskId } from "@/lib/ids";
 
 
 
