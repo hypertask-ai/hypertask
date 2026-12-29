@@ -73,20 +73,23 @@ function harness() {
   return { generateAndStoreTaskSummary, events, queries, writes, descriptions, cleared, marker, task };
 }
 
-test("the marker and the single task lookup start together and the summary is stored", async () => {
+test("the stale marker finishes before the single task lookup and the summary is stored", async () => {
   const h = harness();
   const pending = h.generateAndStoreTaskSummary(42);
   await new Promise(setImmediate);
-  assert.deepEqual([...h.events].sort(), ["marker", "task"]);
+  assert.deepEqual(h.events, ["marker"]);
+
+  h.marker.resolve("7");
+  await new Promise(setImmediate);
+  assert.deepEqual(h.events, ["marker", "task"]);
 
   h.task.resolve(storedTask);
-  h.marker.resolve("7");
   assert.equal(await pending, "Fixture summary");
 
   assert.equal(h.queries.length, 1);
   assert.deepEqual(h.queries[0].where, { id: 42 });
   assert.equal(h.queries[0].relationLoadStrategy, "join");
-  assert.deepEqual(h.events.slice(2), ["generate", "write", "clear", "release"]);
+  assert.deepEqual(h.events, ["marker", "task", "generate", "write", "clear", "release"]);
   assert.equal(h.writes.length, 1);
   assert.deepEqual(h.writes[0].where, { taskId: 42 });
   assert.match(h.writes[0].create.content, /^Fixture summary\n\n\[hypertask-summary-fingerprint\]: # \([a-f0-9]{64}\)$/);
@@ -97,12 +100,12 @@ test("the marker and the single task lookup start together and the summary is st
 
 test("a missing task returns null without generating, writing or clearing the marker", async () => {
   const h = harness();
-  h.task.resolve(null);
   h.marker.resolve("7");
+  h.task.resolve(null);
 
   assert.equal(await h.generateAndStoreTaskSummary(42), null);
   assert.equal(h.queries.length, 1);
-  assert.deepEqual([...h.events].sort(), ["marker", "release", "task"]);
+  assert.deepEqual(h.events, ["marker", "task", "release"]);
   assert.deepEqual(h.writes, []);
   assert.deepEqual(h.cleared, []);
 });
