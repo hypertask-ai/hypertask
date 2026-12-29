@@ -14,6 +14,7 @@ import { sendEmailNotification } from '@/utils/controllers/notifications/sendNot
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import getMemberAndOwner from "@/utils/controllers/getMemberAndOwnerForBoard";
 import { unverifiedEmailAccount } from "@/lib/auth/unverifiedEmailAccount";
+import type { UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 
@@ -42,7 +43,7 @@ const handler: TaskWriteRoute = async (req, authenticated) => {
     const { projectId, email } = body.data;
     const [allowed, emailStatus] = await Promise.all([
       getMemberAndOwner(projectId),
-      unverifiedEmailAccount(user.id),
+      unverifiedEmailAccount(user.id as UserId),
     ])
     if (!Array.isArray(allowed) || !allowed.includes(user.id)) return NextResponse.json({message:"Forbidden"}, { status: 403 })
     if (emailStatus !== "allowed") return NextResponse.json({ message: "Please confirm your email before inviting people." }, { status: 403 });

@@ -107,7 +107,7 @@ export function createListViewsTool(context: ToolContext) {
               : { lastUsedAt: input.sort_order };
 
         if (input.project_id) {
-          const access = await validateProjectAccess(input.project_id, user.id);
+          const access = await validateProjectAccess(input.project_id as ProjectId, user.id as UserId);
           if (access.error) {
             return { success: false, error: access.error.message };
           }

@@ -16,7 +16,7 @@ export const GUEST_DESCRIPTION_EDIT_REQUEST_EVENT =
 export const GUEST_DESCRIPTION_EDITOR_ID = "description";
 
 export interface GuestDescriptionEditRequestDetail {
-  taskId: TaskId | number;
+  taskId: TaskId;
   editorId: string;
 }
 
@@ -64,9 +64,9 @@ export function subscribeGuestDescriptionEditRequests({
   onClear,
 }: {
   root: GuestDescriptionEventWindow;
-  taskId: TaskId | number;
+  taskId: TaskId;
   editorId: string;
-  onRequest: (taskId: TaskId | number) => void;
+  onRequest: (taskId: TaskId) => void;
   onClear: () => void;
 }): () => void {
   const handleRequest = (event: Event) => {
@@ -101,8 +101,8 @@ export function syncGuestDescriptionEditorState({
   isGuest: boolean;
   isMobile: boolean;
   mode: string;
-  taskId: TaskId | number;
-  pendingTaskId: TaskId | number | null;
+  taskId: TaskId;
+  pendingTaskId: TaskId | null;
   clearPending: () => void;
 }): boolean {
   editor.setEditable(editable, false);

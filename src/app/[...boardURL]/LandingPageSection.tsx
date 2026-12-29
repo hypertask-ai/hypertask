@@ -1,4 +1,5 @@
 import type { useLandingSectionReadiness } from "./landingBoardLifecycle";
+import type { ProjectId } from "@/lib/ids";
 
 import { useLandingSectionState } from "./useLandingSectionState";
 import { useCommittedBoardReadinessTrace } from "./LandingPageShared";
@@ -30,7 +31,6 @@ import { buildBoardDocumentTitle } from "@/lib/boardDocumentTitle";
 
 import { completeBoardReadinessTrace, emitBoardReadinessAfterPaint, markBoardReadinessPhase } from "@/lib/analytics/boardReadinessPhases";
 import { markBoardSwitchIntent, resolveBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
-import type { ProjectId } from "@/lib/ids";
 export const useLandingSection = ({
   _notifications,
   _allProjects,
@@ -214,6 +214,6 @@ export type SectionCompProps = {
   _localDatabasePilotEnabled:boolean,
   _boardLayout:"board" | "table",
   _readinessSource:"indexeddb" | "network" | "unknown",
-  _readinessProjectId:number,
+  _readinessProjectId:ProjectId,
   _readinessRouteEntryId:number,
 };

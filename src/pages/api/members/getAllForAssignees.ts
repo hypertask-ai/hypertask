@@ -3,6 +3,7 @@ import { NextApiHandler, NextApiRequest, NextApiResponse } from "next";
 import prisma from "@/lib/prisma";
 import { publicAgentSelect } from "@/lib/agents/publicAgent";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
+import type { UserId } from "@/lib/ids";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 
@@ -51,7 +52,7 @@ const handler: NextApiHandler = async (
         agent: {
           revokedAt: null,
           archivedAt: null,
-          ...boardAgentVisibilityWhere(session.userId),
+          ...boardAgentVisibilityWhere(session.userId as UserId),
         },
       },
       include: { agent: { select: publicAgentSelect } },

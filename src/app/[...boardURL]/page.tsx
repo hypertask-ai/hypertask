@@ -40,8 +40,8 @@ export async function generateMetadata(props: {
   if (!session || !request.projectId) return { title: "Hypertask" };
 
   const projectValidation = await getProjectForValidation(
-    session.id,
-    request.projectId,
+    session.id as UserId,
+    request.projectId as `${ProjectId}`,
     request.viewSlug,
   );
   if (!projectValidation.success || !projectValidation.project) {
@@ -107,7 +107,7 @@ export default async function Page(
       return <Unauthorized />;
     }
     if (!board) return <NoBoardsEmptyState user={userObj} />;
-    redirect(buildCanonicalBoardUrl(String(board.id), searchParams));
+    redirect(buildCanonicalBoardUrl(String(board.id) as `${ProjectId}`, searchParams));
   }
 
   const titleRequest = resolveBoardRouteTitleRequest(
@@ -115,13 +115,13 @@ export default async function Page(
     previousBoardString?.value,
   );
   const projectValidation = await getProjectForValidation(
-    userObj.id,
+    userObj.id as UserId,
     slugs,
     titleRequest.viewSlug,
   );
 
   if (!projectValidation.success || !projectValidation.project) {
-    await switchToSiblingAccount(userObj.id as UserId, buildCanonicalBoardUrl(String(slugs), searchParams));
+    await switchToSiblingAccount(userObj.id as UserId, buildCanonicalBoardUrl(String(slugs) as `${ProjectId}`, searchParams));
     return <Unauthorized />;
   }
 

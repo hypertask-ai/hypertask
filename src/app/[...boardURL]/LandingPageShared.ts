@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { IProject, IUser } from "@/models/model";
 import { lazy, useLayoutEffect, useState } from "react";
 import { TBoardSortingViewMode } from "@/models/Views/model";
@@ -46,7 +47,7 @@ export type BoardRenderSnapshot = {
   activeSortingMode: TBoardSortingViewMode;
   boardLayout: "board" | "table";
   readinessSource: "indexeddb" | "network" | "unknown";
-  readinessProjectId: number;
+  readinessProjectId: ProjectId;
   readinessRouteEntryId: number;
 };
 
@@ -57,7 +58,7 @@ export const useCommittedBoardReadinessTrace = ({
   routeEntryId,
 }: {
   accountId: number;
-  projectId: number | null;
+  projectId: ProjectId | null;
   routeEntryId: number;
 }): BoardReadinessTraceScope | null => {
   const [scope, setScope] = useState<BoardReadinessTraceScope | null>(null)
