@@ -312,22 +312,16 @@ async function boundDailyOutputTokens(args: DailyOutputBoundArgs, retry = false)
 }
 
 async function reserveSharedAllowance(args: SharedReservationArgs, retry = false): Promise<AllowanceReservation> {
+  const unwrap = <T,>(r: PromiseSettledResult<T>): T => { if (r.status === "rejected") throw r.reason; return r.value; };
   const pricingSettled = Promise.allSettled([(async () => modelPricing(args.modelSlug))()]);
-  const [policyResult, billedResult] = await Promise.allSettled([
-    (async () => args.resolvePolicy?.(args.teamId))(),
-    (async () => billedCostEnabled(args.userId))(),
-  ]);
-  if (policyResult.status === "rejected") throw policyResult.reason;
-  if (billedResult.status === "rejected") throw billedResult.reason;
-  const policy = policyResult.value, billed = billedResult.value;
+  const [policyResult, billedResult] = await Promise.allSettled([(async () => args.resolvePolicy?.(args.teamId))(), (async () => billedCostEnabled(args.userId))()]);
+  const policy = unwrap(policyResult), billed = unwrap(billedResult);
   const call: BilledCall = { teamId: args.teamId, userId: args.userId ?? 0, reservationId: randomUUID() };
   const selectedMonth = aiAllowancePeriod();
   const source = billed && policy?.mode !== "plan" ? await effectiveAccountingSource({ teamId: args.teamId, kind: "month",
     period: selectedMonth.key, funding: await resolveBilledFunding(args) }) : null;
   const legacy = policy?.mode === "plan" ? null : await initializeTeamMonth(args, new Date(), source?.mode === "billed");
-  const [pricingResult] = await pricingSettled;
-  if (pricingResult.status === "rejected") throw pricingResult.reason;
-  const pricing = pricingResult.value;
+  const pricing = unwrap((await pricingSettled)[0]);
   let maxOutputTokens = args.maxOutputTokens;
   if (policy?.mode === "plan" && policy.dailyUsd !== null && args.languageModelParams) {
     maxOutputTokens = await boundDailyOutputTokens({ ...args, dailyUsd: policy.dailyUsd, pricing, billed, call });
