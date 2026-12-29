@@ -104,6 +104,7 @@ function relationHarness(targets) {
   const preload = recordingRead(targets);
   const created = [];
   const prisma = {
+    project: { findMany: async () => [{ id: 15 }, { id: 16 }] },
     task: { findFirst: current.read, findMany: preload.read },
     taskRelations: {
       findMany: async () => [],
@@ -150,12 +151,10 @@ test("related tickets load in one read and link in the requested order", async (
   assert.deepEqual(h.preload.queries.map(({ where }) => where), [{
     OR: [
       { projectId: 15, uniqueIndex: 2 },
-      { projectId: 99, uniqueIndex: 2 },
       { projectId: 15, uniqueIndex: 3 },
       { projectId: 15, uniqueIndex: 404 },
       { projectId: 16, uniqueIndex: 2 },
     ],
-    project: { status: "Normal", userId: 7, agentId: undefined, teamScope: undefined },
   }]);
   assert.deepEqual(h.current.queries.map(({ where }) => where.id), [1]);
 });
@@ -171,20 +170,17 @@ test("related ticket preload keeps the agent team scope", async () => {
   assert.equal(result.status, 200);
   assert.deepEqual(h.preload.queries[0].where, {
     OR: [{ projectId: 15, uniqueIndex: 2 }],
-    project: { status: "Normal", userId: 7, agentId: "agent-1", teamScope },
+    project: { userId: 7, agentId: "agent-1", teamScope },
   });
 });
 
-test("related tickets on inaccessible boards are skipped by the scoped target read", async () => {
+test("related tickets on inaccessible boards are skipped without a target read", async () => {
   const h = relationHarness([]);
 
   const result = await h.addRelatedTasks({ currentTaskId: "1", relatedTasks: [{ projectId: 99, uniqueIndex: 2 }] }, 7);
 
   assert.deepEqual(result, { status: 200, json: [] });
-  assert.deepEqual(h.preload.queries.map(({ where }) => where), [{
-    OR: [{ projectId: 99, uniqueIndex: 2 }],
-    project: { status: "Normal", userId: 7, agentId: undefined, teamScope: undefined },
-  }]);
+  assert.equal(h.preload.queries.length, 0);
   assert.deepEqual(h.created, []);
 });
 

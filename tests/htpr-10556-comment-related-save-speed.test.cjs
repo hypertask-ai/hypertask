@@ -50,6 +50,7 @@ function relationDb() {
   const calls = { current: [], existing: [], create: [], update: [] };
   let existing = [];
   const db = {
+    project: { findMany: async () => [{ id: 15 }] },
     task: {
       findFirst: async (args) => {
         calls.current.push(args);
