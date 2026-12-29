@@ -223,7 +223,7 @@ export async function generateStatusUpdateReport({
     [project.owner, ...project.members.map(({ user }) => user)].map((member) => [
       member.id,
       {
-        userId: member.id,
+        userId: member.id as UserId,
         displayName: member.displayName ?? member.email,
         email: member.email,
       },
@@ -237,7 +237,7 @@ export async function generateStatusUpdateReport({
         ? []
         : [
             {
-              userId: comment.creatorId,
+              userId: comment.creatorId as UserId,
               comments: comment._count._all,
               lastCommentAt: comment._max.createdAt,
             },

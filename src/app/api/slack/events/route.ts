@@ -228,7 +228,10 @@ async function findReferencedTaskIds(
     select: { id: true, project: { select: { teamId: true } } },
     relationLoadStrategy: "join",
   });
-  return filterSlackTaskIdsForTeam(matches, teamId);
+  return filterSlackTaskIdsForTeam(
+    matches as Array<{ id: number; project: { teamId: TeamId | null } }>,
+    teamId as TeamId,
+  );
 }
 
 async function mergeWatchedThread(
