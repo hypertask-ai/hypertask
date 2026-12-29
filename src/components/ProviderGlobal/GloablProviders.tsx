@@ -374,7 +374,7 @@ export default function GlobalProvider({
     showAiChatInterface;
   useEffect(() => {
     if (!isTaskDetailPage) return;
-    void Promise.all([loadChatRuntime(), loadAIChatLayout()]).catch(() => {});
+    void Promise.all([loadChatRuntime(), loadAIChatLayout()]).catch(() => console.warn("[GlobalProviders] Could not preload AI chat"));
   }, [isTaskDetailPage]);
   useEffect(() => {
     if (!currentUser?.id) return;
