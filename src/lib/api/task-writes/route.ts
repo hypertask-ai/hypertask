@@ -30,15 +30,27 @@ export function taskWriteRoute<Body, Actor = SessionUser>(options: {
   operation: (body: Body, actor: Actor, request: TaskWriteRequest) => Promise<TaskWriteResponse | undefined>;
 }): TaskWriteRoute {
   return (request, authenticatedSession) => withAgentScopeRequest(request, async () => {
-    if (authenticatedSession) await prepareAgentScope(authenticatedSession.userId, authenticatedSession.agentId);
     let session = authenticatedSession;
     let actor!: Actor;
+    let preparedAgentScopeKey: string | null = null;
+    if (authenticatedSession) {
+      const scopeReady = prepareAgentScope(authenticatedSession.userId, authenticatedSession.agentId);
+      if (options.prepare && !options.validateBeforeAuth) {
+        const preparedActor = options.prepare(authenticatedSession);
+        await Promise.all([scopeReady, preparedActor]);
+        actor = await preparedActor;
+      } else {
+        await scopeReady;
+      }
+      preparedAgentScopeKey = `${authenticatedSession.userId}:${authenticatedSession.agentId ?? ""}`;
+    }
     if (!options.validateBeforeAuth) {
       session ??= (await getSessionUser(request.headers)) ?? undefined;
       if (!session) {
         return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
       }
-      actor = options.prepare ? await options.prepare(session) : session as Actor;
+      if (!options.prepare) actor = session as Actor;
+      else if (!authenticatedSession) actor = await options.prepare(session);
     }
     let body: Body;
     try {
@@ -72,7 +84,9 @@ export function taskWriteRoute<Body, Actor = SessionUser>(options: {
         return NextResponse.json({ message: "Agent id must match authenticated session" }, { status: 403 });
       }
     }
-    if (session && typeof bodyAgentId === "string") await prepareAgentScope(session.userId, bodyAgentId);
+    if (session && typeof bodyAgentId === "string" && preparedAgentScopeKey !== `${session.userId}:${bodyAgentId}`) {
+      await prepareAgentScope(session.userId, bodyAgentId);
+    }
     return options.operation(body, actor, request);
   });
 }
@@ -103,14 +117,18 @@ export function taskWriteHandler(
       return res.status(405).json(options.methodNotAllowed ?? { message: "Method not allowed" });
     }
     const headers = new Headers(req.headers as Record<string, string>);
-    const session = (await (options.authenticate ? options.authenticate(headers) : getSessionUser(headers)).catch((error: unknown) => {
-      console.warn("[taskWriteHandler] Could not read the session", error instanceof Error ? error.name : "unknown");
-      return null;
-    })) ?? undefined;
+    const [authenticated, [loadedRoute]] = await Promise.all([
+      (options.authenticate ? options.authenticate(headers) : getSessionUser(headers)).catch((error: unknown) => {
+        console.warn("[taskWriteHandler] Could not read the session", error instanceof Error ? error.name : "unknown");
+        return null;
+      }),
+      Promise.allSettled([(async () => loadRoute())()]),
+    ]);
+    const session = authenticated ?? undefined;
     let status = 500;
     try {
-      const route = await loadRoute();
-      const response = await route({ headers, url: req.url, method: req.method, rawHeaders: req.headers, cookies: req.cookies, query: req.query, json: async () => req.body }, session);
+      if (loadedRoute.status === "rejected") throw loadedRoute.reason;
+      const response = await loadedRoute.value({ headers, url: req.url, method: req.method, rawHeaders: req.headers, cookies: req.cookies, query: req.query, json: async () => req.body }, session);
       status = response?.status ?? res.statusCode;
       if (!response) return;
       response.headers.forEach((value, name) => {
