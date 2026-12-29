@@ -22,6 +22,7 @@ import {
 } from "@/lib/mobileBoardSwitcher";
 import type { BoardLastActivity } from "@/lib/boardSwitcherOrder";
 import { markBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
+import type { ProjectId } from "@/lib/ids";
 import { useProjectQuery } from "@/hooks/General/useProjectQuery";
 
 const EMPTY_BOARDS: IProject[] = [];
@@ -95,7 +96,7 @@ const MobileTitleSheet = ({ onClose }: { onClose: () => void }) => {
 
   const openBoard = (board: IProject) => {
     onClose();
-    markBoardSwitchIntent({ surface: "mobile", projectId: board.id });
+    markBoardSwitchIntent({ surface: "mobile", projectId: board.id as ProjectId });
     goToProjectShortcut(board.id, true);
   };
 

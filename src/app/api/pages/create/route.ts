@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (currentUser) {
-      const limited = await checkRestRateLimit(currentUser.userId, 'write')
+      const limited = await checkRestRateLimit(currentUser.userId as UserId, 'write')
       if (limited) return limited
     }
 
