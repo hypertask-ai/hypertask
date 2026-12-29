@@ -97,7 +97,7 @@ export const PUT = taskWriteRoute({
         displayName: sessionUser?.displayName ?? "",
         photoURL: sessionUser?.photoURL ?? undefined,
         email: sessionUser?.email ?? undefined,
-      } as IUser;
+      } as unknown as IUser;
       if (actingAgentId && typeof newTask.description === "string") {
         newTask.description = await inlineAgentImagesForUser(newTask.description, session.userId, { inlineImages: newTask.inline_images });
       }

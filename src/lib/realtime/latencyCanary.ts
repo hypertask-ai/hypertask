@@ -17,7 +17,7 @@ export type RealtimeLatencyRecord = {
   receiptToRequestBudgetMet: boolean | null;
   networkMs: number | null;
   longTaskMs: number | null;
-  projectId: ProjectId | number | null;
+  projectId: ProjectId | null;
 };
 
 declare global {
@@ -207,7 +207,7 @@ export const createRealtimeLatencyCanary = (dependencies: Dependencies = {}) => 
       | Promise<void | boolean>
       | StartedRealtimeReconciliation;
     networkUrlPatterns?: readonly string[];
-    projectId?: ProjectId | number | null;
+    projectId?: ProjectId | null;
   }): Promise<RealtimeLatencyRecord> => {
     const eventReceivedMs = now();
     let requestStartedMs: number | null = null;

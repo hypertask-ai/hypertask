@@ -1,3 +1,4 @@
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
 import { lockTaskTeamScope, TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server';
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest) {
         AND "expiresAt" > now()
     `;
     const deleted = ctx.teamScope != null ? await prisma.$transaction(async (tx) => {
-      await lockTaskTeamScope(tx, task.id, ctx.user.id, ctx.agentId, ctx.teamScope);
+      await lockTaskTeamScope(tx, task.id as TaskId, ctx.user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope);
       return mutate(tx);
     }) : await mutate(prisma);
 

@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import { chatAudienceWhere } from "@/lib/agents/chatContentScope";
 import { readJsonBody } from "@/lib/mcp/readJsonBody";
 import { checkRestRateLimit } from "@/lib/api/rateLimit";
@@ -59,7 +60,7 @@ export async function POST(request: NextRequest) {
       where: {
         id: sessionId,
         userId: user.id,
-        ...chatAudienceWhere({ userId: user.id, agentId: currentUser?.agentId }),
+        ...chatAudienceWhere({ userId: user.id as UserId, agentId: currentUser?.agentId as AgentId | null | undefined }),
       },
       select: {
         id: true,

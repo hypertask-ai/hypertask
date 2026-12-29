@@ -130,7 +130,7 @@ type LockedBatchDependencies = Partial<AttachmentBatchDependencies> & {
 export async function storeAttachmentBatchWithTargetLock(
   db: LockingPrismaClient,
   files: ValidatedFileSpec[],
-  target: { taskId: TaskId | number; targetKey: string },
+  target: { taskId: TaskId; targetKey: string },
   persistenceTarget: Parameters<typeof persistAttachmentRows>[2],
   dependencyOverrides: LockedBatchDependencies = {}
 ) {

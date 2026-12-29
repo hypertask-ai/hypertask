@@ -252,7 +252,7 @@ export type TaskCreateAiStepTimings = {
 type TaskCreateTraceRuntime = TaskCreateTraceScope &
   TaskCreateAiStepTimings & {
     accountId: number;
-    projectId: ProjectId | number;
+    projectId: ProjectId;
     startedAt: number;
     networkDurationMs: number | null;
     responseStatus: number;
@@ -354,7 +354,7 @@ export const beginTaskCreatePerformanceTrace = ({
   titleMs = null,
 }: {
   accountId: number;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   taskWriterMs?: number | null;
   titleMs?: number | null;
 }): TaskCreateTraceScope | null => {
@@ -405,7 +405,7 @@ export const recordTaskCreateResponse = ({
   scope,
 }: {
   accountId: number;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   networkDurationMs: number;
   responseStatus: number;
   serverTimings: TaskCreateServerTimings;
