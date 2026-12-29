@@ -1,4 +1,5 @@
 import { postJsonWithResponse } from "@/lib/httpClient";
+import type { UserId } from "@/lib/ids";
 import { agentIdSchema, userIdSchema } from "@/lib/identity";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import { shouldSkipMentionRecipient } from "./mentionRecipients";
@@ -102,7 +103,7 @@ export function convertPlainTextMentionsToHtml(
     const escapedAgentId = escapeHtml(m.agent_id);
     const span = m.agent_id
       ? `<span data-type="mention" class="mention" data-id="${escapedDisplayName}" data-label="agent-${escapedAgentId}">${escapedDisplayName}</span>`
-      : taskDetailConfig.urls.templates.mention(m.display_name, m.user_id!);
+      : taskDetailConfig.urls.templates.mention(m.display_name, m.user_id! as UserId);
     result = result.replace(regex, span);
   }
   return result;
