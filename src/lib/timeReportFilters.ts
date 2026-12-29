@@ -61,7 +61,7 @@ function parseDate(value: string | null, dateOnlyEndOfDay = false) {
 
 export function parseTimeReportFilters(
   params: URLSearchParams,
-  userId: UserId | number
+  userId: UserId
 ): TimeReportFilterResult {
   const scalarKeys = ["team", "task", "from", "to", "running"];
   const duplicateScalar = scalarKeys.find(

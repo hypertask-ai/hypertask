@@ -15,6 +15,7 @@ import { ChevronDown, MoreHorizontal, RotateCcw } from "lucide-react";
 import OptionPickerModal from "@/components/Modals/OptionPicker";
 import { ViewControlButton } from "../HeaderComponents/ShellViewControls";
 import { getActiveTableGroupingFromProject, tableTaskRowKey } from "@/lib/table-view/tableGroupByTag";
+import type { TaskId } from "@/lib/ids";
 
 
 
@@ -474,7 +475,7 @@ const TableView = ({
                         return renderRow(
                           task,
                           flatIndex,
-                          tableTaskRowKey(task.id, sid),
+                          tableTaskRowKey(task.id as TaskId, sid),
                           sid,
                         );
                       })}

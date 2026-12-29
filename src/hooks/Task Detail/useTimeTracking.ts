@@ -10,7 +10,7 @@ import {
 } from "@/lib/realtime/client";
 import { TIME_EVENT, timeBoardChannel, timeTaskChannel } from "@/lib/realtime/shared";
 import { currentProjectAtom } from "@/store";
-import type { ProjectId } from "@/lib/ids";
+import type { ProjectId, TaskId } from "@/lib/ids";
 import type { IProject } from "@/models/model";
 import {
   legacyBoardTimeTotal,
@@ -516,7 +516,7 @@ export function useCreateTimeEntry() {
       }),
     onSuccess: async (_data, { taskId }) => {
       await Promise.all(
-        timeEntryCreatedInvalidationKeys(taskId).map((queryKey) =>
+        timeEntryCreatedInvalidationKeys(taskId as TaskId).map((queryKey) =>
           queryClient.invalidateQueries({ queryKey }),
         ),
       );

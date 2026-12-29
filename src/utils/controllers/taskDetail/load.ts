@@ -528,7 +528,7 @@ function commentsQuery(db: Db, taskId: number, userId: number) {
   return db.$queryRaw<IComment[]>`
     WITH base_comments AS (
       SELECT c.id, c.text, c.summary, c."taskId", c."creatorId", c."createdAt",
-        ${visibleWaitingOnActivity(userId, Prisma.sql`comment_task."projectId"`, assignmentActivityWithCurrentAvatars)} AS activity,
+        ${visibleWaitingOnActivity(userId as UserId, Prisma.sql`comment_task."projectId"`, assignmentActivityWithCurrentAvatars)} AS activity,
         c."seen",
         CASE WHEN agent_visibility.hidden THEN NULL ELSE c."agentId" END AS "agentId",
         CASE WHEN agent_visibility.hidden THEN 'Private agent'
@@ -650,7 +650,7 @@ export async function fetchCommentsForSlug(slug: TaskDetailSlug, userId: number)
     task_row AS (SELECT id AS "taskId", "projectId" FROM authorized_task),
     base_comments AS (
       SELECT c.id, c.text, c.summary, c."taskId", c."creatorId", c."createdAt",
-        ${visibleWaitingOnActivity(userId, Prisma.sql`ti."projectId"`, assignmentActivityWithCurrentAvatars)} AS activity,
+        ${visibleWaitingOnActivity(userId as UserId, Prisma.sql`ti."projectId"`, assignmentActivityWithCurrentAvatars)} AS activity,
         c."seen",
         CASE WHEN agent_visibility.hidden THEN NULL ELSE c."agentId" END AS "agentId",
         CASE WHEN agent_visibility.hidden THEN 'Private agent'
@@ -733,7 +733,7 @@ export async function fetchCommentsForSlug(slug: TaskDetailSlug, userId: number)
 export function legacyCommentsQuery(db: Db, taskId: number, userId: number) {
   return db.$queryRaw`
     SELECT c.id, c.text, c.summary, c."taskId", c."creatorId", c."createdAt",
-      ${visibleWaitingOnActivity(userId, Prisma.sql`comment_task."projectId"`, Prisma.sql`c.activity`)} AS activity, c."seen",
+      ${visibleWaitingOnActivity(userId as UserId, Prisma.sql`comment_task."projectId"`, Prisma.sql`c.activity`)} AS activity, c."seen",
       CASE WHEN agent_visibility.hidden THEN NULL ELSE c."agentId" END AS "agentId",
       CASE WHEN agent_visibility.hidden THEN 'Private agent'
         ELSE c."agentDisplayName" END AS "agentDisplayName",

@@ -10,7 +10,7 @@ export function settingsUserId(
 }
 
 export function getSettingsProjectForTeam(
-  teamId: TeamId | string | null,
+  teamId: TeamId | null,
   currentProject: IProject | null,
   projects: IProject[],
   previousBoardProjectId: string | null = null
