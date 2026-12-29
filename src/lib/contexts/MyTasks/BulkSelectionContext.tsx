@@ -40,8 +40,8 @@ interface MyTasksBulkSelectionContextValue {
   failedIds: Set<number>;
   isProcessing: boolean;
   isAllSelected: boolean;
-  isSelected: (taskId: TaskId | number) => boolean;
-  toggleTaskSelection: (taskId: TaskId | number, withRange?: boolean) => void;
+  isSelected: (taskId: TaskId) => boolean;
+  toggleTaskSelection: (taskId: TaskId, withRange?: boolean) => void;
   selectAllVisible: () => void;
   clearSelection: () => void;
   openBulkCommand: (mode?: CommandMode) => void;
@@ -179,12 +179,12 @@ const MyTasksBulkSelectionProviderInner = ({
   }, []);
 
   const isSelected = useCallback(
-    (taskId: TaskId | number) => selectedIds.has(taskId),
+    (taskId: TaskId) => selectedIds.has(taskId),
     [selectedIds],
   );
 
   const toggleTaskSelection = useCallback(
-    (taskId: TaskId | number, withRange = false) => {
+    (taskId: TaskId, withRange = false) => {
       if (!visibleIdSet.has(taskId)) return;
 
       if (withRange && anchorTaskIdRef.current != null) {

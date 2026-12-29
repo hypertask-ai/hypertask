@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildAgentBoardAccess } from "../src/lib/agents/boardAccess";
+import type { TeamId } from "../src/lib/ids";
 
 const boards = [
-  { id: 1, name: "Product", teamId: "team-a", teamName: "Hypertask" },
-  { id: 2, name: "Android", teamId: "team-a", teamName: "Hypertask" },
-  { id: 3, name: "Client", teamId: "team-b", teamName: "Northwind" },
+  { id: 1, name: "Product", teamId: "team-a" as TeamId, teamName: "Hypertask" },
+  { id: 2, name: "Android", teamId: "team-a" as TeamId, teamName: "Hypertask" },
+  { id: 3, name: "Client", teamId: "team-b" as TeamId, teamName: "Northwind" },
 ];
 
 describe("agent detail board access", () => {

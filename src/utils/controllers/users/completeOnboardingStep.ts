@@ -335,7 +335,7 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
   }
 
   try {
-    processAnalyticsIntentSoon(await enqueueBoardCreated(prisma, Project.id, "seeded", { userId: exist_user.id }));
+    processAnalyticsIntentSoon(await enqueueBoardCreated(prisma, Project.id, "seeded", { userId: exist_user.id as UserId }));
   } catch {
     console.error("[saved-work-analytics] intent enqueue failed");
   }

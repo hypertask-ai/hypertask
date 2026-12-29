@@ -13,7 +13,7 @@ import { getAppShellBootstrap } from '@/lib/appShellBootstrap/server'
 
 export async function bridgeNeedsConfirmedEmail(userId: UserId | number): Promise<boolean> {
   if (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userId)) {
-    return (await unverifiedEmailAccount(userId)) !== 'allowed'
+    return (await unverifiedEmailAccount(userId as UserId)) !== 'allowed'
   }
   return false
 }

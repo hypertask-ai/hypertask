@@ -253,7 +253,7 @@ test("welcome landing records the board before the URL cleanup and keeps the sid
   const landing = read("src/app/[...boardURL]/LandingPage.tsx");
   assert.match(landing, /import \{ markSidebarOnboardingWelcome \} from "@\/lib\/aiChat\/guestAutoOpen";/);
   const block = landing.slice(landing.indexOf('if (params.get("welcome_ai") === "1"'));
-  const markPos = block.indexOf("markSidebarOnboardingWelcome(currentProject.id)");
+  const markPos = block.indexOf("markSidebarOnboardingWelcome(currentProject.id as ProjectId)");
   assert.ok(markPos >= 0);
   assert.ok(markPos < block.indexOf('params.delete("welcome_ai")'));
   const immediateStart = landing.indexOf('if (searchParams?.get("welcome_ai") !== "1"');
@@ -262,16 +262,16 @@ test("welcome landing records the board before the URL cleanup and keeps the sid
   assert.ok(repairStart > immediateStart);
   const immediate = landing.slice(immediateStart, repairStart);
   assert.match(immediate, /const projectId = Number\(searchParams\.get\("id"\) \|\| slugs \|\| 0\);/);
-  assert.match(immediate, /markSidebarOnboardingWelcome\(projectId\);/);
+  assert.match(immediate, /markSidebarOnboardingWelcome\(projectId as ProjectId\);/);
   assert.match(immediate, /setShowAiChatInterface\(true\);/);
   const repair = landing.slice(repairStart);
   assert.ok(repair.indexOf('if (!currentProject || (!viewMetadataReady && (dataFetching || waitingForBoardHydration))) return;') < repair.indexOf('if (params.get("welcome_ai") === "1")'));
   const repairWelcome = repair.slice(repair.indexOf('if (params.get("welcome_ai") === "1"'), repair.indexOf('params.delete("welcome_ai")'));
-  assert.ok(repairWelcome.indexOf("markSidebarOnboardingWelcome(currentProject.id)") >= 0);
+  assert.ok(repairWelcome.indexOf("markSidebarOnboardingWelcome(currentProject.id as ProjectId)") >= 0);
   const hook = read("src/hooks/General/useAiChatAutoOpen.ts");
   assert.match(hook, /import \{[^}]*hasSidebarOnboardingWelcome[^}]*markSidebarOnboardingWelcome[^}]*\} from "@\/lib\/aiChat\/guestAutoOpen";/);
   assert.match(hook, /const isWelcomeQuery = search\?\.get\("welcome_ai"\) === "1";/);
-  assert.match(hook, /const welcomeBoardId = Number\(search\?\.get\("id"\) \|\| board\?\.id \|\| 0\);/);
+  assert.match(hook, /const welcomeBoardId = Number\(search\?\.get\("id"\) \|\| board\?\.id \|\| 0\) as ProjectId;/);
   assert.match(hook, /if \(typeof window !== "undefined" && isWelcomeQuery\)\s*\n\s*markSidebarOnboardingWelcome\(welcomeBoardId\);/);
   assert.doesNotMatch(hook, /sidebarOnboardingEnabled && (?:isWelcomeQuery|search\?\.get\("welcome_ai"\))/);
   const manualOpen = hook.split("\n").find((line) => line.includes("const manualOpen ="));

@@ -195,10 +195,10 @@ export const inboxConfig = {
     },
 
     urls: {
-        taskDetail: (projectId: ProjectId | number, uniqueIndex: number, mentionedQueryParam: string = "") =>
+        taskDetail: (projectId: ProjectId, uniqueIndex: number, mentionedQueryParam: string = "") =>
             `/detail/project-${projectId}/${uniqueIndex}?inboxFlow=true${mentionedQueryParam}`,
 
-        commentHash: (commentId: CommentId | number) => `#comment-${commentId}`,
+        commentHash: (commentId: CommentId) => `#comment-${commentId}`,
 
         queryParams: {
             inboxFlow: "inboxFlow=true",

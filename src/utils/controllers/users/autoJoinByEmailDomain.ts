@@ -63,7 +63,7 @@ const autoJoinByEmailDomain = async (userId: number, email: string) => {
         teamId: team.id,
         userId,
         googleAccountId: team.googleAccountId,
-      });
+      } as Parameters<typeof ensureTeamMembership>[0]);
 
       if (!created) return { value: undefined, sync: false };
     const joinLog: CreateLogInput = {

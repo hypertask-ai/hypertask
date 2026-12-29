@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
         { status: 401 },
       );
     }
-    const agentId = ctx.agentId;
+    const agentId = ctx.agentId as AgentId | null;
     if (!agentId) {
       return NextResponse.json(
         { success: false, error: "Agent Chat requires an agent token" },

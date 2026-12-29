@@ -7,7 +7,7 @@ import { scheduleAgentFirstTaskEmailBatch } from '@/utils/controllers/notificati
 import { enqueueAgentTaskCompletion } from '@/lib/telemetry/activationOccurrences'
 import { getProjectWhere, savedViewBoardAccessWhere } from '@/utils/controllers/projects/getAllIncludes'
 import generateRank from '@/utils/generateRank'
-import { enqueueColumnCreated, enqueueColumnRenamed, processAnalyticsIntentSoon } from '@/lib/telemetry/savedWork'
+import { enqueueColumnCreated, enqueueColumnRenamed, processAnalyticsIntentSoon, type SavedWorkActor } from '@/lib/telemetry/savedWork'
 import {
   appendSectionToAllViews,
   updateSectionInAllViews,
@@ -87,7 +87,7 @@ export async function createSection(input: CreateSectionInput): Promise<CreateSe
         }
       })
 
-      const analyticsKey = await enqueueColumnCreated(tx, section.id, { userId, agentId })
+      const analyticsKey = await enqueueColumnCreated(tx, section.id, { userId, agentId } as SavedWorkActor)
       return { section, analyticsKey }
     })
     processAnalyticsIntentSoon(analyticsKey)
@@ -234,7 +234,7 @@ export async function updateSection(input: UpdateSectionInput): Promise<UpdateSe
       }
 
       const analyticsKey = titleChanged && !updated.deleted
-        ? await enqueueColumnRenamed(tx, sectionId, { userId, agentId })
+        ? await enqueueColumnRenamed(tx, sectionId, { userId, agentId } as SavedWorkActor)
         : null
       return { toUpdate: updated, analyticsKey }
     })

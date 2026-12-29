@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
     crossTeamAgentsEnabled(currentUserId),
     prisma.team?.findFirst
       ? prisma.team.findFirst({
-          where: { id: teamId, ...ownerTeamWhere(currentUserId) },
+          where: { id: teamId, ...ownerTeamWhere(currentUserId as UserId) },
           select: { id: true },
         })
       : Promise.resolve(null),

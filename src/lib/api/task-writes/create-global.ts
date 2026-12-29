@@ -72,7 +72,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     const userId = session.userId;
     const signedSession = verifySession(request.cookies ? request.cookies[SESSION_COOKIE] : parseCookies(request.headers.get("cookie") ?? "").get(SESSION_COOKIE));
     const actingAgent = resolveActingAgent({
-      sessionAgentId: signedSession?.agentId ?? null,
+      sessionAgentId: signedSession?.agentId as AgentId | undefined ?? null,
       bodyAgentId: requestedAgentId,
     });
     const agentId = actingAgent.ok ? actingAgent.agentId : null;
@@ -129,7 +129,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     recordAgentBoardScopeMiss(authorizedProject.id, "write");
     if (Array.isArray(urlsToAdd) && urlsToAdd.some((url) => url.Attachment)) {
       try {
-        await verifyTaskAttachmentLinks(prisma, urlsToAdd.filter((url) => url.Attachment).map((url) => url.urlString), { projectId: authorizedProject.id }, {
+        await verifyTaskAttachmentLinks(prisma, urlsToAdd.filter((url) => url.Attachment).map((url) => url.urlString), { projectId: authorizedProject.id as ProjectId }, {
           actorUserId: userId, agentId, entryPoint: "tasks.createGlobally.attachments",
         });
       } catch (error) {

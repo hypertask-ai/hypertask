@@ -20,7 +20,7 @@ export interface TaskTemplateSummary {
 export interface TaskTemplateLabel {
   id: string;
   value: string;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
 }
 
 export interface TaskTemplateTargetSection {
@@ -39,7 +39,7 @@ export interface TaskTemplatePrefillContext {
 }
 
 export interface TaskTemplatePickerState {
-  projectId: ProjectId | number | null;
+  projectId: ProjectId | null;
   templates: TaskTemplateSummary[];
   context: TaskTemplatePrefillContext;
 }
@@ -50,7 +50,7 @@ export interface TaskTemplateDuplicatePayload {
   priority?: IPrioritiesConstants;
   estimate?: IEstimateConstants;
   taskLabels: Array<{ labelId: string; label: TaskTemplateLabel }>;
-  sectionId: SectionId | number;
+  sectionId: SectionId;
   section: string;
 }
 
@@ -60,7 +60,7 @@ export type OpenTaskTemplateDraft = (
 
 export function taskTemplatePickerForProject(
   picker: TaskTemplatePickerState,
-  projectId?: ProjectId | number,
+  projectId?: ProjectId,
 ): TaskTemplatePickerState {
   if (picker.projectId === projectId) return picker;
   return {
@@ -70,7 +70,7 @@ export function taskTemplatePickerForProject(
   };
 }
 
-export function taskTemplateSectionWhere(projectId: ProjectId | number) {
+export function taskTemplateSectionWhere(projectId: ProjectId) {
   return { projectId, deleted: false } as const;
 }
 
@@ -106,7 +106,7 @@ export function buildTemplateDuplicatePayload(
         (estimate) => estimate.estimate_index === template.estimateIndex,
       ) ?? undefined,
     taskLabels,
-    sectionId: context.targetSection.id,
+    sectionId: context.targetSection.id as SectionId,
     section: context.targetSection.section_title,
   };
 }

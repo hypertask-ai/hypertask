@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { isGuestUser } from "@/lib/demo/guest";
 import { subscribeGuestDescriptionEditRequests, syncGuestDescriptionEditorState } from "@/lib/demo/guestDescriptionEdit";
+import type { TaskId } from "@/lib/ids";
 import { armBackDismiss } from "@/lib/mobile/backDismiss";
 
 type AIGeneratedAttachment = {
@@ -68,7 +69,7 @@ export function useTaskDetailEditorFocus(context: TaskDetailEditorPresentation) 
 
     return subscribeGuestDescriptionEditRequests({
       root: window,
-      taskId: currentTask.id,
+      taskId: currentTask.id as TaskId,
       editorId: id,
       onRequest: (taskId) => {
         pendingGuestDescriptionFocusTaskRef.current = taskId;
@@ -114,8 +115,8 @@ export function useTaskDetailEditorFocus(context: TaskDetailEditorPresentation) 
       isGuest: isGuestUser(currentUser),
       isMobile: Boolean(isMbl),
       mode,
-      taskId: currentTask.id,
-      pendingTaskId: pendingGuestDescriptionFocusTaskRef.current,
+      taskId: currentTask.id as TaskId,
+      pendingTaskId: pendingGuestDescriptionFocusTaskRef.current as TaskId | null,
       clearPending: () => {
         pendingGuestDescriptionFocusTaskRef.current = null;
       },
