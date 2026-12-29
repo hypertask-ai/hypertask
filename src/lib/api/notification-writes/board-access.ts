@@ -9,7 +9,9 @@ export async function boardAccessNotificationWrite(session: SessionUser, id: unk
   try {
     const row = await mutateBoardAccessNotification(session, Number(id), taskId, change);
     if (!row) return null;
-    await broadcastInboxChange(session.userId as UserId, { originUserId: session.userId as UserId }).catch(() => {});
+    await broadcastInboxChange(session.userId as UserId, { originUserId: session.userId as UserId }).catch(() => {
+      console.warn("[board-access-notification] Inbox broadcast failed", { notificationId: Number(id) });
+    });
     return NextResponse.json(row);
   } catch (error) {
     if (!(error instanceof BoardAccessError)) throw error;

@@ -40,6 +40,7 @@ export function scheduleAgentFirstTaskEmailBatch(
   try {
     waitUntil(work);
   } catch {
+    console.warn("[agent-first-task-email] Background scheduling unavailable", { userId });
   }
 }
 

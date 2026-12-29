@@ -182,7 +182,9 @@ export async function createBoardAccessRequest(ctx: McpAuthContext, input: { pro
     await boardAccessAudit(prisma, actor, "create", "denied", "request_cooldown", undefined, input.project_id as ProjectId);
     throw new BoardAccessError(429, "request_cooldown", result.retryAfter);
   }
-  if (result.created) await broadcastInboxChange(ctx.user.id as UserId, { originUserId: ctx.user.id as UserId }).catch(() => {});
+  if (result.created) await broadcastInboxChange(ctx.user.id as UserId, { originUserId: ctx.user.id as UserId }).catch(() => {
+    console.warn("[board-access-requests] Inbox broadcast failed after create");
+  });
   return result;
 }
 
@@ -242,7 +244,9 @@ export async function decideBoardAccessRequest(session: SessionUser, id: string,
     await boardAccessAudit(db, actor, "approve", "allowed", approved.resolutionReason!, approved);
     return { request: receipt(approved, { ...current.state, member: { id: memberId } }) };
   }, id);
-  await broadcastInboxChange(session.userId as UserId, { originUserId: session.userId as UserId }).catch(() => {});
+  await broadcastInboxChange(session.userId as UserId, { originUserId: session.userId as UserId }).catch(() => {
+    console.warn("[board-access-requests] Inbox broadcast failed after decision", { requestId: id });
+  });
   return result;
 }
 
