@@ -23,7 +23,7 @@ interface PublishDraftResponse {
   message: string
 }
 
-async function findDraftWithAccess(draftId: number, userId: UserId | number) {
+async function findDraftWithAccess(draftId: number, userId: UserId) {
   return prisma.drafts.findUnique({
     where: { id: draftId },
     include: {
@@ -78,7 +78,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ draf
     }
     const draftId = path.data.draft_id
 
-    const draft = await findDraftWithAccess(draftId, user.id)
+    const draft = await findDraftWithAccess(draftId, user.id as UserId)
 
     if (!draft) {
       return NextResponse.json({ success: false, error: 'Draft not found' }, { status: 404 })

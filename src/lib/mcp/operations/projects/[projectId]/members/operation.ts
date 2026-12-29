@@ -27,7 +27,7 @@ function settledValue<T>(result: PromiseSettledResult<T>): T {
   return result.value;
 }
 
-export async function GET(request: NextRequest, props: { params: Promise<{ projectId: `${ProjectId}` | string }> }) {
+export async function GET(request: NextRequest, props: { params: Promise<Record<'projectId', string>> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
   try {
@@ -110,7 +110,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
   })(request)
 }
 
-export async function POST(request: NextRequest, props: { params: Promise<{ projectId: `${ProjectId}` | string }> }) {
+export async function POST(request: NextRequest, props: { params: Promise<Record<'projectId', string>> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
   try {

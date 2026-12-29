@@ -146,8 +146,8 @@ export async function createRuntimeAgentRun(
   if (!principal.agentId) return null;
   const agentId = principal.agentId;
   const result = await prisma.$transaction(async (tx) => {
-    await lockAgentMutationFence(tx, input.taskId);
-    await lockTaskTeamScope(tx, input.taskId, principal.userId, principal.agentId, principal.teamScope);
+    await lockAgentMutationFence(tx, input.taskId as TaskId);
+    await lockTaskTeamScope(tx, input.taskId as TaskId, principal.userId, principal.agentId, principal.teamScope);
     const task = await tx.task.findFirst({
       where: {
         id: input.taskId,
@@ -290,7 +290,7 @@ export async function stopAgentRun(
     });
     const run = (await findAccessibleRun(principal, id, tx, findRun)) as RunWithContext | null;
     if (!run) return null;
-    if (run.taskId != null) await lockTaskTeamScope(tx, run.taskId, principal.userId, principal.agentId, principal.teamScope);
+    if (run.taskId != null) await lockTaskTeamScope(tx, run.taskId as TaskId, principal.userId, principal.agentId, principal.teamScope);
     else if (principal.teamScope != null) {
       await tx.$queryRaw`SELECT id FROM "ChatSession" WHERE id = ${run.chatSessionId} FOR UPDATE`;
       if (!await tx.chatSession.findFirst({ where: { id: run.chatSessionId!, ...await chatContentScopeWhere(principal, tx) }, select: { id: true } })) return null;

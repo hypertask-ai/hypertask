@@ -71,7 +71,7 @@ export async function getDesktopCliTokenUser(headers: Headers, endpoint: Desktop
       return null;
     }
     logDecision(endpoint, "allow", "human_cli_token", context.user.id);
-    return { user: context.user, userId: context.user.id, teamScope: null, source: "cli-bearer" };
+    return { user: context.user, userId: context.user.id as UserId, teamScope: null, source: "cli-bearer" };
   } catch {
     logDecision(endpoint, "refuse", "validation_error");
     return null;

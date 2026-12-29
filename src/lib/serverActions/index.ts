@@ -117,10 +117,10 @@ export const updateUserSettingTrial = async (userId: UserId, state: boolean) => 
 
 
 
-export const checkIfUserIsNew = async (userId: UserId) => {
+export const checkIfUserIsNew = async (userId: UserId | number) => {
   const viewer = await actionUserIdOrNull(userId)
   if (viewer === null) return null
-  userId = viewer as UserId
+  userId = viewer
   const teamsOwned = await prisma.team.count({
     where: {
       googleAccount: {

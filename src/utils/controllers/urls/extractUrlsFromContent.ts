@@ -1,4 +1,6 @@
-import type { BoardKnowledgePrincipal } from "@/lib/rag/retrieveBoardKnowledge";
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
+import type { Agent, User } from "@prisma/client";
+import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 import prisma from "@/lib/prisma";
 import { lockTaskTeamScope, TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -6,6 +8,12 @@ import { parse, HTMLElement } from 'node-html-parser';
 import { IUrl } from '@/models/model';
 import addIntoTask from '@/utils/controllers/urls/addIntoTask';
 import addIntoTaskDesc from '@/utils/controllers/urls/addIntoTaskDesc';
+
+type UrlPrincipal = {
+  userId: User["id"];
+  agentId?: Agent["id"] | null;
+  teamScope?: AgentTokenTeamScope | null;
+};
 
 const PLAIN_TEXT_URL_REGEX = /https?:\/\/[^\s<>"']+/g;
 
@@ -169,7 +177,7 @@ export async function persistUrlsForComment(
   commentId: number,
   method: 'POST' | 'PUT',
   extraUrls: IUrl[] = [],
-  principal?: BoardKnowledgePrincipal,
+  principal?: UrlPrincipal,
 ): Promise<void> {
   const planLimitContext = principal ? {
     actorUserId: principal.userId, agentId: principal.agentId, entryPoint: "task-content.attachments",
@@ -181,7 +189,7 @@ export async function persistUrlsForComment(
 
   if (principal?.teamScope != null) {
     await prisma.$transaction(async (tx) => {
-      await lockTaskTeamScope(tx, taskId, principal.userId, principal.agentId, principal.teamScope);
+      await lockTaskTeamScope(tx, taskId as TaskId, principal.userId as UserId, principal.agentId as AgentId | null | undefined, principal.teamScope);
       if (!await tx.comment.findFirst({ where: { id: commentId, taskId, task: { project: taskWriteAccessWhere(principal.userId, principal.agentId, principal.teamScope) } }, select: { id: true } })) throw new TaskTeamScopeError();
       await addIntoTask(urlsToAdd.map((url) => ({ ...url, TaskId: taskId })), commentId, method, tx, planLimitContext);
     });
@@ -194,7 +202,7 @@ export async function persistUrlsForDescription(
   text: string,
   taskId: number,
   extraUrls: IUrl[] = [],
-  principal?: BoardKnowledgePrincipal,
+  principal?: UrlPrincipal,
 ): Promise<void> {
   const planLimitContext = principal ? {
     actorUserId: principal.userId, agentId: principal.agentId, entryPoint: "task-content.attachments",
@@ -206,7 +214,7 @@ export async function persistUrlsForDescription(
 
   if (principal?.teamScope != null) {
     await prisma.$transaction(async (tx) => {
-      await lockTaskTeamScope(tx, taskId, principal.userId, principal.agentId, principal.teamScope);
+      await lockTaskTeamScope(tx, taskId as TaskId, principal.userId as UserId, principal.agentId as AgentId | null | undefined, principal.teamScope);
       await addIntoTaskDesc(urlsToAdd.map((url) => ({ ...url, TaskId: taskId })), taskId, 'PUT', tx, planLimitContext);
     });
     return;
