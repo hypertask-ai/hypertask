@@ -1,5 +1,6 @@
 import type { ProjectId } from '@/lib/ids'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
+import { parseInt32IdOrNaN } from '@/lib/mcp/parseInt32Id'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 
@@ -30,12 +31,13 @@ export async function GET(
       )
     }
 
-    const projectId: ProjectId | number = parseInt(params.projectId)
+    const projectId = parseInt32IdOrNaN(params.projectId) as ProjectId
     if (isNaN(projectId)) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Invalid project ID'
+          error: 'Invalid project ID',
+          code: 'invalid_field'
         },
         { status: 400 }
       )

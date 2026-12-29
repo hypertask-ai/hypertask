@@ -9,7 +9,7 @@ import { useRecoilState } from "@/lib/state"
 import { currentProjectAtom } from "@/store"
 import { useCustomAiInstructions } from "@/lib/contexts/Multipages/customAiInstructionContext"
 import globalConstants from "@/lib/constants"
-import axiosClient from "@/utils/axiosClient"
+import { httpClient } from "@/lib/api/httpClient"
 import toast from "react-hot-toast"
 import { notifyError } from "@/lib/errors/userError"
 import { uploadSingleFileViaApi } from "@/lib/storage/uploadViaApi"
@@ -109,7 +109,7 @@ export function FileUploader({ onUpload, existingFiles }: FileUploaderProps) {
             teamId:_currentProject?.teamId,
             projectId:_currentProject?.id
           }
-          const response = await axiosClient.post(globalConstants.uploadFilesToRagAPI, payload)
+          const response = await httpClient.post(globalConstants.uploadFilesToRagAPI, payload)
           if(response.status === 200){
             onUpload(uploadedFiles);
             toast.success("Files uploaded successfully");

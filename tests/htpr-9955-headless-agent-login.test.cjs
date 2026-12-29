@@ -9,7 +9,6 @@ async function headless() {
   const f = fixture();
   f.state.teams.push({ id: 'team-ops', title: 'Ops team' });
   f.state.ownBoards = [{ id: 501, title: 'Ops', name: 'ops-501', teamId: 'team-ops' }];
-  f.state.flagsOff.add('htpr-10287-device-login-unpin');
   const started = await f.request('request', LOGIN, CLI);
   assert.equal(started.status, 200, JSON.stringify(started.data));
   const poll = (overrides = {}) => f.request('token', { id: started.data.id, claimant: CLAIMANT, verifier: SECRET, ...overrides }, CLI);
@@ -29,16 +28,15 @@ test('a headless agent gets one approval link, then its token for the board the 
   assert.equal((await f.request('request-approve', { id, projectId: 501, agentName: 'Deploy bot' })).data.state, 'APPROVED');
   assert.equal(f.state.agents[0].displayName, 'Deploy bot');
   assert.equal(f.state.agents[0].members.create.projectId, 501);
-  assert.equal(f.state.agents[0].credentialTeamId, 'team-ops');
+  assert.equal(f.state.agents[0].credentialTeamId, null);
   assert.equal(f.state.boards.length, 0);
   const delivered = await poll();
   assert.deepEqual(delivered.data, { token: `agent-only-test-credential:${f.state.agents[0].id}`, boardUrl: 'https://app.hypertask.ai/projects/project-501' });
   assert.deepEqual((await poll()).data, delivered.data);
 });
 
-test('with the device unpin flag on the same login leaves the agent unpinned to any team', async () => {
+test('a headless login leaves the agent unpinned to any team', async () => {
   const { f, id } = await headless();
-  f.state.flagsOff.delete('htpr-10287-device-login-unpin');
   assert.equal((await f.request('request-approve', { id, projectId: 501, agentName: 'Deploy bot' })).status, 200);
   assert.equal(f.state.agents[0].credentialTeamId, null);
   assert.equal(f.state.agents[0].credentialTeamAccessBinding, null);

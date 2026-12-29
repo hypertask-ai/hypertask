@@ -8,6 +8,7 @@ import { requireRole } from '@/lib/mcp/agents/scopes';
 import { validateProjectAccess } from '@/lib/mcp/tasks/services';
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes';
 import { deleteTaskAttachmentFromS3 } from '@/lib/storage/uploadTaskAttachmentToS3';
+import type { AgentId, UserId } from "@/lib/ids";
 import type { AiSessionHandlerDependencies } from '@/lib/mcp/ai/sessionHandler';
 
 const sessionSelect = {
@@ -61,7 +62,7 @@ function serializeMessage(message: MessageRecord & { context?: Prisma.JsonValue 
 }
 
 async function accessibleSessionWhere(ctx: McpAuthContext, db: Pick<Prisma.TransactionClient, "project" | "task"> = prisma): Promise<Prisma.ChatSessionWhereInput> {
-  const contentScope = await chatContentScopeWhere({ userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }, db);
+  const contentScope = await chatContentScopeWhere({ userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope }, db);
   if (!ctx.agentId) return { userId: ctx.user.id, ...contentScope };
   const projects = await db.project.findMany({
     where: { status: 'Normal', ...getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope) },
@@ -82,8 +83,8 @@ export const aiSessionDependencies: AiSessionHandlerDependencies<McpAuthContext>
   validateAuth: validateMcpAuth,
   authorizeRead: async (ctx) => ctx.agentId ? requireRole(ctx, 'read') : null,
   authorizeWrite: async (ctx) => ctx.agentId ? requireRole(ctx, 'write') : null,
-  actorUserId: (ctx) => ctx.user.id,
-  actorAgentId: (ctx) => ctx.agentId,
+  actorUserId: (ctx) => ctx.user.id as UserId,
+  actorAgentId: (ctx) => ctx.agentId as AgentId | null,
   validateProject: async (userId, agentId, projectId, ctx) => {
     const result = await validateProjectAccess(projectId, userId, agentId, ctx.teamScope);
     return result.error
@@ -119,7 +120,7 @@ export const aiSessionDependencies: AiSessionHandlerDependencies<McpAuthContext>
       prisma.chatMessage.count({ where: { sessionId: id, session: where } }),
     ]);
     const readableContextIds = contextEnabled
-      ? await readableAgentChatContextIds(prisma, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }, messages)
+      ? await readableAgentChatContextIds(prisma, { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope }, messages)
       : new Set<string>();
     return session ? { session: { ...serializeSession(session), messages: messages.map((message) => serializeMessage(message, contextEnabled && readableContextIds.has(message.id))) }, total } : null;
   },

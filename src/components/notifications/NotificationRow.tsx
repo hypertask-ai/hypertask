@@ -8,6 +8,7 @@ import type { BoardAccessReceipt } from "@/lib/agents/boardAccessRequests/contra
 import { INotification, TRemoveFromInboxMode } from "@/models/model";
 import formatDateDifference from "@/utils/generateTime";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
+import type { CommentId, UserId } from "@/lib/ids";
 import { projectDisplayDate } from "@/lib/firstScreen/display";
 import dynamic from "next/dynamic";
 import type * as CommentProjection from "@/lib/firstScreen/comment";
@@ -125,7 +126,7 @@ const NotificationRow = (props: Props) => {
 
 const CreatedAtDesktop = ({ hidden = false }: { hidden?: boolean }) => {
     const { notification, isIbxSlctd } = useNotificationContext();
-    const snapshot = useFirstScreenSurface(notification.userId);
+    const snapshot = useFirstScreenSurface(notification.userId as UserId);
 
     return (
         <>
@@ -148,7 +149,7 @@ const CreatedAtDesktop = ({ hidden = false }: { hidden?: boolean }) => {
 
 const CreatedAtMobile = () => {
     const { notification, isIbxSlctd } = useNotificationContext();
-    const snapshot = useFirstScreenSurface(notification.userId);
+    const snapshot = useFirstScreenSurface(notification.userId as UserId);
     return (
         <div
             className={
@@ -194,7 +195,7 @@ function extractMentionSnippet(html: string, userId: string): string | null {
 
 export const NotificationContent = () => {
     const { notification } = useNotificationContext();
-    const snapshot = useFirstScreenSurface(notification.userId);
+    const snapshot = useFirstScreenSurface(notification.userId as UserId);
     return snapshot ? <SeededNotificationContent /> : <NotificationContentBody />;
 }
 
@@ -220,7 +221,7 @@ function notificationReason({ notification, projection, plain, formattedDueDate,
     if (notification.type === "AddedToFollowerInTask") return "Added you to followers and mentioned you";
     if (notification.type === "Mentioned") {
         if (!notification.commentId) return "Mentioned in";
-        const mention = renderCommentMentionSimple(notification.comment?.text ?? "", notification.userId, projection);
+        const mention = renderCommentMentionSimple(notification.comment?.text ?? "", notification.userId as UserId, projection);
         return flipMentionHierarchy ? mention : <>Mentioned in:&nbsp;{mention}</>;
     }
     if (notification.type === "Invited") return "Click or press ENTER to accept invitation";
@@ -263,7 +264,7 @@ function inboxRowFillDecor({
     const parts = buildInboxRowFillParts({
         commentText: commentLeads ? toPlain(commentText) : "",
         commentAuthor: notification.fromUser?.displayName ?? notification.fromAgent?.displayName ?? "",
-        commentId: commentLeads ? notification.commentId ?? null : null,
+        commentId: commentLeads ? notification.commentId as CommentId | undefined ?? null : null,
         latestCommentText: latestCommentText === toPlain(commentText) ? "" : latestCommentText,
         latestCommentAuthor: latestHumanComment?.creator?.displayName ?? "",
         descriptionText: toPlain(notification.task?.description_?.content ?? ""),
@@ -276,7 +277,7 @@ function inboxRowFillDecor({
         if (highlightComment && commentLeads && part.kind === "comment" && part.text === toPlain(commentText)) {
             const body = notification.type === "Comment"
                 ? projection ? projection.projectCommentPreview(commentText).text : renderCommentPreview(commentText)
-                : renderCommentMentionSimple(commentText, notification.userId, projection);
+                : renderCommentMentionSimple(commentText, notification.userId as UserId, projection);
             return { kind: part.kind, node: part.author ? <>{part.author}: {body}</> : body };
         }
         const text = part.author ? `${part.author}: ${clipInboxPreview(part.text)}` : clipInboxPreview(part.text);
@@ -286,7 +287,7 @@ function inboxRowFillDecor({
 
 const RowFillParts = ({ projection }: { projection?: typeof CommentProjection }) => {
     const { notification } = useNotificationContext();
-    const snapshot = useFirstScreenSurface(notification.userId);
+    const snapshot = useFirstScreenSurface(notification.userId as UserId);
     const plain = snapshot && projection ? projection.projectPlainText : convertToPlain;
     const dueDate = notification.task?.dueDate ? new Date(notification.task.dueDate) : null;
     const formattedDueDate = dueDate
@@ -314,7 +315,7 @@ const RowFillParts = ({ projection }: { projection?: typeof CommentProjection })
 
 export const NotificationContentBody = ({ projection }: { projection?: typeof CommentProjection }) => {
     const { notification, isIbxSlctd } = useNotificationContext();
-    const snapshot = useFirstScreenSurface(notification.userId);
+    const snapshot = useFirstScreenSurface(notification.userId as UserId);
     const plain = snapshot && projection ? projection.projectPlainText : convertToPlain;
     const flipMentionHierarchy = false;
     const dueDate = notification.task?.dueDate ? new Date(notification.task.dueDate) : null;
@@ -486,7 +487,7 @@ function renderCommentPreview(html: string) {
     return div.textContent?.trim() || convertToPlain(html);
 }
 
-export function renderCommentMentionSimple(html: string, currentUserId: string | number, projection?: typeof CommentProjection) {
+export function renderCommentMentionSimple(html: string, currentUserId: UserId, projection?: typeof CommentProjection) {
     if (projection) {
         const preview = projection.projectCommentPreview(html, currentUserId);
         return preview.mention ? <>{preview.mention.before}<span className="bg-mention-highlight text-mention-highlight" style={{ borderRadius: "4px", padding: "2px 4px" }}>@{preview.mention.name}</span>{preview.mention.after}</> : preview.text;

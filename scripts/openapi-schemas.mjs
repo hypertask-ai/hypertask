@@ -21,7 +21,6 @@ const REGISTRY = "src/lib/mcp/registry";
 const IDEMPOTENCY_READ = /\.get\(\s*["']Idempotency-Key["']\s*\)/i;
 const TASK_ID = ["common/task-identification", "createTaskIdentificationBaseSchema"];
 const LIST_QUERY = ["common/listQuery", "listQueryToolSchema"];
-const PAGE_NUMBERS = { limit: { type: "integer" }, offset: { type: "integer" } };
 const QUERY_METHODS = new Set(["GET", "DELETE", "HEAD"]);
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH"]);
 const TASK_REFERENCE = ["task_id", "ticket_number", "unique_index", "project_id"];
@@ -101,7 +100,7 @@ export const DECLARED_BODIES = {
   }),
   "POST /api/mcp/manager-leases": z.object({
     action: z.enum(["take", "renew", "release", "handoff", "status"]), operationId: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/).optional(),
-    session: z.string().optional(), grant: z.string().optional(), grantHash: z.string().optional(), ttlMinutes: z.number().optional(),
+    session: z.string().optional(), grant: z.string().optional(), grantHash: z.string().optional(), ttlMinutes: z.number().int().min(1).max(240).optional(),
   }),
   "PUT /api/mcp/projects/[projectId]/github": z.object({
     repositoryIds: z.array(z.string().regex(/^[1-9][0-9]{0,19}$/)).max(50), version: z.string().min(1).max(256).describe("The version returned by the matching GET"),
@@ -109,7 +108,7 @@ export const DECLARED_BODIES = {
   "POST /api/mcp/tasks/card-actions": z.object({ task_id: positiveId, project_id: positiveId, action: z.enum(["star", "inbox"]), active: z.boolean() }),
   "POST /api/mcp/time/delete": z.object({ entry_id: positiveId }),
   "POST /api/mcp/time/update": z.object({
-    entry_id: positiveId, minutes: z.number().int().min(1).max(1440).optional(), date: z.iso.date().optional(), note: z.string().optional(), timezone_offset_minutes: z.number().optional(),
+    entry_id: positiveId, minutes: z.number().int().min(1).max(1440).optional(), date: z.iso.date().optional(), note: z.string().optional(), timezone_offset_minutes: z.number().int().min(-840).max(840).optional(),
   }),
 };
 
@@ -147,10 +146,31 @@ const describeResponseNode = ({ zodSchema, jsonSchema }) => {
 
 export const operationKey = (method, route) => `${method} ${route.replace(/\[[^\]]+\]|\{[^}]+\}/g, "{}")}`;
 
+const DATABASE_INT_MAX = 2_147_483_647;
+const DATABASE_INT_MIN = -2_147_483_648;
+const PAGE_NUMBERS = { limit: { type: "integer", maximum: 100 }, offset: { type: "integer", maximum: DATABASE_INT_MAX } };
+const ENTRY_PAGE_NUMBERS = { "GET /api/mcp/ai/sessions": { offset: { type: "integer", maximum: 10_000 } } };
+const SCHEMA_KEYWORD = new Set(["items", "anyOf", "oneOf", "allOf"]);
+
+function capIntegerBounds(node) {
+  if (Array.isArray(node)) return node.map(capIntegerBounds);
+  if (!node || typeof node !== "object") return node;
+  const capped = Object.fromEntries(Object.entries(node).map(([key, child]) => {
+    if (key === "properties") return [key, Object.fromEntries(Object.entries(child).map(([name, property]) => [name, capIntegerBounds(property)]))];
+    return [key, SCHEMA_KEYWORD.has(key) ? capIntegerBounds(child) : child];
+  }));
+  if (capped.type !== "integer") return capped;
+  return {
+    ...capped,
+    ...(capped.minimum === Number.MIN_SAFE_INTEGER ? { minimum: DATABASE_INT_MIN } : {}),
+    ...(capped.maximum === Number.MAX_SAFE_INTEGER ? { maximum: DATABASE_INT_MAX } : {}),
+  };
+}
+
 function toJsonSchema(validator, options = {}) {
   const { $schema: _dialect, ...schema } = z.toJSONSchema(validator, { io: "input", unrepresentable: "any", reused: "inline", ...options });
   if (JSON.stringify(schema).includes('"#/')) throw new Error("A validator produced a local $ref that OpenAPI cannot resolve");
-  return schema;
+  return capIntegerBounds(schema);
 }
 
 const withoutDefaults = (properties) => Object.fromEntries(Object.entries(properties).map(([key, { default: _default, ...property }]) => [key, property]));
@@ -370,7 +390,7 @@ export function createSchemaReader(root) {
     if (names.size === 0) return [];
     const { id: _alias, ...taskId } = validatorSchema(TASK_ID).properties;
     const own = QUERY_VALIDATORS[entry] ? validatorSchema(QUERY_VALIDATORS[entry]).properties : {};
-    const sources = [own, validatorSchema(LIST_QUERY).properties, taskId, PAGE_NUMBERS, parsed];
+    const sources = [own, validatorSchema(LIST_QUERY).properties, taskId, ENTRY_PAGE_NUMBERS[entry] ?? {}, PAGE_NUMBERS, parsed];
     return [...names].sort().map((name) => {
       const { default: _default, description, ...schema } = sources.find((properties) => properties[name])?.[name] ?? { type: "string" };
       const shape = schema.type === "object" ? { content: { "application/json": { schema } } } : { schema };

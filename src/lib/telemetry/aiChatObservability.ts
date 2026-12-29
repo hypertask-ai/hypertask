@@ -46,17 +46,17 @@ export function redactAiCaptureProperties(
 
 export type AiChatTurnRecord = {
   event?: "$ai_generation" | "ai_chat_turn";
-  userId: UserId | number | null;
+  userId: UserId | null;
   feature?: string;
   costUsd?: number | null;
   promptId?: string;
   promptVersion?: string;
-  projectId?: ProjectId | number | null;
-  teamId?: TeamId | string | null;
+  projectId?: ProjectId | null;
+  teamId?: TeamId | null;
   teamAllowanceUsd?: number | null;
   teamAllowanceUsedUsd?: number | null;
-  taskId?: TaskId | number | null;
-  agentId?: AgentId | string | null;
+  taskId?: TaskId | null;
+  agentId?: AgentId | null;
   model: string;
   provider: string;
   traceId: string;
@@ -102,6 +102,8 @@ export function buildAiChatTurnCapture(
     properties.ht_error_class = turn.providerError?.errorClass ?? null;
     properties.ht_provider_status = turn.providerError?.statusCode ?? null;
     properties.ht_provider_error_type = turn.providerError?.providerErrorType ?? null;
+    properties.ht_provider_error_reason = turn.providerError?.providerErrorReason ?? null;
+    properties.ht_provider_error_path = turn.providerError?.providerErrorPath ?? null;
   } else if (turn.outcome === "cancelled") {
     httpStatus = 0;
   }
@@ -146,7 +148,7 @@ export async function recordAiChatTurn(turn: AiChatTurnRecord): Promise<void> {
 }
 
 export type AiChipRecord = {
-  userId: UserId | number;
+  userId: UserId;
   event: "shown" | "clicked" | "ignored" | "next_typed";
   surface: string;
   chipType: string;
@@ -155,8 +157,8 @@ export type AiChipRecord = {
   chipText?: string;
   typedText?: string;
   typedLength?: number;
-  projectId: ProjectId | number | null;
-  taskId: TaskId | number | null;
+  projectId: ProjectId | null;
+  taskId: TaskId | null;
 };
 
 export function buildAiChipCapture(chip: AiChipRecord, environment: string) {

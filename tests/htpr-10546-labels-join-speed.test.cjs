@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { loadEndpoint } = require("./task-route-loader.cjs");
 
 const call = async (handler, req) => {
   const result = { status: 0, body: null };
@@ -20,11 +21,11 @@ const common = {
 
 test("getByTask joins task labels", async () => {
   let captured;
-  const handler = loadModule("src/pages/api/labels/getByTask.ts", { ...common, "@/lib/prisma": { default: {
+  const handler = loadEndpoint("labels/getByTask", { ...common, "@/lib/prisma": { default: {
     task: { findFirst: async () => ({ id: 42 }) },
     taskLabel: { findMany: async (args) => { captured = args; return []; } },
-  } } }).default;
-  assert.equal((await call(handler, { query: { taskId: "42" } })).status, 200);
+  } } });
+  assert.equal((await call(handler, { method: "GET", query: { taskId: "42" } })).status, 200);
   assert.equal(captured.relationLoadStrategy, "join");
 });
 
@@ -46,10 +47,10 @@ const loadAssign = ({ existing, created }) => {
 };
 
 test("assignLabel joins create, reads once on add and returns updated labels", async () => {
-  const before = { id: 1, taskId: 42, labelId: 3, label: { id: 3, value: "Old" } };
-  const created = { id: 2, taskId: 42, labelId: 9, label: { id: 9, value: "New" } };
+  const before = { id: 1, taskId: 42, labelId: "3", label: { id: 3, value: "Old" } };
+  const created = { id: 2, taskId: 42, labelId: "9", label: { id: 9, value: "New" } };
   const { handler, seen } = loadAssign({ existing: [before], created });
-  const result = await call(handler, { body: { taskId: 42, labelId: 9 } });
+  const result = await call(handler, { body: { taskId: 42, labelId: "9" } });
   assert.equal(result.status, 200);
   assert.equal(seen.create.relationLoadStrategy, "join");
   assert.equal(seen.findMany, 1);
@@ -57,10 +58,10 @@ test("assignLabel joins create, reads once on add and returns updated labels", a
 });
 
 test("assignLabel reads once on remove and returns remaining labels", async () => {
-  const kept = { id: 1, taskId: 42, labelId: 3, label: { id: 3, value: "Kept" } };
-  const removed = { id: 2, taskId: 42, labelId: 9, label: { id: 9, value: "Removed" } };
+  const kept = { id: 1, taskId: 42, labelId: "3", label: { id: 3, value: "Kept" } };
+  const removed = { id: 2, taskId: 42, labelId: "9", label: { id: 9, value: "Removed" } };
   const { handler, seen } = loadAssign({ existing: [kept, removed], created: null });
-  const result = await call(handler, { body: { taskId: 42, labelId: 9 } });
+  const result = await call(handler, { body: { taskId: 42, labelId: "9" } });
   assert.equal(result.status, 200);
   assert.equal(seen.create, null);
   assert.equal(seen.findMany, 1);

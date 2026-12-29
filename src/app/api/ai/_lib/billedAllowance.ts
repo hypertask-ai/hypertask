@@ -10,6 +10,10 @@ export const RESERVATION_TTL_MS = 10 * 60 * 1000;
 export const GATEWAY_REPORT_DELAY_WINDOW_MS = 15 * 60 * 1000;
 export const BILLED_SNAPSHOT_MAX_AGE_MS = 15 * 60 * 1000;
 
+export function warnAllowanceFailure(step: string, error: unknown): void {
+  console.warn("[ai-allowance] operation failed", { step, errorName: error instanceof Error ? error.name : "unknown" });
+}
+
 export const finiteNonNegative = (value: unknown): number | null => {
   const parsed = typeof value === "string" ? Number(value) : value;
   return typeof parsed === "number" && Number.isFinite(parsed) && parsed >= 0
@@ -140,11 +144,7 @@ export type BilledCall = { teamId: TeamId | string; userId: UserId | number; res
 export type HoldReleaseReason = "finish" | "stop" | "error" | "eof" | "expiry" | "disconnect-end";
 
 export async function billedCostEnabled(userId: UserId | number | null): Promise<boolean> {
-  try {
-    return false;
-  } catch {
-    return false;
-  }
+  return false;
 }
 
 export function billedAllowancePeriod(kind: "month" | "day", period: string, now = Date.now()) {
@@ -177,7 +177,8 @@ export async function resolveBilledFunding(args: {
     if (funding.source === "managed" && (!funding.managedKeyId || !funding.managedKeyUpdatedAt)) return null;
     return { apiKey: funding.apiKey, provenance: funding.source === "managed"
       ? JSON.stringify([funding.source, funding.managedKeyId, funding.managedKeyUpdatedAt]) : funding.source };
-  } catch {
+  } catch (error) {
+    warnAllowanceFailure("billed funding lookup failed", error);
     return null;
   }
 }
@@ -191,7 +192,9 @@ async function alertBilledFallback(key: string, reason: string, ttlSeconds: numb
     await reportError({ source: "server", minimumOccurrences: 1,
       fingerprintKey: `${key}:${reason}`, message: `AI billed allowance uses estimate accounting; scope ${key}; reason ${reason}`,
       extra: { route: "/api/ai", stage: "billed-fallback" } });
-  } catch {}
+  } catch (error) {
+    warnAllowanceFailure("billed fallback alert failed", error);
+  }
 }
 
 const REFRESH_BILLED_SCRIPT = `
@@ -253,7 +256,8 @@ export async function effectiveAccountingSource(args: {
               String(values.visibleMicroUsd), String(values.systemMicroUsd), String(values.totalMicroUsd), String(Date.now()), String(billedAllowancePeriod(args.kind, args.period).ttlSeconds));
             outcome = Number(changed) === 1 ? "refreshed" : Number(changed) === -1 ? "funding-changed" : "superseded";
           }
-        } catch {
+        } catch (error) {
+          warnAllowanceFailure("billed report refresh failed", error);
           if (!usable()) await alertBilledFallback(key, "report-failed", period.ttlSeconds);
         } finally {
           await redis.eval(`
@@ -276,7 +280,8 @@ return 0
       visible: Number(saved.visible) + direct.visibleMicroUsd,
       system: Number(saved.system) + direct.systemMicroUsd,
       total: Number(saved.total) + direct.totalMicroUsd };
-  } catch {
+  } catch (error) {
+    warnAllowanceFailure("billed snapshot read failed", error);
     await alertBilledFallback(key, "redis-unavailable", period.ttlSeconds);
     return fallback;
   }

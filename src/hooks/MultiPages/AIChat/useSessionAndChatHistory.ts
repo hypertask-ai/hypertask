@@ -1,5 +1,5 @@
 import { currentUserAtom, composeTaskChatIntroAtom, composeTaskSkillFollowupAtom, currentProjectAtom, fullScreenChatScopeAtom } from "@/store";
-import type { ApiResponse } from "@/utils/axiosClient";
+import type { ApiResponse } from "@/lib/api/httpClient";
 import {
   AI_Chat_API,
   type TAllChatSessionsResponse,
@@ -13,6 +13,7 @@ import { usePathname } from "next/navigation";
 import { usePagedChatHistory } from "./usePagedChatHistory";
 import { useDockedChatScope } from "./useDockedChatScope";
 import { chatNavigationKey, initialChatSessionId } from "@/lib/aiChat/chatNavigationState";
+import type { ProjectId, TaskId } from "@/lib/ids";
 import { useChatSessionSelection } from "./useChatSessionSelection";
 
 const createDemoSession = (user: IUser): IChatSession => {
@@ -67,7 +68,7 @@ export const useSessionAndChatHistory = (
     else scopedBoardId = dockedScope === "all" ? undefined : dockedScope;
   }
   nameBoardRef.current = scopedBoardId;
-  const navigationScope = chatNavigationKey(currentUser?.id, manualChat ? undefined : scopedBoardId, followsTaskNavigation ? undefined : taskId, pathname?.startsWith("/chat"));
+  const navigationScope = chatNavigationKey(currentUser?.id, manualChat ? undefined : scopedBoardId as ProjectId | undefined, followsTaskNavigation ? undefined : taskId as TaskId | undefined, pathname?.startsWith("/chat"));
   const navigationKey = (!isDemo) && navigationScope ? `${navigationScope}${manualChat ? `.team.${teamKey ?? "none"}` : ""}` : null;
   const [activeSession, setActiveSession] = useChatSessionSelection(`${navigationKey ?? "legacy"}:${followsTaskNavigation ? selectionScope : ""}`, pinnedSessionId ? null : navigationKey, !hasExplicitTask, pinnedSessionId);
   useEffect(() => {
@@ -520,7 +521,7 @@ export const useSessionAndChatHistory = (
         if (taskId === undefined) {
           if (taskScopedHistory) return;
           if (navigationKey && sessions.some((session) => session.id === activeSession)) return;
-          setActiveSession(initialChatSessionId(sessions, activeSession, preserveSessionSelection, navigationKey, scopedBoardId));
+          setActiveSession(initialChatSessionId(sessions, activeSession, preserveSessionSelection, navigationKey, scopedBoardId as ProjectId | undefined));
           return;
         }
 

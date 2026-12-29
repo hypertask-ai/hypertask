@@ -1,11 +1,11 @@
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
 import { type ToolSet } from "ai";
-import type { AgentId, UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import { withAdoptedAgentMutationLease } from "@/lib/mcp/tasks/agentMutationLeaseAdoption";
 import prisma from "@/lib/prisma";
 import { findTaskByIdentifier, validateTaskIdentifier, TaskIdentifierAmbiguityError } from "@/lib/mcp/tasks/resolveTask";
-import { type ToolTaskIdentifierInput, decideTaskIdentifierMatch } from "@/app/api/ai/chat/stream/bulkTools";
+import { type TaskIdentifierMatch, type ToolTaskIdentifierInput, decideTaskIdentifierMatch } from "@/app/api/ai/chat/stream/bulkTools";
 import { ToolExecutionRecorder, ToolStartRecorder, AuthedUser } from "@/lib/ai/chatStream/types";
 import { errorMessage } from "@/lib/ai/chatStream/errors";
 import { refuseReadAgentToolCall } from "@/lib/ai/tools/readAgentGate";
@@ -14,7 +14,7 @@ export function trackToolSetExecutions(
   tools: ToolSet,
   recordToolExecution: ToolExecutionRecorder,
   recordToolStart?: ToolStartRecorder,
-  leaseActor: { agentId: AgentId | string; userId: UserId | number } | null = null
+  leaseActor: { agentId: AgentId; userId: UserId } | null = null
 ) {
   for (const [name, rawTool] of Object.entries(tools)) {
     const trackedTool = rawTool as {
@@ -96,10 +96,20 @@ export type ResolveTaskForToolResult =
   | { task: ResolvedToolTask; error?: never }
   | { task: null; error?: string };
 
+type RawToolTaskIdentifierInput = Omit<ToolTaskIdentifierInput, "task_id" | "project_id"> & {
+  task_id?: number;
+  project_id?: number;
+};
+
 export async function resolveTaskForTool(
   user: AuthedUser,
-  input: ToolTaskIdentifierInput
+  input: RawToolTaskIdentifierInput
 ): Promise<ResolveTaskForToolResult> {
+  function settledValue<T>(result: PromiseSettledResult<T>): T {
+    if (result.status === "rejected") throw result.reason;
+    return result.value;
+  }
+
   const ticketNumber = input.ticket_number?.trim();
   const hasTaskId = input.task_id != null;
   const hasTicketNumber = Boolean(ticketNumber);
@@ -128,26 +138,30 @@ export async function resolveTaskForTool(
     }
 
     try {
-      const ticketMatch = ticketNumber
-        ? await findTaskByIdentifier(user, {
-          ticket_number: ticketNumber,
-          ...(hasProjectId ? { project_id: input.project_id } : {}),
-        })
-        : null;
-      const taskMatch = hasTaskId
-        ? await findTaskByIdentifier(user, {
-          task_id: input.task_id,
-          ...(hasProjectId ? { project_id: input.project_id } : {}),
-        })
-        : null;
+      const [ticketMatchResult, taskMatchResult] = await Promise.allSettled([
+        ticketNumber
+          ? findTaskByIdentifier(user, {
+            ticket_number: ticketNumber,
+            ...(hasProjectId ? { project_id: input.project_id } : {}),
+          })
+          : Promise.resolve(null),
+        hasTaskId
+          ? findTaskByIdentifier(user, {
+            task_id: input.task_id,
+            ...(hasProjectId ? { project_id: input.project_id } : {}),
+          })
+          : Promise.resolve(null),
+      ]);
+      const ticketMatch = settledValue(ticketMatchResult) as TaskIdentifierMatch | null;
+      const taskMatch = settledValue(taskMatchResult) as TaskIdentifierMatch | null;
       const unscopedTaskMatch =
         hasTaskId && hasProjectId && !taskMatch
-          ? await findTaskByIdentifier(user, { task_id: input.task_id })
+          ? await findTaskByIdentifier(user, { task_id: input.task_id }) as TaskIdentifierMatch | null
           : null;
       const decision = decideTaskIdentifierMatch({
-        taskId: hasTaskId ? input.task_id : undefined,
+        taskId: hasTaskId ? input.task_id as TaskId | undefined : undefined,
         ticketNumber,
-        projectId: hasProjectId ? input.project_id : undefined,
+        projectId: hasProjectId ? input.project_id as ProjectId | undefined : undefined,
         taskMatch,
         ticketMatch,
         unscopedTaskMatch,

@@ -23,6 +23,7 @@ export const CORE_CHAT_TOOL_NAMES = [
   "hypertask_unassign_user",
   "hypertask_inbox_archive",
   "hypertask_inbox_unarchive",
+  "hypertask_show_ticket_rows",
   "rag_retrieval",
   "web_search",
   "search_help_docs",

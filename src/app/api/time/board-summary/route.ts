@@ -1,6 +1,7 @@
 import { boardTimeSummary } from "@/lib/timeTracking";
 import { NextRequest, NextResponse } from "next/server";
 import { getTimeRequestUser, parseTaskId } from "../_lib";
+import type { ProjectId } from "@/lib/ids";
 
 export async function GET(request: NextRequest) {
   const auth = await getTimeRequestUser(request);
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const summary = await boardTimeSummary(auth.userId, projectId);
+  const summary = await boardTimeSummary(auth.userId, projectId as ProjectId);
   if (!summary) {
     return NextResponse.json(
       { success: false, error: "Board not found or access denied" },

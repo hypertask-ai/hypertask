@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { getJsonWithResponse, postJsonWithResponse } from "@/lib/httpClient";
 import { type BoardTasksPayload, BOARD_TASKS_KEY, hydrateBoardSections, hydrateBoardWithPayload, isBoardPayloadHydrated } from "@/lib/firstScreen/boardPayload";
 export { type BoardTasksPayload, BOARD_TASKS_KEY, hydrateBoardSections, hydrateBoardWithPayload, isBoardPayloadHydrated } from "@/lib/firstScreen/boardPayload";
@@ -106,8 +107,8 @@ export const fetchBoardTasks = async (
     markBoardReadinessPhase("boardRequestStart", readinessTraceScope)
     const earlyPayload = await consumeEarlyBoardBootstrap<BoardTasksPayload>(
         "boardTasks",
-        userId,
-        projectId,
+        userId as UserId,
+        projectId as ProjectId,
     )
     if (isBoardTasksPayload(earlyPayload)) {
         markBoardReadinessPhase("boardRequestFinish", readinessTraceScope)
@@ -140,10 +141,10 @@ export const fetchBoardTasks = async (
 }
 
 export const prefetchBoard = async (queryClient:any, projectId:number, userId:number):Promise<void> => {
-    if (isBoardTasksPayload(queryClient.getQueryData(BOARD_TASKS_KEY(projectId, userId)))) return
+    if (isBoardTasksPayload(queryClient.getQueryData(BOARD_TASKS_KEY(projectId as ProjectId, userId as UserId)))) return
     try {
         await queryClient.prefetchQuery({
-            queryKey: BOARD_TASKS_KEY(projectId, userId),
+            queryKey: BOARD_TASKS_KEY(projectId as ProjectId, userId as UserId),
             queryFn: () => fetchBoardTasks(projectId, userId),
             staleTime: 1000 * 60 * 5,
         })
@@ -185,7 +186,7 @@ export const loadBoardIntoCache = async (queryClient:any, projectId:number, user
     const existing = allData.updatedProjects[idx]
     if (isBoardPayloadHydrated(existing)) return existing
 
-    const warm = queryClient.getQueryData(BOARD_TASKS_KEY(projectId, userId))
+    const warm = queryClient.getQueryData(BOARD_TASKS_KEY(projectId as ProjectId, userId as UserId))
     const boardPayload = isBoardTasksPayload(warm) ? warm : await fetchBoardTasks(projectId, userId)
     return patchProjectIntoCache(queryClient, projectId, boardPayload, userId)
 }
@@ -215,8 +216,8 @@ export const getAllProjects = async(
     const earlyProjectsPayload = Number.isFinite(targetId)
       ? await consumeEarlyBoardBootstrap<IProject[]>(
           "projectsAll",
-          user.id,
-          targetId,
+          user.id as UserId,
+          targetId as ProjectId,
         )
       : undefined
     const earlyProjects = Array.isArray(earlyProjectsPayload)

@@ -41,7 +41,10 @@ const prefetchPreview = (src: string) => {
   if (oembedRequests.has(cacheKey)) return;
 
   const request = loadFigmaPreview(figmaUrl, readPreviewScope(), readPreviewScope).catch(
-    (): FigmaPreviewData => ({}),
+    (error: unknown): FigmaPreviewData => {
+      console.warn("[figma-embed] Could not prefetch the Figma preview", error instanceof Error ? error.name : "unknown");
+      return {};
+    },
   );
   oembedRequests.set(cacheKey, request);
   const clearSettled = () => {

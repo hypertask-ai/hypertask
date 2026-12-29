@@ -1,16 +1,10 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const path = require('node:path');
 require('tsx/cjs');
+require('./helpers/register-server-only.cjs');
+const { stubModule } = require('./helpers/loadModule.cjs');
 process.env.SESSION_SECRET = 'disposable-inbox-document-test-secret';
-const root = path.resolve(__dirname, '..');
-const mock = (name, exports) => {
-  const id = name.startsWith('src/') ? path.join(root, name) : require.resolve(name);
-  require.cache[id] = { id, filename: id, loaded: true, exports };
-};
-const Module = require('node:module');
-const originalLoad = Module._load;
-Module._load = function (id, ...args) { return id === 'server-only' ? {} : originalLoad.call(this, id, ...args); };
+const mock = (name, exports) => stubModule({ after() {} }, name, exports);
 let cookies = {}, listFirst, logsFailures, requestHeaders, calls, response, delay, fail, drafts, access;
 const user = { id: 985, uid: 'qa', displayName: 'QA', email: 'qa@example.invalid', stripe_customer_id: 'billing-secret',
   UserSetting: { id: 1, onboardingTourStatus: true, snippets: 'private-settings' } };
@@ -20,11 +14,12 @@ mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 9
   isFeatureEnabled: async (key, id) => { assert.equal(id, 985);
     if (key === 'htpr-11139-board-document-listed-fields') return logsFailures;
     assert.equal(key, 'htpr-10737-inbox-list-first'); return listFirst; } });
-mock('src/utils/controllers/notifications/getAll.ts', { __esModule: true, default: async id => {
+const notificationReads = { __esModule: true, default: async id => {
   calls.push(['notifications', id]); if (fail) throw Error('read failed');
   if (delay) await new Promise(resolve => setTimeout(resolve, delay)); return response;
-} });
-mock('src/utils/controllers/notifications/getAllWithDecisions.ts', require.cache[path.join(root, 'src/utils/controllers/notifications/getAll.ts')].exports);
+} };
+mock('src/utils/controllers/notifications/getAll.ts', notificationReads);
+mock('src/utils/controllers/notifications/getAllWithDecisions.ts', notificationReads);
 mock('src/utils/controllers/notifications/getAccessibleProjectIds.ts', { getInboxAccessibleProjectIds: async id => { calls.push(['access', id]); return access; } });
 mock('src/utils/controllers/drafts/getUserDrafts.ts', { __esModule: true, default: async id => { calls.push(['drafts', id]); return drafts; } });
 mock('src/utils/controllers/users/fetch_preferences.ts', { fetchUserPreferenceController: async id => {

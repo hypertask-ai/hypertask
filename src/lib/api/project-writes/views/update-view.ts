@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { z } from "zod";
 import { taskWriteRoute } from "@/lib/api/task-writes/route";
 import { viewWriteJson } from "./response";
@@ -32,7 +33,7 @@ const route = taskWriteRoute({
   schema: z.custom<Record<string, any>>(() => true),
   validationMessage: "Missing required information",
   allowNullBody: true,
-  prepare: session => loadSessionUserRecord(session.userId),
+  prepare: session => loadSessionUserRecord(session.userId as UserId),
   operation: async (body, currentUser) => {
     const req = { body };
     const userId = currentUser.id;
@@ -136,7 +137,7 @@ const route = taskWriteRoute({
           where: { id: { in: ids }, project_view: { projectId } },
           data,
         });
-        broadcastBoardChange(projectId, { originUserId: userId });
+        broadcastBoardChange(projectId, { originUserId: userId as UserId });
         return viewWriteJson(await getProjectView(projectId, userId), 200);
       }
       const mutateView = <T>(
@@ -162,7 +163,7 @@ const route = taskWriteRoute({
             data: { board_layout: boardLayout, lastUsedAt: new Date() },
           });
         });
-        broadcastBoardChange(projectId, { originUserId: userId });
+        broadcastBoardChange(projectId, { originUserId: userId as UserId });
         return viewWriteJson({ viewId, board_layout: boardLayout }, 200);
       }
       const projectView = await prisma.project_View.upsert({
@@ -234,7 +235,7 @@ const route = taskWriteRoute({
         }
       );
 
-      await prisma.view_Last_Used.upsert({
+      const lastUsedWrite = prisma.view_Last_Used.upsert({
         create: {
           userId: updatedView.userId,
           viewId: viewId,
@@ -251,7 +252,7 @@ const route = taskWriteRoute({
         },
       });
 
-      const updatedUserProjectView = await prisma.user_Project_View.upsert({
+      const userProjectViewWrite = prisma.user_Project_View.upsert({
         create: {
           userId: userId,
           project_view_id: projectView.id,
@@ -265,6 +266,7 @@ const route = taskWriteRoute({
           },
         },
       });
+      const [, updatedUserProjectView] = await Promise.all([lastUsedWrite, userProjectViewWrite]);
       if (updatedUserProjectView.unsavedViewId)
         await prisma.view.delete({
           where: {
@@ -284,7 +286,7 @@ const route = taskWriteRoute({
         "🚀 ~ consthandler:NextApiHandler= ~ project_view_updated:",
         project_view_updated
       );
-      broadcastBoardChange(viewProjectId, { originUserId: userId });
+      broadcastBoardChange(viewProjectId as ProjectId, { originUserId: userId as UserId });
 
       return viewWriteJson(project_view_updated, 200);
     } catch (error) {

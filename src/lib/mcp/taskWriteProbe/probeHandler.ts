@@ -1,4 +1,4 @@
-import { parseUserId, type UserId } from "@/lib/ids";
+import { parseUserId, type AgentId, type UserId } from "@/lib/ids";
 import type { McpAuthContext } from "@/lib/mcp/auth/types";
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
 import { NextRequest, NextResponse } from 'next/server'
@@ -32,7 +32,7 @@ export function createTaskWriteProbeHandler(deps: TaskWriteProbeHandlerDeps) {
     }
 
     await prepareAgentScope(userId.value, ctx.agentId)
-    const result = await deps.runProbe(userId.value, { agentId: ctx.agentId, teamScope: ctx.teamScope })
+    const result = await deps.runProbe(userId.value, { agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope })
 
     const body =
       result.status === 'healthy'

@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { UserId, ProjectId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { readThemeVisibility } from "@/lib/themeVisibilityServer";
 import { availableThemeOptions, normalizeThemePreference } from "@/lib/themePreferences";
@@ -6,17 +6,18 @@ import setMemberRole from "@/utils/controllers/projects/setMemberRole";
 import { notificationCategories, notificationCellValue, updateNotificationMatrix } from "@/utils/controllers/notifications/updateNotificationMatrix";
 import { broadcastBoardChange } from "@/lib/realtime/server";
 import { assertSettingPage, isTeamSettingChange, type SettingChange, type SettingProposal, type SettingsScope, type SettingValue } from "./catalog";
+import { settledValue } from "./settledReads";
 import { applyTeamSettingChange, readTeamSettingChange, readTeamSettingsPage } from "./team";
-import { applyTeamArea, readTeamArea, readTeamAreaPage } from "./teamAreas";
+import { applyTeamArea, readTeamArea, readTeamAreaPage, readTeamAreaState } from "./teamAreas";
 
 export class SettingChangeRejectedError extends Error {}
 
-export async function readSettingsPage(userId: UserId | number, scope: SettingsScope) {
+export async function readSettingsPage(userId: UserId, scope: SettingsScope) {
   if (scope.section === "appearance") {
     const [graphite2, rounded, visibility] = await Promise.all([
       Promise.resolve(false),
       Promise.resolve(false),
-      readThemeVisibility(userId),
+      readThemeVisibility(userId as UserId),
     ]);
     return { theme: normalizeThemePreference(scope.theme, true, visibility.restore || graphite2, visibility.restore) ?? "system", options: availableThemeOptions(rounded, graphite2, visibility) };
   }
@@ -36,35 +37,39 @@ export async function readSettingsPage(userId: UserId | number, scope: SettingsS
   }
   if (scope.section === "members" || scope.section === "board-members") {
     if (!scope.projectId) throw new Error("Select a board first.");
-    const project = await prisma.project.findFirst({
-      relationLoadStrategy: "join",
-      where: {
-        id: scope.projectId,
-        status: { not: "Deleted" },
-        OR: [{ ownerId: userId }, { members: { some: { userId, agentId: null, status: "Accepted" } } }],
-      },
-      select: {
-        title: true,
-        ownerId: true,
-        members: {
-          where: { agentId: null, status: "Accepted" },
-          select: { userId: true, role: true, user: { select: { displayName: true, email: true } } },
+    const [projectRead, teamRead] = await Promise.allSettled([
+      prisma.project.findFirst({
+        relationLoadStrategy: "join",
+        where: {
+          id: scope.projectId,
+          status: { not: "Deleted" },
+          OR: [{ ownerId: userId }, { members: { some: { userId, agentId: null, status: "Accepted" } } }],
         },
-      },
-    });
+        select: {
+          title: true,
+          ownerId: true,
+          members: {
+            where: { agentId: null, status: "Accepted" },
+            select: { userId: true, role: true, user: { select: { displayName: true, email: true } } },
+          },
+        },
+      }),
+      readTeamSettingsPage(userId as UserId, scope),
+    ]);
+    const project = settledValue(projectRead);
     if (!project) throw new Error("Board not found or access denied.");
-    return { board: project.title, ownerId: project.ownerId, canChangeRoles: project.ownerId === userId, members: project.members, ...(await readTeamSettingsPage(userId, scope)) };
+    return { board: project.title, ownerId: project.ownerId, canChangeRoles: project.ownerId === userId, members: project.members, ...settledValue(teamRead) };
   }
-  const teamPage = await readTeamAreaPage(userId, scope);
+  const teamPage = await readTeamAreaPage(userId as UserId, scope);
   if (teamPage) return teamPage;
   return { manualOnly: true };
 }
 
-export async function readSettingChange(userId: UserId | number, scope: SettingsScope, change: SettingChange, destination: SettingValue = change.value) {
+export async function readSettingChange(userId: UserId, scope: SettingsScope, change: SettingChange, destination: SettingValue = change.value) {
   assertSettingPage(scope, change);
-  if (isTeamSettingChange(change)) return readTeamSettingChange(userId, scope, change);
+  if (isTeamSettingChange(change)) return readTeamSettingChange(userId as UserId, scope, change);
   if (change.kind === "theme") {
-    const [graphite2, visibility] = await Promise.all([Promise.resolve(false), readThemeVisibility(userId)]);
+    const [graphite2, visibility] = await Promise.all([Promise.resolve(false), readThemeVisibility(userId as UserId)]);
     if (!visibility.restore && graphite2 && (["graphite", "dia", "rounded"].includes(String(destination)) || (destination === "system" && change.value === "system"))) {
       throw new Error("Theme is not available for your account.");
     }
@@ -90,7 +95,7 @@ export async function readSettingChange(userId: UserId | number, scope: Settings
       value: notificationCellValue(settings.notificationMatrix, settings.notificationPreference ?? "all", change.category, change.channel),
     };
   }
-  if (change.kind === "team-area") return readTeamArea(userId, scope, change);
+  if (change.kind === "team-area") return readTeamArea(userId as UserId, scope, change);
   const page = await readSettingsPage(userId, scope);
   if (!("canChangeRoles" in page) || !page.canChangeRoles) throw new Error("Only the board owner can change member roles. Open Board settings, Members.");
   if (change.targetUserId === userId || change.targetUserId === page.ownerId) throw new Error("You cannot change your own role or the board owner's role.");
@@ -105,9 +110,21 @@ export async function applySettingChange(proposal: SettingProposal, undo: boolea
   const scope = { ...proposal.scope, ...(currentTheme ? { theme: currentTheme } : {}) };
   const expected = undo ? proposal.after : proposal.before;
   const next = undo ? proposal.before : proposal.after;
-  const current = await readSettingChange(proposal.userId, scope, proposal.change, next);
-  if (current.value !== expected) throw new SettingChangeRejectedError("This setting changed since the preview. Ask for a fresh proposal.");
   const change = proposal.change;
+  const receipt = operation
+    ? { id: operation.id, userId: proposal.userId as UserId, proposalId: proposal.id, action: operation.action }
+    : undefined;
+  if (change.kind === "team-area") {
+    assertSettingPage(scope, change);
+    const current = await readTeamAreaState(proposal.userId as UserId, scope, change);
+    if (current.value !== expected) throw new SettingChangeRejectedError("This setting changed since the preview. Ask for a fresh proposal.");
+    const snapshot = await applyTeamArea(proposal.userId as UserId, scope, change, expected as boolean, next as boolean, receipt, undo ? proposal.columnVisibilitySnapshot : undefined, current);
+    if (snapshot) proposal.columnVisibilitySnapshot = snapshot;
+    if (change.area === "column" && scope.projectId) void broadcastBoardChange(scope.projectId as ProjectId, { originUserId: proposal.userId as UserId });
+    return {};
+  }
+  const current = await readSettingChange(proposal.userId, scope, change, next);
+  if (current.value !== expected) throw new SettingChangeRejectedError("This setting changed since the preview. Ask for a fresh proposal.");
   if (isTeamSettingChange(change)) {
     if (!operation) throw new Error("Team changes need a recorded operation.");
     await applyTeamSettingChange({ ...proposal, change }, scope, undo, operation);
@@ -117,17 +134,8 @@ export async function applySettingChange(proposal: SettingProposal, undo: boolea
     if (next === "rounded") throw new Error("Material theme is not available for your account.");
     return { theme: next as SettingsScope["theme"] };
   }
-  const receipt = operation
-    ? { id: operation.id, userId: proposal.userId, proposalId: proposal.id, action: operation.action }
-    : undefined;
   if (change.kind === "notification") {
     await updateNotificationMatrix(proposal.userId, { category: change.category, channel: change.channel, expected: expected as boolean, value: next as boolean }, receipt);
-    return {};
-  }
-  if (change.kind === "team-area") {
-    const snapshot = await applyTeamArea(proposal.userId, scope, change, expected as boolean, next as boolean, receipt, undo ? proposal.columnVisibilitySnapshot : undefined);
-    if (snapshot) proposal.columnVisibilitySnapshot = snapshot;
-    if (change.area === "column" && scope.projectId) void broadcastBoardChange(scope.projectId, { originUserId: proposal.userId });
     return {};
   }
   const result = await setMemberRole(proposal.userId, scope.projectId!, change.targetUserId, next as "Admin" | "Member", expected as "Admin" | "Member", receipt);
@@ -135,6 +143,6 @@ export async function applySettingChange(proposal: SettingProposal, undo: boolea
     const message = (result.json as { message?: string }).message ?? "Could not change member role";
     throw result.status < 500 ? new SettingChangeRejectedError(message) : new Error(message);
   }
-  void broadcastBoardChange(scope.projectId!, { originUserId: proposal.userId });
+  void broadcastBoardChange(scope.projectId as ProjectId, { originUserId: proposal.userId as UserId });
   return {};
 }

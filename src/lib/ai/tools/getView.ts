@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
@@ -60,8 +61,8 @@ export function createGetViewTool(context: ToolContext) {
         }
 
         const hasAccess = await assertAccessibleProject(
-          user.id,
-          view.project_view.project.id
+          user.id as UserId,
+          view.project_view.project.id as ProjectId
         );
         if (!hasAccess) {
           return {

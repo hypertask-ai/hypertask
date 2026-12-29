@@ -2,6 +2,7 @@ import Tooltip from "@/components/Common/Tooltip";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { ITask } from "@/models/model";
+import type { ProjectId } from "@/lib/ids";
 import { currentUserAtom, tasksPlayListAtom } from "@/store";
 import Link from "next/link";
 import { useMemo } from "react";
@@ -78,7 +79,7 @@ const DescriptionSubTask = () => {
                     if (event.defaultPrevented || shouldFollowLinkNatively(event) ||
                         !currentUser?.id || authenticatedUserId !== currentUser.id) return;
                     if (openCachedTaskDetail({
-                      queryClient, accountId: currentUser.id, projectId: currentTask.projectId,
+                      queryClient, accountId: currentUser.id, projectId: currentTask.projectId as ProjectId,
                       uniqueIndex: task.uniqueIndex, task, href: event.currentTarget.getAttribute("href")!,
                     })) event.preventDefault();
                   }}

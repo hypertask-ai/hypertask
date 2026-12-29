@@ -53,7 +53,7 @@ export class ProjectAccessError extends Error {
   }
 }
 
-export async function loadCustomInstructionText(projectId: ProjectId | number) {
+export async function loadCustomInstructionText(projectId: ProjectId) {
   const instruction = await prisma.aI_Custom_Instructions.findFirst({
     where: { projectId },
     select: { customInstruction: true },
@@ -61,7 +61,7 @@ export async function loadCustomInstructionText(projectId: ProjectId | number) {
   return instruction?.customInstruction ?? "";
 }
 
-export async function assertProjectAccess(userId: UserId | number, projectId: ProjectId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null, db: Pick<Prisma.TransactionClient, "project"> = prisma) {
+export async function assertProjectAccess(userId: UserId, projectId: ProjectId, agentId?: AgentId | null, teamScope?: AgentTokenTeamScope | null, db: Pick<Prisma.TransactionClient, "project"> = prisma) {
   const project = await db.project.findFirst({
     where: {
       id: projectId,
@@ -79,28 +79,28 @@ export async function assertProjectAccess(userId: UserId | number, projectId: Pr
 
 export async function withScopedProjectWrite<T>(
   principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal,
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   write: (db: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
   if (principal.teamScope == null) return write(prisma);
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId} FOR UPDATE`;
-    await assertProjectAccess(principal.userId, projectId, principal.agentId, principal.teamScope, tx);
+    await assertProjectAccess(principal.userId as UserId, projectId, principal.agentId as AgentId | null | undefined, principal.teamScope, tx);
     return write(tx);
   });
 }
 
 export async function uploadCustomInstructionFiles(args: {
-  userId: UserId | number;
-  projectId: ProjectId | number;
-  teamId?: TeamId | string | null;
+  userId: UserId;
+  projectId: ProjectId;
+  teamId?: TeamId | null;
   urls: string[];
 }) {
   const project = await assertProjectAccess(args.userId, args.projectId);
-  const teamId = project.teamId || "";
+  const teamId = project.teamId as TeamId | null || "" as TeamId;
   const gatewayTags: AiGatewayTags = {
     teamId,
-    projectId: project.id,
+    projectId: project.id as ProjectId,
     userId: args.userId,
   };
   const uniqueUrls = Array.from(new Set(args.urls.filter(Boolean)));
@@ -109,7 +109,7 @@ export async function uploadCustomInstructionFiles(args: {
     "openai",
     undefined,
     {
-      projectId: project.id,
+      projectId: project.id as ProjectId,
       userId: args.userId,
     }
   );
@@ -123,8 +123,8 @@ export async function uploadCustomInstructionFiles(args: {
         gatewayTags,
         {
           userId: args.userId,
-          teamId: project.teamId,
-          projectId: project.id,
+          teamId: project.teamId as TeamId | null,
+          projectId: project.id as ProjectId,
         }
       );
       const rows = buildCustomInstructionFileRows({
@@ -160,8 +160,8 @@ export async function uploadCustomInstructionFiles(args: {
 }
 
 export async function deleteCustomInstructionFile(args: {
-  userId: UserId | number;
-  projectId: ProjectId | number;
+  userId: UserId;
+  projectId: ProjectId;
   sourceUrl: string;
   fileIdToRemove?: number | null;
 }) {
@@ -192,11 +192,11 @@ export async function deleteCustomInstructionFile(args: {
 }
 
 export async function retrieveCustomInstructionFileContext(args: {
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   prompt: string;
   principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal;
 }) {
-  if (args.principal?.teamScope != null) await assertProjectAccess(args.principal.userId, args.projectId, args.principal.agentId, args.principal.teamScope);
+  if (args.principal?.teamScope != null) await assertProjectAccess(args.principal.userId as UserId, args.projectId, args.principal.agentId as AgentId | null | undefined, args.principal.teamScope);
   let boardMemoryEnabled = false;
   try {
     const configRows = await listCustomInstructionFileRows({
@@ -207,7 +207,8 @@ export async function retrieveCustomInstructionFileContext(args: {
     boardMemoryEnabled = configRows.some(
       (row) => row.source === BOARD_MEMORY_CONFIG_SOURCE
     );
-  } catch {
+  } catch (error) {
+    console.warn("[customInstructions] Could not load the board memory setting", error instanceof Error ? error.name : "unknown");
   }
   const rows = await searchCustomInstructionFiles({
     projectId: args.projectId,
@@ -233,9 +234,9 @@ async function extractCustomInstructionText(
   gatewayApiKey?: string,
   gatewayTags?: AiGatewayTags,
   usageContext?: {
-    userId: UserId | number;
-    teamId?: TeamId | string | null;
-    projectId?: ProjectId | number | null;
+    userId: UserId;
+    teamId?: TeamId | null;
+    projectId?: ProjectId | null;
   }
 ) {
   const fileName = getFileNameFromUrl(url);
@@ -285,9 +286,9 @@ async function extractBinaryDocumentTextWithOpenAI(
   gatewayApiKey?: string,
   gatewayTags?: AiGatewayTags,
   usageContext?: {
-    userId: UserId | number;
-    teamId?: TeamId | string | null;
-    projectId?: ProjectId | number | null;
+    userId: UserId;
+    teamId?: TeamId | null;
+    projectId?: ProjectId | null;
   }
 ) {
   if (!gatewayApiKey && !isAiGatewayEnabled()) {
@@ -302,7 +303,7 @@ async function extractBinaryDocumentTextWithOpenAI(
     { type: "text", text: `${prompt}\n\nFile: ${fileName}` },
     { type: "file", mediaType, data: new URL(url) },
   ];
-  const loadedContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ projectId: usageContext?.projectId ?? gatewayTags?.projectId, userId: usageContext?.userId ?? gatewayTags?.userId, trustedTeamId: usageContext?.teamId ?? gatewayTags?.teamId }) : { haiku55Enabled: false, byok: undefined };
+  const loadedContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ projectId: usageContext?.projectId ?? gatewayTags?.projectId as ProjectId | null | undefined, userId: usageContext?.userId ?? gatewayTags?.userId as UserId | null | undefined, trustedTeamId: usageContext?.teamId ?? gatewayTags?.teamId }) : { haiku55Enabled: false, byok: undefined };
   const defaultContext = isImage && !("backgroundClaudeEnabled" in loadedContext && loadedContext.backgroundClaudeEnabled)
     ? { haiku55Enabled: false, byok: undefined }
     : loadedContext;
@@ -311,8 +312,8 @@ async function extractBinaryDocumentTextWithOpenAI(
   const provider = useHaiku ? defaultContext.byok?.provider === "openrouter" ? "openrouter" : "claude" : "openai";
   const modelInput = useHaiku
     ? defaultContext.byok?.credential ?? await getByokOrTeamGatewayApiKeyForProvider(provider, undefined, {
-        projectId: usageContext?.projectId ?? gatewayTags?.projectId,
-        userId: usageContext?.userId ?? gatewayTags?.userId,
+        projectId: usageContext?.projectId ?? gatewayTags?.projectId as ProjectId | null | undefined,
+        userId: usageContext?.userId ?? gatewayTags?.userId as UserId | null | undefined,
         trustedTeamId: usageContext?.teamId ?? gatewayTags?.teamId,
       })
     : gatewayApiKey;
@@ -323,8 +324,8 @@ async function extractBinaryDocumentTextWithOpenAI(
     {
       haiku55Enabled: defaultContext.haiku55Enabled,
       lookup: {
-        projectId: usageContext?.projectId ?? gatewayTags?.projectId,
-        userId: usageContext?.userId ?? gatewayTags?.userId,
+        projectId: usageContext?.projectId ?? gatewayTags?.projectId as ProjectId | null | undefined,
+        userId: usageContext?.userId ?? gatewayTags?.userId as UserId | null | undefined,
         trustedTeamId: usageContext?.teamId ?? gatewayTags?.teamId,
       },
       feature: "custom-instructions",
@@ -359,7 +360,8 @@ function normalizeTextFromType(text: string, contentType: string, extension: str
   } else if (contentType.includes("json") || extension === "json") {
     try {
       normalized = JSON.stringify(JSON.parse(text), null, 2);
-    } catch {
+    } catch (error) {
+      console.warn("[customInstructions] Could not parse the JSON file", error instanceof Error ? error.name : "unknown");
       normalized = text;
     }
   }
@@ -381,7 +383,8 @@ function getFileNameFromUrl(url: string) {
     const pathname = new URL(url).pathname;
     const name = pathname.split("/").filter(Boolean).pop();
     return name ? decodeURIComponent(name) : "custom-instruction-file";
-  } catch {
+  } catch (error) {
+    console.warn("[customInstructions] Could not read the file name from the URL", error instanceof Error ? error.name : "unknown");
     return "custom-instruction-file";
   }
 }

@@ -28,13 +28,13 @@ interface CommentsContextProps {
   returnFocusToComment: () => void;
   updateCommentsOnReaction: (
     response: JsonResponse<any>,
-    commentId_: CommentId | number,
+    commentId_: CommentId,
     emojiData: any
   ) => void;
   emojiClickHandler: (
     emojiData: any,
     event: any,
-    commentId?: CommentId | number
+    commentId?: CommentId
   ) => Promise<void>;
   handleClickOutside: (event: any) => void;
   comment: IComment;
@@ -101,7 +101,7 @@ const useHook = (comment: IComment, i: number) => {
 
   const updateCommentsOnReaction = (
     response: JsonResponse<any>,
-    commentId_: CommentId | number,
+    commentId_: CommentId,
     emojiData: any
   ) => {
     if (response.status === 200 || response.status === 202) {
@@ -181,7 +181,7 @@ const useHook = (comment: IComment, i: number) => {
   const emojiClickHandler = async (
     emojiData: any,
     event: any,
-    commentId?: CommentId | number,
+    commentId?: CommentId,
     fastLikeId?: string
   ) => {
     setShowEmojiPickerAtCount(undefined);
@@ -208,7 +208,7 @@ const useHook = (comment: IComment, i: number) => {
 
     updateCommentsOnReaction(
       response,
-      parseInt(commentId_.toString()),
+      parseInt(commentId_.toString()) as CommentId,
       emojiData
     );
   };

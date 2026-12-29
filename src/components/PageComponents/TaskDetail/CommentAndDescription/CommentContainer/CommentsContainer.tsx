@@ -1,3 +1,4 @@
+import type { CommentId, UserId } from "@/lib/ids";
 import { useCommentsContext } from "@/lib/contexts/CommentsContext";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useContext, useMemo, useRef } from "react";
@@ -115,11 +116,11 @@ const CommentsContainer = () => {
     handleDoubleTap();
   }
   const isCurrentUserCreator = useMemo(
-    () => isCommentCreatedByUser(comment, currentUser?.id),
+    () => isCommentCreatedByUser(comment, currentUser?.id as UserId | undefined),
     [comment, currentUser?.id]
   );
   const _mbl = useContext(MobileViewContext);
-  const commentId = Number(comment.id);
+  const commentId = Number(comment.id) as CommentId;
   const isNewComment = newCommentIds.includes(commentId);
   const isFirstNewComment = isNewComment && newCommentIds[0] === commentId;
   const openCommentCommands = () => {
@@ -237,7 +238,7 @@ const CommentsContainer = () => {
                         ${styles.hellow}
                         comment-separation-card
                         ${
-                          isCommentCreatedByUser(comment, currentUser?.id)
+                          isCommentCreatedByUser(comment, currentUser?.id as UserId | undefined)
                             ? "bg-self-comment"
                             :
                               "bg-comment-description"

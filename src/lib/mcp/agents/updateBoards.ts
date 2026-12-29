@@ -1,8 +1,9 @@
 import type { AgentId, ProjectId, TeamId, UserId } from '@/lib/ids'
 import { RefusalError } from '@/lib/api/refusal'
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
-import type { Prisma } from '@prisma/client'
+import type { Prisma, Project } from '@prisma/client'
 import { getAgentBoardScope, selfBoardAccessRefusal } from '@/lib/mcp/agents/delegatedAccess'
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import { guardedWrite } from '@/lib/db/guardedWrite'
 import { allowAgentSelfJoin, type SelfJoinReads } from '@/lib/mcp/agents/selfJoin'
 
@@ -11,7 +12,6 @@ import { crossTeamAgentsEnabled, ownerTeamWhere } from '@/lib/agents/crossTeam'
 import { agentWithinTeamWhere } from '@/lib/mcp/managementKeyTeamScope'
 import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_10265_AGENT_SELF_JOIN_FLAG } from '@/lib/flags/definitions/htpr-10265-agent-self-join'
-import { HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG } from '@/lib/flags/definitions/htpr-10287-device-login-unpin'
 
 const MAX_PROJECT_UPDATES = 100
 const MAX_TRANSACTION_ATTEMPTS = 3
@@ -32,12 +32,12 @@ export class AgentBoardUpdateError extends RefusalError {
 }
 
 export type AgentBoardUpdateInput = {
-  agentId: AgentId | string
-  addProjectIds: number[]
-  removeProjectIds: number[]
+  agentId: AgentId
+  addProjectIds: ProjectId[]
+  removeProjectIds: ProjectId[]
 }
 
-type Membership = { projectId: ProjectId | number; project: { teamId: TeamId | string | null } }
+type Membership = { projectId: ProjectId; project: { teamId: TeamId | null } }
 type AgentRead = {
   findFirst(args: {
     where: Prisma.AgentWhereInput
@@ -62,30 +62,30 @@ type AgentRead = {
       }
     }
   }): Promise<{
-    id: string
-    userId: UserId | number
+    id: AgentId
+    userId: UserId
     revokedAt: Date | null
     archivedAt: Date | null
-    credentialTeamId: TeamId | string | null
+    credentialTeamId: TeamId | null
     credentialTeamAccessBinding: string | null
     devicePairingId: string | null
     issuedDevicePairing: { id: string } | null
-    boardHomeTeamId: TeamId | string | null
-    crossTeamHomeTeamId: TeamId | string | null
+    boardHomeTeamId: TeamId | null
+    crossTeamHomeTeamId: TeamId | null
     crossTeamAccessGranted: boolean
     members: Membership[]
   } | null>
 }
 type MemberWrite = {
   findMany(args: {
-    where: { agentId: AgentId | string; projectId: { in: number[] }; status?: 'Accepted'; agent?: { userId: UserId | number; revokedAt: null } }
+    where: { agentId: AgentId; projectId: { in: number[] }; status?: 'Accepted'; agent?: { userId: UserId; revokedAt: null } }
     select: { projectId: true }
-  }): Promise<Array<{ projectId: ProjectId | number }>>
+  }): Promise<Array<{ projectId: ProjectId }>>
   deleteMany(args: {
-    where: { agentId: AgentId | string; projectId: { in: number[] } }
+    where: { agentId: AgentId; projectId: { in: number[] } }
   }): Promise<{ count: number }>
   createMany(args: {
-    data: Array<{ projectId: ProjectId | number; userId: UserId | number; agentId: AgentId | string }>
+    data: Array<{ projectId: ProjectId; userId: UserId; agentId: AgentId }>
     skipDuplicates: boolean
   }): Promise<{ count: number }>
 }
@@ -105,14 +105,14 @@ export type AgentBoardUpdateDatabase = {
   ): Promise<T>
 }
 
-export type AccessibleAgentBoard = { id: number; teamId: TeamId | string | null }
+export type AccessibleAgentBoard = Pick<Project, 'id' | 'teamId'>
 
-function projectIds(value: unknown, field: string): number[] {
+function projectIds(value: unknown, field: string): ProjectId[] {
   if (value === undefined) return []
   if (
     !Array.isArray(value) ||
     value.length > MAX_PROJECT_UPDATES ||
-    !value.every((id) => Number.isSafeInteger(id) && id > 0)
+    !value.every((id) => typeof id === 'number' && parseInt32Id(id) !== null)
   ) {
     throw new AgentBoardUpdateError(
       `${field} must be an array of at most ${MAX_PROJECT_UPDATES} positive integers`,
@@ -120,7 +120,7 @@ function projectIds(value: unknown, field: string): number[] {
       field
     )
   }
-  return [...new Set(value as number[])]
+  return [...new Set(value as ProjectId[])]
 }
 
 export function parseAgentBoardUpdateBody(body: unknown): AgentBoardUpdateInput {
@@ -128,7 +128,7 @@ export function parseAgentBoardUpdateBody(body: unknown): AgentBoardUpdateInput 
     throw new AgentBoardUpdateError('Request body must be a JSON object', 400, 'body')
   }
   const raw = body as Record<string, unknown>
-  const agentId = typeof raw.agent_id === 'string' ? raw.agent_id.trim() : ''
+  const agentId = typeof raw.agent_id === 'string' ? raw.agent_id.trim() as AgentId : ''
   if (!agentId) {
     throw new AgentBoardUpdateError('agent_id is required', 400, 'agent_id')
   }
@@ -165,14 +165,14 @@ function isSerializationConflict(error: unknown): boolean {
 export async function updateOwnedAgentBoards(
   database: AgentBoardUpdateDatabase,
   getAccessibleBoard: (
-    projectId: ProjectId | number,
-    userId: UserId | number,
+    projectId: ProjectId,
+    userId: UserId,
     database: AgentBoardUpdateTransaction,
   ) => Promise<AccessibleAgentBoard | null>,
-  userId: UserId | number,
+  userId: UserId,
   input: AgentBoardUpdateInput,
-  teamId?: TeamId | string,
-  actingAgentId?: AgentId | string,
+  teamId?: TeamId,
+  actingAgentId?: AgentId,
   selfJoin = false,
 ) {
   const scopeWhere = teamId ? agentWithinTeamWhere(teamId) : {}
@@ -221,8 +221,7 @@ export async function updateOwnedAgentBoards(
 
           let allowedProjects: Set<number> | undefined
           let unpinnedDeviceAgent = false
-          if (await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, userId))
-            unpinnedDeviceAgent = selfJoinExpanded && Boolean(agent.devicePairingId || agent.issuedDevicePairing)
+          unpinnedDeviceAgent = selfJoinExpanded && Boolean(agent.devicePairingId || agent.issuedDevicePairing)
           if (actingAgentId) {
             const touched = [...input.addProjectIds, ...input.removeProjectIds]
             const inScope = await getAgentBoardScope(

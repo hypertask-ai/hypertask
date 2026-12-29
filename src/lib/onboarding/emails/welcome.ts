@@ -12,7 +12,7 @@ import type { UserId, ProjectId } from "@/lib/ids";
 
 export { WELCOME_COHORT_START } from "./eligibility";
 
-export async function maybeSendWelcomeEmail(userId: UserId | number, opts?: { boardId?: ProjectId | number }) {
+export async function maybeSendWelcomeEmail(userId: UserId, opts?: { boardId?: ProjectId }) {
   try {
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -51,17 +51,17 @@ export async function maybeSendWelcomeEmail(userId: UserId | number, opts?: { bo
         ],
         code: MCP_ADD_COMMAND,
         cta: { label: "Open my board", url: boardId ? `${baseUrl}/project?id=${boardId}` : `${baseUrl}/` },
-        unsubscribeUrl: unsubscribeUrl(userId, email),
+        unsubscribeUrl: unsubscribeUrl(userId as UserId, email),
       });
       await sendEmail({
         to: email,
         from: "Hypertask <notifications@hypertask.ai>",
         ...message,
-        headers: unsubscribeHeaders(userId, email),
+        headers: unsubscribeHeaders(userId as UserId, email),
         idempotencyKey: `htpr-7025/user/${userId}`,
       });
       sent = true;
-      void trackActivation(userId, "lifecycle_email_sent", { type: "welcome" });
+      void trackActivation(userId as UserId, "lifecycle_email_sent", { type: "welcome" });
       try {
         await prisma.logs.create({ data: { log: "welcome_email_sent", type: LogType.Signup, status: Status.Normal, LoggedById: userId } });
       } catch (error) {

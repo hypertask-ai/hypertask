@@ -1,7 +1,5 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { FEATURE_FLAG_OWNER_USER_ID, isFeatureEnabled } from "@/lib/flags";
-import { HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG } from "@/lib/flags/definitions/htpr-10287-device-login-unpin";
 
 export async function cleanupDevicePairings() {
   const now = new Date();
@@ -33,7 +31,7 @@ export async function cleanupDevicePairings() {
     data: { deliveryResult: null, deliveryRetryUntil: null },
   });
   const prunable: Prisma.DevicePairingWhereInput = { expiresAt: { lt: new Date(now.getTime() - 86_400_000) } };
-  if (await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, FEATURE_FLAG_OWNER_USER_ID)) prunable.state = { not: "CONNECTED" };
+  prunable.state = { not: "CONNECTED" };
   const removed = await prisma.devicePairing.deleteMany({ where: prunable });
   return { denied, cleared: cleared.count, removed: removed.count };
 }

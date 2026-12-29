@@ -30,6 +30,7 @@ function loadErrorFormatters(logs = []) {
     z,
     toErrorMessage: loadToErrorMessage(),
     classifySafeProviderError: require("./helpers/ai-funding-stub.cjs").createAiFundingStub().classifySafeProviderError,
+    providerErrorDetails: require("./helpers/ai-funding-stub.cjs").createAiFundingStub().providerErrorDetails,
   } });
 }
 

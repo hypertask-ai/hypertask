@@ -9,6 +9,7 @@ import {
   mcpRouteUnauthorizedResponse,
   withMcpRouteMutationLease,
 } from "@/lib/mcp/routeWrapper";
+import type { AgentId, UserId } from "@/lib/ids";
 import { findIdParamOutOfRange, idOutOfRangeMessage } from "@/lib/mcp/listParams";
 import { setTaskTracking, type TaskTrackingAction } from "@/lib/tasks/taskTracking";
 import prisma from "@/lib/prisma";
@@ -57,14 +58,14 @@ export async function POST(request: NextRequest) {
         taskId: body.taskId,
         remindAt: body.remindAt,
         currentUser: { id: ctx.user.id },
-        agentId: ctx.agentId,
+        agentId: ctx.agentId as AgentId | null,
         teamScope: ctx.teamScope,
       });
       const result = action === "read"
         ? await tracked()
         : await withMcpRouteMutationLease(
             prisma,
-            { agentId: ctx.agentId, userId: ctx.user.id },
+            { agentId: ctx.agentId as AgentId | null, userId: ctx.user.id as UserId },
             tracked,
           );
       if ("message" in result.body) {

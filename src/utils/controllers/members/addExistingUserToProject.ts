@@ -1,4 +1,5 @@
 import { AgentBoardInviteScopeError, assertAgentBoardInviteScope } from "@/lib/mcp/agents/delegatedAccess";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { processAnalyticsIntentSoon } from "@/lib/telemetry/analyticsIntents";
 import { LogType, Status, type Prisma } from "@prisma/client";
 
@@ -41,15 +42,11 @@ export async function addExistingUserToProject(
   inviterUserId: number | null = null,
   actingAgentId?: string | null,
 ): Promise<AddExistingUserToProjectResult> {
-  const targetUser = await prisma.user.findUnique({
+  const userLookup = prisma.user.findUnique({
     where: { id: userId },
     select: { id: true, email: true, displayName: true },
   });
-  if (!targetUser) {
-    return { ok: false, status: 404, message: "User not found" };
-  }
-
-  const project = await prisma.project.findFirst({
+  const projectLookup = prisma.project.findFirst({
     relationLoadStrategy: "join",
     where: {
       id: projectId,
@@ -59,11 +56,29 @@ export async function addExistingUserToProject(
       team: {
         include: {
           googleAccount: true,
+          members: { where: { userId, status: "Accepted" }, select: { id: true }, take: 1 },
         },
       },
     },
   });
+  const findExistingMember = async () => prisma.member.findFirst({
+    where: { userId, projectId, agentId: null },
+    select: { id: true },
+  });
+  const [userRead, projectRead, memberRead] = await Promise.allSettled([
+    userLookup,
+    projectLookup,
+    findExistingMember(),
+  ]);
 
+  if (userRead.status === "rejected") throw userRead.reason;
+  const targetUser = userRead.value;
+  if (!targetUser) {
+    return { ok: false, status: 404, message: "User not found" };
+  }
+
+  if (projectRead.status === "rejected") throw projectRead.reason;
+  const project = projectRead.value;
   if (!project) {
     return { ok: false, status: 404, message: "Project not found" };
   }
@@ -81,14 +96,8 @@ export async function addExistingUserToProject(
     };
   }
 
-  const existingMember = await prisma.member.findFirst({
-    where: {
-      userId,
-      projectId,
-      agentId: null,
-    },
-    select: { id: true },
-  });
+  if (memberRead.status === "rejected") throw memberRead.reason;
+  const existingMember = memberRead.value;
   if (existingMember) {
     await expirePendingInvites(projectId, targetUser.email, inviterUserId, actingAgentId).catch((error) => {
       if (error instanceof AgentBoardInviteScopeError) throw error;
@@ -121,13 +130,9 @@ export async function addExistingUserToProject(
   const teamId = project.teamId;
   const ownsTheTeam = team.googleAccount.userId === userId;
 
-  const memberTeamCheck = await prisma.member_Team.findFirst({
-    where: {
-      userId,
-      teamId,
-      status: "Accepted",
-    },
-  });
+  const memberTeamCheck = Array.isArray(team.members)
+    ? team.members[0] ?? null
+    : await prisma.member_Team.findFirst({ where: { userId, teamId, status: "Accepted" } });
 
   const needsNewTeamSeat =
     Boolean(team.stripe_customer_id) && !memberTeamCheck && !ownsTheTeam;
@@ -139,14 +144,14 @@ export async function addExistingUserToProject(
         assertHeld();
         try {
           const joined = await prisma.$transaction(async (tx) => {
-            await assertAgentBoardInviteScope(tx.member, projectId, inviterUserId!, actingAgentId);
+            await assertAgentBoardInviteScope(tx.member, projectId as ProjectId, inviterUserId! as UserId, actingAgentId as AgentId | null | undefined);
             assertHeld();
             const { member: memberTeam, created } = await ensureTeamMembership(
               {
                 teamId,
                 userId,
                 googleAccountId: team.googleAccountId,
-              },
+              } as Parameters<typeof ensureTeamMembership>[0],
               tx.member_Team as unknown as Parameters<
                 typeof ensureTeamMembership
               >[1],
@@ -199,7 +204,7 @@ export async function addExistingUserToProject(
               });
             }
 
-            const analyticsKey = await enqueueMemberJoined(tx, member.id, userId, projectId, null, inviterUserId);
+            const analyticsKey = await enqueueMemberJoined(tx, member.id, userId as UserId, projectId as ProjectId, null, inviterUserId);
             return {
               analyticsKey,
               memberId: member.id,
@@ -289,7 +294,7 @@ export async function addExistingUserToProject(
 
   await withTeamSeatBillingLock(teamId, async (assertHeld) => {
     const joined = await prisma.$transaction(async (tx) => {
-      await assertAgentBoardInviteScope(tx.member, projectId, inviterUserId!, actingAgentId);
+      await assertAgentBoardInviteScope(tx.member, projectId as ProjectId, inviterUserId! as UserId, actingAgentId as AgentId | null | undefined);
       const result = await ensureProjectMemberRow(tx, {
         assertHeld,
         projectId,
@@ -298,7 +303,7 @@ export async function addExistingUserToProject(
         teamId,
       });
       const analyticsKey = result.outcome === "added" && result.memberId !== null
-        ? await enqueueMemberJoined(tx, result.memberId, userId, projectId, null, inviterUserId) : null;
+        ? await enqueueMemberJoined(tx, result.memberId, userId as UserId, projectId as ProjectId, null, inviterUserId) : null;
       return { result, analyticsKey };
     }, actingAgentId ? { isolationLevel: "Serializable" } : undefined);
     join = joined.result;
@@ -404,7 +409,7 @@ async function expirePendingInvites(
   });
   if (actingAgentId) {
     await prisma.$transaction(async (tx) => {
-      await assertAgentBoardInviteScope(tx.member, projectId, inviterUserId!, actingAgentId);
+      await assertAgentBoardInviteScope(tx.member, projectId as ProjectId, inviterUserId! as UserId, actingAgentId as AgentId | null | undefined);
       await expire(tx);
     }, { isolationLevel: "Serializable" });
   } else {

@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -25,8 +26,8 @@ function startTeamRequest() {
   const team = deferred();
   const started = [];
   const queries = [];
-  const { default: handler } = loadModule("src/pages/api/teams/getTeam.ts", {
-    "@/lib/auth/desktopCliTokenUser": { logDesktopCliResponse: () => {} },
+  const { GET } = loadModule("src/app/api/teams/getTeam/route.ts", {
+    "@/lib/auth/desktopCliTokenUser": { logDesktopCliAuthorization: () => {} },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
     "@/utils/controllers/teams/hasTeamMembershipAccess": {
       hasTeamMembershipAccess: (...args) => {
@@ -46,8 +47,11 @@ function startTeamRequest() {
       },
     },
   });
-  const { response, result } = responseRecorder();
-  const done = handler({ method: "GET", headers: {}, query: { teamId: "team-1" } }, response);
+  const result = { status: undefined, body: undefined };
+  const done = GET(new Request("https://example.invalid/api/teams/getTeam?teamId=team-1")).then(async (response) => {
+    result.status = response.status;
+    result.body = await response.json();
+  });
   return { access, team, started, queries, result, done };
 }
 
@@ -92,13 +96,13 @@ test("getTeam returns 404 when an accessible team is missing", async () => {
 
 test("getByUserId joins the team relations", async () => {
   const queries = [];
-  const { default: handler } = loadModule("src/pages/api/teams/getByUserId.ts", {
+  const handler = callAppRoute(loadModule("src/app/api/teams/getByUserId/route.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
     "@/lib/db/softDeleteReads": { VISIBLE_ROW_STATUS: "Normal" },
     "@/lib/prisma": {
       default: { team: { findFirst: async (query) => { queries.push(query); return { id: "team-1" }; } } },
     },
-  });
+  }));
   const { response, result } = responseRecorder();
   await handler({ method: "GET", headers: {} }, response);
   assert.equal(queries.length, 1);

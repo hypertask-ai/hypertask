@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DATABASE_INT_MAX } from '@/lib/ids';
 import type { EmptySections, SortingMode, SortingOrder, ViewVisibility } from '@prisma/client';
 import type { ListViewItem } from '@/lib/mcp/operations/view/operation';
 import type { createView, CreateViewFilters } from '@/lib/mcp/views/services';
@@ -6,7 +7,7 @@ import { VIEW_LIST_SORT_FIELDS } from '@/lib/mcp/views/viewRefusal';
 import { paginationSchema, sortOrderSchema } from '@/lib/mcp-server/validations/common/pagination';
 import { SORTING_MODES, SUBTASK_SETTINGS, type TBoardSortingLevel } from '../../../models/Views/model';
 import { responseObject } from './list-fields';
-import { blankAsMissing, strictIdParam, strictLimitParam } from './list-params';
+import { blankAsMissing, strictIdParam, strictLimitParam, strictOffsetParam } from './list-params';
 
 export const viewVisibilitySchema = z.enum(['Public', 'Private']);
 const viewListSortFieldSchema = z.enum(VIEW_LIST_SORT_FIELDS);
@@ -22,14 +23,14 @@ const setAsDefaultSchema = z.boolean().optional();
 
 export const viewFilterFields = {
   label_names: z.array(z.string().min(1)).optional(),
-  assignee_ids: z.array(z.union([z.number().int().positive(), z.string().uuid()])).optional(),
+  assignee_ids: z.array(z.union([z.number().int().positive().max(DATABASE_INT_MAX), z.string().uuid()])).optional(),
   match: z.enum(['ALL', 'ANY']).optional(),
   label_match: z.enum(['ALL', 'ANY', 'HIDE']).optional(),
 };
 
 export const viewSettingFields = {
   board_filters: z.record(z.string(), z.unknown()).optional(),
-  visible_section_ids: z.array(z.number().int().positive()).optional(),
+  visible_section_ids: z.array(z.number().int().positive().max(DATABASE_INT_MAX)).optional(),
   sorting_mode: viewSortingModeSchema.optional(),
   sorting_order: viewSortingOrderSchema.optional(),
   sorting_stack: viewSortingStackSchema.optional(),
@@ -41,7 +42,7 @@ const checkedByService = <T>() => z.custom<T>().optional();
 
 const viewsListRequestSchema = z
   .object({
-    project_id: z.number().int().positive().optional(),
+    project_id: z.number().int().positive().max(DATABASE_INT_MAX).optional(),
     visibility: viewVisibilitySchema.optional(),
   })
   .merge(paginationSchema)
@@ -51,8 +52,8 @@ const viewsListRequestSchema = z
 const viewsListRestRequestSchema = z.object({
   projectId: strictIdParam('project_id').optional(),
   visibility: viewsListRequestSchema.shape.visibility,
-  limit: strictLimitParam(50, 100),
-  offset: z.string().optional().transform((value) => Math.max(parseInt(value || '0'), 0)),
+  limit: strictLimitParam(50, 100, DATABASE_INT_MAX),
+  offset: strictOffsetParam,
   sort_by: z.preprocess(blankAsMissing, viewListSortFieldSchema.default('lastUsedAt')),
   sort_order: z.preprocess(blankAsMissing, sortOrderSchema.unwrap().default('desc')),
 });
@@ -77,7 +78,7 @@ export const viewsListOperation = {
 
 const viewsCreateRequestSchema = z
   .object({
-    project_id: z.number().int().positive(),
+    project_id: z.number().int().positive().max(DATABASE_INT_MAX),
     title: z.string().trim().min(1),
     visibility: viewVisibilitySchema.optional(),
     filters: z.object(viewFilterFields).strict().optional(),

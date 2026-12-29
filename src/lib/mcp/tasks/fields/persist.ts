@@ -5,11 +5,12 @@ import { getMcpSessionAgentSummary } from "@/lib/mcp/agents";
 import prisma from "@/lib/prisma";
 import { mapTaskToDetail, taskDetailInclude } from "@/lib/mcp/tasks/mappers";
 import { broadcastTaskUpdates } from "@/lib/mcp/tasks/broadcastTaskUpdates";
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
 import { assertAgentAssignmentChangeAllowed } from "@/lib/mcp/tasks/agentMutationFence";
 import { toErrorMessage } from "@/lib/api/errorMessage";
 import { actingAgentSelect } from "@/lib/agents/activityAttribution";
 import { PullRequestLinkError } from "@/lib/pullRequests/taskPullRequests";
-import { UpdateTaskPersistenceError, type TaskUpdateFieldContext, type TaskUpdateTarget, type TaskUpdateResult, type UpdateTaskResponse } from './types';
+import { UpdateTaskPersistenceError, type TaskUpdateActingAgent, type TaskUpdateFieldContext, type TaskUpdateTarget, type TaskUpdateResult, type UpdateTaskResponse } from './types';
 import { updateTaskSection } from './section';
 import { updateTaskStatus } from './status';
 import { updateTaskText } from './text';
@@ -37,9 +38,9 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
                 await prisma.$transaction((tx) =>
                     assertAgentAssignmentChangeAllowed(
                         tx,
-                        task.id,
-                        actingAgentId,
-                        user.id,
+                        task.id as TaskId,
+                        actingAgentId as AgentId,
+                        user.id as UserId,
                         { teamScope: ctx.teamScope },
                     )
                 )
@@ -60,7 +61,7 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
             await updateTaskDueDate(context, task, dueDateValue);
             await updateTaskPriority(context, task);
             await updateTaskEstimate(context, task);
-            await updateTaskLabels(context, task, actingAgent);
+            await updateTaskLabels(context, task, actingAgent as TaskUpdateActingAgent);
             await updateTaskContract(context, task);
             await updateTaskPullRequest(context, task);
             await updateTaskAssignees(context, task);
@@ -129,7 +130,7 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
     const updatedTasks = await prisma.task.findMany({
         relationLoadStrategy: "join",
         where: { id: { in: updatedTaskIds }, ...(ctx.teamScope == null ? {} : { project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope) }) },
-        include: taskDetailInclude(user.id)
+        include: taskDetailInclude(user.id as UserId)
     })
 
     if (updatedTasks.length === 0) {
@@ -144,7 +145,7 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
 
     await broadcastTaskUpdates(updatedTasks, user.id)
 
-    const mappedTasks = updatedTasks.map((task) => mapTaskToDetail(task, user.id))
+    const mappedTasks = updatedTasks.map((task) => mapTaskToDetail(task, user.id as UserId))
     
     let message = `${updatedTasks.length} task(s) updated successfully`
     if (failedTasks.length > 0) {

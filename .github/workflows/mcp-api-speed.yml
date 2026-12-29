@@ -29,7 +29,7 @@ jobs:
       postgres: { image: 'ghcr.io/hypertask-ai/ci-postgres:16-bookworm@sha256:bb3e1a57e5407e0a5280b4211980a5e537f4abd234a87014ac979849a78dd825', env: { POSTGRES_DB: hypertask_smoke, POSTGRES_USER: browser_smoke, POSTGRES_PASSWORD: browser_smoke }, credentials: { username: '${{ github.actor }}', password: '${{ github.token }}' }, ports: ['5432:5432'], options: '--health-cmd "pg_isready -U browser_smoke -d hypertask_smoke" --health-interval 5s --health-timeout 5s --health-retries 12' }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with: { ref: "${{ matrix.target == 'base' && 'production' || github.sha }}", path: 'app-${{ matrix.target }}', fetch-depth: "${{ github.event_name == 'schedule' && matrix.target == 'base' && 300 || 1 }}", persist-credentials: false }
+        with: { ref: "${{ matrix.target == 'base' && 'production' || github.sha }}", path: 'app-${{ matrix.target }}', fetch-depth: "${{ github.event_name == 'schedule' && matrix.target == 'base' && 1000 || 1 }}", persist-credentials: false }
       - if: github.event_name == 'schedule' && matrix.target == 'base'
         working-directory: app-base
         run: |

@@ -22,15 +22,15 @@ function makePrisma() {
         where.agentId === sessionRow.agentId
           ? { ...sessionRow }
           : null,
-      createMany: async ({ data }) => {
+      createManyAndReturn: async ({ data }) => {
         const wantsOwnerThread = data.some(
           (row) => row.userId === 6 && row.agentId === "agent-1"
         );
         if (!wantsOwnerThread || sessionRow) {
-          return { count: 0 };
+          return [];
         }
         sessionRow = { id: "session-1", userId: 6, agentId: "agent-1" };
-        return { count: 1 };
+        return [{ id: sessionRow.id }];
       },
       update: async () => ({}),
     },

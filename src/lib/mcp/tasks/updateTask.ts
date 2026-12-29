@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from '@/lib/ids'
 import { EstimateConstants, PriorityConstants } from '@/lib/constants/constants'
 import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
@@ -12,7 +13,7 @@ import { validateTaskUpdateFields } from './fields/validateFields'
 import { validateTaskUpdateIdentifiers } from './fields/validateIdentifiers'
 import { findTasksByIdentifier } from './fields/findTasks'
 import { persistTaskUpdates } from './fields/persist'
-import { UpdateTaskPersistenceError, type ExecuteTaskUpdateOptions, type TaskUpdateExecutionResult } from './fields/types'
+import { UpdateTaskPersistenceError, type ExecuteTaskUpdateOptions, type TaskUpdateExecutionResult, type TaskUpdateFieldContext, type TaskUpdateTarget } from './fields/types'
 
 async function validate(options: ExecuteTaskUpdateOptions) {
   const { ctx, requestBody, dryRun = false } = options
@@ -20,7 +21,7 @@ async function validate(options: ExecuteTaskUpdateOptions) {
     const denied = await requireRole(ctx, 'write')
     if (denied) return denied
   }
-  const fields = await validateTaskUpdateFields(requestBody, dryRun, ctx.user.id)
+  const fields = await validateTaskUpdateFields(requestBody, dryRun, ctx.user.id as UserId)
   if (fields instanceof NextResponse) return fields
   const identifiers = validateTaskUpdateIdentifiers(requestBody, dryRun, fields)
   if (identifiers instanceof NextResponse) return identifiers
@@ -37,7 +38,7 @@ type UpdatePlan = Exclude<Awaited<ReturnType<typeof validate>>, NextResponse>
 
 async function preflight(options: ExecuteTaskUpdateOptions, plan: UpdatePlan) {
   const { ctx, requestBody, dryRun = false } = options
-  const tasks = await findTasksByIdentifier(ctx.user, plan.identifiers, ctx.agentId, ctx.teamScope)
+  const tasks = await findTasksByIdentifier(ctx.user, plan.identifiers, ctx.agentId as AgentId | null, ctx.teamScope)
   const would = { task_ids: tasks.map((task) => task.id), request: plan.identifiers.normalizedRequestBody }
   if (!tasks.length) {
     return {
@@ -72,7 +73,7 @@ async function preflight(options: ExecuteTaskUpdateOptions, plan: UpdatePlan) {
   }))
   const sessionToken = signSession({ id: userObj.id, email: userObj.email, ...(ctx.agentId ? { agentId: ctx.agentId } : {}), teamScope: ctx.teamScope, agentTokenGeneration: ctx.agentTokenGeneration })
   if (sectionResult.status === 'rejected') throw sectionResult.reason
-  const sectionInfo = sectionResult.value ?? undefined
+  const sectionInfo = sectionResult.value as TaskUpdateFieldContext['sectionInfo'] | null ?? undefined
   if (dryRun) {
     return { response: NextResponse.json({ success: true, dry_run: true, valid: true, would }, { status: 200 }), outcome: 'success' as const }
   }
@@ -103,7 +104,7 @@ export async function executeTaskUpdate(options: ExecuteTaskUpdateOptions): Prom
   if (plan instanceof NextResponse) return receipt(plan)
   const ready = await preflight(options, plan)
   if ('response' in ready) return ready as TaskUpdateExecutionResult
-  const persist = () => persistTaskUpdates(ready.context, ready.tasks)
+  const persist = () => persistTaskUpdates(ready.context, ready.tasks as (Awaited<ReturnType<typeof findTasksByIdentifier>>[number] & TaskUpdateTarget)[])
   try {
     const result = options.persist ? await options.persist(persist) : await persist()
     return receipt(NextResponse.json(result, { status: 200 }))

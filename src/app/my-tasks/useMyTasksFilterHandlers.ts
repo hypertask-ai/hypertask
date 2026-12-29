@@ -14,6 +14,7 @@ import {
   emptyFilterSettings,
   type SerializableFilterSettings,
 } from "@/lib/filterSettingsMutations";
+import type { ProjectId } from "@/lib/ids";
 import type { IPrioritiesConstants } from "@/lib/constants/constants";
 import type { MyTasksBoardMetadata, MyTasksViewConfig } from "@/models/MyTasksView";
 
@@ -49,7 +50,7 @@ export function useMyTasksFilterHandlers({
       board.labels.map((label) => ({
         id: label.id,
         value: label.name,
-        projectId: board.id,
+        projectId: board.id as ProjectId,
       })),
     );
   }, [boards]);

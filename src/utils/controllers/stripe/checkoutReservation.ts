@@ -54,6 +54,34 @@ export type CheckoutAttemptDesired = {
   teamId: string;
 };
 
+export type CheckoutRequestBody = {
+  intent?: unknown;
+  action?: unknown;
+  boardUrl?: unknown;
+  trialDays?: unknown;
+  quantity?: unknown;
+  cancelUrl?: unknown;
+  googleAccountId?: unknown;
+  mode?: unknown;
+  priceId?: unknown;
+  returnUrl?: unknown;
+  stripe_customer_id?: unknown;
+  teamId?: unknown;
+};
+
+export type CheckoutResult = {
+  status: number;
+  body: {
+    canStartPlan?: boolean;
+    trialDays?: number;
+    finishing?: boolean;
+    alreadySubscribed?: true;
+    message?: string;
+    subscriptionId?: string;
+    url?: string | null;
+  };
+};
+
 export function effectiveTrialDays(desired: CheckoutAttemptDesired): number {
   return desired.checkoutMode === "Trial" ? desired.trialDays ?? 14 : 0;
 }

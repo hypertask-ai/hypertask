@@ -12,10 +12,10 @@ export const MY_TASKS_DEFAULT_LIMIT = 50;
 const doneNameFallback = (title: string) => columnRole(title) === "done";
 
 export interface MyTasksSummaryOptions {
-  userId: UserId | number;
-  agentId?: AgentId | string | null;
+  userId: UserId;
+  agentId?: AgentId | null;
   teamScope?: AgentTokenTeamScope | null;
-  projectId?: ProjectId | number | null;
+  projectId?: ProjectId | null;
   overdueOnly?: boolean;
   includeTasks?: boolean;
   limit?: number;
@@ -146,7 +146,7 @@ export async function getMyTasksSummary({
   const aggregates = typeof db.$queryRaw === "function"
     ? await (async () => {
         const [rawRows, rows] = await Promise.all([
-          db.$queryRaw<Array<{ projectId: ProjectId | number; total: number; overdue: number }>>(Prisma.sql`
+          db.$queryRaw<Array<{ projectId: ProjectId; total: number; overdue: number }>>(Prisma.sql`
             SELECT
               t."projectId" AS "projectId",
               COUNT(*)::int AS total,

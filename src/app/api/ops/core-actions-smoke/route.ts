@@ -1,9 +1,10 @@
+import type { UserId } from "@/lib/ids";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { checkMcpRateLimit, validateMcpAuth } from "@/lib/mcp/auth";
 import prisma from "@/lib/prisma";
-import { pruneCoreSmokeFixture } from "@/lib/productionSmoke/pruneFixture";
+import { pruneCoreSmokeFixture, type CoreSmokePruneFixture } from "@/lib/productionSmoke/pruneFixture";
 import {
   CORE_SMOKE_AGENT_NAME,
   CORE_SMOKE_ALT_SECTION,
@@ -12,11 +13,13 @@ import {
   CORE_SMOKE_RUN_ID_PATTERN,
   CORE_SMOKE_TASK_TITLE,
   runCoreActionsSmoke,
+  type CoreActionsFixture,
 } from "@/lib/productionSmoke/coreActions";
 import { SESSION_COOKIE, signSession } from "@/lib/auth/session";
 import {
   decideCoreSmokeAccess,
   isProductionCoreSmokeRequest,
+  type CoreSmokePrincipal,
 } from "@/lib/productionSmoke/access";
 import {
   CoreSmokeLockUnavailableError,
@@ -46,7 +49,7 @@ export async function POST(request: NextRequest) {
   if (rateLimited) return rateLimited;
 
   const ctx = await validateMcpAuth(request);
-  const access = decideCoreSmokeAccess(ctx, true);
+  const access = decideCoreSmokeAccess(ctx as CoreSmokePrincipal | null, true);
   if (!access.ok) {
     return NextResponse.json(
       { success: false, error: access.error },
@@ -153,17 +156,17 @@ export async function POST(request: NextRequest) {
       signal,
       fixture: { projectId, taskId, baseSectionId, altSectionId, userId: user.id,
         userDisplayName: user.displayName?.trim() || "Core smoke user",
-        agentId: agent.id, agentDisplayName: agent.displayName },
+        agentId: agent.id, agentDisplayName: agent.displayName } as CoreActionsFixture,
       runId,
     });
 
   let result;
   try {
-    await silenceCoreSmokeEmail(user.id, prisma);
+    await silenceCoreSmokeEmail(user.id as UserId, prisma);
     result = await withCoreSmokeLock(`${projectId}:${taskId}`, async (signal) => {
         const runPrune = async () => {
           try {
-            await pruneCoreSmokeFixture({ taskId, userId: user.id, agentId: agent.id }, prisma);
+            await pruneCoreSmokeFixture({ taskId, userId: user.id, agentId: agent.id } as CoreSmokePruneFixture, prisma);
           } catch (error) {
             console.error("[core-actions-smoke] Fixture prune failed:", {
               error: error instanceof Error ? error.message : "unknown error",

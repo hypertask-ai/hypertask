@@ -1,3 +1,4 @@
+import type { TaskId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import invokeReminder from "@/utils/controllers/reminders/invokeReminder";
 import { getUserPreferenceFromUserId } from "../get-userSettings-preference";
@@ -24,7 +25,7 @@ const checkReminderAndCreateNotification = async (
   database: NotificationDatabase = prisma,
 ): Promise<CreatedNotification | undefined> => {
   if (database === prisma) {
-    const notification = await withTaskInboxWriteLock(taskId, (tx) =>
+    const notification = await withTaskInboxWriteLock(taskId as TaskId, (tx) =>
       checkReminderAndCreateNotification(
         userId,
         projectId,
@@ -35,7 +36,7 @@ const checkReminderAndCreateNotification = async (
       ),
     );
     if (notification) {
-      void broadcastInboxChange(userId, { originUserId: payload.fromUserId });
+      void broadcastInboxChange(userId as UserId, { originUserId: payload.fromUserId as UserId });
     }
     return notification;
   }
@@ -163,7 +164,7 @@ const createNotificationChunk = async (
   taskId: number,
   payload: BatchNotificationPayload,
 ): Promise<void> => {
-  const deliveredUserIds = await withTaskInboxWriteLock(taskId, async (tx) => {
+  const deliveredUserIds = await withTaskInboxWriteLock(taskId as TaskId, async (tx) => {
     if (userIds.length === 0) return [];
     const [unmutedUserIds, reminders] = await Promise.all([
       filterProjectMutedUserIds(userIds, projectId, tx),
@@ -209,7 +210,7 @@ const createNotificationChunk = async (
   });
 
   for (const userId of deliveredUserIds) {
-    void broadcastInboxChange(userId, { originUserId: payload.fromUserId });
+    void broadcastInboxChange(userId as UserId, { originUserId: payload.fromUserId as UserId });
   }
 };
 

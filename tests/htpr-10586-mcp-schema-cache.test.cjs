@@ -8,7 +8,6 @@ const stubs = {
   '@/lib/prisma': { __esModule: true, default: {} },
   '@/lib/auth/getSessionUser': { getSessionUser: async () => null },
 }
-const flags = [true, true, true, true, true, true, true, true, true, true, true]
 const callers = { human: {}, agentRead: { agent: true, agentRole: 'read' }, actAsAgent: { actAsAgent: true }, teamScoped: { teamScoped: true } }
 
 function instance() {
@@ -16,10 +15,10 @@ function instance() {
   const load = (file) => loadModule(file, stubs, options)
   const { MCP_TOOLS } = load('src/lib/mcp-server/tools/index.ts')
   const { resolvePortableTools } = load('src/lib/mcp-server/listQueryContract.ts')
-  const { selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
+  const { CALLER_CATALOG_OPTIONS, selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
   const { jsonSchemaFor } = load('src/lib/mcp-server/deferred-tools.ts')
   const cache = load('src/lib/mcp-server/jsonSchemaCache.ts')
-  const catalog = (caller) => selectMcpTools(resolvePortableTools(MCP_TOOLS), true, caller, ...flags)
+  const catalog = (caller) => selectMcpTools(resolvePortableTools(MCP_TOOLS), true, caller, CALLER_CATALOG_OPTIONS)
   return { MCP_TOOLS, resolvePortableTools, catalog, jsonSchemaFor, cache }
 }
 

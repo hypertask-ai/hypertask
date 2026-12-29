@@ -24,9 +24,9 @@ import { consumeEmailLinkToken } from '@/lib/auth/emailLinkToken'
 import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_11119_END_UNPROVEN_SESSIONS_FLAG } from '@/lib/flags/definitions/htpr-11119-end-unproven-sessions'
 import { endAllSessionsForUser, revokeOtherUserSessions } from '@/lib/auth/sessionRevocation'
-import type { UserId } from '@/lib/ids'
+import type { ProjectId, UserId } from '@/lib/ids'
 
-type AuthUser = Prisma.UserGetPayload<{ include: { UserSetting: true } }>
+type AuthUser = Prisma.UserGetPayload<{ include: { UserSetting: true } }> & { id: UserId }
 
 const JWT_ISSUER = process.env.JWT_ISSUER || 'hypertask'
 const JWT_AUDIENCE = process.env.JWT_AUDIENCE || 'email-link'
@@ -137,7 +137,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    let userData: AuthUser | null | undefined = userUpdateResult.res.user
+    let userData: AuthUser | null | undefined = userUpdateResult.res.user as AuthUser | null | undefined
     if (!userData) {
       console.error('❌ User data not found in response')
       return NextResponse.json(
@@ -152,8 +152,8 @@ export async function POST(request: NextRequest) {
 
     if (existingUser && !existingUser.emailVerified && !existingUser.UserSetting?.isVerified) {
       const ended = (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userData.id))
-        ? await endAllSessionsForUser(userData.id)
-        : !isVerificationToken || await revokeOtherUserSessions(userData.id)
+        ? await endAllSessionsForUser(userData.id as UserId)
+        : !isVerificationToken || await revokeOtherUserSessions(userData.id as UserId)
       if (!ended) console.error('Email verification could not end the earlier sessions for user', userData.id)
     }
 
@@ -177,7 +177,7 @@ export async function POST(request: NextRequest) {
         include: { UserSetting: true, userPicture: true },
       })
       if (updatedUser) {
-        userData = updatedUser
+        userData = updatedUser as typeof updatedUser & { id: UserId }
       }
     } else {
       console.log('🔐 Login token - preserving existing verification status')
@@ -185,7 +185,7 @@ export async function POST(request: NextRequest) {
 
     await logPersonal(userData!.id, '✅ User updated successfully (email link):', { id: userData!.id, email: userData!.email, outcome: 'signed-in', }, { id: userData!.id, email: userData!.email, onboardingTutorialStatus: userData.UserSetting?.onboardingTutorialStatus, onboardingTourStatus: userData.UserSetting?.onboardingTourStatus, trialStatus: userData.UserSetting?.trialStatus, displayName: userData!.displayName, })
 
-    let welcomeBoardId: number | undefined
+    let welcomeBoardId: ProjectId | undefined
     if (userUpdateResult.res.isNewUser && authConfig.onboarding.skipOnboarding) {
       try {
         console.log('🚀 Completing onboarding step 1 for new email-link user')
@@ -197,7 +197,7 @@ export async function POST(request: NextRequest) {
           companySizeOptions[0],
           companyRoleOptions[0]
         )
-        welcomeBoardId = onboardingResult?.Project?.id
+        welcomeBoardId = onboardingResult?.Project?.id as ProjectId | undefined
         console.log('✅ Onboarding step 1 completed:', onboardingResult)
       } catch (onboardingError) {
         console.error('⚠️ Failed to complete onboarding step 1:', onboardingError)
@@ -300,7 +300,7 @@ async function getProjects(userId: UserId | number, baseUrl: string): Promise<IP
 
 function getRedirectUrl(
   user: Pick<AuthUser, 'UserSetting'> | null | undefined,
-  prevBoard: Awaited<ReturnType<typeof resolveLoginBoard>>,
+  prevBoard: Awaited<ReturnType<typeof resolveLoginBoard>> | undefined,
   isMobile: boolean,
   abTestVariant?: string,
   view?: string,

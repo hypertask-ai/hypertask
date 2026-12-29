@@ -6,8 +6,8 @@ const MAX_TRACKED_CARDS = 500;
 const lastBoardActivityBroadcast = new Map<string, number>();
 
 export function shouldBroadcastBoardActivity(
-  projectId: ProjectId | number,
-  taskId: TaskId | number,
+  projectId: ProjectId,
+  taskId: TaskId,
   now: number = Date.now(),
   last: Map<string, number> = lastBoardActivityBroadcast,
 ): boolean {
@@ -24,8 +24,8 @@ export function shouldBroadcastBoardActivity(
 }
 
 type BoardRefreshDeps = {
-  broadcast: (projectId: ProjectId | number, options: { originUserId: UserId | number }) => Promise<unknown>;
-  shouldBroadcast: (projectId: ProjectId | number, taskId: TaskId | number) => boolean;
+  broadcast: (projectId: ProjectId, options: { originUserId: UserId }) => Promise<unknown>;
+  shouldBroadcast: (projectId: ProjectId, taskId: TaskId) => boolean;
 };
 
 const defaultDeps: BoardRefreshDeps = {
@@ -34,12 +34,12 @@ const defaultDeps: BoardRefreshDeps = {
 };
 
 export async function refreshBoardForAgentRun(
-  projectId: ProjectId | number,
-  originUserId: UserId | number,
-  options: { lifecycle: boolean; taskId?: TaskId | number },
+  projectId: ProjectId,
+  originUserId: UserId,
+  options: { lifecycle: boolean; taskId?: TaskId },
   deps: BoardRefreshDeps = defaultDeps,
 ): Promise<boolean> {
-  if (!options.lifecycle && !deps.shouldBroadcast(projectId, options.taskId ?? 0)) return false;
+  if (!options.lifecycle && !deps.shouldBroadcast(projectId, options.taskId ?? 0 as TaskId)) return false;
   await deps.broadcast(projectId, { originUserId });
   return true;
 }

@@ -1,17 +1,11 @@
 
 "use client";
-import type { CommentId } from "@/lib/ids";
 import { useContext, createContext, Dispatch, SetStateAction } from "react";
 import { IAttachment, IComment, IUser, StackedType } from "@/models/model";
 import useDescriptionAndCommentsStates from "@/hooks/Task Detail/CommentAndDescriptionHooks/useCommentAndDescriptions";
 import useDescriptionReactions from "@/hooks/Task Detail/CommentAndDescriptionHooks/useDescriptionReactions";
 import { IUploadingDescription } from "@/models/model";
-
-
-interface IShow {
-  commentId: CommentId | number;
-  show: boolean;
-}
+import type { IShow } from "@/hooks/Task Detail/useTaskDetailGlobalStates";
 
 interface DescriptionAndCommentProviderProps {
   descriptionAttachments: IAttachment[];

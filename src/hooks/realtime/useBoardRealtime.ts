@@ -6,6 +6,7 @@ import {
   releaseRealtimeClientIfIdle,
   retainRealtimeChannel,
 } from "@/lib/realtime/client";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { projectPlanningQueryKey } from "@/lib/projectPlanning";
 import { BOARD_EVENT, boardChannel } from "@/lib/realtime/shared";
 import {
@@ -31,11 +32,11 @@ function boardReconcileIntervalMs(): number {
 }
 
 export function useBoardRealtime(
-  projectId: number | null | undefined,
-  options?: { accountId?: number },
+  projectId: ProjectId | null | undefined,
+  options?: { accountId?: UserId },
 ): void {
   const queryClient = useQueryClient();
-  const seeded = Boolean(getBoardDocument(useFirstScreenSurface(options?.accountId), options?.accountId ?? 0, projectId));
+  const seeded = Boolean(getBoardDocument(useFirstScreenSurface(options?.accountId), options?.accountId ?? 0 as UserId, projectId));
   const wasConnected = useRef(false);
   const hasSubscribedOnce = useRef(false);
   const skipFirstSubscription = () => {
@@ -60,7 +61,7 @@ export function useBoardRealtime(
     let fallbackInFlight = false;
     let connectionAttemptInFlight = false;
 
-    const runScopedReconcile = async (userId: number): Promise<void> => {
+    const runScopedReconcile = async (userId: UserId): Promise<void> => {
       scopedDirty = true;
       if (scopedDrain) {
         await scopedDrain;
@@ -170,7 +171,7 @@ export function useBoardRealtime(
         return;
       }
 
-      const channel = retainRealtimeChannel(client, boardChannel(projectId));
+      const channel = retainRealtimeChannel(client, boardChannel(projectId as ProjectId));
       const onBoardEvent = createBoardRealtimeEventHandler(refetch);
       let initialCatchUpComplete = false;
       const onSubscriptionSucceeded = () => {
@@ -228,7 +229,8 @@ export function useBoardRealtime(
       };
       if (channel.subscribed) onSubscriptionSucceeded();
       onConnectionStateChange({ current: client.connection.state });
-      } catch {
+      } catch (error) {
+        console.warn("[board-realtime] Could not connect, using the fallback", error instanceof Error ? error.message : String(error));
         startFallback();
       } finally {
         connectionAttemptInFlight = false;

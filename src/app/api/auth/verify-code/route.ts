@@ -17,6 +17,7 @@ import prisma from '@/lib/prisma'
 import { getRequestBaseUrl } from '@/lib/auth/requestBaseUrl'
 import { SESSION_COOKIE, SESSION_TTL_SECONDS, clearBetterAuthSessionCookies, sessionCookieOptions, signSession } from '@/lib/auth/session'
 import { isFeatureEnabled } from '@/lib/flags'
+import { HTPR_11130_AUTH_LIMITS_FLAG } from '@/lib/flags/definitions/htpr-11130-auth-limits'
 import { adoptGuestBoards } from '@/utils/controllers/demo/adoptGuestBoards'
 import { resolveLoginBoard } from '@/utils/controllers/demo/resolveLoginBoard'
 import { slimUserForCookie } from '@/lib/auth/slimUserCookie'
@@ -28,9 +29,9 @@ import {
 import { signupAttributionFromHeaders } from '@/lib/telemetry/signupAnalytics'
 import { HTPR_11119_END_UNPROVEN_SESSIONS_FLAG } from '@/lib/flags/definitions/htpr-11119-end-unproven-sessions'
 import { endAllSessionsForUser, revokeOtherUserSessions } from '@/lib/auth/sessionRevocation'
-import type { UserId } from '@/lib/ids'
+import type { ProjectId, UserId } from '@/lib/ids'
 
-type AuthUser = Prisma.UserGetPayload<{ include: { UserSetting: true } }>
+type AuthUser = Prisma.UserGetPayload<{ include: { UserSetting: true } }> & { id: UserId }
 
 export async function GET(request: NextRequest) {
   return NextResponse.json({ error: 'Method not allowed' }, { status: 405 })
@@ -77,6 +78,16 @@ export async function POST(request: NextRequest) {
         {
           success: false,
           error: 'Too many verification attempts. Please request a new code later.',
+        },
+        { status: 429 }
+      )
+    }
+
+    if (!attempt.emailAllowed && (await isFeatureEnabled(HTPR_11130_AUTH_LIMITS_FLAG, 0))) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Too many verification attempts. Please use the sign-in link in your email or try again later.',
         },
         { status: 429 }
       )
@@ -145,7 +156,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    let userData: AuthUser | null | undefined = userUpdateResult.res.user
+    let userData: AuthUser | null | undefined = userUpdateResult.res.user as AuthUser | null | undefined
     if (!userData) {
       console.error('❌ User data not found in response')
       return NextResponse.json(
@@ -161,8 +172,8 @@ export async function POST(request: NextRequest) {
     if (userData.UserSetting) {
       if (existingUser && !existingUser.emailVerified && !existingUser.UserSetting?.isVerified) {
         const ended = (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userData.id))
-          ? await endAllSessionsForUser(userData.id)
-          : await revokeOtherUserSessions(userData.id)
+          ? await endAllSessionsForUser(userData.id as UserId)
+          : await revokeOtherUserSessions(userData.id as UserId)
         if (!ended) console.error('Email verification could not end the earlier sessions for user', userData.id)
       }
       await prisma.userSetting.update({
@@ -184,13 +195,13 @@ export async function POST(request: NextRequest) {
         include: { UserSetting: true, userPicture: true },
       })
       if (updatedUser) {
-        userData = updatedUser
+        userData = updatedUser as typeof updatedUser & { id: UserId }
       }
     }
 
     await logPersonal(userData!.id, '✅ User updated successfully:', { id: userData!.id, email: userData!.email, outcome: 'signed-in', }, { id: userData!.id, email: userData!.email, onboardingTourStatus: userData.UserSetting?.onboardingTourStatus, trialStatus: userData.UserSetting?.trialStatus, displayName: userData!.displayName, })
 
-    let welcomeBoardId: number | undefined
+    let welcomeBoardId: ProjectId | undefined
     if (userUpdateResult.res.isNewUser && authConfig.onboarding.skipOnboarding) {
       try {
         console.log('🚀 Completing onboarding step 1 for new email-code user')
@@ -202,7 +213,7 @@ export async function POST(request: NextRequest) {
           companySizeOptions[0],
           companyRoleOptions[0]
         )
-        welcomeBoardId = onboardingResult?.Project?.id
+        welcomeBoardId = onboardingResult?.Project?.id as ProjectId | undefined
         console.log('✅ Onboarding step 1 completed:', onboardingResult)
       } catch (onboardingError) {
         console.error('⚠️ Failed to complete onboarding step 1:', onboardingError)
@@ -308,7 +319,7 @@ async function getProjects(
 
 function getRedirectUrl(
   user: Pick<AuthUser, 'UserSetting'> | null | undefined,
-  prevBoard: Awaited<ReturnType<typeof resolveLoginBoard>>,
+  prevBoard: Awaited<ReturnType<typeof resolveLoginBoard>> | undefined,
   isMobile: boolean,
   abTestVariant?: string,
   view?: string,

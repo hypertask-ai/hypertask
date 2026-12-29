@@ -11,7 +11,7 @@ const mocks = {
 test("agent ticket sharing ships two MCP doors with annotations and summaries", () => {
   const { TOOL_METADATA, TOOL_NAMES } = load("src/lib/mcp-server/config/tool-metadata.ts", mocks);
   const { TOOL_SUMMARIES } = load("src/lib/mcp-server/config/tool-summaries.ts", mocks);
-  const { TOOL_ANNOTATIONS } = load("src/lib/mcp-server/config/tool-annotations.ts", mocks);
+  const { TOOL_ANNOTATIONS } = load("src/lib/mcp-server/tool-annotations.ts", mocks);
 
   assert.equal(TOOL_METADATA.SHARE_TASK.name, "hypertask_share_task");
   assert.equal(TOOL_METADATA.GET_TASK_SHARE.name, "hypertask_get_task_share");

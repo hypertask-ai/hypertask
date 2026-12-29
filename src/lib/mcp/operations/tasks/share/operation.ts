@@ -9,6 +9,7 @@ import {
   withMcpRouteMutationLease,
 } from "@/lib/mcp/routeWrapper";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
 import { findIdParamOutOfRange, idOutOfRangeMessage } from "@/lib/mcp/listParams";
 import { loadSessionUserRecord } from "@/lib/auth/sessionUserRecord";
 import { readTaskShare, shareTaskWithLink } from "@/lib/tasks/taskSharing";
@@ -18,7 +19,7 @@ const taskIdFromQuery = (request: NextRequest) => {
   const raw = request.nextUrl.searchParams.get("taskId");
   if (raw === null || !/^\d+$/.test(raw.trim())) return null;
   const taskId = Number(raw);
-  return Number.isSafeInteger(taskId) && taskId > 0 ? taskId : null;
+  return Number.isSafeInteger(taskId) && taskId > 0 ? taskId as TaskId : null;
 };
 
 export async function GET(request: NextRequest) {
@@ -42,7 +43,7 @@ export async function GET(request: NextRequest) {
       const result = await readTaskShare({
         taskId,
         currentUser: { id: ctx.user.id },
-        agentId: ctx.agentId,
+        agentId: ctx.agentId as AgentId | null,
         teamScope: ctx.teamScope,
       });
       if ("message" in result.body) {
@@ -81,14 +82,14 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: false, error: idOutOfRangeMessage(outOfRange), code: "invalid_field" }, { status: 400 });
       }
 
-      const currentUser = await loadSessionUserRecord(ctx.user.id);
+      const currentUser = await loadSessionUserRecord(ctx.user.id as UserId);
       const result = await withMcpRouteMutationLease(
         prisma,
-        { agentId: ctx.agentId, userId: ctx.user.id },
+        { agentId: ctx.agentId as AgentId | null, userId: ctx.user.id as UserId },
         () => shareTaskWithLink({
           taskId: body.taskId,
           currentUser,
-          agentId: ctx.agentId,
+          agentId: ctx.agentId as AgentId | null,
           teamScope: ctx.teamScope,
         }),
       );

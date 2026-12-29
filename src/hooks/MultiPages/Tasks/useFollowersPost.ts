@@ -1,3 +1,4 @@
+import type { TaskId } from "@/lib/ids";
 import { useGetAllFollowers } from "@/hooks/Task Detail/useGetFollowers";
 import { ITask } from "@/models/model";
 import { currentUserAtom } from "@/store";
@@ -22,6 +23,8 @@ const useFollowers = (task: ITask) => {
       (item: any) => item?.userId === userId && item.taskId === taskId,
     );
 
+    const isSelf = userId === currentUser?.id;
+
     try {
       const response = await postJsonWithResponse("/api/follower/createFollower", {
         userId,
@@ -30,7 +33,7 @@ const useFollowers = (task: ITask) => {
       });
 
       if (response.status === 200) {
-        if (currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, taskId);
+        if (currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, taskId as TaskId);
         queryClient.refetchQueries({
           queryKey: ["followersFor:", task.id],
         });
@@ -42,9 +45,10 @@ const useFollowers = (task: ITask) => {
           taskId: task.id,
         });
         toast("Added as follower");
-      } else toast(followNote(response.data));
+      } else if (isSelf) toast(followNote(response.data));
     } catch (error: any) {
-      toast(followNote(error?.response?.data));
+      if (isSelf) toast(followNote(error?.response?.data));
+      else toast("Could not add them as a follower");
     }
   };
 
@@ -80,7 +84,7 @@ const useFollowers = (task: ITask) => {
         taskId,
         mentionById: currentUser.id,
       });
-      if (response.status === 200 && currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, taskId);
+      if (response.status === 200 && currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, taskId as TaskId);
     } catch (error) {
       console.log("🚀 ~ handleAgentMention ~ error:", error);
     }

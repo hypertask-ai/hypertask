@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import {
   presentWaitingAgent,
@@ -76,6 +77,10 @@ export const attachWaitingOnUsers = async <T extends TaskWithWaitingOnUserId>(
         : (usersById.get(task.waitingOnUserId) ?? null),
   }));
   if (viewerUserId == null || agentIds.length === 0) return withUsers;
-  const agentsById = new Map(agents.map((agent) => [agent.id, agent as WaitingAgentRecord]));
-  return withUsers.map((task) => presentWaitingAgent(task, agentsById, viewerUserId));
+  const agentsById = new Map(agents.map((agent) => [agent.id, agent as unknown as WaitingAgentRecord]));
+  return withUsers.map((task) => presentWaitingAgent(
+    task as typeof task & { waitingOnAgentId?: AgentId | null; projectId?: ProjectId },
+    agentsById,
+    viewerUserId as UserId,
+  ));
 };

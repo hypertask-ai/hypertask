@@ -1,4 +1,6 @@
-import type { ProjectId } from '@/lib/ids'
+import type { ProjectId, UserId } from '@/lib/ids'
+import { buildFieldError } from '@/lib/mcp/fieldError'
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
@@ -10,7 +12,7 @@ import { broadcastBoardChange } from '@/lib/realtime/server'
 
 export async function PATCH(
   request: NextRequest,
-  props: { params: Promise<{ projectId: `${ProjectId}` | string }> }
+  props: { params: Promise<Record<'projectId', string>> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   try {
@@ -29,7 +31,10 @@ export async function PATCH(
       if (roleError) return roleError
     }
 
-    const { projectId } = await props.params
+    const projectId = parseInt32Id((await props.params).projectId)
+    if (projectId === null) {
+      return NextResponse.json(buildFieldError('invalid_field', 'project_id', 'project_id must be a positive integer'), { status: 400 })
+    }
     let body: { title?: unknown }
     try {
       body = await request.json()
@@ -39,8 +44,8 @@ export async function PATCH(
         { status: 400 }
       )
     }
-    const user = await loadSessionUserRecord(ctx.user.id)
-    const result = await updateProject(Number(projectId), body?.title, undefined, undefined, user, ctx.agentId, ctx.teamScope)
+    const user = await loadSessionUserRecord(ctx.user.id as UserId)
+    const result = await updateProject(projectId, body?.title, undefined, undefined, user, ctx.agentId, ctx.teamScope)
     if (result.status !== 200 || !('id' in result.json)) {
       const message = 'message' in result.json ? result.json.message : 'Unable to rename board'
       return NextResponse.json(
@@ -49,7 +54,7 @@ export async function PATCH(
       )
     }
 
-    void broadcastBoardChange(Number(projectId), { originUserId: user.id })
+    void broadcastBoardChange(projectId as ProjectId, { originUserId: user.id as UserId })
     const { id, title, name } = result.json
     return NextResponse.json({ success: true, project: { id, title, name } })
   } catch (error) {

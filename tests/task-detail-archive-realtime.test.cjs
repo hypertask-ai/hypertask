@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { load } = require("./task-route-loader.cjs");
+const { loadEndpoint } = require("./task-route-loader.cjs");
 const { stubFlags } = require("./helpers/flags.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
@@ -60,7 +60,7 @@ function loadArchiveHandler() {
       default: async () => undefined,
     },
     "@/models/model": {},
-    "@/pages/api/queues/duedateQueue": {
+    "@/utils/controllers/tasks/duedateQueue": {
       cancelDueDateJob: async () => undefined,
     },
     "@/utils/controllers/tasks/single": {
@@ -82,7 +82,7 @@ function loadArchiveHandler() {
     },
   };
 
-  const { handler } = { handler: load("src/pages/api/tasks/(un)archive.ts", stubs).default };
+  const handler = loadEndpoint("tasks/(un)archive", stubs);
   return { handler, updated, broadcasts, targets };
 }
 
@@ -146,7 +146,7 @@ function loadSweepAutoArchives() {
         __esModule: true,
         default: async () => undefined,
       },
-    "@/pages/api/queues/duedateQueue": {
+    "@/utils/controllers/tasks/duedateQueue": {
       cancelDueDateJob: async () => undefined,
     },
     "@/lib/realtime/server": {

@@ -30,7 +30,7 @@ function taskController(h: ReturnType<typeof activationHarness>) {
     "@/utils/controllers/activities/sendTaskMoveNotification": { sendTaskMoveNotificationIfNeeded: noop },
     "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": { default: noop },
     "@/utils/controllers/description/common-description-create": { default: noop },
-    "@/pages/api/queues/FAST/generateSummary": { default: noop },
+    "@/lib/queues/generateSummary": { default: noop },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertTaskToTurbopuffer: noop, upsertAllCommentsToTurbopuffer: noop },
     "@/utils/controllers/assignees/autoAssignForSection": { autoAssignForSection: async () => "ready" },
     "@/lib/ai/labelClassifier": { scheduleClassifyTaskAiLabels: noop },
@@ -393,7 +393,7 @@ function bulkSectionController(h: ReturnType<typeof activationHarness>, rollback
     "@/lib/ai/tools/execution": { withToolErrors: (execute: any) => execute },
     "@/lib/ai/tools/helpers": { sanitizeForJson: (value: any) => value, assertAccessibleProject: async () => true },
   });
-  h.prisma.task.count = async () => h.tasks.size;
+  h.prisma.task.groupBy = async () => [{ sectionId: source.id, section: source.section_title, _count: { _all: h.tasks.size } }];
   return { service, services, batches, native: h.load("src/lib/ai/tools/section.ts").createSectionTool };
 }
 

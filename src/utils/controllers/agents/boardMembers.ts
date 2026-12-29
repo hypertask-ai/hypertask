@@ -1,5 +1,6 @@
 import { assertAgentBoardInviteScope, selfBoardAccessRefusal } from "@/lib/mcp/agents/delegatedAccess";
 import { allowAgentSelfJoin, type SelfJoinReads } from "@/lib/mcp/agents/selfJoin";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { guardedWrite } from "@/lib/db/guardedWrite";
@@ -14,7 +15,6 @@ import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
 import { crossTeamAgentsEnabled, ownerTeamWhere } from "@/lib/agents/crossTeam";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_10265_AGENT_SELF_JOIN_FLAG } from "@/lib/flags/definitions/htpr-10265-agent-self-join";
-import { HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG } from "@/lib/flags/definitions/htpr-10287-device-login-unpin";
 
 export async function getAccessibleAgentBoard(
   projectId: number,
@@ -67,7 +67,7 @@ export async function getBoardAgentMembers(
       agent: {
         revokedAt: null,
         archivedAt: null,
-        ...boardAgentVisibilityWhere(requestingUserId),
+        ...boardAgentVisibilityWhere(requestingUserId as UserId),
       },
     },
     include: {
@@ -235,9 +235,8 @@ async function addAgentToBoardTransaction(
         agent.members.map(({ project }) => project.teamId),
         project.teamId,
       );
-  const deviceUnpinned = await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, requestingUserId);
   let unpinnedDeviceAgent = false;
-  if (deviceUnpinned) unpinnedDeviceAgent = Boolean(agent.devicePairingId || agent.issuedDevicePairing) &&
+  unpinnedDeviceAgent = Boolean(agent.devicePairingId || agent.issuedDevicePairing) &&
     (await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, requestingUserId));
   if (
     (!unpinnedDeviceAgent &&
@@ -250,7 +249,7 @@ async function addAgentToBoardTransaction(
   }
   if (enabled || agent.crossTeamAccessGranted) {
     const ownerTeamBoard = await database.project.findFirst({
-      where: { id: projectId, status: "Normal", team: ownerTeamWhere(requestingUserId) },
+      where: { id: projectId, status: "Normal", team: ownerTeamWhere(requestingUserId as UserId) },
       select: { id: true },
     });
     if (!ownerTeamBoard || agent.archivedAt) {
@@ -276,7 +275,7 @@ async function addAgentToBoardTransaction(
   }
 
   if (actingAgentId) {
-    await assertAgentBoardInviteScope(database.member, projectId, requestingUserId, actingAgentId);
+    await assertAgentBoardInviteScope(database.member, projectId as ProjectId, requestingUserId as UserId, actingAgentId as AgentId);
   }
   const expandsTeams = homeTeamId !== project.teamId || !belongsToTargetTeam;
   const markExpanded = !agent.crossTeamHomeTeamId && expandsTeams;
@@ -344,7 +343,7 @@ async function addAgentToBoardSaving(
         prisma as unknown as AddAgentToBoardDatabase,
         async (tx) => {
           if (!selfJoin) return;
-          const decision = await allowAgentSelfJoin(tx, requestingUserId, agentId, [projectId]);
+          const decision = await allowAgentSelfJoin(tx, requestingUserId as UserId, agentId as AgentId, [projectId as ProjectId]);
           if (!decision.ok) throw new AgentSelfJoinRefused();
         },
         (tx) => addAgentToBoardTransaction(tx, projectId, agentId, requestingUserId, actingAgentId, selfJoin),
@@ -352,7 +351,7 @@ async function addAgentToBoardSaving(
       );
     } catch (error) {
       if (error instanceof AgentSelfJoinRefused) {
-        return { ok: false, status: 403, message: selfBoardAccessRefusal(projectId, agentId) };
+        return { ok: false, status: 403, message: selfBoardAccessRefusal(projectId as ProjectId, agentId as AgentId) };
       }
       const serializationConflict =
         typeof error === "object" && error !== null &&

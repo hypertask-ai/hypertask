@@ -22,9 +22,9 @@ function isDenied(requestedStatus: unknown, options: LeaveDoneOptions): boolean 
 
 export async function assertAgentMayLeaveDone(
   tx: Prisma.TransactionClient,
-  current: { sectionId: SectionId | number | null; status: string },
+  current: { sectionId: SectionId | null; status: string },
   requestedStatus: unknown,
-  agentId?: AgentId | string | null,
+  agentId?: AgentId | null,
   options: LeaveDoneOptions = {},
 ): Promise<void> {
   await assertAgentMayLeaveDoneForTasks(tx, [current], requestedStatus, agentId, options)
@@ -32,9 +32,9 @@ export async function assertAgentMayLeaveDone(
 
 export async function assertAgentMayLeaveDoneForTasks(
   tx: Prisma.TransactionClient,
-  tasks: Array<{ sectionId: SectionId | number | null; status: string }>,
+  tasks: Array<{ sectionId: SectionId | null; status: string }>,
   requestedStatus: unknown,
-  agentId?: AgentId | string | null,
+  agentId?: AgentId | null,
   options: LeaveDoneOptions = {},
 ): Promise<void> {
   if (!agentId) return

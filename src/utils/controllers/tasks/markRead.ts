@@ -4,6 +4,7 @@ import { waitUntil } from "@vercel/functions";
 import { requestTaskSummaryRefreshOnView } from "@/app/api/ai/_lib/taskSummaryFreshness";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { recordHumanBoardActivity, type BoardActor } from "@/lib/ai/humanBoardActivity";
+import type { TaskId, UserId } from "@/lib/ids";
 
 const isPrismaError = (error: unknown, ...codes: string[]) =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -47,7 +48,7 @@ export const markTaskRead = async (taskId: number, userId: number, viewer?: Boar
       const task = await prisma.task.findFirst({ where: { id: taskId, project: projectContentAccessWhere(userId) }, select: { userId: true, projectId: true } });
       if (!task) return;
       if (viewer) await recordHumanBoardActivity(task.projectId, viewer);
-      await requestTaskSummaryRefreshOnView({ taskId, ownerUserId: task.userId });
+      await requestTaskSummaryRefreshOnView({ taskId, ownerUserId: task.userId } as { taskId: TaskId; ownerUserId: UserId });
     })().catch((error) => {
       console.warn("[markTaskRead] Background view follow-up failed:", error instanceof Error ? error.message : String(error));
     }));

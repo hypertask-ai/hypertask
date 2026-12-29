@@ -26,7 +26,7 @@ const upload = read(
 const commentService = read(
   "src/utils/controllers/comments/updateCommentService.ts",
 );
-const commentRoute = read("src/pages/api/comments/updateComment.ts");
+const commentRoute = read("src/app/api/comments/updateComment/route.ts");
 const descriptionContainer = read(
   "src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/index.tsx",
 );
@@ -60,7 +60,7 @@ test("description and owned-comment double taps retain their existing entry poin
   assert.match(commentText, /carouselAttachments=\{comment\.attachments\}[\s\S]*?attachments=\{isMobile && isEditing \? comment\.attachments : undefined\}/);
   assert.match(
     taskDetailState,
-    /isCommentCreatedByUser\(comments\[currentIndex\], currentUser\?\.id\)[\s\S]*?setEditState\(currentIndex\)/,
+    /isCommentCreatedByUser\(comments\[currentIndex\], currentUser\?\.id as UserId \| undefined\)[\s\S]*?setEditState\(currentIndex\)/,
   );
 });
 
@@ -235,6 +235,6 @@ test("comment updates authorize against stored ownership and sync attachments at
   assert.match(commentService, /attachmentsToCreate[\s\S]*?transaction\.attachment\.createMany/);
   assert.match(commentService, /transaction\.comment\.update/);
   assert.match(commentRoute, /const userId = session\.userId;[\s\S]*?creatorId !== userId/);
-  assert.match(commentRoute, /typeof attachment\.fileSize !== "string"/);
+  assert.match(commentRoute, /fileSize: z\.string\(INVALID_ATTACHMENTS\)\.nullish\(\)/);
   assert.match(commentRoute, /updateCommentService\(\{[\s\S]*?attachments,/);
 });

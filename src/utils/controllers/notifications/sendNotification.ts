@@ -1,3 +1,4 @@
+import type { TaskId, UserId } from "@/lib/ids";
 import { canReadTaskNow } from "@/lib/access/canReadTaskNow";
 import { accountNotificationsBlocked } from "@/lib/auth/unverifiedEmailAccount";
 import { sendEmail } from "@/lib/email/sendEmail";
@@ -17,7 +18,7 @@ export const sendEmailNotification = async (
   type: TNotification,
   body: INotificationBody
 ) => {
-  if (typeof body.userId === "number" && await accountNotificationsBlocked(body.userId)) return true;
+  if (typeof body.userId === "number" && await accountNotificationsBlocked(body.userId as UserId)) return true;
 
   if (typeof body.userId === "number" && typeof body.taskId === "number") {
     if (await isTaskProjectMuted(body.userId, body.taskId)) return true;
@@ -54,13 +55,13 @@ export const sendEmailNotification = async (
         typeof body.userId === "number" &&
         typeof (body.replyTaskId ?? body.taskId) === "number"
           ? createNotificationReplyAddress(
-              body.replyTaskId ?? body.taskId!,
-              body.userId,
+              body.replyTaskId as TaskId | null | undefined ?? body.taskId! as TaskId,
+              body.userId as UserId,
             )
           : undefined,
       subject,
       html,
-      headers: unsubscribeHeaders(body.userId, body.recipient),
+      headers: unsubscribeHeaders(body.userId as UserId | undefined, body.recipient),
     });
     console.log(`🚀 ~ emailResponse ~ ${type}:`, emailResponse);
     return true;

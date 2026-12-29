@@ -11,7 +11,7 @@ export interface TaskListItem {
   title: string;
   description: string;
   section: string;
-  sectionId: SectionId | number;
+  sectionId: SectionId;
   boardId: number;
   boardTitle: string;
   parent_id?: number;
@@ -27,7 +27,7 @@ export interface TaskListItem {
     title: string
     uniqueIndex: number
   }>;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   status: 'Normal' | 'Archive' | 'Deleted';
   priority?: 'Urgent' | 'High' | 'Medium' | 'Low';
   dueDate?: string;
@@ -92,7 +92,7 @@ export function normalizeTaskDetail(task: TaskDetail): TaskDetail {
 
   const linkInfo = getTaskLinkInfo({
     ticketNumber: normalizedTask.ticketNumber,
-    projectId: normalizedTask.projectId,
+    projectId: normalizedTask.projectId as ProjectId,
   });
   if (linkInfo) {
     normalizedTask.link = linkInfo;

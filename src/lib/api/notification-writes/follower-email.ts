@@ -14,11 +14,11 @@ const route = taskWriteRoute({
     const { sender, receiver, taskTitle, taskLink, mentionType, taskId } =
       body as {
         sender: string;
-        receiver: UserId | number;
+        receiver: UserId;
         taskTitle: string;
         taskLink: string;
         mentionType?: "mention";
-        taskId?: TaskId | number;
+        taskId?: TaskId;
       };
     if (Number(receiver) === session.userId) {
       return NextResponse.json({ message: "receiver is a sender" }, { status: 201 });

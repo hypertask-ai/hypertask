@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
 import { loadTaskAgentLog } from '@/lib/agentRuns/taskAgentLog'
-import type { TaskId } from '@/lib/ids'
+import type { AgentId, TaskId } from '@/lib/ids'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,7 +15,7 @@ const noStore = (body: Record<string, unknown>, status = 200) =>
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: Promise<{ taskId: `${TaskId}` | string }> },
+  { params }: { params: Promise<Record<'taskId', string>> },
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   try {
@@ -35,7 +35,7 @@ export async function GET(
     if (!/^\d+$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 2_147_483_647) {
       return noStore({ success: false, error: 'offset must be a non-negative integer' }, 400)
     }
-    const numericId: TaskId | number = Number(identifier)
+    const numericId = Number(identifier) as TaskId
     const ticketNumber = /^[A-Za-z][A-Za-z0-9_-]*-\d+$/.test(identifier)
     if (!ticketNumber && (!/^\d+$/.test(identifier) || !Number.isSafeInteger(numericId) || numericId < 1)) {
       return noStore({ success: false, error: 'Invalid task identifier' }, 400)
@@ -47,7 +47,7 @@ export async function GET(
     )
     if (!task) return noStore({ success: false, error: 'Task not found or access denied' }, 404)
 
-    const agentId = request.nextUrl.searchParams.get('agent_id')
+    const agentId = request.nextUrl.searchParams.get('agent_id') as AgentId | null
     if (agentId !== null && !agentId.trim()) {
       return noStore({ success: false, error: 'agent_id must not be empty' }, 400)
     }

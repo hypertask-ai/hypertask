@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { loadModule, reloadModule, stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let jitiEntryId = 0;
@@ -17,17 +18,14 @@ const stubbedModulePaths = [
 
 function resetModules() {
   for (const relativePath of stubbedModulePaths) {
-    delete require.cache[path.join(root, relativePath)];
+    reloadModule(relativePath);
   }
 }
 
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
+const mock = (name, exports) => stubModule({ after() {} }, name, exports);
 
 function stubPlan(plan = "Pro") {
-  stubModule("src/app/api/ai/_lib/planGate.ts", {
+  mock("src/app/api/ai/_lib/planGate.ts", {
     assertImageModelAllowedForPlan: async () => {},
     assertModelAllowedForPlan: async () => {},
     haiku55ModelEnabled: async () => false,
@@ -48,7 +46,7 @@ function loadTs(relativePath) {
  * @param teamRows map of provider -> row
  */
 function stubKeyTables(agentRows, teamRows, calls = { agent: [], team: [] }) {
-  stubModule("src/lib/prisma.ts", {
+  mock("src/lib/prisma.ts", {
     default: {
       agentByokApiKey: {
         findUnique: async ({ where }) => {
@@ -67,11 +65,11 @@ function stubKeyTables(agentRows, teamRows, calls = { agent: [], team: [] }) {
       team: { findUnique: async () => ({ aiProviderSettings: null }) },
     },
   });
-  stubModule("src/lib/crypto/byokCipher.ts", {
+  mock("src/lib/crypto/byokCipher.ts", {
     decryptByokSecret: (ciphertext) => ciphertext,
     encryptByokSecret: (plaintext) => plaintext,
   });
-  stubModule("src/utils/controllers/projects/getAllIncludes.ts", {
+  mock("src/utils/controllers/projects/getAllIncludes.ts", {
     getProjectWhere: () => ({}),
     taskWriteAccessWhere: () => ({}),
   });
@@ -262,7 +260,7 @@ test("the agents list exposes only a masked key, and only to the owner", async (
 test("a team in GDPR safe mode blocks a restricted agent key", async () => {
   resetModules();
   stubPlan();
-  stubModule("src/lib/prisma.ts", {
+  mock("src/lib/prisma.ts", {
     default: {
       agentByokApiKey: {
         findUnique: async () => ({ enabled: true, ciphertext: "sk-agent" }),
@@ -275,11 +273,11 @@ test("a team in GDPR safe mode blocks a restricted agent key", async () => {
       },
     },
   });
-  stubModule("src/lib/crypto/byokCipher.ts", {
+  mock("src/lib/crypto/byokCipher.ts", {
     decryptByokSecret: (ciphertext) => ciphertext,
     encryptByokSecret: (plaintext) => plaintext,
   });
-  stubModule("src/utils/controllers/projects/getAllIncludes.ts", {
+  mock("src/utils/controllers/projects/getAllIncludes.ts", {
     getProjectWhere: () => ({}),
     taskWriteAccessWhere: () => ({}),
   });
@@ -322,7 +320,7 @@ test("agent identity reaches every AI key lookup, not just task writing", () => 
   const passedAgentId = editor.indexOf("agentId: args?.agentId ?? null", selector);
   assert.ok(passedAgentId > selector && passedAgentId < selector + 400);
 
-  const acting = stream.indexOf("actingAgent = await loadActingAgent(");
+  const acting = stream.indexOf("actingAgent = settledValue(actingAgentResult)");
   const stamped = stream.indexOf(
     "keyLookupContext = { ...keyLookupContext, agentId: actingAgent?.id ?? null }",
   );
@@ -331,14 +329,11 @@ test("agent identity reaches every AI key lookup, not just task writing", () => 
 });
 
 test("agent provider-key rejects Baseten without storing or returning the supplied key", async () => {
-  const fs = require("node:fs");
-  const vm = require("node:vm");
-  const ts = require("typescript");
   const writes = [];
   const stubs = {
     "next/server": { NextResponse: { json: (body, init) => ({ body, status: init?.status ?? 200 }) } },
     zod: require("zod"),
-    "@/lib/prisma": { default: { agent: { findFirst: async () => ({ id: "fixture-agent" }) } } },
+    "@/lib/prisma": { default: {} },
     "@/lib/crypto/byokCipher": { encryptByokSecret: (key) => `encrypted:${key}` },
     "@/lib/crypto/maskByokSecret": { maskByokSecret: () => "masked" },
     "@/lib/aiProviders": loadTs("src/lib/aiProviders.ts"),
@@ -348,21 +343,20 @@ test("agent provider-key rejects Baseten without storing or returning the suppli
     "@/lib/auth/session": { SESSION_COOKIE: "fixture-session" },
     "@/lib/agents/visibility": { upsertOwnedAgentProviderKey: async (value) => { writes.push(value); return { ok: true }; } },
   };
-  const filename = path.join(root, "src/app/api/agents/[agentId]/provider-key/route.ts");
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: false } }).outputText;
-  const loadedModule = { exports: {} };
-  vm.runInNewContext(code, { module: loadedModule, exports: loadedModule.exports, require: (id) => {
-    assert.ok(Object.hasOwn(stubs, id), `Unexpected dependency: ${id}`);
-    return stubs[id];
-  }, console }, { filename });
+  const route = loadModule("src/app/api/agents/[agentId]/provider-key/route.ts", new Proxy(stubs, {
+    has: (known, id) => {
+      assert.ok(Object.hasOwn(known, id), `Unexpected dependency: ${id}`);
+      return true;
+    },
+  }));
   const request = (provider) => ({ cookies: { get: () => undefined }, headers: {}, json: async () => ({ provider, apiKey: "fake-agent-secret" }) });
   const params = { params: Promise.resolve({ agentId: "fixture-agent" }) };
-  const rejected = await loadedModule.exports.PUT(request("baseten"), params);
+  const rejected = await route.PUT(request("baseten"), params);
   assert.equal(rejected.status, 400);
   assert.equal(rejected.body.error, "Unsupported provider");
   assert.equal(writes.length, 0);
   assert.ok(!JSON.stringify(rejected).includes("fake-agent-secret"));
-  const allowed = await loadedModule.exports.PUT(request("openrouter"), params);
+  const allowed = await route.PUT(request("openrouter"), params);
   assert.equal(allowed.status, 200);
   assert.equal(allowed.body.success, true);
   assert.equal(writes.length, 1);

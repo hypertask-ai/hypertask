@@ -51,7 +51,6 @@ function feedbackHarness({ openComment = null, closedComment = null, repeatComme
   };
   const { fileAiFeedback } = loadModule("src/lib/aiFeedback/report.ts", {
     "@/lib/prisma": { default: db },
-    "@/lib/flags": stubFlags({ "htpr-9367-feedback-reopen-friction": false }),
     "@/lib/telemetry/accountCategory": { accountCategory: () => "internal" },
     "@/lib/constants/constants": { PriorityConstants: [] },
     "@/utils/controllers/tasks/createTaskCore": { createProvisionedTaskCore: unexpectedCall },

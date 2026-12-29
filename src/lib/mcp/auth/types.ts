@@ -5,7 +5,7 @@ import type { AgentRole } from '@/lib/mcp/agents/scopes'
 export type McpAuthContext = {
   user: { id: number; email: string; displayName?: string | null }
   teamScope: AgentTokenTeamScope | null
-  agentId: AgentId | string | null
+  agentId: AgentId | null
   agentRole?: AgentRole
   agentDisplayName?: string | null
   agentTokenGeneration?: string | null
@@ -13,13 +13,13 @@ export type McpAuthContext = {
   management?: {
     keyId: string
     permissions: Record<string, string[]>
-    teamId?: TeamId | string
+    teamId?: TeamId
     teamAccessBinding?: string
   }
 }
 
 export type AgentTokenTeamScope = {
-  teamId: TeamId | string
+  teamId: TeamId
   accessBinding: string
 }
 

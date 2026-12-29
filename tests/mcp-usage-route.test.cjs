@@ -1,59 +1,21 @@
 const assert = require("node:assert/strict");
 const { AsyncLocalStorage } = require("node:async_hooks");
 const { assertProblemBody } = require("./helpers/problem-document.cjs");
-const path = require("node:path");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const TEAM_ID = "11111111-1111-4111-8111-111111111111";
 const OTHER_TEAM_ID = "22222222-2222-4222-8222-222222222222";
 const regularBearerToken = ["regular", "bearer", "fixture"].join("-");
 const testState = new AsyncLocalStorage();
 const compiledRoutes = new Map();
-const loadGatewayUsage = require("jiti")(
-  path.join(root, "tests/mcp-usage-route.test.cjs"),
-  {
-    alias: { "@": path.join(root, "src") },
-    cache: false,
-    interopDefault: true,
-  },
-);
 const {
   gatewayBillingPeriodRange: realGatewayBillingPeriodRange,
-} = loadGatewayUsage(
-  path.join(root, "src/app/api/settings/ai-usage/gatewayUsage.ts"),
-);
+} = loadModule("src/app/api/settings/ai-usage/gatewayUsage.ts");
 const TEST_PERIOD = realGatewayBillingPeriodRange(
   new Date("2026-08-21T12:00:00.000Z"),
 );
-
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-}
-
-function clearModule(relativePath) {
-  delete require.cache[path.join(root, relativePath)];
-}
-
-function snapshotModules() {
-  return new Map(Object.entries(require.cache));
-}
-
-function replaceModules(modules) {
-  for (const filename of Object.keys(require.cache)) {
-    if (!modules.has(filename)) delete require.cache[filename];
-  }
-  for (const [filename, loadedModule] of modules) {
-    require.cache[filename] = loadedModule;
-  }
-}
 
 const prismaDelegate = new Proxy(
   {},
@@ -65,20 +27,14 @@ const prismaDelegate = new Proxy(
 );
 
 function compileRoute(authBoundary) {
-  const stubbedModules = [
-    "src/app/api/mcp/ai/usage/route.ts",
-    "src/lib/mcp/auth.ts",
-    "src/lib/telemetry/activationOccurrences.ts",
-    "src/app/api/ai/_lib/byokKeys.ts",
-    "src/app/api/settings/ai-usage/gatewayUsage.ts",
-    "src/lib/prisma.ts",
-    "src/utils/controllers/projects/getAllIncludes.ts",
-    "src/lib/redis.ts",
-    "src/lib/auth/betterAuth.ts",
-    "src/lib/auth/getSessionUser.ts",
-    "src/utils/controllers/logs/createLog.ts",
-  ];
-  stubbedModules.forEach(clearModule);
+  const stubs = {
+    "@/lib/errors/reportError": { reportError: async () => {} },
+    "./activationOccurrences": { enqueueAuthenticatedConnection: async () => null },
+    "../logs/createLog": { default: async () => {} },
+  };
+  const stubModule = (file, exports) => {
+    stubs[file.replace(/^src\//, "@/").replace(/\.ts$/, "")] = exports;
+  };
   stubModule("src/lib/telemetry/activationOccurrences.ts", {
     enqueueAuthenticatedConnection: async () => null,
   });
@@ -155,16 +111,7 @@ function compileRoute(authBoundary) {
       testState.getStore().getProjectWhere(...args),
   });
 
-  const jiti = require("jiti")(
-    path.join(root, `tests/mcp-usage-route-entry-${authBoundary}.cjs`),
-    {
-      alias: { "@": path.join(root, "src") },
-      cache: false,
-      interopDefault: true,
-    },
-  );
-  const route = jiti(path.join(root, "src/app/api/mcp/ai/usage/route.ts"));
-  return { modules: snapshotModules(), route };
+  return loadModule("src/app/api/mcp/ai/usage/route.ts", stubs);
 }
 
 function loadRoute({
@@ -174,33 +121,23 @@ function loadRoute({
   rateLimitResponse = null,
   ...fixtures
 }) {
-  const originalModules = snapshotModules();
-  try {
-    if (!compiledRoutes.has(authBoundary)) {
-      compiledRoutes.set(authBoundary, compileRoute(authBoundary));
-    }
-    const compiled = compiledRoutes.get(authBoundary);
-    replaceModules(compiled.modules);
-    const state = {
-      ...fixtures,
-      aggregateGatewayUsage,
-      getProjectWhere,
-      rateLimitResponse,
-    };
-
-    return {
-      route: {
-        GET: (input) => testState.run(state, () => compiled.route.GET(input)),
-      },
-      restore: () => {
-        compiled.modules = snapshotModules();
-        replaceModules(originalModules);
-      },
-    };
-  } catch (error) {
-    replaceModules(originalModules);
-    throw error;
+  if (!compiledRoutes.has(authBoundary)) {
+    compiledRoutes.set(authBoundary, compileRoute(authBoundary));
   }
+  const compiled = compiledRoutes.get(authBoundary);
+  const state = {
+    ...fixtures,
+    aggregateGatewayUsage,
+    getProjectWhere,
+    rateLimitResponse,
+  };
+
+  return {
+    route: {
+      GET: (input) => testState.run(state, () => compiled.GET(input)),
+    },
+    restore: () => {},
+  };
 }
 
 function request(

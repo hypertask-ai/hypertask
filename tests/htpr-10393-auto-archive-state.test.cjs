@@ -2,6 +2,17 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
+const matchesValue = (value, condition) =>
+  condition !== null && typeof condition === "object"
+    ? value !== null && value.getTime() <= condition.lte.getTime()
+    : value === condition;
+const matchesWhere = (row, where) =>
+  Object.entries(where).every(([key, condition]) => {
+    if (key === "AND") return condition.every((part) => matchesWhere(row, part));
+    if (key === "OR") return condition.some((part) => matchesWhere(row, part));
+    return matchesValue(row[key], condition);
+  });
+
 function loadSweep({ candidates, count }) {
   const updates = [];
   const effects = { activities: [], notifications: [], cancels: 0, taskBroadcasts: [], boardBroadcasts: [] };
@@ -20,7 +31,7 @@ function loadSweep({ candidates, count }) {
     "@/utils/controllers/tasks/single": { updateTaskSingle: async () => ({ status: 200 }) },
     "@/utils/controllers/activities/createArchiveActivity": { __esModule: true, default: async (args) => effects.activities.push(args) },
     "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": { __esModule: true, default: async (...args) => effects.notifications.push(args) },
-    "@/pages/api/queues/duedateQueue": { cancelDueDateJob: async () => { effects.cancels += 1; } },
+    "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: async () => { effects.cancels += 1; } },
     "@/lib/realtime/server": {
       broadcastBoardChange: async (...args) => effects.boardBroadcasts.push(args),
       broadcastTaskChange: async (...args) => effects.taskBroadcasts.push(args),
@@ -40,7 +51,9 @@ test("auto-archive fences updateMany on Normal status and updatedAt cutoff", asy
   const { where, data } = h.updates[0];
   assert.equal(where.id, 101);
   assert.equal(where.status, "Normal");
-  assert.equal(where.updatedAt.lte.getTime(), cutoff.getTime());
+  const aged = { id: 101, status: "Normal", parentTaskId: null, createdAt: cutoff, updatedAt: cutoff, lastCommentAt: null, dueDate: null };
+  assert.equal(matchesWhere(aged, where), true);
+  assert.equal(matchesWhere({ ...aged, updatedAt: new Date(cutoff.getTime() + 1) }, where), false);
   assert.equal(data.status, "Archive");
   assert.ok(!("dueDate" in data) || data.dueDate !== null);
   assert.equal(h.effects.activities.length, 1);
@@ -48,6 +61,31 @@ test("auto-archive fences updateMany on Normal status and updatedAt cutoff", asy
   assert.equal(h.effects.cancels, 1);
   assert.deepEqual(h.effects.taskBroadcasts.map(([id]) => id), [101]);
   assert.deepEqual(h.effects.boardBroadcasts.map(([id]) => id), [15]);
+});
+
+test("auto-archive archives a full batch of old tasks that were never updated", async () => {
+  const cutoff = new Date("2026-01-01T00:00:00.000Z"), createdAt = new Date("2025-06-01T00:00:00.000Z");
+  const rows = Array.from({ length: 50 }, (_, i) => ({ id: i + 1, status: "Normal", parentTaskId: null, createdAt, updatedAt: null, lastCommentAt: null, dueDate: null }));
+  const h = loadSweep({
+    candidates: rows.map(({ id }) => ({ id, projectId: 15, cutoff })),
+    count: ({ where }) => rows.filter((row) => matchesWhere(row, where)).length,
+  });
+  assert.equal(await h.sweepAutoArchives(), 50);
+  assert.equal(h.effects.activities.length, 50);
+});
+
+test("auto-archive leaves a task that changed after it was selected", async () => {
+  const cutoff = new Date("2026-01-01T00:00:00.000Z"), later = new Date("2026-02-01T00:00:00.000Z");
+  const aged = { id: 101, status: "Normal", parentTaskId: null, createdAt: new Date("2025-06-01T00:00:00.000Z"), updatedAt: null, lastCommentAt: null, dueDate: null };
+  const changes = [{ updatedAt: later }, { lastCommentAt: later }, { dueDate: new Date(Date.now() + 86_400_000) }, { parentTaskId: 7 }, { status: "Deleted" }];
+  for (const change of changes) {
+    const h = loadSweep({
+      candidates: [{ id: 101, projectId: 15, cutoff }],
+      count: ({ where }) => (matchesWhere({ ...aged, ...change }, where) ? 1 : 0),
+    });
+    assert.equal(await h.sweepAutoArchives(), 0, JSON.stringify(change));
+    assert.deepEqual(h.effects.activities, []);
+  }
 });
 
 test("auto-archive skips side effects when the fenced update matches no row", async () => {
@@ -79,7 +117,7 @@ function loadArchive({ taskStatus = "Normal", updateStatus = 200 } = {}) {
     "@/models/model": {},
     "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": { __esModule: true, default: async (...args) => effects.notifications.push(args) },
     "@/utils/controllers/activities/createArchiveActivity": { __esModule: true, default: async (args) => effects.activities.push(args) },
-    "@/pages/api/queues/duedateQueue": { cancelDueDateJob: async () => { effects.cancels += 1; } },
+    "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: async () => { effects.cancels += 1; } },
     "@/utils/controllers/tasks/single": {
       updateTaskSingle: async (newTask) => {
         effects.updates.push(newTask);

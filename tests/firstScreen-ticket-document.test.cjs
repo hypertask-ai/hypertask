@@ -1,17 +1,10 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const path = require('node:path');
 require('tsx/cjs');
+require('./helpers/register-server-only.cjs');
+const { stubModule } = require('./helpers/loadModule.cjs');
 process.env.SESSION_SECRET = 'disposable-ticket-shell-test-secret';
-const root = path.resolve(__dirname, '..');
-const mock = (name, exports) => {
-  const id = name.startsWith('src/') ? path.join(root, name) : require.resolve(name);
-  require.cache[id] = { id, filename: id, loaded: true, exports };
-};
-const Module = require('node:module');
-const originalLoad = Module._load;
-Module._load = function (id, ...args) { return id === 'server-only' ? {} : originalLoad.call(this, id, ...args); };
-test.after(() => { Module._load = originalLoad; });
+const mock = (name, exports) => stubModule({ after() {} }, name, exports);
 let cookieValues, requestHeaders, flags, calls, resolveFlags, failRead, failReport, foundUser;
 const user = { id: 985, email: 'qa@example.invalid', stripe_customer_id: 'private-billing', UserSetting: { snippets: 'private-settings' } };
 mock('next/headers', {

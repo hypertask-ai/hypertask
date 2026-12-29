@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -7,7 +8,7 @@ import prisma from "@/lib/prisma";
 import sendNotificationForTask from "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove";
 import createArchiveActivity from "@/utils/controllers/activities/createArchiveActivity";
 import { IUser } from "@/models/model";
-import { cancelDueDateJob } from "@/pages/api/queues/duedateQueue";
+import { cancelDueDateJob } from "@/utils/controllers/tasks/duedateQueue";
 import { updateTaskSingle } from "@/utils/controllers/tasks/single";
 import { broadcastInboxForTask } from "@/utils/controllers/notifications/broadcastInboxForTask";
 import {
@@ -38,7 +39,7 @@ const route = taskWriteRoute({
     const signedSession = verifySession(request.cookies ? request.cookies[SESSION_COOKIE] : parseCookies(request.headers.get("cookie") ?? "").get(SESSION_COOKIE));
 
     const actingAgent = resolveActingAgent({
-      sessionAgentId: signedSession?.agentId ?? null,
+      sessionAgentId: signedSession?.agentId as AgentId | undefined ?? null,
       bodyAgentId: agentId,
     });
     if (!actingAgent.ok) {
@@ -97,7 +98,7 @@ const route = taskWriteRoute({
 
     const { status: writeStatus, json: updatedTask }: any = await updateTaskSingle(
       newTask,
-      user as IUser,
+      user as unknown as IUser,
       agent?.id ?? null, {
         teamScope: session.teamScope,
         ...(target.data ? { expectedProjectId: target.data.projectId, expectedSectionId: target.data.sectionId, expectedStatus: "Normal" } : {}),
@@ -118,7 +119,7 @@ const route = taskWriteRoute({
       taskId,
       fromUserId: user.id,
       fromUserDisplayName: user.displayName,
-      fromUser: user as IUser,
+      fromUser: user as unknown as IUser,
       newStatus,
       fromAgent: agent,
     });
@@ -133,9 +134,9 @@ const route = taskWriteRoute({
       );
     }
 
-    void broadcastBoardChange(updatedTask?.projectId, { originUserId: user.id });
+    void broadcastBoardChange(updatedTask?.projectId, { originUserId: user.id as UserId });
     void broadcastTaskChange(updatedTask?.id ?? taskId, {
-      originUserId: user.id,
+      originUserId: user.id as UserId,
     });
 
     return NextResponse.json(updatedTask, { status: 200 });

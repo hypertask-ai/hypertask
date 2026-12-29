@@ -40,7 +40,7 @@ import { getProjectTeamProviderContext } from "@/app/api/ai/_lib/providerGate";
 import { isAiFeatureEnabled } from "@/lib/systemModelLadder";
 import type { JevDuplicateDraft } from "@/lib/ai/jevDuplicateCheck";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
-import { doneColumnTitles } from "@/lib/doneColumns";
+import { doneColumnTitles, type DoneColumnInput } from "@/lib/doneColumns";
 import prisma from "@/lib/prisma";
 import { BOARD_TEMPLATE_LIMIT } from "@/app/api/ai/_lib/boardTemplateContext";
 import { authorizeIndexedRows } from "@/lib/rag/authorizeIndexedRows";
@@ -133,22 +133,22 @@ export function missingRequiredFields(body: TaskWriterRequest) {
   return !body.projectId || !body.PROMPT;
 }
 
-export function projectAccessWhere(userId: UserId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
+export function projectAccessWhere(userId: UserId, agentId?: AgentId | null, teamScope?: AgentTokenTeamScope | null) {
   return projectContentAccessWhere(userId, agentId, teamScope);
 }
 
 function relatedTicketCandidates(
   indexedRows: Promise<Awaited<ReturnType<typeof searchTasks>>>,
-  userId: UserId | number,
-  agentId: AgentId | string | null | undefined,
+  userId: UserId,
+  agentId: AgentId | null | undefined,
   teamScope: AgentTokenTeamScope | null | undefined,
-  taskIds: (TaskId | number)[],
-  jev: { projectId: ProjectId | number; teamId: TeamId | string | null; draft: JevDuplicateDraft },
+  taskIds: TaskId[],
+  jev: { projectId: ProjectId; teamId: TeamId | null; draft: JevDuplicateDraft },
 ) {
   return indexedRows.then(async (found) => {
     const { taskRows: rows } = await authorizeIndexedRows(found, [], { userId, agentId, teamScope });
     const loaded = new Set(taskIds.map(String));
-    const candidates = rows.filter((row) => !loaded.has(row.id)).slice(0, TASK_WRITER_RELATED_CANDIDATE_LIMIT);
+    const candidates = rows.filter((row) => !loaded.has(row.id)).slice(0, TASK_WRITER_RELATED_CANDIDATE_LIMIT) as Array<(typeof rows)[number] & { projectId: ProjectId }>;
     const block = formatRelatedTicketCandidates(candidates);
     const { jevDuplicateHint } = await import("@/lib/ai/jevDuplicateHint");
     const duplicateHint = await jevDuplicateHint({
@@ -174,8 +174,8 @@ function relatedTicketCandidates(
 
 export async function prepareTaskWriterRun(
   body: TaskWriterRequest,
-  userId: UserId | number,
-  agentId?: AgentId | string | null,
+  userId: UserId,
+  agentId?: AgentId | null,
   teamScope?: AgentTokenTeamScope | null,
 ) {
   if (body.existingTaskId != null) {
@@ -203,9 +203,9 @@ export async function prepareTaskWriterRun(
   const aiFeature =
     body.aiMode === "AiTaskWriter" ? "taskWriter" : "writeWithAi";
   const teamContext = await getProjectTeamProviderContext(
-    body.projectId,
+    body.projectId as ProjectId,
     userId, agentId, teamScope
-  );
+  ) as { projectId: ProjectId | null; teamId: TeamId | null; settings: unknown };
   if (!isAiFeatureEnabled(aiFeature, teamContext.settings)) {
     throw new AiFeatureDisabledError();
   }
@@ -215,7 +215,7 @@ export async function prepareTaskWriterRun(
     modelSelected: body.modelSelected,
     modelOptionId: body.modelOptionId,
     byokProviderFlags: body.byokProviderFlags,
-    projectId: body.projectId,
+    projectId: body.projectId as ProjectId,
     userId,
     feature: "task-writer",
     aiFeature,
@@ -235,7 +235,7 @@ export async function prepareTaskWriterRun(
     const taskTemplatesEnabled = false;
     const [customInstructions, customFieldDefinitions] = await Promise.all([
       (enabled || taskTemplatesEnabled) && !body.customInstructions.trim()
-        ? import("@/app/api/ai/_lib/customInstructions").then((mod) => mod.loadCustomInstructionText(body.projectId))
+        ? import("@/app/api/ai/_lib/customInstructions").then((mod) => mod.loadCustomInstructionText(body.projectId as ProjectId))
         : body.customInstructions,
       enabled
         ? prisma.customField.findMany({
@@ -253,7 +253,7 @@ export async function prepareTaskWriterRun(
     loadBoardFormat(),
     resolveSkills(body.PROMPT, {
       userId, agentId, teamScope,
-      projectId: body.projectId,
+      projectId: body.projectId as ProjectId,
     }),
   ]);
   const brainTools = boardLabels
@@ -269,7 +269,7 @@ export async function prepareTaskWriterRun(
     const [description, ...retrievalTexts] = await Promise.all(
       [body.taskDescription, ...body.userRetrievalTexts].map((text) => resolveSkills(
         text,
-        { userId, agentId, teamScope, projectId: body.projectId },
+        { userId, agentId, teamScope, projectId: body.projectId as ProjectId },
         async () => skillResolution.skills,
       )),
     );
@@ -286,7 +286,7 @@ export async function prepareTaskWriterRun(
   const primaryTaskIds = body.taskIds.slice(0, 1);
   const relatedTaskIds = body.taskIds.slice(1);
   const jevDuplicate = {
-    projectId: body.projectId,
+    projectId: body.projectId as ProjectId,
     teamId: teamContext.teamId,
     draft: {
       title: body.taskTitle?.trim() || (body.taskDescription || effectivePrompt).replace(/<[^>]*>/g, " ").trim().slice(0, 80) || "New task",
@@ -301,6 +301,12 @@ export async function prepareTaskWriterRun(
         topK: 50,
       })
     : null;
+  const boardMetadata = boardResearchEnabled
+    ? loadTaskWriterBoardMetadata(body.projectId as ProjectId, customFieldDefinitions, boardLabels, { userId, agentId, teamScope }).catch((error) => {
+        console.error("[ai/task-writer] board vocabulary failed", error);
+        return null;
+      })
+    : Promise.resolve(null);
   const [
     currentTaskContext,
     relatedTaskContext,
@@ -321,7 +327,7 @@ export async function prepareTaskWriterRun(
     }),
     retrieveTaskWriterContext({
       principal: { userId, agentId, teamScope },
-      projectId: body.projectId,
+      projectId: body.projectId as ProjectId,
       prompt: retrievalQuery,
       aiMode: body.aiMode,
       taskIds: body.taskIds,
@@ -329,20 +335,15 @@ export async function prepareTaskWriterRun(
       taskSearch: ticketSearch ?? undefined,
     }),
     ticketSearch
-      ? relatedTicketCandidates(ticketSearch, userId, agentId, teamScope, body.taskIds, jevDuplicate)
+      ? relatedTicketCandidates(ticketSearch, userId, agentId, teamScope, body.taskIds as TaskId[], jevDuplicate)
       : Promise.resolve(""),
     boardResearchEnabled
-      ? loadTaskWriterStyleExamples(body.projectId, { userId, agentId, teamScope }).catch((error) => {
+      ? boardMetadata.then((board) => loadTaskWriterStyleExamples(body.projectId as ProjectId, { userId, agentId, teamScope }, board?.sections)).catch((error) => {
           console.error("[ai/task-writer] style examples failed", error);
           return "";
         })
       : Promise.resolve(""),
-    boardResearchEnabled
-      ? loadTaskWriterBoardVocabulary(body.projectId, customFieldDefinitions, boardLabels, { userId, agentId, teamScope }).catch((error) => {
-          console.error("[ai/task-writer] board vocabulary failed", error);
-          return "";
-        })
-      : Promise.resolve(""),
+    boardMetadata.then((board) => board?.vocabulary ?? ""),
     Promise.resolve(
       createDocumentAttachmentSummary([...body.pdfs64, ...body.docx64])
     ),
@@ -472,36 +473,38 @@ export async function prepareTaskWriterRun(
   };
 }
 
-async function loadTaskWriterBoardVocabulary(projectId: ProjectId | number, customFields?: TaskWriterCustomFieldDefinition[], boardLabels?: { id: string; value: string | null }[], principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
+async function loadTaskWriterBoardMetadata(projectId: ProjectId, customFields?: TaskWriterCustomFieldDefinition[], boardLabels?: { id: string; value: string | null }[], principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
   const project = await prisma.project.findFirst({
     relationLoadStrategy: "join",
     where: { id: projectId, ...(principal?.teamScope != null ? projectContentAccessWhere(principal.userId, principal.agentId, principal.teamScope) : {}) },
     select: {
       title: true,
       description: true,
-      labels: { select: { value: true } },
+      ...(boardLabels === undefined ? { labels: { select: { value: true } } } : {}),
       section: {
         where: { deleted: false },
-        select: { section_title: true },
+        select: { section_title: true, isDone: true },
         orderBy: { ranking: "asc" },
       },
     },
   });
-  if (!project) return "";
-  return formatBoardVocabulary({
+  if (!project) return null;
+  const labelRows = boardLabels ?? (project as { labels?: { value: string | null }[] }).labels ?? [];
+  const vocabulary = formatBoardVocabulary({
     customFields,
     labels: boardLabels?.map(({ id, value }) => ({ id, name: value ?? "" })),
     projectTitle: project.title,
     projectDescription: project.description,
     sectionTitles: project.section.map((row) => row.section_title),
-    labelNames: project.labels
+    labelNames: labelRows
       .map((row) => row.value)
       .filter((value): value is string => Boolean(value)),
   });
+  return { vocabulary, sections: project.section };
 }
 
-async function loadTaskWriterStyleExamples(projectId: ProjectId | number, principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
-  const sections = await prisma.section.findMany({
+async function loadTaskWriterStyleExamples(projectId: ProjectId, principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal, loadedSections?: DoneColumnInput[]) {
+  const sections = loadedSections ?? await prisma.section.findMany({
     where: { projectId, deleted: false },
     select: { section_title: true, isDone: true },
   });
@@ -532,7 +535,7 @@ async function loadTaskWriterStyleExamples(projectId: ProjectId | number, princi
 
   return formatStyleExamples(
     tasks.map((task) => ({
-      projectId: task.projectId,
+      projectId: task.projectId as ProjectId,
       uniqueIndex: task.uniqueIndex,
       ticketNumber: task.ticketNumber,
       title: task.title,

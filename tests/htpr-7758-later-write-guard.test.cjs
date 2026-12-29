@@ -30,7 +30,7 @@ function harness(options = {}) {
     } },
     "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": { default: async () => {} },
     "@/utils/controllers/activities/createArchiveActivity": { default: async () => {} },
-    "@/pages/api/queues/duedateQueue": { cancelDueDateJob: async () => {}, scheduleDueDateJob: async () => {} },
+    "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: async () => {}, scheduleDueDateJob: async () => {} },
     "@/utils/controllers/activities/createTaskDueDateActivity": { default: async () => {} },
     "@/lib/mcp/tasks/services": {
       setTaskLabels: async (...args) => labels.push(args),
@@ -118,7 +118,7 @@ test("ordinary updates to other tickets keep today's unguarded write path", asyn
     "@/utils/controllers/tasks/single": { updateTaskSingle: async (patch, _user, _agent, writeOptions) => { writes.push(writeOptions); return { status: 200, json: {} }; } },
     "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": { default: async () => {} },
     "@/utils/controllers/activities/createArchiveActivity": { default: async () => {} },
-    "@/pages/api/queues/duedateQueue": { cancelDueDateJob: async () => {}, scheduleDueDateJob: async () => {} },
+    "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: async () => {}, scheduleDueDateJob: async () => {} },
     "@/utils/controllers/activities/createTaskDueDateActivity": { default: async () => {} },
     "@/lib/mcp/tasks/services": { setTaskLabels: async () => {}, mutateTaskLabels: async () => {} },
     "@/lib/mcp/tasks/mappers": { taskDetailInclude: () => ({}) },

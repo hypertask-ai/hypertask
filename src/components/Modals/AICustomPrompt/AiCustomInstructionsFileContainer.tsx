@@ -4,7 +4,10 @@ import { FileUploader } from './FileUploader'
 import { IAttachment } from '@/models/model'
 import { useRecoilState } from '@/lib/state'
 import { currentProjectAtom } from '@/store'
-import axiosClient from '@/utils/axiosClient'
+import { httpClient } from '@/lib/api/httpClient'
+import { deleteJson } from '@/lib/httpClient'
+import { HTPR_11143_FILE_DELETE_CLIENT_FLAG } from '@/lib/flags/keys'
+import { useFlag } from '@/hooks/useFlag'
 import toast from 'react-hot-toast'
 import { notifyError } from '@/lib/errors/userError'
 import { useCustomAiInstructions } from '@/lib/contexts/Multipages/customAiInstructionContext'
@@ -18,6 +21,7 @@ const AiCustomInstructionsFileContainer: FC<IProps> = ({ RAGFiles = [] }) => {
   const [deletingFileIds, setDeletingFileIds] = useState<Set<number>>(new Set());
   const [_currentProject, setCurrentProject] = useRecoilState(currentProjectAtom)
   const { setLoading } = useCustomAiInstructions()
+  const usesSharedClient = useFlag(HTPR_11143_FILE_DELETE_CLIENT_FLAG)
   if (!_currentProject) return <></>
   const handleFileUpload = (newFiles: IAttachment[]) => {
     setCurrentProject((prev: any) => {
@@ -54,13 +58,14 @@ const AiCustomInstructionsFileContainer: FC<IProps> = ({ RAGFiles = [] }) => {
       if (!fileFound) return
       setDeletingFileIds(prev => new Set(prev).add(fileId));
 
-      const response = axiosClient.delete(globalConstants.deleteFromRagAPI, {
-        params: {
-          fileIdToRemove: fileId,
-          projectId: _currentProject.id,
-          sourceUrl: fileFound.fileSource
-        }
-      });
+      const params = {
+        fileIdToRemove: String(fileId),
+        projectId: String(_currentProject.id),
+        sourceUrl: fileFound.fileSource
+      };
+      const response = usesSharedClient
+        ? httpClient.delete(globalConstants.deleteFromRagAPI, { params })
+        : deleteJson(`/api${globalConstants.deleteFromRagAPI}?${new URLSearchParams(params)}`);
 
       setLoading(true);
 

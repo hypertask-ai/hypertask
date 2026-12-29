@@ -1,4 +1,4 @@
-import type { TaskId } from "@/lib/ids";
+import type { ProjectId, TaskId } from "@/lib/ids";
 import { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/prisma";
@@ -20,6 +20,7 @@ import {
 } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 
 export const DRIFT_SCAN_BATCH = 50;
+const DRIFT_COMMENT_QUERY_CONCURRENCY = 8;
 export const DRIFT_PAGE_CAP = 400;
 export const DRIFT_MAX_REINDEX = 100;
 export const DRIFT_MAX_FAILURES = 20;
@@ -43,8 +44,8 @@ type CommentDrift = (task: DriftTask, indexed: IndexedCommentCopy | null) => boo
 
 type DriftDeps = {
   loadPage: (afterId: number, take: number) => Promise<Page>;
-  reindexTask: (taskId: TaskId | number) => Promise<unknown>;
-  reindexComments: (taskId: TaskId | number) => Promise<unknown>;
+  reindexTask: (taskId: TaskId) => Promise<unknown>;
+  reindexComments: (taskId: TaskId) => Promise<unknown>;
   today: () => string;
   now?: () => number;
   commentDrift?: CommentDrift;
@@ -66,6 +67,26 @@ async function queryRows(name: string, body: DriftQuery) {
   return (response.rows ?? []) as { id?: unknown; [key: string]: unknown }[];
 }
 
+async function loadIndexedCommentCopy(task: DriftTask): Promise<IndexedCommentCopy | null> {
+  const [row] = await queryRows(turbopufferNamespaces.comment.name, {
+    filters: ["taskId", "Eq", String(task.id)],
+    rank_by: ["taskUpdatedAt", "asc"],
+    top_k: 1,
+    include_attributes: ["taskTitle", "taskStatus", "taskTicketNumber", "taskUniqueIndex", "taskProjectId", "taskUpdatedAt", "keywordOnly"],
+    consistency: { level: "strong" },
+  });
+  if (!row) return null;
+  return {
+    taskTitle: textAttr(row, "taskTitle"),
+    taskStatus: textAttr(row, "taskStatus"),
+    taskTicketNumber: textAttr(row, "taskTicketNumber"),
+    taskUniqueIndex: textAttr(row, "taskUniqueIndex"),
+    taskProjectId: textAttr(row, "taskProjectId"),
+    taskUpdatedAt: textAttr(row, "taskUpdatedAt"),
+    keywordOnly: keywordOnlyAttr(row),
+  };
+}
+
 export async function loadIndexDriftPage(afterId: number, take: number): Promise<Page> {
   const rows = await prisma.task.findMany({
     where: { id: { gt: afterId } },
@@ -77,61 +98,47 @@ export async function loadIndexDriftPage(afterId: number, take: number): Promise
     },
   });
   const ids = rows.map((row) => row.id);
-  const groups = ids.length
-    ? await prisma.comment.groupBy({
-        by: ["taskId"],
-        where: { taskId: { in: ids }, activity: { equals: Prisma.DbNull } },
-        _count: { _all: true },
-      })
-    : [];
+  const taskIds = ids.map(String);
+  const [groups, indexedRows] = ids.length
+    ? await Promise.all([
+        prisma.comment.groupBy({
+          by: ["taskId"],
+          where: { taskId: { in: ids }, activity: { equals: Prisma.DbNull } },
+          _count: { _all: true },
+        }),
+        queryRows(turbopufferNamespaces.task.name, {
+          filters: ["id", "In", taskIds],
+          rank_by: ["id", "asc"],
+          top_k: taskIds.length,
+          include_attributes: ["updatedAt", "keywordOnly"],
+          consistency: { level: "strong" },
+        }),
+      ])
+    : [[], []];
   const counts = new Map(groups.map((group) => [group.taskId, group._count._all]));
   const tasks: DriftTask[] = rows.map((row) => ({
-    id: row.id,
+    id: row.id as TaskId,
     title: row.title ?? "",
     status: row.status ?? "",
     ticketNumber: row.ticketNumber,
     uniqueIndex: row.uniqueIndex,
-    projectId: row.projectId,
+    projectId: row.projectId as ProjectId,
     updatedAt: row.updatedAt?.toISOString() ?? "",
     commentCount: counts.get(row.id) ?? 0,
   }));
   const indexedTasks = new Map<number, IndexedTaskTime | null>();
-  const taskIds = tasks.map((task) => String(task.id));
-  if (taskIds.length) {
-    for (const id of taskIds) indexedTasks.set(Number(id), null);
-    for (const row of await queryRows(turbopufferNamespaces.task.name, {
-      filters: ["id", "In", taskIds],
-      rank_by: ["id", "asc"],
-      top_k: taskIds.length,
-      include_attributes: ["updatedAt", "keywordOnly"],
-      consistency: { level: "strong" },
-    })) {
-      const id = Number(row.id);
-      if (!Number.isInteger(id)) continue;
-      indexedTasks.set(id, { updatedAt: textAttr(row, "updatedAt"), keywordOnly: keywordOnlyAttr(row) });
-    }
+  for (const id of ids) indexedTasks.set(id, null);
+  for (const row of indexedRows) {
+    const id = Number(row.id);
+    if (!Number.isInteger(id)) continue;
+    indexedTasks.set(id, { updatedAt: textAttr(row, "updatedAt"), keywordOnly: keywordOnlyAttr(row) });
   }
   const indexedComments = new Map<number, IndexedCommentCopy | null>();
-  for (const task of tasks) {
-    if (task.commentCount === 0) continue;
-    const [row] = await queryRows(turbopufferNamespaces.comment.name, {
-      filters: ["taskId", "Eq", String(task.id)],
-      rank_by: ["taskUpdatedAt", "asc"],
-      top_k: 1,
-      include_attributes: ["taskTitle", "taskStatus", "taskTicketNumber", "taskUniqueIndex", "taskProjectId", "taskUpdatedAt", "keywordOnly"],
-      consistency: { level: "strong" },
-    });
-    indexedComments.set(task.id, row
-      ? {
-          taskTitle: textAttr(row, "taskTitle"),
-          taskStatus: textAttr(row, "taskStatus"),
-          taskTicketNumber: textAttr(row, "taskTicketNumber"),
-          taskUniqueIndex: textAttr(row, "taskUniqueIndex"),
-          taskProjectId: textAttr(row, "taskProjectId"),
-          taskUpdatedAt: textAttr(row, "taskUpdatedAt"),
-          keywordOnly: keywordOnlyAttr(row),
-        }
-      : null);
+  const commented = tasks.filter((task) => task.commentCount !== 0);
+  for (let offset = 0; offset < commented.length; offset += DRIFT_COMMENT_QUERY_CONCURRENCY) {
+    const chunk = commented.slice(offset, offset + DRIFT_COMMENT_QUERY_CONCURRENCY);
+    const copies = await Promise.all(chunk.map(loadIndexedCommentCopy));
+    chunk.forEach((task, index) => indexedComments.set(task.id, copies[index]));
   }
   return { tasks, indexedTasks, indexedComments, batchFull: rows.length === take };
 }

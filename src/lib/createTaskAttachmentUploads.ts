@@ -17,7 +17,7 @@ export type CreateTaskUploadStatus =
 
 export type CreateTaskUploadSnapshot = {
   id: string;
-  taskId?: TaskId | number;
+  taskId?: TaskId;
   file: File;
   progress: number;
   status: CreateTaskUploadStatus;
@@ -30,7 +30,7 @@ type Upload = (
   onProgress: (progress: number) => void,
 ) => Promise<TaskAttachmentUploadReceipt>;
 type Link = (
-  taskId: TaskId | number,
+  taskId: TaskId,
   receipt: string,
 ) => Promise<IAttachment>;
 type Discard = (receipt: string) => Promise<void>;
@@ -83,7 +83,7 @@ function patch(job: UploadJob, update: Partial<UploadJob>) {
 }
 
 async function defaultLink(
-  taskId: TaskId | number,
+  taskId: TaskId,
   receipt: string,
 ): Promise<IAttachment> {
   const response = await fetch("/api/tasks/uploadFinalize", {
@@ -330,7 +330,7 @@ export function createTaskUploadCount(attachments: unknown[]): number {
 }
 
 export function bindCreateTaskUploads(
-  taskId: TaskId | number,
+  taskId: TaskId,
   attachments: unknown[],
 ): number {
   const bound = new Set<string>();
@@ -400,7 +400,7 @@ export function createTaskUploadById(
 }
 
 export function createTaskUploadsForTask(
-  taskId: TaskId | number,
+  taskId: TaskId,
 ): CreateTaskUploadSnapshot[] {
   return [...jobs.values()]
     .filter((job) => job.taskId === taskId)

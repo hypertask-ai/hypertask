@@ -7,20 +7,35 @@ import type { TeamId } from "@/lib/ids";
 import { embeddingCostUsd, embeddingDecision, upperBoundTokens, type EmbeddingDecision } from "@/lib/ai/spend/remainingSpend";
 
 type Route = { mode: EmbeddingDecision; httpKey?: string; allowanceKey?: string; fundingSource?: "shared" | "managed" };
-async function routeForTeam(teamId: TeamId | string): Promise<Route> {
+async function routeForTeam(teamId: TeamId): Promise<Route> {
   if (!await remainingSpendPathEnabled(teamId).catch(() => false)) return { mode: "current" };
   const [plan, openai, gateway, funding] = await Promise.all([
-    storePlanIdForProject(null, teamId).catch(() => null),
-    resolveTeamByokApiKey("openai", { trustedTeamId: teamId }).catch(() => undefined),
-    resolveTeamByokApiKey("gateway", { trustedTeamId: teamId }).catch(() => undefined),
-    getTeamGatewayFunding({ trustedTeamId: teamId }).catch(() => undefined),
+    storePlanIdForProject(null, teamId).catch((error: unknown) => {
+      console.warn("[ai/spend/embeddingRoute] store plan lookup failed", error instanceof Error ? error.name : "unknown");
+      return null;
+    }),
+    resolveTeamByokApiKey("openai", { trustedTeamId: teamId }).catch((error: unknown) => {
+      console.warn("[ai/spend/embeddingRoute] OpenAI key lookup failed", error instanceof Error ? error.name : "unknown");
+      return undefined;
+    }),
+    resolveTeamByokApiKey("gateway", { trustedTeamId: teamId }).catch((error: unknown) => {
+      console.warn("[ai/spend/embeddingRoute] gateway key lookup failed", error instanceof Error ? error.name : "unknown");
+      return undefined;
+    }),
+    getTeamGatewayFunding({ trustedTeamId: teamId }).catch((error: unknown) => {
+      console.warn("[ai/spend/embeddingRoute] gateway funding lookup failed", error instanceof Error ? error.name : "unknown");
+      return undefined;
+    }),
   ]);
   const ownKey = [openai, gateway].find((key) => typeof key === "string" && key.trim() && !isOurGatewayKey(key));
   const source = funding && funding.source !== "customer" ? funding.source : undefined;
   let overCap = !source;
   if (source && funding) {
     const policy = await resolveTeamAllowancePolicy(teamId, source);
-    const snapshot = policy.mode === "plan" ? await teamAllowanceSnapshot(teamId, policy.monthlyUsd, policy, { userId: 0, gatewayApiKey: funding.apiKey, fundingSource: source }).catch(() => null) : null;
+    const snapshot = policy.mode === "plan" ? await teamAllowanceSnapshot(teamId, policy.monthlyUsd, policy, { userId: 0, gatewayApiKey: funding.apiKey, fundingSource: source }).catch((error: unknown) => {
+      console.warn("[ai/spend/embeddingRoute] allowance snapshot failed", error instanceof Error ? error.name : "unknown");
+      return null;
+    }) : null;
     overCap = policy.mode !== "plan" || !snapshot || snapshot.usedUsd >= snapshot.allowanceUsd;
   }
   const mode = embeddingDecision({ spendPathOn: true, plan, hasOwnKey: Boolean(ownKey), overCap, canCharge: Boolean(source) });
@@ -28,14 +43,20 @@ async function routeForTeam(teamId: TeamId | string): Promise<Route> {
   if (mode === "vector" && source && funding) return { mode, allowanceKey: funding.apiKey, fundingSource: source };
   return { mode: mode === "vector" ? "keyword" : mode };
 }
-async function charge<T>(teamId: TeamId | string, texts: string[], key: string, source: "shared" | "managed", work: () => Promise<T>) {
+async function charge<T>(teamId: TeamId, texts: string[], key: string, source: "shared" | "managed", work: () => Promise<T>) {
   const policy = await resolveTeamAllowancePolicy(teamId, source);
   if (policy.mode !== "plan") return work();
   const micro = Math.max(1, Math.ceil(texts.reduce((sum, text) => sum + embeddingCostUsd(upperBoundTokens(text)), 0) * 1_000_000));
   const reservation = await reservePlanAllowance({ teamId, policy, gatewayApiKey: key, fundingSource: source, amountUsd: micro / 1_000_000, amountMicroUsd: micro, lane: "visible", userId: 0 });
   let result!: T;
   try { result = await work(); }
-  catch (error) { await settlePlanAllowance(reservation, 0, "error").catch(() => undefined); throw error; }
+  catch (error) {
+    await settlePlanAllowance(reservation, 0, "error").catch((settleError: unknown) => {
+      console.warn("[ai/spend/embeddingRoute] allowance release failed", settleError instanceof Error ? settleError.name : "unknown");
+      return undefined;
+    });
+    throw error;
+  }
   await settlePlanAllowance(reservation, micro / 1_000_000, "finish");
   return result;
 }
@@ -43,22 +64,22 @@ async function teamIds(projectIds: number[]) {
   const ids = [...new Set(projectIds.filter((id) => Number.isInteger(id)))];
   if (ids.length === 0) return [];
   const projects = await prisma.project.findMany({ where: { id: { in: ids } }, select: { teamId: true } });
-  return [...new Set(projects.map((project) => project.teamId).filter((id): id is string => Boolean(id)))];
+  return [...new Set(projects.map((project) => project.teamId).filter((id): id is TeamId => Boolean(id)))];
 }
 const ROUTE_TTL_MS = 60_000;
-const routeCache = new Map<string, { at: number; value: Promise<(Route & { teamId?: TeamId | string }) | "mixed-keyword"> }>();
+const routeCache = new Map<string, { at: number; value: Promise<(Route & { teamId?: TeamId }) | "mixed-keyword"> }>();
 
 export function resetEmbeddingSpendModeCacheForTests() {
   routeCache.clear();
 }
 
-function spendModeKey(projectIds: number[], teamId?: TeamId | string | null) {
+function spendModeKey(projectIds: number[], teamId?: TeamId | null) {
   if (teamId) return `team:${teamId}`;
   const ids = [...new Set(projectIds.filter((id) => Number.isInteger(id)))].sort((a, b) => a - b);
   return `projects:${ids.join(",")}`;
 }
 
-function rememberRoute(key: string, load: () => Promise<(Route & { teamId?: TeamId | string }) | "mixed-keyword">) {
+function rememberRoute(key: string, load: () => Promise<(Route & { teamId?: TeamId }) | "mixed-keyword">) {
   const now = Date.now();
   const hit = routeCache.get(key);
   if (hit && now - hit.at < ROUTE_TTL_MS) return hit.value;
@@ -83,7 +104,7 @@ function rememberRoute(key: string, load: () => Promise<(Route & { teamId?: Team
   return value;
 }
 
-async function resolveEmbeddingSpendMode(projectIds: number[], teamId?: TeamId | string | null): Promise<(Route & { teamId?: TeamId | string }) | "mixed-keyword"> {
+async function resolveEmbeddingSpendMode(projectIds: number[], teamId?: TeamId | null): Promise<(Route & { teamId?: TeamId }) | "mixed-keyword"> {
   const ids = teamId ? [teamId] : await teamIds(projectIds);
   if (ids.length !== 1) {
     if (ids.length === 0) return { mode: "current" };
@@ -93,10 +114,10 @@ async function resolveEmbeddingSpendMode(projectIds: number[], teamId?: TeamId |
   return { ...(await routeForTeam(ids[0])), teamId: ids[0] };
 }
 
-export async function embeddingSpendMode(projectIds: number[], teamId?: TeamId | string | null) {
+export async function embeddingSpendMode(projectIds: number[], teamId?: TeamId | null) {
   return rememberRoute(spendModeKey(projectIds, teamId), () => resolveEmbeddingSpendMode(projectIds, teamId));
 }
-export async function withSpendCharge<T>(route: Route, teamId: TeamId | string, texts: string[], work: () => Promise<T>) {
+export async function withSpendCharge<T>(route: Route, teamId: TeamId, texts: string[], work: () => Promise<T>) {
   if (route.mode === "vector" && route.allowanceKey && route.fundingSource) {
     try { return await charge(teamId, texts, route.allowanceKey, route.fundingSource, work); }
     catch (error) { if (error instanceof SharedAiAllowanceExceededError) return null; throw error; }

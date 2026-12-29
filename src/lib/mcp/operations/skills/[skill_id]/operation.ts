@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
@@ -7,8 +7,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
 import {
   getAccessibleSkill,
-  skillErrorResponse,
 } from "@/app/api/ai/_lib/skillAccess";
+import { mcpSkillErrorResponse } from "../skillError";
 import {
   MAX_SKILL_BODY_BYTES,
   parseSkillMarkdown,
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
   } catch (error) {
     const refusal = refusalOf(error);
     if (refusal) return refusalResponse(refusal);
-    return skillErrorResponse(error, auth);
+    return mcpSkillErrorResponse(error, auth);
   }
 
   })(request)
@@ -60,13 +60,13 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       },
     });
     const updated = auth.teamScope != null
-      ? await withScopedProjectWrite({ userId: auth.userId, agentId: auth.agentId, teamScope: auth.teamScope }, skill.projectId!, write)
+      ? await withScopedProjectWrite({ userId: auth.userId, agentId: auth.agentId, teamScope: auth.teamScope }, skill.projectId! as ProjectId, write)
       : await write(prisma);
     return NextResponse.json({ success: true, skill: updated });
   } catch (error) {
     const refusal = refusalOf(error);
     if (refusal) return refusalResponse(refusal);
-    return skillErrorResponse(error, auth);
+    return mcpSkillErrorResponse(error, auth);
   }
 
   })(request)
@@ -80,13 +80,13 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
   try {
     const skill = await loadSkill(auth.userId, context, auth);
     const remove = async (db: import("@prisma/client").Prisma.TransactionClient) => db.aI_Skill.delete({ where: { id: skill.id, ...(auth.teamScope != null ? { projectId: skill.projectId, project: { is: (await import("@/utils/controllers/projects/getAllIncludes")).getProjectWhere(auth.userId, auth.agentId, auth.teamScope) } } : {}) } });
-    if (auth.teamScope != null) await withScopedProjectWrite({ userId: auth.userId, agentId: auth.agentId, teamScope: auth.teamScope }, skill.projectId!, remove);
+    if (auth.teamScope != null) await withScopedProjectWrite({ userId: auth.userId, agentId: auth.agentId, teamScope: auth.teamScope }, skill.projectId! as ProjectId, remove);
     else await remove(prisma);
     return NextResponse.json({ success: true });
   } catch (error) {
     const refusal = refusalOf(error);
     if (refusal) return refusalResponse(refusal);
-    return skillErrorResponse(error, auth);
+    return mcpSkillErrorResponse(error, auth);
   }
 
   })(request)
@@ -101,13 +101,13 @@ async function authenticate(request: NextRequest, requiresWrite = false) {
     const roleRefusal = await requireAgentWriteRole(ctx);
     if (roleRefusal) return roleRefusal;
   }
-  return { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope };
+  return { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope };
 }
 
-async function loadSkill(userId: UserId | number, context: RouteContext, principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
+async function loadSkill(userId: UserId, context: RouteContext, principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
   const params = skillsGetOperation.restRequest.safeParse(await context.params);
   if (!params.success) throw new RefusalError({ status: 400, reason: "invalid_field", field: "skill_id", message: "Invalid skill id" });
-  return getAccessibleSkill(userId, params.data.skill_id, principal);
+  return getAccessibleSkill(userId as UserId, params.data.skill_id, principal);
 }
 
 function parseUpdateFields(input: SkillsUpdateRestRequest, currentSlug: string) {

@@ -14,7 +14,7 @@ import {
 } from "@/utils/controllers/taskDetail/load";
 
 export type DeviceAccount = {
-  userId: UserId | number;
+  userId: UserId;
   sessionToken: string;
 };
 
@@ -26,9 +26,9 @@ export type TicketAccountSwitch =
 const PREFIXED_TICKET = /^[A-Za-z0-9][A-Za-z0-9_-]*-\d+$/;
 
 async function readNumberedTicket(
-  userId: UserId | number,
-  slug: { projectId: ProjectId | number; uniqueIndex: number },
-): Promise<{ id: TaskId | number } | null> {
+  userId: UserId,
+  slug: { projectId: ProjectId; uniqueIndex: number },
+): Promise<{ id: TaskId } | null> {
   const [visible, live, alias] = await Promise.all([
     prisma.task.findFirst({
       where: taskWhere(slug, userId),
@@ -48,26 +48,26 @@ async function readNumberedTicket(
     where: taskWhere(follow ?? slug, userId),
     select: { id: true },
   });
-  if (visible) return { id: visible.id };
+  if (visible) return { id: visible.id as TaskId };
   if (!follow || !destination) return null;
-  return { id: destination.id };
+  return { id: destination.id as TaskId };
 }
 
 export async function openTicketForAccount(
-  userId: UserId | number,
+  userId: UserId,
   projectSlug: string,
   uniqueIndex: string,
-): Promise<{ id: TaskId | number } | null> {
+): Promise<{ id: TaskId } | null> {
   if (!Number.isInteger(userId) || userId <= 0) return null;
   if (PREFIXED_TICKET.test(uniqueIndex)) {
     const projectId = parseProjectSlug(projectSlug);
     if (!Number.isInteger(projectId)) return null;
     const task = await findTaskByTicketNumber(uniqueIndex, userId, projectId);
-    return task ? { id: task.id } : null;
+    return task ? { id: task.id as TaskId } : null;
   }
   const slug = parseDetailSlug([projectSlug, uniqueIndex]);
   if (!slug) return null;
-  return readNumberedTicket(userId, slug);
+  return readNumberedTicket(userId, slug as { projectId: ProjectId; uniqueIndex: number });
 }
 
 export async function siblingSessions(
@@ -96,9 +96,9 @@ export async function siblingSessions(
 }
 
 export function decideTicketAccountSwitch(
-  currentUserId: UserId | number,
+  currentUserId: UserId,
   accounts: DeviceAccount[],
-  canOpen: (userId: UserId | number) => boolean,
+  canOpen: (userId: UserId) => boolean,
 ): TicketAccountSwitch {
   const openers: DeviceAccount[] = [];
   const seen = new Set<number>();
@@ -117,11 +117,11 @@ export function decideTicketAccountSwitch(
 }
 
 export async function resolveBoardAccountSwitch(
-  currentUserId: UserId | number,
-  projectId: ProjectId | number,
+  currentUserId: UserId,
+  projectId: ProjectId,
   accounts: DeviceAccount[],
 ): Promise<TicketAccountSwitch> {
-  const canOpen = async (userId: UserId | number) => Boolean(await prisma.project.findFirst({
+  const canOpen = async (userId: UserId) => Boolean(await prisma.project.findFirst({
     where: { id: projectId, status: "Normal", ...getProjectWhere(userId) },
     select: { id: true },
   }));
@@ -135,7 +135,7 @@ export async function resolveBoardAccountSwitch(
 
 export async function resolveTicketAccountSwitch(input: {
   enabled: boolean;
-  currentUserId: UserId | number;
+  currentUserId: UserId;
   projectSlug: string;
   uniqueIndex: string;
   accounts: DeviceAccount[];
@@ -160,18 +160,18 @@ export async function resolveTicketAccountSwitch(input: {
 }
 
 export type AccountSwitchTarget =
-  | { kind: "board"; projectId: ProjectId | number }
+  | { kind: "board"; projectId: ProjectId }
   | { kind: "ticket"; projectSlug: string; uniqueIndex: string };
 
 export async function siblingAccountSwitch(
   headers: Headers,
-  currentUserId: UserId | number,
+  currentUserId: UserId,
   target: AccountSwitchTarget,
 ): Promise<TicketAccountSwitch> {
   if (process.env.BETTER_AUTH_ENABLED !== "1") return { action: "stay" };
   const sessions = await auth.api.listDeviceSessions({ headers });
   const accounts = (Array.isArray(sessions) ? sessions : [])
-    .map((row) => ({ userId: Number(row?.user?.id), sessionToken: String(row?.session?.token ?? "") }))
+    .map((row) => ({ userId: Number(row?.user?.id) as UserId, sessionToken: String(row?.session?.token ?? "") }))
     .filter((account) => account.userId !== currentUserId);
   const siblings = (await siblingSessions(accounts)).sort((a, b) => a.userId - b.userId);
   for (const sibling of siblings) {
@@ -197,22 +197,22 @@ export function accountSwitchDestination(to: string | null): { path: string; tar
   if (url.pathname === "/project") {
     const id = url.searchParams.get("id") ?? "";
     if (!/^[1-9]\d{0,14}$/.test(id)) return null;
-    return { path: url.pathname + url.search, target: { kind: "board", projectId: Number(id) } };
+    return { path: url.pathname + url.search, target: { kind: "board", projectId: Number(id) as ProjectId } };
   }
   const ticket = ticketDetailLocator(url.pathname);
   if (!ticket) return null;
   return { path: `/detail/${ticket.projectSlug}/${ticket.uniqueIndex}${url.search}`, target: { kind: "ticket", ...ticket } };
 }
 
-function handoffSignature(userId: UserId | number, path: string, exp: number) {
+function handoffSignature(userId: UserId, path: string, exp: number) {
   return createHmac("sha256", getSessionSecret()).update(`account-switch|${userId}|${exp}|${path}`).digest("base64url");
 }
 
-export function accountSwitchHandoff(userId: UserId | number, path: string, exp = Math.floor(Date.now() / 1000) + 30) {
+export function accountSwitchHandoff(userId: UserId, path: string, exp = Math.floor(Date.now() / 1000) + 30) {
   return `${exp}.${handoffSignature(userId, path, exp)}`;
 }
 
-export function accountSwitchHandoffValid(token: string | null, userId: UserId | number, path: string) {
+export function accountSwitchHandoffValid(token: string | null, userId: UserId, path: string) {
   const [rawExp, signature = ""] = token?.split(".") ?? [];
   const exp = Number(rawExp);
   if (!Number.isSafeInteger(exp) || exp * 1000 < Date.now()) return false;

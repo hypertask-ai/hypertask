@@ -9,7 +9,7 @@ export interface CreateSectionBody {
 export interface CreateSectionResponse {
   id: number
   section_title: string
-  projectId: ProjectId | number
+  projectId: ProjectId
   visibility: boolean
   deleted: boolean
   ranking: string

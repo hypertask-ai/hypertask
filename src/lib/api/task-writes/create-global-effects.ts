@@ -3,27 +3,28 @@ import type { IAgent, IEstimate, ITask, IUser, IPriority } from "@/models/model"
 import type { ITaskAssignedActivity, ITaskEstimateActivity, ITaskPriorityActivity } from "@/models/ActivityModels";
 import { waitUntil } from "@vercel/functions";
 import type { AgentId, CommentId, ProjectId, TaskId, UserId } from "@/lib/ids";
+import type { AgentWebhookActorInput } from "@/lib/agentWebhooks/outbox";
 import prisma from "@/lib/prisma";
 import { assignmentActivityUserSelect } from "@/utils/controllers/activities/createAssignedActivity";
 
 type TaskCreatedGlobally = Prisma.TaskGetPayload<{
   include: { project: true; parentTask: true; description_: true };
-}>;
+}> & { id: TaskId };
 
 type NormalizedTaskAssignee = {
-  userId: UserId | number;
-  agentId?: AgentId | string;
+  userId: UserId;
+  agentId?: AgentId;
 };
 
 const isAgentAssignee = (assignee: IUser | IAgent): assignee is IAgent =>
   typeof assignee.id === "string";
 
-async function getActiveAgentOwnerId(agentId: AgentId | string) {
+async function getActiveAgentOwnerId(rawId: string): Promise<UserId | null> {
   const agent = await prisma.agent.findFirst({
-    where: { id: agentId, revokedAt: null },
+    where: { id: rawId, revokedAt: null },
     select: { userId: true },
   });
-  return agent?.userId ?? null;
+  return (agent?.userId as UserId | undefined) ?? null;
 }
 
 function schedulePostCreateWork({
@@ -35,11 +36,11 @@ function schedulePostCreateWork({
   agentId,
 }: {
   task: TaskCreatedGlobally;
-  userId: UserId | number;
-  projectId: ProjectId | number;
+  userId: UserId;
+  projectId: ProjectId;
   originUserId: number;
   createTaskFromComment?: { task: ITask; commentIndex: number };
-  agentId?: AgentId | string | null;
+  agentId?: AgentId | null;
 }) {
   const autoAssignWork = import("@/utils/controllers/assignees/autoAssignForSection")
     .then(({ autoAssignForSection }) =>
@@ -59,7 +60,7 @@ function schedulePostCreateWork({
           const result = await recoverPendingAgentTaskCreatedWebhook(task.id, {
             userId,
             agentId: agentId ?? null,
-          });
+          } as AgentWebhookActorInput);
           return result === "pending" ? "pending" as const : "ready" as const;
         },
       );
@@ -89,7 +90,7 @@ function schedulePostCreateWork({
     await markAgentTaskCreatedReady(task.id);
     await emitAgentTaskCreatedWebhook({
       taskId: task.id,
-      actor: { userId: originUserId, agentId: agentId ?? null },
+      actor: { userId: originUserId as UserId, agentId: agentId as AgentId | null | undefined ?? null },
     });
   }).catch((error) => {
     console.error("[task-create-global] agent task.created webhook failed", {
@@ -132,16 +133,16 @@ function schedulePostCreateWork({
     import("@/utils/controllers/turbopuffer/turbopufferHelper").then(
       ({ upsertTaskToTurbopuffer }) => upsertTaskToTurbopuffer(task.id),
     ),
-    import("@/pages/api/queues/FAST/generateSummary").then(
+    import("@/lib/queues/generateSummary").then(
       ({ default: scheduleTaskSummaryGeneration }) =>
         scheduleTaskSummaryGeneration({ taskId: task.id, agentId: agentId ?? null, ownerUserId: task.userId ?? userId }),
     ),
     import("@/lib/ai/labelClassifier").then(({ classifyNewTaskAiLabels }) =>
-      classifyNewTaskAiLabels(task.id, task.projectId),
+      classifyNewTaskAiLabels(task.id as TaskId, task.projectId as ProjectId),
     ),
     autoAssignWork.then(async () => {
       const { broadcastBoardChange } = await import("@/lib/realtime/server");
-      await broadcastBoardChange(task.projectId, { originUserId });
+      await broadcastBoardChange(task.projectId as ProjectId, { originUserId } as { originUserId: UserId });
     }),
     createTaskFromComment
       ? createNewTaskFromComment(createTaskFromComment, task, userId, agentId)
@@ -165,7 +166,7 @@ function schedulePostCreateWork({
 async function persistAssignee(
   tx: Prisma.TransactionClient,
   currentUser: IUser,
-  taskId: TaskId | number,
+  taskId: TaskId,
   assignee: NormalizedTaskAssignee,
   agentAssignerId?: string | null
 ) {
@@ -212,12 +213,12 @@ async function persistAssignee(
 
 async function createAssigneeActivityAndNotification(
   currentUser: IUser,
-  taskId: TaskId | number,
-  projectId: ProjectId | number,
+  taskId: TaskId,
+  projectId: ProjectId,
   assign: Awaited<ReturnType<typeof persistAssignee>>,
   agentAssignerId?: string | null,
 ) {
-  let commentId: CommentId | number | undefined = undefined;
+  let commentId: CommentId | undefined = undefined;
   const agentId = assign.agentId ?? undefined;
 
   if (assign.assigner && assign.assignerId) {
@@ -308,7 +309,7 @@ async function createEstimateAndActivity(
   task: any,
   currentUser: IUser,
   estimate_: any,
-  agentId?: AgentId | string | null
+  agentId?: AgentId | null
 ) {
   const estimate = await prisma.estimate.create({
     relationLoadStrategy: "join",
@@ -344,7 +345,7 @@ async function createEstimateAndActivity(
   return { estimate, commentId };
 }
 
-async function createCommentActivity(taskId: TaskId | number, activityBody: any) {
+async function createCommentActivity(taskId: TaskId, activityBody: any) {
   const [comment, task] = await Promise.all([
     prisma.comment.create({
       data: {
@@ -372,14 +373,14 @@ async function createCommentActivity(taskId: TaskId | number, activityBody: any)
     });
   }
 
-  return comment.id;
+  return comment.id as CommentId;
 }
 
 async function createNewTaskFromComment(
   createTaskFromComment: { task: ITask; commentIndex: number },
   newTask: any,
   creatorId: number,
-  agentId?: AgentId | string | null,
+  agentId?: AgentId | null,
 ) {
   try {
     const commentLink = `<a target="_blank" rel="noopener noreferrer nofollow" href="/detail/project-${createTaskFromComment.task?.projectId}/${createTaskFromComment.task?.uniqueIndex}#comment-${createTaskFromComment.commentIndex}">Comment-${createTaskFromComment.commentIndex}</a>`;
@@ -407,7 +408,7 @@ async function createNewTaskFromComment(
         ({ upsertCommentToTurbopuffer }) =>
           upsertCommentToTurbopuffer(comment.id),
       ),
-      import("@/pages/api/queues/FAST/generateSummary").then(
+      import("@/lib/queues/generateSummary").then(
         ({ default: scheduleTaskSummaryGeneration }) =>
           scheduleTaskSummaryGeneration({
             taskId: createTaskFromComment.task.id,

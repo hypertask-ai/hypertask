@@ -7,7 +7,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export interface CycleSummary {
   id: number;
   number: number;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   startDate: Date | string;
   endDate: Date | string;
   rolledOverAt?: Date | string | null;
@@ -44,7 +44,7 @@ export const containsUtcDate = (
   );
 };
 
-export const resolveCycleWindow = <T extends CycleSummary>(
+export const resolveCycleWindow = <T extends Pick<CycleSummary, "startDate" | "endDate">>(
   cycles: readonly T[],
   value: Date | string | number = new Date(),
 ): { current: T | null; next: T | null } => {

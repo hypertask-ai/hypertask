@@ -4,6 +4,7 @@ import {
 } from '@/lib/mcp/auth'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { hasManagementReadPermission } from '@/lib/mcp/managementPermissions'
+import type { AgentId, TeamId, UserId } from '@/lib/ids'
 import prisma from '@/lib/prisma'
 import { NextRequest, NextResponse } from 'next/server'
 import { getOwnedAgent } from './ownedAgents'
@@ -60,9 +61,9 @@ export async function handleGetAgentRequest(
 
   const agent = await getOwnedAgent(
     prisma,
-    ctx.user.id,
-    agentId,
-    ctx.management?.teamId
+    ctx.user.id as UserId,
+    agentId as AgentId,
+    ctx.management?.teamId as TeamId | undefined
   )
   if (!agent) {
     return NextResponse.json(

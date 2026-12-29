@@ -13,12 +13,12 @@ import {
   isValidTaskId,
 } from '@/lib/mcp/tasks/lease';
 import { lockAgentMutationFence, lockTaskTeamScope, TaskTeamScopeError } from '@/lib/mcp/tasks/agentMutationFence';
-import type { AgentId, TaskId } from '@/lib/ids';
+import type { AgentId, TaskId, UserId } from '@/lib/ids';
 
 type LeaseRow = {
-  taskId: TaskId | number;
+  taskId: TaskId;
   holder: number;
-  agentId: AgentId | string | null;
+  agentId: AgentId | null;
   token: string | null;
   expiresAt: Date;
   heartbeatAt: Date;
@@ -111,8 +111,8 @@ export async function POST(request: NextRequest) {
     const leaseToken = lease_token ?? null;
 
     const leases = await prisma.$transaction(async (tx) => {
-      await lockAgentMutationFence(tx, task.id);
-      await lockTaskTeamScope(tx, task.id, ctx.user.id, ctx.agentId, ctx.teamScope);
+      await lockAgentMutationFence(tx, task.id as TaskId);
+      await lockTaskTeamScope(tx, task.id as TaskId, ctx.user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope);
 
       const liveTask = await tx.task.findUnique({
         where: { id: task.id },
@@ -211,7 +211,7 @@ export async function POST(request: NextRequest) {
           );
         }
       }
-      const conflictingLeases = await prisma.$queryRaw<Array<{ holder: number; agentId: AgentId | string | null }>>`
+      const conflictingLeases = await prisma.$queryRaw<Array<{ holder: number; agentId: AgentId | null }>>`
         SELECT "holder", "agentId"
         FROM "TaskLease"
         WHERE "taskId" = ${task.id} AND "expiresAt" > now()

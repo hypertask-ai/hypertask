@@ -348,6 +348,66 @@ test('seeded board card opens a ticket and stays open', { tag: ['@id:board-card-
   expect(documentRequests, 'card click must not reload the document').toBe(0)
 })
 
+test('leaving a ticket returns to the board it was opened from after a board switch', { tag: ['@id:ticket-back-board'] }, async ({ page }, testInfo) => {
+  test.skip(!process.env.BROWSER_SMOKE_PR, 'isolated PR fixtures only')
+  const mobile = testInfo.project.name === 'Mobile'
+  await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 })
+  const fixture = z.object({ taskId: z.number(), detailPath: z.string() })
+    .parse(JSON.parse(readFileSync(path.join(__dirname, '.state', 'card-fixture.json'), 'utf8')))
+  const boardId = fixture.detailPath.match(/^\/detail\/project-(\d+)\//)![1]
+  const board = page.locator(`[data-board-id="${boardId}"][data-board-tasks-hydrated="true"]`)
+  const onBoard = (url: URL) => url.pathname === '/project' && url.searchParams.get('id') === boardId
+  let boardPageFetches = 0
+  page.on('request', (request) => {
+    const headers = request.headers()
+    if (headers.rsc && !headers['next-router-prefetch'] && !headers['next-router-segment-prefetch'] && onBoard(new URL(request.url()))) boardPageFetches++
+  })
+  await expect(async () => {
+    await page.goto(withRealtime(process.env.SMOKE_DEMO_BOARD_PATH!), { waitUntil: 'load' })
+    await expect(page.locator('.kanban-column-title').first()).toBeVisible()
+    boardPageFetches = 0
+    if (mobile) {
+      await page.getByRole('button', { name: 'Switch board', exact: true }).click({ timeout: BOARD_SWITCH_CLICK_TIMEOUT })
+      await page.locator(`#mobile-board-option-${boardId}`).click({ timeout: BOARD_SWITCH_CLICK_TIMEOUT })
+    } else {
+      const entry = page.locator(`#project-${boardId}:visible`).first()
+      if (!(await entry.count())) await page.keyboard.press('Control+b')
+      await entry.click({ timeout: BOARD_SWITCH_CLICK_TIMEOUT })
+    }
+    await expect(page).toHaveURL(onBoard, { timeout: BOARD_SWITCH_CLICK_TIMEOUT })
+    await expect(board).toBeAttached()
+    expect(boardPageFetches, 'the switch must stay in the browser, or this check proves nothing').toBe(0)
+  }).toPass({ timeout: 25_000 })
+  const card = page.locator(`#task-${fixture.taskId} a[href="${fixture.detailPath}"]`)
+  await expect(card).toBeVisible()
+  const heading = await page.locator('#kanban-page-container h1').textContent()
+  const view = new URL(page.url()).searchParams.get('view') ?? 'default'
+  await card.click()
+  await expect(page).toHaveURL((url) => url.pathname === fixture.detailPath)
+  await expect(page.locator('#title-input')).toBeVisible({ timeout: 10_000 })
+  if (mobile) await page.goBack()
+  else await expect(async () => {
+    if (new URL(page.url()).pathname === fixture.detailPath) {
+      await page.evaluate(() => (document.activeElement as HTMLElement)?.blur())
+      await page.keyboard.press('Escape')
+    }
+    await expect(page).toHaveURL((url) => url.pathname === '/project', { timeout: 2_000 })
+  }).toPass({ timeout: 10_000 })
+  await expect(page).toHaveURL((url) => url.pathname === '/project', { timeout: 10_000 })
+  await expect(page.locator('.kanban-column-title').first()).toBeVisible({ timeout: 10_000 })
+  const deadline = Date.now() + 3_000
+  while (Date.now() < deadline) {
+    const url = new URL(page.url())
+    expect(onBoard(url), `left the ticket for ${url.pathname}${url.search}`).toBe(true)
+    expect(url.searchParams.get('view') ?? 'default').toBe(view)
+    await page.waitForTimeout(100)
+  }
+  await expect(board).toBeAttached()
+  await expect(page.locator('#kanban-page-container h1')).toHaveText(heading!)
+  const previousBoard = (await page.context().cookies()).find((cookie) => cookie.name === 'previousBoard')
+  expect(decodeURIComponent(previousBoard?.value ?? '')).toMatch(new RegExp(`^project-${boardId}\\|`))
+})
+
 test('chat opener waits for hydration before accepting its first click', { tag: ['@id:chat-open-hydration'] }, async ({ page }) => {
   test.skip(!process.env.BROWSER_SMOKE_PR, 'isolated PR fixtures only')
   const flags = await (await page.request.get('/api/flags')).json()

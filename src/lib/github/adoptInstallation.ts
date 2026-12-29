@@ -13,9 +13,9 @@ class BoardAccessDeniedError extends Error {}
 
 export async function adoptGithubInstallation(input: {
   installation: GithubUserInstallation;
-  projectId: ProjectId | number;
-  teamId: TeamId | string;
-  userId: UserId | number;
+  projectId: ProjectId;
+  teamId: TeamId;
+  userId: UserId;
 }): Promise<GithubAdoptionResult> {
   const { installation, projectId, teamId, userId } = input;
   const persistedIdentity = {

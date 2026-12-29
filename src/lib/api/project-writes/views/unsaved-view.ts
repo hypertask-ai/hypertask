@@ -39,7 +39,7 @@ const route = taskWriteRoute({
   schema: z.custom<Record<string, any>>(() => true),
   validationMessage: "Missing required information",
   allowNullBody: true,
-  prepare: session => loadSessionUserRecord(session.userId),
+  prepare: session => loadSessionUserRecord(session.userId as UserId),
   operation: async (body, currentUser) => {
     const req = { body };
     const userId = currentUser.id;
@@ -149,7 +149,7 @@ const route = taskWriteRoute({
             unsavedView: true,
           },
         }),
-        boardDefaultShowsSubtasks(userId),
+        boardDefaultShowsSubtasks(userId as UserId),
         hasBaseViewId && baseViewId != null
           ? prisma.view.findFirst({
               where: { id: baseViewId, project_view_id: loadedProjectView.id },
@@ -327,7 +327,7 @@ const route = taskWriteRoute({
           "------------------------ need to create anew user_project_view ------------ "
         );
         const user_project_view = await createUserProjectView(
-          userId,
+          userId as UserId,
           projectView.id
         );
 
@@ -515,7 +515,7 @@ const route = taskWriteRoute({
 export const POST = route;
 
 const createUserProjectView = async (
-  userId: UserId | number,
+  userId: UserId,
   project_view_id: string
 ) => {
   const res = await prisma.user_Project_View.create({

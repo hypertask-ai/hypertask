@@ -9,7 +9,6 @@ import { broadcastTaskChange } from '@/lib/realtime/server'
 import { aiFeedbackSchema, feedbackFingerprint, feedbackIssueMessage, repeatJoinKey, repeatNoteShape, scrubFeedbackText, scrubFeedbackNote, automaticFeedbackSchema, type AiFeedbackInput, type AutomaticFeedbackInput } from './input'
 import { reserveFeedbackAttempt, reserveFeedbackQuota } from './rateLimit'
 import { filedRecently, quietFixableReports, quietInputRefusal } from './callerFixable'
-import { HTPR_9367_FEEDBACK_REOPEN_FRICTION_FLAG } from '@/lib/flags/definitions/htpr-9367-feedback-reopen-friction'
 
 const PROJECT_ID = 12057
 const SECTION_ID = 34534
@@ -299,16 +298,9 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
   if (!parsed.success) {
     throw new AiFeedbackError(400, feedbackIssueMessage(parsed.error))
   }
-  if (!await reserveFeedbackAttempt(userId)) throw new AiFeedbackError(429, 'AI feedback hourly attempt limit reached')
+  if (!await reserveFeedbackAttempt(userId as UserId | undefined)) throw new AiFeedbackError(429, 'AI feedback hourly attempt limit reached')
   const reporterId = userId ?? Number(process.env.AI_FEEDBACK_AGENT_USER_ID)
   if (!Number.isSafeInteger(reporterId) || reporterId <= 0) return
-  let reopenFrictionEnabled = false
-  try {
-    const { isFeatureEnabled } = await import('@/lib/flags')
-    if (await isFeatureEnabled(HTPR_9367_FEEDBACK_REOPEN_FRICTION_FLAG, userId ?? reporterId)) reopenFrictionEnabled = true
-  } catch (error) {
-    console.warn('[ai-feedback] reopen friction flag lookup failed', { errorName: error instanceof Error ? error.name : 'unknown' })
-  }
   const input: AutomaticFeedbackInput = { ...parsed.data, client: parsed.data.client?.toLowerCase() }
   let plain = false
   let house = false
@@ -318,12 +310,12 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
     house = true
   }
   joinPullRequestRepeat = true
-  const internalAgent = reporter.origin === 'agent' && (reopenFrictionEnabled || input.kind !== undefined || input.note !== undefined) && await agentNoteAllowed(userId)
+  const internalAgent = reporter.origin === 'agent' && await agentNoteAllowed(userId)
   const noteAllowed = internalAgent && (input.kind !== undefined || input.note !== undefined)
   const stored: StoredNote | undefined = noteAllowed
     ? { kind: input.kind, note: scrubFeedbackNote(input.note ?? '') || undefined }
     : undefined
-  const errorDetail = reopenFrictionEnabled && internalAgent && input.error !== undefined
+  const errorDetail = internalAgent && input.error !== undefined
     ? scrubFeedbackText(input.error).slice(0, MAX_ERROR_DETAIL).trim() || undefined
     : undefined
   const fingerprint = feedbackFingerprint(input, stored)
@@ -421,12 +413,12 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
           console.info('AI feedback not filed: tool input refusal', { surface: input.surface, tool: input.tool, errorCode: input.errorCode, fingerprint: `ai-fb-${fingerprint.slice(0, 12)}` })
           return { success: false as const, filed: false as const, reason: 'input_refused' as const, error: 'Tool input refusal; no new ticket was filed.' }
         }
-        if (!await reserveFeedbackQuota(userId, Boolean(existing))) {
+        if (!await reserveFeedbackQuota(userId as UserId | undefined, Boolean(existing))) {
           throw new AiFeedbackError(429, 'AI feedback hourly limit reached')
         }
         let reopened = false
-        const quietFixable = !existing && reporter.origin === 'automatic' ? await quietFixableReports(userId) : false
-        if (!existing && (quietFixable || reopenFrictionEnabled)) {
+        const quietFixable = !existing && reporter.origin === 'automatic' ? await quietFixableReports(userId as UserId | undefined) : false
+        if (!existing) {
           const closedSelect = { id: true, userId: true, ticketNumber: true, uniqueIndex: true, projectId: true, createdAt: true }
           let closed = await tx.task.findFirst({
             where: { ...closedWhere, description_: { is: { content: { contains: marker } } } },
@@ -445,10 +437,8 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
               console.info('AI feedback not filed: the same fingerprint was filed in the last day', { fingerprint: `ai-fb-${fingerprint.slice(0, 12)}`, ticket: closed.ticketNumber })
               return receipt(closed, true, 0, project.uniqueIdentifier)
             }
-            if (reopenFrictionEnabled) {
-              existing = closed
-              reopened = true
-            }
+            existing = closed
+            reopened = true
           }
         }
         const actorId = existing?.userId ?? reporterId
@@ -511,7 +501,7 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
           return receipt(existing, true, count, project.uniqueIdentifier)
         }
         const labelIds = [await ensureLabel('ai-feedback')]
-        if (reopenFrictionEnabled && stored?.kind && FRICTION_KINDS.has(stored.kind)) {
+        if (stored?.kind && FRICTION_KINDS.has(stored.kind)) {
           labelIds.push(await ensureLabel(FRICTION_LABEL))
         }
         const count = 1
@@ -539,7 +529,7 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
         return receipt(task, false, count, project.uniqueIdentifier)
       }, { timeout: 30000, maxWait: Math.max(1, deadline - Date.now()) })
       if (result) {
-        if (changedTaskId !== undefined) void broadcastTaskChange(changedTaskId).catch((error: unknown) => {
+        if (changedTaskId !== undefined) void broadcastTaskChange(changedTaskId as TaskId).catch((error: unknown) => {
           console.warn('[ai-feedback] task change broadcast failed', { errorName: error instanceof Error ? error.name : 'unknown' })
         })
         return result

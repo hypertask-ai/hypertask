@@ -24,7 +24,7 @@ test('changed pages select their own drivers, never an inbox fallback', async ()
     ['src/lib/auth/session.ts', 'login.md', ['login']],
     ['src/components/PageComponents/Kanban/index.tsx', 'boards-and-views.md', ['open-board', 'switch-boards', 'drag-card']],
     ['src/components/PageComponents/TaskDetail/index.tsx', 'task-detail-and-description.md', ['open-task', 'edit-description']],
-    ['src/pages/api/comments/create.ts', 'comments-and-mentions.md', ['add-comment']],
+    ['src/app/api/comments/create/route.ts', 'comments-and-mentions.md', ['add-comment']],
     ['src/components/RTE/TiptapCreateTaskModal.tsx', 'create-task-attachments.md', ['create-task']],
     ['src/components/Common/newTask.tsx', 'quick-entry-cards.md', ['create-task']],
     ['src/app/api/ai/chat/route.ts', 'ai-chat.md', ['ai-chat']],

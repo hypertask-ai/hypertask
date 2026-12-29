@@ -1,3 +1,4 @@
+import type { User } from "@prisma/client";
 import type { UserId, ProjectId, TaskId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 
@@ -8,9 +9,9 @@ type NamedTask = {
 
 type AliasRow = {
   id: number;
-  taskId: TaskId | number;
+  taskId: TaskId;
   ticketNumber: string | null;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   uniqueIndex: number;
   createdAt: Date | string;
 };
@@ -24,7 +25,7 @@ function aliasTime(value: Date | string | undefined): number {
 export function resolvablePreviousTicketNumbers(
   tasks: readonly NamedTask[],
   aliases: readonly AliasRow[],
-  occupied: readonly { projectId: ProjectId | number; uniqueIndex: number }[],
+  occupied: readonly { projectId: ProjectId; uniqueIndex: number }[],
 ): Map<number, string[]> {
   const currentById = new Map(
     tasks.map((task) => [task.id, task.ticketNumber?.trim().toLowerCase() ?? ""]),
@@ -76,11 +77,15 @@ export async function previousTicketNumbersByTask(
     },
     select: { projectId: true, uniqueIndex: true },
   });
-  return resolvablePreviousTicketNumbers(tasks, aliases, occupied);
+  return resolvablePreviousTicketNumbers(
+    tasks,
+    aliases as AliasRow[],
+    occupied as { projectId: ProjectId; uniqueIndex: number }[],
+  );
 }
 
 export async function previousTicketNumbersFor(
-  userId: UserId | number,
+  userId: User["id"],
   tasks: readonly NamedTask[],
 ): Promise<Map<number, string[]> | undefined> {
   try {
@@ -100,7 +105,7 @@ export function withPreviousTicketNumbers<T extends NamedTask>(
 }
 
 export async function nameMovedTicketKeys<T extends NamedTask>(
-  userId: UserId | number,
+  userId: UserId,
   tasks: readonly T[],
 ): Promise<Array<T & { previousTicketNumbers?: string[] }>> {
   const previous = await previousTicketNumbersFor(userId, tasks);

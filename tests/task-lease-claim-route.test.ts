@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import test from "node:test";
@@ -46,7 +47,7 @@ async function main() {
     [AGENT_B, USER_ID],
     [AGENT_C, 7],
   ] as const) {
-    const token = createMcpToken(userId, `user-${userId}@example.com`, undefined, agentId);
+    const token = createMcpToken(userId as UserId, `user-${userId}@example.com`, undefined, agentId as AgentId);
     tokens.set(agentId, { userId, token, credentials: agentTokenCredentialFields(token) });
   }
 

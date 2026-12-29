@@ -1,3 +1,4 @@
+import type { ProjectId } from '@/lib/ids'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
@@ -43,7 +44,7 @@ export async function POST(
     const delivered = await deliverWebhook(sub, {
       event: 'ping',
       data: {
-        projectId: sub.projectId,
+        projectId: sub.projectId as ProjectId | null,
         message: 'Test ping from Hypertask',
       },
     })

@@ -18,7 +18,7 @@ const CYCLE_SWEEP_BATCH = 50;
 const CYCLE_LOCK_NAMESPACE = 4367;
 
 type CycleDb = Pick<Prisma.TransactionClient, "cycle" | "project">;
-type RolloverCandidate = { projectId: ProjectId | number };
+type RolloverCandidate = { projectId: ProjectId };
 
 export class CycleAssignmentError extends Error {
   constructor(
@@ -29,11 +29,11 @@ export class CycleAssignmentError extends Error {
   }
 }
 
-const lockProjectCycles = async (tx: Prisma.TransactionClient, projectId: ProjectId | number) => {
+const lockProjectCycles = async (tx: Prisma.TransactionClient, projectId: ProjectId) => {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CYCLE_LOCK_NAMESPACE}::int, ${projectId}::int)`;
 };
 
-const nextCycleNumber = async (db: CycleDb, projectId: ProjectId | number): Promise<number> => {
+const nextCycleNumber = async (db: CycleDb, projectId: ProjectId): Promise<number> => {
   const aggregate = await db.cycle.aggregate({
     where: { projectId },
     _max: { number: true },
@@ -43,7 +43,7 @@ const nextCycleNumber = async (db: CycleDb, projectId: ProjectId | number): Prom
 
 const findOrCreateCycle = async (
   db: CycleDb,
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   startDate: Date,
 ): Promise<Cycle> => {
   const existing = await db.cycle.findUnique({
@@ -73,8 +73,27 @@ export const cycleJson = (cycle: CycleSummary | null) =>
       }
     : null;
 
+const findWindowCycles = (db: CycleDb, projectId: ProjectId, today: Date) =>
+  db.cycle.findMany({
+    where: {
+      projectId,
+      endDate: { gt: today },
+    },
+    orderBy: { startDate: "asc" },
+    take: CYCLE_WINDOW_SIZE,
+  });
+
+const cycleOverview = (enabled: boolean, cycles: readonly Cycle[], today: Date) => {
+  const window = resolveCycleWindow(cycles as readonly (Cycle & { projectId: ProjectId })[], today);
+  return {
+    enabled,
+    current: cycleJson(window.current),
+    next: cycleJson(window.next),
+  };
+};
+
 export const getProjectCycleOverview = async (
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   now: Date = new Date(),
   db: CycleDb = prisma,
 ) => {
@@ -84,27 +103,15 @@ export const getProjectCycleOverview = async (
       where: { id: projectId },
       select: { cyclesEnabled: true },
     }),
-    db.cycle.findMany({
-      where: {
-        projectId,
-        endDate: { gt: today },
-      },
-      orderBy: { startDate: "asc" },
-      take: CYCLE_WINDOW_SIZE,
-    }),
+    findWindowCycles(db, projectId, today),
   ]);
   if (!project) return null;
-  const window = resolveCycleWindow(cycles, today);
-  return {
-    enabled: project.cyclesEnabled,
-    current: cycleJson(window.current),
-    next: cycleJson(window.next),
-  };
+  return cycleOverview(project.cyclesEnabled, cycles, today);
 };
 
 export const assertCycleAssignable = async (
   tx: Prisma.TransactionClient,
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   cycleId: number,
   now: Date = new Date(),
 ) => {
@@ -119,11 +126,12 @@ export const assertCycleAssignable = async (
 };
 
 export const setProjectCyclesEnabled = async (
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   enabled: boolean,
   now: Date = new Date(),
 ) => {
-  await prisma.$transaction(async (tx) => {
+  const today = utcDate(now);
+  return prisma.$transaction(async (tx) => {
     await lockProjectCycles(tx, projectId);
     const project = await tx.project.findUnique({
       where: { id: projectId },
@@ -133,10 +141,9 @@ export const setProjectCyclesEnabled = async (
 
     if (!enabled) {
       await tx.project.update({ where: { id: projectId }, data: { cyclesEnabled: false } });
-      return;
+      return cycleOverview(false, await findWindowCycles(tx, projectId, today), today);
     }
 
-    const today = utcDate(now);
     let current = await tx.cycle.findFirst({
       where: {
         projectId,
@@ -149,7 +156,7 @@ export const setProjectCyclesEnabled = async (
       current = await findOrCreateCycle(tx, projectId, startOfUtcWeek(today));
     }
 
-    await findOrCreateCycle(tx, projectId, utcDate(current.endDate));
+    const next = await findOrCreateCycle(tx, projectId, utcDate(current.endDate));
     await tx.cycle.updateMany({
       where: {
         projectId,
@@ -159,13 +166,12 @@ export const setProjectCyclesEnabled = async (
       data: { rolledOverAt: now },
     });
     await tx.project.update({ where: { id: projectId }, data: { cyclesEnabled: true } });
+    return cycleOverview(true, [current, next], today);
   });
-
-  return getProjectCycleOverview(projectId, now);
 };
 
 const rolloverOneProjectCycle = async (
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   now: Date,
 ): Promise<{ moved: number; rolled: boolean }> =>
   prisma.$transaction(async (tx) => {
@@ -257,7 +263,7 @@ export const sweepCycleRollovers = async (
   }
 
   let moved = 0;
-  const touchedProjects = new Set<ProjectId | number>();
+  const touchedProjects = new Set<ProjectId>();
   for (const candidate of candidates) {
     try {
       const result = await rolloverOneProjectCycle(candidate.projectId, now);

@@ -32,7 +32,6 @@ function serverInstance(redis, { shared = true, userFallback = true } = {}) {
   const rateLimitHeaders = loadModule('src/lib/mcp/rateLimitHeaders.ts')
   const { checkMcpRateLimit } = loadModule('src/lib/mcp/auth/rateLimit.ts', {
     '@/lib/flags': stubFlags({
-      'htpr-10150-relaxed-mcp-rate-limits': true,
       'htpr-10873-rate-limit-headers': true,
       'htpr-10896-shared-agent-rate-limit': shared,
       'htpr-11108-user-rate-limit-fallback': userFallback,

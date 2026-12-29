@@ -3,6 +3,7 @@ import { crossTeamProjectFence } from "@/lib/agents/crossTeam";
 import prisma from "@/lib/prisma";
 import { projectContentAccessWhere, savedViewBoardAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import type { BoardKnowledgePrincipal } from "@/lib/rag/retrieveBoardKnowledge";
+import type { AgentId, UserId } from "@/lib/ids";
 
 export class IdempotencyAccessError extends RefusalError {
   readonly status = 404;
@@ -14,7 +15,7 @@ export class IdempotencyAccessError extends RefusalError {
 export async function authorizeIdempotencyReplay(result: object, principal: BoardKnowledgePrincipal) {
   try {
     const fence = principal.agentId && principal.teamScope == null
-      ? await crossTeamProjectFence(principal.agentId, principal.userId) : null;
+      ? await crossTeamProjectFence(principal.agentId as AgentId, principal.userId as UserId) : null;
     if (principal.teamScope == null && !fence) return;
     const project = { AND: [projectContentAccessWhere(principal.userId, principal.agentId, principal.teamScope), ...(fence ? [fence] : [])] };
     let resources = 0;

@@ -11,6 +11,7 @@ import {
   setGoogleCalendarSyncEnabled,
 } from "@/lib/googleCalendar/connection";
 import { calendarSyncSchema } from "@/lib/api/bodySchemas";
+import type { UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -23,7 +24,7 @@ async function principal(request: NextRequest) {
     return {
       response: noStore({ error: "Google Calendar is unavailable" }, 503),
     };
-  return { userId: result.userId, source: result.source };
+  return { userId: result.userId as UserId, source: result.source };
 }
 
 export async function GET(request: NextRequest) {
@@ -45,7 +46,10 @@ export async function PATCH(request: NextRequest) {
   if (auth.source !== "cli-bearer" && !trustedMutationOrigin(request))
     return noStore({ error: "Forbidden" }, 403);
   const parsed = calendarSyncSchema.safeParse(
-    await request.json().catch(() => null),
+    await request.json().catch((error: unknown) => {
+      console.warn("[google-calendar/connection] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
+      return null;
+    }),
   );
   if (!parsed.success) return noStore({ error: "Invalid request" }, 400);
   try {

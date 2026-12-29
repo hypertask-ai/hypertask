@@ -8,7 +8,7 @@ export type SlackTaskView = {
   commentCount?: number;
   dueDate?: Date | string | null;
   priority?: string | { Priority_Value?: string } | null;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   section?: string | null;
   status?: string;
   ticketNumber?: string | null;
@@ -30,7 +30,7 @@ export type SlackInboxView = {
   id: number | string;
   project?: { title?: string | null } | null;
   task?: {
-    projectId: ProjectId | number;
+    projectId: ProjectId;
     ticketNumber?: string | null;
     title: string;
     uniqueIndex: number;

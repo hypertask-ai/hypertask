@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import type { z } from 'zod'
+import { RefusalError } from '@/lib/api/refusalError'
 import { ValidationError } from '@/lib/mcp-server/utils/errors'
 
 export const VIEW_LIST_SORT_FIELDS = ['title', 'createdAt', 'lastUsedAt'] as const
@@ -64,10 +65,9 @@ export function isViewCallerError(error: unknown): boolean {
 }
 
 export function plainViewError(error: unknown) {
-  return NextResponse.json(
-    { success: false, error: error instanceof Error ? error.message : 'Internal server error' },
-    { status: 400 },
-  )
+  return error instanceof ValidationError || error instanceof RefusalError
+    ? NextResponse.json({ success: false, error: error.message }, { status: 400 })
+    : NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
 }
 
 export function viewMutationRefusal(error: unknown) {
@@ -82,7 +82,7 @@ export function viewMutationRefusal(error: unknown) {
       )
     }
   }
-  const message = error instanceof Error ? error.message : 'Internal server error'
+  const message = error instanceof Error ? error.message : ''
   const mapped = MESSAGE_REFUSALS.find(({ test }) => test.test(message))
   if (mapped) {
     if (mapped.status === 403) {
@@ -90,5 +90,5 @@ export function viewMutationRefusal(error: unknown) {
     }
     return viewInputRefusal(message, mapped.field, mapped.code, mapped.allowed_values)
   }
-  return NextResponse.json({ success: false, error: message }, { status: 400 })
+  return plainViewError(error)
 }

@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { SORTING_MODES, SUBTASK_SETTINGS } from "@/models/Views/model";
@@ -58,14 +59,14 @@ export function createCreateViewTool(context: ToolContext) {
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_create_view");
 
-        const access = await validateProjectAccess(input.project_id, user.id);
+        const access = await validateProjectAccess(input.project_id as ProjectId, user.id as UserId);
         if (access.error) {
           return { success: false, error: access.error.message };
         }
 
         const view = await createView({
-          projectId: input.project_id,
-          userId: user.id,
+          projectId: input.project_id as ProjectId,
+          userId: user.id as UserId,
           title: input.title,
           visibility: input.visibility,
           filters: {

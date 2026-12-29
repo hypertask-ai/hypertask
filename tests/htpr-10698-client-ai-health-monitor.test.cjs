@@ -9,8 +9,8 @@ const { createJiti } = require("jiti");
 const root = path.resolve(__dirname, "..");
 const script = path.join(root, ".github/scripts/client-ai-health-monitor.mjs");
 const monitor = import(script);
-const row = ({ event = "ai_chat_turn", team = "team_a", user = "", provider = "byok:claude", model = "claude-sonnet-5-6", failed = 0, ok = 0, classes = [] }) =>
-  [event, team, user, provider, model, failed, ok, classes];
+const row = ({ event = "ai_chat_turn", team = "team_a", user = "", provider = "byok:claude", model = "claude-sonnet-5-6", failed = 0, ok = 0, classes = [], statuses = [], reasons = [], rejected = 0 }) =>
+  [event, team, user, provider, model, failed, ok, classes, statuses, reasons, rejected];
 
 function fakeServices({ results = [], tasks = [], posthog = {} }) {
   const calls = [];

@@ -113,7 +113,7 @@ async function demo() {
   const originalProjectFindUnique = prismaMock.project.findUnique
   const originalInviteFindFirst = prismaMock.invite.findFirst
   const originalInviteCreate = prismaMock.invite.create
-  const originalInviteUpdate = prismaMock.invite.update
+  const originalInviteUpdateMany = prismaMock.invite.updateMany
   const originalTransaction = prismaMock.$transaction
   const originalIntentCreateMany = prismaMock.analyticsIntent.createMany
   const originalIntentUpdateMany = prismaMock.analyticsIntent.updateMany
@@ -136,7 +136,7 @@ async function demo() {
     prismaMock.invite.create = async () => {
       assert.fail('unauthenticated requests must not create invites')
     }
-    prismaMock.invite.update = async () => {
+    prismaMock.invite.updateMany = async () => {
       assert.fail('unauthenticated requests must not update invites')
     }
 
@@ -189,7 +189,7 @@ async function demo() {
       forbiddenInviteCalls += 1
       return null
     }
-    prismaMock.invite.update = async () => {
+    prismaMock.invite.updateMany = async () => {
       forbiddenInviteCalls += 1
       return null
     }
@@ -280,15 +280,15 @@ async function demo() {
       amountUsed: 0,
     })
 
-    prismaMock.invite.findFirst = async (args: Record<string, any>) => {
-      assert.equal(args.where.projectId, 20)
-      assert.equal(args.where.key, 'public')
-      assert.equal(args.where.expired, false)
-      assert.equal(args.where.uses, undefined)
-      return { id: 'old-post-invite' }
+    prismaMock.invite.findFirst = async () => {
+      assert.fail('POST rotation expires links without reading one first')
     }
-    prismaMock.invite.update = async (args: Record<string, any>) => {
-      assert.equal(args.where.id, 'old-post-invite')
+    prismaMock.invite.updateMany = async (args: Record<string, any>) => {
+      assert.deepEqual(args.where, {
+        projectId: 20,
+        key: 'public',
+        expired: false,
+      })
       assert.deepEqual(
         {
           uses: args.data.uses,
@@ -300,7 +300,7 @@ async function demo() {
         }
       )
       assert.ok(args.data.expiresAt instanceof Date)
-      return { id: 'old-post-invite' }
+      return { count: 1 }
     }
     prismaMock.invite.create = async (args: Record<string, any>) => {
       inviteCreateCalls += 1
@@ -352,7 +352,7 @@ async function demo() {
       failureModeInviteCalls += 1
       return null
     }
-    prismaMock.invite.update = async () => {
+    prismaMock.invite.updateMany = async () => {
       failureModeInviteCalls += 1
       return null
     }
@@ -392,7 +392,7 @@ async function demo() {
     prismaMock.project.findFirst = originalProjectFindFirst
     prismaMock.invite.findFirst = originalInviteFindFirst
     prismaMock.invite.create = originalInviteCreate
-    prismaMock.invite.update = originalInviteUpdate
+    prismaMock.invite.updateMany = originalInviteUpdateMany
     prismaMock.$transaction = originalTransaction
     prismaMock.analyticsIntent.createMany = originalIntentCreateMany
     prismaMock.analyticsIntent.updateMany = originalIntentUpdateMany

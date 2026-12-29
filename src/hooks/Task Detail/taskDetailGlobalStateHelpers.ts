@@ -1,5 +1,6 @@
 import type { IComment, ISavedContent, ITask, IUser } from "@/models/model";
 import type { ViewVisibility } from "@prisma/client";
+import type { UserId } from "@/lib/ids";
 import { isCommentCreatedByUser } from "@/lib/htc/isCommentCreatedByUser";
 
 export type TReturnFocusedEl =
@@ -102,7 +103,7 @@ export function getCommentOptions(
     isApple,
     isCurrentUserCreator: isCommentCreatedByUser(
       comment,
-      userId,
+      userId as UserId | undefined,
     ),
     isPinned: !!comment?.savedContent?.find((item) => item.type === "Public"),
     blockerCommentEnabled: blockerCommentEnabled && !!comment && !comment.activity,

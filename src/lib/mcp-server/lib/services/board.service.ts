@@ -28,9 +28,9 @@ export interface CreateBoardTaskResult {
   id: number;
   ticketNumber?: string;
   uniqueIndex?: number;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   title: string;
-  sectionId: SectionId | number;
+  sectionId: SectionId;
   link?: { url: string; format: string; example: string };
 }
 

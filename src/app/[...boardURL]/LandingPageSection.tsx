@@ -1,4 +1,5 @@
 import type { useLandingSectionReadiness } from "./landingBoardLifecycle";
+import type { ProjectId } from "@/lib/ids";
 
 import { useLandingSectionState } from "./useLandingSectionState";
 import { useCommittedBoardReadinessTrace } from "./LandingPageShared";
@@ -180,7 +181,7 @@ const handleBoardChange = (idx:number) => {
   if (favoritesindex<0)return ;
   const index = projects.findIndex((project: { id: number; })=>project.id===favorites[favoritesindex].projectId)
   if (index < 0) return;
-  markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: favorites[favoritesindex].projectId })
+  markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: favorites[favoritesindex].projectId as ProjectId })
   return handleStateChangesOnBoardChange(index)
   }
 
@@ -213,6 +214,6 @@ export type SectionCompProps = {
   _localDatabasePilotEnabled:boolean,
   _boardLayout:"board" | "table",
   _readinessSource:"indexeddb" | "network" | "unknown",
-  _readinessProjectId:number,
+  _readinessProjectId:ProjectId,
   _readinessRouteEntryId:number,
 };

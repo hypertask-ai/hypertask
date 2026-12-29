@@ -4,11 +4,12 @@ import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types'
 import prisma from '@/lib/prisma'
 import { projectContentAccessWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { upsertCommentToTurbopuffer } from '@/utils/controllers/turbopuffer/turbopufferHelper'
-import scheduleTaskSummaryGeneration from '@/pages/api/queues/FAST/generateSummary'
-import scheduleCommentSummaryGeneration from '@/pages/api/queues/FAST/generateCommentSummary'
+import scheduleTaskSummaryGeneration from '@/lib/queues/generateSummary'
+import scheduleCommentSummaryGeneration from '@/utils/controllers/comments/scheduleCommentSummary'
 import { processMentionsFromCommentText } from './processMentions'
 import { omitCommentSeen } from './readReceipts'
 import { invalidateHyperAiCommentOrigin } from '@/lib/ai/hyperAiConfirmation'
+import type { CommentId } from '@/lib/ids'
 import { publicAgentSelect } from '@/lib/agents/publicAgent'
 import { normalizeBlockHtml } from '@/lib/mcp/normalizeBlockHtml'
 
@@ -42,11 +43,11 @@ export async function updateCommentService(params: UpdateCommentParams) {
   }
 
   await enforceAgentWriting(userId, agentId, { text }, { text: comment.text }, { commentEdit: true })
-  await invalidateHyperAiCommentOrigin(commentId)
+  await invalidateHyperAiCommentOrigin(commentId as CommentId)
   const textChanged = text !== normalizeBlockHtml(comment.text)
   const updatedComment = await prisma.$transaction(async (transaction) => {
     const measuredSizes = attachments && replaceAttachments
-      ? await verifyTaskAttachmentLinks(transaction, attachments.map((attachment) => attachment.fileSource), { commentId }, {
+      ? await verifyTaskAttachmentLinks(transaction, attachments.map((attachment) => attachment.fileSource), { commentId } as { commentId: CommentId }, {
         actorUserId: userId, agentId, entryPoint: "comments.update",
       })
       : new Map<string, number>()

@@ -1,5 +1,6 @@
 import { parseSearchQuery } from "@/lib/search/operators";
 import { searchConfig } from "@/lib/configs/search.config";
+import type { ProjectId } from "@/lib/ids";
 import { isServerSearchFor, type ServerStartedSearch } from "@/lib/search/serverStartedSearch";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { useQueryClient } from "@tanstack/react-query";
@@ -97,7 +98,10 @@ export function useSearch(
       try {
         const stored: unknown = JSON.parse(sessionStorage.getItem("htpr-6879-search-history") ?? "[]");
         tabSearchHistory.current = Array.isArray(stored) ? stored.filter((term): term is string => typeof term === "string" && term.trim().length >= 2) : [];
-      } catch { tabSearchHistory.current = []; }
+      } catch (error) {
+        console.warn("[search] Could not read the tab search history", error instanceof Error ? error.name : "unknown");
+        tabSearchHistory.current = [];
+      }
     }
     return tabSearchHistory.current;
   }
@@ -189,7 +193,7 @@ export function useSearch(
       uniqueIndex: item.uniqueIndex,
     }));
     setTasksPlayList(tasksPlayList);
-    const url = searchConfig.urls.taskDetail(task.projectId, task.uniqueIndex);
+    const url = searchConfig.urls.taskDetail(task.projectId as ProjectId, task.uniqueIndex);
     if (task.commentId &&
       parseSearchQuery(inputValue, {}, true).filters.commenter?.some((filter) => !filter.negated)) {
       router.push(`${url}?commentId=comment-${task.commentId}`);

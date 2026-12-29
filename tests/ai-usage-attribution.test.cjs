@@ -19,8 +19,8 @@ test("AiUsage stores indexed historical task and agent attribution", () => {
   assert.match(schema, /@@index\(\[agentId, createdAt\]\)/);
   assert.match(migration, /ADD COLUMN "taskId" INTEGER/);
   assert.match(migration, /ADD COLUMN "agentId" TEXT/);
-  assert.match(recorder, /taskId\?: TaskId \| number \| null/);
-  assert.match(recorder, /agentId\?: AgentId \| string \| null/);
+  assert.match(recorder, /taskId\?: TaskId \| null/);
+  assert.match(recorder, /agentId\?: AgentId \| null/);
 });
 
 test("ticket-scoped AI entry points pass their task attribution", () => {
@@ -53,10 +53,10 @@ test("agent attribution survives MCP calls and summary debounce/retry", () => {
     /agentId: ctx\.agentId/,
   );
 
-  const scheduler = read("src/pages/api/queues/FAST/generateSummary.ts");
-  const worker = read("src/pages/api/queues/FAST/generateSummaryQueue.ts");
+  const scheduler = read("src/lib/queues/generateSummary.ts");
+  const worker = read("src/app/api/queues/FAST/generateSummaryQueue/route.ts");
   const summaries = read("src/app/api/ai/_lib/taskSummaries.ts");
-  assert.match(scheduler, /agentId\?: string \| null/);
+  assert.match(scheduler, /agentId\?: Agent\["id"\] \| null/);
   assert.match(
     scheduler,
     /body: agentId === undefined \? \{ taskId \} : \{ taskId, agentId \}/,

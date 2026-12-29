@@ -1,7 +1,7 @@
 import { createSingleTaskAssigneeMutation } from "./taskAssigneeMutation";
 import type { AuthedUser } from "@/lib/ai/chatStream/types";
-import type { ProjectId } from "@/lib/ids";
-import { type ToolTaskIdentifierInput, resolveBulkTaskTargets, resolveUserIds, buildBulkOperationKey, bulkOperationSubjectKeys } from "@/app/api/ai/chat/stream/bulkTools";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
+import { type ProjectAssigneeIdentity, type ToolTaskIdentifierInput, resolveBulkTaskTargets, resolveUserIds, buildBulkOperationKey, bulkOperationSubjectKeys } from "@/app/api/ai/chat/stream/bulkTools";
 import { getProjectMembers } from "@/utils/controllers/projects/getProjectMembers";
 import { requireCrossMessageConfirmation } from "@/lib/ai/bulkConfirmation";
 import prisma from "@/lib/prisma";
@@ -15,7 +15,7 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
   const { user, requestingUserId, confirmationSessionId, bulkPreviewsIssued } = context;
   const mutateTaskAssignees = async (
     input: ToolTaskIdentifierInput & {
-      task_ids?: number[];
+      task_ids?: TaskId[];
       ticket_numbers?: string[];
       user_ids?: number[];
       users?: (number | string)[];
@@ -23,6 +23,10 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
     },
     intent: "assign" | "unassign"
   ) => {
+    const settledValue = <T,>(result: PromiseSettledResult<T>): T => {
+      if (result.status === "rejected") throw result.reason;
+      return result.value;
+    };
     const targets = resolveBulkTaskTargets(input);
     if (!(input.user_ids?.length || input.users?.length)) {
       return {
@@ -33,12 +37,19 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
       };
     }
 
-    const resolvedTargets = await Promise.all(
-      targets.map(async (identifier) => ({
-        identifier,
-        resolution: await resolveTaskForTool(user, identifier),
-      }))
-    );
+    const [resolvedTargetsRead, userRead] = await Promise.allSettled([
+      Promise.all(
+        targets.map(async (identifier) => ({
+          identifier,
+          resolution: await resolveTaskForTool(user, identifier),
+        }))
+      ),
+      (async () => prisma.user.findUnique({
+        where: { id: user.id },
+        select: { id: true, email: true, displayName: true, photoURL: true },
+      }))(),
+    ]);
+    const resolvedTargets = settledValue(resolvedTargetsRead);
     const seenTaskIds = new Set<number>();
     const operationTargets = resolvedTargets.filter(({ resolution }) => {
       const taskId = resolution.task?.id;
@@ -51,7 +62,7 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
       number,
       ReturnType<typeof getProjectMembers>
     >();
-    const getMembers = (projectId: ProjectId | number) => {
+    const getMembers = (projectId: ProjectId) => {
       const existing = projectMembers.get(projectId);
       if (existing) return existing;
       const pending = getProjectMembers(projectId, undefined, requestingUserId);
@@ -69,8 +80,10 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
         resolution.task ? [resolution.task.projectId] : []
       )
     );
-    for (const projectId of projectIds) {
-      const memberResult = await getMembers(projectId);
+    const memberResults = await Promise.all(
+      [...projectIds].map(async (projectId) => [projectId, await getMembers(projectId as ProjectId)] as const)
+    );
+    for (const [projectId, memberResult] of memberResults) {
       if (memberResult.error) {
         for (const reference of assigneeReferences) {
           assigneeChanges.add(
@@ -79,7 +92,7 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
         }
         continue;
       }
-      const userResolution = resolveUserIds(input, user.id, memberResult.members);
+      const userResolution = resolveUserIds(input, user.id as UserId, memberResult.members as ProjectAssigneeIdentity[]);
       for (const userId of userResolution.userIds) {
         assigneeChanges.add(`user:${userId}`);
       }
@@ -109,7 +122,7 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
     }
     const operationSubjects = operationTargets.map(({ identifier, resolution }) => ({
       identifier,
-      resolvedTaskId: resolution.task?.id ?? null,
+      resolvedTaskId: resolution.task?.id as TaskId | undefined ?? null,
     }));
     const operationKey = buildBulkOperationKey(
       `task-assignees:${intent}`,
@@ -119,7 +132,7 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
     const needsConfirmation = targets.length >= 4 || input.confirmed !== undefined || bulkPreviewsIssued.has(operationKey);
     if (
       needsConfirmation && await requireCrossMessageConfirmation({
-        userId: user.id,
+        userId: user.id as UserId,
         sessionId: confirmationSessionId,
         operationKey,
         confirmed: input.confirmed,
@@ -156,10 +169,7 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
       });
     }
 
-    const userObj = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { id: true, email: true, displayName: true, photoURL: true },
-    });
+    const userObj = settledValue(userRead);
     if (!userObj) {
       return {
         success: false,

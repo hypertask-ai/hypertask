@@ -30,9 +30,7 @@ function isMentionObject(input: RawMentionInput): input is MentionObjectInput {
 
 export function isValidMentionObject(input: MentionObjectInput): boolean {
   return (
-    typeof input.user_id === "number" &&
-    Number.isInteger(input.user_id) &&
-    input.user_id > 0 &&
+    userIdSchema.safeParse(input.user_id).success &&
     typeof input.display_name === "string" &&
     input.display_name.trim().length > 0
   );

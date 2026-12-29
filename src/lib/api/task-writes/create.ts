@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { NextResponse } from "next/server";
@@ -24,32 +25,41 @@ const schema = z.custom<Record<string, any>>(
 export const POST = taskWriteRoute({
   schema,
   validationMessage: "Missing Required Information",
-  prepare: async (session) => ({ user: await loadSessionUserRecord(session.userId), session }),
+  prepare: async (session) => ({ user: await loadSessionUserRecord(session.userId as UserId), session }),
   operation: async (body, { user: userObj, session }) => {
     try {
       const { title, description, ranking, projectId, index, fullScreenTask, projectIdentifier, agentId: requestedAgentId } = body;
       let { section, sectionId } = body;
-      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId, bodyAgentId: requestedAgentId });
+      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId as AgentId | undefined, bodyAgentId: requestedAgentId });
       if (!actingAgent.ok) {
         return NextResponse.json({ message: actingAgent.message }, { status: actingAgent.status });
       }
       const agentId = actingAgent.agentId ?? undefined;
       const boardChanged = () => {
-        void broadcastBoardChange(projectId, { originUserId: userObj?.id });
+        void broadcastBoardChange(projectId, { originUserId: userObj?.id as UserId | undefined });
         void recordHumanBoardActivity(projectId, { agentId, source: session.source });
       };
 
       if (fullScreenTask) {
-        const newTask = await createFullScreenTaskAndReturn(projectId, session.userId, projectIdentifier, title, userObj, agentId);
+        const newTask = await createFullScreenTaskAndReturn(projectId, session.userId as UserId, projectIdentifier, title, userObj as typeof userObj & { id: UserId }, agentId as AgentId | undefined);
         if (newTask.error && newTask.status) return NextResponse.json({ message: newTask.message }, { status: newTask.status });
         if (newTask.error) return NextResponse.json({ newTask }, { status: 406 });
         boardChanged();
         return NextResponse.json({ newTask }, { status: 200 });
       }
-      const resolvedSection = await prisma.section.findFirst({
-        where: { projectId, deleted: false, ...(sectionId ? { id: sectionId } : { visibility: true }) },
-        orderBy: { ranking: "asc" },
+      const loadLastTask = async (columnId: number) => prisma.task.findFirst({
+        where: { sectionId: columnId, projectId, status: "Normal" as const }, orderBy: { ranking: "desc" },
       });
+      const canLoadLastTaskEarly = !ranking && typeof sectionId === "number" && sectionId > 0;
+      const [sectionRead, earlyLastTaskRead] = await Promise.allSettled([
+        prisma.section.findFirst({
+          where: { projectId, deleted: false, ...(sectionId ? { id: sectionId } : { visibility: true }) },
+          orderBy: { ranking: "asc" },
+        }),
+        canLoadLastTaskEarly ? loadLastTask(sectionId) : null,
+      ]);
+      if (sectionRead.status === "rejected") throw sectionRead.reason;
+      const resolvedSection = sectionRead.value;
       if (!resolvedSection) {
         const board = await prisma.project.findFirst({
           where: { id: projectId, ...taskWriteAccessWhere(session.userId) },
@@ -68,9 +78,8 @@ export const POST = taskWriteRoute({
         if (response.status === 200) boardChanged();
         return NextResponse.json(response.json, { status: response.status });
       }
-      const task = await prisma.task.findFirst({
-        where: { sectionId, projectId, status: "Normal" as const }, orderBy: { ranking: "desc" },
-      });
+      if (earlyLastTaskRead.status === "rejected") throw earlyLastTaskRead.reason;
+      const task = canLoadLastTaskEarly ? earlyLastTaskRead.value : await loadLastTask(resolvedSection.id);
       if (task) {
         const ranking = generateRank(task.ranking || undefined, undefined);
         if (ranking) {
@@ -79,13 +88,10 @@ export const POST = taskWriteRoute({
           return NextResponse.json(response.json, { status: response.status });
         }
       } else {
-        const section = await prisma.section.findFirst({ where: { id: sectionId, deleted: false, projectId } });
-        if (section) {
-          const taskRanking = ranking || generateRank(undefined, undefined);
-          const response = await create({ title, description: "", section: section.section_title, userId: session.userId, ranking: taskRanking, projectId, sectionId, currentUser: userObj, agentId });
-          if (response.status === 200) boardChanged();
-          return NextResponse.json(response.json, { status: response.status });
-        }
+        const taskRanking = ranking || generateRank(undefined, undefined);
+        const response = await create({ title, description: "", section: resolvedSection.section_title, userId: session.userId, ranking: taskRanking, projectId, sectionId, currentUser: userObj, agentId });
+        if (response.status === 200) boardChanged();
+        return NextResponse.json(response.json, { status: response.status });
       }
       return NextResponse.json({ message: "Could not resolve task position" }, { status: 500 });
     } catch (error) {

@@ -45,11 +45,11 @@ export function formatTaskWriterRetrievedContext(args: {
 
 export function excludeLoadedTaskRows<
   TTask extends { id: string },
-  TComment extends { taskId: TaskId | string },
+  TComment extends Record<"taskId", string>,
 >(args: {
   taskRows: TTask[];
   commentRows: TComment[];
-  loadedTaskIds: number[];
+  loadedTaskIds: TaskId[];
 }) {
   const loadedTaskIdSet = new Set(args.loadedTaskIds.map(String));
   if (loadedTaskIdSet.size === 0) {

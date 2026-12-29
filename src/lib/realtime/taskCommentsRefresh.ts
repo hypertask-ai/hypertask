@@ -4,7 +4,7 @@ import globalConstants from "@/lib/constants";
 
 export function refreshTaskComments(
   queryClient: QueryClient,
-  taskId: TaskId | number
+  taskId: TaskId
 ): Promise<void> {
   return queryClient.refetchQueries({
     queryKey: [globalConstants.CommentsTQPrefixKey, taskId],

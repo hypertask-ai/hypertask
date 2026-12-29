@@ -4,6 +4,7 @@ import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
+import type { AgentId, ProjectId, UserId } from '@/lib/ids'
 
 import prisma from '@/lib/prisma'
 import { SortingMode, SortingOrder, SubtaskSetting, EmptySections, ViewVisibility } from '@prisma/client'
@@ -13,6 +14,7 @@ import { validateProjectAccess } from '@/lib/mcp/tasks/services'
 import { getViewUrl } from '@/utils/controllers/projects/views/viewsHelperAPIfunctions'
 import { sanitizeBoardFilters, projectVisibleViewRelations } from '@/utils/helperFunctions/Views/BoardFilterSanitizer'
 import { isViewCallerError, plainViewError, viewInputRefusal, viewListRefusal, viewMutationRefusal } from '@/lib/mcp/views/viewRefusal'
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import { readQueryParams } from '@/lib/mcp/registry/list-fields'
 import { viewsCreateOperation, viewsListOperation, type CreateViewResponse, type CreateViewRestBody, type ListViewsResponse } from '@/lib/mcp/registry/views'
 
@@ -101,11 +103,6 @@ export async function GET(request: NextRequest) {
     let total: number
 
     if (projectId !== undefined) {
-      const board = await prisma.project.findFirst({
-        where: { id: projectId, ...savedViewBoardAccessWhere(user.id, ctx.agentId, ctx.teamScope) },
-        select: { id: true },
-      })
-      if (!board) return NextResponse.json({ success: false, error: 'Project not found' }, { status: 404 })
       const viewWhere: any = {
         project_view: { projectId, project: savedViewBoardAccessWhere(user.id, ctx.agentId, ctx.teamScope) },
         OR: [
@@ -115,7 +112,11 @@ export async function GET(request: NextRequest) {
         ...(visibility ? { visibility } : {}),
       }
 
-      const [count, views] = await Promise.all([
+      const [board, count, views] = await Promise.all([
+        prisma.project.findFirst({
+          where: { id: projectId, ...savedViewBoardAccessWhere(user.id, ctx.agentId, ctx.teamScope) },
+          select: { id: true },
+        }),
         prisma.view.count({ where: viewWhere }),
         prisma.view.findMany({
           relationLoadStrategy: 'join',
@@ -139,6 +140,7 @@ export async function GET(request: NextRequest) {
           skip: offset,
         }),
       ])
+      if (!board) return NextResponse.json({ success: false, error: 'Project not found' }, { status: 404 })
 
       total = count
       viewList = views.map(v => {
@@ -147,21 +149,9 @@ export async function GET(request: NextRequest) {
         return toViewItem(v, v.project_view, includeSettings, appliedViewId)
       })
     } else {
-      const userProjects = await prisma.project.findMany({
-        where: { status: 'Normal', ...savedViewBoardAccessWhere(user.id, ctx.agentId, ctx.teamScope) },
-        select: { id: true },
-      })
-      const projectIds = userProjects.map(p => p.id)
-
-      if (projectIds.length === 0) {
-        return NextResponse.json({
-          success: true, views: [], total: 0, limit, offset,
-        } satisfies ListViewsResponse)
-      }
-
       const allProjectViews = await prisma.project_View.findMany({
         relationLoadStrategy: 'join',
-        where: { projectId: { in: projectIds } },
+        where: { project: { status: 'Normal', ...savedViewBoardAccessWhere(user.id, ctx.agentId, ctx.teamScope) } },
         select: {
           id: true,
           default_view_id: true,
@@ -174,6 +164,12 @@ export async function GET(request: NextRequest) {
           project: { select: { id: true, name: true, title: true } },
         },
       })
+
+      if (allProjectViews.length === 0) {
+        return NextResponse.json({
+          success: true, views: [], total: 0, limit, offset,
+        } satisfies ListViewsResponse)
+      }
 
       const allResolved = allProjectViews.flatMap(raw => {
         const pv = projectVisibleViewRelations(raw, user.id)
@@ -238,9 +234,11 @@ export async function POST(request: NextRequest) {
     const parsedBody = await readJsonBody<CreateViewRestBody>(request)
     if (!parsedBody.ok) return parsedBody.response
     const body = parsedBody.body
-    const projectId = Number(body.project_id ?? body.projectId)
+    const rawProjectId = body.project_id ?? body.projectId
+    const projectId = parseInt32Id(rawProjectId) as ProjectId | null
     const title = typeof body.title === 'string' ? body.title.trim() : ''
 
+    if (rawProjectId && projectId === null) return viewInputRefusal('project_id must be a positive integer', 'project_id')
     if (!projectId || !title) {
       return NextResponse.json(
         { success: false, error: 'project_id and title are required' },
@@ -268,7 +266,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const access = await validateProjectAccess(projectId, user.id, ctx.agentId, ctx.teamScope)
+    const access = await validateProjectAccess(projectId as ProjectId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope)
     if (access.error) {
       return NextResponse.json(
         { success: false, error: access.error.message },
@@ -280,9 +278,9 @@ export async function POST(request: NextRequest) {
       { request, operation: 'create_view', ctx, projectId, requestBody: body },
       async () => {
     const view = await createView({
-      agentId: ctx.agentId, teamScope: ctx.teamScope,
+      agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope,
       projectId,
-      userId: user.id,
+      userId: user.id as UserId,
       title,
       visibility: body.visibility,
       filters: body.filters,

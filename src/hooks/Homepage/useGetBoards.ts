@@ -1,4 +1,5 @@
 
+import type { ProjectId, UserId } from "@/lib/ids";
 import { IProject, IProjectsAll, IUser } from "@/models/model";
 import {
   type BoardTasksPayload,
@@ -135,8 +136,8 @@ export const revokeBoardAccess = async ({
 }: {
   queryClient: QueryClient;
   accountId: number;
-  projectId: number;
-  clearLocalBoard: (accountId: number, projectId: number) => Promise<boolean>;
+  projectId: ProjectId;
+  clearLocalBoard: (accountId: number, projectId: ProjectId) => Promise<boolean>;
   router: { replace: (href: string) => void };
   isCurrent?: () => boolean;
 }): Promise<void> => {
@@ -169,11 +170,14 @@ export const revokeBoardAccess = async ({
       };
     },
   );
-  const stubWritten =
-    (await clearLocalBoard(accountId, projectId).catch(() => false)) ||
-    (await clearLocalBoard(accountId, projectId).catch(() => false));
-  if (!stubWritten) persistBoardRevocationFallback(accountId, projectId);
-  recordBoardRevocationTombstone(accountId, projectId);
+  const writeStub = () =>
+    clearLocalBoard(accountId, projectId).catch((error: unknown) => {
+      console.warn("[boards] Could not clear the local board copy", error instanceof Error ? error.message : String(error));
+      return false;
+    });
+  const stubWritten = (await writeStub()) || (await writeStub());
+  if (!stubWritten) persistBoardRevocationFallback(accountId as UserId, projectId);
+  recordBoardRevocationTombstone(accountId as UserId, projectId);
   if (stillRevokingActiveBoard()) router.replace("/");
 };
 
@@ -190,16 +194,16 @@ let projectsAuthorizationRequestSequence = 0;
 const nextProjectsAuthorizationRequestId = (): string =>
   `projects-all-${++projectsAuthorizationRequestSequence}`;
 
-export const normalizeRequestedProjectId = (value: unknown): number | null => {
+export const normalizeRequestedProjectId = (value: unknown): ProjectId | null => {
   const projectId = Number(value);
-  return Number.isInteger(projectId) && projectId > 0 ? projectId : null;
+  return Number.isInteger(projectId) && projectId > 0 ? projectId as ProjectId : null;
 };
 
 export type ProjectsAuthorizationContext = {
   generation: number;
   requestId: string;
-  accountId: number;
-  projectId: number | null;
+  accountId: UserId;
+  projectId: ProjectId | null;
   queryUpdateCountAtAuthorization: number;
   isCurrent: () => boolean;
 };
@@ -283,11 +287,11 @@ export const useGetAllBoards = (
       | ProjectsAuthorizationDecision
       | Promise<ProjectsAuthorizationDecision>;
     onActiveBoardAuthorized?: (
-      projectId: number,
+      projectId: ProjectId,
       context: ProjectsAuthorizationContext,
     ) => void | boolean | Promise<void | boolean>;
     onActiveBoardDenied?: (
-      projectId: number,
+      projectId: ProjectId,
       context: ProjectsAuthorizationContext,
     ) => void | Promise<void>;
     onCriticalBoardRequestSettled?: () => void;
@@ -298,7 +302,7 @@ export const useGetAllBoards = (
   const accountIdRef = useRef(user.id);
   const optionsRef = useRef(options);
   const renderedProjectId = normalizeRequestedProjectId(slugs);
-  const document = getBoardDocument(useFirstScreenSurface(user.id), user.id, renderedProjectId);
+  const document = getBoardDocument(useFirstScreenSurface(user.id as UserId), user.id as UserId, renderedProjectId);
   const currentScopeRef = useRef({
     accountId: user.id,
     projectId: renderedProjectId,
@@ -347,7 +351,7 @@ export const useGetAllBoards = (
       signal.addEventListener("abort", () => recoverAbortedProjectsAll(queryClient), { once: true });
       const generation = ++requestGenerationRef.current;
       const requestId = nextProjectsAuthorizationRequestId();
-      const requestAccountId = user.id;
+      const requestAccountId = user.id as UserId;
       const requestProjectId = normalizeRequestedProjectId(slugs);
       const requestScopeKey = `${requestAccountId}:${requestProjectId ?? "none"}`;
       inFlightRequestRef.current = {
@@ -606,7 +610,7 @@ export const useGetAllBoards = (
       return;
     }
 
-    discardEarlyBoardBootstrap(user.id, projectId, "projectsAll");
+    discardEarlyBoardBootstrap(user.id as UserId, projectId as ProjectId, "projectsAll");
   }, [
     query.data,
     query.isFetching,
@@ -648,7 +652,7 @@ export const useWarmProjectsAllQuery = ({
 
     void queryClient
       .prefetchQuery({
-        queryKey: BOARD_TASKS_KEY(Number(projectId), user.id),
+        queryKey: BOARD_TASKS_KEY(Number(projectId) as ProjectId, user.id as UserId),
         queryFn: ({ signal }) =>
           fetchBoardTasks(Number(projectId), user.id, signal, getBoardDetail),
         staleTime: BOARD_TASKS_STALE_TIME_MS,

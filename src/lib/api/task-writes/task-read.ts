@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { taskWriteRoute, type TaskWriteRequest, type TaskWriteRoute } from "./route";
@@ -14,7 +15,7 @@ const route = taskWriteRoute({
   schema: z.custom<NonNullable<TaskWriteRequest["query"]>>(() => true),
   validationMessage: "Missing required field",
   allowNullBody: true,
-  prepare: async (session) => ({ userObj: await loadSessionUserRecord(session.userId), session }),
+  prepare: async (session) => ({ userObj: await loadSessionUserRecord(session.userId as UserId), session }),
   operation: async (query, { userObj, session }) => {
     try {
       const { project, uniqueIndex } = query;

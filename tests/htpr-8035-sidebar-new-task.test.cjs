@@ -9,12 +9,12 @@ const load = (file, dependencies) => loadModule(file, dependencies);
 const { CommandMode } = load("src/models/enums.ts", {});
 const iconoir = load("src/components/Common/IconoirIcons.tsx", { "react/jsx-runtime": require("react/jsx-runtime") });
 
-function renderRail({ wide = false, apple = false, inboxRowFill = true, pathname = "/my-tasks" } = {}) {
+function renderRail({ wide = false, apple = false, inboxRowFill = true, pathname = "/my-tasks", guest = false } = {}) {
   const updates = [];
   const navigation = [];
   const icon = (props) => React.createElement("svg", props);
   const dependencies = {
-    "react": { ...React, useState: () => [false, () => {}], useMemo: (fn) => fn(), useCallback: (fn) => fn, useEffect: () => {}, useLayoutEffect: () => {} },
+    "react": { ...React, useState: () => [guest, () => {}], useMemo: (fn) => fn(), useCallback: (fn) => fn, useEffect: () => {}, useLayoutEffect: () => {} },
     "react/jsx-runtime": require("react/jsx-runtime"),
     "next/link": { __esModule: true, default: "a" },
     "next/dynamic": { __esModule: true, default: () => () => null },
@@ -122,8 +122,8 @@ test("New Task is available across sidebar routes with platform-correct tooltip"
 });
 
 for (const wide of [false, true]) {
-  test(`Settings has its accessible name and still opens (${wide ? "expanded" : "collapsed"})`, () => {
-    const rail = renderRail({ wide });
+  test(`the guest Settings gear has its accessible name and still opens (${wide ? "expanded" : "collapsed"})`, () => {
+    const rail = renderRail({ wide, guest: true });
     const trigger = rail.nodes.find((node) => node.props["data-testid"] === "app-shell-settings");
     assert.equal(trigger.props["aria-label"], "Settings");
     trigger.props.onClick();

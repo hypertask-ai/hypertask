@@ -16,6 +16,12 @@ const graceSeconds = () => Math.min(120, Math.floor(digestWindowSeconds() / 2));
 const pendingKey = (userId: number, taskId: number) =>
   `notif:digest:pending:${userId}:${taskId}`;
 
+const releasedKey = (userId: number, taskId: number, since: string) =>
+  `notif:digest:released:${userId}:${taskId}:${since}`;
+
+const RELEASE_DIGEST_WINDOW =
+  'local claim = redis.call("GET", KEYS[1]) if claim and cjson.decode(claim).since == ARGV[1] then redis.call("RENAME", KEYS[1], KEYS[2]) return 1 end return 0';
+
 const lastDigestedKey = (userId: number, taskId: number) =>
   `notif:digest:last:${userId}:${taskId}`;
 
@@ -41,7 +47,7 @@ export async function setLastDigestedAt(
   userId: number,
   taskId: number,
   at: Date
-) {
+): Promise<boolean> {
   try {
     const redis = await getRedis();
     await redis.set(
@@ -50,8 +56,10 @@ export async function setLastDigestedAt(
       "EX",
       LAST_DIGESTED_TTL_SECONDS
     );
+    return true;
   } catch (error) {
     console.warn("[notification-digest] Could not save the last digest time", error instanceof Error ? error.message : String(error));
+    return false;
   }
 }
 
@@ -73,11 +81,12 @@ interface ClaimValue {
 
 export async function getDigestFallback(
   userId: number,
-  taskId: number
+  taskId: number,
+  since?: string
 ): Promise<DigestFallback | undefined> {
   try {
     const redis = await getRedis();
-    const raw = await redis.get(pendingKey(userId, taskId));
+    const raw = await redis.get(since ? releasedKey(userId, taskId, since) : pendingKey(userId, taskId));
     if (!raw) return undefined;
     return (JSON.parse(raw) as ClaimValue).fallback;
   } catch (error) {
@@ -144,5 +153,23 @@ export async function clearDigestWindow(userId: number, taskId: number) {
     await redis.del(pendingKey(userId, taskId));
   } catch (error) {
     console.warn("[notification-digest] Could not clear the digest window", error instanceof Error ? error.message : String(error));
+  }
+}
+
+export async function releaseDigestWindow(userId: number, taskId: number, since: string): Promise<void> {
+  try {
+    const redis = await getRedis();
+    await redis.eval(RELEASE_DIGEST_WINDOW, 2, pendingKey(userId, taskId), releasedKey(userId, taskId, since), since);
+  } catch (error) {
+    console.warn("[notification-digest] Could not release the digest window", error instanceof Error ? error.message : String(error));
+  }
+}
+
+export async function clearDigestFallback(userId: number, taskId: number, since: string): Promise<void> {
+  try {
+    const redis = await getRedis();
+    await redis.del(releasedKey(userId, taskId, since));
+  } catch (error) {
+    console.warn("[notification-digest] Could not clear the sent digest fallback", error instanceof Error ? error.message : String(error));
   }
 }

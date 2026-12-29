@@ -60,7 +60,7 @@ function mount() {
     closeHandler: () => { state.closed = true; }, asyncPush: async () => {},
     isMbl: false, pathname: '/project', localStorage: { removeItem: () => {} },
     document: { getElementById: () => ({ focus: () => {} }) }, DIV_ID_CONSTANTS: { titleInputModal: 'title' },
-    divIds: { wrapperId: 'modal' }, toast, notifyError: notifyInto(errors), console: { log: () => {} },
+    divIds: { wrapperId: 'modal' }, toast, notifyError: notifyInto(errors), console: { log: () => {}, warn: () => {} },
   };
   const names = ['onFilesSelected', 'onUploadFailed', 'getAttachments', 'handleFileDrop', 'callbackAttachments', 'resetComposerAfterCreate', 'CtrlEnterHandler'];
   const render = () => loadSource(`${names.map(declaration).join('\n')}\nmodule.exports = { ${names.join(', ')} };`, {}, { tsx: true, globals: context });

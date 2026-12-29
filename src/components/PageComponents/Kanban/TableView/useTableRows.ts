@@ -2,6 +2,7 @@ import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { useCallback, useEffect, useMemo } from "react";
 import { ITask } from "@/models/model";
 import type { IAllCommands } from "@/models/model";
+import type { TaskId } from "@/lib/ids";
 import { shouldFlattenSortedRows, sortedTaskRowSectionKey } from "./tableSortFlatten";
 import { tableSectionKey } from "./tableCreateTask";
 import { visibleTasksFromRows } from "@/lib/myTasksBulkSelection";
@@ -65,7 +66,7 @@ export function useTableRows(context: Context) {
             type: "task" as const,
             task,
             sid,
-            rowKey: tableTaskRowKey(task.id, sid),
+            rowKey: tableTaskRowKey(task.id as TaskId, sid),
           };
         });
       }
@@ -81,7 +82,7 @@ export function useTableRows(context: Context) {
             type: "task",
             task,
             sid,
-            rowKey: tableTaskRowKey(task.id, sid),
+            rowKey: tableTaskRowKey(task.id as TaskId, sid),
           }),
         );
         if (items.length > shown.length)
@@ -103,7 +104,7 @@ export function useTableRows(context: Context) {
           type: "task",
           task,
           sid,
-          rowKey: tableTaskRowKey(task.id, sid),
+          rowKey: tableTaskRowKey(task.id as TaskId, sid),
         }),
       );
       if (items.length > shown.length)
@@ -132,7 +133,7 @@ export function useTableRows(context: Context) {
 
   useEffect(() => {
     if (!enableMyTasksBulkSelection || !myTasksBulk) return;
-    myTasksBulk.setVisibleItems(visibleTasksFromRows(rows));
+    myTasksBulk.setVisibleItems(visibleTasksFromRows(rows as (Row & { task?: ITask & { id: TaskId } })[]));
   }, [enableMyTasksBulkSelection, myTasksBulk, rows]);
 
   const buildCommandContext = useCallback((): IAllCommands => {

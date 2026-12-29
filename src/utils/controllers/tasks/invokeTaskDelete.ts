@@ -4,8 +4,8 @@ import {
   assertAgentAssignmentChangeAllowed,
   cancelAgentMutationLeaseForHumanOverride,
 } from "@/lib/mcp/tasks/agentMutationFence";
+import type { TaskId, UserId } from "@/lib/ids";
 import { Prisma } from "@prisma/client";
-import { HTPR_10124_ATOMIC_TASK_CLEANUP_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { broadcastInboxForTask } from "@/utils/controllers/notifications/broadcastInboxForTask";
 import {
   deleteManyCommentsInTurbopuffer,
@@ -63,9 +63,9 @@ async function claimTaskTreeForHardDelete(
       for (const id of taskIds) {
         await assertAgentAssignmentChangeAllowed(
           tx,
-          id,
+          id as TaskId,
           null,
-          options.actingUserId ?? null,
+          options.actingUserId as UserId | undefined ?? null,
           { allowHumanOverride: options.actingUserId != null },
         );
       }
@@ -100,8 +100,8 @@ async function claimTaskTreeForHardDelete(
         for (const id of taskIds) {
           await cancelAgentMutationLeaseForHumanOverride(
             tx,
-            id,
-            options.actingUserId,
+            id as TaskId,
+            options.actingUserId as UserId,
           );
         }
       }
@@ -155,13 +155,7 @@ async function invokeClaimedTaskDelete(
   flagUserId: number,
 ) {
   try {
-    const atomicCleanup = await isFeatureEnabled(
-      HTPR_10124_ATOMIC_TASK_CLEANUP_FLAG,
-      flagUserId,
-    );
-    const result = atomicCleanup
-      ? await deleteClaimedTaskTreeAtomically(claim)
-      : await invokeTaskDelete(taskId, claim);
+    const result = await deleteClaimedTaskTreeAtomically(claim);
     if (result === "error") {
       await releaseHardDeleteClaim(claim);
     }

@@ -6,9 +6,10 @@ import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import createActivity from "@/utils/controllers/activities/createActivity";
 import { actingAgentSelect } from "@/lib/agents/activityAttribution";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
-import type { UserId, AgentId, TaskId, CommentId } from "@/lib/ids";
+import type { UserId, AgentId, TaskId, CommentId, ProjectId } from "@/lib/ids";
 
 const AGENT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const MAX_DATABASE_ID = 2_147_483_647;
 
 export async function setTaskWaitingOn({
   taskId,
@@ -20,13 +21,13 @@ export async function setTaskWaitingOn({
   agentId,
   teamScope,
 }: {
-  taskId: TaskId | number;
-  userId?: UserId | number | null;
-  waitingAgentId?: AgentId | string | null;
-  blockerCommentId?: CommentId | number | null;
+  taskId: TaskId;
+  userId?: UserId | null;
+  waitingAgentId?: AgentId | null;
+  blockerCommentId?: CommentId | null;
   reason?: string | null;
   currentUser: { id: number };
-  agentId?: AgentId | string | null;
+  agentId?: AgentId | null;
   teamScope?: AgentTokenTeamScope | null;
 }) {
 
@@ -61,45 +62,39 @@ export async function setTaskWaitingOn({
     return { status: 400, body: { message: "Provide a person or an agent, not both" } };
   }
 
-  let waitingAgent: { id: string; displayName: string | null; userId: UserId | number; visibility: "PRIVATE" | "TEAM" } | null = null;
-  if (typeof waitingAgentId === "string") {
-    if (!AGENT_UUID.test(waitingAgentId)) {
-      return { status: 400, body: { message: "Agent id must be a UUID" } };
-    }
-    waitingAgent = await prisma.agent.findFirst({
-      where: {
-        id: waitingAgentId,
-        revokedAt: null,
-        archivedAt: null,
-        members: { some: { projectId: task.projectId, status: "Accepted" } },
-      },
-      select: { id: true, displayName: true, userId: true, visibility: true },
-    });
-    if (!waitingAgent) {
-      return { status: 400, body: { message: "Agent is not a member of this project." } };
-    }
+  if (typeof waitingAgentId === "string" && !AGENT_UUID.test(waitingAgentId)) {
+    return { status: 400, body: { message: "Agent id must be a UUID" } };
   }
 
-  if (userId != null) {
-    const memberCheck = await validateProjectMemberIds(task.projectId, [userId]);
-    if (memberCheck.error || memberCheck.invalidIds.length > 0) {
-      return {
-        status: memberCheck.error?.status ?? 400,
-        body: {
-          message:
-            memberCheck.error?.message ??
-            `User ${userId} is not a member of this project.`,
-        },
-      };
-    }
+  const [waitingAgent, memberCheck, waitingOnUser, actingAgent] = await Promise.all([
+    typeof waitingAgentId === "string"
+      ? prisma.agent.findFirst({
+          where: {
+            id: waitingAgentId,
+            revokedAt: null,
+            archivedAt: null,
+            members: { some: { projectId: task.projectId, status: "Accepted" } },
+          },
+          select: { id: true, displayName: true, userId: true, visibility: true },
+        })
+      : null,
+    userId != null ? validateProjectMemberIds(task.projectId, [userId]) : null,
+    userId != null && userId > 0 && userId <= MAX_DATABASE_ID
+      ? prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } })
+      : null,
+    clearsBlocker && agentId
+      ? prisma.agent.findUnique({ where: { id: agentId }, select: actingAgentSelect })
+      : null,
+  ]);
+  if (typeof waitingAgentId === "string" && !waitingAgent) {
+    return { status: 400, body: { message: "Agent is not a member of this project." } };
   }
-
-  const waitingOnUser = userId == null
-    ? null
-    : await prisma.user.findUnique({
-        where: { id: userId },
-        select: { displayName: true },
-      });
+  if (memberCheck && (memberCheck.error || memberCheck.invalidIds.length > 0)) {
+    return {
+      status: memberCheck.error?.status ?? 400,
+      body: { message: memberCheck.error?.message ?? `User ${userId} is not a member of this project.` },
+    };
+  }
 
   const data: Prisma.TaskUncheckedUpdateInput = {};
   let staleGuard: { waitingOnUserId?: null } = {};
@@ -136,9 +131,6 @@ export async function setTaskWaitingOn({
     },
   } satisfies Prisma.TaskUpdateArgs;
 
-  const actingAgent = clearsBlocker && agentId
-    ? await prisma.agent.findUnique({ where: { id: agentId }, select: actingAgentSelect })
-    : null;
   const activityBody = {
     type: "TaskWaitingOn",
     data: {
@@ -171,28 +163,30 @@ export async function setTaskWaitingOn({
   }
   if (!updatedTask) return { status: 409, body: { message: "Waiting on changed while you were editing it. Try again." } };
 
-  void broadcastBoardChange(task.projectId, { originUserId: currentUser.id });
-  if (blockerCommentId !== undefined) void broadcastTaskChange(taskId, { originUserId: currentUser.id });
+  void broadcastBoardChange(task.projectId as ProjectId, { originUserId: currentUser.id as UserId });
+  if (blockerCommentId !== undefined) void broadcastTaskChange(taskId as TaskId, { originUserId: currentUser.id as UserId });
   const nextAgentId = Object.prototype.hasOwnProperty.call(data, "waitingOnAgentId")
     ? data.waitingOnAgentId
     : task.waitingOnAgentId;
-  const previousAgentUserId = task.waitingOnAgentId && task.waitingOnAgentId !== nextAgentId
-    ? (await prisma.agent.findUnique({ where: { id: task.waitingOnAgentId }, select: { userId: true } }))?.userId
-    : undefined;
-  const mentionedUserIds = clearsBlocker
-    ? (await prisma.notification.findMany({
-        where: { taskId, type: "Mentioned" },
-        select: { userId: true },
-        distinct: ["userId"],
-      })).map((row) => row.userId)
-    : [];
+  const [previousAgent, mentions] = await Promise.all([
+    task.waitingOnAgentId && task.waitingOnAgentId !== nextAgentId
+      ? prisma.agent.findUnique({ where: { id: task.waitingOnAgentId }, select: { userId: true } })
+      : null,
+    clearsBlocker
+      ? prisma.notification.findMany({
+          where: { taskId, type: "Mentioned" },
+          select: { userId: true },
+          distinct: ["userId"],
+        })
+      : [],
+  ]);
   for (const affectedUserId of new Set([
-    ...(userId === undefined && waitingAgentId === undefined ? [] : [task.waitingOnUserId, userId, waitingAgent?.userId, previousAgentUserId]).filter(
+    ...(userId === undefined && waitingAgentId === undefined ? [] : [task.waitingOnUserId, userId, waitingAgent?.userId, previousAgent?.userId]).filter(
       (id): id is number => typeof id === "number"
     ),
-    ...mentionedUserIds,
+    ...mentions.map((row) => row.userId),
   ])) {
-    void broadcastInboxChange(affectedUserId, { originUserId: currentUser.id });
+    void broadcastInboxChange(affectedUserId as UserId, { originUserId: currentUser.id as UserId });
   }
 
   return { status: 200, body: updatedTask };

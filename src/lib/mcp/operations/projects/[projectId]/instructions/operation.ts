@@ -1,5 +1,9 @@
-import type { ProjectId } from "@/lib/ids";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
+import { internalServerProblem } from "@/lib/api/problemDetails";
+import { isDatabaseError } from "@/lib/errors/isDatabaseError";
+import { reportMcpOperationCrash } from "@/lib/mcp/operationCrashReport";
+import { parseInt32IdOrNaN } from "@/lib/mcp/parseInt32Id";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import { haiku55ModelEnabled } from "@/app/api/ai/_lib/planGate";
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
@@ -21,16 +25,29 @@ const updateSchema = z.object({
 });
 
 function parseProjectId(raw: string): number {
-  const projectId = Number(raw);
+  const projectId = parseInt32IdOrNaN(raw);
   if (!Number.isInteger(projectId) || projectId <= 0) {
     throw new RefusalError({ status: 400, reason: "invalid_field", field: "projectId", message: "projectId must be a positive integer" });
   }
   return projectId;
 }
 
+function instructionsErrorResponse(error: unknown, request: NextRequest, fallback: string) {
+  const refusal = refusalOf(error);
+  if (refusal) return refusalResponse(refusal);
+  if (error instanceof z.ZodError || error instanceof SyntaxError) {
+    return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+  }
+  if (error instanceof Error && !isDatabaseError(error) && error.message.includes("access denied")) {
+    return NextResponse.json({ success: false, error: "Project not found or access denied" }, { status: 403 });
+  }
+  reportMcpOperationCrash(request, error);
+  return internalServerProblem(error, request, fallback);
+}
+
 export async function GET(
   request: NextRequest,
-  props: { params: Promise<{ projectId: `${ProjectId}` | string }> }
+  props: { params: Promise<Record<'projectId', string>> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const rateLimited = await checkMcpRateLimit(request);
@@ -42,7 +59,7 @@ export async function GET(
     const { projectId: rawProjectId } = await props.params;
     const projectId = parseProjectId(rawProjectId);
     const [, haiku55Enabled] = await Promise.all([
-      assertProjectAccess(ctx.user.id, projectId, ctx.agentId, ctx.teamScope),
+      assertProjectAccess(ctx.user.id as UserId, projectId as ProjectId, ctx.agentId as AgentId | null | undefined, ctx.teamScope),
       haiku55ModelEnabled(ctx.user.id),
     ]);
 
@@ -56,12 +73,7 @@ export async function GET(
       ...instruction, model_selected: selected.id, source_selected: selected.source,
     } : instruction });
   } catch (error) {
-    const refusal = refusalOf(error);
-    if (refusal) return refusalResponse(refusal);
-    const message =
-      error instanceof Error ? error.message : "Failed to read custom instructions";
-    const status = message.includes("access denied") ? 403 : 400;
-    return NextResponse.json({ success: false, error: message }, { status });
+    return instructionsErrorResponse(error, request, "Failed to read custom instructions");
   }
 
   })(request)
@@ -69,7 +81,7 @@ export async function GET(
 
 export async function PUT(
   request: NextRequest,
-  props: { params: Promise<{ projectId: `${ProjectId}` | string }> }
+  props: { params: Promise<Record<'projectId', string>> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const rateLimited = await checkMcpRateLimit(request);
@@ -82,7 +94,7 @@ export async function PUT(
   try {
     const { projectId: rawProjectId } = await props.params;
     const projectId = parseProjectId(rawProjectId);
-    await assertProjectAccess(ctx.user.id, projectId, ctx.agentId, ctx.teamScope);
+    await assertProjectAccess(ctx.user.id as UserId, projectId as ProjectId, ctx.agentId as AgentId | null | undefined, ctx.teamScope);
 
     const input = updateSchema.parse(await request.json());
     const modelOption = getAiModelOptionById(input.model_selected);
@@ -99,7 +111,7 @@ export async function PUT(
       }
     }
 
-    const instruction = await withScopedProjectWrite({ userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }, projectId, async (db) => {
+    const instruction = await withScopedProjectWrite({ userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope }, projectId as ProjectId, async (db) => {
       const existing = await db.aI_Custom_Instructions.findFirst({
         where: { projectId },
         select: { id: true },
@@ -131,12 +143,7 @@ export async function PUT(
 
     return NextResponse.json({ success: true, instruction });
   } catch (error) {
-    const refusal = refusalOf(error);
-    if (refusal) return refusalResponse(refusal);
-    const message =
-      error instanceof Error ? error.message : "Failed to update custom instructions";
-    const status = message.includes("access denied") ? 403 : 400;
-    return NextResponse.json({ success: false, error: message }, { status });
+    return instructionsErrorResponse(error, request, "Failed to update custom instructions");
   }
 
   })(request)

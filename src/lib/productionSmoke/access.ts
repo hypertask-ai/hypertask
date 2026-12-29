@@ -2,7 +2,7 @@ import type { AgentId } from "@/lib/ids";
 
 export type CoreSmokePrincipal = {
   user: { id: number };
-  agentId: AgentId | string | null;
+  agentId: AgentId | null;
   teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null;
 };
 

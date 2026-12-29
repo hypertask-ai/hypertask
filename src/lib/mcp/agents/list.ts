@@ -4,6 +4,7 @@ import {
   validateMcpAuth,
 } from '@/lib/mcp/auth'
 import { hasManagementReadPermission } from '@/lib/mcp/managementPermissions'
+import type { TeamId, UserId } from '@/lib/ids'
 import prisma from '@/lib/prisma'
 import { NextRequest, NextResponse } from 'next/server'
 import {
@@ -59,8 +60,8 @@ export async function handleListAgentsRequest(
 
   const agents = await listOwnedAgents(
     prisma as unknown as AgentManagementDatabase,
-    ctx.user.id,
-    ctx.management?.teamId,
+    ctx.user.id as UserId,
+    ctx.management?.teamId as TeamId | undefined,
     { teamBound: true }
   )
 

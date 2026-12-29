@@ -97,8 +97,8 @@ const openDatabase = (): Promise<IDBDatabase | null> => {
 };
 
 export const readBoardReadModel = async (
-  accountId: UserId | number,
-  projectId: ProjectId | number,
+  accountId: UserId,
+  projectId: ProjectId,
 ): Promise<BoardSyncPayloadV1 | null> => {
   if (operationsDisabled) return null;
   const startedGeneration = operationGeneration;
@@ -128,8 +128,8 @@ export const writeBoardReadModel = async ({
   projectId,
   payload,
 }: {
-  accountId: UserId | number;
-  projectId: ProjectId | number;
+  accountId: UserId;
+  projectId: ProjectId;
   payload: BoardSyncPayloadV1;
 }): Promise<boolean> => {
   if (operationsDisabled) return false;
@@ -186,8 +186,8 @@ export const writeBoardReadModel = async ({
 };
 
 export const revokeBoardReadModel = async (
-  accountId: UserId | number,
-  projectId: ProjectId | number,
+  accountId: UserId,
+  projectId: ProjectId,
 ): Promise<boolean> => {
   if (operationsDisabled) return false;
   operationGeneration += 1;
@@ -212,8 +212,8 @@ export const revokeBoardReadModel = async (
 };
 
 export const clearBoardReadModelRevocation = async (
-  accountId: UserId | number,
-  projectId: ProjectId | number,
+  accountId: UserId,
+  projectId: ProjectId,
 ): Promise<void> => {
   if (operationsDisabled) return;
   const startedGeneration = operationGeneration;

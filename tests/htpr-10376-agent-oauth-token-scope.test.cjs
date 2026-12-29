@@ -8,14 +8,12 @@ const { stubFlags } = require("./helpers/flags.cjs");
 
 process.env.JWT_SECRET = "htpr-10376-oauth-scope-test-secret-32-chars";
 process.env.JWT_ISSUER = "hypertask";
-const FLAG = "htpr-10376-lock-agent-oauth-scope";
 const TEAM_FLAG = "htpr-6542-team-scoped-management-keys";
 const AGENT_ID = "a9ced00e-1c88-4c9d-a5a4-497b5c494759";
 const VERIFIER = "htpr-10376-code-verifier-with-sufficient-length";
 const CHALLENGE = crypto.createHash("sha256").update(VERIFIER).digest("base64url");
 
 test("/oauth/token locks authorization code in transaction so concurrent agent bind cannot mint a human token", async () => {
-  let lockEnabled = true;
   const codeLocks = [], refreshCreates = [];
   const owner = { id: 6, email: "owner@example.test", uid: "firebase-owner" };
   let liveCode = null;
@@ -42,7 +40,7 @@ test("/oauth/token locks authorization code in transaction so concurrent agent b
     oAuthClient: { findUnique: async () => ({ client_id: liveCode.client_id, client_name: "Native", grant_types: ["authorization_code", "refresh_token"] }) },
     agent: { findFirst: async () => agentRow }, team: { findFirst: async () => teamRow },
   };
-  const flagsStub = { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG: TEAM_FLAG, ...stubFlags({ [FLAG]: () => lockEnabled, [TEAM_FLAG]: true, "htpr-11126-oauth-input-cors": true }) };
+  const flagsStub = { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG: TEAM_FLAG, ...stubFlags({ [TEAM_FLAG]: true, "htpr-11126-oauth-input-cors": true }) };
   const auth = loadModule("src/lib/mcp/auth/verifyJwt.ts", { "@/lib/prisma": { default: prisma }, "@/lib/flags": flagsStub, "@/utils/controllers/logs/createLog": { default: async () => {} } });
   const { POST } = loadModule("src/app/oauth/token/route.ts", { "@/lib/prisma": { default: prisma }, "@/lib/flags": flagsStub, "@/lib/mcp/auth": auth, "@/lib/telemetry/activationOccurrences": { enqueueAgentConnection: async () => null }, "@/lib/telemetry/analyticsIntents": { processAnalyticsIntentSoon: () => {} } });
   const req = () => new NextRequest("https://app.hypertask.ai/oauth/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "authorization_code", code: "race-code", redirect_uri: "hypertask-native://oauth/callback", client_id: "native-client", code_verifier: VERIFIER }) });
@@ -61,15 +59,10 @@ test("/oauth/token locks authorization code in transaction so concurrent agent b
   assert.equal(lockedBody.refresh_token, undefined);
   assert.equal(lockedBody.expires_in, undefined);
   assert.equal(refreshCreates.length, 0);
-
-  lockEnabled = false; reset();
-  const legacyBody = await (await POST(req())).json();
-  assert.equal(jwt.decode(legacyBody.access_token).agentId, undefined);
-  assert.ok(legacyBody.refresh_token);
 });
 
 test("/api/oauth/authorization-code/agent rejects used or raced codes with 409 without rewriting agent_id", async () => {
-  let lockEnabled = true, flipUsedOnRead = false;
+  let flipUsedOnRead = false;
   const row = { code: "c-1", user_id: 6, used: true, expires_at: new Date(Date.now() + 60_000), agent_id: "original-agent" };
   const updateCalls = [], updateManyCalls = [];
   const prisma = {
@@ -80,7 +73,7 @@ test("/api/oauth/authorization-code/agent rejects used or raced codes with 409 w
     },
     agent: { findFirst: async () => ({ id: AGENT_ID }) },
   };
-  const { POST } = loadModule("src/app/api/oauth/authorization-code/agent/route.ts", { "@/lib/prisma": { default: prisma }, "@/lib/flags": stubFlags({ [FLAG]: () => lockEnabled }), "@/lib/auth/currentUser": { loadCurrentUser: async () => ({ user: { id: 6 } }) }, "next/headers": { cookies: async () => ({ get: () => undefined }) } });
+  const { POST } = loadModule("src/app/api/oauth/authorization-code/agent/route.ts", { "@/lib/prisma": { default: prisma }, "@/lib/auth/currentUser": { loadCurrentUser: async () => ({ user: { id: 6 } }) }, "next/headers": { cookies: async () => ({ get: () => undefined }) } });
   const call = (agentId) => POST(new NextRequest("https://app.hypertask.ai/api/oauth/authorization-code/agent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: "c-1", agentId }) }));
 
   assert.equal((await call(null)).status, 409);
@@ -95,8 +88,6 @@ test("/api/oauth/authorization-code/agent rejects used or raced codes with 409 w
   flipUsedOnRead = false; row.used = false;
   assert.equal((await call(AGENT_ID)).status, 200);
   assert.equal(row.agent_id, AGENT_ID);
-  lockEnabled = false; row.used = true;
-  assert.equal((await call(null)).status, 400);
 });
 
 test("PATCH /api/mcp/agents/:agentId preserves team scope and returns 403 when saved team grant is invalid", async () => {

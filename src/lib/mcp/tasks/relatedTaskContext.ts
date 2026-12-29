@@ -8,8 +8,8 @@ import { mapTaskAssignees } from '@/lib/mcp/tasks/mappers';
 import prisma from '@/lib/prisma';
 
 export async function loadTaskAgentActivities(
-  task: { id: number; projectId: ProjectId | number },
-  userId: UserId | number,
+  task: { id: number; projectId: ProjectId },
+  userId: UserId,
   access: Prisma.TaskWhereInput,
   activeOnly = false,
 ) {
@@ -44,7 +44,7 @@ export async function loadTaskAgentActivities(
   }));
 }
 
-export function relatedTaskContextSelect(userId: UserId | number) {
+export function relatedTaskContextSelect(userId: UserId) {
   return {
     id: true,
     ticketNumber: true,
@@ -65,14 +65,14 @@ export function relatedTaskContextSelect(userId: UserId | number) {
 
 type RelatedTask = Prisma.TaskGetPayload<{ select: ReturnType<typeof relatedTaskContextSelect> }>;
 
-export async function mapRelatedTaskContext(task: RelatedTask, userId: UserId | number, access: Prisma.TaskWhereInput) {
+export async function mapRelatedTaskContext(task: RelatedTask, userId: UserId, access: Prisma.TaskWhereInput) {
   return {
     id: task.id,
     ticketNumber: task.ticketNumber || undefined,
     title: task.title,
     uniqueIndex: task.uniqueIndex,
     section: task.section,
-    assignees: mapTaskAssignees(task.assignees, userId, task.projectId),
-    agentActivities: await loadTaskAgentActivities(task, userId, access),
+    assignees: mapTaskAssignees(task.assignees, userId, task.projectId as ProjectId),
+    agentActivities: await loadTaskAgentActivities(task as RelatedTask & { projectId: ProjectId }, userId, access),
   };
 }

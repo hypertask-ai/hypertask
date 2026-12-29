@@ -1,4 +1,4 @@
-import type { AgentId } from '@/lib/ids';
+import type { AgentId, ProjectId, SectionId, UserId } from '@/lib/ids';
 import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
@@ -36,7 +36,7 @@ interface MoveTaskBody {
 
 async function findTaskByIdentifier(
   user: { id: number },
-  agentId: AgentId | string | null | undefined,
+  agentId: AgentId | null | undefined,
   options: {
     task_id?: number | null;
     ticket_number?: string | null;
@@ -291,7 +291,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const targetAccess = await validateProjectAccess(target_project_id, user.id, ctx.agentId, ctx.teamScope, { refuseArchivedBoard: true });
+    const targetAccess = await validateProjectAccess(target_project_id as ProjectId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope, { refuseArchivedBoard: true });
     if (targetAccess.error) {
       return NextResponse.json(
         {
@@ -303,9 +303,9 @@ export async function POST(request: NextRequest) {
     }
 
     const sectionResult = await getSectionForTask(
-      target_project_id,
-      target_section_id,
-      user.id
+      target_project_id as ProjectId,
+      target_section_id as SectionId | undefined,
+      user.id as UserId
     );
     if (sectionResult.error) {
       return NextResponse.json(
@@ -358,7 +358,7 @@ export async function POST(request: NextRequest) {
 
     const result = await withAdoptedAgentMutationLease(
       prisma,
-      { agentId: ctx.agentId, userId: currentUser.id },
+      { agentId: ctx.agentId as AgentId | null, userId: currentUser.id as UserId },
       () =>
         moveTaskToDifferentBoard({
           taskId: taskRef.id,
@@ -382,13 +382,13 @@ export async function POST(request: NextRequest) {
     }
 
     keepClaim();
-    void broadcastBoardChange(taskRef.projectId, { originUserId: user.id });
-    void broadcastBoardChange(target_project_id, { originUserId: user.id });
+    void broadcastBoardChange(taskRef.projectId as ProjectId, { originUserId: user.id as UserId });
+    void broadcastBoardChange(target_project_id as ProjectId, { originUserId: user.id as UserId });
 
     const fullTaskRead = prisma.task.findUnique({
       relationLoadStrategy: "join",
       where: { id: taskRef.id, project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope) },
-      include: taskDetailInclude(user.id),
+      include: taskDetailInclude(user.id as UserId),
     });
 
     const [fullTask, sessionAgent] = await Promise.all([
@@ -396,8 +396,8 @@ export async function POST(request: NextRequest) {
       getMcpSessionAgentSummary(ctx.agentId, user.id),
     ]);
     const agentField = sessionAgent ? { agent: sessionAgent } : {};
-    const mapped = mapTaskToDetail(fullTask ?? result.task!, user.id);
-    const [task] = await nameMovedTicketKeys(user.id, [mapped]);
+    const mapped = mapTaskToDetail(fullTask ?? result.task!, user.id as UserId);
+    const [task] = await nameMovedTicketKeys(user.id as UserId, [mapped]);
 
     return NextResponse.json(
       {

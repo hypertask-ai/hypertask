@@ -220,7 +220,7 @@ function server({ readable = true, agentReadable: initialAgentReadable = true, v
       else assert.equal(userId, 7);
       return recipientAccess;
     } },
-    "@/lib/agents/chatBrief": {}, "@/lib/agents/chatBroadcast": { broadcastChatSession: async () => {} },
+    "@/lib/agents/chatBrief": { buildAgentChatBrief: async () => null }, "@/lib/agents/chatBroadcast": { broadcastChatSession: async () => {} },
     "@/lib/agentWebhooks/outbox": { persistAgentRunTriggerWebhooks: async (_tx, data) => { webhooks.push(data); return webhook ? ["delivery"] : []; }, publishAgentWebhookDeliveries: async () => {} },
     "@/lib/mcp/routeWrapper": { wrapMcpRoute: (fn) => fn, checkMcpRouteRateLimit: async () => null, validateMcpRouteAuth: async () => ({ user: { id: 7 }, agentId: "agent" }) },
     "@/lib/mcp/auth": { checkMcpRateLimit: async () => null, validateMcpAuth: async () => ({ user: { id: 7 }, agentId: "agent" }) },

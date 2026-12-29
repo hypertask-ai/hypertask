@@ -1,5 +1,6 @@
 import { escapeHtml } from "@/utils/htmlEscape";
 import type { ProjectId } from "@/lib/ids";
+import type { Prisma } from "@prisma/client";
 
 export const CHAT_PROPOSAL_MAX_TITLE = 255;
 export const CHAT_PROPOSAL_MAX_OUTCOME = 4000;
@@ -80,10 +81,14 @@ type ProposalRow = {
   failureMessage: string | null;
   task?: {
     ticketNumber: string | null;
-    projectId: ProjectId | number;
+    projectId: ProjectId;
     uniqueIndex: number;
     status: string;
   } | null;
+};
+
+export type ChatTicketProposalRow = Prisma.ChatTicketProposalGetPayload<{ select: typeof chatTicketProposalSelect }> & {
+  task: { projectId: ProjectId } | null;
 };
 
 export type SerializedChatTicketProposal = {

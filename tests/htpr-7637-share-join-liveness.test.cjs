@@ -116,6 +116,7 @@ for (const member of [true, false]) {
           { ownerId: { in: [985] } },
         ],
       },
+      select: { id: true },
     }]);
     assert.deepEqual(calls.additions, []);
     assert.deepEqual(calls.memberCreates, []);

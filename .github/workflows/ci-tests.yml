@@ -570,6 +570,10 @@ jobs:
             node scripts/check-guarded-writes.mjs "$BASE_SHA" "$HEAD_SHA"
           }
 
+          lane_project_access_spread() {
+            node scripts/check-project-access-spread.mjs "$BASE_SHA" "$HEAD_SHA"
+          }
+
           lane_flag_stubs() {
             node scripts/check-flag-stubs.mjs "$BASE_SHA" "$HEAD_SHA"
           }
@@ -620,6 +624,7 @@ jobs:
             if [ -n "$BASE_SHA" ]; then
               run_lane changed-style-tokens
               run_lane guarded-writes
+              run_lane project-access-spread
               run_lane flag-stubs
               run_lane no-raw-toast-error
               run_lane repeat-ui-patterns
@@ -1695,8 +1700,8 @@ jobs:
       - name: Download checksum-verified pinned native CLI
         if: github.event_name == 'push' || steps.scope.outputs.heavy_needed == 'true'
         env:
-          TRUSTED_CLI_BINARY_VERSION: "0.2.83"
-          TRUSTED_CLI_BINARY_SHA256: "58032c8ad9dd9042540544d0e9169fc10a53ca9b0ae3ad4cf13c04b710994798"
+          TRUSTED_CLI_BINARY_VERSION: "0.2.84"
+          TRUSTED_CLI_BINARY_SHA256: "544ee57390cfa995845d15a614f395af6af157e0ab5f1fe82e9b2c3660ccc9b4"
         run: |
           set -euo pipefail
           CLI_BINARY="$RUNNER_TEMP/hypertask-native"

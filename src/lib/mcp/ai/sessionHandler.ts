@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { AgentId, ProjectId, UserId } from "@/lib/ids";
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id';
 
 export type AiSessionPayload = Record<string, unknown>;
 
@@ -8,12 +9,12 @@ export type AiSessionHandlerDependencies<TContext> = {
   validateAuth: (request: NextRequest) => Promise<TContext | null>;
   authorizeRead: (context: TContext) => Promise<Response | null>;
   authorizeWrite: (context: TContext) => Promise<Response | null>;
-  actorUserId: (context: TContext) => number;
-  actorAgentId: (context: TContext) => string | null;
+  actorUserId: (context: TContext) => UserId;
+  actorAgentId: (context: TContext) => AgentId | null;
   validateProject: (
-    userId: UserId | number,
-    agentId: AgentId | string | null,
-    projectId: ProjectId | number,
+    userId: UserId,
+    agentId: AgentId | null,
+    projectId: ProjectId,
     context: TContext,
   ) => Promise<Response | null>;
   list: (context: TContext, limit: number, offset: number) => Promise<{
@@ -26,10 +27,10 @@ export type AiSessionHandlerDependencies<TContext> = {
   } | null>;
   create: (input: {
     context: TContext;
-    userId: UserId | number;
-    agentId: AgentId | string | null;
+    userId: UserId;
+    agentId: AgentId | null;
     id: string;
-    projectId: ProjectId | number | null;
+    projectId: ProjectId | null;
     title: string;
   }) => Promise<AiSessionPayload | null>;
   rename: (context: TContext, id: string, title: string) => Promise<AiSessionPayload | null>;
@@ -118,14 +119,14 @@ export function createAiSessionsCollectionHandlers<TContext>(
       const title = typeof body.title === 'string' ? body.title.trim() : 'New AI Chat';
       const projectId = body.project_id === undefined || body.project_id === null
         ? null
-        : Number(body.project_id);
+        : Number(body.project_id) as ProjectId;
       if (!UUID_PATTERN.test(id)) {
         return NextResponse.json({ success: false, error: 'id must be a UUID.' }, { status: 400 });
       }
       if (!title || title.length > 120) {
         return NextResponse.json({ success: false, error: 'title must be 1-120 characters.' }, { status: 400 });
       }
-      if (projectId !== null && (!Number.isSafeInteger(projectId) || projectId <= 0)) {
+      if (projectId !== null && parseInt32Id(projectId) === null) {
         return NextResponse.json({ success: false, error: 'project_id must be a positive integer.' }, { status: 400 });
       }
       const userId = dependencies.actorUserId(resolved.context);

@@ -1,4 +1,4 @@
-import type { ProjectId, TaskId, UserId } from '@/lib/ids'
+import type { AgentId, ProjectId, TaskId, UserId } from '@/lib/ids'
 import { refusalOf, refusalResponse, ServerError } from '@/lib/api/refusal'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { NextRequest, NextResponse } from 'next/server'
@@ -20,9 +20,9 @@ type CardActionState = {
 type CardActionDependencies = {
   checkRateLimit: typeof checkMcpRateLimit
   validateAuth: typeof validateMcpAuth
-  findTask: (ctx: AuthContext, taskId: TaskId | number) => Promise<{ id: number; projectId: ProjectId | number } | null>
-  setStarred: (userId: UserId | number, taskId: TaskId | number, projectId: ProjectId | number, active: boolean) => Promise<CardActionState>
-  setInbox: (ctx: AuthContext, taskId: TaskId | number, projectId: ProjectId | number, active: boolean) => Promise<CardActionState>
+  findTask: (ctx: AuthContext, taskId: TaskId) => Promise<{ id: TaskId; projectId: ProjectId } | null>
+  setStarred: (userId: UserId, taskId: TaskId, projectId: ProjectId, active: boolean) => Promise<CardActionState>
+  setInbox: (ctx: AuthContext, taskId: TaskId, projectId: ProjectId, active: boolean) => Promise<CardActionState>
 }
 
 function positiveInteger(value: unknown): number | null {
@@ -39,10 +39,10 @@ const defaultDependencies: CardActionDependencies = {
   checkRateLimit: checkMcpRateLimit,
   validateAuth: validateMcpAuth,
   findTask: async (ctx, taskId) =>
-    findTaskByIdentifier(ctx.user, { task_id: taskId }, ctx.agentId, undefined, ctx.teamScope),
+    findTaskByIdentifier(ctx.user, { task_id: taskId }, ctx.agentId, undefined, ctx.teamScope) as Promise<{ id: TaskId; projectId: ProjectId } | null>,
   setStarred: async (userId, taskId, projectId, active) => {
     const savedContent = await withTaskStarWriteLock(taskId, async (tx) => {
-      const lockedTask = await tx.$queryRaw<Array<{ projectId: ProjectId | number }>>`
+      const lockedTask = await tx.$queryRaw<Array<{ projectId: ProjectId }>>`
         SELECT "projectId"
         FROM "Task"
         WHERE id = ${taskId} AND status <> 'Deleted'
@@ -89,8 +89,8 @@ const defaultDependencies: CardActionDependencies = {
   },
   setInbox: async (ctx, taskId, projectId, active) => {
     const recipient = {
-      userId: ctx.user.id,
-      agentId: ctx.agentId ?? null,
+      userId: ctx.user.id as UserId,
+      agentId: ctx.agentId as AgentId | null ?? null,
       taskId,
       projectId,
       fromUserId: ctx.user.id,
@@ -128,8 +128,8 @@ export function createTaskCardActionHandler(
     }
 
     const input = body as Record<string, unknown>
-    const taskId = positiveInteger(input.task_id)
-    const projectId = positiveInteger(input.project_id)
+    const taskId = positiveInteger(input.task_id) as TaskId | null
+    const projectId = positiveInteger(input.project_id) as ProjectId | null
     const action = input.action
     if (!taskId) return invalid('task_id must be a positive integer')
     if (!projectId) return invalid('project_id must be a positive integer')
@@ -163,7 +163,7 @@ export function createTaskCardActionHandler(
 
     try {
       const state = action === 'star'
-        ? await dependencies.setStarred(ctx.user.id, task.id, projectId, input.active)
+        ? await dependencies.setStarred(ctx.user.id as UserId, task.id, projectId, input.active)
         : await dependencies.setInbox(ctx, task.id, projectId, input.active)
       return NextResponse.json(
         { success: true, action: action as CardAction, ...state },

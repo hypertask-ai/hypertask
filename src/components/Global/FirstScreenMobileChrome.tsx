@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import type { IUser } from "@/models/model";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
+import type { UserId } from "@/lib/ids";
 import { useRecoilValue } from "@/lib/state";
 import { agentChatMobileFullscreenAtom, mobileCommentComposerOpenAtom } from "@/store";
 import { loadMobileTopBar } from "./ReadyMobileTopBar";
@@ -18,7 +19,7 @@ const MobileTopBar = dynamic(async () => {
 const MobileTabBar = dynamic(() => import("./MobileTabBar"));
 
 export default function FirstScreenMobileChrome({ currentUser }: { currentUser: IUser }) {
-  const snapshot = useFirstScreenSurface(currentUser.id);
+  const snapshot = useFirstScreenSurface(currentUser.id as UserId);
   const fullscreen = useRecoilValue(agentChatMobileFullscreenAtom);
   const composerOpen = useRecoilValue(mobileCommentComposerOpenAtom);
   const ticketBarShown = useTicketBarShown();

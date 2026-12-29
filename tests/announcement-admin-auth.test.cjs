@@ -1,4 +1,5 @@
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 const assert = require("node:assert/strict");
 const test = require("node:test");
 
@@ -154,10 +155,10 @@ test("announcement admin auth preserves the configured owner CLI credential", as
 function loadGetRoute(authorizeAdmin, findMany) {
   let reads = 0;
   const handler = loadTypeScript(
-    "src/pages/api/admin/announcements/getAnnouncements.ts",
+    "src/app/api/admin/announcements/getAnnouncements/route.ts",
     {
       "@/lib/admin/requireAnnouncementAdmin": {
-        requireAnnouncementAdmin: authorizeAdmin,
+        announcementAdminDenial: authorizeAdmin,
       },
       "@/lib/prisma": {
         __esModule: true,
@@ -171,39 +172,44 @@ function loadGetRoute(authorizeAdmin, findMany) {
         },
       },
     },
-  ).default;
+  );
   return { handler, getReads: () => reads };
 }
 
-async function callGet(handler, method = "GET") {
+async function callGet(handler, method = "GET", headers = { authorization: "Bearer test-token" }) {
   const { response, result } = responseRecorder();
-  await handler({ method, headers: {}, query: {}, body: {} }, response);
+  const reply = await handler[method](new Request("https://example.invalid/", { method, headers }));
+  if (reply.headers.has("allow")) response.setHeader("Allow", reply.headers.get("allow"));
+  response.status(reply.status).json(await reply.json());
   return result;
 }
 
 test("announcement listing authorizes before reads and limits its method", async () => {
-  const denied = loadGetRoute(async () => false, async () => []);
-  await callGet(denied.handler);
+  const denied = loadGetRoute(async () => ({ status: 403, error: "Forbidden" }), async () => []);
+  assert.equal((await callGet(denied.handler)).status, 403);
+  assert.equal((await callGet(denied.handler, "GET", {})).status, 401);
   assert.equal(denied.getReads(), 0);
 
   let authCalls = 0;
   const method = loadGetRoute(
     async () => {
       authCalls += 1;
-      return true;
+      return null;
     },
     async () => [],
   );
-  const result = await callGet(method.handler, "POST");
-  assert.equal(result.status, 405);
-  assert.deepEqual(result.headers, { Allow: "GET" });
+  for (const verb of ["HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
+    const result = await callGet(method.handler, verb);
+    assert.equal(result.status, 405);
+    assert.deepEqual(result.headers, { Allow: "GET" });
+  }
   assert.equal(authCalls, 0);
   assert.equal(method.getReads(), 0);
 });
 
 test("announcement listing returns admin data and sanitizes database failures", async () => {
   const announcements = [{ id: 1, body: { title: "Update" } }];
-  const allowed = loadGetRoute(async () => true, async () => announcements);
+  const allowed = loadGetRoute(async () => null, async () => announcements);
   assert.deepEqual(await callGet(allowed.handler), {
     status: 200,
     body: announcements,
@@ -211,7 +217,7 @@ test("announcement listing returns admin data and sanitizes database failures", 
     headers: {},
   });
 
-  const failed = loadGetRoute(async () => true, async () => {
+  const failed = loadGetRoute(async () => null, async () => {
     throw new Error("private database details");
   });
   assert.deepEqual(await callGet(failed.handler), {
@@ -227,7 +233,6 @@ function loadPostRoute(
   createdAnnouncement = { id: 9, isWelcome: false },
 ) {
   const writes = [];
-  const corsOptions = [];
   const prismaStub = {
     __esModule: true,
     default: {
@@ -257,20 +262,17 @@ function loadPostRoute(
       ),
     },
   );
-  const handler = loadTypeScript("src/pages/api/admin/postAnnouncement.ts", {
+  const handler = callAppRoute(loadTypeScript("src/app/api/admin/postAnnouncement/route.ts", {
     "@/lib/admin/requireAnnouncementAdmin": {
-      requireAnnouncementAdmin: authorizeAdmin,
+      announcementAdminDenial: async () => (await authorizeAdmin()) ? null : { status: 401, error: "Unauthorized" },
     },
-    "nextjs-cors": {
-      __esModule: true,
-      default: async (_req, _res, options) => corsOptions.push(options),
-    },
+    "@/lib/auth/getSessionUser": {},
     "@/lib/prisma": prismaStub,
     "@/utils/controllers/announcements/createAnnouncement": {
       createAnnouncement,
     },
-  }).default;
-  return { handler, writes, corsOptions };
+  }));
+  return { handler, writes };
 }
 
 async function callPost(
@@ -298,7 +300,7 @@ test("announcement creation checks admin authorization before database writes", 
     return false;
   });
 
-  await callPost(denied.handler);
+  assert.equal((await callPost(denied.handler)).status, 401);
   assert.deepEqual(authCalls, ["denied"]);
   assert.deepEqual(denied.writes, []);
 
@@ -350,14 +352,14 @@ test("announcement creation rejects unsupported methods before authorization or 
   const result = await callPost(handler, "GET");
 
   assert.equal(result.status, 405);
-  assert.deepEqual(result.headers, { Allow: "POST" });
+  assert.equal(result.headers.allow, "POST");
   assert.equal(authCalls, 0);
   assert.deepEqual(writes, []);
 });
 
 test("announcement creation permits CORS preflight without authorization or writes", async () => {
   let authCalls = 0;
-  const { handler, writes, corsOptions } = loadPostRoute(async () => {
+  const { handler, writes } = loadPostRoute(async () => {
     authCalls += 1;
     return true;
   });
@@ -365,11 +367,7 @@ test("announcement creation permits CORS preflight without authorization or writ
   const result = await callPost(handler, "OPTIONS");
 
   assert.equal(result.status, 200);
-  assert.equal(result.ended, true);
-  assert.deepEqual(corsOptions.map(({ methods, preflightContinue }) => ({
-    methods,
-    preflightContinue,
-  })), [{ methods: ["POST"], preflightContinue: true }]);
+  assert.equal(result.body, undefined);
   assert.equal(authCalls, 0);
   assert.deepEqual(writes, []);
 });

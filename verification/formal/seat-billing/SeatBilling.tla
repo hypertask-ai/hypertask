@@ -77,6 +77,14 @@ ReadDesired(w) == /\ phase[w] = "read"
                   /\ phase' = [phase EXCEPT ![w] = "readItem"]
                   /\ UNCHANGED <<seats, billed, lock, lost, seen, pending, writeSeen, editedSinceRun, lastRun>>
 
+ReadFailed(w) == /\ phase[w] = "read"
+                 /\ MayRun(w)
+                 /\ lock = w
+                 /\ lock' = 0
+                 /\ phase' = [phase EXCEPT ![w] = "done"]
+                 /\ lastRun' = 0
+                 /\ UNCHANGED <<seats, billed, lost, desired, seen, pending, writeSeen, editedSinceRun>>
+
 ReadItem(w) == /\ phase[w] = "readItem"
                /\ MayRun(w)
                /\ seen' = [seen EXCEPT ![w] = billed]
@@ -142,7 +150,7 @@ Release(w) == /\ phase[w] = "release"
 
 Next == \E w \in Workers :
           \/ Acquire(w) \/ Replayed(w) \/ ReplayDone(w) \/ EditSeats(w)
-          \/ ReadDesired(w) \/ ReadItem(w) \/ NoWrite(w) \/ Write(w)
+          \/ ReadDesired(w) \/ ReadFailed(w) \/ ReadItem(w) \/ NoWrite(w) \/ Write(w)
           \/ Landed(w) \/ Answered(w) \/ TimedOut(w) \/ LeaseLost(w)
           \/ Abort(w) \/ Release(w)
 

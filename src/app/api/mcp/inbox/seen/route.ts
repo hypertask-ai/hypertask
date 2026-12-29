@@ -1,8 +1,10 @@
+import type { UserId } from "@/lib/ids"
 import { notificationBoardAccessWhere } from "@/utils/controllers/notifications/boardAccess"
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import prisma from '@/lib/prisma'
 import { broadcastInboxChange } from '@/lib/realtime/server'
 
@@ -23,7 +25,7 @@ const inboxSeenBodySchema = z.object(
                 ? Number(value)
                 : Number.NaN
             )
-            .filter((id) => Number.isSafeInteger(id) && id > 0)
+            .filter((id) => parseInt32Id(id) !== null)
         ),
       ])
       .refine(
@@ -78,7 +80,7 @@ export async function POST(request: NextRequest) {
     })
 
     if (result.count > 0) {
-      void broadcastInboxChange(ctx.user.id, { originUserId: ctx.user.id })
+      void broadcastInboxChange(ctx.user.id as UserId, { originUserId: ctx.user.id as UserId })
     }
 
     return NextResponse.json({

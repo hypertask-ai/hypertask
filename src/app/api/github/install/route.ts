@@ -11,6 +11,7 @@ import {
 import { checkRestRateLimit } from "@/lib/api/rateLimit";
 import { getGithubAppConfig } from "@/lib/github/appConfig";
 import { findBoardGithubAdmin } from "@/lib/github/installAuthority";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import { createGithubInstallAttempt } from "@/lib/github/oauthState";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,10 @@ async function readProjectId(request: NextRequest): Promise<number | null> {
   try {
     const contentType = request.headers.get("content-type") ?? "";
     if (contentType.startsWith("application/json")) {
-      body = await request.json().catch(() => null);
+      body = await request.json().catch((error: unknown) => {
+        console.warn("[github/install] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
+        return null;
+      });
     } else if (contentType.startsWith("application/x-www-form-urlencoded")) {
       body = { projectId: (await request.formData()).get("projectId") };
     }
@@ -50,7 +54,7 @@ export async function POST(request: NextRequest) {
   const config = getGithubAppConfig();
   if (!config) return noStore({ error: "GitHub is not configured" }, 503);
 
-  const admin = await findBoardGithubAdmin(principal.userId, projectId);
+  const admin = await findBoardGithubAdmin(principal.userId as UserId, projectId as ProjectId);
   if (!admin) {
     return noStore(
       { error: "Only the board owner, a board admin in this team or the team owner can connect GitHub" },
@@ -58,16 +62,16 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const limited = await checkRestRateLimit(principal.userId, "write");
+  const limited = await checkRestRateLimit(principal.userId as UserId, "write");
   if (limited) return limited;
 
   const attempt = createGithubInstallAttempt(
     {
       installationId: null,
       phase: "install",
-      projectId: admin.projectId,
-      teamId: admin.teamId,
-      userId: principal.userId,
+      projectId: admin.projectId as ProjectId,
+      teamId: admin.teamId as TeamId,
+      userId: principal.userId as UserId,
     },
     config.stateSecret,
   );

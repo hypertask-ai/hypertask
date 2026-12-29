@@ -66,7 +66,6 @@ stubModule('src/lib/flags.ts', {
   HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG:
     'htpr-6542-team-scoped-management-keys',
   isFeatureEnabled: async (key, userId) => {
-    if (key === 'htpr-10376-lock-agent-oauth-scope') return false
     if (key === 'htpr-11126-oauth-input-cors') return true
     calls.featureChecks.push({ key, userId })
     return teamScopeFeatureEnabled
@@ -83,6 +82,7 @@ stubModule('src/lib/prisma.ts', {
       }
       return callback({
         $queryRaw: async (strings, ...values) => {
+          if (strings.join('?').includes('"OAuthAuthorizationCode"')) return [{ agent_id: authCode.agent_id, used: authCode.used, expires_at: authCode.expires_at, devicePairingId: null }]
           calls.clientLocks.push({ sql: strings.join('?'), values })
           return [{ client_id: authCode.client_id }]
         },
@@ -218,7 +218,7 @@ async function expectInvalidAgentGrant(agent) {
     error: 'invalid_grant',
     error_description: 'The selected agent does not have an active token.',
   })
-  assert.equal(calls.clientLocks.length, 0)
+  assert.equal(calls.clientLocks.length, 1)
   assert.equal(calls.ownerUpdates.length, 0)
   assert.equal(calls.usedUpdates.length, 0)
   assert.equal(JSON.stringify(body).includes('managed-generation'), false)

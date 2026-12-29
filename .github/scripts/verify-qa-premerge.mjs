@@ -27,6 +27,7 @@ export const FEATURE_MAP_CATALOG = [
   { page: 'board-invites.md', journey: null, prefixes: [
     'src/components/Modals/commands/inviteMember.tsx',
     'src/hooks/MultiPages/useInviteCallbackHandlers.ts',
+    'src/app/api/invite/',
     'src/pages/api/invite/',
   ]},
   { page: 'board-member-list.md', journey: null, prefixes: [

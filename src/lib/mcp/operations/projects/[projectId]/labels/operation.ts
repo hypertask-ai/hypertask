@@ -1,8 +1,9 @@
-import type { ProjectId } from '@/lib/ids'
+import type { ProjectId, AgentId, UserId } from '@/lib/ids'
 import { internalServerProblem } from '@/lib/api/problemDetails'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
+import { parseInt32IdOrNaN } from '@/lib/mcp/parseInt32Id'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
@@ -13,7 +14,12 @@ import { broadcastBoardChange } from '@/lib/realtime/server'
 import { describeLabelNameIssue, labelsCreateOperation, type ListLabelsResponse } from '@/lib/mcp/registry/management'
 import { readListQuery, tryApplyCollectionQuery } from '@/lib/mcp/readListQuery'
 
-export async function GET(request: NextRequest, props: { params: Promise<{ projectId: `${ProjectId}` | string }> }) {
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === 'rejected') throw result.reason
+  return result.value
+}
+
+export async function GET(request: NextRequest, props: { params: Promise<Record<'projectId', string>> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
   try {
@@ -26,19 +32,20 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
       )
     }
     const user = ctx.user;
-    const projectId = parseInt(params.projectId, 10)
+    const projectId = parseInt32IdOrNaN(params.projectId)
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
         {
           success: false,
           error: 'project_id must be a positive integer',
           details: { field: 'project_id', code: 'invalid_format' },
+          code: 'invalid_field',
         },
         { status: 400 }
       )
     }
 
-    const access = await validateProjectAccess(projectId, user.id, ctx.agentId, ctx.teamScope)
+    const access = await validateProjectAccess(projectId as ProjectId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope)
     if (access.error) {
       return NextResponse.json(
         { success: false, error: access.error.message },
@@ -77,7 +84,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
   })(request)
 }
 
-export async function POST(request: NextRequest, props: { params: Promise<{ projectId: `${ProjectId}` | string }> }) {
+export async function POST(request: NextRequest, props: { params: Promise<Record<'projectId', string>> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
   try {
@@ -92,19 +99,24 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     const roleRefusal = await requireAgentWriteRole(ctx)
     if (roleRefusal) return roleRefusal
     const user = ctx.user;
-    const projectId = parseInt(params.projectId, 10)
+    const projectId = parseInt32IdOrNaN(params.projectId)
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
         {
           success: false,
           error: 'project_id must be a positive integer',
           details: { field: 'project_id', code: 'invalid_format' },
+          code: 'invalid_field',
         },
         { status: 400 }
       )
     }
 
-    const access = await validateProjectAccess(projectId, user.id, ctx.agentId, ctx.teamScope)
+    const [accessResult, parsedBodyResult] = await Promise.allSettled([
+      validateProjectAccess(projectId as ProjectId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope),
+      readJsonBody<{ name?: unknown }>(request),
+    ])
+    const access = settledValue(accessResult)
     if (access.error) {
       return NextResponse.json(
         {
@@ -115,7 +127,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       )
     }
 
-    const parsedBody = await readJsonBody<{ name?: unknown }>(request)
+    const parsedBody = settledValue(parsedBodyResult)
     if (!parsedBody.ok) return parsedBody.response
     const input = labelsCreateOperation.restRequest.safeParse(parsedBody.body)
     if (!input.success) {
@@ -155,7 +167,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       },
     })
 
-    void broadcastBoardChange(projectId, { originUserId: user.id })
+    void broadcastBoardChange(projectId as ProjectId, { originUserId: user.id as UserId })
 
     return NextResponse.json(
       {

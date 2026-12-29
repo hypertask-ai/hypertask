@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { Comment, Team } from "@prisma/client";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { warnIfAllowanceRefused } from "@/app/api/ai/_lib/allowanceRefusal";
 import {
@@ -17,9 +18,20 @@ import { generateText } from "ai";
 
 import { convertHtmlToText } from "@/app/api/ai/_lib/taskContent";
 import { resolveSystemModel } from "@/app/api/ai/_lib/systemModelLadder";
-import type { CommentId } from "@/lib/ids";
+import type { AgentId, CommentId, ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { findSharedAiAllowanceError } from "@/app/api/ai/_lib/allowanceError";
+
+type SummaryComment = Pick<Comment, "id" | "text" | "summary" | "summaryTextHash" | "activity"> & {
+  creatorId: UserId | null;
+  agentId: AgentId | null;
+  task: {
+    id: TaskId;
+    userId: UserId;
+    projectId: ProjectId;
+    project: { teamId: TeamId | null; team: Pick<Team, "aiProviderSettings"> | null };
+  };
+};
 
 export const OPEN_QUESTION_SUMMARY_RULES = `
 - Keep open questions open: a question the comment asks but does not answer stays a question in the TL;DR, for example "Open: what evidence would show the check passed?". Never answer it.
@@ -61,7 +73,7 @@ export async function generateAndStoreCommentSummary(commentId: CommentId) {
           },
         },
       },
-    });
+    }) as SummaryComment | null;
 
     if (!comment) return null;
 
@@ -85,7 +97,12 @@ export async function generateAndStoreCommentSummary(commentId: CommentId) {
 
     allowanceFallbacksEnabled = true;
     const targetLines = getCommentSummaryTargetLines(wordCount);
-    const defaultContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ trustedTeamId: comment.task.project.teamId, userId: comment.creatorId ?? comment.task.userId }) : { haiku55Enabled: false, byok: undefined };
+    const [contextRead, gatewayKeyRead] = await Promise.allSettled([
+      typeof getAiDefaultModelContext === "function" ? getAiDefaultModelContext({ trustedTeamId: comment.task.project.teamId, userId: comment.creatorId as UserId | null ?? comment.task.userId as UserId }) : { haiku55Enabled: false, byok: undefined },
+      getTeamGatewayApiKey({ trustedTeamId: comment.task.project.teamId }),
+    ]);
+    if (contextRead.status === "rejected") throw contextRead.reason;
+    const defaultContext = contextRead.value;
     const systemModel = resolveSystemModel(
       "summaries",
       comment.task.project.team?.aiProviderSettings,
@@ -93,11 +110,10 @@ export async function generateAndStoreCommentSummary(commentId: CommentId) {
       defaultContext,
     );
     if (!systemModel) return null;
-    const gatewayApiKey = await getTeamGatewayApiKey({
-      trustedTeamId: comment.task.project.teamId,
-    });
+    if (gatewayKeyRead.status === "rejected") throw gatewayKeyRead.reason;
+    const gatewayApiKey = gatewayKeyRead.value;
     const haikuByok = systemModel.model === "anthropic/claude-haiku-5.5" ? defaultContext.byok : undefined;
-    const model = defaultContext.haiku55Enabled ? resolveAutomaticAiModel(haikuByok?.provider === "claude" ? "claude" : haikuByok?.provider === "openrouter" ? "openrouter" : "gateway", haikuByok?.provider === "claude" ? "claude-haiku-5-5" : systemModel.model, haikuByok?.credential ?? gatewayApiKey, { haiku55Enabled: defaultContext.haiku55Enabled, lookup: { trustedTeamId: comment.task.project.teamId, projectId: comment.task.projectId, userId: comment.creatorId ?? comment.task.userId }, feature: "summary" }) : resolveLegacyAiModel("gateway", systemModel.model, gatewayApiKey);
+    const model = defaultContext.haiku55Enabled ? resolveAutomaticAiModel(haikuByok?.provider === "claude" ? "claude" : haikuByok?.provider === "openrouter" ? "openrouter" : "gateway", haikuByok?.provider === "claude" ? "claude-haiku-5-5" : systemModel.model, haikuByok?.credential ?? gatewayApiKey, { haiku55Enabled: defaultContext.haiku55Enabled, lookup: { trustedTeamId: comment.task.project.teamId, projectId: comment.task.projectId as ProjectId, userId: comment.creatorId as UserId | null ?? comment.task.userId as UserId }, feature: "summary" }) : resolveLegacyAiModel("gateway", systemModel.model, gatewayApiKey);
     configureAiModelUsage(model, {
       userId: comment.creatorId ?? comment.task.userId,
       teamId: comment.task.project.teamId,

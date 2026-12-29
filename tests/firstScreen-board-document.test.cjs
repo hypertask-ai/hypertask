@@ -1,19 +1,13 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const path = require('node:path');
 require('tsx/cjs');
+require('./helpers/register-server-only.cjs');
+const { stubModule } = require('./helpers/loadModule.cjs');
 process.env.SESSION_SECRET = 'disposable-first-screen-test-secret';
-const root = path.resolve(__dirname, '..');
-const mock = (name, exports) => {
-  const id = name.startsWith('src/') ? path.join(root, name) : require.resolve(name);
-  require.cache[id] = { id, filename: id, loaded: true, exports };
-};
+const mock = (name, exports) => stubModule({ after() {} }, name, exports);
 let cookieValues = {}, requestUserAgent = '', response, calls = [], delay = 0, failRead = false, listedFields = true, savedParts, preferenceReads = [];
 const user = { id: 985, uid: 'qa', displayName: 'QA', email: 'qa@example.invalid', stripe_customer_id: 'billing-secret',
   UserSetting: { id: 1, onboardingTourStatus: true, snippets: 'private-settings' } };
-const Module = require('node:module');
-const originalLoad = Module._load;
-Module._load = function (id, ...args) { return id === 'server-only' ? {} : originalLoad.call(this, id, ...args); };
 mock('next/headers', { cookies: async () => ({ get: key => cookieValues[key] ? { value: cookieValues[key] } : undefined }),
   headers: async () => new Headers({ 'x-ht-board-document-route': '/project?id=15&view=default', ...(requestUserAgent ? { 'user-agent': requestUserAgent } : {}) }) });
 mock('src/lib/auth/getSessionUser.ts', { getSessionUser: async () => {
@@ -32,9 +26,10 @@ mock('src/utils/controllers/projects/getFirst.ts', { __esModule: true, default: 
 mock('src/utils/controllers/notifications/getCount.ts', { __esModule: true, default: async id => {
   assert.equal(id, 985); return { status: 200, json: { all: 3, unseen: 1 } };
 } });
-mock('src/utils/controllers/users/fetch_preferences.ts', { fetchUserPreferenceController: async id => {
+const preferences = { fetchUserPreferenceController: async id => {
   preferenceReads.push(id); return { status: 200, res: { cardParts: savedParts } };
-} });
+} };
+mock('src/utils/controllers/users/fetch_preferences.ts', preferences);
 const { signSession } = require('../src/lib/auth/session.ts');
 const { DEFAULT_TABLE_COLUMNS } = require('../src/utils/helperFunctions/Views/TableColumnsHelperFunctions.ts');
 const { BOARD_DISPLAY_COOKIE, defaultBoardDisplay, parseBoardDisplay } = require('../src/lib/firstScreen/boardDisplay.ts');
@@ -229,15 +224,14 @@ test('a display cookie without card parts gets the saved card parts from the ser
 
 test('a slow saved card parts read never costs the server first paint', async () => {
   reset();
-  const slow = require.cache[path.join(root, 'src/utils/controllers/users/fetch_preferences.ts')].exports;
-  const original = slow.fetchUserPreferenceController;
-  slow.fetchUserPreferenceController = () => new Promise(() => {});
+  const original = preferences.fetchUserPreferenceController;
+  preferences.fetchUserPreferenceController = () => new Promise(() => {});
   try {
     const snapshot = await readBoardDocument('/project?id=15', JSON.stringify(display), performance.now() + 800);
     assert.ok(snapshot);
     assert.equal(snapshot.display.cardParts, undefined);
   } finally {
-    slow.fetchUserPreferenceController = original;
+    preferences.fetchUserPreferenceController = original;
   }
 });
 

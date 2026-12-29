@@ -3,22 +3,19 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
 
 const root = path.resolve(__dirname, "..");
-const { saveContentNavigation } = require("./helpers/loadModule.cjs").loadModule("src/hooks/Task Detail/CommentAndDescriptionHooks/saveContentHelpers.ts");
+const { saveContentNavigation } = loadModule("src/hooks/Task Detail/CommentAndDescriptionHooks/saveContentHelpers.ts");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
-const compiled = ts.transpileModule(read("src/lib/planLimitsClient.ts"), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-}).outputText;
-const loaded = { exports: {} };
-const stubs = {
-};
-new Function("require", "module", "exports", compiled)(name => {
-  assert.ok(Object.hasOwn(stubs, name), `Unexpected import: ${name}`);
-  return stubs[name];
-}, loaded, loaded.exports);
-const { PlanLimitRefusal, planLimitRefusalMessage } = loaded.exports;
+const onlyStubs = stubs => new Proxy(stubs, {
+  has: (known, name) => {
+    assert.ok(Object.hasOwn(known, name), `Unexpected import: ${name}`);
+    return true;
+  },
+});
+const { PlanLimitRefusal, planLimitRefusalMessage } = loadModule("src/lib/planLimitsClient.ts", onlyStubs({}));
 const message = "This Free team has reached its limit of 250 tickets. Upgrade to add more.";
 const refusal = (status = 402, code = "PLAN_LIMIT_REACHED", text = message) => ({
   isAxiosError: true,
@@ -65,10 +62,7 @@ function initializer(file, name) {
 }
 
 function evaluate(expression, context) {
-  const compiled = ts.transpileModule(`return (${expression});`, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  return new Function(...Object.keys(context), compiled)(...Object.values(context));
+  return loadSource(`module.exports = (${expression});`, {}, { globals: context });
 }
 
 const errors = [refusal(), refusal(500), refusal(402, "OTHER_ERROR"), new Error("Network error")];
@@ -355,10 +349,6 @@ test("uploadUrl, uploadFinalize and buffered fallback preserve raw 402 refusals 
       "./directUpload": { directUploadContentType: type => type, getDirectUploadSizeError: () => null },
       "./uploadLimits": { getUploadSizeError: () => null, UploadTooLargeError: class UploadTooLargeError extends Error {} },
     };
-    const compiled = ts.transpileModule(read("src/lib/storage/uploadViaApi.ts"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-    }).outputText;
-    const loaded = { exports: {} };
     const xhr = class {
       upload = {};
       status = 200;
@@ -366,11 +356,8 @@ test("uploadUrl, uploadFinalize and buffered fallback preserve raw 402 refusals 
       setRequestHeader() {}
       send() { this.onload(); }
     };
-    new Function("require", "module", "exports", "XMLHttpRequest", compiled)(name => {
-      assert.ok(Object.hasOwn(dependencies, name), `Unexpected import: ${name}`);
-      return dependencies[name];
-    }, loaded, loaded.exports, xhr);
-    await assert.rejects(loaded.exports.uploadSingleFileViaApi(new File(["file"], "file.txt")), failure => failure === error);
+    const { uploadSingleFileViaApi } = loadModule("src/lib/storage/uploadViaApi.ts", onlyStubs(dependencies), { globals: { XMLHttpRequest: xhr } });
+    await assert.rejects(uploadSingleFileViaApi(new File(["file"], "file.txt")), failure => failure === error);
     assert.ok(requested.includes(`/api/tasks/${refusedEndpoint}`));
     assert.deepEqual(previewFailure(true, error), [fileMessage]);
     assert.deepEqual(previewFailure(false, error), [`Could not upload "${file.name}". Please try again.`]);

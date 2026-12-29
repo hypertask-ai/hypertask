@@ -1,13 +1,14 @@
 import { processAnalyticsIntentSoon } from "@/lib/telemetry/analyticsIntents";
-import { enqueueInviteSent } from "@/lib/telemetry/inviteAnalytics";
+import { enqueueInviteSent, type Invitation } from "@/lib/telemetry/inviteAnalytics";
 import prisma from "@/lib/prisma"
 import { generateInviteLink, setViewSlug } from "@/pages/api/invite/createInviteLink"
 import { getProjectViewInclude } from "@/utils/controllers/projects/getAll"
 import { getViewFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions"
 import { unverifiedEmailAccount } from "@/lib/auth/unverifiedEmailAccount"
+import type { UserId } from "@/lib/ids"
 
 export const getInviteFromProjectId = async(projectId:number, userId: number, options?: { emailVerified?: boolean })=>{
-        if (options?.emailVerified !== true && (await unverifiedEmailAccount(userId)) !== "allowed") return
+        if (options?.emailVerified !== true && (await unverifiedEmailAccount(userId as UserId)) !== "allowed") return
         const [project, invite] = await Promise.all([
             prisma.project.findUnique({
                 where:{
@@ -53,7 +54,7 @@ export const getInviteFromProjectId = async(projectId:number, userId: number, op
             include:{project:{select:{name:true}}},
             relationLoadStrategy: "join",
         })
-        const analyticsKey = await enqueueInviteSent(tx, newInvite, "link", userId);
+        const analyticsKey = await enqueueInviteSent(tx, newInvite as typeof newInvite & Invitation, "link", userId);
         return { newInvite, analyticsKey };
     });
     processAnalyticsIntentSoon(analyticsKey);

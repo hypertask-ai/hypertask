@@ -15,7 +15,7 @@ const stubs = {
 };
 const settings = load('src/lib/mcp/views/nativeBoardSettings.ts', stubs);
 const views = load('src/lib/mcp/views/services.ts', stubs);
-const { viewMutationRefusal } = load('src/lib/mcp/views/viewRefusal.ts');
+const { viewMutationRefusal } = load('src/lib/mcp/views/viewRefusal.ts', stubs);
 
 async function check(run, message, reason) {
   let caught;

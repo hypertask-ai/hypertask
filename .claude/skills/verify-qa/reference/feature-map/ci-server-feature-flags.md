@@ -35,9 +35,15 @@ server-only diff (verified 2026-11-20).
    MCP and CLI can set blocked by person" ca43cb83… d1f4309e… /tmp/decision-first.txt`
    exits 1 and names `src/lib/flags/definitions/htpr-7723-<name>.ts` plus the
    changed server files.
-5. Final candidate, same shape with `9248c34e…`: exits 0, writes
-   `feature-gated-ui`, and names `htpr-7723-task-waiting-on` covering
-   `src/lib/mcp/operations/tasks/waiting-on/operation.ts`. (Historical pinned PR-2034 replay; `htpr-7723-task-waiting-on` is retired in HTPR-10013.)
+5. Final candidate, same shape with `9248c34e…`: exits 1 since the evaluator
+   began requiring a flag in every changed high-risk file. It names
+   `src/lib/api/task-writes/waiting-on.ts` and `src/lib/tasks/setWaitingOn.ts`
+   (verified 2026-12-28). For a passing case, replay the merged retirement
+   PR 5404 in a second clone: pin `refs/remotes/origin/production` to
+   `1ff717b53db20c5bf7fe98322365c4ca84529c60`, then run the title `HTPR-11206
+   [REFACTOR] Retire completed OAuth redirect signing flag` with that base and
+   head `db11cfa164cfa989c9613bb3880705e8e73a9e5a`. It exits 0 and writes
+   `exempt-ui`.
 6. `git rev-parse refs/remotes/origin/production` still prints `ca43cb83…`.
    If it prints the current tip, or the result says `No changed file matches
    the UI-change path filter.`, the replay was vacuous: re-pin and rerun.
@@ -81,8 +87,8 @@ server-only diff (verified 2026-11-20).
 
 ### What proof to collect
 
-Save the first and final CLI outputs with exit codes, the final decision file
-(`feature-gated-ui`), the pinned production ref before and after, and a live
+Save the first, final and retirement CLI outputs with exit codes, the
+retirement decision file (`exempt-ui`), the pinned production ref before and after, and a live
 open-PR feature-flag-gate status. Use base `ca43cb83…`, not the feature
 branch's older fork point, and run today's evaluator from the repo, not the
 base checkout. A decision file needs the fourth argument; the workflow calls

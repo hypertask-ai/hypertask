@@ -114,12 +114,12 @@ function claudeAcceptsTemperature(model: string | null | undefined) {
 
 export async function selectTiptapModel(args?: {
   teamId?: unknown;
-  projectId?: ProjectId | number | null;
-  userId?: UserId | number | null;
-  taskId?: TaskId | number | null;
-  agentId?: AgentId | string | null;
+  projectId?: ProjectId | null;
+  userId?: UserId | null;
+  taskId?: TaskId | null;
+  agentId?: AgentId | null;
   teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null;
-  teamContext?: { teamId: TeamId | string | null; settings: unknown };
+  teamContext?: { teamId: TeamId | null; settings: unknown };
 }): Promise<SelectedModel> {
   const selected = await selectTaskWriterModel({
     teamId: args?.teamId,
@@ -305,13 +305,13 @@ export async function selectTaskWriterModel(args: {
   modelOptionId?: string | null;
   byokProviderFlags?: ByokProviderFlag[] | null;
   teamId?: unknown;
-  projectId?: ProjectId | number | null;
-  userId?: UserId | number | null;
+  projectId?: ProjectId | null;
+  userId?: UserId | null;
   feature?: AiGatewayFeature;
   aiFeature?: UserFacingModelFeature;
-  teamContext?: { teamId: TeamId | string | null; settings: unknown };
-  agentId?: AgentId | string | null;
-  taskWriterAgentId?: AgentId | string | null;
+  teamContext?: { teamId: TeamId | null; settings: unknown };
+  agentId?: AgentId | null;
+  taskWriterAgentId?: AgentId | null;
   teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null;
 }) {
   const taskWriterSonnet = args.aiFeature === "taskWriter" && Boolean(args.userId);
@@ -333,10 +333,14 @@ export async function selectTaskWriterModel(args: {
         userId: args.userId,
         agentId: agentId ?? null,
       };
-  const storePlanId = await storePlanIdForProject(
-    teamContext.teamId ? undefined : args.projectId,
-    teamContext.teamId,
-  );
+  const settledValue = <T>(r: PromiseSettledResult<T>): T => { if (r.status === "rejected") throw r.reason; return r.value; };
+  const savedModelAutoEnabled = Boolean(args.aiFeature && typeof args.userId === "number");
+  const [storePlanIdResult, haiku55EnabledResult, personalModelResult] = await Promise.allSettled([
+    storePlanIdForProject(teamContext.teamId ? undefined : args.projectId, teamContext.teamId),
+    haiku55ModelEnabled?.(args.userId) ?? Promise.resolve(false),
+    args.aiFeature && (!taskWriterSonnet || savedModelAutoEnabled) ? getPersonalModelOptionId(args.userId, teamContext.teamId, args.aiFeature) : Promise.resolve(null),
+  ]);
+  const storePlanId = settledValue(storePlanIdResult);
   let hasEligibleByokCredential = false;
   if (storePlanId === "BYOK") {
     const credential = await getByokOrTeamGatewayApiKeyForModelOption(
@@ -347,7 +351,7 @@ export async function selectTaskWriterModel(args: {
     const sharedKey = process.env.AI_GATEWAY_API_KEY?.trim();
     hasEligibleByokCredential = isCustomerPaidCredential(credential, sharedKey);
   }
-  const haiku55Enabled = await haiku55ModelEnabled?.(args.userId) ?? false;
+  const haiku55Enabled = settledValue(haiku55EnabledResult) ?? false;
   const defaultContext = haiku55Enabled
     ? await getAiDefaultModelContext(keyLookup, true, storePlanId, args.byokProviderFlags)
     : { hasByok: false, byok: undefined, haikuDefaultEnabled: false, backgroundClaudeEnabled: false, openaiOnlyDefaultEnabled: false };
@@ -358,10 +362,7 @@ export async function selectTaskWriterModel(args: {
     defaultContext.haikuDefaultEnabled,
     defaultContext,
   );
-  const savedModelAutoEnabled = Boolean(args.aiFeature && typeof args.userId === "number");
-  const rawPersonalModelOptionId = args.aiFeature && (!taskWriterSonnet || savedModelAutoEnabled)
-    ? await getPersonalModelOptionId(args.userId, teamContext.teamId, args.aiFeature)
-    : null;
+  const rawPersonalModelOptionId = settledValue(personalModelResult);
   const personalAuto = typeof isAutoRequest === "function" && isAutoRequest(rawPersonalModelOptionId);
   const personalModelOptionId = personalAuto ? null : rawPersonalModelOptionId;
   const explicitAutoRequest =
@@ -375,14 +376,17 @@ export async function selectTaskWriterModel(args: {
     ? getAiModelOptionById(args.modelOptionId, haiku55Enabled)
     : undefined;
   const requestAuto = pickerSelection === "auto" || explicitAutoRequest || (personalAuto && !explicitOption);
-  const autoPick = requestAuto || (args.aiFeature && args.userId && !namedPickerOption && !explicitOption && !personalModelOptionId && await autoModelEnabled(args.userId) && !getAiFeatureModelOverride(args.aiFeature, teamContext.settings, haiku55Enabled))
+  const autoResults = requestAuto || (args.aiFeature && args.userId && !namedPickerOption && !explicitOption && !personalModelOptionId && await autoModelEnabled(args.userId) && !getAiFeatureModelOverride(args.aiFeature, teamContext.settings, haiku55Enabled))
+    ? await Promise.allSettled([resolveAutoFundingContext(keyLookup, storePlanId, args.byokProviderFlags), autoForcedProvider(keyLookup)])
+    : null;
+  const autoPick = autoResults
     ? pickAutoModelOption({
         feature: args.aiFeature,
         settings: teamContext.settings,
         plan: storePlanId,
-        ...await resolveAutoFundingContext(keyLookup, storePlanId, args.byokProviderFlags),
+        ...settledValue(autoResults[0]),
         planDefault: requestDefaultModelOption,
-        forcedProvider: await autoForcedProvider(keyLookup),
+        forcedProvider: settledValue(autoResults[1]),
       })
     : null;
   let selection = namedPickerOption
@@ -509,14 +513,13 @@ export async function selectTaskWriterModel(args: {
       },
     };
   }
-  if (!(sonnetSelection && (storePlanId === "Free" || storePlanId === "BYOK"))) {
-    await assertModelAllowedForPlan(
-      args.projectId,
-      selection.modelOption,
-      teamContext.teamId,
-      byokApiKey,
-    );
-  }
+  const [planCheckResult, nativeSearchResult] = await Promise.allSettled([
+    !(sonnetSelection && (storePlanId === "Free" || storePlanId === "BYOK"))
+      ? assertModelAllowedForPlan(args.projectId, selection.modelOption, teamContext.teamId, byokApiKey)
+      : Promise.resolve(),
+    nativeSearchForSelection(selection.provider, byokApiKey, teamContext.teamId ?? args.teamId),
+  ]);
+  settledValue(planCheckResult);
   const tags = gatewayTagsForLookup({
     teamId: teamContext.teamId ?? args.teamId,
     projectId: args.projectId,
@@ -530,7 +533,7 @@ export async function selectTaskWriterModel(args: {
       feature: args.feature ?? "task-writer",
       tags,
       modelOption: selection.modelOption,
-      includeNativeWebSearch: await nativeSearchForSelection(selection.provider, byokApiKey, teamContext.teamId ?? args.teamId),
+      includeNativeWebSearch: settledValue(nativeSearchResult),
     }
   );
   if (autoPick && args.userId) {
@@ -718,7 +721,7 @@ export async function selectTaskWriterModel(args: {
 
 export async function retrieveTaskWriterContext(args: {
   principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   projectIds?: number[];
   prompt: string;
   aiMode?: string | null;
@@ -727,7 +730,7 @@ export async function retrieveTaskWriterContext(args: {
   taskSearch?: Promise<TurbopufferTaskRow[]>;
 }) {
   if (args.principal?.teamScope != null) {
-    await (await import("./customInstructions")).assertProjectAccess(args.principal.userId, args.projectId, args.principal.agentId, args.principal.teamScope);
+    await (await import("./customInstructions")).assertProjectAccess(args.principal.userId as UserId, args.projectId, args.principal.agentId as AgentId | null | undefined, args.principal.teamScope);
   }
   const taskIds = (args.taskIds ?? []).filter((id) => Number.isInteger(id));
   const projectIds = args.projectIds?.length
@@ -761,7 +764,7 @@ export async function retrieveTaskWriterContext(args: {
   const excluded = excludeLoadedTaskRows({
     taskRows: authorized.taskRows,
     commentRows: authorized.commentRows,
-    loadedTaskIds: taskIds,
+    loadedTaskIds: taskIds as TaskId[],
   });
   const { taskRows, commentRows } = args.reserveCommentBudget
     ? mergeTaskWriterContextBudget(excluded)

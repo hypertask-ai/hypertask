@@ -7,14 +7,38 @@ import { CONSOLIDATED_OUTPUT_SCHEMA, formatToolResponse } from './tool-response'
 import { nearestFieldName } from './nearest-field'
 import { assertToolProjection, projectToolRows, withSourceFields } from './projectionFields'
 import { createMetaTools } from './deferred-tools'
-import { annotationsForActions } from './config/tool-annotations'
-import { resolveToolAnnotations } from './tool-annotations'
+import { annotationsForActions, resolveToolAnnotations } from './tool-annotations'
 import type { AgentRole } from '@/lib/mcp/agents/scopes'
+import type { AgentId } from '@/lib/ids'
 import { runAsAgent } from './utils/actAsAgent'
 import { AuthorizationError, ValidationError } from './utils/errors'
 import { frozenJsonSchema, memoizeFor } from './jsonSchemaCache'
 
 export type ToolCaller = { managementPermissions?: ManagementPermissions; agent?: boolean; teamScoped?: boolean; agentRole?: AgentRole; actAsAgent?: boolean }
+export type CatalogOptions = {
+  flatSchema?: boolean
+  pageAlias?: boolean
+  taskNumberAlias?: boolean
+  boardAlias?: boolean
+  topLevelInputFields?: boolean
+  inputWrapperFields?: boolean
+  ticketNumberShapeHint?: boolean
+  taskIdTicketReference?: boolean
+  renamedFieldHint?: boolean
+  nearestFieldHint?: boolean
+}
+export const CALLER_CATALOG_OPTIONS: Readonly<Required<CatalogOptions>> = {
+  flatSchema: true,
+  pageAlias: true,
+  taskNumberAlias: true,
+  boardAlias: true,
+  topLevelInputFields: true,
+  inputWrapperFields: true,
+  ticketNumberShapeHint: true,
+  taskIdTicketReference: true,
+  renamedFieldHint: true,
+  nearestFieldHint: true,
+}
 type Action = { tool: string; legacy_action?: string; read_only: boolean; permission: string; as_agent?: 'board' | 'owner'; description?: string }
 type Description = { name: string; does: string; use_when: string; do_not_use_when: string; parameters_and_caveats: string; actions: Record<string, Action>; input_examples: unknown[] }
 
@@ -87,7 +111,7 @@ const DEFAULT_READ_LIMIT = 20
 const MAX_READ_LIMIT = 50
 const CALL_WRAPPER_FIELDS = ['response_format', 'limit', 'offset', 'page']
 
-type PlacementOptions = { topLevelInputFields: boolean; inputWrapperFields: boolean; taskIdTicketReference: boolean; pageAlias: boolean }
+type PlacementOptions = Required<Pick<CatalogOptions, 'topLevelInputFields' | 'inputWrapperFields' | 'taskIdTicketReference' | 'pageAlias'>>
 
 function placementConflict(key: string): z.ZodError {
   return new z.ZodError([{ code: 'custom', path: ['input', key], message: `Pass ${key} inside input or at the top level, not both with different values.` }])
@@ -183,17 +207,13 @@ export function selectMcpTools(
   legacyTools: readonly PortableTool[],
   enabled: boolean,
   caller: ToolCaller = {},
-  flatSchema = false,
-  pageAlias = false,
-  taskNumberAlias = false,
-  boardAlias = false,
-  topLevelInputFields = false,
-  inputWrapperFields = false,
-  ticketNumberShapeHint = false,
-  taskIdTicketReference = false,
-  renamedFieldHint = false,
-  nearestFieldHint = false,
+  options: CatalogOptions = {},
 ): readonly PortableTool[] {
+  const {
+    flatSchema = false, pageAlias = false, taskNumberAlias = false, boardAlias = false,
+    topLevelInputFields = false, inputWrapperFields = false, ticketNumberShapeHint = false,
+    taskIdTicketReference = false, renamedFieldHint = false, nearestFieldHint = false,
+  } = options
   if (!enabled) {
     return legacyTools.flatMap((tool) => {
       const actions = (CONSOLIDATED_TOOL_DESCRIPTIONS as Description[]).flatMap((definition) => Object.values(definition.actions)).filter((action) => action.tool === tool.name)
@@ -361,7 +381,7 @@ export function selectMcpTools(
           const validated = tool.parameters.parse(input)
           const run = () => dispatch(action, validated, token, invocation)
           const text = requestedAgent === undefined ? await run() : await runAsAgent(token, {
-            agentId: AsAgentSchema.parse(requestedAgent),
+            agentId: AsAgentSchema.parse(requestedAgent) as AgentId,
             input: validated,
             write: !action.read_only,
             requireBoard: action.as_agent === 'board',

@@ -1,7 +1,7 @@
 import type { Section } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { parseProjectId } from "@/lib/ids";
+import { parseProjectId, type UserId } from "@/lib/ids";
 import { taskWriteRoute } from "@/lib/api/task-writes/route";
 import sectionUpdate from "@/utils/controllers/section/update";
 import { broadcastBoardChange } from "@/lib/realtime/server";
@@ -22,7 +22,7 @@ export const POST = taskWriteRoute({
       const response = await sectionUpdate(userId, sectionId, newSection);
       if (response?.status === 200 || response?.status === 204) {
         const projectId = parseProjectId((response?.json as Partial<Pick<Section, "projectId">> | null | undefined)?.projectId);
-        void broadcastBoardChange(projectId.ok ? projectId.value : newSection?.projectId, { originUserId: userId });
+        void broadcastBoardChange(projectId.ok ? projectId.value : newSection?.projectId, { originUserId: userId as UserId });
       }
       return sectionWriteJson(response?.json, response?.status);
     } catch (error) {

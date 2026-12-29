@@ -3,6 +3,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
+
+const PAST_DUE_FLAG_KEY = "htpr-11122-past-due-plan-continuity";
+const PAST_DUE_OWNER_WITH_FLAG = 6;
 
 const root = path.resolve(__dirname, "..");
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
@@ -14,10 +18,6 @@ test("daily reconciliation is authenticated, paginated, and production-scheduled
   assert.match(route, /hasValidCronAuthorization/);
   assert.match(route, /reconcileSeatBillingForTeam/);
   assert.match(route, /cursor: \{ id: cursor \}/);
-  assert.match(
-    route,
-    /subscriptionStatus: \{ in: \["Paid", "active", "trialing"\] \}/,
-  );
   assert.deepEqual(
     vercel.crons.find(
       (cron) => cron.path === "/api/cron/reconcile-seat-billing",
@@ -26,7 +26,7 @@ test("daily reconciliation is authenticated, paginated, and production-scheduled
   );
 });
 
-test("daily reconciliation includes pending subscription cancellations", async () => {
+test("daily reconciliation includes pending cancellations and flagged past-due teams", async () => {
   const pendingKey = "hypertaskPendingPreviousSubscriptionCancellationId";
   let findManyArgs;
   const reconciled = [];
@@ -38,6 +38,20 @@ test("daily reconciliation includes pending subscription cancellations", async (
           subscriptionStatus: "Expired",
           subscriptionObject: { [pendingKey]: "sub_old" },
         },
+      ],
+    },
+    {
+      id: "team_past_due_flag_on",
+      googleAccount: { userId: PAST_DUE_OWNER_WITH_FLAG },
+      subscriptionPlan: [
+        { subscriptionStatus: "past_due", subscriptionObject: {} },
+      ],
+    },
+    {
+      id: "team_past_due_flag_off",
+      googleAccount: { userId: 7 },
+      subscriptionPlan: [
+        { subscriptionStatus: "past_due", subscriptionObject: {} },
       ],
     },
     {
@@ -53,9 +67,12 @@ test("daily reconciliation includes pending subscription cancellations", async (
         json: (body, options) => ({ body, status: options.status }),
       },
     },
-    "@/lib/constants/constants": {
-      isSubscriptionActive: (status) =>
-        ["Paid", "active", "trialing"].includes(status),
+    "@/lib/flags": {
+      HTPR_11122_PAST_DUE_PLAN_CONTINUITY_FLAG: PAST_DUE_FLAG_KEY,
+      ...stubFlags({
+        [PAST_DUE_FLAG_KEY]: (_key, userId) =>
+          userId === PAST_DUE_OWNER_WITH_FLAG,
+      }),
     },
     "@/lib/cronAuthorization": { hasValidCronAuthorization: () => true },
     "@/lib/pendingStripeSubscriptionCancellation": {
@@ -86,12 +103,19 @@ test("daily reconciliation includes pending subscription cancellations", async (
     headers: { get: () => "Bearer valid" },
   });
 
-  assert.deepEqual(reconciled, ["team_pending"]);
+  assert.deepEqual(reconciled.sort(), [
+    "team_past_due_flag_on",
+    "team_pending",
+  ]);
+  assert.deepEqual(
+    [...findManyArgs.where.OR[0].subscriptionPlan.some.subscriptionStatus.in].sort(),
+    ["Paid", "active", "past_due", "trialing"],
+  );
   assert.deepEqual(response.body, {
-    scanned: 2,
+    scanned: 4,
     reconciled: 0,
-    unchanged: 1,
-    skipped: 1,
+    unchanged: 2,
+    skipped: 2,
     failed: 0,
   });
   assert.deepEqual(

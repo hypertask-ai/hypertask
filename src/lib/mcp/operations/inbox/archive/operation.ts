@@ -1,3 +1,4 @@
+import type { AgentId, TaskId, UserId } from "@/lib/ids"
 import { lockTaskTeamScope, TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { notificationBoardAccessWhere } from "@/utils/controllers/notifications/boardAccess"
@@ -86,8 +87,8 @@ export async function POST(request: NextRequest) {
       const reminders = await prisma.$transaction(async (tx) => {
         const candidateTaskIds = [...new Set(notifications.map((item) => item.taskId!))].sort((a, b) => a - b)
         for (const candidateTaskId of candidateTaskIds) {
-          await withTaskReminderLock(tx, candidateTaskId, () =>
-            lockTaskTeamScope(tx, candidateTaskId, user.id, ctx.agentId, ctx.teamScope))
+          await withTaskReminderLock(tx, candidateTaskId as TaskId, () =>
+            lockTaskTeamScope(tx, candidateTaskId as TaskId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope))
         }
         const lockedNotifications = await tx.notification.findMany({
           where: { id: { in: notificationIds }, userId: user.id, agentId: null, type: { not: 'AgentBoardAccessRequest' }, status: 'Normal', ...(ctx.agentId || ctx.teamScope != null ? { AND: [notificationBoardAccessWhere(user.id, ctx.agentId, ctx.teamScope)] } : {}) },
@@ -154,14 +155,16 @@ export async function POST(request: NextRequest) {
 
       const deliveryResults = await Promise.allSettled(
         reminders.map(async ({ reminder, previous }) => {
-          await cancelInboxReminderJob(reminder.userId, reminder.taskId)
-          await cancelInboxReminderRevisionJob(previous)
-          await cancelLegacyInboxReminderJobIfSafe(reminder.userId, reminder.taskId)
+          await Promise.all([
+            cancelInboxReminderJob(reminder.userId, reminder.taskId),
+            cancelInboxReminderRevisionJob(previous),
+            cancelLegacyInboxReminderJobIfSafe(reminder.userId, reminder.taskId),
+          ])
           await scheduleInboxReminderJob(reminder, remindAt)
         })
       )
       const deliveryPending = deliveryResults.some((result) => result.status === 'rejected')
-      void broadcastInboxChange(user.id, { originUserId: user.id })
+      void broadcastInboxChange(user.id as UserId, { originUserId: user.id as UserId })
       return NextResponse.json(
         {
           success: true,
@@ -174,11 +177,9 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const taskIds = notifications.map((notification) => notification.taskId)
-    .filter((taskId) => taskId !== null)
-    .map((taskId) => taskId as number)
+    const taskIds = [...new Set(notifications.flatMap(({ taskId }) => taskId === null ? [] : [taskId]))]
 
-    await prisma.notification.updateMany({
+    const siblingUpdate = taskIds.length === 0 ? null : prisma.notification.updateMany({
       where:{
         id:{notIn:notificationIds},
         taskId:{in:taskIds},
@@ -193,7 +194,7 @@ export async function POST(request: NextRequest) {
       }
     })
 
-    const result = await prisma.notification.updateMany({
+    const selectedUpdate = prisma.notification.updateMany({
       where: {
         id: { in: notificationIds },
         userId: user.id,
@@ -206,13 +207,14 @@ export async function POST(request: NextRequest) {
         archivedAt: new Date(),
       },
     })
+    const [result] = await Promise.all([selectedUpdate, siblingUpdate])
 
     const response: InboxArchiveResponse = {
       success: true,
       archived_count: result.count,
     }
 
-    void broadcastInboxChange(user.id, { originUserId: user.id })
+    void broadcastInboxChange(user.id as UserId, { originUserId: user.id as UserId })
 
     return NextResponse.json(response)
   } catch (error) {

@@ -1,4 +1,4 @@
-import type { TeamId, ProjectId, TaskId } from "@/lib/ids";
+import type { TeamId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import {
   resolveAiModel as resolveLegacyAiModel,
@@ -58,10 +58,10 @@ export type SlackThreadSummaryContext = {
   aiProviderSettings: unknown;
   botToken: string;
   channelId: string;
-  installedByUserId: number;
-  projectId: ProjectId | number | null;
-  taskId?: TaskId | number | null;
-  teamId: TeamId | string;
+  installedByUserId: UserId;
+  projectId: ProjectId | null;
+  taskId?: TaskId | null;
+  teamId: TeamId;
   threadTs: string;
   userNameCache: Map<string, Promise<string>>;
 };
@@ -76,7 +76,7 @@ export type SlackThreadSource = {
 export async function resolveSlackSummaryModelInputs(
   context: Pick<SlackThreadSummaryContext, "aiProviderSettings" | "teamId" | "installedByUserId">,
 ) {
-  const defaultContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ trustedTeamId: context.teamId, userId: context.installedByUserId }) : { haiku55Enabled: false, byok: undefined };
+  const defaultContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ trustedTeamId: context.teamId, userId: context.installedByUserId as UserId }) : { haiku55Enabled: false, byok: undefined };
   const systemModel = resolveSystemModel(
     "summaries",
     context.aiProviderSettings,
@@ -98,7 +98,7 @@ export async function buildSlackThreadSummaryComment(
   const inputs = await resolveSlackSummaryModelInputs(context);
   if (!inputs) return null;
   const { defaultContext, systemModel, gatewayApiKey, haikuByok } = inputs;
-  const model = defaultContext.haiku55Enabled ? resolveAutomaticAiModel(haikuByok?.provider === "claude" ? "claude" : haikuByok?.provider === "openrouter" ? "openrouter" : "gateway", haikuByok?.provider === "claude" ? "claude-haiku-5-5" : systemModel.model, haikuByok?.credential ?? gatewayApiKey, { haiku55Enabled: defaultContext.haiku55Enabled, lookup: { trustedTeamId: context.teamId, projectId: context.projectId, userId: context.installedByUserId }, feature: "summary" }) : resolveLegacyAiModel("gateway", systemModel.model, gatewayApiKey);
+  const model = defaultContext.haiku55Enabled ? resolveAutomaticAiModel(haikuByok?.provider === "claude" ? "claude" : haikuByok?.provider === "openrouter" ? "openrouter" : "gateway", haikuByok?.provider === "claude" ? "claude-haiku-5-5" : systemModel.model, haikuByok?.credential ?? gatewayApiKey, { haiku55Enabled: defaultContext.haiku55Enabled, lookup: { trustedTeamId: context.teamId, projectId: context.projectId as ProjectId | null, userId: context.installedByUserId as UserId }, feature: "summary" }) : resolveLegacyAiModel("gateway", systemModel.model, gatewayApiKey);
   configureAiModelUsage(model, {
     userId: context.installedByUserId,
     teamId: context.teamId,

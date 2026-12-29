@@ -26,9 +26,9 @@ import { AuthedUser, ProviderId } from "@/lib/ai/chatStream/types";
 import { loadActingAgent } from "@/lib/ai/tools/helpers";
 import { resolveModelSelection, selectionFromModelOption, ModelSelection, defaultModelSelection, selectModel } from "@/lib/ai/chatStream/models";
 import type { AutoModelShadowTurn } from "@/lib/ai/jevAutoModelShadow";
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 
-const autoModelShadowAllowed = (userId: UserId | number) => import("@/app/api/ai/_lib/autoModelShadow").then(({ autoModelShadowEnabled }) => autoModelShadowEnabled(userId)).catch((error: unknown) => {
+const autoModelShadowAllowed = (userId: UserId) => import("@/app/api/ai/_lib/autoModelShadow").then(({ autoModelShadowEnabled }) => autoModelShadowEnabled(userId)).catch((error: unknown) => {
   console.warn("[ai/chat/stream] Could not check the auto model shadow flag", error instanceof Error ? error.name : "unknown");
   return false;
 });
@@ -52,6 +52,10 @@ function isServerChosenDefaultTurn(body: ChatRequest, requested: { modelOptionId
 }
 
 export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
+  function settledValue<T>(result: PromiseSettledResult<T>): T {
+    if (result.status === "rejected") throw result.reason;
+    return result.value;
+  }
 
   let selected: {
     provider: ProviderId;
@@ -68,9 +72,9 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
   const gatewayTags: AiGatewayTags = {
     teamId: null,
     projectId: null,
-    userId: dbUser.id,
+    userId: dbUser.id as UserId,
   };
-  let usageProjectId: number | null = null;
+  let usageProjectId: ProjectId | null = null;
   let actingAgent: Awaited<ReturnType<typeof loadActingAgent>> = null;
   let teamProviderSettings: unknown;
   let trustedChatSessionId: string | null = null;
@@ -97,7 +101,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       sessionId: body.session_id,
     });
     const providerContext = buildChatProviderContext(
-      dbUser.id,
+      dbUser.id as UserId,
       chatTeamContext,
       requestedProjectId,
       body.teamId ?? undefined,
@@ -120,26 +124,34 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
         403,
       );
     }
-    await ensureHtpr7038ModelReset(dbUser.id);
-    const userSetting = await prisma.userSetting.findUnique({
-      where: { userId: dbUser.id },
-      select: { aiModelPreferences: true },
-    });
+    const [userSettingResult, storePlanIdResult, actingAgentResult, haiku55EnabledResult] = await Promise.allSettled([
+      (async () => {
+        await ensureHtpr7038ModelReset(dbUser.id);
+        return prisma.userSetting.findUnique({
+          where: { userId: dbUser.id },
+          select: { aiModelPreferences: true },
+        });
+      })(),
+      storePlanIdForProject(
+        gatewayTags.teamId ? undefined : planGateProjectId,
+        gatewayTags.teamId,
+      ),
+      loadActingAgent(body.session_id, dbUser.id as UserId),
+      haiku55ModelEnabled?.(dbUser.id) ?? Promise.resolve(false),
+    ]);
+    const userSetting = settledValue(userSettingResult);
     const personalIds = getAiModelPreferenceIds(
       userSetting?.aiModelPreferences as
       | TAiModelPreferences
       | null
       | undefined,
       body.aiFeature as TAiModelPreferenceSurface,
-      gatewayTags.teamId,
+      gatewayTags.teamId as TeamId | null | undefined,
     );
     const personalModelOptionId =
       personalIds.teamScoped ?? personalIds.global ?? null;
-    const storePlanId = await storePlanIdForProject(
-      gatewayTags.teamId ? undefined : planGateProjectId,
-      gatewayTags.teamId,
-    );
-    actingAgent = await loadActingAgent(body.session_id, dbUser.id);
+    const storePlanId = settledValue(storePlanIdResult);
+    actingAgent = settledValue(actingAgentResult);
     keyLookupContext = { ...keyLookupContext, agentId: actingAgent?.id ?? null };
     let hasEligibleByokCredential = false;
     if (storePlanId === "BYOK") {
@@ -151,7 +163,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       const sharedKey = process.env.AI_GATEWAY_API_KEY?.trim();
       hasEligibleByokCredential = isCustomerPaidCredential(credential, sharedKey);
     }
-    const haiku55Enabled = await haiku55ModelEnabled?.(dbUser.id) ?? false;
+    const haiku55Enabled = settledValue(haiku55EnabledResult) ?? false;
     const defaultContext = haiku55Enabled
       ? await getAiDefaultModelContext(keyLookupContext, true, storePlanId, body.byokProviderFlags)
       : { hasByok: false, byok: undefined, haikuDefaultEnabled: false, backgroundClaudeEnabled: false };
@@ -199,7 +211,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       selection = selectionFromModelOption(getAiModelOptionById("gpt-6-luna", true)!);
     }
     let autoSelected = false;
-    if (autoRequested && !usesTeamOpenAiDefault && !actingAgent?.modelOptionId && (personalAuto || await autoModelEnabled(dbUser.id))) {
+    if (autoRequested && !usesTeamOpenAiDefault && !actingAgent?.modelOptionId && (personalAuto || await autoModelEnabled(dbUser.id as UserId))) {
       const stepUp = chatStepUp({ message: body.message, history: body.chat_history });
       const autoPick = pickAutoModelOption({
         feature: body.aiFeature,
@@ -213,10 +225,10 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       if (autoPick) {
         autoSelected = true;
         selection = selectionFromModelOption(autoPick);
-        if (await autoModelShadowAllowed(dbUser.id)) startAutoModelShadow({
-          userId: dbUser.id,
-          teamId: gatewayTags.teamId ?? null,
-          projectId: usageProjectId,
+        if (await autoModelShadowAllowed(dbUser.id as UserId)) startAutoModelShadow({
+          userId: dbUser.id as UserId,
+          teamId: gatewayTags.teamId as TeamId | null | undefined ?? null,
+          projectId: usageProjectId as ProjectId | null,
           chatSessionId: trustedChatSessionId,
           feature: body.aiFeature,
           message: body.message,

@@ -1,16 +1,17 @@
 import type { ProjectId, TaskId, UserId } from "@/lib/ids";
+import type { Project } from "@prisma/client";
 import type { QueryClient } from "@tanstack/react-query";
 import { COMMENT_EVENT, TASK_EVENT } from "./shared";
 
 type TaskDetailRealtimeRefreshInput = {
   event: string;
-  currentUserId?: UserId | number | string | null;
-  originUserId?: UserId | number | string | null;
+  currentUserId?: UserId | null;
+  originUserId?: UserId | null;
 };
 
 type RealtimeTaskIdentity = {
   id?: number | null;
-  projectId?: ProjectId | number | null;
+  projectId?: Project["id"] | null;
   uniqueIndex?: number | string | null;
 };
 
@@ -76,9 +77,9 @@ export function mergeRealtimeTaskDetail<T extends RealtimeTaskStaleness>(
   };
 }
 
-const pendingTaskAssigneeWrites = new Map<TaskId | number, number>();
+const pendingTaskAssigneeWrites = new Map<TaskId, number>();
 
-export function beginTaskAssigneeWrite(taskId: TaskId | number): () => void {
+export function beginTaskAssigneeWrite(taskId: TaskId): () => void {
   pendingTaskAssigneeWrites.set(taskId, (pendingTaskAssigneeWrites.get(taskId) ?? 0) + 1);
   return () => {
     const remaining = (pendingTaskAssigneeWrites.get(taskId) ?? 0) - 1;
@@ -98,7 +99,7 @@ export function preserveTaskAssigneesChangedDuringFetch<
     currentTask.id === fetchedTask.id &&
     currentTask.projectId === fetchedTask.projectId &&
     (currentTask.assignees !== assigneesAtFetchStart ||
-      (currentTask.id != null && pendingTaskAssigneeWrites.has(currentTask.id)))
+      (currentTask.id != null && pendingTaskAssigneeWrites.has(currentTask.id as TaskId)))
     ? { ...fetchedTask, assignees: currentTask.assignees }
     : fetchedTask;
 }
@@ -150,7 +151,7 @@ export async function refreshTaskDetailQueryCache<T extends TaskDetailSatelliteF
   refreshSatellites = true,
 }: {
   queryClient: TaskDetailQueryClient;
-  taskId: TaskId | number;
+  taskId: TaskId;
   fetchTask: (signal?: AbortSignal) => Promise<T | null>;
   readQueryKey?: readonly unknown[];
   refreshSatellites?: boolean;
@@ -178,8 +179,8 @@ export function shouldApplyRealtimeTaskDetail({
   task,
 }: {
   cancelled: boolean;
-  expectedTaskId: TaskId | number;
-  expectedProjectId: ProjectId | number;
+  expectedTaskId: TaskId;
+  expectedProjectId: ProjectId;
   expectedUniqueIndex: number | string;
   task: RealtimeTaskIdentity;
 }): boolean {

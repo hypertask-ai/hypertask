@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 const { NextResponse } = require("next/server");
 const cookieHelpers = require("better-auth/cookies");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const read = file => fs.readFileSync(file, "utf8");
 
@@ -37,7 +38,8 @@ for (const multi of [true, false]) {
     const load = loader({
       "next/server": { NextResponse },
       "better-auth/cookies": cookieHelpers,
-      "@/lib/auth/sessionRevocation": { revokeSessionToken: async token => { assert.equal(token, "legacy"); events.push("legacy-revoked"); } },
+      "@/lib/auth/sessionRevocation": { revokeSessionToken: async token => { assert.equal(token, "legacy"); events.push("legacy-revoked"); return true; } },
+      "@/lib/flags": stubFlags({}),
       "@/lib/auth/betterAuth": { auth: { api: { signOut: async ({ headers }) => {
         assert.equal(headers.get("cookie"), cookies.join("; "));
         events.push("better-auth-revoked");
@@ -203,7 +205,8 @@ for (const failure of ["throw", "http-error"]) {
     t.mock.method(console, "error", (...args) => errors.push(args));
     const route = loader({
       "next/server": { NextResponse }, "better-auth/cookies": cookieHelpers,
-      "@/lib/auth/sessionRevocation": { revokeSessionToken: async () => {} },
+      "@/lib/auth/sessionRevocation": { revokeSessionToken: async () => true },
+      "@/lib/flags": stubFlags({}),
       "@/lib/auth/betterAuth": { auth: { api: { signOut: async () => {
         if (failure === "throw") throw new Error("fixture outage");
         return NextResponse.json({ success: false }, { status: 500 });

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import type { AgentId, ProjectId } from '../src/lib/ids'
 import type { McpAuthContext } from '../src/lib/mcp/auth/types'
 
 async function json(response: Response | null) {
@@ -35,22 +36,22 @@ async function demo() {
   const ctx: McpAuthContext = {
     teamScope: null,
     user: { id: 6, email: 'owner@example.com' },
-    agentId: 'ceo',
+    agentId: 'ceo' as AgentId,
   }
 
   try {
     assert.equal(
-      await checkAgentBoardDelegation({ ...ctx, agentId: null }, 'x'),
+      await checkAgentBoardDelegation({ ...ctx, agentId: null }, 'x' as AgentId),
       null
     )
 
-    assert.equal(await checkAgentBoardDelegation(ctx, 'manager'), null)
+    assert.equal(await checkAgentBoardDelegation(ctx, 'manager' as AgentId), null)
     assert.equal(
-      await checkAgentBoardDelegation(ctx, 'dev-1'),
+      await checkAgentBoardDelegation(ctx, 'dev-1' as AgentId),
       null
     )
 
-    const self = await json(await checkAgentBoardDelegation(ctx, 'ceo', { projectId: 15 }))
+    const self = await json(await checkAgentBoardDelegation(ctx, 'ceo' as AgentId, { projectId: 15 as ProjectId }))
     assert.equal(self.status, 403)
     assert.equal(self.body.error, 'Ask a member of board 15 to run: hypertask project invite 15 --user ceo')
     assert.match(self.body.error, /project invite/)
@@ -58,7 +59,7 @@ async function demo() {
 
     role = 'write'
     const writer = await json(
-      await checkAgentBoardDelegation(ctx, 'manager')
+      await checkAgentBoardDelegation(ctx, 'manager' as AgentId)
     )
     assert.equal(writer.status, 403)
     assert.equal(writer.body.code, 'insufficient_scope')

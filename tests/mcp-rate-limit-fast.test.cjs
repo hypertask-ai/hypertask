@@ -47,7 +47,7 @@ function harness({ initial = 0, env = {}, agent = true, store = new Map() } = {}
   const rate = load('src/lib/mcp/auth/rateLimit.ts', {
     'next/server': { NextRequest, NextResponse },
     crypto: require('node:crypto'),
-    '@/lib/flags/keys': { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: 'htpr-10150-relaxed-mcp-rate-limits' },
+    '@/lib/flags/keys': {},
     '@/lib/flags': {},
     '@/lib/redis': { getRedis: async () => {
       const wait = connectionWait

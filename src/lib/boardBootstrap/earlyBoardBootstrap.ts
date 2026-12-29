@@ -6,8 +6,8 @@ type EarlyBoardBootstrapResult =
   { ok: true; data: unknown } | { ok: false; status?: number };
 
 type EarlyBoardBootstrapState = {
-  accountId: UserId | number;
-  projectId: ProjectId | number;
+  accountId: UserId;
+  projectId: ProjectId;
   expiresAt: number;
   requests: Partial<
     Record<EarlyBoardBootstrapRequest, Promise<EarlyBoardBootstrapResult>>
@@ -42,8 +42,8 @@ export const buildEarlyBoardBootstrapScript = ({
   accountId,
   projectId,
 }: {
-  accountId: UserId | number;
-  projectId: ProjectId | number;
+  accountId: UserId;
+  projectId: ProjectId;
 }): string => {
   const serializedAccountId = JSON.stringify(accountId);
   const serializedProjectId = JSON.stringify(projectId);
@@ -128,8 +128,8 @@ export const buildEarlyBoardBootstrapScript = ({
 
 export const consumeEarlyBoardBootstrap = async <T>(
   requestName: EarlyBoardBootstrapRequest,
-  accountId: UserId | number,
-  projectId: ProjectId | number,
+  accountId: UserId,
+  projectId: ProjectId,
 ): Promise<T | undefined> => {
   if (typeof window === "undefined") return undefined;
 
@@ -155,8 +155,8 @@ export const consumeEarlyBoardBootstrap = async <T>(
 };
 
 export const discardEarlyBoardBootstrap = (
-  accountId: UserId | number,
-  projectId: ProjectId | number,
+  accountId: UserId,
+  projectId: ProjectId,
   requestName?: EarlyBoardBootstrapRequest,
 ): void => {
   if (typeof window === "undefined") return;

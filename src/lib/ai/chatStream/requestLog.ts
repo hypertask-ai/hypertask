@@ -1,3 +1,4 @@
+import { includedAllowanceError } from "@/lib/ai/chatStream/errors";
 import { buildAiChatRequestEvent, type AiChatRequestLogInput } from "./requestLogEvent";
 
 const SERVICE = "hypertask-ai-chat";
@@ -22,7 +23,9 @@ export async function writeAiChatRequestLog(input: AiChatRequestLogInput) {
       event: EVENT,
       ...buildAiChatRequestEvent(input),
     });
-    if (input.outcome === "failed") log.setLevel("error");
+    if (input.outcome === "failed") {
+      log.setLevel(includedAllowanceError(input.error) ? "warn" : "error");
+    }
     log.emit({ _durationMs: input.durationMs, _forceKeep: true });
   } catch (error) {
     console.warn("[ai/chat/stream] request log failed", error);

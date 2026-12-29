@@ -1,4 +1,4 @@
-import { enqueueBoardCreated, processAnalyticsIntentSoon } from "@/lib/telemetry/savedWork";
+import { enqueueBoardCreated, processAnalyticsIntentSoon, type SavedWorkActor } from "@/lib/telemetry/savedWork";
 import { LogType, Prisma, Status } from "@prisma/client";
 import createLog from "../logs/createLog";
 import { CreateLogInput } from "@/models/model";
@@ -103,7 +103,7 @@ const create = async (userId: number, title: string, teamId: string, googleAccou
           },
         },
       });
-      const analyticsKey = await enqueueBoardCreated(tx, created.id, "manual", { userId });
+      const analyticsKey = await enqueueBoardCreated(tx, created.id, "manual", { userId } as SavedWorkActor);
       return { project: created, analyticsKey };
     });
 

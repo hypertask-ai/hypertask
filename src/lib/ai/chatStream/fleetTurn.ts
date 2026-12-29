@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 
 
 import prisma from "@/lib/prisma";
@@ -33,7 +34,7 @@ export async function routeAgentMention(state: StreamState, resolvedBody: ChatRe
   });
 
   if (mentionDecision.route) {
-    const routedBoardId = Number(body.default_context?.project_id);
+    const routedBoardId = Number(body.default_context?.project_id) as ProjectId;
     let routedAgent: { id: string; displayName: string } | null = null;
     if (await getAccessibleAgentBoard(routedBoardId, dbUser.id)) {
       const boardAgents = await getBoardAgentMembers(
@@ -60,7 +61,7 @@ export async function routeAgentMention(state: StreamState, resolvedBody: ChatRe
       state.observedModel = "fleet-agent";
       state.observedProvider = "hypertask";
       const fleet = await askFleetAgent({
-        agentId: routedAgent.id,
+        agentId: routedAgent.id as AgentId,
         question: resolvedBody.message,
         context: {
           boardId: routedBoardId,
@@ -119,7 +120,7 @@ export async function routeAgentMention(state: StreamState, resolvedBody: ChatRe
         if (streamId) {
           completionFenceToken = await acquireAiChatCompletionFence(
             streamLease.redis,
-            dbUser.id,
+            dbUser.id as UserId,
             body.session_id,
             streamId,
             body.assistant_message_id,
@@ -138,10 +139,10 @@ export async function routeAgentMention(state: StreamState, resolvedBody: ChatRe
             db: prisma,
             messageId: body.assistant_message_id,
             sessionId: body.session_id,
-            userId: dbUser.id,
+            userId: dbUser.id as UserId,
             content: chunks.join(""),
             linkify: linkifyTicketRefs,
-            authorAgentId: fleet.success ? routedAgent.id : null,
+            authorAgentId: fleet.success ? routedAgent.id as AgentId : null,
           });
         } catch (error) {
           console.error(
@@ -154,7 +155,7 @@ export async function routeAgentMention(state: StreamState, resolvedBody: ChatRe
               if (assistantPersisted) {
                 await finishAiChatCompletionFence(
                   streamLease.redis,
-                  dbUser.id,
+                  dbUser.id as UserId,
                   body.session_id,
                   body.assistant_message_id,
                   completionFenceToken,
@@ -162,7 +163,7 @@ export async function routeAgentMention(state: StreamState, resolvedBody: ChatRe
               } else {
                 await releaseAiChatCompletionFence(
                   streamLease.redis,
-                  dbUser.id,
+                  dbUser.id as UserId,
                   body.session_id,
                   body.assistant_message_id,
                   completionFenceToken,

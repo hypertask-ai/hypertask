@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { AGENT_STATUS_MAX_AGE_MS } from "@/lib/agentStatus/chip";
 import { isAgentVisibleToUser } from "@/lib/agents/visibility";
@@ -49,7 +50,7 @@ export const attachAgentStatus = async <T extends TaskWithId>(
   const byTask = new Map<number, AgentStatusSummary>();
   for (const run of runs) {
     if (run.taskId == null || byTask.has(run.taskId)) continue;
-    if (viewer && !isAgentVisibleToUser(run.agent, viewer.userId, viewer.projectId)) continue;
+    if (viewer && !isAgentVisibleToUser(run.agent, viewer.userId as UserId, viewer.projectId as ProjectId | undefined)) continue;
     byTask.set(run.taskId, {
       agentName: run.agent.displayName,
       at: run.lastActivityAt.toISOString(),

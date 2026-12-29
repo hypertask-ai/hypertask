@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { load } = require('./task-route-loader.cjs')
+const { load, loadEndpoint } = require('./task-route-loader.cjs')
 const { setup } = require('./helpers/comment-routing.cjs')
 const { AGENT_LOG_NOTE, AGENT_LOG_NO_FILES } = load('src/lib/mcp/operations/comments/agentLog.ts', {})
 
@@ -102,7 +102,7 @@ test('a person comment with no kind stays in the thread', async () => {
 
 function pagesRoute(logCalls, options) {
   const writes = []
-  const route = load('src/pages/api/comments/create.ts', {
+  const route = loadEndpoint('comments/create', {
     '@/lib/auth/agentScope': { withAgentScopeRequest: (_request, run) => run(), prepareAgentScope: async () => {} },
     '@/lib/auth/getSessionUser': { getSessionUser: async () => ({ userId: 6 }) },
     '@/lib/prisma': { default: { user: { findUnique: async () => ({ id: 6, displayName: 'Owner' }) } } },
@@ -110,7 +110,7 @@ function pagesRoute(logCalls, options) {
     '@/utils/controllers/comments/createCommentService': { createCommentService: async (params) => { writes.push(params); return { id: 42, text: params.text } } },
     '@/lib/realtime/server': { broadcastTaskComment: async () => {} },
     ...agentRunsStubs(logCalls, options),
-  }).default
+  })
   const post = async (body) => {
     const response = { statusCode: 200, status(value) { this.statusCode = value; return this }, json(value) { this.body = value; return this } }
     await route({ method: 'POST', headers: {}, body: { text: '<p>Status for the team</p>', creatorId: 6, ownerId: 6, taskId: 99, agentId: 'agent-1', ...body } }, response)

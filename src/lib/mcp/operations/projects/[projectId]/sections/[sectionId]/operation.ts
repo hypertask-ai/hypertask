@@ -1,5 +1,7 @@
-import type { ProjectId, SectionId } from '@/lib/ids'
+import type { AgentId, ProjectId, SectionId, UserId } from '@/lib/ids'
+import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
+import { parseInt32IdOrNaN } from '@/lib/mcp/parseInt32Id'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRole } from '@/lib/mcp/agents/scopes'
@@ -9,11 +11,13 @@ import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { updateSection, deleteSection } from '@/lib/mcp/sections/services'
 import { broadcastBoardChange } from '@/lib/realtime/server'
 
+type SectionWriteContext = McpAuthContext & { user: { id: UserId }; agentId: AgentId | null }
+
 export interface SectionListItem {
   id: number
   section_title: string
   name?: string
-  projectId: ProjectId | number
+  projectId: ProjectId
   visibility: boolean
   deleted: boolean
   ranking: string
@@ -30,7 +34,7 @@ export async function PATCH(
   try {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
-    const ctx = await validateMcpAuth(request)
+    const ctx = await validateMcpAuth(request) as SectionWriteContext | null
 
     if (!ctx) {
       return NextResponse.json(
@@ -47,8 +51,8 @@ export async function PATCH(
       if (roleError) return roleError
     }
     const user = ctx.user;
-    const projectId: ProjectId | number = parseInt(params.projectId)
-    const sectionId: SectionId | number = parseInt(params.sectionId)
+    const projectId = parseInt32IdOrNaN(params.projectId) as ProjectId
+    const sectionId = parseInt32IdOrNaN(params.sectionId) as SectionId
 
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
@@ -56,7 +60,8 @@ export async function PATCH(
           success: false,
           error: 'Validation error',
           message: 'projectId must be a positive integer',
-          details: { field: 'projectId', code: 'invalid_format' }
+          details: { field: 'projectId', code: 'invalid_format' },
+          code: 'invalid_field'
         },
         { status: 400 }
       )
@@ -68,7 +73,8 @@ export async function PATCH(
           success: false,
           error: 'Validation error',
           message: 'sectionId must be a positive integer',
-          details: { field: 'sectionId', code: 'invalid_format' }
+          details: { field: 'sectionId', code: 'invalid_format' },
+          code: 'invalid_field'
         },
         { status: 400 }
       )
@@ -97,7 +103,7 @@ export async function PATCH(
     const title = typeof body?.title === 'string' ? body.title.trim() : undefined
     const moveAfterSectionId =
       body?.move_after_section_id != null
-        ? parseInt(String(body.move_after_section_id))
+        ? parseInt32IdOrNaN(body.move_after_section_id) as SectionId
         : undefined
 
     const isDoneProvided = typeof body === 'object' && body !== null && 'is_done' in body
@@ -122,7 +128,7 @@ export async function PATCH(
       autoAssignProvided &&
       autoAssign !== null &&
       !(
-        (typeof autoAssign === 'number' && Number.isInteger(autoAssign) && autoAssign > 0) ||
+        (typeof autoAssign === 'number' && !Number.isNaN(parseInt32IdOrNaN(autoAssign))) ||
         (typeof autoAssign === 'string' && autoAssign.trim().length > 0)
       )
     ) {
@@ -199,7 +205,7 @@ export async function PATCH(
       }
     })
 
-    void broadcastBoardChange(projectId, { originUserId: user.id })
+    void broadcastBoardChange(projectId, { originUserId: user.id as UserId })
 
     return NextResponse.json(
       {
@@ -237,7 +243,7 @@ export async function DELETE(
   try {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
-    const ctx = await validateMcpAuth(request)
+    const ctx = await validateMcpAuth(request) as SectionWriteContext | null
 
     if (!ctx) {
       return NextResponse.json(
@@ -254,8 +260,8 @@ export async function DELETE(
       if (roleError) return roleError
     }
     const user = ctx.user;
-    const projectId: ProjectId | number = parseInt(params.projectId)
-    const sectionId: SectionId | number = parseInt(params.sectionId)
+    const projectId = parseInt32IdOrNaN(params.projectId) as ProjectId
+    const sectionId = parseInt32IdOrNaN(params.sectionId) as SectionId
 
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
@@ -263,7 +269,8 @@ export async function DELETE(
           success: false,
           error: 'Validation error',
           message: 'projectId must be a positive integer',
-          details: { field: 'projectId', code: 'invalid_format' }
+          details: { field: 'projectId', code: 'invalid_format' },
+          code: 'invalid_field'
         },
         { status: 400 }
       )
@@ -275,7 +282,8 @@ export async function DELETE(
           success: false,
           error: 'Validation error',
           message: 'sectionId must be a positive integer',
-          details: { field: 'sectionId', code: 'invalid_format' }
+          details: { field: 'sectionId', code: 'invalid_format' },
+          code: 'invalid_field'
         },
         { status: 400 }
       )
@@ -293,7 +301,7 @@ export async function DELETE(
       return NextResponse.json(payload, { status: result.status })
     }
 
-    void broadcastBoardChange(projectId, { originUserId: user.id })
+    void broadcastBoardChange(projectId, { originUserId: user.id as UserId })
 
     return NextResponse.json(
       { success: true, message: result.message },

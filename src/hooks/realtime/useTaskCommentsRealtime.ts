@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { useEffect, useRef } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -27,8 +28,8 @@ type RealtimePayload = {
 };
 
 type UseTaskCommentsRealtimeOptions = {
-  currentUserId?: number | null;
-  taskProjectId?: number | null;
+  currentUserId?: UserId | null;
+  taskProjectId?: ProjectId | null;
   taskUniqueIndex?: number | string | null;
   currentTaskTitle?: string;
   currentTaskAssignees?: ITask["assignees"];
@@ -55,7 +56,7 @@ async function fetchTaskDetailForRealtime(
 }
 
 export function useTaskCommentsRealtime(
-  taskId: number | null | undefined,
+  taskId: TaskId | null | undefined,
   options: UseTaskCommentsRealtimeOptions = {}
 ): void {
   const queryClient = useQueryClient();
@@ -243,7 +244,7 @@ export function useTaskCommentsRealtime(
         shouldRefetchTaskDetail({
           event,
           currentUserId,
-          originUserId: payload?.originUserId,
+          originUserId: payload?.originUserId as UserId | null | undefined,
         }),
         shouldSyncTaskDetailContent(event, preserveEditorContent)
       );
@@ -254,7 +255,7 @@ export function useTaskCommentsRealtime(
         shouldRefetchTaskDetail({
           event,
           currentUserId,
-          originUserId: payload?.originUserId,
+          originUserId: payload?.originUserId as UserId | null | undefined,
         }),
         shouldSyncTaskDetailContent(event, preserveEditorContent)
       );
@@ -284,7 +285,7 @@ export function useTaskCommentsRealtime(
           return;
         }
 
-        const channelName = taskChannel(activeTaskId);
+        const channelName = taskChannel(activeTaskId as TaskId);
         if (unsubscribe) {
           const channelStillRegistered = client
             .allChannels()

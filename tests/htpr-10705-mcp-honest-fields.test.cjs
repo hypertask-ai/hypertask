@@ -29,7 +29,7 @@ function catalog(envelope = { tasks: [task] }) {
     calls.push(tool.name)
     return JSON.stringify({ success: true, [key]: projectRows(rows, parseFields(args.fields)) })
   } }))
-  return { calls, tools: selectMcpTools(tools, true, {}, true) }
+  return { calls, tools: selectMcpTools(tools, true, {}, { flatSchema: true }) }
 }
 const call = ({ tools }, name, args) => executeToolResult(tools.find((tool) => tool.name === name), args, 'token')
 

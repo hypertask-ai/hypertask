@@ -49,8 +49,8 @@ export function syncSectionAutoAssignFromCanonical(
 
 export function applySectionAutoAssignToProject(
   project: IProject,
-  projectId: ProjectId | number,
-  sectionId: SectionId | number,
+  projectId: ProjectId,
+  sectionId: SectionId,
   target: SectionAutoAssignTarget,
 ): IProject {
   if (project.id !== projectId) return project;

@@ -1,9 +1,7 @@
-import { boardAccessCatalog } from "./board-access-catalog";
-import { observeFeedbackTools, queueMcpAuthFailure } from '@/lib/aiFeedback/automatic'
+import { queueMcpAuthFailure } from '@/lib/aiFeedback/automatic'
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js'
 import jwt from 'jsonwebtoken'
 import { MCP_TOOLS } from './tools'
-import { getAgentPresenceTool } from './tools/agent-presence.tool'
 import { handleLegacySseRequest, isLegacySseRequest } from './legacy-sse'
 import { recordLegacyMcpRequest } from '@/lib/telemetry/mcpSseAnalytics'
 import {
@@ -14,16 +12,13 @@ import { MCP_ATTACHMENT_MAX_REQUEST_BYTES } from '@/lib/mcp/attachments/constant
 import { extractBearerToken, validateMcpAuth } from '@/lib/mcp/auth'
 import { hasAnyManagementPermission } from '@/lib/mcp/managementPermissions'
 import { resolvePortableTools } from './listQueryContract'
-import { selectMcpTools } from './consolidated-tools'
-import { appendCodeModeTools, isLeanCodeModeRequest } from './code-mode'
-import { appendAgentChatTools } from './tools/chat-inbox.tool'
-import { getAgentRole } from '@/lib/mcp/agents/scopes'
+import { buildCallerCatalog } from './caller-catalog'
+import { isLeanCodeModeRequest } from './code-mode'
 import { releaseFlagSnapshotUnless, upstashFlagAudience, withFeatureFlagSnapshot as withUpstashFlagAudience } from '@/lib/flags/modeCache'
-import { actAsAgentAvailable } from './utils/actAsAgentCatalog'
-import type { ManagementPermissions } from '@/lib/mcp/managementPermissions'
 import { NextRequest } from 'next/server'
 import { withMcpExecutionContext } from '@/lib/mcp/operationContext'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
+import type { UserId } from '@/lib/ids'
 import { handleMcpHttp } from './mcp-http'
 import { mcpTransportRetryAfter, withMcpTransportRateLimitHeaders } from './mcpTransportRateLimit'
 import {
@@ -128,35 +123,10 @@ export async function mcpHandler(request: Request): Promise<Response> {
     const ctx = authInfo.extra?.mcpAuthContext as McpAuthContext
     const audience = upstashFlagAudience(bearer, ctx?.agentId)
     const serve = async () => {
-      const presenceTool = getAgentPresenceTool()
-      const resolvedTools = resolvePortableTools(MCP_TOOLS as PortableTool[]).map((tool) =>
-        tool.name === presenceTool.name ? presenceTool : tool,
-      )
-      const actAsAgent = actAsAgentAvailable(ctx)
-      const availableTools = await boardAccessCatalog(resolvedTools, ctx)
-      const portableTools = await appendCodeModeTools(observeFeedbackTools(await appendAgentChatTools(selectMcpTools(
-        availableTools,
-        true,
-        {
-          managementPermissions: authInfo.extra?.managementPermissions as ManagementPermissions | undefined,
-          teamScoped: authInfo.extra?.teamScoped === true,
-          agent: authInfo.extra?.agent === true,
-          ...(ctx.agentId ? { agentRole: await getAgentRole(ctx) } : {}),
-          ...(actAsAgent ? { actAsAgent } : {}),
-        },
-        true,
-        true,
-        true,
-        Boolean(ctx?.user?.id),
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-      ), ctx), ctx.user.id), ctx.user.id, { lean: isLeanCodeModeRequest(working), agentId: ctx.agentId })
+      const tools = resolvePortableTools(MCP_TOOLS as PortableTool[])
+      const portableTools = await buildCallerCatalog(tools, authInfo, { lean: isLeanCodeModeRequest(working) })
       if (isLegacySseRequest(working)) {
-        return handleLegacySseRequest(working, authInfo, resolvedTools, portableTools)
+        return handleLegacySseRequest(working, authInfo, tools, portableTools)
       }
 
       return withMcpExecutionContext(authInfo.token, authInfo.extra?.mcpAuthContext as McpAuthContext, () =>
@@ -177,6 +147,6 @@ export async function mcpHandler(request: Request): Promise<Response> {
     }
     return withMcpTransportRateLimitHeaders(working, await serve())
   } finally {
-    recordLegacyMcpRequest(request, telemetryUserId, timestamp)
+    recordLegacyMcpRequest(request, telemetryUserId as UserId | undefined, timestamp)
   }
 }

@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { decryptSecret } from "@/lib/crypto/byokCipher";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -36,8 +36,11 @@ class GoogleCalendarCleanupStaleError extends Error {}
 type CleanupIdentity = {
   disconnectRequestedAt: Date | null;
   encryptedRefreshToken: string;
-  userId: UserId | number;
+  userId: UserId;
 };
+
+type DisconnectedConnection = CleanupIdentity & { disconnectRequestedAt: Date };
+type SyncTarget = { calendarId: string; userId: UserId };
 
 function cleanupFence(connection: CleanupIdentity) {
   return {
@@ -83,11 +86,7 @@ async function runGoogleCalendarOperations(
 }
 
 async function revokeAndDeleteDisconnectedConnection(
-  connection: {
-    disconnectRequestedAt: Date;
-    encryptedRefreshToken: string;
-    userId: UserId | number;
-  },
+  connection: DisconnectedConnection,
   lease: GoogleCalendarLease,
 ): Promise<void> {
   lease.assertOwned();
@@ -110,12 +109,7 @@ async function revokeAndDeleteDisconnectedConnection(
 }
 
 async function cleanupConnection(
-  connection: {
-    calendarId: string;
-    disconnectRequestedAt: Date | null;
-    encryptedRefreshToken: string;
-    userId: UserId | number;
-  },
+  connection: CleanupIdentity & SyncTarget,
   accessToken: string,
   lease: GoogleCalendarLease,
 ): Promise<void> {
@@ -170,7 +164,7 @@ async function cleanupConnection(
 }
 
 async function loadDesiredTasks(
-  userId: UserId | number,
+  userId: UserId,
   lease: GoogleCalendarLease,
 ): Promise<GoogleCalendarTask[]> {
   const tasks: GoogleCalendarTask[] = [];
@@ -199,7 +193,7 @@ async function loadDesiredTasks(
     lease.assertOwned();
     tasks.push(
       ...page.filter(
-        (task): task is typeof task & { dueDate: Date } =>
+        (task): task is typeof task & { dueDate: Date; id: TaskId; projectId: ProjectId } =>
           task.dueDate !== null,
       ),
     );
@@ -215,7 +209,7 @@ async function loadDesiredTasks(
 }
 
 async function syncConnection(
-  connection: { calendarId: string; userId: UserId | number },
+  connection: SyncTarget,
   accessToken: string,
   lease: GoogleCalendarLease,
 ): Promise<void> {
@@ -302,7 +296,7 @@ async function syncConnection(
 }
 
 async function processConnection(
-  userId: UserId | number,
+  userId: UserId,
   deadlineAt?: number,
 ): Promise<boolean> {
   const result = await withGoogleCalendarUserLock(
@@ -317,17 +311,16 @@ async function processConnection(
         },
       };
       try {
-        let connection = await prisma.googleCalendarConnection.findUnique({
-          where: { userId },
-        });
+        const [connectionResult, userResult] = await Promise.allSettled([
+          prisma.googleCalendarConnection.findUnique({ where: { userId } }),
+          prisma.user.findUnique({ where: { id: userId }, select: { id: true } }),
+        ]);
+        if (connectionResult.status === "rejected") throw connectionResult.reason;
         lease.assertOwned();
+        let connection = connectionResult.value;
         if (!connection) return true;
-        const user = await prisma.user.findUnique({
-          where: { id: userId },
-          select: { id: true },
-        });
-        lease.assertOwned();
-        if (!user && !connection.disconnectRequestedAt) {
+        if (userResult.status === "rejected") throw userResult.reason;
+        if (!userResult.value && !connection.disconnectRequestedAt) {
           connection = await prisma.googleCalendarConnection.update({
             where: { userId },
             data: {
@@ -353,7 +346,7 @@ async function processConnection(
           const disconnectRequestedAt = connection.disconnectRequestedAt;
           if (disconnectRequestedAt) {
             await revokeAndDeleteDisconnectedConnection(
-              { ...connection, disconnectRequestedAt },
+              { ...connection, disconnectRequestedAt } as typeof connection & DisconnectedConnection,
               lease,
             );
           }
@@ -368,7 +361,7 @@ async function processConnection(
           const disconnectRequestedAt = connection.disconnectRequestedAt;
           if (disconnectRequestedAt) {
             await revokeAndDeleteDisconnectedConnection(
-              { ...connection, disconnectRequestedAt },
+              { ...connection, disconnectRequestedAt } as typeof connection & DisconnectedConnection,
               lease,
             );
             return true;
@@ -404,9 +397,9 @@ async function processConnection(
           }
         }
         if (connection.cleanupPending || connection.disconnectRequestedAt) {
-          await cleanupConnection(connection, accessToken, lease);
+          await cleanupConnection(connection as typeof connection & CleanupIdentity, accessToken, lease);
         } else if (connection.syncEnabled) {
-          await syncConnection(connection, accessToken, lease);
+          await syncConnection(connection as typeof connection & SyncTarget, accessToken, lease);
         }
         return true;
       } catch (error) {
@@ -453,7 +446,7 @@ export async function sweepGoogleCalendarConnections({
   for (const connection of connections) {
     if (deadlineAt && Date.now() >= deadlineAt) break;
     try {
-      if (await processConnection(connection.userId, deadlineAt)) {
+      if (await processConnection(connection.userId as UserId, deadlineAt)) {
         processed += 1;
         if (processed >= CONNECTIONS_PER_SWEEP) break;
       }

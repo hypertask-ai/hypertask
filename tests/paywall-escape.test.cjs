@@ -2,11 +2,13 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loader } = require("./helpers/htpr-7260-ui.cjs");
 const { NextResponse } = require("next/server");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 test("force-signout expires every browser authentication cookie", async () => {
   const load = loader({
     "next/server": { NextResponse },
-    "@/lib/auth/sessionRevocation": { revokeSessionToken: async () => {} },
+    "@/lib/auth/sessionRevocation": { revokeSessionToken: async () => true },
+    "@/lib/flags": stubFlags({}),
     "@/lib/auth/betterAuth": { auth: { api: { signOut: async () => NextResponse.json({ success: true }) } } },
   });
   const names = ["ht_session", "nookies_user", "better-auth.session_token", "__Secure-better-auth.session_token_multi-fixture", "better-auth.session_data.0"];

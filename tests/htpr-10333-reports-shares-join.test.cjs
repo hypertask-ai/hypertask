@@ -102,7 +102,7 @@ test("share getProject uses joined loading and overlaps boardDefaultShowsSubtask
   assert.equal(calls.project[0].relationLoadStrategy, "join");
 });
 
-test("getSharedTaskInfo joins relations and checkIfBoardMember slims selects", async () => {
+test("getSharedTaskInfo and checkIfBoardMember join relations with slim selects", async () => {
   let sharedArgs;
   const { getSharedTaskInfo } = loadSharedTask({
     taskSharing: {
@@ -120,21 +120,26 @@ test("getSharedTaskInfo joins relations and checkIfBoardMember slims selects", a
   assert.equal((await getSharedTaskInfo("s1")).id, "s1");
   assert.equal(sharedArgs.relationLoadStrategy, "join");
 
-  for (const [name, project, member, expected, memberCalls] of [
-    ["owner", { id: 10, ownerId: 7 }, null, 200, 0],
-    ["member", { id: 10, ownerId: 99 }, { id: 3 }, 200, 1],
-    ["non-member", { id: 10, ownerId: 99 }, null, 201, 1],
-    ["missing", null, null, 400, 0],
+  for (const [name, project, expected] of [
+    ["owner", { id: 10, ownerId: 7, members: [] }, 200],
+    ["member", { id: 10, ownerId: 99, members: [{ id: 3 }] }, 200],
+    ["non-member", { id: 10, ownerId: 99, members: [] }, 201],
+    ["missing", null, 400],
   ]) {
     const calls = { project: [], member: [] };
     const { checkIfBoardMember } = loadSharedTask({
       project: { findFirst: async (args) => { calls.project.push(args); return project; } },
-      member: { findFirst: async (args) => { calls.member.push(args); return member; } },
+      member: { findFirst: async (args) => { calls.member.push(args); return null; } },
     });
     assert.equal(await checkIfBoardMember(7, 10), expected, name);
-    assert.deepEqual(calls.project[0].select, { id: true, ownerId: true }, name);
+    assert.equal(calls.project.length, 1, name);
+    assert.equal(calls.project[0].relationLoadStrategy, "join", name);
+    assert.deepEqual(calls.project[0].select, {
+      id: true,
+      ownerId: true,
+      members: { where: { userId: 7, agentId: null }, select: { id: true }, take: 1 },
+    }, name);
     assert.equal(calls.project[0].include, undefined, name);
-    assert.equal(calls.member.length, memberCalls, name);
-    if (memberCalls) assert.deepEqual(calls.member[0].select, { id: true }, name);
+    assert.equal(calls.member.length, 0, name);
   }
 });

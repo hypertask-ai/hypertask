@@ -138,11 +138,11 @@ export const ADD_FIELD_EVENT = "task-add-field";
 export const ADD_FIELD_COMMAND_PREFIX = "addField:";
 
 export interface AddFieldEventDetail {
-  taskId: TaskId | number;
+  taskId: TaskId;
   key: string;
 }
 
 export interface AddFieldPalettePayload {
-  taskId: TaskId | number;
+  taskId: TaskId;
   options: AddFieldOption[];
 }

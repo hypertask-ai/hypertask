@@ -1,40 +1,14 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const Module = require("node:module");
 const { Readable } = require("node:stream");
-const ts = require("typescript");
-
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 process.env.SESSION_SECRET ||= "upload-session-test-secret";
 
-const root = path.resolve(__dirname, "..");
-const jiti = require("jiti")(__filename, {
-  interopDefault: true,
-  alias: {
-    "@": path.join(root, "src"),
-  },
-});
-
-const { signSession, SESSION_COOKIE } = jiti(
-  path.join(root, "src/lib/auth/session.ts")
+const { signSession, SESSION_COOKIE } = loadModule("src/lib/auth/session.ts");
+const { verifyTaskAttachmentLinkReceipt } = loadModule(
+  "src/lib/storage/uploadGrant.ts",
 );
-const { verifyTaskAttachmentLinkReceipt } = jiti(
-  path.join(root, "src/lib/storage/uploadGrant.ts")
-);
-
-const source = fs.readFileSync(
-  path.join(root, "src/pages/api/tasks/n8nUpload.ts"),
-  "utf8"
-);
-const javascript = ts.transpileModule(source, {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
 
 const UPLOADED_URL = "https://files.hypertask.app/tasks/attachments/x_t.txt";
 
@@ -63,28 +37,8 @@ function loadRoute(sessionUser = null) {
     },
   };
 
-  const resolve = (request) => {
-    if (stubs[request]) return stubs[request];
-    if (request.startsWith("@/")) {
-      return jiti(path.join(root, "src", request.slice(2)));
-    }
-    return require(request);
-  };
-
-  const originalLoad = Module._load;
-  Module._load = (request, parent, isMain) =>
-    stubs[request] ?? originalLoad(request, parent, isMain);
-  try {
-    const mod = { exports: {} };
-    new Function("module", "exports", "require", javascript)(
-      mod,
-      mod.exports,
-      resolve
-    );
-    return { route: mod.exports, uploaded, seenHeaders };
-  } finally {
-    Module._load = originalLoad;
-  }
+  const route = loadModule("src/pages/api/tasks/n8nUpload.ts", stubs);
+  return { route, uploaded, seenHeaders };
 }
 
 function responseRecorder() {
@@ -193,8 +147,6 @@ test("buffered uploads return a receipt with the actual uploaded size", async ()
   });
 });
 
-let finalizeLoadId = 0;
-
 function loadFinalizeRoute({ linked = false } = {}) {
   const deleted = [];
   const linkCalls = [];
@@ -260,46 +212,14 @@ function loadFinalizeRoute({ linked = false } = {}) {
       },
     },
   };
-  for (const [request, exports] of Object.entries(stubs)) {
-    const filename = path.join(root, "src", `${request.slice(2)}.ts`);
-    require.cache[filename] = {
-      id: filename,
-      filename,
-      loaded: true,
-      exports,
-    };
-  }
-  const originalLoad = Module._load;
-  Module._load = (request, parent, isMain) =>
-    stubs[request] ?? originalLoad(request, parent, isMain);
-  try {
-    for (const file of [
-      "src/app/api/tasks/uploadFinalize/route.ts",
-      "src/lib/api/task-writes/upload-finalize.ts",
-    ]) {
-      delete require.cache[path.join(root, file)];
-    }
-    const load = require("jiti")(
-      path.join(root, `tests/upload-finalize-${++finalizeLoadId}.cjs`),
-      {
-        interopDefault: true,
-        alias: {
-          "@": path.join(root, "src"),
-        },
-        cache: false,
-      },
-    );
-    const { POST } = load(path.join(root, "src/app/api/tasks/uploadFinalize/route.ts"));
-    const route = { default: async ({ method, body }, res) => {
-      const response = await POST(new Request("https://example.invalid/api/tasks/uploadFinalize", {
-        method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
-      }));
-      res.status(response.status).json(await response.json());
-    } };
-    return { route, deleted, linkCalls };
-  } finally {
-    Module._load = originalLoad;
-  }
+  const { POST } = loadModule("src/app/api/tasks/uploadFinalize/route.ts", stubs);
+  const route = { default: async ({ method, body }, res) => {
+    const response = await POST(new Request("https://example.invalid/api/tasks/uploadFinalize", {
+      method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    }));
+    res.status(response.status).json(await response.json());
+  } };
+  return { route, deleted, linkCalls };
 }
 
 function finalizeRequest(action) {

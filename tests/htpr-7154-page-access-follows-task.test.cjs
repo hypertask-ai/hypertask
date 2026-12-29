@@ -224,7 +224,7 @@ test('moving a task synchronizes pages for its entire subtask tree inside each t
     '@/utils/controllers/getMemberAndOwnerForBoard': { __esModule: true, default: async () => [7] },
     '@/utils/generateRank': { __esModule: true, default: () => 'rank' },
     './getNextUniqueTaskIndex': { getNextUniqueTaskIndex: async () => 1 },
-    '@/pages/api/queues/duedateQueue': { cancelDueDateJob: async () => {}, scheduleDueDateJob: async () => {} },
+    '@/utils/controllers/tasks/duedateQueue': { cancelDueDateJob: async () => {}, scheduleDueDateJob: async () => {} },
     'date-fns': { subMinutes: (date) => date },
     '@/utils/controllers/tasks/single': { updateTaskSingle: async (data, _user, _agent, options) => {
       const before = tasks.find((task) => task.id === data.id);

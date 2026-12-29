@@ -6,6 +6,7 @@ import ConfirmDialog from "@/components/Modals/Common Modals/ConfirmDialog";
 import {
   taskDescriptionRestoreRoute,
 } from "@/lib/constants/APIRouteConstants";
+import type { TaskId } from "@/lib/ids";
 import { postJson } from "@/lib/httpClient";
 import { History, RotateCcw, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -54,7 +55,7 @@ const TaskDescriptionHistoryModal = ({ taskId, onClose, onRestored }: Props) => 
     setLoading(true);
     const loadVersions = async () => {
       try {
-        const response = (await getDescriptionVersions(taskId, controller.signal)).data;
+        const response = (await getDescriptionVersions(taskId as TaskId, controller.signal)).data;
         if (controller.signal.aborted) return;
         setData(response);
         setSelectedId(response.versions[0]?.id ?? null);
@@ -77,7 +78,7 @@ const TaskDescriptionHistoryModal = ({ taskId, onClose, onRestored }: Props) => 
     setRestoring(true);
     try {
       await postJson(
-        taskDescriptionRestoreRoute(String(taskId)),
+        taskDescriptionRestoreRoute(String(taskId) as `${TaskId}`),
         { version_id: selected.id },
       );
       onRestored?.();

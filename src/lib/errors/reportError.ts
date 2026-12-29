@@ -1,4 +1,5 @@
-import type { ProjectId, TeamId, UserId } from "@/lib/ids";
+import type { Team } from "@prisma/client";
+import type { ProjectId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
 import { createTask, validateProjectAccess } from "@/lib/mcp/tasks/services";
@@ -26,8 +27,8 @@ export type ErrorReport = {
   stack?: string;
   url?: string;
   source: "client" | "server" | "handled";
-  userId?: UserId | string | number | null;
-  teamId?: TeamId | string | number | null;
+  userId?: UserId | null;
+  teamId?: Team["id"] | null;
   sessionId?: string | null;
   extra?: Record<string, string | number | boolean | null>;
   minimumOccurrences?: number;
@@ -88,7 +89,7 @@ function ticketDescription(report: ErrorReport, firstSeen: string) {
   );
 }
 
-async function getBoardTarget(projectId: ProjectId | number, userId: UserId | number) {
+async function getBoardTarget(projectId: ProjectId, userId: UserId) {
   const configuredSectionTitle = process.env.ERROR_BOARD_SECTION_TITLE?.trim();
 
   const projectResult = await validateProjectAccess(projectId, userId);
@@ -105,7 +106,7 @@ async function getBoardTarget(projectId: ProjectId | number, userId: UserId | nu
       section_title: true,
     },
   });
-  const section = selectErrorBoardSection(projectId, sections, configuredSectionTitle);
+  const section = selectErrorBoardSection(projectId, sections as Parameters<typeof selectErrorBoardSection>[1], configuredSectionTitle);
 
   const projectUniqueIdentifier = projectResult.project.uniqueIdentifier;
   if (!projectUniqueIdentifier)
@@ -210,8 +211,8 @@ async function reportErrorTicket(report: ErrorReport) {
       return;
     }
 
-    const projectId = positiveEnvInt("ERROR_BOARD_PROJECT_ID", 1534);
-    const userId = positiveEnvInt("ERROR_REPORTER_USER_ID", 6);
+    const projectId = positiveEnvInt("ERROR_BOARD_PROJECT_ID", 1534) as ProjectId;
+    const userId = positiveEnvInt("ERROR_REPORTER_USER_ID", 6) as UserId;
     const target = await getBoardTarget(projectId, userId);
     const firstSeen = new Date().toISOString();
     trace("creating", {

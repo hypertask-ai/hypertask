@@ -77,7 +77,7 @@ test("aiProviderSettings GET overlaps context and owner lookups for members and 
 test("aiFeatureModels GET overlaps custom endpoint and default context lookups", async () => {
   const probe = overlapProbe();
   const results = [];
-  const route = loadModule("src/pages/api/teams/aiFeatureModels.ts", {
+  const route = loadModule("src/app/api/teams/aiFeatureModels/route.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
     "@/lib/prisma": { default: { user: { findUnique: async () => ({ id: 7, accountId: "acct" }) } } },
     "@/app/api/ai/_lib/planGate": { haiku55ModelEnabled: async () => true },
@@ -90,7 +90,7 @@ test("aiFeatureModels GET overlaps custom endpoint and default context lookups",
     "@/utils/controllers/projects/getAllIncludes": {},
   });
   const { state, res } = responseRecorder();
-  await route.default({ method: "GET", headers: {}, query: { teamId: "team" } }, res);
+  await asPagesHandler(route)({ method: "GET", headers: {}, query: { teamId: "team" } }, res);
   assert.equal(state.status, 200);
   assert.deepEqual(results.map(([, count]) => count), [2, 2]);
 });

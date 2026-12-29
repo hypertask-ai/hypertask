@@ -408,8 +408,8 @@ test("small source changes select fewer than 500 tests without an opaque baselin
 
 test("flag definition changes still reach shared module-loader hosts", async () => {
   const { reaches } = await import(scriptUrl);
-  const changed = "src/lib/flags/definitions/htpr-10317-guest-cleanup-trashed-rows.ts";
-  const host = "tests/htpr-10317-guest-cleanup-flag.test.cjs";
+  const changed = "src/lib/flags/definitions/htpr-10572-stripe-request-id-prefix.ts";
+  const host = "tests/htpr-10572-stripe-request-prefix-flag.test.cjs";
   const result = reaches(host, [changed]);
   assert.notEqual(result, null);
   assert.ok(result.hit.has(changed) || result.weak.has(changed));

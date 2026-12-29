@@ -5,7 +5,7 @@ import { fetchTaskDetailMeta, shouldRefetchDetailOnMount } from "@/lib/taskDetai
 import type { TaskDetailMeta } from "@/utils/api/global/apiHelpers/getTaskDetailMeta";
 import type { TaskId } from "@/lib/ids";
 
-export function useTaskDetailMetaField(field: keyof TaskDetailMeta, queryKey: any, taskId: TaskId | number | null, queryFn: () => Promise<any>, initialData?: any) {
+export function useTaskDetailMetaField(field: keyof TaskDetailMeta, queryKey: any, taskId: TaskId | null, queryFn: () => Promise<any>, initialData?: any) {
   const queryClient = useQueryClient();
   const { authenticatedUserId } = useAuth();
   const dedupe = !!authenticatedUserId;
@@ -15,7 +15,7 @@ export function useTaskDetailMetaField(field: keyof TaskDetailMeta, queryKey: an
     queryKey,
     queryFn: dedupe ? async () => {
       const refresh = (queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0) > 0;
-      const meta = await fetchTaskDetailMeta(queryClient, taskId!, refresh);
+      const meta = await fetchTaskDetailMeta(queryClient, taskId as TaskId, refresh);
       return meta[field];
     } : queryFn,
     initialData: dedupe ? (serverSeed ? initialData : undefined) : initialData ?? (field === "priority" ? null : []),

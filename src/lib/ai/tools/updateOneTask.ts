@@ -8,13 +8,14 @@ import generateRank from "@/utils/generateRank";
 import { updateTaskSingle } from "@/utils/controllers/tasks/single";
 import sendNotificationForTask from "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove";
 import createArchiveActivity from "@/utils/controllers/activities/createArchiveActivity";
-import { cancelDueDateJob, scheduleDueDateJob } from "@/pages/api/queues/duedateQueue";
+import { cancelDueDateJob, scheduleDueDateJob } from "@/utils/controllers/tasks/duedateQueue";
 import createTaskDueDateActivity from "@/utils/controllers/activities/createTaskDueDateActivity";
 import { setTaskLabels, mutateTaskLabels } from "@/lib/mcp/tasks/services";
 import { taskDetailInclude } from "@/lib/mcp/tasks/mappers";
 import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server";
 import { buildMcpTaskUrl } from "@/lib/mcp/boards/links";
 
+import type { ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import { ResolveTaskForToolResult, resolveTaskForTool } from "@/lib/ai/tools/execution";
 import { buildActivityUser, applyPriorityUpdate, applyEstimateUpdate, sanitizeForJson, mapTaskToDetail } from "@/lib/ai/tools/helpers";
 
@@ -60,34 +61,28 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
       ? { expectedTitle: provisional.title, expectedDescription: provisional.description, expectedProjectId: provisional.projectId, expectedStatus: "Normal" }
       : undefined);
 
-    let sectionTarget: { id: number; section_title: string } | null = null;
-    let sectionWarning: string | undefined;
-    if (input.section !== undefined) {
-      const sectionWhere =
-        typeof input.section === "number"
-          ? { id: input.section, projectId: task.projectId, deleted: false }
-          : {
-            projectId: task.projectId,
-            section_title: input.section,
-            deleted: false,
-          };
-      sectionTarget = await prisma.section.findFirst({
-        where: sectionWhere,
-        select: { id: true, section_title: true },
+    const settledValue = <T,>(result: PromiseSettledResult<T>): T => {
+      if (result.status === "rejected") throw result.reason;
+      return result.value;
+    };
+    const loadLastTaskRank = (sectionId: SectionId) =>
+      prisma.task.findFirst({
+        where: { sectionId, projectId: task.projectId, status: "Normal" },
+        orderBy: { ranking: "desc" },
+        select: { ranking: true },
       });
-      if (!sectionTarget) {
-        if (hasNonSectionUpdate) {
-          sectionWarning = `Section "${input.section}" not found on this board -- section unchanged; other fields updated.`;
-        } else {
-          return {
-            success: false,
-            error: `Section "${input.section}" not found in this task's board. Cross-board moves aren't supported here.`,
-          };
-        }
-      }
-    }
+    const sectionWhere =
+      typeof input.section === "number"
+        ? { id: input.section, projectId: task.projectId, deleted: false }
+        : { projectId: task.projectId, section_title: input.section, deleted: false };
 
-    const [userObj, oldTask] = await Promise.all([
+    const [sectionRead, userRead, oldTaskRead, earlyLastTaskRead] = await Promise.allSettled([
+      input.section !== undefined
+        ? prisma.section.findFirst({
+          where: sectionWhere,
+          select: { id: true, section_title: true },
+        })
+        : Promise.resolve(null),
       prisma.user.findUnique({
         where: { id: user.id },
         select: { id: true, email: true, displayName: true, photoURL: true },
@@ -96,7 +91,24 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
         where: { id: task.id },
         select: { section: true, sectionId: true, status: true, dueDate: true },
       }),
+      typeof input.section === "number" ? loadLastTaskRank(input.section as SectionId) : Promise.resolve(null),
     ]);
+
+    const sectionTarget = settledValue(sectionRead);
+    let sectionWarning: string | undefined;
+    if (input.section !== undefined && !sectionTarget) {
+      if (hasNonSectionUpdate) {
+        sectionWarning = `Section "${input.section}" not found on this board -- section unchanged; other fields updated.`;
+      } else {
+        return {
+          success: false,
+          error: `Section "${input.section}" not found in this task's board. Cross-board moves aren't supported here.`,
+        };
+      }
+    }
+
+    const userObj = settledValue(userRead);
+    const oldTask = settledValue(oldTaskRead);
     if (!userObj) return { success: false, error: "User not found" };
     if (!oldTask) return { success: false, error: "Task not found" };
     const activityUser = buildActivityUser(userObj);
@@ -121,15 +133,9 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
       patch.archivedAt = input.status === "Archive" ? new Date() : null;
     }
     if (sectionTarget) {
-      const lastTask = await prisma.task.findFirst({
-        where: {
-          sectionId: sectionTarget.id,
-          projectId: task.projectId,
-          status: "Normal",
-        },
-        orderBy: { ranking: "desc" },
-        select: { ranking: true },
-      });
+      const lastTask = typeof input.section === "number"
+        ? settledValue(earlyLastTaskRead)
+        : await loadLastTaskRank(sectionTarget.id as SectionId);
       patch.sectionId = sectionTarget.id;
       patch.section = sectionTarget.section_title;
       patch.ranking = generateRank(lastTask?.ranking, undefined);
@@ -169,57 +175,45 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
     }
 
     if (input.status !== undefined && oldTask.status !== input.status) {
-      await createArchiveActivity({
-        taskId: task.id,
-        fromUserId: user.id,
-        fromUserDisplayName: userObj.displayName ?? "",
-        fromUser: activityUser,
-        newStatus: input.status,
-      });
-      if (input.status === "Archive") {
-        await cancelDueDateJob(task.id, task.projectId);
-      }
-      await sendNotificationForTask(
-        user.id,
-        "TaskArchived",
-        task.id,
-        task.projectId,
-        undefined
-      );
+      await Promise.all([
+        createArchiveActivity({
+          taskId: task.id,
+          fromUserId: user.id,
+          fromUserDisplayName: userObj.displayName ?? "",
+          fromUser: activityUser,
+          newStatus: input.status,
+        }),
+        input.status === "Archive" ? cancelDueDateJob(task.id, task.projectId) : undefined,
+        sendNotificationForTask(user.id, "TaskArchived", task.id, task.projectId, undefined),
+      ]);
     }
 
     if (dueDateValue !== undefined) {
       const dueDateChanged =
         (oldTask.dueDate?.getTime() ?? null) !== (dueDateValue?.getTime() ?? null);
       if (dueDateChanged) {
-        await createTaskDueDateActivity({
-          userObj: activityUser,
-          taskId: task.id,
-          toDueDate: dueDateValue ?? undefined,
-          fromDueDate: oldTask.dueDate ?? undefined,
-        });
-        await cancelDueDateJob(task.id, task.projectId);
-        if (dueDateValue) {
-          await scheduleDueDateJob(
-            { taskId: task.id, projectId: task.projectId },
+        await Promise.all([
+          createTaskDueDateActivity({
+            userObj: activityUser,
+            taskId: task.id,
+            toDueDate: dueDateValue ?? undefined,
+            fromDueDate: oldTask.dueDate ?? undefined,
+          }),
+          cancelDueDateJob(task.id, task.projectId).then(() =>
             dueDateValue
-          );
-        }
-        await sendNotificationForTask(
-          user.id,
-          "TaskDueDate",
-          task.id,
-          task.projectId,
-          undefined
-        );
+              ? scheduleDueDateJob({ taskId: task.id, projectId: task.projectId }, dueDateValue)
+              : undefined
+          ),
+          sendNotificationForTask(user.id, "TaskDueDate", task.id, task.projectId, undefined),
+        ]);
       }
     }
 
     if (input.priority !== undefined) {
       const priorityResult = await applyPriorityUpdate(
-        task.id,
+        task.id as TaskId,
         input.priority,
-        user.id,
+        user.id as UserId,
         activityUser,
         { onlyIfUnchangedDefault: guards !== undefined },
       );
@@ -230,9 +224,9 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
 
     if (input.estimate !== undefined) {
       const estimateResult = await applyEstimateUpdate(
-        task.id,
+        task.id as TaskId,
         input.estimate,
-        user.id,
+        user.id as UserId,
         activityUser,
         { onlyIfUnchangedDefault: guards !== undefined },
       );
@@ -248,12 +242,12 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
       photoURL: userObj.photoURL,
     };
     if (input.labels !== undefined) {
-      await setTaskLabels(task.id, task.projectId, input.labels, labelActor);
+      await setTaskLabels(task.id as TaskId, task.projectId as ProjectId, input.labels, labelActor);
     }
     if (input.add_labels !== undefined || input.remove_labels !== undefined) {
       await mutateTaskLabels(
-        task.id,
-        task.projectId,
+        task.id as TaskId,
+        task.projectId as ProjectId,
         { add: input.add_labels, remove: input.remove_labels, ...(guards ? { onlyIfUnedited: true } : {}) },
         labelActor
       );
@@ -262,26 +256,26 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
     const finalTask = await prisma.task.findUnique({
       where: { id: task.id },
       relationLoadStrategy: "join",
-      include: taskDetailInclude(user.id),
+      include: taskDetailInclude(user.id as UserId),
     });
     if (!finalTask) {
       return { success: false, error: "Task updated but could not be retrieved" };
     }
 
-    void broadcastBoardChange(finalTask.projectId, { originUserId: user.id });
-    void broadcastTaskChange(finalTask.id, { originUserId: user.id });
+    void broadcastBoardChange(finalTask.projectId as ProjectId, { originUserId: user.id as UserId });
+    void broadcastTaskChange(finalTask.id as TaskId, { originUserId: user.id as UserId });
 
     if (context.provisionalTickets?.has(task.id)) {
       context.provisionalTickets.set(task.id, {
         title: finalTask.title,
         description: finalTask.description_?.content ?? "",
-        projectId: finalTask.projectId,
+        projectId: finalTask.projectId as ProjectId,
       });
     }
 
     return sanitizeForJson({
       success: true,
-      task: mapTaskToDetail(finalTask, user.id),
+      task: mapTaskToDetail(finalTask, user.id as UserId),
       url: buildMcpTaskUrl(finalTask.projectId, finalTask.uniqueIndex),
       ...(sectionWarning ? { warning: sectionWarning } : {}),
     });

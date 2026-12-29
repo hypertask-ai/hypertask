@@ -6,9 +6,8 @@ import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG } from "@/lib/flags/definitions/htpr-6542-team-scoped-management-keys";
 import { HTPR_7552_AGENT_CODE_SIGNIN_FLAG } from "@/lib/flags/definitions/htpr-7552-agent-code-signin";
 import { HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG } from "@/lib/flags/definitions/htpr-9955-headless-agent-login";
-import { HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG } from "@/lib/flags/definitions/htpr-10287-device-login-unpin";
-import { getManagementKeyTeam } from "@/lib/mcp/managementKeyTeamScope";
 import { encryptSecret, decryptSecret } from "@/lib/crypto/byokCipher";
+import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 import { agentTokenCredentialFields, createMcpToken, verifyMcpJwtToken, MCP_TOKEN_ISSUED_AT_MS_CLAIM } from "@/lib/mcp/auth/verifyJwt";
 import { enqueueBoardCreated, processAnalyticsIntentSoon } from "@/lib/telemetry/savedWork";
 import { starterBoardSections, createProjectViewAndCreateDefault } from "@/utils/controllers/projects/create";
@@ -42,7 +41,7 @@ function equal(left: string | null, right: string): boolean {
   return left !== null && left.length === right.length && timingSafeEqual(Buffer.from(left), Buffer.from(right));
 }
 
-export async function requireDevicePairingEnabled(ownerId: UserId | number): Promise<void> {
+export async function requireDevicePairingEnabled(ownerId: UserId): Promise<void> {
   if (!await isFeatureEnabled(HTPR_7552_AGENT_CODE_SIGNIN_FLAG, ownerId)) {
     throw new DevicePairingError("access_denied", 403);
   }
@@ -50,7 +49,7 @@ export async function requireDevicePairingEnabled(ownerId: UserId | number): Pro
 
 async function requireFlowEnabled(flow: Pick<DevicePairing, "ownerId" | "browserHash">): Promise<number> {
   if (flow.ownerId === null) throw new DevicePairingError("invalid_grant");
-  if (flow.browserHash !== null) await requireDevicePairingEnabled(flow.ownerId);
+  if (flow.browserHash !== null) await requireDevicePairingEnabled(flow.ownerId as UserId);
   else if (!await isFeatureEnabled(HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG, flow.ownerId)) throw new DevicePairingError("access_denied", 403);
   return flow.ownerId;
 }
@@ -60,7 +59,7 @@ function assertUnexpired(flow: DevicePairing, now: Date): void {
   if (flow.state === "DENIED") throw new DevicePairingError("access_denied", 403);
 }
 
-export async function startDevicePairing(ownerId: UserId | number, browserSecret: string) {
+export async function startDevicePairing(ownerId: UserId, browserSecret: string) {
   await requireDevicePairingEnabled(ownerId);
   const bytes = randomBytes(8);
   const rawCode = Array.from(bytes, byte => ALPHABET[byte & 31]).join("");
@@ -77,7 +76,7 @@ export async function startDevicePairing(ownerId: UserId | number, browserSecret
   return { id: flow.id, code, expiresAt: flow.expiresAt, interval: 5 };
 }
 
-export async function ownedDevicePairing(ownerId: UserId | number, browserSecret: string, flowId: string) {
+export async function ownedDevicePairing(ownerId: UserId, browserSecret: string, flowId: string) {
   const flow = await prisma.devicePairing.findFirst({
     where: { id: flowId, ownerId, browserHash: deviceHash(browserSecret) },
   });
@@ -137,7 +136,7 @@ export async function requestDevicePairing(input: { claimant: string; challenge:
   return { id: flow.id, expiresAt: flow.expiresAt, interval: 5 };
 }
 
-function approvableBoardWhere(userId: UserId | number): Prisma.ProjectWhereInput {
+function approvableBoardWhere(userId: UserId): Prisma.ProjectWhereInput {
   return {
     status: "Normal",
     team: { is: { OR: [{ googleAccount: { is: { userId } } }, { members: { some: { userId, status: "Accepted" } } }] } },
@@ -145,13 +144,13 @@ function approvableBoardWhere(userId: UserId | number): Prisma.ProjectWhereInput
   };
 }
 
-async function requestedDevicePairing(userId: UserId | number, flowId: string) {
+async function requestedDevicePairing(userId: UserId, flowId: string) {
   const flow = await prisma.devicePairing.findFirst({ where: { id: flowId, browserHash: null } });
   if (!flow || flow.ownerId !== null && flow.ownerId !== userId) throw new DevicePairingError("invalid_grant");
   return flow;
 }
 
-export async function requestedDevicePairingStatus(userId: UserId | number, flowId: string) {
+export async function requestedDevicePairingStatus(userId: UserId, flowId: string) {
   const flow = await requestedDevicePairing(userId, flowId);
   const boards = await prisma.project.findMany({
     where: approvableBoardWhere(userId), select: { id: true, title: true, name: true }, orderBy: [{ title: "asc" }, { id: "asc" }], take: 200,
@@ -159,7 +158,7 @@ export async function requestedDevicePairingStatus(userId: UserId | number, flow
   return { ...devicePairingStatus(flow), boards: boards.map(board => ({ id: board.id, title: board.title || board.name })) };
 }
 
-async function createStarterBoard(tx: Prisma.TransactionClient, ownerId: UserId | number, stripeCustomerId: string | null) {
+async function createStarterBoard(tx: Prisma.TransactionClient, ownerId: UserId, stripeCustomerId: string | null) {
   const account = await tx.googleAccount.findFirst({ where: { userId: ownerId } }) ??
     await tx.googleAccount.create({ data: { userId: ownerId, stripe_customer_id: stripeCustomerId ?? "" } });
   const team = await tx.team.create({
@@ -175,18 +174,13 @@ async function createStarterBoard(tx: Prisma.TransactionClient, ownerId: UserId 
   return { board, team, analyticsKey };
 }
 
-type BoardChoice = { projectId?: ProjectId | number; agentName?: string };
+type BoardChoice = { projectId?: ProjectId; agentName?: string };
 
-export async function devicePairingTeamScope(ownerId: UserId | number, teamId: TeamId | string, tx: Pick<typeof prisma, "team">) {
-  if (!await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, ownerId)) {
-    const grant = await getManagementKeyTeam(ownerId, teamId, tx);
-    if (!grant) throw new DevicePairingError("access_denied", 403);
-    return { teamId: grant.id, accessBinding: grant.accessBinding };
-  }
+export async function devicePairingTeamScope(ownerId: UserId, teamId: TeamId, tx: Pick<typeof prisma, "team">): Promise<AgentTokenTeamScope | null> {
   return null;
 }
 
-export async function approveDevicePairing(ownerId: UserId | number, browserSecret: string | null, flowId: string, choice: BoardChoice = {}) {
+export async function approveDevicePairing(ownerId: UserId, browserSecret: string | null, flowId: string, choice: BoardChoice = {}) {
   const existing = browserSecret === null ? await requestedDevicePairing(ownerId, flowId) : await ownedDevicePairing(ownerId, browserSecret, flowId);
   assertUnexpired(existing, new Date());
   if (["APPROVED", "DELIVERED", "CONNECTED"].includes(existing.state)) return devicePairingStatus(existing);
@@ -210,7 +204,7 @@ export async function approveDevicePairing(ownerId: UserId | number, browserSecr
     const { board, team, analyticsKey } = chosen?.teamId
       ? { board: chosen, team: { id: chosen.teamId }, analyticsKey: null }
       : await createStarterBoard(tx, ownerId, user.stripe_customer_id);
-    const teamScope = await devicePairingTeamScope(ownerId, team.id, tx as unknown as Pick<typeof prisma, "team">);
+    const teamScope = await devicePairingTeamScope(ownerId, team.id as TeamId, tx as unknown as Pick<typeof prisma, "team">);
     const agent = await tx.agent.create({
       data: {
         devicePairingId: flowId, userId: ownerId, displayName: agentName, permissions: { role: "write" },
@@ -220,7 +214,7 @@ export async function approveDevicePairing(ownerId: UserId | number, browserSecr
       },
       select: { id: true },
     });
-    const credential = createMcpToken(ownerId, user.email, undefined, agent.id, teamScope ?? undefined);
+    const credential = createMcpToken(ownerId, user.email, undefined, agent.id as AgentId, teamScope ?? undefined);
     const fields = agentTokenCredentialFields(credential);
     await tx.agent.update({ where: { id: agent.id }, data: { ...fields, mcpTokenExpiresAt: null } });
     const updated = await tx.devicePairing.update({
@@ -234,7 +228,7 @@ export async function approveDevicePairing(ownerId: UserId | number, browserSecr
   return devicePairingStatus(flow.updated);
 }
 
-export async function denyDevicePairing(ownerId: UserId | number, browserSecret: string | null, flowId: string) {
+export async function denyDevicePairing(ownerId: UserId, browserSecret: string | null, flowId: string) {
   const owned = browserSecret === null ? await requestedDevicePairing(ownerId, flowId) : await ownedDevicePairing(ownerId, browserSecret, flowId);
   await prisma.$transaction(async tx => {
     const updated = await tx.devicePairing.updateMany({
@@ -290,7 +284,7 @@ export async function deliverDeviceCredential(flowId: string, claimant: string, 
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
-export async function acknowledgeDevicePairing(agentId: AgentId | string, generation: string) {
+export async function acknowledgeDevicePairing(agentId: AgentId, generation: string) {
   await prisma.$transaction(async tx => {
     const changed = await tx.devicePairing.updateMany({
       where: { agentId, tokenGeneration: generation, state: "DELIVERED" },

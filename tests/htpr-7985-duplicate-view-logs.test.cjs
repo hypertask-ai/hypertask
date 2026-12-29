@@ -110,7 +110,7 @@ test('unexpected create failure reaches the shared crash reporter', async () => 
   const reports = [];
   await capture(async () => {
     await assert.rejects(pipeline(async () => { throw failure; }, undefined, reports).createView(input),
-      { message: 'database unavailable' });
+      { message: 'Internal server error' });
   });
   assert.equal(reports.length, 1);
   assert.equal(reports[0][1], failure);

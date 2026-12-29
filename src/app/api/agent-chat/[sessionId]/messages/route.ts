@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { agentChatContextPayload } from "@/lib/agents/chatContext";
@@ -15,7 +16,6 @@ import {
 } from "@/lib/agents/chatAccess";
 import { broadcastChatSession } from "@/lib/agents/chatBroadcast";
 import { buildAgentChatBrief } from "@/lib/agents/chatBrief";
-import type { AgentWebhookChatBrief } from "@/lib/agentWebhooks/events";
 import { AGENT_CHAT_ADHD_REPLY_GUIDANCE } from "@/lib/flags/keys";
 import { agentChatDeliveryMode, retainUndeliveredAgentChat } from "@/lib/agents/chatAvailability";
 import { defaultContextSchema } from "@/lib/ai/chatStream/request";
@@ -25,13 +25,18 @@ export const runtime = "nodejs";
 
 const MAX_MESSAGE_LENGTH = 8000;
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ sessionId: string }> }
 ) {
   try {
     const sessionUser = await getSessionUser(request.headers);
-    const userId = sessionUser?.userId;
+    const userId = sessionUser?.userId as UserId | undefined;
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -124,20 +129,18 @@ export async function POST(
       messageContext = { ...selected, ...(context.surface_path !== undefined ? { surface_path: context.surface_path } : {}) };
     }
 
-    await ensureChatParticipant(session.id, userId);
-
-    const sender = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { displayName: true },
-    });
+    const [, sender, agentBrief] = await Promise.all([
+      ensureChatParticipant(session.id, userId),
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { displayName: true },
+      }),
+      buildAgentChatBrief({ userId, agentId }).catch((error: unknown) => {
+        console.error("Failed to enrich Agent Chat with work context", error);
+        return null;
+      }),
+    ]);
     const senderName = sender?.displayName || "Hypertask user";
-
-    let agentBrief: AgentWebhookChatBrief | null = null;
-    try {
-      agentBrief = await buildAgentChatBrief({ userId, agentId });
-    } catch (error) {
-      console.error("Failed to enrich Agent Chat with work context", error);
-    }
 
     const { message, deliveryIds, pollingChatEnabled } =
       await prisma.$transaction(async (tx) => {
@@ -208,9 +211,12 @@ export async function POST(
       return { message, deliveryIds, pollingChatEnabled };
     });
 
-    await publishAgentWebhookDeliveries(deliveryIds);
-
-    await broadcastChatSession(session.id, [userId]);
+    const [publishResult, broadcastResult] = await Promise.allSettled([
+      publishAgentWebhookDeliveries(deliveryIds),
+      broadcastChatSession(session.id, [userId]),
+    ]);
+    settledValue(publishResult);
+    settledValue(broadcastResult);
 
     return NextResponse.json({
       success: true,

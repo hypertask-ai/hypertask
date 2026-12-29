@@ -77,9 +77,12 @@ export async function createFollowerService(params: {
       return { status: 201, body: "Task owner cannot be added as follower." };
     }
 
+    const joinedThroughAgentBoardMembership =
+      params.userId === undefined && agent != null && agent.userId !== mentionById;
+
     const [assignee, boardAccess, existingFollower] = await Promise.all([
       prisma.assignees.findFirst({ select: { id: true }, where: { userId, taskId, agentId } }),
-      checkIfBoardMember(userId, task.projectId),
+      joinedThroughAgentBoardMembership ? 200 : checkIfBoardMember(userId, task.projectId),
       prisma.follower.findFirst({ select: { id: true }, where: { userId, taskId, agentId } }),
     ]);
 

@@ -33,11 +33,11 @@ export type AiGatewayFeature =
 export type AiProviderOptions = TAiProviderOptions;
 
 export type AiGatewayTags = {
-  teamId?: TeamId | string | null;
-  projectId?: ProjectId | number | null;
-  userId?: UserId | number | null;
-  taskId?: TaskId | number | null;
-  agentId?: AgentId | string | null;
+  teamId?: TeamId | null;
+  projectId?: ProjectId | null;
+  userId?: UserId | null;
+  taskId?: TaskId | null;
+  agentId?: AgentId | null;
 };
 
 export type GatewayTaggedProviderOptions = AiProviderOptions & {
@@ -53,7 +53,7 @@ export type ModelUsageContext = Partial<Pick<AiUsageRecord,
   "userId" | "teamId" | "projectId" | "taskId" | "agentId" | "feature" | "provider" | "promptId" | "promptVersion"
 >> & {
   autoTokenPassModels?: readonly string[];
-  initiatingUserId?: UserId | number | null;
+  initiatingUserId?: UserId | null;
   trustedChatSessionId?: string | null;
   promptCachingEnabled?: Promise<boolean>;
   reasoningFeature?: string | null;

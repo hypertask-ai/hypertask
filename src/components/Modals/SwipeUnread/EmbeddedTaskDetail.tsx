@@ -1,5 +1,6 @@
 "use client";
 
+import type { ProjectId, TaskId } from "@/lib/ids";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import Unauthorized from "@/app/unauthorized/page";
@@ -88,10 +89,10 @@ const EmbeddedTaskDetail = ({
   const currentTaskRef = useRef<ITask | null>(initialTask ?? null);
   const assigneeSnapshotRef = useRef<{ assignees: ITask["assignees"] } | null>(null);
   const taskQuery = useQuery({
-    queryKey: taskDetailReadKey(currentUser?.id, taskId),
+    queryKey: taskDetailReadKey(currentUser?.id, taskId as TaskId),
     queryFn: async ({ signal }) => {
       assigneeSnapshotRef.current = { assignees: currentTaskRef.current?.assignees };
-      return fetchScopedTaskDetail(taskId, projectId, uniqueIndex, signal, { cache: "no-store", credentials: "same-origin" });
+      return fetchScopedTaskDetail(taskId as TaskId, projectId as ProjectId, uniqueIndex, signal, { cache: "no-store", credentials: "same-origin" });
     },
     initialData: initialTask,
     enabled: Boolean(currentUser?.id),

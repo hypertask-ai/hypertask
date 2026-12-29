@@ -7,6 +7,8 @@ import type { ReactNode } from "react";
 import { boardMemoryRoute } from "@/lib/constants/APIRouteConstants";
 import { notifyError } from "@/lib/errors/userError";
 import { getBoardMemory } from "@/lib/api/typedClient";
+import type { ProjectId } from "@/lib/ids";
+import { patchJson } from "@/lib/httpClient";
 
 import SettingsCard from "./SettingsCard";
 import SettingsSectionShell from "./SettingsSectionShell";
@@ -45,18 +47,16 @@ export default function BoardMemorySection() {
     enabled: Boolean(projectId),
     queryKey,
     queryFn: async () => {
-      if (projectId) return (await getBoardMemory(projectId)).data;
+      if (projectId) return (await getBoardMemory(projectId as ProjectId)).data;
       return undefined;
     },
   });
   const toggleMutation = useMutation({
-    mutationFn: async (enabled: boolean) =>
-      (
-        await axios.patch<{ enabled: boolean }>(boardMemoryRoute, {
-          enabled,
-          projectId,
-        })
-      ).data,
+    mutationFn: (enabled: boolean) =>
+      patchJson<{ enabled: boolean }>(boardMemoryRoute, {
+        enabled,
+        projectId,
+      }),
     onSuccess: ({ enabled }) => {
       queryClient.setQueryData<BoardMemoryState>(queryKey, (current) =>
         current ? { ...current, enabled } : current,

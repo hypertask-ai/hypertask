@@ -7,7 +7,6 @@ import { buildRedirectUrl } from '@/lib/oauth/redirect-uri'
 import { signConsentToken, verifyConsentToken } from '@/lib/oauth/consent'
 import { signSuccessRedirectToken } from '@/lib/signedRedirectToken'
 import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_10312_SIGN_OAUTH_SUCCESS_REDIRECT_FLAG } from '@/lib/flags/definitions/htpr-10312-sign-oauth-success-redirect'
 import { HTPR_11126_OAUTH_INPUT_CORS_FLAG } from '@/lib/flags/definitions/htpr-11126-oauth-input-cors'
 import { DEVICE_PAIRING_COOKIE } from '@/lib/auth/devicePairingCookie'
 import { hasNulByte, readFormBody } from '@/lib/net/publicFormEndpoint'
@@ -162,9 +161,7 @@ async function issueCodeAndRedirect(
     const successUrl = new URL('/oauth/success', request.url)
     successUrl.searchParams.set('redirect_uri', finalRedirectUrl)
     successUrl.searchParams.set('code', authCode)
-    if (await isFeatureEnabled(HTPR_10312_SIGN_OAUTH_SUCCESS_REDIRECT_FLAG, user.id)) {
-      successUrl.searchParams.set('sig', signSuccessRedirectToken(finalRedirectUrl))
-    }
+    successUrl.searchParams.set('sig', signSuccessRedirectToken(finalRedirectUrl))
     return NextResponse.redirect(successUrl.toString(), redirectStatus)
   }
 

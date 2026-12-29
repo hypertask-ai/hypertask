@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { NextRequest, NextResponse } from "next/server";
 
 import { getServerCookieUser } from "@/lib/auth/serverUser";
@@ -25,7 +26,7 @@ export async function POST(request: NextRequest) {
     process.env.SLACK_CLIENT_SECRET,
   );
   if (!verifiedState) return resultRedirect(request, "invalid");
-  if (!(await isSlackInstallTeamMember(verifiedState.installId, user.id))) {
+  if (!(await isSlackInstallTeamMember(verifiedState.installId, user.id as UserId))) {
     return resultRedirect(request, "team_access_denied");
   }
   const state = await consumeSlackLinkState(
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
     {
       installId: state.installId,
       slackUserId: state.slackUserId,
-      userId: user.id,
+      userId: user.id as UserId,
     },
     secret,
   );

@@ -3,6 +3,7 @@ import { NEEDS_YOU_SPLIT, needsYouIndices, type NeedsYouNotice } from "@/lib/inb
 import { NotificationType } from "@prisma/client";
 import { agentSplitName, decisionsSplitName, inboxConfig, staleSplitName } from "@/lib/configs/inbox.config";
 import { isDoneColumn } from "@/lib/doneColumns";
+import type { ProjectId } from "@/lib/ids";
 import { getInboxSplitKey, type InboxSplitKey } from "@/lib/inboxSplitSettings";
 
 
@@ -308,7 +309,7 @@ export const getInboxTabs = (
         const projectSplitKey = getInboxSplitKey({
           project: projectSplitName,
           projectId,
-        });
+        } as { project: string; projectId: ProjectId });
         const mutedImportant =
           !directReply &&
           primaryCategory === "Important" &&

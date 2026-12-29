@@ -1,4 +1,4 @@
-import type { UserId } from '@/lib/ids';
+import type { AgentId, UserId } from '@/lib/ids';
 import { forwardedRefusal, RefusalError, ServerError } from '@/lib/api/refusal';
 import { agentIdSchema } from "@/lib/identity";
 import prisma from "@/lib/prisma";
@@ -13,7 +13,7 @@ export async function updateTaskAssignees(context: TaskUpdateFieldContext, task:
                 await clearAssignees({
                     taskId: task.id,
                     user: userObj,
-                    agentId: ctx.agentId, teamScope: ctx.teamScope,
+                    agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope,
                 });
             } else {
                 const clearResult = await clearHumanAssignees(
@@ -45,7 +45,7 @@ export async function updateTaskAssignees(context: TaskUpdateFieldContext, task:
                         userIds,
                         intent,
                         user: userObj,
-                        agentId: ctx.agentId, teamScope: ctx.teamScope,
+                        agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope,
                     });
                     return;
                 }
@@ -90,12 +90,12 @@ export async function updateTaskAssignees(context: TaskUpdateFieldContext, task:
             }
         };
 
-        let currentHumanAssignees: { userId: UserId | number }[] | null = null;
+        let currentHumanAssignees: { userId: UserId }[] | null = null;
         try {
             currentHumanAssignees = await prisma.assignees.findMany({
                 where: { taskId: task.id, agentId: null },
                 select: { userId: true },
-            });
+            }) as { userId: UserId }[];
         } catch (assigneeReadErr) {
             console.warn(
                 `[MCP Update Task] Failed to read assignees for task ${task.id}:`,
@@ -108,7 +108,7 @@ export async function updateTaskAssignees(context: TaskUpdateFieldContext, task:
             await updateAssignees(assigneeUserIds, 'assign');
         } else {
             const requestedUserIds = new Set(assigneeUserIds);
-            const currentUserIds = new Set(
+            const currentUserIds = new Set<number>(
                 currentHumanAssignees.map((assignee) => assignee.userId)
             );
             const userIdsToUnassign = [...currentUserIds].filter(

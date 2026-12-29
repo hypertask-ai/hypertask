@@ -76,10 +76,7 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
             return res.status(200).json(Team)
         } catch (error) {
             console.error("[teams/create] request failed");
-            return ({
-                status:400,
-                json:[]
-            })
+            return res.status(500).json({ message: "Failed to create team" })
         }
 
 };

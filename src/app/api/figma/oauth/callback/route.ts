@@ -66,7 +66,7 @@ export async function GET(request: NextRequest) {
   if (!code || code.length > 4096) return fail(request, "missing_code");
 
   try {
-    const connection = await connectFigmaUser(principal.userId satisfies UserId | number, async () => {
+    const connection = await connectFigmaUser(principal.userId as UserId, async () => {
       const token = await exchangeFigmaCode(
         {
           code,

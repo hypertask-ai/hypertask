@@ -84,8 +84,8 @@ function loadService(storedComment) {
     "src/utils/controllers/comments/updateCommentService.ts",
     "src/lib/prisma.ts",
     "src/utils/controllers/turbopuffer/turbopufferHelper.ts",
-    "src/pages/api/queues/FAST/generateSummary.ts",
-    "src/pages/api/queues/FAST/generateCommentSummary.ts",
+    "src/lib/queues/generateSummary.ts",
+    "src/utils/controllers/comments/scheduleCommentSummary.ts",
     "src/utils/controllers/comments/processMentions.ts",
     "src/utils/controllers/comments/readReceipts.ts",
     "src/lib/ai/hyperAiConfirmation.ts",
@@ -98,10 +98,10 @@ function loadService(storedComment) {
   stubModule("src/utils/controllers/turbopuffer/turbopufferHelper.ts", {
     upsertCommentToTurbopuffer: () => {},
   });
-  stubModule("src/pages/api/queues/FAST/generateSummary.ts", {
+  stubModule("src/lib/queues/generateSummary.ts", {
     default: async () => {},
   });
-  stubModule("src/pages/api/queues/FAST/generateCommentSummary.ts", {
+  stubModule("src/utils/controllers/comments/scheduleCommentSummary.ts", {
     default: async () => {},
   });
   stubModule("src/utils/controllers/comments/processMentions.ts", {

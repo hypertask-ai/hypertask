@@ -9,13 +9,13 @@ export interface TimeTask {
   title: string;
   ticketId: string;
   uniqueIndex: number;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
 }
 
 export interface TimeEntry {
   id: number;
-  taskId: TaskId | number;
-  userId: UserId | number;
+  taskId: TaskId;
+  userId: UserId;
   userName?: string;
   task?: TimeTask;
   startedAt: string;
@@ -41,8 +41,8 @@ export interface RunningTimer {
 
 export interface ReportEntry {
   id: number;
-  taskId: TaskId | number;
-  userId: UserId | number;
+  taskId: TaskId;
+  userId: UserId;
   userName: string;
   task: TimeTask;
   startedAt: string;

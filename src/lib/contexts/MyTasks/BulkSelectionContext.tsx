@@ -22,11 +22,12 @@ import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { returnIfModalOrInputActive } from "@/utils/helperFunctions/helperFunctions";
 import { getInclusiveRange, toggleId } from "@/lib/kanbanBulkSelection";
 import { MIXED_BOARD_MESSAGE, sharedProjectId, taskBoardId } from "@/lib/myTasksBulkSelection";
+import type { TaskProjectRef } from "@/lib/myTasksBulkSelection";
 import { useUndoContext } from "@/hooks/General/useUndo";
 import globalAPIHandlers from "@/utils/api/global";
 import { useAssignTaskUser } from "@/hooks/Task Detail/useAssignTaskUser";
 import useMoveTaskToSection from "@/hooks/MultiPages/useMoveTaskToSection";
-import axiosClient from "@/utils/axiosClient";
+import { httpClient } from "@/lib/api/httpClient";
 
 type Assignee = IUser | IAgent;
 type AssigneeIntent = "assign" | "unassign" | "toggle";
@@ -39,8 +40,8 @@ interface MyTasksBulkSelectionContextValue {
   failedIds: Set<number>;
   isProcessing: boolean;
   isAllSelected: boolean;
-  isSelected: (taskId: TaskId | number) => boolean;
-  toggleTaskSelection: (taskId: TaskId | number, withRange?: boolean) => void;
+  isSelected: (taskId: TaskId) => boolean;
+  toggleTaskSelection: (taskId: TaskId, withRange?: boolean) => void;
   selectAllVisible: () => void;
   clearSelection: () => void;
   openBulkCommand: (mode?: CommandMode) => void;
@@ -133,7 +134,7 @@ const MyTasksBulkSelectionProviderInner = ({
   );
 
   const selectedTasksSnapshot = useCallback(() => {
-    const visible = itemsRef.current;
+    const visible = itemsRef.current as (ITask & TaskProjectRef)[];
     return visible.filter((task) => selectedIds.has(task.id));
   }, [selectedIds]);
 
@@ -178,12 +179,12 @@ const MyTasksBulkSelectionProviderInner = ({
   }, []);
 
   const isSelected = useCallback(
-    (taskId: TaskId | number) => selectedIds.has(taskId),
+    (taskId: TaskId) => selectedIds.has(taskId),
     [selectedIds],
   );
 
   const toggleTaskSelection = useCallback(
-    (taskId: TaskId | number, withRange = false) => {
+    (taskId: TaskId, withRange = false) => {
       if (!visibleIdSet.has(taskId)) return;
 
       if (withRange && anchorTaskIdRef.current != null) {
@@ -399,7 +400,7 @@ const MyTasksBulkSelectionProviderInner = ({
         }
         if (sourceSectionId === destinationSectionId) return;
         await moveTaskToSection.mutateAsync({
-          projectId: taskBoardId(task) ?? task.projectId,
+          projectId: taskBoardId(task as ITask & TaskProjectRef) ?? task.projectId,
           taskId: task.id,
           ticketNumber: task.ticketNumber,
           sourceSectionId,
@@ -429,9 +430,10 @@ const MyTasksBulkSelectionProviderInner = ({
           false;
         const shouldAssign = !label.check;
         if (hasLabel === shouldAssign) return;
-        await axiosClient.post("/labels/assignLabel", {
+        await httpClient.post("/labels/assignLabel", {
           taskId: task.id,
           labelId: label.id,
+          intent: shouldAssign ? "assign" : "remove",
         });
       }, `${selectedTasks.length} tasks updated`),
     [runSameBoardOperation, selectedTasks.length],

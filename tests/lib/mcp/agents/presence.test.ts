@@ -1,3 +1,4 @@
+import type { TeamId, UserId } from '@/lib/ids'
 import assert from 'node:assert/strict'
 import { NextRequest } from 'next/server'
 
@@ -229,7 +230,7 @@ async function demo() {
       return leaseRows
     }
 
-    const presence = await getTeamAgentPresence('team-1')
+    const presence = await getTeamAgentPresence('team-1' as TeamId)
     assert.equal(presence.length, 5)
     assert.deepEqual(
       presence.map((entry) => entry.agent.id),
@@ -308,7 +309,7 @@ async function demo() {
       return null
     }
 
-    const token = createMcpToken(ctxUser.id, ctxUser.email)
+    const token = createMcpToken(ctxUser.id as UserId, ctxUser.email)
     const deniedResponse = await GET(
       new NextRequest(
         'http://localhost/api/mcp/agents/presence?team_id=team-1',

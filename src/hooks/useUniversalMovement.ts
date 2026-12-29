@@ -20,6 +20,7 @@ import { scrollBoardColumnIntoView } from "@/utils/helperFunctions/Views/scrollB
 import toast from "react-hot-toast";
 import globalAPIHandlers from "@/utils/api/global";
 import generateRanking from "@/utils/generateRank";
+import type { TaskId } from "@/lib/ids";
 import {
   LEARN_TUTORIAL_TASK_MOVED_EVENT,
   type LearnTutorialTaskPersistedDetail,
@@ -184,7 +185,7 @@ export function useUniversalMovement(props: TProps) {
     );
     if (persisted) {
       publishLearnTutorialTaskMove({
-        taskId: itemId,
+        taskId: itemId as TaskId,
         direction: direction === "Left" ? "left" : "right",
         fromSectionId: sectionId,
         toSectionId: newSecId,
@@ -308,7 +309,7 @@ export function useUniversalMovement(props: TProps) {
     ]);
     if (responses.every((response) => response.ok)) {
       publishLearnTutorialTaskMove({
-        taskId: itemId,
+        taskId: itemId as TaskId,
         direction,
         fromSectionId: sectionId,
         toSectionId: sectionId,

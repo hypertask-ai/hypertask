@@ -1,6 +1,7 @@
 "use client";
 
 import { listTeams } from "@/lib/agents/registerView";
+import type { TeamId } from "@/lib/ids";
 import { setLastBoardTeam } from "@/lib/lastBoardTeam";
 import { useRecoilValue } from "@/lib/state";
 import { agentChatTeamCycleAtom } from "@/store";
@@ -75,7 +76,7 @@ export function useAgentChatNavigation({
         stops.length;
       const next = stops[nextIndex];
       setTeamId(next);
-      if (next) setLastBoardTeam(next);
+      if (next) setLastBoardTeam(next as TeamId);
     },
     [teams, teamId],
   );

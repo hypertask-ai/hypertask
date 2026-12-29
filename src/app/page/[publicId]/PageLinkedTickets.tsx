@@ -1,5 +1,6 @@
 "use client";
 
+import type { TaskId } from "@/lib/ids";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -31,7 +32,7 @@ export default function PageLinkedTickets({
 
   const linkTicket = async (task: ITask) => {
     try {
-      await changePageLink({ publicId, taskId: task.id });
+      await changePageLink({ publicId, taskId: task.id as TaskId });
       setPicking(false);
       router.refresh();
       toast.success("Ticket linked");
@@ -40,7 +41,7 @@ export default function PageLinkedTickets({
     }
   };
 
-  const unlinkTicket = async (taskId: number) => {
+  const unlinkTicket = async (taskId: TaskId) => {
     if (changing) return;
     setChanging(true);
     try {
@@ -68,7 +69,7 @@ export default function PageLinkedTickets({
             {task.ticketNumber ?? task.title}
           </Link>
           <button type="button" aria-label={`Unlink ${task.ticketNumber ?? task.title}`} disabled={changing}
-            onClick={() => void unlinkTicket(task.id)} className="min-h-11 hover:text-white-black disabled:opacity-50">Unlink</button>
+            onClick={() => void unlinkTicket(task.id as TaskId)} className="min-h-11 hover:text-white-black disabled:opacity-50">Unlink</button>
         </span>
       ))}
       <button type="button" onClick={openPicker} className="min-h-11 hover:text-white-black">+ Link ticket</button>

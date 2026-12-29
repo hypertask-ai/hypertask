@@ -27,7 +27,7 @@ export function trackFathomEvent(name: FathomEventName, onTracked?: () => void):
   return () => clearTimeout(timer);
 }
 
-export const fathomSignupKey = (userId: UserId | number) => `fathom-signup-completed:${userId}`;
+export const fathomSignupKey = (userId: UserId) => `fathom-signup-completed:${userId}`;
 
 export function isNewAccount(joinedAt: unknown, now: number): boolean {
   const joined = new Date(joinedAt as string).getTime();
@@ -42,7 +42,7 @@ export function trackSignupCompleted(
 ): (() => void) | undefined {
   if (!user || accountId === null || user.id !== accountId) return undefined;
   if (isGuestUser(user) || !isNewAccount(user.joinedAt, now)) return undefined;
-  const key = fathomSignupKey(accountId);
+  const key = fathomSignupKey(accountId as UserId);
   if (storage.getItem(key)) return undefined;
   return trackFathomEvent("Signup completed", () => storage.setItem(key, "1"));
 }

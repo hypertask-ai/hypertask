@@ -18,7 +18,7 @@ const parseProjectId = (value: unknown): number | null => {
   return Number.isInteger(projectId) && projectId > 0 ? projectId : null;
 };
 
-async function accessibleProject(userId: UserId | number, projectId: ProjectId | number) {
+async function accessibleProject(userId: UserId, projectId: ProjectId) {
   return prisma.project.findFirst({
     where: { id: projectId, ...projectContentAccessWhere(userId) },
     select: { id: true },
@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
   }
 
   const [project, mute] = await Promise.all([
-    accessibleProject(session.userId, projectId),
+    accessibleProject(session.userId as UserId, projectId as ProjectId),
     prisma.projectMute.findUnique({
       where: { projectId_userId: { projectId, userId: session.userId } },
       select: { id: true },
@@ -63,7 +63,10 @@ export async function POST(request: NextRequest) {
   }
 
   const parsed = projectMuteBodySchema.safeParse(
-    await request.json().catch(() => null)
+    await request.json().catch((error: unknown) => {
+      console.warn("[notifications/project-mute] unreadable request body", { errorName: error instanceof Error ? error.name : "unknown" });
+      return null;
+    })
   );
   if (!parsed.success) {
     return NextResponse.json(
@@ -74,7 +77,7 @@ export async function POST(request: NextRequest) {
   const projectId = Number(parsed.data.projectId);
   const muted = parsed.data.muted;
 
-  if (!(await accessibleProject(session.userId, projectId))) {
+  if (!(await accessibleProject(session.userId as UserId, projectId as ProjectId))) {
     return NextResponse.json(
       { error: "Board not found or access denied" },
       { status: 404 },

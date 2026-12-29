@@ -25,15 +25,15 @@ type PortableMcpTool = {
 };
 
 type HyperAiToolUser = {
-  id: UserId | number;
+  id: UserId;
   email: string;
 };
 
 type CreateHyperAiToolsInput = {
   user: HyperAiToolUser;
-  actingAgentId: AgentId | string | null;
-  projectId: ProjectId | number;
-  taskId: TaskId | number;
+  actingAgentId: AgentId | null;
+  projectId: ProjectId;
+  taskId: TaskId;
   sourceMessageId: string;
   sourceMessageText: string;
   sourceMessageCreatedAt: Date | null;

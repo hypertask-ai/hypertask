@@ -47,7 +47,7 @@ const prisma = {
     updateMany: async () => { throw new Error("Sidebar must not rewrite canonical team scope"); },
   },
   chatSessionParticipant: {
-    upsert: async () => ({ draft: null, lastReadAt: new Date(), joinedAt: new Date() }),
+    upsert: async () => { writes.push("participant"); return { draft: null, lastReadAt: new Date(), joinedAt: new Date() }; },
     findMany: async () => [],
     updateMany: async () => ({ count: 1 }),
     update: async ({ data }) => { participants = data; writes.push("draft"); },
@@ -192,7 +192,7 @@ test("sidebar open compares the browser origin with the actual Host, not Next's 
       const response = await routes.roster.POST(request);
       const accepted = origin === base;
       assert.equal(response.status, accepted ? 200 : 403, `${base} from ${origin}: ${JSON.stringify(await response.json())}`);
-      assert.deepEqual(writes, accepted ? ["open"] : [], "origin rejection must precede any conversation writes");
+      assert.deepEqual(writes, accepted ? ["participant"] : [], "origin rejection must precede any conversation writes");
     }
   }
   reset();

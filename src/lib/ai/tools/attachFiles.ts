@@ -1,4 +1,4 @@
-import type { CommentId } from "@/lib/ids";
+import type { CommentId, TaskId } from "@/lib/ids";
 import { verifyTaskAttachmentLinks } from "@/lib/storage/verifyTaskAttachmentLinks";
 import { assertUploadAllowedForProject, isPlanLimitsEnabled, isPlanLimitReachedError } from "@/lib/planLimits";
 import { tool } from "ai";
@@ -86,12 +86,20 @@ export function createAttachFilesTool(context: ToolContext) {
       }),
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_attach_files");
-        const taskResult = await resolveTaskForTool(user, {
-          task_id: input.task_id,
-          ticket_number: input.ticket_number,
-          unique_index: input.unique_index,
-          project_id: input.project_id,
-        });
+        const settledValue = <T,>(result: PromiseSettledResult<T>): T => {
+          if (result.status === "rejected") throw result.reason;
+          return result.value;
+        };
+        const [taskRead, planLimitsRead] = await Promise.allSettled([
+          resolveTaskForTool(user, {
+            task_id: input.task_id,
+            ticket_number: input.ticket_number,
+            unique_index: input.unique_index,
+            project_id: input.project_id,
+          }),
+          isPlanLimitsEnabled(user.id),
+        ]);
+        const taskResult = settledValue(taskRead);
         if (taskResult.error) {
           return { success: false, error: taskResult.error };
         }
@@ -101,7 +109,7 @@ export function createAttachFilesTool(context: ToolContext) {
           return { success: false, error: "Task not found or access denied" };
         }
 
-        const planLimitContext = await isPlanLimitsEnabled(user.id) ? {
+        const planLimitContext = settledValue(planLimitsRead) ? {
           actorUserId: user.id, agentId: context.actingAgentId, entryPoint: "ai.attach-files",
         } : undefined;
 
@@ -162,35 +170,45 @@ export function createAttachFilesTool(context: ToolContext) {
         }
 
         let descriptionId: string | null = null;
-        let commentId: CommentId | number | null = null;
+        let commentId: CommentId | null = null;
+
+        const [commentRead, descriptionRead, taskForUrlRead] = await Promise.allSettled([
+          parsed.comment_id !== undefined
+            ? prisma.comment.findFirst({
+                where: { id: parsed.comment_id, taskId: task.id },
+                select: { id: true },
+              })
+            : null,
+          parsed.comment_id === undefined
+            ? prisma.description.findUnique({
+                where: { taskId: task.id },
+                select: { id: true },
+              })
+            : null,
+          prisma.task.findUnique({
+            where: { id: task.id },
+            select: { uniqueIndex: true },
+          }),
+        ]);
 
         if (parsed.comment_id !== undefined) {
-          const comment = await prisma.comment.findFirst({
-            where: { id: parsed.comment_id, taskId: task.id },
-            select: { id: true },
-          });
+          const comment = settledValue(commentRead);
           if (!comment) {
             return {
               success: false,
               error: "Comment not found or does not belong to this task",
             };
           }
-          commentId = comment.id;
+          commentId = comment.id as CommentId;
         } else {
-          const description = await prisma.description.findUnique({
-            where: { taskId: task.id },
-            select: { id: true },
-          });
+          const description = settledValue(descriptionRead);
           if (!description) {
             return { success: false, error: "Task description not found" };
           }
           descriptionId = description.id;
         }
 
-        const taskForUrl = await prisma.task.findUnique({
-          where: { id: task.id },
-          select: { uniqueIndex: true },
-        });
+        const taskForUrl = settledValue(taskForUrlRead);
 
         const attachmentsOut: Array<{
           id: number;
@@ -273,7 +291,7 @@ export function createAttachFilesTool(context: ToolContext) {
             const created = planLimitContext
               ? await prisma.$transaction(async (tx) => {
                   await verifyTaskAttachmentLinks(tx, [url], {
-                    taskId: task.id,
+                    taskId: task.id as TaskId,
                     newlyUploadedSources: [url],
                     ...(commentId !== null ? { commentId } : {}),
                   }, planLimitContext);

@@ -16,6 +16,7 @@ import {
   type TAiEffort,
   type TAiModelOption,
 } from "@/lib/aiModelOptions";
+import type { TeamId } from "@/lib/ids";
 import { modelSupportsThinkingControl, type TAiThinkingEffort } from "@/lib/aiThinkingPreference";
 import type { TAiProviderKey, TByokProviderKey } from "@/lib/aiProviders";
 import { modelOptionMatchesForcedKey } from "@/lib/ai/forcedTeamKey";
@@ -382,7 +383,7 @@ export function useTaskWriterPicker(destinationProject: IProject | null | undefi
   const preference = useAiModelPreference("taskWriter", { teamId, billing, boardDefaultId });
   const { data: userPreferences } = useGetUserPreferences();
   const [override, setOverride] = useState<{ teamId: typeof teamId; auto: boolean } | null>(null);
-  const stored = getAiModelPreferenceIds(userPreferences.aiModelPreferences, "taskWriter", teamId);
+  const stored = getAiModelPreferenceIds(userPreferences.aiModelPreferences, "taskWriter", teamId as TeamId | null);
   const storedPick = stored.teamScoped ?? stored.global;
   const autoOverride = override?.teamId === teamId ? override.auto : null;
   const autoSettled = preference.teamModelPending ? false : taskWriterShowsAuto(storedPick, preference.usesPlanDefault);

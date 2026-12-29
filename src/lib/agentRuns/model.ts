@@ -10,7 +10,7 @@ import type {
   AgentWebhookEventInput,
   AgentWebhookRun,
 } from "@/lib/agentWebhooks/events";
-import type { ProjectId, TaskId, UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 
 export const AGENT_RUN_STALE_AFTER_MS = 5 * 60 * 1000;
 export const AGENT_TASK_RUN_EXPIRE_AFTER_MS = 6 * 60 * 60 * 1000;
@@ -70,7 +70,7 @@ export type SerializedAgentRunActivity = {
   options: AgentRunActivityOption[] | null;
   selectedOption: AgentRunActivityOption | null;
   selectedAt: string | null;
-  selectedBy: UserId | number | null;
+  selectedBy: UserId | null;
   createdAt: string;
   agentName?: string;
 };
@@ -84,7 +84,7 @@ export class AgentRunSelectionConflictError extends Error {}
 export class AgentRunWriteRoleError extends Error {}
 
 export type AgentRunContext =
-  | { taskId: TaskId | number; chatSessionId: null }
+  | { taskId: TaskId; chatSessionId: null }
   | { taskId: null; chatSessionId: string };
 
 export function agentRunTriggerForEvent(
@@ -135,8 +135,8 @@ export function serializeAgentRun(
 ): AgentWebhookRun {
   return {
     id: run.id,
-    agentId: run.agentId,
-    taskId: run.taskId,
+    agentId: run.agentId as AgentId,
+    taskId: run.taskId as TaskId | null,
     chatSessionId: run.chatSessionId,
     trigger: run.trigger.toLowerCase() as AgentWebhookRun["trigger"],
     ...(run.title ? { title: run.title } : {}),
@@ -154,8 +154,8 @@ function objectRecord(value: unknown): Record<string, unknown> | null {
 }
 
 export type RuntimeAgentRunInput = {
-  taskId: TaskId | number;
-  projectId?: ProjectId | number;
+  taskId: TaskId;
+  projectId?: ProjectId;
   boardNumber?: number;
   title: string | null;
   source: "runtime";
@@ -170,7 +170,7 @@ export function parseRuntimeAgentRunInput(value: unknown): RuntimeAgentRunInput 
   if (!Number.isSafeInteger(body.taskId) || Number(body.taskId) < 1) {
     throw new AgentRunInputError("taskId must be a positive integer");
   }
-  const projectId = optionalPositiveInteger(body.projectId, "projectId");
+  const projectId = optionalPositiveInteger(body.projectId, "projectId") as ProjectId | undefined;
   const boardNumber = optionalPositiveInteger(body.boardNumber, "boardNumber");
   if (body.source !== "runtime") {
     throw new AgentRunInputError('source must be "runtime"');
@@ -186,7 +186,7 @@ export function parseRuntimeAgentRunInput(value: unknown): RuntimeAgentRunInput 
     }
   }
   return {
-    taskId: Number(body.taskId),
+    taskId: Number(body.taskId) as TaskId,
     title,
     source: "runtime",
     ...(projectId === undefined ? {} : { projectId }),
@@ -390,7 +390,7 @@ export function serializeAgentRunActivity(
         ? { value: activity.selectedValue, label: activity.selectedLabel }
         : null,
     selectedAt: activity.selectedAt?.toISOString() ?? null,
-    selectedBy: activity.selectedById,
+    selectedBy: activity.selectedById as UserId | null,
     createdAt: activity.createdAt.toISOString(),
   };
 }

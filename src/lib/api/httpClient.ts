@@ -1,6 +1,4 @@
 import { deleteJsonWithResponse, getJsonWithResponse, postJsonWithResponse } from "@/lib/httpClient";
-import type { ApiResponse, EnhancedRequestConfig } from "@/utils/axiosClient";
-export type { ApiResponse } from "@/utils/axiosClient";
 
 export type HttpRequestConfig = {
   url?: string;
@@ -10,6 +8,18 @@ export type HttpRequestConfig = {
   headers?: Record<string, string>;
   signal?: AbortSignal;
 };
+
+type EnhancedRequestConfig = HttpRequestConfig & { metadata?: { startTime?: number; endTime?: number; duration?: number } };
+
+export type ApiResponse<T = any> = {
+  data: T;
+  status: number;
+  statusText: string;
+  headers: Record<string, string>;
+  config: EnhancedRequestConfig;
+  duration?: number;
+};
+
 const pendingRequests = new Map<string, AbortController>();
 const requestKey = (config: HttpRequestConfig) => `${config.method || "GET"}-${config.url}-${JSON.stringify(config.params || {})}-${JSON.stringify(config.data || {})}`;
 
@@ -33,12 +43,14 @@ async function request<T>(url: string, method: string, data?: unknown, options: 
   try {
     const response = await (method === "GET" ? getJsonWithResponse<T>(destination, init) : method === "DELETE" ? deleteJsonWithResponse<T>(destination, init) : postJsonWithResponse<T>(destination, data, init));
     const endTime = Date.now();
-    return { ...response, statusText: response.statusText, headers: Object.fromEntries(response.headers), config: { ...config, metadata: { startTime, endTime, duration: endTime - startTime } } as EnhancedRequestConfig, duration: endTime - startTime };
+    return { ...response, statusText: response.statusText, headers: Object.fromEntries(response.headers), config: { ...config, metadata: { startTime, endTime, duration: endTime - startTime } }, duration: endTime - startTime };
   } catch (caught) {
     const error = (caught instanceof Error ? caught : new Error(String(caught))) as Error & { response?: { status: number; data?: { code?: string } }; duration?: number };
     error.duration = Date.now() - startTime;
     if (typeof window !== "undefined" && error.response?.status === 401 && error.response.data?.code === "SESSION_REQUIRED" && !window.location.pathname.startsWith("/login")) {
-      try { document.cookie = "nookies_user=; Max-Age=0; path=/"; } catch {}
+      try { document.cookie = "nookies_user=; Max-Age=0; path=/"; } catch {
+        console.warn("[httpClient] Failed to clear client login state");
+      }
       window.location.assign("/login");
     }
     if (signal.aborted) throw Object.assign(new Error(controller.signal.reason === "timeout" ? "timeout of 30000ms exceeded" : "canceled"), { name: controller.signal.reason === "timeout" ? "AxiosError" : "CanceledError", isAxiosError: true, code: controller.signal.reason === "timeout" ? "ECONNABORTED" : "ERR_CANCELED", __CANCEL__: controller.signal.reason !== "timeout", config, duration: error.duration });

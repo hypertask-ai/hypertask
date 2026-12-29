@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { z } from "zod";
 import { taskWriteRoute } from "@/lib/api/task-writes/route";
 import { viewWriteJson } from "./response";
@@ -43,7 +44,6 @@ const route = taskWriteRoute({
       } = req.body as TCreate_view_body;
 
 
-      var updatedProjectView;
       if (!Number.isInteger(projectId)) {
         return viewWriteJson({ message: "Missing required information!" }, 400);
       }
@@ -181,7 +181,7 @@ const route = taskWriteRoute({
         );
       }
 
-      await prisma.view_Last_Used.upsert({
+      const lastUsedWrite = prisma.view_Last_Used.upsert({
         create: {
           userId: userId,
           viewId: view.id,
@@ -199,7 +199,7 @@ const route = taskWriteRoute({
       });
 
       console.log("🚀 ~ consthandler:NextApiHandler= ~ view:", view);
-      const user_Project_View = await prisma.user_Project_View.upsert({
+      const userProjectViewWrite = prisma.user_Project_View.upsert({
         create: {
           userId,
           project_view_id: project_view.id,
@@ -217,6 +217,14 @@ const route = taskWriteRoute({
           },
         },
       });
+      const [, user_Project_View, updatedProjectView, newSlug] = await Promise.all([
+        lastUsedWrite,
+        userProjectViewWrite,
+        setAsDefault
+          ? prisma.project_View.update({ where: { projectId }, data: { default_view_id: view.id } })
+          : undefined,
+        view.slug ? undefined : getUniqueSlug(view.project_view_id, view.title),
+      ]);
 
       if (user_Project_View.unsavedViewId)
         await prisma.view.delete({
@@ -228,18 +236,7 @@ const route = taskWriteRoute({
         user_Project_View
       );
 
-      if (setAsDefault) {
-        updatedProjectView = await prisma.project_View.update({
-          where: { projectId },
-          data: {
-            default_view_id: view.id,
-          },
-        });
-      }
-
-      let newSlug;
       if(!view.slug){
-        newSlug = await getUniqueSlug(view.project_view_id, view.title)
         await prisma.view.update({
           where:{
             id: view.id,
@@ -255,7 +252,7 @@ const route = taskWriteRoute({
         updatedProjectView
       );
       const project_view_updated = await getProjectView(projectId, userId);
-      broadcastBoardChange(projectId, { originUserId: userId });
+      broadcastBoardChange(projectId as ProjectId, { originUserId: userId as UserId });
 
       return viewWriteJson({
         view: setAsDefault ? undefined : newSlug ?? view.slug,

@@ -1,6 +1,7 @@
 import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { readJsonBody } from "@/lib/mcp/readJsonBody";
 import { checkRestRateLimit } from "@/lib/api/rateLimit";
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { NextRequest, NextResponse } from "next/server";
@@ -31,7 +32,7 @@ async function createSession(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const limited = await checkRestRateLimit(userId, "write");
+    const limited = await checkRestRateLimit(userId as UserId, "write");
     if (limited) return limited;
 
     let body: Awaited<ReturnType<typeof request.json>>;
@@ -39,7 +40,10 @@ async function createSession(request: NextRequest) {
     const result = await readJsonBody<typeof body>({
       json: async () => {
         try {
-          body = await request.json().catch(() => ({}));
+          body = await request.json().catch((error: unknown) => {
+            console.warn("[ai-chat/create-session] unreadable request body, using empty body", error instanceof Error ? error.name : "unknown");
+            return {};
+          });
           return body;
         } catch (error) {
           jsonError = error;

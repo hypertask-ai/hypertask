@@ -31,7 +31,9 @@ export type SectionId = Section["id"] & { readonly [sectionIdBrand]: true };
 export type CommentId = Comment["id"] & { readonly [commentIdBrand]: true };
 export type OwnedStripeCustomerId = NonNullable<Team["stripe_customer_id"]> & { readonly [ownedStripeCustomerIdBrand]: true };
 
-const positiveInteger = z.number().int().positive();
+export const DATABASE_INT_MAX = 2_147_483_647;
+
+const positiveInteger = z.number().int().positive().max(DATABASE_INT_MAX);
 const nonEmptyString = z.string().trim().min(1);
 
 export const userIdSchema = positiveInteger.transform((value) => value as UserId);

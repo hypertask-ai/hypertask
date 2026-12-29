@@ -2,7 +2,7 @@ import type { IChatSession } from "@/models/model";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import type { ChatSessionScope, TChatSessionsWireResponse } from "@/utils/api/ai_chat";
-import type { ApiResponse } from "@/utils/axiosClient";
+import type { ApiResponse } from "@/lib/api/httpClient";
 
 export type ChatNavigationState = {
   sessionId?: string | null;
@@ -11,7 +11,7 @@ export type ChatNavigationState = {
   open?: boolean;
 };
 
-export function chatNavigationKey(userId: UserId | number | undefined, boardId?: ProjectId | number, taskId?: TaskId | number, fullScreen = false): string | null {
+export function chatNavigationKey(userId: UserId | undefined, boardId?: ProjectId, taskId?: TaskId, fullScreen = false): string | null {
   if (!userId) return null;
   return `aiChat.navigation.${userId}.${fullScreen ? "fullscreen" : "docked"}.${boardId ?? "all"}.${taskId ?? "board"}`;
 }
@@ -73,7 +73,7 @@ export async function findGeneralNavigationSession(
   return undefined;
 }
 
-export function initialChatSessionId(sessions: IChatSession[], selected: string | null, preserveSelection: boolean, navigationKey?: string | null, boardId?: ProjectId | number): string | null {
+export function initialChatSessionId(sessions: IChatSession[], selected: string | null, preserveSelection: boolean, navigationKey?: string | null, boardId?: ProjectId): string | null {
   const available = navigationKey
     ? sessions.filter((session) => !session.agentId && (boardId === undefined || (session.projectId === boardId && session.taskId === null)))
     : sessions;

@@ -58,7 +58,7 @@ function harness({ extraFlags = [], owners = {} } = {}) {
     "@/lib/prisma": prisma,
   };
   const freshness = loadModule("src/app/api/ai/_lib/taskSummaryFreshness.ts", stubs);
-  const scheduler = loadModule("src/pages/api/queues/FAST/generateSummary.ts", {
+  const scheduler = loadModule("src/lib/queues/generateSummary.ts", {
     ...stubs,
     "@/app/api/ai/_lib/taskSummaryFreshness": freshness,
   }).default;

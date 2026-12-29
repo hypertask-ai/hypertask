@@ -1,32 +1,23 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./loadModule.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 function loadTs(file, stubs) {
-  const source = ts.transpileModule(read(file), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", source)(
-    mod, mod.exports, (request) => {
+  return loadModule(file, new Proxy({}, {
+    has: () => true,
+    get: (_target, request) => {
       if (request in stubs) return stubs[request];
       if (request === "@/lib/auth/agentScope") return require("./agent-board-scope.cjs").enforcedScope;
       if (request === "@/lib/auth/crossTeamContext") return require("../task-route-loader.cjs").load("src/lib/auth/crossTeamContext.ts", {});
       if (request === "@/lib/mcp/routeWrapper") return require("./mcp-route-wrapper.cjs").loadRouteWrapper(stubs);
       if (request === "@/lib/mcp/operationCrashReport") return { reportMcpOperationCrash: () => {} };
-      assert.ok(request in stubs, `Unexpected import: ${request}`);
-      return stubs[request];
+      assert.fail(`Unexpected import: ${request}`);
     },
-  );
-  return mod.exports;
+  }));
 }
 
 const loadAccess = (scope) => loadTs("src/utils/controllers/projects/getAllIncludes.ts", {
@@ -89,6 +80,8 @@ function harness({ ownerId = 99, ownerAgents = [], members = [], status = "Norma
   const route = loadTs("src/lib/mcp/operations/projects/[projectId]/operation.ts", {
     "@/lib/auth/agentScope": scope,
     "@/lib/mcp/agents/scopes": scopes,
+    "@/lib/mcp/fieldError": loadModule("src/lib/mcp/fieldError.ts"),
+    "@/lib/mcp/parseInt32Id": loadModule("src/lib/mcp/parseInt32Id.ts"),
     "@/lib/aiFeedback/automatic": { queueRestFailure: () => {} },
     "@/lib/mcp/tasks/agentMutationLeaseAdoption": {},
     "next/server": { NextResponse: Response },

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { UserId } from "../src/lib/ids";
 
 import {
   createTurnDeadline,
@@ -53,7 +54,7 @@ test("a recorded Stop outranks the deadline; missing marker does not", async () 
   assert.equal(
     await isAiChatCancellationRequested(
       { async get() { return "1"; } } as never,
-      6,
+      6 as UserId,
       "session-a",
       "stream-a",
     ),
@@ -62,7 +63,7 @@ test("a recorded Stop outranks the deadline; missing marker does not", async () 
   assert.equal(
     await isAiChatCancellationRequested(
       { async get() { return null; } } as never,
-      6,
+      6 as UserId,
       "session-a",
       "stream-a",
     ),

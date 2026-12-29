@@ -50,6 +50,7 @@ let checkoutListingHidden;
 let checkoutFailureOnce;
 let checkoutAttemptedKeys;
 let seatLookup;
+let seatLookupError;
 let resolvedSeats;
 let reservationRecord;
 let reservationWriteCount;
@@ -145,6 +146,7 @@ stripeModule.createStripeCheckout = async (checkout, options) => {
 };
 seatModule.resolveSeatQuantity = async (teamId, fallback) => {
   seatLookup = { teamId, fallback };
+  if (seatLookupError) throw seatLookupError;
   return resolvedSeats;
 };
 
@@ -249,6 +251,7 @@ function reset(overrides = {}) {
   checkoutFailureOnce = undefined;
   checkoutAttemptedKeys = [];
   seatLookup = undefined;
+  seatLookupError = undefined;
   resolvedSeats = 7;
   reservationRecord = null;
   reservationWriteCount = 0;
@@ -321,6 +324,28 @@ test("a signed non-owner cannot create checkout for another team", async () => {
   assert.match(response.body.message, /team owner/i);
   assert.equal(listedCustomer, undefined);
   assert.equal(createdCheckout, undefined);
+});
+
+test("a failed seat count stops checkout before Stripe or the reservation is touched", async () => {
+  reset();
+  seatLookupError = new Error("database unavailable");
+  const response = responseRecorder();
+  await checkoutHandler(
+    {
+      method: "POST",
+      cookies: { [SESSION_COOKIE]: signSession({ id: 6 }) },
+      headers: { cookie: `${SESSION_COOKIE}=${signSession({ id: 6 })}` },
+      body: validBody(),
+    },
+    response,
+  );
+
+  assert.equal(response.statusCode, 500);
+  assert.equal(response.body.message, "Could not create checkout session");
+  assert.equal(seatLookup.teamId, "team-owned");
+  assert.equal(listedCustomer, undefined);
+  assert.equal(createdCheckoutCount, 0);
+  assert.equal(reservationRecord, null);
 });
 
 test("ownership is revalidated after checkout serialization is acquired", async () => {

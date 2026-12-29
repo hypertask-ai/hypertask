@@ -1,3 +1,5 @@
+import type { Comment } from '@prisma/client'
+import type { AgentId, UserId } from "@/lib/ids";
 import { AgentWritingError } from '@/lib/agents/writing'
 import { agentWritingPolicyEnabled, enforceAgentWriting, peopleCommentWholeCheckEnabled } from '@/lib/agents/writingEnforcement'
 import prisma from "@/lib/prisma";
@@ -5,7 +7,7 @@ import idsToSendNotificationsTo from "@/utils/controllers/notifications/IdsToSen
 import { broadcastBoardChange, broadcastInboxChange, broadcastTaskComment } from "@/lib/realtime/server";
 import { checkRemindersAndCreateNotifications } from "@/utils/controllers/notifications/creation-service/check-reminder_create-notification";
 import { includeSenderInRecipients, shouldNotifyTaskOwnerForComment } from "@/utils/controllers/notifications/agentActionRecipients";
-import scheduleTaskSummaryGeneration from "@/pages/api/queues/FAST/generateSummary";
+import scheduleTaskSummaryGeneration from "@/lib/queues/generateSummary";
 import { updateTaskSingle } from "@/utils/controllers/tasks/single";
 import { upsertCommentToTurbopuffer } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 import { getMentionedUserIdsFromCommentText, getMentionedAgentIdsFromCommentText, processMentionsFromCommentText } from "@/utils/controllers/comments/processMentions";
@@ -14,7 +16,7 @@ import { addRelatedTasks } from "@/utils/controllers/tasks/addRelatedTasks";
 import { sendDataOnlyFcm } from "@/utils/controllers/FCM";
 import { shouldNotify } from "@/utils/controllers/notifications/shouldNotify";
 import { sendEmailNotification } from "@/utils/controllers/notifications/sendNotification";
-import scheduleCommentSummaryGeneration from "@/pages/api/queues/FAST/generateCommentSummary";
+import scheduleCommentSummaryGeneration from "@/utils/controllers/comments/scheduleCommentSummary";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { recordHyperAiCommentOrigin } from "@/lib/ai/hyperAiConfirmation";
 import { persistAgentRunTriggerWebhooks, persistAgentTaskRunPromptWebhooks, persistAgentWebhookEvent, persistAgentWebhookEvents, publishAgentWebhookDeliveries } from "@/lib/agentWebhooks/outbox";
@@ -84,6 +86,9 @@ export async function createNotificationForComment(
   return createCommentNotification(commentDependencies, task, comment, creatorId, recipientUserIds, fromAgentId, directReplyUserId, dedupeByComment);
 }
 
+type CreatedComment = Comment & { editedByUserId: UserId | null; editedByAgentId: AgentId | null };
+
+export function createCommentService(params: CreateCommentParams): Promise<CreatedComment>;
 export async function createCommentService(params: CreateCommentParams) {
   const {
     text: inputText,
@@ -155,7 +160,7 @@ export async function createCommentService(params: CreateCommentParams) {
     throw new Error("Task not found or access denied");
   }
 
-  const checkRunReply = Boolean(agentId && agentRunActivity) && await peopleCommentWholeCheckEnabled(creatorId)
+  const checkRunReply = Boolean(agentId && agentRunActivity) && await peopleCommentWholeCheckEnabled(creatorId as UserId)
   if (agentId && !agentRunSelection && !agentRunReplayComment && (!agentRunActivity || checkRunReply) && await agentWritingPolicyEnabled(creatorId)) {
     if (!params.kind && !checkRunReply) throw new AgentWritingError("kind", "Untyped agent notes must use the agent log");
     await enforceAgentWriting(creatorId, agentId, { text });

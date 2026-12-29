@@ -26,7 +26,11 @@ function resolveListImport(request) {
 }
 
 function mergeGetAllIncludesStub(stub) {
-  return { blockedByRelationsInclude: blockedByRelationsIncludeStub, ...stub };
+  return {
+    blockedByRelationsInclude: blockedByRelationsIncludeStub,
+    withProjectAccess: (access, extra) => ({ AND: [access, extra] }),
+    ...stub,
+  };
 }
 
 module.exports = {

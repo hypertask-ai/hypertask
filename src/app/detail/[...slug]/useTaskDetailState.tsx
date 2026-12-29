@@ -1,4 +1,5 @@
 import { IUser } from "@/models/model";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { currentProjectAtom, taskDetailNonEssentialReadyAtom } from "@/store";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -42,7 +43,7 @@ export function useTaskDetailState({
   _currentUser,
   embedded = false,
 }: TaskDetailProps) {
-  const currentUser = _currentUser;
+  const currentUser = _currentUser as IUser & { id: UserId };
   const suspenseCommitMarkedRef = useRef(false);
   if (!suspenseCommitMarkedRef.current) {
     suspenseCommitMarkedRef.current = true;
@@ -144,7 +145,7 @@ export function useTaskDetailState({
   const lastM_APress = useRef<number | null>(null);
   const [movingItem, setMovingItem] = useState(false);
   const currentItemInTasksPlaylist = {
-    projectId: parseInt(_parsedTask.projectId),
+    projectId: parseInt(_parsedTask.projectId) as ProjectId,
     uniqueIndex: _parsedTask.uniqueIndex,
   };
 

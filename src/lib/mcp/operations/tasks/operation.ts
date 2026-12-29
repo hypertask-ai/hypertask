@@ -39,11 +39,11 @@ import {
   parseFields,
   parseNumericCursor,
   parseSectionNot,
-  projectRows,
   resolveListLimit,
   withTaskPresentation,
 } from '@/lib/mcp/listQuery'
 import { readListQuery } from '@/lib/mcp/readListQuery'
+import { TASK_DETAIL_FIELDS, TASK_LIST_FIELDS } from '@/lib/mcp/tasks/readFields'
 import { readQueryParams } from '@/lib/mcp/registry/list-fields'
 import { tasksListOperation, type ListTasksResponse } from '@/lib/mcp/registry/tasks-list'
 import { rejectUnknownQueryParams } from '@/lib/mcp/registry/unknown-query-params'
@@ -60,6 +60,8 @@ import {
   findInvalidDateParam,
   parseNonNegativeIntegerParam,
   parsePositiveIntegerParam,
+  projectTaskRows,
+  rejectUnknownTaskFields,
   validationError,
   withAttachmentDownloadHints,
 } from './queryHelpers'
@@ -210,6 +212,10 @@ export async function GET(request: NextRequest) {
       )
     }
 
+    const requestedFields = searchParams.has('fields') ? parseFields(searchParams.getAll('fields')) : []
+    const unknownFields = rejectUnknownTaskFields(requestedFields, methodCount > 0 ? TASK_DETAIL_FIELDS : TASK_LIST_FIELDS, request)
+    if (unknownFields) return unknownFields
+
     if (methodCount > 0) {
       const orConditions: any[] = []
 
@@ -339,9 +345,7 @@ export async function GET(request: NextRequest) {
           }
         }
 
-        const singleTaskFields = searchParams.getAll('fields')
-        const projectSingleTask = (task: Record<string, unknown>) =>
-          singleTaskFields.length ? projectRows([task], parseFields(singleTaskFields))[0] : task
+        const projectSingleTask = (task: Record<string, unknown>) => projectTaskRows([task], requestedFields)[0]
 
         const collisionField = reusedKeyCollisions.length ? { reusedKeyCollisions } : {}
 
@@ -748,9 +752,7 @@ export async function GET(request: NextRequest) {
     }).map((task) => withPreviousTicketNumbers(task, previousTicketNumbers))
 
     const presentedTasks = taskList.map((task) => withTaskPresentation(task))
-    const projectedTasks = listQuery?.fields.length
-      ? projectRows(presentedTasks, listQuery.fields)
-      : presentedTasks
+    const projectedTasks = projectTaskRows(presentedTasks, requestedFields)
 
     const nextCursor =
       tasks.length === limit

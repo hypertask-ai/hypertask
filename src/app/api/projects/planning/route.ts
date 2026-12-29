@@ -1,5 +1,7 @@
 import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_11134_WITH_PROJECT_ACCESS_FLAG } from "@/lib/flags/definitions/htpr-11134-with-project-access";
 import prisma from "@/lib/prisma";
 import {
   cleanPlanningText,
@@ -12,7 +14,7 @@ import {
   getProjectCycleOverview,
   setProjectCyclesEnabled,
 } from "@/lib/cycleService";
-import { getProjectWhere, taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
+import { getProjectWhere, taskWriteAccessWhere, withProjectAccess } from "@/utils/controllers/projects/getAllIncludes";
 import isProjectAdmin from "@/utils/controllers/projects/isProjectAdmin";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -63,16 +65,18 @@ const projectIdFrom = (value: unknown) => {
   return Number.isInteger(projectId) && projectId > 0 ? projectId : null;
 };
 
-const planningResponse = async (projectId: ProjectId | number, userId: UserId | number, agentId?: AgentId | string) => {
+const planningResponse = async (projectId: ProjectId, userId: UserId, agentId?: AgentId) => {
   const projectPromise = prisma.project.findFirst({
-    where: { id: projectId, ...getProjectWhere(userId), AND: [getProjectWhere(userId, agentId)] },
+    where: withProjectAccess(getProjectWhere(userId, agentId), (await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, userId))
+      ? withProjectAccess(getProjectWhere(userId), { id: projectId })
+      : { id: projectId, ...getProjectWhere(userId), AND: [getProjectWhere(userId, agentId)] }),
     select: planningSelect,
     relationLoadStrategy: "join",
   });
   const [project, canManage, cycles] = await Promise.all([
     projectPromise,
     isProjectAdmin(userId, projectId),
-    getProjectCycleOverview(projectId),
+    getProjectCycleOverview(projectId as ProjectId),
   ]);
   if (!project) return null;
 
@@ -106,7 +110,7 @@ async function getPlanning(request: NextRequest) {
   const projectId = projectIdFrom(request.nextUrl.searchParams.get("projectId"));
   if (!projectId) return invalid("A valid projectId is required");
 
-  const planning = await planningResponse(projectId, session.userId, session.agentId);
+  const planning = await planningResponse(projectId as ProjectId, session.userId, session.agentId);
   if (!planning) {
     return NextResponse.json(
       { success: false, error: "Board not found or access denied" },
@@ -122,7 +126,10 @@ async function updatePlanning(request: NextRequest) {
   if (!session) return unauthorized();
 
   const parsed = planningBodySchema.safeParse(
-    await request.json().catch(() => null),
+    await request.json().catch((error: unknown) => {
+      console.warn("[projects/planning] Unreadable request body", error instanceof Error ? error.name : "unknown");
+      return null;
+    }),
   );
   if (!parsed.success) return invalid("projectId and action are required");
   const body = parsed.data;
@@ -132,7 +139,9 @@ async function updatePlanning(request: NextRequest) {
   }
 
   const project = await prisma.project.findFirst({
-    where: { id: projectId, ...getProjectWhere(session.userId), AND: [getProjectWhere(session.userId, session.agentId, session.teamScope)] },
+    where: withProjectAccess(getProjectWhere(session.userId, session.agentId, session.teamScope), (await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, session.userId))
+      ? withProjectAccess(getProjectWhere(session.userId), { id: projectId })
+      : { id: projectId, ...getProjectWhere(session.userId), AND: [getProjectWhere(session.userId, session.agentId, session.teamScope)] }),
     select: { id: true },
   });
   if (!project) {
@@ -154,7 +163,7 @@ async function updatePlanning(request: NextRequest) {
     if (body.enabled === undefined) {
       return invalid("enabled must be a boolean");
     }
-    await setProjectCyclesEnabled(projectId, body.enabled);
+    await setProjectCyclesEnabled(projectId as ProjectId, body.enabled);
   } else if (body.action === "set_target_date") {
     const targetDate = body.targetDate === null ? null : parseDateOnly(body.targetDate);
     if (body.targetDate !== null && !targetDate) {
@@ -213,13 +222,13 @@ async function updatePlanning(request: NextRequest) {
     return invalid("Unknown planning action");
   }
 
-  broadcastBoardChange(projectId, { originUserId: session.userId });
-  const planning = await planningResponse(projectId, session.userId, session.agentId);
+  broadcastBoardChange(projectId as ProjectId, { originUserId: session.userId as UserId });
+  const planning = await planningResponse(projectId as ProjectId, session.userId, session.agentId);
   return NextResponse.json({ success: true, planning });
 }
 
-export const GET = (request: NextRequest) =>
-  withAgentScopeRequest(request, () => getPlanning(request));
+const agentScoped = (handler: (request: NextRequest) => Promise<NextResponse>) =>
+  (request: NextRequest) => withAgentScopeRequest(request, () => handler(request));
 
-export const POST = (request: NextRequest) =>
-  withAgentScopeRequest(request, () => updatePlanning(request));
+export const GET = agentScoped((request) => getPlanning(request));
+export const POST = agentScoped((request) => updatePlanning(request));

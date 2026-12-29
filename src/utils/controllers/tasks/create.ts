@@ -8,6 +8,7 @@ import prisma from "@/lib/prisma";
 import { logPersonal } from "@/utils/controllers/logs/quietPersonalLog";
 import { waitUntil } from "@vercel/functions";
 import { scheduleClassifyNewTaskAiLabels } from "@/lib/ai/labelClassifier";
+import type { AgentId, ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import { getNextUniqueTaskIndex } from "./getNextUniqueTaskIndex";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { ArchivedBoardTicketError, assertBoardTakesNewTickets } from "@/utils/controllers/projects/archivedBoardTickets";
@@ -41,12 +42,12 @@ export function buildWebhookTaskSnapshot(
   return {
     id: row.id,
     ticketNumber: row.ticketNumber,
-    projectId: row.projectId,
+    projectId: row.projectId as ProjectId,
     title: row.title,
     status: row.status,
     dueDate: row.dueDate,
     startDate: row.startDate ?? null,
-    sectionId: row.sectionId,
+    sectionId: row.sectionId as SectionId | null,
     section: sectionTitle,
     priority: row.priority,
   };
@@ -141,7 +142,7 @@ const create = async ({title, description, section, userId, ranking, projectId,s
             const taskCreatedActor = {
                 userId: currentUser.id,
                 agentId: agentId ?? null,
-            }
+            } as { userId: UserId; agentId: AgentId | null }
             if (index==0 && count!==0){
 
                 const created = await createTaskWithBoardWebhookOutbox(prisma, taskCreatedActor, async (tx) => {
@@ -170,10 +171,10 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                     },
                     relationLoadStrategy: "join",
                   })
-                  await persistAgentTaskCreatedPending(tx, row.id)
-                  return { taskId: row.id, firstTaskPointerTaskId: getProject?.firstTaskPointerTaskId ?? null, result: row, webhookTask: buildWebhookTaskSnapshot(row, sectionExists.section_title) }
+                  await persistAgentTaskCreatedPending(tx, row.id as TaskId)
+                  return { taskId: row.id as TaskId, firstTaskPointerTaskId: getProject?.firstTaskPointerTaskId ?? null, result: row, webhookTask: buildWebhookTaskSnapshot(row, sectionExists.section_title) }
                 }, "web", null, projectId)
-                task = created.result
+                task = created.result as typeof created.result & { id: TaskId }
                 boardWebhookDeliveryIds = created.boardWebhookDeliveryIds
             }
             else{
@@ -194,10 +195,10 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                     },
                     relationLoadStrategy: "join",
                   })
-                  await persistAgentTaskCreatedPending(tx, row.id)
-                  return { taskId: row.id, firstTaskPointerTaskId: getProject?.firstTaskPointerTaskId ?? null, result: row, webhookTask: buildWebhookTaskSnapshot(row, sectionExists.section_title) }
+                  await persistAgentTaskCreatedPending(tx, row.id as TaskId)
+                  return { taskId: row.id as TaskId, firstTaskPointerTaskId: getProject?.firstTaskPointerTaskId ?? null, result: row, webhookTask: buildWebhookTaskSnapshot(row, sectionExists.section_title) }
                 }, "web", null, projectId)
-                task = created.result
+                task = created.result as typeof created.result & { id: TaskId }
                 boardWebhookDeliveryIds = created.boardWebhookDeliveryIds
             }
             await Promise.all([
@@ -217,7 +218,7 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                 const { upsertTaskToTurbopuffer } = await import("@/utils/controllers/turbopuffer/turbopufferHelper");
                 await upsertTaskToTurbopuffer(task.id);
             })().catch((error) => console.error("[task-create] search indexing failed", { taskId: task.id, error })));
-            scheduleClassifyNewTaskAiLabels(task.id, projectId)
+            scheduleClassifyNewTaskAiLabels(task.id as TaskId, projectId as ProjectId)
 
             const autoAssigned = await autoAssignForSection({
                 taskId: task.id,
@@ -235,8 +236,8 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                         "@/lib/agentWebhooks/taskCreatedRecovery"
                     );
                     const recoveryResult = await recoverPendingAgentTaskCreatedWebhook(task.id, {
-                        userId: currentUser.id,
-                        agentId: agentId ?? null,
+                        userId: currentUser.id as UserId,
+                        agentId: agentId as AgentId | null | undefined ?? null,
                     });
                     if (recoveryResult === "recovered") {
                     } else if (recoveryResult === "pending") {
@@ -267,8 +268,8 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                     await emitAgentTaskCreatedWebhook({
                         taskId: task.id,
                         actor: {
-                            userId: currentUser.id,
-                            agentId: agentId ?? null,
+                            userId: currentUser.id as UserId,
+                            agentId: agentId as AgentId | null | undefined ?? null,
                         },
                     });
                 } catch (error) {

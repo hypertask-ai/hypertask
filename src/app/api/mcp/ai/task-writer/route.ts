@@ -3,8 +3,10 @@ import { wrapMcpRoute, reportServerFault, validateMcpRouteAuth as validateMcpAut
 import { classifySafeProviderError } from "@/app/api/ai/_lib/aiFunding";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import type { AgentId, UserId } from "@/lib/ids";
 
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
+import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { errorMessage } from "@/app/api/ai/_lib/editorAi";
 import {
   AiFeatureDisabledError,
@@ -27,10 +29,10 @@ export const maxDuration = 300;
 
 const requestSchema = z
   .object({
-    project_id: z.coerce.number().int().positive(),
+    project_id: z.coerce.number().int().positive().max(2_147_483_647),
     prompt: z.string().min(1),
     mode: z.enum(["task_writer", "write_with_ai"]).default("task_writer"),
-    task_ids: z.array(z.coerce.number().int()).optional().default([]),
+    task_ids: z.array(z.coerce.number().int().positive().max(2_147_483_647)).optional().default([]),
     task_title: z.string().optional().default(""),
     task_description: z.string().optional().default(""),
     custom_instructions: z.string().optional().default(""),
@@ -41,9 +43,9 @@ export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const rateLimited = await checkMcpRateLimit(request);
   if (rateLimited) return rateLimited;
-  const ctx = await validateMcpAuth(request);
+  const ctx = await validateMcpAuth(request) as (McpAuthContext & { agentId: AgentId | null }) | null;
   if (!ctx) return createUnauthorizedResponse();
-  const userId = ctx.user.id;
+  const userId = ctx.user.id as UserId;
 
   let input: z.infer<typeof requestSchema>;
   try {

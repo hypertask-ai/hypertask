@@ -74,13 +74,10 @@ test("collectBatches fallback joins the Slack thread read", async () => {
     user: { findUnique: async () => ({ id: 100, email: "bot@example.com", displayName: "HyperAI", photoURL: null }) },
     task: { findMany: async () => [{ id: 91, projectId: 15, userId: 42 }] },
     slackWatchedThread: {
-      findMany: async () => [],
+      findMany: async ({ where }) => (where.id ? [{ id: "thread-1", lastSummarizedTs: null, summaryBatchId: "batch-1" }] : []),
       findUnique: async (args) => {
-        if (args.include) {
-          includeCalls.push(args);
-          return null;
-        }
-        return { lastSummarizedTs: null, summaryBatchId: "batch-1" };
+        includeCalls.push(args);
+        return null;
       },
       updateMany: async () => ({ count: 0 }),
       update: async () => ({}),

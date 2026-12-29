@@ -88,7 +88,9 @@ test("timer request errors preserve HTTP status and response data even for non-J
   assert.equal(json.expression.expression.text, "response");
   assert.equal(json.expression.name.text, "json");
   assert.ok(ts.isArrowFunction(parse.arguments[0]));
-  assert.equal(parse.arguments[0].body.kind, ts.SyntaxKind.NullKeyword, "non-JSON bodies cannot mask the HTTP error");
+  const fallbackReturns = descendants(parse.arguments[0].body, ts.isReturnStatement);
+  assert.equal(fallbackReturns.length, 1);
+  assert.equal(fallbackReturns[0].expression?.kind, ts.SyntaxKind.NullKeyword, "non-JSON bodies cannot mask the HTTP error");
   const failure = request.body.statements.find(ts.isIfStatement);
   assert.ok(failure && ts.isPrefixUnaryExpression(failure.expression));
   assert.equal(failure.expression.operator, ts.SyntaxKind.ExclamationToken);
