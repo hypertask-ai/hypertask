@@ -68,10 +68,10 @@ test("agent chat route starts subscription early and joins chat relations in par
 
   const pending = route.GET(new Request("https://app.hypertask.ai/api/agent-chat/session-1"), { params: Promise.resolve({ sessionId: "session-1" }) });
   await flush();
-  assert.deepEqual(order.slice(0, 2), ["subscription", "turn"]);
+  assert.deepEqual(order, ["subscription", "turn", "participant"]);
   turn.resolve();
   await flush();
-  assert.deepEqual(order.slice(2, 5), ["messages", "activity", "participant"]);
+  assert.deepEqual(order.slice(3), ["messages", "activity"]);
   messages.resolve([]);
   activity.resolve([]);
   participant.resolve({ draft: null, lastReadAt: new Date(), joinedAt: new Date() });

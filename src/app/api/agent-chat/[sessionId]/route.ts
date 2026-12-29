@@ -115,11 +115,15 @@ export async function GET(
         select: { active: true, events: true },
       }),
     );
-    await readAgentChatTurn(
+    const turnPromise = readAgentChatTurn(
       { userId, agentId: null, displayName: "Hypertask user", source: "browser" },
       session.id,
     ).catch((error) => console.warn("[agent-chat] turn reconcile failed", session.id, error));
-    const [pageRows, activity, participant] = await Promise.all([
+    const participantPromise = startQuery(
+      (async () => (before ? null : ensureChatParticipant(session.id, userId)))(),
+    );
+    await turnPromise;
+    const [pageRows, activity, participant, unreadCount, participants, subscription] = await Promise.all([
       prisma.chatMessage.findMany({
         where: { sessionId: session.id },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -135,7 +139,25 @@ export async function GET(
             userId,
           })
         : Promise.resolve([]),
-      before ? Promise.resolve(null) : ensureChatParticipant(session.id, userId),
+      participantPromise,
+      participantPromise.then((row) =>
+        row ? unreadSince(session.id, userId, row.lastReadAt ?? row.joinedAt) : null,
+      ),
+      participantPromise.then(() =>
+        before || !access.sharedConversationEnabled
+          ? null
+          : prisma.chatSessionParticipant.findMany({
+              where: { sessionId: session.id },
+              orderBy: { joinedAt: "asc" },
+              relationLoadStrategy: "join",
+              select: {
+                userId: true,
+                joinedAt: true,
+                user: { select: { displayName: true, email: true } },
+              },
+            }),
+      ),
+      subscriptionPromise,
     ]);
     const hasMore = pageRows.length > limit;
     const messageRows = hasMore ? pageRows.slice(0, limit) : pageRows;
@@ -147,28 +169,6 @@ export async function GET(
             message.content === AGENT_CHAT_PARKED_MESSAGE),
       );
 
-    const [unreadCount, participants, subscription] = await Promise.all([
-      participant
-        ? unreadSince(
-            session.id,
-            userId,
-            participant.lastReadAt ?? participant.joinedAt,
-          )
-        : null,
-      before || !access.sharedConversationEnabled
-        ? null
-        : prisma.chatSessionParticipant.findMany({
-            where: { sessionId: session.id },
-            orderBy: { joinedAt: "asc" },
-            relationLoadStrategy: "join",
-            select: {
-              userId: true,
-              joinedAt: true,
-              user: { select: { displayName: true, email: true } },
-            },
-          }),
-      subscriptionPromise,
-    ]);
     const viewer = participant
       ? { draft: participant.draft, unreadCount: unreadCount ?? 0 }
       : null;
