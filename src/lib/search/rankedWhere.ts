@@ -54,12 +54,12 @@ export async function rankedSearchWhere(
     const taskWhere: Prisma.TaskWhereInput = { AND: [effectiveWhere, extraWhere] }
     const commentTaskWhere: Prisma.TaskWhereInput = { AND: [stripPositiveCommentWhere(where), extraWhere] }
     let cursorValid = true
-    let page: { taskId: TaskId | number }[]
+    let page: { taskId: TaskId }[]
     if (taskOrderBy) {
       page = (await prisma.task.findMany({
         where: taskWhere, select: { id: true }, orderBy: taskOrderBy, take: limit,
         skip: cursorId ? 1 : 0, ...(cursorId ? { cursor: { id: cursorId } } : {}),
-      })).map(({ id }) => ({ taskId: id }))
+      })).map(({ id }) => ({ taskId: id as TaskId }))
     } else {
       const anchor = cursorId ? await prisma.comment.findFirst({
         where: { ...matching, taskId: cursorId, task: commentTaskWhere },
@@ -75,7 +75,7 @@ export async function rankedSearchWhere(
         _max: { createdAt: true }, having,
         orderBy: [{ _max: { createdAt: 'desc' } }, { taskId: 'desc' }], take: limit,
       }) : []
-      page = groups
+      page = groups as ((typeof groups)[number] & { taskId: TaskId })[]
     }
     const comments = page.length > 0 && typeof prisma.$queryRaw === 'function' && !hasLikeMeta
       ? await (async () => {
@@ -106,7 +106,7 @@ export async function rankedSearchWhere(
           const pageTaskIds = page.map(({ taskId }) => taskId)
           const rawRows = await prisma.$queryRaw<{
             id: number
-            taskId: TaskId | number
+            taskId: TaskId
             commentText: string | null
             text: string | null
             createdAt: Date

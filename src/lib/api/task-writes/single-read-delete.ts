@@ -6,7 +6,7 @@ import prisma from "@/lib/prisma";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import type { UserId, ProjectId } from "@/lib/ids";
 
-const userCanAccessProject = async (userId: UserId | number, projectId: ProjectId | number) => {
+const userCanAccessProject = async (userId: UserId, projectId: ProjectId) => {
   const project = await prisma.project.findFirst({
     where: {
       id: projectId,
@@ -28,11 +28,11 @@ const singleReadRoute = taskWriteRoute({
       return NextResponse.json({ message: "Task id is required" }, { status: 400 });
     }
     const response = await getTaskSingle(parseInt(id as string));
-    const task = response.json as { projectId?: ProjectId | number } | null;
+    const task = response.json as { projectId?: ProjectId } | null;
     if (
       response.status === 200 &&
       task?.projectId &&
-      !(await userCanAccessProject(session.userId, task.projectId))
+      !(await userCanAccessProject(session.userId as UserId, task.projectId))
     ) {
       return NextResponse.json({ message: "Forbidden" }, { status: 403 });
     }
@@ -66,7 +66,7 @@ const singleDeleteRoute = taskWriteRoute({
     });
     if (
       taskToDelete &&
-      !(await userCanAccessProject(session.userId, taskToDelete.projectId))
+      !(await userCanAccessProject(session.userId as UserId, taskToDelete.projectId as ProjectId))
     ) {
       return NextResponse.json({ message: "Forbidden" }, { status: 403 });
     }

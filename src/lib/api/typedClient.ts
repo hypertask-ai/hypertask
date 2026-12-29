@@ -30,7 +30,7 @@ import { apiReadErrorSchema,
 import { boardMemoryRoute } from "@/lib/constants/APIRouteConstants";
 import type { ProjectId, TaskId } from "@/lib/ids";
 
-export async function getBoardMemory(projectId: ProjectId | number): Promise<JsonResponse<BoardMemoryResponse>> {
+export async function getBoardMemory(projectId: ProjectId): Promise<JsonResponse<BoardMemoryResponse>> {
   const response = await getJsonWithResponse<BoardMemoryResponse>(`${boardMemoryRoute}?${new URLSearchParams({ projectId: String(projectId) })}`, {
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
@@ -131,7 +131,7 @@ function validateRead<Schema extends z.ZodType>(name: string, schema: Schema, da
   return data;
 }
 
-export async function getDescriptionVersions(taskId: TaskId | number, signal?: AbortSignal) {
+export async function getDescriptionVersions(taskId: TaskId, signal?: AbortSignal) {
   const route = descriptionVersionsRoute;
   const response = await getJsonWithResponse<z.output<typeof route.success>>(route.path({ taskId }), {
     signal,

@@ -5,6 +5,7 @@ import type { z } from "zod";
 import { getSessionUser, type SessionUser } from "@/lib/auth/getSessionUser";
 import { parseCookies } from "better-auth/cookies";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
+import type { UserId } from "@/lib/ids";
 
 export type TaskWriteRequest = Pick<Request, "headers" | "json"> & {
   cookies?: Partial<Record<string, string>>;
@@ -86,7 +87,7 @@ export async function legacyTaskWriteSession(request: TaskWriteRequest, allowSes
   if (signed.agentId) {
     return getSessionUser(new Headers({ Cookie: `${SESSION_COOKIE}=${token}` }));
   }
-  return { userId: signed.id, teamScope: null, source: "legacy", needsBridge: true };
+  return { userId: signed.id as UserId, teamScope: null, source: "legacy", needsBridge: true };
 }
 
 type TaskWriteRouteLoader = () => Promise<TaskWriteRoute>;

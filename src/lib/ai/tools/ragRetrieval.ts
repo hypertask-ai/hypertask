@@ -1,4 +1,4 @@
-import type { ProjectId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { retrieveBoardKnowledge } from "@/lib/rag/retrieveBoardKnowledge";
@@ -29,7 +29,7 @@ export function createRagRetrievalTool(context: ToolContext) {
               limit: input.limit,
               defaultProjectId: body.default_context?.project_id as ProjectId | undefined,
             },
-            { userId: user.id }
+            { userId: user.id as UserId }
           )
         );
       },

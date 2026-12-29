@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { reportMcpOperationCrash } from "@/lib/mcp/operationCrashReport";
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
   try {
     return NextResponse.json({
       success: true,
-      connections: await listOwnedConnections(ctx.user.id),
+      connections: await listOwnedConnections(ctx.user.id as UserId),
     });
   } catch (error) {
     reportMcpOperationCrash(request, error);

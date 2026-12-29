@@ -11,7 +11,7 @@ import type { TaskId } from '@/lib/ids'
 
 export interface DraftItem {
   id: number
-  taskId: TaskId | number
+  taskId: TaskId
   ticketNumber?: string
   draftType: string
   text: string

@@ -15,7 +15,7 @@ import { tasksPlayListAtom } from "@/store";
 import { useRecoilState } from "@/lib/state";
 
 type Props = {
-  userId: UserId | number;
+  userId: UserId;
   task: { projectId: ProjectId; uniqueIndex: number };
 };
 

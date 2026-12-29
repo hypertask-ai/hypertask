@@ -6,7 +6,7 @@ import { captureAnalyticsOccurrence, serverAnalyticsProperties } from "./analyti
 import type { AccountCategory } from "./accountCategory";
 import { captureActivationCompleted } from "./activationCompleted";
 import type { BoardCreationMethod, ColumnCreationMethod, CreationChannel, SavedWorkActor } from "./savedWork";
-import type { TaskId } from "@/lib/ids";
+import type { TaskId, UserId } from "@/lib/ids";
 
 export function legacyAccountCategory(user: { id: number; uid?: string | null; email: string }): AccountCategory {
   if (isGuestUser(user)) return "guest";
@@ -37,7 +37,7 @@ type Board = NonNullable<Awaited<ReturnType<typeof loadBoard>>>;
 export function buildBoardCreatedProperties(board: Board, method: BoardCreationMethod, actor: SavedWorkActor, occurredAt: Date) {
   const isSeeded = board.seeded || method === "seeded" || method === "adopted_demo";
   return {
-    ...serverAnalyticsProperties(board.owner.id, board.teamId, board.id, `board_created:${board.id}`, occurredAt),
+    ...serverAnalyticsProperties(board.owner.id as UserId, board.teamId, board.id, `board_created:${board.id}`, occurredAt),
     is_seeded: isSeeded,
     account_category: legacyAccountCategory(board.owner),
     creation_method: method,
@@ -52,7 +52,7 @@ export function buildTaskCreatedProperties(
   channel: CreationChannel,
 ) {
   return {
-    ...serverAnalyticsProperties(board.owner.id, board.teamId, board.id, `task_created:${task.id}`, task.createdAt),
+    ...serverAnalyticsProperties(board.owner.id as UserId, board.teamId, board.id, `task_created:${task.id}`, task.createdAt),
     task_id: String(task.id),
     is_seeded: board.seeded,
     account_category: legacyAccountCategory(board.owner),
@@ -71,7 +71,7 @@ export async function captureBoardCreated(
   if (!board || isGuestUser(board.owner)) return;
   await Promise.all([
     captureAnalyticsOccurrence(
-      board.owner.id,
+      board.owner.id as UserId,
       "board_created",
       `analytics:board_created:${board.id}`,
       buildBoardCreatedProperties(board, method, actor, occurredAt),
@@ -97,7 +97,7 @@ export function buildColumnProperties(
   extra: { creation_method?: ColumnCreationMethod },
 ) {
   return {
-    ...serverAnalyticsProperties(board.owner.id, board.teamId, board.id, eventId, occurredAt),
+    ...serverAnalyticsProperties(board.owner.id as UserId, board.teamId, board.id, eventId, occurredAt),
     column_id: String(columnId),
     is_seeded: board.seeded || extra.creation_method === "seeded",
     account_category: legacyAccountCategory(board.owner),
@@ -116,7 +116,7 @@ async function captureColumnOccurrence(
   extra: { creation_method?: ColumnCreationMethod },
 ): Promise<void> {
   const eventId = marker.replace(/^analytics:/, "");
-  await captureAnalyticsOccurrence(board.owner.id, event, marker, buildColumnProperties(board, columnId, eventId, actor, occurredAt, extra), { scope: "business" });
+  await captureAnalyticsOccurrence(board.owner.id as UserId, event, marker, buildColumnProperties(board, columnId, eventId, actor, occurredAt, extra), { scope: "business" });
 }
 
 async function loadColumnBoard(columnId: number, actor: SavedWorkActor) {
@@ -145,11 +145,11 @@ export async function captureTaskCreated(taskId: TaskId | number, actor: SavedWo
   const board = await loadBoard(task.projectId);
   if (!board) return;
   await captureAnalyticsOccurrence(
-    board.owner.id,
+    board.owner.id as UserId,
     "task_created",
     `analytics:task_created:${task.id}`,
     buildTaskCreatedProperties(board, task, actor, channel),
     { scope: "business" },
   );
-  await captureActivationCompleted(board.owner.id, task.createdAt);
+  await captureActivationCompleted(board.owner.id as UserId, task.createdAt);
 }

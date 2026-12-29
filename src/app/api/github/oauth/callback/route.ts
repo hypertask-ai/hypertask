@@ -19,7 +19,7 @@ import {
   verifyGithubInstallState,
   type GithubInstallState,
 } from "@/lib/github/oauthState";
-import type { ProjectId, UserId } from "@/lib/ids";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import {
   exchangeGithubUserCode,
   fetchGithubUser,
@@ -99,7 +99,7 @@ export async function GET(request: NextRequest) {
     const adoption = await adoptGithubInstallation({
       installation,
       projectId: state.projectId,
-      teamId: state.teamId,
+      teamId: state.teamId as TeamId,
       userId: principal.userId,
     });
     return finishAttempt(
