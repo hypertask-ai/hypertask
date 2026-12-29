@@ -189,7 +189,7 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                                         teamId,
                                         userId,
                                         googleAccountId: team.googleAccountId,
-                                    }, tx.member_Team as unknown as Parameters<typeof ensureTeamMembership>[1]);
+                                    } as Parameters<typeof ensureTeamMembership>[0], tx.member_Team as unknown as Parameters<typeof ensureTeamMembership>[1]);
                                     if (created) {
                                         addedTeamSeat = true;
                                         teamMemberDisplayName = member_team?.user?.displayName ?? undefined;
@@ -291,7 +291,7 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                                 teamId,
                                 userId:userId,
                                 googleAccountId:team.googleAccountId,
-                          })
+                          } as Parameters<typeof ensureTeamMembership>[0])
 
                           if (!created) return { value: undefined, sync: false };
                         let createLogBody:CreateLogInput = {

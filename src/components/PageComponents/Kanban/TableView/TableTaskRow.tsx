@@ -1,4 +1,5 @@
 import type { ComponentProps, CSSProperties } from "react";
+import type { TaskId } from "@/lib/ids";
 import type { FirstScreenSnapshot } from "@/lib/firstScreen/SurfaceContext";
 import { projectDisplayDate } from "@/lib/firstScreen/display";
 import { ITask } from "@/models/model";
@@ -297,13 +298,13 @@ export function createTableRowRenderer(context: Context) {
         {enableMyTasksBulkSelection && myTasksBulk ? (
           <SelectionCheckbox
             id={task.id}
-            isChecked={myTasksBulk.isSelected(task.id)}
+            isChecked={myTasksBulk.isSelected(task.id as TaskId)}
             alwaysVisible={myTasksBulk.selectedCount > 0}
             groupName="selection_row"
             borderColorClass="!border-text-light-gray"
             checkmarkColorClass="text-white-black"
             onClick={(_id, event) => {
-              myTasksBulk.toggleTaskSelection(task.id, Boolean(event?.shiftKey));
+              myTasksBulk.toggleTaskSelection(task.id as TaskId, Boolean(event?.shiftKey));
             }}
           />
         ) : null}
