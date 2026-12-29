@@ -25,9 +25,15 @@ const roomReplyBodySchema = z.object({
   ticketNumber: optionalText,
 });
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 async function roomAgent(
   request: NextRequest,
   roomId: string,
+  requireWrite = false,
 ): Promise<
   | { response: NextResponse; agentId: null }
   | { response: null; agentId: AgentId | Agent["id"]; ctx: McpAuthContext; projectId: ProjectId | number; principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal }
@@ -53,7 +59,12 @@ async function roomAgent(
       agentId: null,
     };
   }
-  const room = await loadAgentTokenRoom(roomId, ctx.agentId as AgentId, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope });
+  const checkWriteRole = async () => (requireWrite ? requireAgentWriteRole(ctx) : null);
+  const [roomResult, roleResult] = await Promise.allSettled([
+    loadAgentTokenRoom(roomId, ctx.agentId as AgentId, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }),
+    checkWriteRole(),
+  ]);
+  const room = settledValue(roomResult);
   if (!room) {
     return {
       response: NextResponse.json(
@@ -63,6 +74,8 @@ async function roomAgent(
       agentId: null,
     };
   }
+  const roleRefusal = settledValue(roleResult);
+  if (roleRefusal) return { response: roleRefusal, agentId: null };
   return { response: null, agentId: ctx.agentId, ctx, projectId: room.projectId, principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope } };
 }
 
@@ -93,10 +106,8 @@ export async function POST(
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const { roomId } = await params;
-  const auth = await roomAgent(request, roomId);
+  const auth = await roomAgent(request, roomId, true);
   if (auth.response) return auth.response;
-  const roleRefusal = await requireAgentWriteRole(auth.ctx);
-  if (roleRefusal) return roleRefusal;
   try {
     const rawBody: unknown = await request.json().catch(() => {
       console.warn("[mcp agent-room] reply body is not valid JSON");
