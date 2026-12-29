@@ -61,12 +61,12 @@ export async function runCoreActionsSmoke(options: {
   const fixture = options.fixture;
   const steps: string[] = [];
   const cleanup: string[] = [];
-  let markerId: number | null = null;
+  let markerId: CommentId | null = null;
   let originalRank: string | undefined;
   let cleanupAuthorized = false;
   const marker = `${MARKER_PREFIX}${escapeHtml(options.runId)}]`;
-  const knownCommentIds = new Set<CommentId | number>();
-  const ownedCommentIds = new Set<CommentId | number>();
+  const knownCommentIds = new Set<CommentId>();
+  const ownedCommentIds = new Set<CommentId>();
   let cleaningUp = false;
   let inboxStarted = false;
   const baselineInboxIds = new Set<number>();
@@ -145,7 +145,7 @@ export async function runCoreActionsSmoke(options: {
 
   const move = async (
     action: string,
-    sectionId: SectionId | number,
+    sectionId: SectionId,
     sectionTitle: string,
     ranking?: string,
   ) => {
@@ -180,7 +180,7 @@ export async function runCoreActionsSmoke(options: {
     if (!Array.isArray(ids) || ids.length === 0) return false;
     let claimed = 0;
     for (const raw of ids) {
-      const id = Number(raw);
+      const id = Number(raw) as CommentId;
       if (!Number.isSafeInteger(id)) continue;
       knownCommentIds.add(id);
       ownedCommentIds.add(id);
@@ -225,7 +225,7 @@ export async function runCoreActionsSmoke(options: {
 
   const rememberCommentIds = (comments: any[]) => {
     for (const comment of comments) {
-      const id = Number(comment?.id);
+      const id = Number(comment?.id) as CommentId;
       if (Number.isSafeInteger(id)) knownCommentIds.add(id);
     }
   };
@@ -248,7 +248,7 @@ export async function runCoreActionsSmoke(options: {
     response: JsonResponse,
     persist: boolean,
   ) => {
-    const id = Number(response.data?.newComment?.id);
+    const id = Number(response.data?.newComment?.id) as CommentId;
     if (!Number.isSafeInteger(id)) {
       throw new SmokeFailure(
         "application",
@@ -278,7 +278,7 @@ export async function runCoreActionsSmoke(options: {
     (await getComments(action))
       .filter((comment: any) => commentCreatorId(comment) === fixture.userId)
       .map((comment: any) => Number(comment.id))
-      .filter((id: number) => ownedCommentIds.has(id));
+      .filter((id: CommentId) => ownedCommentIds.has(id));
 
   const deleteOwnedComments = async () => {
     for (const id of await smokeAuthoredCommentIds("cleanup comments read")) {
@@ -347,18 +347,18 @@ export async function runCoreActionsSmoke(options: {
           .filter(Number.isSafeInteger),
       );
       for (const { comment } of staleMarkers) {
-        const id = Number(comment.id);
+        const id = Number(comment.id) as CommentId;
         if (Number.isSafeInteger(id)) ownedCommentIds.add(id);
         for (const ownedId of ownedIdsFromMarker(comment)) {
           const owned = comments.find(
             (candidate: any) => Number(candidate?.id) === ownedId,
           );
           if (owned && isFixtureActivity(owned, fixture))
-            ownedCommentIds.add(ownedId);
+            ownedCommentIds.add(ownedId as CommentId);
         }
       }
       for (const comment of comments) {
-        const id = Number(comment?.id);
+        const id = Number(comment?.id) as CommentId;
         if (
           Number.isSafeInteger(id) &&
           id > firstMarkerId &&
@@ -475,7 +475,7 @@ export async function runCoreActionsSmoke(options: {
         }),
       },
     );
-    const createdMarkerId = Number(created.data?.id);
+    const createdMarkerId = Number(created.data?.id) as CommentId;
     if (!Number.isInteger(createdMarkerId)) {
       throw new SmokeFailure(
         "application",
@@ -714,7 +714,7 @@ export async function runCoreActionsSmoke(options: {
               comment.text.includes(marker),
           );
           if (Number.isSafeInteger(Number(discovered?.id))) {
-            markerId = Number(discovered.id);
+            markerId = Number(discovered.id) as CommentId;
             knownCommentIds.add(markerId);
             ownedCommentIds.add(markerId);
           }

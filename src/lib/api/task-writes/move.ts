@@ -40,7 +40,7 @@ export const PUT = taskWriteRoute({
   prepare: async (session) => ({ user: await loadSessionUserRecord(session.userId as UserId), session }),
   operation: async ({ taskId, section_title, sectionId, ranking, projectId, agentId: requestedAgentId, expectedSectionId, expectedUpdatedAt }, { user: userObj, session }) => {
     try {
-      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId, bodyAgentId: requestedAgentId });
+      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId as AgentId | undefined, bodyAgentId: requestedAgentId });
       if (!actingAgent.ok) {
         return NextResponse.json({ message: actingAgent.message }, { status: actingAgent.status });
       }

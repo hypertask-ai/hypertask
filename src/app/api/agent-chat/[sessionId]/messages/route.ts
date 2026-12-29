@@ -25,6 +25,11 @@ export const runtime = "nodejs";
 
 const MAX_MESSAGE_LENGTH = 8000;
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ sessionId: string }> }
@@ -206,9 +211,12 @@ export async function POST(
       return { message, deliveryIds, pollingChatEnabled };
     });
 
-    await publishAgentWebhookDeliveries(deliveryIds);
-
-    await broadcastChatSession(session.id, [userId]);
+    const [publishResult, broadcastResult] = await Promise.allSettled([
+      publishAgentWebhookDeliveries(deliveryIds),
+      broadcastChatSession(session.id, [userId]),
+    ]);
+    settledValue(publishResult);
+    settledValue(broadcastResult);
 
     return NextResponse.json({
       success: true,

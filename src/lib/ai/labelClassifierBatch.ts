@@ -20,15 +20,15 @@ export async function submitSmartLabelBatch(args: {
   label: { id: string; prompt: string };
   model: string;
   gatewayKey: string;
-  teamId: TeamId | string;
-  usageUserId: UserId | number;
+  teamId: TeamId;
+  usageUserId: UserId;
   tasks: SmartLabelBatchTask[];
 }): Promise<void> {
   const definitions = [{ labelId: args.label.id, prompt: args.label.prompt }];
   for (const chunk of chunkForBatch(args.tasks)) {
     await submitBatch({
       kind: "smart-label",
-      teamId: args.teamId as TeamId,
+      teamId: args.teamId,
       userId: args.usageUserId,
       model: args.model,
       gatewayKey: args.gatewayKey,

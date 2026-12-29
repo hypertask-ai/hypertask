@@ -4,6 +4,7 @@ import { Calendar } from "./calendar";
 import { Calendar as CalendarCommon } from "@/components/Common/Calendar";
 import { useCalendarContext } from "@/lib/contexts/Calendar/calendar.context";
 import { calendarConfig } from "@/lib/configs/ calendar.config";
+import type { ProjectId } from "@/lib/ids";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { X, Filter, ArrowRight } from "lucide-react";
 import { lazy, Suspense, useContext, useEffect, useMemo } from "react";
@@ -316,7 +317,7 @@ const CalenderView = ({ currentUser }: { currentUser: IUser }) => {
                 opacity={projectOpacity}
                 checked={isSelected}
                 onChange={(checked) => {
-                  handleProjectToggle(project.id, checked);
+                  handleProjectToggle(project.id as ProjectId, checked);
                 }}
                 checkboxColor={checkboxColor}
                 label={project.title ?? project.name}
