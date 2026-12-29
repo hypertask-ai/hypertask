@@ -21,12 +21,12 @@ export function FirstScreenSurfaceProvider({ snapshot, children }: {
   return <SurfaceContext.Provider value={!snapshot || now === snapshot.now || !now ? snapshot : { ...snapshot, now }}>{children}</SurfaceContext.Provider>;
 }
 
-export function useFirstScreenSurface(accountId?: UserId | number | null) {
+export function useFirstScreenSurface(accountId?: UserId | null) {
   const snapshot = useContext(SurfaceContext);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const projectId = searchParams?.get("id");
-  const data = snapshot?.data as { projectId?: ProjectId | number } | undefined;
+  const data = snapshot?.data as { projectId?: ProjectId } | undefined;
   return snapshot && snapshot.schemaVersion === 1 &&
     (pathname === "/project" || pathname === "/inbox") &&
     pathname === snapshot.scope.route &&

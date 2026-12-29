@@ -8,12 +8,12 @@ export const EMPTY_VIEW_COLUMNS_BATCH = 200;
 type EmptyViewRow = {
   id: string;
   title: string | null;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   board: string;
 };
 
 export type RepairedBoard = {
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   board: string;
   views: string[];
 };
@@ -69,7 +69,7 @@ async function fillViewColumns(viewId: string, columns: ISection[]): Promise<boo
 export async function repairEmptyViewColumns(limit = EMPTY_VIEW_COLUMNS_BATCH): Promise<EmptyViewColumnRepair> {
   const boardsWithoutColumns = await countBoardsWithoutLiveColumns();
   const found = await findViewsWithoutColumns(limit);
-  const byBoard = new Map<number, EmptyViewRow[]>();
+  const byBoard = new Map<ProjectId, EmptyViewRow[]>();
   for (const row of found) byBoard.set(row.projectId, [...(byBoard.get(row.projectId) ?? []), row]);
 
   const boards: RepairedBoard[] = [];

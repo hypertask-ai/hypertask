@@ -3,6 +3,8 @@ import { Metadata } from "next";
 import CalenderView, { CalendarLoadingShell } from "@/components/PageComponents/Calendar";
 import { CalendarProvider } from "@/lib/contexts/Calendar/calendar.context";
 import { requireServerCookieUser } from "@/lib/auth/serverUser";
+import type { UserId } from "@/lib/ids";
+import type { IUser } from "@/models/model";
 import CalendarHydrationBoundary from "@/components/PageComponents/Calendar/CalendarHydrationBoundary";
 
 export const metadata: Metadata = {
@@ -10,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const userObj = await requireServerCookieUser();
+  const userObj = await requireServerCookieUser() as IUser & { id: UserId };
   const loading = <CalendarLoadingShell currentUser={userObj} />;
 
   return (

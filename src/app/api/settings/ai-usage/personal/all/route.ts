@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 
 type PersonalAiUsageAllResponse = {
   teams: Array<{
-    teamId: TeamId | string;
+    teamId: TeamId;
     teamName: string;
     fundingSource: "customer" | "managed" | "shared" | null;
     memberCount: number;
@@ -91,7 +91,7 @@ export async function GET() {
       });
 
       return {
-        teamId: team.id,
+        teamId: team.id as TeamId,
         teamName: team.title ?? "Untitled team",
         fundingSource: funding?.source ?? null,
         memberCount: usage.memberCount,

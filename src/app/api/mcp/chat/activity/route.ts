@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import { TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence";
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest) {
       where: { id: tokenAgentId, revokedAt: null },
       select: { id: true, userId: true },
     });
-    const loadScope = async () => chatContentScopeWhere({ userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope });
+    const loadScope = async () => chatContentScopeWhere({ userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope });
     const [agentResult, scopeResult] = await Promise.allSettled([
       findAgent(),
       loadScope(),
@@ -113,7 +114,7 @@ export async function POST(request: NextRequest) {
     const persist = async (db: import("@prisma/client").Prisma.TransactionClient) => {
       if (ctx.teamScope != null) {
         await db.$queryRaw`SELECT id FROM "ChatSession" WHERE id = ${sessionId} FOR UPDATE`;
-        if (!await db.chatSession.findFirst({ where: { id: sessionId, ...await chatContentScopeWhere({ userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }, db) }, select: { id: true } })) throw new TaskTeamScopeError();
+        if (!await db.chatSession.findFirst({ where: { id: sessionId, ...await chatContentScopeWhere({ userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope }, db) }, select: { id: true } })) throw new TaskTeamScopeError();
       }
       const inserted = await db.chatMessage.createMany({
         data: [

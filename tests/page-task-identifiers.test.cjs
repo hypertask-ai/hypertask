@@ -74,7 +74,7 @@ test("pages create keeps the not-found or access-denied response", () => {
   );
   assert.match(
     createRoute,
-    /!task \|\| !\(await canAccessProject\(task\.projectId, ctx\)\)/
+    /!task \|\| !\(await canAccessProject\(task\.projectId(?: as ProjectId)?, ctx\)\)/
   );
 });
 

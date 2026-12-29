@@ -308,7 +308,7 @@ const withCacheDeadline = <T>(promise: Promise<T>): Promise<T | null> =>
   });
 
 const previewCacheKey = (
-  userId: UserId | number,
+  userId: UserId,
   figmaUserId: string | null,
   token: string,
   figmaUrl: string,

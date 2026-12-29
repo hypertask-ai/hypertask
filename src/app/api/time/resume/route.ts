@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
   }
   const { taskId } = parsed.data;
 
-  const accessError = await validateTimeTaskAccess(auth.userId, taskId);
+  const accessError = await validateTimeTaskAccess(auth.userId, taskId as TaskId);
   if (accessError) return accessError;
 
   try {

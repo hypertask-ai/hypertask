@@ -43,6 +43,6 @@ export const hydrateBoardWithPayload = (project:IProject, payload:BoardTasksPayl
     }, runtimeContext)
 }
 
-export const BOARD_TASKS_KEY = (projectId:ProjectId | number, userId:UserId | number) =>
+export const BOARD_TASKS_KEY = (projectId:ProjectId, userId:UserId) =>
     ["boardTasks", userId, projectId] as const
 

@@ -15,7 +15,7 @@ export type JevAutoModelGuess = { level: JevAutoModelLevel; confidence: number |
 export type AutoModelTurnSignals = { longThread: boolean; resent: boolean; codeFence: boolean; stepUp: number };
 export type AutoChatHistory = ReadonlyArray<{ content?: string; role?: string }> | null | undefined;
 export type AutoModelShadowTurn = {
-  userId: UserId | number; teamId: TeamId | string | null; projectId: ProjectId | number | null; chatSessionId?: string | null;
+  userId: UserId; teamId: TeamId | null; projectId: ProjectId | null; chatSessionId?: string | null;
   feature?: string | null; message: string; history?: AutoChatHistory; autoModelKey: string | null;
 };
 

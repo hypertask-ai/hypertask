@@ -379,7 +379,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
         trace: {
           begin: (taskWriterMs: number | null) => beginTaskCreatePerformanceTrace({
             accountId: user.id,
-            projectId: project.id,
+            projectId: project.id as ProjectId,
             taskWriterMs,
           }),
           complete: completeTaskCreatePerformanceTrace,
