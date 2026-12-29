@@ -13,11 +13,11 @@ export async function notifyPlanLimitOwner({
   actorUserId,
   error,
 }: {
-  projectId: ProjectId | number;
-  taskId?: TaskId | number | null;
+  projectId: ProjectId;
+  taskId?: TaskId | null;
   title: string;
   sourceKey?: string;
-  actorUserId: UserId | number;
+  actorUserId: UserId;
   error: PlanLimitReachedError;
 }): Promise<void> {
   try {

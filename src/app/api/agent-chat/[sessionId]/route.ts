@@ -42,7 +42,7 @@ const startQuery = <T,>(query: PromiseLike<T>): Promise<T> => {
 
 function unreadSince(
   sessionId: string,
-  userId: UserId | number,
+  userId: UserId,
   since: Date,
 ) {
   return prisma.chatMessage.count({

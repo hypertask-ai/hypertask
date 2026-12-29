@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import type { User } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
 import { getSessionUser, type SessionUser } from "@/lib/auth/getSessionUser";
@@ -16,7 +15,7 @@ import {
 import type { UserId } from "@/lib/ids";
 
 export type FigmaAuthenticatedUser =
-  | { status: "allowed"; userId: UserId | User["id"]; source: SessionUser["source"] }
+  | { status: "allowed"; userId: UserId; source: SessionUser["source"] }
   | { status: "error" }
   | { status: "unauthorized" };
 
@@ -26,7 +25,7 @@ export async function getFigmaAuthenticatedUser(
   try {
     const session = await getSessionUser(request.headers);
     return session
-      ? { status: "allowed", userId: session.userId, source: session.source }
+      ? { status: "allowed", userId: session.userId as UserId, source: session.source }
       : { status: "unauthorized" };
   } catch {
     return { status: "error" };

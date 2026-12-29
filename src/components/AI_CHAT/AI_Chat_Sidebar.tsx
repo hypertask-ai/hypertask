@@ -9,6 +9,7 @@ import type { TAgent } from "@/app/agents/AgentsRegister";
 import type { SidebarChatAgent, SidebarChatTarget } from "@/app/agents/chat/agentChatTypes";
 import { readDraft, writeDraft } from "@/lib/agents/chatDrafts";
 import { getNativeSidebarChat, setNativeSidebarChat } from "@/lib/agents/chatViewerState";
+import type { ProjectId } from "@/lib/ids";
 import { AI_Chat_API } from "@/utils/api/ai_chat/aiChatHelpers";
 import { currentProjectAtom, currentUserAtom, aiChatSidebarWidthPxAtom } from "@/store";
 import { useSearchParams } from "next/navigation";
@@ -57,7 +58,7 @@ export const AI_Chat_Sidebar = ({
   chatRef.current = chat;
   const targetRef = useRef(target);
   targetRef.current = target;
-  const linkedRoute = useRef<{ sessionId: string; projectId: number } | null>(null);
+  const linkedRoute = useRef<{ sessionId: string; projectId: ProjectId } | null>(null);
   const generalChatPending = (!!projectId) && target.kind === "ai" && !!chat.currentSession?.agentId;
   const drafts = useRef(new Map<string, { html: string; files: typeof chat.fileItems }>());
   const sidebarEnabled = (!!projectId) && !!currentUser;
@@ -172,7 +173,7 @@ export const AI_Chat_Sidebar = ({
       aiSessionRef.current = aiSessionId;
     } else {
       if (nativeSessionId) {
-        setNativeSidebarChat({ sessionId: nativeSessionId, projectId: projectId! });
+        setNativeSidebarChat({ sessionId: nativeSessionId, projectId: projectId! as ProjectId });
         latest.selectSession(nativeSessionId);
       } else {
         setNativeSidebarChat(null);
@@ -404,7 +405,7 @@ export const AI_Chat_Sidebar = ({
         {sidebarEnabled && !minimized && currentUser && embeddedAgents.map((agent, index) => (
           <div key={`${projectId}:${agent.id}:${visited[index].sessionId}`} className={cn("min-h-0 min-w-0 flex-1 flex-col", target.kind === "external-agent" && target.agent.id === agent.id && target.agent.sessionId === visited[index].sessionId ? "flex" : "hidden")}>
             <AgentChatClient currentUser={currentUser} roomsEnabled={false}
-              embedded={{ projectId: projectId!, agent, requestId: intentRef.current, sessionId: visited[index].sessionId ?? undefined, draftKey: visited[index].draftKey, routedDraft: routedDraft?.sessionId === visited[index].sessionId ? routedDraft : undefined, onRoutedDraftConsumed: (requestId) => setRoutedDraft((previous) => previous?.requestId === requestId ? null : previous), active: target.kind === "external-agent" && target.agent.id === agent.id && target.agent.sessionId === visited[index].sessionId }} />
+              embedded={{ projectId: projectId! as ProjectId, agent, requestId: intentRef.current, sessionId: visited[index].sessionId ?? undefined, draftKey: visited[index].draftKey, routedDraft: routedDraft?.sessionId === visited[index].sessionId ? routedDraft : undefined, onRoutedDraftConsumed: (requestId) => setRoutedDraft((previous) => previous?.requestId === requestId ? null : previous), active: target.kind === "external-agent" && target.agent.id === agent.id && target.agent.sessionId === visited[index].sessionId }} />
           </div>
         ))}
       </div>
