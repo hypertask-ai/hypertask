@@ -1,11 +1,11 @@
 import type { AgentId } from '@/lib/ids'
 
 export type ActingAgentResolution =
-  | { ok: true; agentId: AgentId | string | null }
+  | { ok: true; agentId: AgentId | null }
   | { ok: false; status: 400 | 403; message: string }
 
 export function resolveActingAgent(input: {
-  sessionAgentId?: AgentId | string | null
+  sessionAgentId?: AgentId | null
   bodyAgentId?: unknown
 }): ActingAgentResolution {
   const sessionAgentId =
