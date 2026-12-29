@@ -59,7 +59,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
 
     const requestingUserId = user.id;
     const [accessResult, membersResult] = await Promise.allSettled([
-      validateProjectAccess(projectId, user.id, ctx.agentId, ctx.teamScope),
+      validateProjectAccess(projectId as ProjectId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope),
       getProjectMembers(projectId, undefined, requestingUserId),
     ]);
     const access = settledValue(accessResult);
@@ -162,7 +162,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, user.id);
 
     const [accessResult, isAdminResult] = await Promise.allSettled([
-      validateProjectAccess(projectId, user.id, selfJoin ? null : ctx.agentId, ctx.teamScope),
+      validateProjectAccess(projectId as ProjectId, user.id as UserId, selfJoin ? null : ctx.agentId as AgentId | null, ctx.teamScope),
       selfJoin ? false : isProjectAdmin(user.id, projectId),
     ]);
     const access = settledValue(accessResult);
@@ -193,7 +193,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     if (ctx.agentId && !selfJoin) {
       const [delegationResult, scopeResult] = await Promise.allSettled([
         target.kind === "agent"
-          ? checkAgentBoardDelegation(ctx, target.agentId as AgentId, { projectId })
+          ? checkAgentBoardDelegation(ctx, target.agentId, { projectId })
           : requireRole(ctx, "admin"),
         assertAgentBoardInviteScope(prisma.member, projectId, user.id as UserId, ctx.agentId as AgentId),
       ]);
@@ -243,7 +243,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
         );
       }
       return NextResponse.json(
-        mcpAddedMemberResponse(projectId, result.outcome, result.member),
+        mcpAddedMemberResponse(projectId, result.outcome, result.member as typeof result.member & { userId: UserId }),
         { status: 200 }
       );
     }
@@ -312,7 +312,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
             existingEmailMember ? "already_member" : "added",
             {
               id: member.id,
-              userId: existingEmailUser.id,
+              userId: existingEmailUser.id as UserId,
               displayName: existingEmailUser.displayName,
               email: existingEmailUser.email,
             },

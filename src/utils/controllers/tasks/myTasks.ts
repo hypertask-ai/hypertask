@@ -4,6 +4,7 @@ import { groupMyTasksByBoard } from "@/lib/myTasksGrouping";
 import type { MyTasksBoardTask } from "@/lib/myTasksGrouping";
 import type { MyTasksBoardMetadata } from "@/models/MyTasksView";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
+import type { UserId } from "@/lib/ids";
 import {
   buildMyTasksScopeOr,
   DEFAULT_MY_TASKS_SCOPES,
@@ -15,6 +16,7 @@ import {
   isMyTasksSnoozed,
   nearestFutureSnoozeUntil,
   omitAssigneeSnoozeUntil,
+  type MyTasksSnoozeAssignee,
 } from "@/lib/myTasksSnooze";
 
 export { groupMyTasksByBoard } from "@/lib/myTasksGrouping";
@@ -106,7 +108,7 @@ const getMyTasks = async (
           where: {
             OR: [
               { agentId: null },
-              { agent: boardAgentVisibilityWhere(userId) },
+              { agent: boardAgentVisibilityWhere(userId as UserId) },
             ],
           },
           include: {
@@ -180,7 +182,10 @@ const getMyTasks = async (
           }
         }
       }
-      const annotated = annotateMyTasksSnoozeFields(tasks, userId);
+      const annotated = annotateMyTasksSnoozeFields(
+        tasks as Array<(typeof tasks)[number] & { assignees: MyTasksSnoozeAssignee[] }>,
+        userId as UserId,
+      );
       tasks.length = 0;
       tasks.push(...(annotated as typeof tasks));
     } else {

@@ -6,6 +6,7 @@ import { HTPR_9045_JEV_INBOX_TRIAGE_FLAG } from "@/lib/flags/definitions/htpr-90
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { JEV_TRIAGE_MAX_ITEMS } from "@/lib/ai/jevInboxTriage";
 import { jevInboxTriage } from "@/lib/ai/jevInboxTriageRun";
+import type { UserId } from "@/lib/ids";
 import {
   evaluateInboxZero,
   jevTriageCandidates,
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
   let evaluationRules = jevOn ? rules : withoutJevTriage(rules);
   if (jevOn) {
     const candidates = jevTriageCandidates(notifications, session.userId, rules.keep);
-    const { noiseIds } = await jevInboxTriage({ items: candidates.map((candidate) => candidate.item), userId: session.userId });
+    const { noiseIds } = await jevInboxTriage({ items: candidates.map((candidate) => candidate.item), userId: session.userId as UserId });
     const noise = new Set(noiseIds);
     const jevNotificationIds: number[] = [];
     for (const candidate of candidates) if (noise.has(candidate.key) && jevNotificationIds.length + candidate.notificationIds.length <= JEV_TRIAGE_MAX_ITEMS) jevNotificationIds.push(...candidate.notificationIds);

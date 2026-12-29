@@ -10,6 +10,7 @@ import { useMemo } from 'react';
 import { getActiveSortingModeFromProject } from '@/utils/helperFunctions/Views/ViewsHelperFunctions';
 import toast from 'react-hot-toast';
 import { taskInColumn } from '@/lib/constants/builtinViews';
+import type { SectionId } from '@/lib/ids';
 
 interface IUseMoveTasks {
   initialSections: ISection[];
@@ -58,7 +59,7 @@ const useMoveTasks = (props: IUseMoveTasks) => {
     const filteredItemToMoveIndex = currFilteredSection?.items.indexOf(filter[0]);
 
     if (itemToMoveIndex === -1) return;
-    const itemToMove = currSection.items[itemToMoveIndex];
+    const itemToMove = currSection.items[itemToMoveIndex] as ITask & { sectionId?: SectionId };
     const filteredItemToMove = currFilteredSection?.items[filteredItemToMoveIndex]
 
     let ranking: string | undefined = '';
@@ -82,7 +83,7 @@ const useMoveTasks = (props: IUseMoveTasks) => {
           const prevRank = targetSectionItems.length > 0 ? lastItemInTargetSection.ranking : undefined
           const nextRank = undefined
           ranking = generateRanking(prevRank,  nextRank);
-          newItem = { ...taskInColumn(itemToMove, { sectionId: newSecId, section_title: targetSection.section_title }), ranking: ranking, updatedAt: updatedAt.toString() }
+          newItem = { ...taskInColumn(itemToMove, { sectionId: newSecId as SectionId, section_title: targetSection.section_title }), ranking: ranking, updatedAt: updatedAt.toString() }
 
           newSections[index].items.push(newItem);
         }
@@ -92,7 +93,7 @@ const useMoveTasks = (props: IUseMoveTasks) => {
           const nextRank = targetSectionItems.length > 0 ? targetSectionItems[itemToMoveIndex].ranking : undefined
           ranking = generateRanking(prevRank,  nextRank);
 
-          newItem = { ...taskInColumn(itemToMove, { sectionId: newSecId, section_title: targetSection.section_title }), ranking: ranking, updatedAt: updatedAt.toString() }
+          newItem = { ...taskInColumn(itemToMove, { sectionId: newSecId as SectionId, section_title: targetSection.section_title }), ranking: ranking, updatedAt: updatedAt.toString() }
 
           targetSectionItems.length === 0 ?
             newSections[index].items.push(newItem) :
@@ -104,7 +105,7 @@ const useMoveTasks = (props: IUseMoveTasks) => {
           const nextRank = (itemToMoveIndex) < targetSectionItems.length ? targetSectionItems[itemToMoveIndex].ranking : undefined
           ranking = generateRanking(prevRank,  nextRank);
 
-          let newItem = { ...taskInColumn(itemToMove, { sectionId: newSecId, section_title: targetSection.section_title }), ranking: ranking, updatedAt: updatedAt.toString()  }
+          let newItem = { ...taskInColumn(itemToMove, { sectionId: newSecId as SectionId, section_title: targetSection.section_title }), ranking: ranking, updatedAt: updatedAt.toString()  }
           newSections[index].items.splice(itemToMoveIndex, 0, newItem);
         }
         let itemsToSort = returnSortedItems(newSections[index].items,_currentProject! )

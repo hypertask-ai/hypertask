@@ -9,7 +9,7 @@ import type { UserId } from "@/lib/ids";
 
 export type AiRequestUser = {
   source?: "cli-bearer";
-  id: UserId | number;
+  id: UserId;
   email?: string;
   displayName?: string | null;
 };
@@ -25,7 +25,7 @@ export async function getAiRequestUser(
   if (cookieUser && Number.isInteger(cookieUser.id) && Number(cookieUser.id) > 0) {
     return {
       ...(cookieUser.source === "cli-bearer" ? { source: cookieUser.source } : {}),
-      id: Number(cookieUser?.id),
+      id: Number(cookieUser?.id) as UserId,
       email: cookieUser?.email,
       displayName: cookieUser?.displayName,
     };
@@ -40,7 +40,7 @@ export async function getAiRequestUser(
 
   const context = await validateMcpAuth(request);
   if (!context || context.agentId || context.management) return null;
-  return context.user;
+  return context.user as AiRequestUser;
 }
 
 function hasHumanCliTokenClaims(token: string): boolean {
@@ -60,7 +60,7 @@ function logCliBearerDecision(
   endpoint: CliBearerChatEndpoint,
   decision: "allow" | "refuse",
   reason: string,
-  userId?: UserId | number,
+  userId?: UserId,
 ) {
   console.info("[ai/cli-bearer]", { endpoint, decision, reason, ...(userId ? { userId } : {}) });
 }
@@ -83,15 +83,15 @@ export async function getCliBearerChatUser(
     return null;
   }
   if (context.agentId || context.management || context.teamScope) {
-    logCliBearerDecision(endpoint, "refuse", "agent_or_scoped", context.user.id);
+    logCliBearerDecision(endpoint, "refuse", "agent_or_scoped", context.user.id as UserId);
     return null;
   }
 
   if (request.headers.has(SIDEBAR_CHAT_PROJECT_HEADER)) {
-    logCliBearerDecision(endpoint, "refuse", "sidebar_not_supported", context.user.id);
+    logCliBearerDecision(endpoint, "refuse", "sidebar_not_supported", context.user.id as UserId);
     return null;
   }
 
-  logCliBearerDecision(endpoint, "allow", "human_cli_token", context.user.id);
-  return context.user;
+  logCliBearerDecision(endpoint, "allow", "human_cli_token", context.user.id as UserId);
+  return context.user as AiRequestUser;
 }

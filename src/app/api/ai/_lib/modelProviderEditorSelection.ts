@@ -117,21 +117,21 @@ export function resolveTaskWriterSelection(
   );
 }
 
-export function normalizeGatewayTeamId(value: unknown): string | null {
+export function normalizeGatewayTeamId(value: unknown): TeamId | null {
   if (typeof value === "string") {
     const trimmed = value.trim();
-    return trimmed.length > 0 ? trimmed : null;
+    return trimmed.length > 0 ? trimmed as TeamId : null;
   }
   if (typeof value === "number" && Number.isFinite(value)) {
-    return String(value);
+    return String(value) as TeamId;
   }
   return null;
 }
 
 export function gatewayTagsForLookup(args?: {
   teamId?: unknown;
-  projectId?: ProjectId | number | null;
-  userId?: UserId | number | null;
+  projectId?: ProjectId | null;
+  userId?: UserId | null;
 }): AiGatewayTags | undefined {
   const teamId = normalizeGatewayTeamId(args?.teamId);
   const projectId = args?.projectId ?? null;
@@ -165,7 +165,7 @@ export async function getPersonalModelOptionId(
   const ids = getAiModelPreferenceIds(
     userSetting?.aiModelPreferences as TAiModelPreferences | null | undefined,
     surface,
-    teamId
+    teamId as TeamId | null
   );
   return ids.teamScoped ?? ids.global ?? null;
 }

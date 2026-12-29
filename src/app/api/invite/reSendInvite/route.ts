@@ -1,5 +1,5 @@
 import { enqueueOutsideSaveAndProcessSoon } from "@/lib/telemetry/analyticsIntents";
-import { enqueueInviteSent } from "@/lib/telemetry/inviteAnalytics";
+import { enqueueInviteSent, type Invitation } from "@/lib/telemetry/inviteAnalytics";
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -14,6 +14,7 @@ import { sendEmailNotification } from '@/utils/controllers/notifications/sendNot
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import getMemberAndOwner from "@/utils/controllers/getMemberAndOwnerForBoard";
 import { unverifiedEmailAccount } from "@/lib/auth/unverifiedEmailAccount";
+import type { UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 
@@ -42,7 +43,7 @@ const handler: TaskWriteRoute = async (req, authenticated) => {
     const { projectId, email } = body.data;
     const [allowed, emailStatus] = await Promise.all([
       getMemberAndOwner(projectId),
-      unverifiedEmailAccount(user.id),
+      unverifiedEmailAccount(user.id as UserId),
     ])
     if (!Array.isArray(allowed) || !allowed.includes(user.id)) return NextResponse.json({message:"Forbidden"}, { status: 403 })
     if (emailStatus !== "allowed") return NextResponse.json({ message: "Please confirm your email before inviting people." }, { status: 403 });
@@ -82,7 +83,7 @@ const handler: TaskWriteRoute = async (req, authenticated) => {
         title: invite.project.title ?? "",
         link: inviteLink,
       })
-      if (sent) await enqueueOutsideSaveAndProcessSoon(() => enqueueInviteSent(prisma, invite, "email", invite.userId));
+      if (sent) await enqueueOutsideSaveAndProcessSoon(() => enqueueInviteSent(prisma, invite as typeof invite & Invitation, "email", invite.userId));
       return NextResponse.json({message:"Success!"}, { status: 200 })
   } catch (error) {
       console.error("[invite/reSendInvite] request failed")

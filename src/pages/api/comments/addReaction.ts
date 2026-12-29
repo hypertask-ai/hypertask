@@ -1,5 +1,6 @@
 import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import prisma from "@/lib/prisma";
+import type { UserId } from "@/lib/ids";
 import { IComment } from "@/models/model";
 import { sendDataNewCommentFCM } from "@/utils/controllers/FCM";
 import checkReminderAndCreateNotification from "@/utils/controllers/notifications/creation-service/check-reminder_create-notification";
@@ -33,7 +34,7 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
                 });
             }
             const reactionNames = Array.isArray(names) ? names : [];
-            const webhookInput = { commentId, reactorUserId: userId, reactorIsAgent: false, emoji, added: true };
+            const webhookInput = { commentId, reactorUserId: userId as UserId, reactorIsAgent: false, emoji, added: true };
             const [canAccess, commentExists, preparedWebhook] = await Promise.all([
                 userCanAccessTaskContent(userId, taskId),
                 prisma.comment.findFirst({

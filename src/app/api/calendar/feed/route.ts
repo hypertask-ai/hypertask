@@ -1,7 +1,7 @@
 import type { User } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { buildCalendar, IcsTask } from "@/lib/calendar/ics";
@@ -61,12 +61,12 @@ export async function GET(request: NextRequest) {
   const events: IcsTask[] = tasks
     .filter((t): t is typeof t & { dueDate: Date } => t.dueDate !== null)
     .map((t) => ({
-      id: t.id,
+      id: t.id as TaskId,
       uniqueIndex: t.uniqueIndex,
       ticketNumber: t.ticketNumber,
       title: t.title,
       section: t.section,
-      projectId: t.projectId,
+      projectId: t.projectId as ProjectId,
       dueDate: t.dueDate,
     }));
 

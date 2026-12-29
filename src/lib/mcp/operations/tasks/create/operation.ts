@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
         const { project_id, title, description, section_id, priority, estimate, due_date, images, labels, parent_task_id, assignee_ids } = validation.data;
 
         const [projectCheckResult, onBoardResult] = await Promise.allSettled([
-            validateProjectAccess(project_id, user.id, ctx.agentId, ctx.teamScope, { refuseArchivedBoard: true }),
+            validateProjectAccess(project_id as ProjectId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope, { refuseArchivedBoard: true }),
             ctx.agentId ? isAgentOnBoard(project_id, ctx.agentId) : Promise.resolve(true),
         ]);
         const projectCheck = settledValue(projectCheckResult);
@@ -260,9 +260,9 @@ export async function POST(request: NextRequest) {
 
                 if (validation.data.compose) {
                     composition = await composeCreate({
-                        projectId: project_id,
-                        userId: user.id,
-                        agentId: ctx.agentId,
+                        projectId: project_id as ProjectId,
+                        userId: user.id as UserId,
+                        agentId: ctx.agentId as AgentId | null,
                         teamScope: ctx.teamScope,
                         title,
                         titleWasExplicit: typeof body.title === 'string' && body.title.trim().length > 0,

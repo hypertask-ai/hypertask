@@ -1,4 +1,3 @@
-import type { Project, User } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
 import { getSessionUser, type SessionUser } from "@/lib/auth/getSessionUser";
@@ -16,7 +15,7 @@ export const GITHUB_SETTINGS_PATH = "/settings/github";
 export const GITHUB_OAUTH_CALLBACK_PATH = "/api/github/oauth/callback";
 
 export type GithubConnectPrincipal =
-  | { status: "allowed"; userId: UserId | User["id"]; source: SessionUser["source"] }
+  | { status: "allowed"; userId: UserId; source: SessionUser["source"] }
   | { status: "disabled" }
   | { status: "error" }
   | { status: "unauthorized" };
@@ -30,7 +29,7 @@ export async function getGithubConnectPrincipal(
     if (!await isFeatureEnabled(HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG, session.userId)) {
       return { status: "disabled" };
     }
-    return { status: "allowed", userId: session.userId, source: session.source };
+    return { status: "allowed", userId: session.userId as UserId, source: session.source };
   } catch (error) {
     console.error(
       "GitHub connect principal lookup failed",
@@ -81,7 +80,7 @@ export function redirectWithAttempt(
 
 export function finishAttempt(
   request: NextRequest,
-  projectId: ProjectId | Project["id"] | null,
+  projectId: ProjectId | null,
   outcome: { status: "connected" | "pending" } | { error: string },
 ): NextResponse {
   const destination = new URL(GITHUB_SETTINGS_PATH, getRequestBaseUrl(request));

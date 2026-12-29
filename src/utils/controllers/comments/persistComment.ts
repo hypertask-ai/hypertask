@@ -311,7 +311,7 @@ export async function persistComment(
     }
     const boardWebhookDeliveryIds = await persistBoardWebhookEvents(
       tx,
-      currentTask.projectId,
+      currentTask.projectId as ProjectId,
       boardEvents,
     );
     const assignedAgentIds = await findCommentWebhookAgentIds(tx, {

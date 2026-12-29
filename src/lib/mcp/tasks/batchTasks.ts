@@ -1,4 +1,4 @@
-import type { AgentId, ProjectId, TaskId } from '@/lib/ids'
+import type { AgentId, ProjectId, TaskId, UserId } from '@/lib/ids'
 import { forwardedRefusal, RefusalError, refusalOf, ServerError } from '@/lib/api/refusal'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { agentIdSchema, userIdSchema } from "@/lib/identity";
@@ -72,8 +72,8 @@ function isPositiveInteger(value: unknown): value is number {
 }
 
 async function assignBatchTaskUsers(input: {
-  taskId: TaskId | number
-  projectId: ProjectId | number
+  taskId: TaskId
+  projectId: ProjectId
   userIds: number[]
   intent: 'assign' | 'unassign'
   user: {
@@ -82,7 +82,7 @@ async function assignBatchTaskUsers(input: {
     displayName: string | null
     photoURL: string | null
   }
-  agentId: AgentId | string | null
+  agentId: AgentId | null
 }) {
   const allowedMemberIds =
     input.intent === 'unassign' ? [] : await getMemberAndOwner(input.projectId)
@@ -159,7 +159,7 @@ async function handleBatchGet(
   })
 
   const named = await nameMovedTicketKeys(
-    ctx.user.id,
+    ctx.user.id as UserId,
     tasks.map((task) => mapTaskToMcpGetResponse(task, ctx.user.id, ctx.agentId, ctx.teamScope)),
   )
   const tasksById = new Map(named.map((task) => [task.id, task]))
@@ -175,7 +175,7 @@ async function handleBatchGet(
 }
 
 function perItemFieldError(
-  taskId: TaskId | number,
+  taskId: TaskId,
   code: 'invalid_field' | 'missing_field' | 'not_found' | 'forbidden',
   field: string,
   error: string
@@ -198,8 +198,8 @@ async function handleBatchUpdateItem(
 ): Promise<BatchUpdateResult> {
   const taskId =
     isRecord(rawUpdate) && isPositiveInteger(rawUpdate.task_id)
-      ? rawUpdate.task_id
-      : 0
+      ? rawUpdate.task_id as TaskId
+      : 0 as TaskId
 
   if (!isRecord(rawUpdate)) {
     return perItemFieldError(

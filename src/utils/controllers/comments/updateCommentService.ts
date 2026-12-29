@@ -47,7 +47,7 @@ export async function updateCommentService(params: UpdateCommentParams) {
   const textChanged = text !== normalizeBlockHtml(comment.text)
   const updatedComment = await prisma.$transaction(async (transaction) => {
     const measuredSizes = attachments && replaceAttachments
-      ? await verifyTaskAttachmentLinks(transaction, attachments.map((attachment) => attachment.fileSource), { commentId }, {
+      ? await verifyTaskAttachmentLinks(transaction, attachments.map((attachment) => attachment.fileSource), { commentId } as { commentId: CommentId }, {
         actorUserId: userId, agentId, entryPoint: "comments.update",
       })
       : new Map<string, number>()

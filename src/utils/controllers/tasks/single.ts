@@ -214,9 +214,9 @@ export async function updateTaskSingle(
         taskBeforeWrite = currentState;
         await assertAgentMayLeaveDone(
           tx,
-          currentState,
+          currentState as typeof currentState & { sectionId: SectionId | null },
           requestedMutation.status,
-          agentId,
+          agentId as AgentId | null | undefined,
           { mayArchive: mayArchiveDoneTask },
         );
         if (isHumanOverride) {
@@ -540,7 +540,7 @@ export async function updateTaskSingle(
         const boardWebhookDeliveryIds = Object.keys(changes).length
           ? await persistBoardWebhookEvent(
               tx,
-              updatedTask.projectId,
+              updatedTask.projectId as ProjectId,
               updatedEvent,
             )
           : [];

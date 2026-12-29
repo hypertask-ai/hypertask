@@ -20,6 +20,7 @@ import { notifyError } from "@/lib/errors/userError";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { asViewOrder, sortViewsByOrder } from "@/utils/helperFunctions/Views/ViewOrderHelperFunctions";
 import { BUILTIN_VIEWS, BUILTIN_VIEW_IDS, getViewToActivateWhenHidden, isBuiltinView, viewTabPreferenceKey, type BoardView } from "@/lib/constants/builtinViews";
+import type { ProjectId } from "@/lib/ids";
 import { useGetAllProjectLabels } from "@/hooks/MultiPages/useGetAllProjectLabels";
 import { getSmartSplitLabel } from "@/lib/smartSplits";
 import SmartSplitModal from "./SmartSplitModal";
@@ -246,7 +247,7 @@ const ManageViews: React.FC<Props> = ({ toggle }) => {
     }
 
     const toggleViewTabVisibility = (viewId: string) => {
-        const key = viewTabPreferenceKey(currentProject?.id, viewId)
+        const key = viewTabPreferenceKey(currentProject?.id as ProjectId | undefined, viewId)
         const willHide = !hiddenViewTabIds[key]
         if (willHide && currentProject) {
             const nextView = getViewToActivateWhenHidden(currentProject, activeBuiltinViews, orderedViews, viewId)
@@ -438,7 +439,7 @@ const ManageViews: React.FC<Props> = ({ toggle }) => {
                                             )
                                             const viewActions = (view: BoardView) => (
                                                 <div className="flex gap-4 items-center">
-                                                    {hiddenViewTabIds[viewTabPreferenceKey(currentProject?.id, view.id)]
+                                                    {hiddenViewTabIds[viewTabPreferenceKey(currentProject?.id as ProjectId | undefined, view.id)]
                                                         ? <span title="Hidden from view tabs -- click to show"><EyeOff size={16} strokeWidth={1.75} className="cursor-pointer hover:text-subheading transition-all text-text-light-gray" onClick={() => toggleViewTabVisibility(view.id)} /></span>
                                                         : <span title="Shown in view tabs -- click to hide"><Eye size={16} strokeWidth={1.75} className="cursor-pointer hover:text-subheading transition-all" onClick={() => toggleViewTabVisibility(view.id)} /></span>
                                                     }

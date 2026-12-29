@@ -5,7 +5,7 @@ import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import prisma from '@/lib/prisma';
 import { CREATION_AGENT_HEADER, CREATION_CHANNEL_HEADER, type CreationChannel } from '@/lib/telemetry/savedWork';
-import type { Prisma } from '@prisma/client';
+import type { Prisma, Project } from '@prisma/client';
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes';
 import { archivedBoardTicketRefusal } from '@/utils/controllers/projects/archivedBoardTickets';
 import { taskDetailInclude } from './mappers';
@@ -61,9 +61,9 @@ async function emitAgentLabelChangeWebhook(
 }
 
 export async function validateProjectAccess(
-    projectId: ProjectId | number,
-    userId: UserId | number,
-    agentId?: AgentId | string | null,
+    projectId: ProjectId,
+    userId: UserId,
+    agentId?: AgentId | null,
     teamScope?: AgentTokenTeamScope | null,
     options: { refuseArchivedBoard?: boolean } = {},
 ): Promise<{ project: any; error: null } | { project: null; error: { status: number; message: string } }> {
@@ -186,7 +186,7 @@ export async function getSectionForTask(
 }
 
 export async function validateProjectMemberIds(
-    projectId: ProjectId | number,
+    projectId: Project['id'],
     userIds: number[]
 ): Promise<{ invalidIds: number[]; error: null } | { invalidIds: null; error: { status: number; message: string } }> {
     const uniqueUserIds = [...new Set(userIds)];

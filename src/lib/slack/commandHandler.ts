@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { executeSlackAction, type SlackAction } from "@/lib/slack/actions";
 import { runAsLinkedSlackUser } from "@/lib/slack/authorization";
@@ -180,7 +181,7 @@ async function handleConnectConfirmation(
   if (
     !install ||
     verified.slackUserId !== payload.slackUserId ||
-    !(await isSlackInstallTeamMember(verified.installId, verified.userId))
+    !(await isSlackInstallTeamMember(verified.installId, verified.userId as UserId))
   ) {
     await postSlackResponseUrl(
       payload.responseUrl,
@@ -279,7 +280,7 @@ async function handleDisconnect(payload: SlackCommandPayload): Promise<void> {
   });
   if (install) {
     const actor = await resolveSlackActor(payload.slackTeamId, payload.slackUserId);
-    if (actor) await setSlackAutoLinkDisabled(install.id, payload.slackUserId, actor.user.id);
+    if (actor) await setSlackAutoLinkDisabled(install.id, payload.slackUserId, actor.user.id as UserId);
     await prisma.slackUserLink.deleteMany({
       where: { installId: install.id, slackUserId: payload.slackUserId },
     });

@@ -1,9 +1,8 @@
-import type { AgentId, UserId } from '@/lib/ids';
+import { AgentId, UserId, projectIdSchema, taskIdSchema, userIdSchema } from "@/lib/ids";
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { NextRequest } from 'next/server';
 import { validateMcpAuth, checkMcpRateLimit } from '@/lib/mcp/auth';
 import { requireRole } from '@/lib/mcp/agents/scopes';
-import { projectIdSchema, taskIdSchema, userIdSchema } from '@/lib/ids';
 import prisma from '@/lib/prisma';
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes';
 import { findTaskByIdentifier } from '@/lib/mcp/tasks/resolveTask';
@@ -22,7 +21,7 @@ import { broadcastTaskComment } from '@/lib/realtime/server';
 import checkReminderAndCreateNotification from '@/utils/controllers/notifications/creation-service/check-reminder_create-notification';
 import { sendDataNewCommentFCM } from '@/utils/controllers/FCM';
 
-async function reactionAgent(agentId: AgentId | string | null): Promise<ReactionAgent | null> {
+async function reactionAgent(agentId: AgentId | null): Promise<ReactionAgent | null> {
   if (!agentId) return null;
   const agent = await prisma.agent.findUnique({ where: { id: agentId }, select: { displayName: true } });
   return { id: agentId, displayName: agent?.displayName?.trim() || null };
@@ -30,16 +29,16 @@ async function reactionAgent(agentId: AgentId | string | null): Promise<Reaction
 
 async function setReaction(
   target: CommentReactionTarget,
-  userId: UserId | number,
+  userId: UserId,
   emoji: string,
   active: boolean,
-  agentId: AgentId | string | null
+  agentId: AgentId | null
 ): Promise<CommentReactionResult> {
   const webhookInput = {
     commentId: target.commentId,
-    reactorUserId: userId,
+    reactorUserId: userId as UserId,
     reactorIsAgent: Boolean(agentId),
-    reactorAgentId: agentId ?? null,
+    reactorAgentId: agentId as AgentId | null ?? null,
     emoji,
     added: active,
   };
@@ -73,11 +72,11 @@ async function setReaction(
 
 async function notifyReaction(
   target: CommentReactionTarget,
-  userId: UserId | number,
+  userId: UserId,
   emoji: string,
   active: boolean,
   result: CommentReactionResult,
-  agentId: AgentId | string | null
+  agentId: AgentId | null
 ) {
   const sideEffects: Promise<unknown>[] = [
     broadcastTaskComment(target.taskId, { originUserId: userId }),
@@ -158,7 +157,7 @@ export const POST = wrapMcpRoute(createCommentReactionHandler({
     };
   },
   setReaction: (target, userId, emoji, active, ctx) =>
-    setReaction(target, userId, emoji, active, ctx.agentId ?? null),
+    setReaction(target, userId, emoji, active, ctx.agentId as AgentId | null ?? null),
   afterChange: (target, userId, emoji, active, result, ctx) =>
-    notifyReaction(target, userId, emoji, active, result, ctx.agentId ?? null),
+    notifyReaction(target, userId, emoji, active, result, ctx.agentId as AgentId | null ?? null),
 }));

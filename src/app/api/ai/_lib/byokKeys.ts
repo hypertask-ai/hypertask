@@ -1,4 +1,4 @@
-import type { TeamId, UserId } from "@/lib/ids";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import { wrapLanguageModel, type LanguageModel } from "ai";
 import prisma from "@/lib/prisma";
 import { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG } from "@/lib/flags/definitions/htpr-8049-always-use-this-key";
@@ -505,7 +505,7 @@ export async function getTeamGatewayApiKey(lookup?: ByokLookupContext) {
 async function internalCompAnthropicCredit(lookup?: ByokLookupContext, modelId?: string, plan?: AiDefaultModelContext["plan"]) {
   const teamId = await resolveLookupTeamId(lookup);
   const enabled = await import("@/app/api/ai/_lib/internalCompAnthropicFirst")
-    .then(({ internalCompAnthropicFirstEnabled }) => internalCompAnthropicFirstEnabled(teamId, lookup?.userId ?? undefined))
+    .then(({ internalCompAnthropicFirstEnabled }) => internalCompAnthropicFirstEnabled(teamId as TeamId | null, lookup?.userId as UserId | null | undefined ?? undefined))
     .catch(() => false);
   if (!enabled || (await resolveForcedTeamKey(lookup))) return null;
   const funding = await getTeamGatewayFunding(lookup);
@@ -744,7 +744,7 @@ export function resolveAutomaticAiModel(
               throw retryError;
             }
           }
-          const teamId = await resolveLookupTeamId(context.lookup);
+          const teamId = await resolveLookupTeamId(context.lookup) as TeamId | null | undefined;
           if (!teamId) throw error;
           const team = await prisma.team.findUnique({
             where: { id: teamId },
@@ -766,8 +766,8 @@ export function resolveAutomaticAiModel(
           configureAiModelUsage(fallback, { provider: aiUsageProviderForCredential("openai", fallbackCredential, option) });
           const providerOptions = providerOptionsForAiModel(fallback, context.feature, {
             teamId,
-            projectId: context.lookup.projectId,
-            userId: context.lookup.userId,
+            projectId: context.lookup.projectId as ProjectId | null | undefined,
+            userId: context.lookup.userId as UserId | null | undefined,
           }, option);
           return (fallback as ReturnType<typeof wrapLanguageModel>).doGenerate({
             ...params,

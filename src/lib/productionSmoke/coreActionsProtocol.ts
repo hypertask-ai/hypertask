@@ -1,13 +1,13 @@
 import type { AgentId, ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 
 export type CoreActionsFixture = {
-  projectId: ProjectId | number;
-  taskId: TaskId | number;
-  baseSectionId: SectionId | number;
-  altSectionId: SectionId | number;
-  userId: UserId | number;
+  projectId: ProjectId;
+  taskId: TaskId;
+  baseSectionId: SectionId;
+  altSectionId: SectionId;
+  userId: UserId;
   userDisplayName: string;
-  agentId: AgentId | string;
+  agentId: AgentId;
   agentDisplayName: string;
 };
 
@@ -58,7 +58,7 @@ export const escapeHtml = (value: string | number) =>
 export const commentsFrom = (data: any) =>
   Array.isArray(data?.comments) ? data.comments : null;
 
-export const assigneeHasUser = (task: any, userId: UserId | number) =>
+export const assigneeHasUser = (task: any, userId: UserId) =>
   Array.isArray(task?.assignees) &&
   task.assignees.some(
     (row: any) =>
@@ -98,7 +98,7 @@ export const isFixtureActivity = (comment: any, fixture: CoreActionsFixture) => 
     const to = Number(
       isRecord(data.toSection) ? data.toSection.sectionId : undefined,
     );
-    const fixtureSections = new Set([
+    const fixtureSections = new Set<number>([
       fixture.baseSectionId,
       fixture.altSectionId,
     ]);

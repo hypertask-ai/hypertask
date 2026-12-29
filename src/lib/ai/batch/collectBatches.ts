@@ -132,11 +132,11 @@ async function collectOne(batch: BatchRow, nowMs: number): Promise<"waiting" | "
 async function logUsage(
   batch: BatchRow,
   outcome: BatchItemOutcome,
-  ids: { projectId: ProjectId | number | null; taskId: TaskId | number | null },
+  ids: { projectId: ProjectId | null; taskId: TaskId | null },
 ) {
   if (outcome.status !== "succeeded") {
     await logAiUsage({
-      ...ids, userId: batch.userId, teamId: batch.teamId,
+      ...ids, userId: batch.userId as UserId, teamId: batch.teamId as TeamId,
       provider: "gateway-batch", model: batch.model,
       feature: batch.kind === "slack-summary" ? "summary" : "smart-label",
       outcome: outcome.status, costUsd: null,
@@ -161,8 +161,8 @@ async function logUsage(
   await logAiUsage(
     buildBatchUsageRow({
       kind: batch.kind as "slack-summary" | "smart-label",
-      userId: batch.userId,
-      teamId: batch.teamId,
+      userId: batch.userId as UserId,
+      teamId: batch.teamId as TeamId,
       projectId: ids.projectId,
       taskId: ids.taskId,
       model: batch.model,
@@ -205,7 +205,7 @@ async function applySlackBatch(batch: BatchRow, items: Record<string, unknown>, 
       if (marked?.summaryBatchId !== batch.id) continue;
       await logUsage(batch, outcome, {
         projectId: item.projectId,
-        taskId: item.taskIds.length === 1 ? item.taskIds[0] : null,
+        taskId: item.taskIds.length === 1 ? item.taskIds[0] as TaskId : null,
       });
       if (!botUser) {
         await prisma.slackWatchedThread.updateMany({ where: release, data: { summaryBatchId: null } });
@@ -227,10 +227,10 @@ async function applySlackBatch(batch: BatchRow, items: Record<string, unknown>, 
           aiProviderSettings: watched.install.team.aiProviderSettings,
           botToken: decryptSecret(watched.install.encryptedBotToken),
           channelId: watched.channelId,
-          installedByUserId: watched.install.installedByUserId,
-          projectId: projectIds.length === 1 ? projectIds[0] : null,
-          taskId: tasks.length === 1 ? tasks[0].id : null,
-          teamId: watched.install.teamId,
+          installedByUserId: watched.install.installedByUserId as UserId,
+          projectId: projectIds.length === 1 ? projectIds[0] as ProjectId : null,
+          taskId: tasks.length === 1 ? tasks[0].id as TaskId : null,
+          teamId: watched.install.teamId as TeamId,
           threadTs: watched.threadTs,
           userNameCache,
         });

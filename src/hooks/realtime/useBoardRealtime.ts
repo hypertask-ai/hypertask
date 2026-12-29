@@ -6,6 +6,7 @@ import {
   releaseRealtimeClientIfIdle,
   retainRealtimeChannel,
 } from "@/lib/realtime/client";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { projectPlanningQueryKey } from "@/lib/projectPlanning";
 import { BOARD_EVENT, boardChannel } from "@/lib/realtime/shared";
 import {
@@ -31,8 +32,8 @@ function boardReconcileIntervalMs(): number {
 }
 
 export function useBoardRealtime(
-  projectId: number | null | undefined,
-  options?: { accountId?: number },
+  projectId: ProjectId | null | undefined,
+  options?: { accountId?: UserId },
 ): void {
   const queryClient = useQueryClient();
   const seeded = Boolean(getBoardDocument(useFirstScreenSurface(options?.accountId), options?.accountId ?? 0, projectId));
@@ -60,7 +61,7 @@ export function useBoardRealtime(
     let fallbackInFlight = false;
     let connectionAttemptInFlight = false;
 
-    const runScopedReconcile = async (userId: number): Promise<void> => {
+    const runScopedReconcile = async (userId: UserId): Promise<void> => {
       scopedDirty = true;
       if (scopedDrain) {
         await scopedDrain;

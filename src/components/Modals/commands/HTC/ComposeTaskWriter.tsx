@@ -42,6 +42,7 @@ import MoveTaskGlobal from "@/components/Modals/MoveTaskToBoard";
 import { TaskWriterModelPicker, useTaskWriterModel } from "@/components/Global/ModelSelectorDropdown";
 import { discardUnboundCreateTaskUploads } from "@/lib/createTaskAttachmentUploads";
 import type { IProject, ITask } from "@/models/model";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 
 export default function ComposeTaskWriter({ active, focusProxy, destinationProject, onCreated, onBusyChange, onSearch, onClose }: {
   active: boolean;
@@ -359,7 +360,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
           existingTaskId = task.id;
         }
       }
-      const projectId: number | undefined = targetBoardId;
+      const projectId: ProjectId | undefined = targetBoardId as ProjectId | undefined;
       if (!projectId || !user?.id) throw new Error("Open a board first, then try again. Your note is still here.");
       let project = destinationProject?.id === projectId ? destinationProject : (currentProject?.id === projectId ? currentProject : undefined);
       if (!project) {
@@ -392,7 +393,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
         return;
       }
       if (existingTaskId) {
-        const queryKey = cachedTaskDetailKey(user.id, task.id);
+        const queryKey = cachedTaskDetailKey(user.id as UserId, task.id as TaskId);
         await queryClient.cancelQueries({ queryKey });
         if (!mounted.current) return;
         task = queryClient.setQueryData<ITask>(queryKey, (previous) => preserveTaskAssigneesChangedDuringFetch(
@@ -404,7 +405,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
           },
           assigneesAtFetchStart,
         )) ?? task;
-        await refreshTaskDetailQueryCache({ queryClient, taskId: task.id, fetchTask: async () => task });
+        await refreshTaskDetailQueryCache({ queryClient, taskId: task.id as TaskId, fetchTask: async () => task });
         if (!mounted.current) return;
         updateTaskInCache(task, task.id, task.projectId, task.sectionId);
         const context = taskContextRef.current;
@@ -431,7 +432,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
       if (skillFollowupEnabled && !writerFailed && skills?.length) {
         setPendingFollowup({ taskId: task.id });
         void (async () => {
-          const result = await requestComposeSkillFollowup(task.id, skills, text);
+          const result = await requestComposeSkillFollowup(task.id as TaskId, skills, text);
           if (result) queryClient.setQueryData(["task-questions", "new-ticket", task.id], { questions: result.questions });
           const enriched = result
             ? composeTaskAssistantMessage(task.ticketNumber ?? `${project.uniqueIdentifier ?? "TASK"}-${task.uniqueIndex}`, false, Boolean(existingTaskId), splitResult ? { tasks: splitResult, failedTitles } : undefined, undefined, result.followup)
@@ -452,7 +453,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
       setNewTicketPath(taskPath);
       if (!openSavedComposeTask(!window.location.pathname.startsWith("/chat"), () => openCachedTaskDetail({
         queryClient,
-        accountId: user.id,
+        accountId: user.id as UserId,
         projectId,
         uniqueIndex: task.uniqueIndex,
         href: taskPath,

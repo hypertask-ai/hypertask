@@ -35,7 +35,7 @@ export function mcpRateLimitBudget(relaxed: boolean): McpRateLimitBudget {
 
 const relaxedBudgetDecisions = new Map<number, { budget: McpRateLimitBudget; expiresAt: number }>()
 
-async function relaxedRateLimitBudget(userId: UserId | number): Promise<McpRateLimitBudget> {
+async function relaxedRateLimitBudget(userId: UserId): Promise<McpRateLimitBudget> {
   const cached = relaxedBudgetDecisions.get(userId)
   if (cached && cached.expiresAt > Date.now()) return cached.budget
   const { isFeatureEnabled } = await import('@/lib/flags')
@@ -48,13 +48,13 @@ async function relaxedRateLimitBudget(userId: UserId | number): Promise<McpRateL
 
 const replyDecisions = new Map<number, { reply: McpRateLimitReply; expiresAt: number }>()
 
-function rememberReply(userId: UserId | number, reply: McpRateLimitReply): McpRateLimitReply {
+function rememberReply(userId: UserId, reply: McpRateLimitReply): McpRateLimitReply {
   if (replyDecisions.size >= MAX_LOCAL_COUNTS) replyDecisions.clear()
   replyDecisions.set(userId, { reply, expiresAt: Date.now() + BUDGET_FLAG_TTL_MS })
   return reply
 }
 
-async function rateLimitReply(userId: UserId | number): Promise<McpRateLimitReply> {
+async function rateLimitReply(userId: UserId): Promise<McpRateLimitReply> {
   const cached = replyDecisions.get(userId)
   if (cached && cached.expiresAt > Date.now()) return cached.reply
   try {
@@ -173,13 +173,13 @@ const countCallInSharedRedis: CallCounter = async (key, isAuthenticated) => {
 
 const counterDecisions = new Map<number, { counter: CallCounter; expiresAt: number }>()
 
-function rememberCounter(userId: UserId | number, counter: CallCounter): CallCounter {
+function rememberCounter(userId: UserId, counter: CallCounter): CallCounter {
   if (counterDecisions.size >= MAX_LOCAL_COUNTS) counterDecisions.clear()
   counterDecisions.set(userId, { counter, expiresAt: Date.now() + BUDGET_FLAG_TTL_MS })
   return counter
 }
 
-async function agentCallCounter(userId: UserId | number): Promise<CallCounter> {
+async function agentCallCounter(userId: UserId): Promise<CallCounter> {
   const cached = counterDecisions.get(userId)
   if (cached && cached.expiresAt > Date.now()) return cached.counter
   try {
@@ -195,13 +195,13 @@ async function agentCallCounter(userId: UserId | number): Promise<CallCounter> {
 
 const userCounterDecisions = new Map<number, { counter: CallCounter; expiresAt: number }>()
 
-function rememberUserCounter(userId: UserId | number, counter: CallCounter): CallCounter {
+function rememberUserCounter(userId: UserId, counter: CallCounter): CallCounter {
   if (userCounterDecisions.size >= MAX_LOCAL_COUNTS) userCounterDecisions.clear()
   userCounterDecisions.set(userId, { counter, expiresAt: Date.now() + BUDGET_FLAG_TTL_MS })
   return counter
 }
 
-async function userCallCounter(userId: UserId | number): Promise<CallCounter> {
+async function userCallCounter(userId: UserId): Promise<CallCounter> {
   const cached = userCounterDecisions.get(userId)
   if (cached && cached.expiresAt > Date.now()) return cached.counter
   try {
@@ -259,10 +259,10 @@ export async function checkMcpRateLimit(
     const loginFailed = authContext !== undefined && !(await isAuthenticated())
     const userId = authenticatedUserId(authContext) || unverified
     const [budget, reply, countAgentCall, countUserCall] = await Promise.all([
-      relaxedRateLimitBudget(userId),
-      rateLimitReply(userId),
-      isAgentToken && !loginFailed ? agentCallCounter(userId) : countCallLocally,
-      isAgentToken ? countCallInSharedRedisOnly : userCallCounter(userId),
+      relaxedRateLimitBudget(userId as UserId),
+      rateLimitReply(userId as UserId),
+      isAgentToken && !loginFailed ? agentCallCounter(userId as UserId) : countCallLocally,
+      isAgentToken ? countCallInSharedRedisOnly : userCallCounter(userId as UserId),
     ])
     if (isAgentToken) {
       const count = await countAgentCall(key, isAuthenticated)

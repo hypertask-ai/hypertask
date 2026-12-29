@@ -58,13 +58,13 @@ const authConfig = {
   redirect: {
     afterLogin: "/",
     afterOnboarding: "/onboarding",
-    getProjectUrl: (projectId: ProjectId | number, view?: string) =>
+    getProjectUrl: (projectId: ProjectId, view?: string) =>
       `/project?id=${projectId}${view ? `&view=${view}` : ""}`,
-    getOnboardingUrl: (projectId: ProjectId | number, teamTitle: string, teamId: TeamId | number) =>
+    getOnboardingUrl: (projectId: ProjectId, teamTitle: string, teamId: TeamId) =>
       `/onboarding?projectId=${projectId}&teamTitle=${encodeURIComponent(
         teamTitle
       )}&id=${teamId}`,
-    getSharedTaskUrl: (projectId: ProjectId | number, uniqueIndex: number) =>
+    getSharedTaskUrl: (projectId: ProjectId, uniqueIndex: number) =>
       `/detail/project-${projectId}/${uniqueIndex}`,
   },
 

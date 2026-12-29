@@ -16,6 +16,11 @@ const cancelSchema = z.object({
   stream_id: z.string().uuid(),
 });
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 export async function POST(request: NextRequest) {
   const user = (await getAiRequestUser(request)) ?? (await getCliBearerChatUser(request, "chat-cancel"));
   if (!user?.id) return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
@@ -28,11 +33,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "A valid session_id is required" }, { status: 400 });
   }
 
-  const sidebarAccess = await loadSidebarChatRequest(request, parsed.data.session_id, { userId: user.id });
+  const [sidebarAccessResult, actingAgentResult] = await Promise.allSettled([
+    loadSidebarChatRequest(request, parsed.data.session_id, { userId: user.id }),
+    loadActingAgent(parsed.data.session_id, user.id as UserId),
+  ]);
+  const sidebarAccess = settledValue(sidebarAccessResult);
   if (!sidebarAccess.ok) return NextResponse.json({ success: false, error: sidebarAccess.error }, { status: sidebarAccess.status });
 
   try {
-    const actingAgent = await loadActingAgent(parsed.data.session_id, user.id as UserId);
+    const actingAgent = settledValue(actingAgentResult);
     const cancellationResult = await requestAiChatCancellation(
       user.id as UserId,
       parsed.data.session_id,

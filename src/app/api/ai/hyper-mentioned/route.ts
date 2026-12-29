@@ -41,6 +41,7 @@ import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { verifyCookieIdentity } from "@/lib/auth/cookieIdentity";
 import { SESSION_COOKIE } from "@/lib/auth/session";
 import { validateMcpAuth } from "@/lib/mcp/auth";
+import type { McpAuthContext } from "@/lib/mcp/auth/types";
 import {
   createHyperAiTools,
   HYPER_AI_TOOL_COUNT,
@@ -138,7 +139,7 @@ async function hyperMention(request: NextRequest) {
       : null;
   const hasAuthorization = request.headers.has("Authorization");
   const bearerContext = hasAuthorization
-    ? await validateMcpAuth(request)
+    ? await validateMcpAuth(request) as (McpAuthContext & { agentId: AgentId | null }) | null
     : null;
   const requestUser = hasAuthorization
     ? bearerContext && !bearerContext.agentId && !bearerContext.management
@@ -227,7 +228,7 @@ async function hyperMention(request: NextRequest) {
         projectId: body.projectId,
         userId: requestUser.id,
       }),
-      getProjectTeamProviderContext(body.projectId, requestUser.id),
+      getProjectTeamProviderContext(body.projectId as ProjectId, requestUser.id as UserId),
     ]);
     const usageTaskId = settledValue(usageTaskResult);
     if (usageTaskId === null) {
@@ -353,10 +354,10 @@ async function hyperMention(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const tools = createHyperAiTools({
-      user: { id: requestUser.id, email: requester.email },
+      user: { id: requestUser.id as UserId, email: requester.email },
       actingAgentId: bearerContext?.agentId ?? null,
-      projectId: body.projectId,
-      taskId: body.taskId,
+      projectId: body.projectId as ProjectId,
+      taskId: body.taskId as TaskId,
       sourceMessageId,
       sourceMessageText,
       sourceMessageCreatedAt,
@@ -364,10 +365,10 @@ async function hyperMention(request: NextRequest) {
     });
 
     configureAiModelUsage(selected.model, {
-      userId: requestUser.id,
+      userId: requestUser.id as UserId,
       teamId: selected.teamId,
-      projectId: body.projectId,
-      taskId: usageTaskId,
+      projectId: body.projectId as ProjectId,
+      taskId: usageTaskId as TaskId,
       provider: selected.usageProvider,
       feature: "hyper-mentioned",
       reasoningFeature: "hyper-mentioned",

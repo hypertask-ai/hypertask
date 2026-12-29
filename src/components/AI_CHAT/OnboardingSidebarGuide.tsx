@@ -9,6 +9,7 @@ import { HTPR_10417_SIDEBAR_ONBOARDING_FLAG } from "@/lib/flags/definitions/htpr
 import { AGENT_ONBOARDING_PROMPT, COPY_FEEDBACK_MS } from "@/lib/onboarding/agentPromptCopy";
 import { writeTextToClipboard } from "@/lib/utils/clipboard";
 import { clearSidebarOnboardingWelcome, hasSidebarOnboardingWelcome, subscribeSidebarOnboardingWelcome } from "@/lib/aiChat/guestAutoOpen";
+import type { ProjectId } from "@/lib/ids";
 
 const ConnectAIOnboardingScreen = lazy(() =>
   import("@/components/PageComponents/Onboarding/Screens/ConnectAIOnboardingScreen").then((module) => ({ default: module.ConnectAIOnboardingScreen })),
@@ -50,14 +51,14 @@ export function OnboardingSidebarGuide({ projectId, userId, onSend, fallback }: 
   const sidebarOnboardingEnabled = useFlag(HTPR_10417_SIDEBAR_ONBOARDING_FLAG);
   const queryClient = useQueryClient();
   const connectOverlay = useConnectAgentOverlay(projectId, userId, sidebarOnboardingEnabled);
-  const welcomeRequested = useSyncExternalStore(subscribeSidebarOnboardingWelcome, () => hasSidebarOnboardingWelcome(projectId), () => false);
+  const welcomeRequested = useSyncExternalStore(subscribeSidebarOnboardingWelcome, () => hasSidebarOnboardingWelcome(projectId as ProjectId), () => false);
   const [seen, setSeen] = useState(
     () => queryClient.getQueryData<{ eligible?: boolean }>(["connect-agent-overlay", userId, projectId])?.eligible === true,
   );
   if (connectOverlay.open && !seen) setSeen(true);
   const guideVisible = connectOverlay.open || welcomeRequested || (seen && connectOverlay.blocked);
   const closeGuide = async () => {
-    clearSidebarOnboardingWelcome(projectId);
+    clearSidebarOnboardingWelcome(projectId as ProjectId);
     await connectOverlay.close();
     setSeen(false);
   };

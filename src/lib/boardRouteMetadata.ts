@@ -7,8 +7,8 @@ import type { Prisma } from "@prisma/client";
 import { cache } from "react";
 
 export const getProjectForValidation = cache(async (
-  userId: UserId | number,
-  projectId: ProjectId | string,
+  userId: UserId,
+  projectId: `${ProjectId}`,
   viewSlug?: string | null,
 ) => {
   try {

@@ -47,6 +47,7 @@ import {
   getDefaultAiModelOptionForPlan,
   getAiModelOptionById,
 } from "@/lib/aiModelOptions";
+import type { TeamId, ProjectId } from "@/lib/ids";
 import { getAiModelPreferenceIds } from "@/lib/aiModelPreferences";
 import { buildTaskWriterRequestScope } from "@/lib/ai/taskWriterBoardContext";
 import { deriveCurrentBoardBilling } from "@/lib/deriveCurrentBoardBilling";
@@ -146,7 +147,7 @@ const useCreateTaskModalGlobalStates = () => {
   const improveWritingOptionIds = getAiModelPreferenceIds(
     userPreferences.aiModelPreferences,
     "improveWriting",
-    _currentProject?.teamId,
+    _currentProject?.teamId as TeamId | undefined,
   );
   const improveWritingOption =
     getAiModelOptionById(improveWritingOptionIds.teamScoped, haiku55Enabled) ??
@@ -252,7 +253,7 @@ const useCreateTaskModalGlobalStates = () => {
       taskWriterFieldDiffTrackerRef.current.record(
         note,
         buildTaskWriterSnapshot(form, draft),
-        form.currentProject?.id,
+        form.currentProject?.id as ProjectId | undefined,
       );
     },
     [],
@@ -280,7 +281,7 @@ const useCreateTaskModalGlobalStates = () => {
     const titleOptionIds = getAiModelPreferenceIds(
       aiModelPreferencesRef.current,
       "improveWriting",
-      project.teamId,
+      project.teamId as TeamId | undefined,
     );
     const titleOption =
       getAiModelOptionById(titleOptionIds.teamScoped, haiku55Enabled) ??
@@ -566,17 +567,17 @@ const useCreateTaskModalGlobalStates = () => {
       generatedTitleTrackerRef.current.takeSignal(savedTitle);
     if (titleEditSignal) {
       void recordBoardMemorySignal(
-        formValuesAtSave.currentProject?.id,
+        formValuesAtSave.currentProject?.id as ProjectId | undefined,
         titleEditSignal
       );
     }
     const fieldDiffSignal = taskWriterFieldDiffTrackerRef.current.takeSignal(
       { ...formValuesAtSave, title: savedTitle },
-      formValuesAtSave.currentProject?.id,
+      formValuesAtSave.currentProject?.id as ProjectId | undefined,
     );
     if (fieldDiffSignal) {
       void recordBoardMemorySignal(
-        formValuesAtSave.currentProject?.id,
+        formValuesAtSave.currentProject?.id as ProjectId | undefined,
         fieldDiffSignal
       );
     }

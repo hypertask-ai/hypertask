@@ -1,4 +1,4 @@
-import type { TaskId } from "@/lib/ids";
+import type { ProjectId, TaskId } from "@/lib/ids";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import type { IApiClient } from '../../types/index';
 import { logger } from '../../utils/logger';
@@ -138,7 +138,7 @@ export class TaskService {
           task.projectId != null
             ? getTaskLinkInfo({
                 ticketNumber: task.ticketNumber,
-                projectId: task.projectId,
+                projectId: task.projectId as ProjectId,
               })
             : null;
         if (linkInfo) {
@@ -483,7 +483,7 @@ export class TaskService {
 
       const linkInfo = getTaskLinkInfo({
         ticketNumber: response.task.ticketNumber,
-        projectId: response.task.projectId,
+        projectId: response.task.projectId as ProjectId,
       });
       if (linkInfo) {
         response.task.link = linkInfo;
@@ -574,7 +574,7 @@ export class TaskService {
 
       const linkInfo = getTaskLinkInfo({
         ticketNumber: response.task.ticketNumber,
-        projectId: response.task.projectId,
+        projectId: response.task.projectId as ProjectId,
       });
       if (linkInfo) {
         response.task.link = linkInfo;
@@ -686,7 +686,7 @@ export class TaskService {
 
       const linkInfo = getTaskLinkInfo({
         ticketNumber: response.task.ticketNumber,
-        projectId: response.task.projectId,
+        projectId: response.task.projectId as ProjectId,
       });
       if (linkInfo) {
         response.task.link = linkInfo;

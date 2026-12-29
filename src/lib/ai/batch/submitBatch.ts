@@ -9,7 +9,7 @@ import prisma from "@/lib/prisma";
 
 export async function submitBatch(args: {
   kind: BatchKind;
-  teamId: TeamId | string;
+  teamId: TeamId;
   userId: UserId | number;
   model: string;
   gatewayKey: string;
@@ -31,7 +31,7 @@ export async function submitBatch(args: {
     userId: args.userId,
     gatewayKey: args.gatewayKey,
   });
-  await holdPlanBatch({ idempotencyKey, teamId: args.teamId, userId: args.userId, gatewayKey: args.gatewayKey, model: args.model, requests: args.requests });
+  await holdPlanBatch({ idempotencyKey, teamId: args.teamId, userId: args.userId as UserId, gatewayKey: args.gatewayKey, model: args.model, requests: args.requests });
   let gatewayBatchId: string;
   try {
     gatewayBatchId = await startGatewayBatch(args.gatewayKey, args.requests, idempotencyKey);
