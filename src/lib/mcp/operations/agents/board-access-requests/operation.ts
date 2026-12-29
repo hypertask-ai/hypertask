@@ -9,10 +9,7 @@ export const POST = wrapMcpRoute(async (request: NextRequest) => {
   if (limited) return limited;
   const ctx = await validateMcpRouteAuth(request);
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const input = createBoardAccessRequestSchema.safeParse(await request.json().catch(() => {
-    console.warn("[board-access-requests] Request body was not valid JSON");
-    return null;
-  }));
+  const input = createBoardAccessRequestSchema.safeParse(await request.json().catch(() => null));
   if (!input.success) {
     await recordBoardAccessDenial({ userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, credential: "agent_bearer" }, "create", "invalid_input");
     return NextResponse.json({ error: "Expected project_id and a plain text reason (1–1000 characters)" }, { status: 400 });

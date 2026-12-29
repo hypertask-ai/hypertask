@@ -47,9 +47,7 @@ export async function sendEmail({
 
       try {
         message = JSON.parse(errorText).message || errorText;
-      } catch {
-        console.warn("[sendEmail] Resend error response was not valid JSON", { status: response.status });
-      }
+      } catch {}
 
       throw new Error(`Resend API error: ${response.status} - ${message}`);
     }
