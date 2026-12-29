@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { TaskId } from "../src/lib/ids";
 import type { ITask } from "../src/models/model";
 import { buildTableSectionsGroupedByTag, parseTableCollapsedSections, serializeTableCollapsedSections, tableTaskRowKey } from "../src/lib/table-view/tableGroupByTag";
 import { getSortComparator } from "../src/components/PageComponents/Kanban/TableView/tableViewShared";
@@ -38,8 +39,8 @@ test("collapsed section keys round-trip through the view field", () => {
 });
 
 test("duplicate tag rows get distinct dom keys", () => {
-  assert.equal(tableTaskRowKey(9, "tag:a"), "9:tag:a");
-  assert.notEqual(tableTaskRowKey(9, "tag:a"), tableTaskRowKey(9, "tag:b"));
+  assert.equal(tableTaskRowKey(9 as TaskId, "tag:a"), "9:tag:a");
+  assert.notEqual(tableTaskRowKey(9 as TaskId, "tag:a"), tableTaskRowKey(9 as TaskId, "tag:b"));
 });
 
 test("tag grouping disables row drag between pseudo sections", () => {

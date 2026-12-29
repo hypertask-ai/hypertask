@@ -1,6 +1,6 @@
 "use client";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
-import type { UserId } from "@/lib/ids";
+import type { TaskId, UserId } from "@/lib/ids";
 import { TableViewProps, TABLE_GRID_CLASS, isTaskRow, SECTION_CAP } from "./tableViewShared";
 export { renderAssigneeAvatars } from "./tableViewShared";
 
@@ -475,7 +475,7 @@ const TableView = ({
                         return renderRow(
                           task,
                           flatIndex,
-                          tableTaskRowKey(task.id, sid),
+                          tableTaskRowKey(task.id as TaskId, sid),
                           sid,
                         );
                       })}

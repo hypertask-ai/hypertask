@@ -59,7 +59,7 @@ export async function generateTaskWriterDraft(
     ...selected.settings,
     ...(abortSignal ? { abortSignal } : {}),
   }).catch(async (error: unknown) => {
-    throw (await ownKeyNoCreditRefusal(selected.usageProvider, error, userId)) ?? error;
+    throw (await ownKeyNoCreditRefusal(selected.usageProvider, error, userId as UserId)) ?? error;
   });
 
   const generatedAt = Date.now();

@@ -388,7 +388,7 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
         if (!team || team.id !== agentTeamId || team.accessBinding !== rawAgentTeamAccessBinding) {
           return null
         }
-        teamScope = { teamId: team.id, accessBinding: team.accessBinding }
+        teamScope = { teamId: team.id as TeamId, accessBinding: team.accessBinding }
       }
       let deviceUnpinEnabled = false
       if (agentTeamId) {

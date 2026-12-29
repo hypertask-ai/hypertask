@@ -123,7 +123,7 @@ export function createAddCommentTool(context: ToolContext) {
           }));
           if (
             await requireCrossMessageConfirmation({
-              userId: user.id,
+              userId: user.id as UserId,
               sessionId: confirmationSessionId,
               operationKey,
               subjectKeys: bulkOperationSubjectKeys(operationSubjects),

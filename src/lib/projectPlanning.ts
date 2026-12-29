@@ -4,7 +4,7 @@ export const PROJECT_HEALTH_VALUES = ["OnTrack", "AtRisk", "OffTrack"] as const;
 
 export type ProjectHealthValue = (typeof PROJECT_HEALTH_VALUES)[number];
 
-export const projectPlanningQueryKey = (projectId: ProjectId | number) =>
+export const projectPlanningQueryKey = (projectId: ProjectId) =>
   ["projectPlanning", projectId] as const;
 
 export const PROJECT_HEALTH_LABELS: Record<ProjectHealthValue, string> = {

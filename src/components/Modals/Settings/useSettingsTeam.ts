@@ -13,6 +13,7 @@ import {
   getSettingsProjectForTeam,
   settingsUserId,
 } from "@/lib/settingsTeamSelection";
+import type { TeamId } from "@/lib/ids";
 import { IProject, ITeam, IUser } from "@/models/model";
 import {
   currentProjectAtom,
@@ -122,7 +123,7 @@ export const useSettingsTeam = () => {
   const project = useMemo(
     () =>
       getSettingsProjectForTeam(
-        teamId,
+        teamId as TeamId | null,
         currentProject,
         projects,
         previousBoardProjectId
@@ -185,7 +186,7 @@ export const useSettingsTeam = () => {
       setTeamId(selectedTeamId);
 
       const targetProject = getSettingsProjectForTeam(
-        selectedTeamId,
+        selectedTeamId as TeamId,
         null,
         projects
       );

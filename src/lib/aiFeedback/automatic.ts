@@ -141,7 +141,7 @@ export function observeFeedbackTools(tools: readonly PortableTool[], userId: Use
     ...tool,
     execute: async (args, token, invocation) => {
       if (tool.name === 'hypertask_report_feedback') return tool.execute(args, token, invocation)
-      const key = failureKey(userId, tool.name, args)
+      const key = failureKey(userId as UserId, tool.name, args)
       try {
         const text = await tool.execute(args, token, invocation)
         let result: unknown
@@ -153,7 +153,7 @@ export function observeFeedbackTools(tools: readonly PortableTool[], userId: Use
         const status = feedbackStatus(result)
         if (status && status >= 500) {
           const input: AutomaticFeedbackInput = { surface: 'mcp', tool: tool.name, status, errorCode: 'tool-server-error' }
-          if (await quietFixableReports(userId)) deferAutomaticFeedback(key, input, userId)
+          if (await quietFixableReports(userId as UserId)) deferAutomaticFeedback(key, input, userId)
           else queueAiFeedback(input, userId)
         } else if (!status || status < 400) {
           noteSuccess(key)
@@ -164,7 +164,7 @@ export function observeFeedbackTools(tools: readonly PortableTool[], userId: Use
         if (status !== 403 && !answerIsExpected(status)) {
           const details = feedbackErrorDetails(error)
           const input: AutomaticFeedbackInput = { surface: 'mcp', tool: tool.name, status, errorCode: 'tool-exception', ...details }
-          const quiet = await quietFixableReports(userId)
+          const quiet = await quietFixableReports(userId as UserId)
           if (quiet && callerCanFixRefusal(details && { code: details.errorCode, field: details.field }, status)) {
             console.info('AI feedback not filed: the refusal tells the caller what to fix', { tool: tool.name })
           } else if (quiet) {

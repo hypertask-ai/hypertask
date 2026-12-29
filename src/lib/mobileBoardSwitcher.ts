@@ -58,5 +58,5 @@ export const getNextMobileBoardSelection = (
   return Math.max(selectedIndex - 1, 0);
 };
 
-export const getMobileBoardOptionId = (projectId: ProjectId | number): string =>
+export const getMobileBoardOptionId = (projectId: ProjectId): string =>
   `mobile-board-option-${projectId}`;

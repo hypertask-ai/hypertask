@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import type { UserId } from "../src/lib/ids";
 import {
   buildMyTasksScopeOr,
   DEFAULT_MY_TASKS_SCOPES,
@@ -55,7 +56,7 @@ test("parseMyTasksViewConfig keeps scopes when present and defaults when missing
 });
 
 test("buildMyTasksScopeOr emits one human-safe clause per scope", () => {
-  const clauses = buildMyTasksScopeOr(6, [
+  const clauses = buildMyTasksScopeOr(6 as UserId, [
     "assigned",
     "created",
     "watching",
@@ -82,7 +83,7 @@ test("buildMyTasksScopeOr emits one human-safe clause per scope", () => {
 });
 
 test("buildMyTasksScopeOr collapses empty input to assigned", () => {
-  assert.deepEqual(buildMyTasksScopeOr(9, []), [
+  assert.deepEqual(buildMyTasksScopeOr(9 as UserId, []), [
     { assignees: { some: { userId: 9, agentId: null } } },
   ]);
 });

@@ -13,6 +13,7 @@ import {
   toPublicSharedTask,
   type SharedCommentRow,
 } from "@/lib/tasks/publicSharedTask";
+import type { UserId } from "@/lib/ids";
 import { IComment } from "@/models/model";
 
 type SharedCommentWithAgentAttribution = Record<string, unknown> & {
@@ -54,7 +55,7 @@ export const getSharedComments = async (
 ) => {
   try {
     const sharedActivity = visibleWaitingOnActivity(
-      0,
+      0 as UserId,
       Prisma.sql`(SELECT "projectId" FROM "Task" share_task WHERE share_task.id = c."taskId")`,
       Prisma.sql`c.activity`,
     );

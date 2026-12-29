@@ -10,7 +10,7 @@ import { hasSingleTaskUpdate } from "@/lib/mcp/tasks/updateFields";
 import { parseGithubPullRequestUrl } from "@/lib/pullRequests/githubPullRequests";
 import type { UpdateTaskBody } from './types';
 
-export async function validateTaskUpdateFields(requestBody: UpdateTaskBody, dryRun: boolean, userId?: UserId | number) {
+export async function validateTaskUpdateFields(requestBody: UpdateTaskBody, dryRun: boolean, userId?: UserId) {
     if (requestBody.expected_section_id !== undefined || requestBody.expected_updated_at !== undefined) {
         const allowed = new Set(['task_id', 'project_id', 'ticket_number', 'unique_index', 'sectionId', 'expected_section_id', 'expected_updated_at', 'dry_run']);
         if (typeof requestBody.expected_section_id !== 'number' || !Number.isSafeInteger(requestBody.expected_section_id) || requestBody.expected_section_id <= 0 || requestBody.expected_section_id > 2147483647 ||

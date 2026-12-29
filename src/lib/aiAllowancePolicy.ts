@@ -37,7 +37,7 @@ export function teamAiAllowanceUsd(plan: StorePlanKind): number {
     : PAID_TEAM_AI_ALLOWANCE_USD;
 }
 
-export const allowanceTeamStamp = (teamId: TeamId | string) =>
+export const allowanceTeamStamp = (teamId: TeamId) =>
   `<!--ht-allowance-team:${teamId}-->`;
 
 export function parseAllowanceTeamStamp(

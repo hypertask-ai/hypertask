@@ -5,7 +5,7 @@ import type { UserId } from '@/lib/ids'
 
 export function recordLegacyMcpRequest(
   request: Request,
-  userId: UserId | number | undefined,
+  userId: UserId | undefined,
   timestamp: Date,
 ): void {
   try {

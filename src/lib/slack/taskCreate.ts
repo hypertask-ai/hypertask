@@ -95,7 +95,7 @@ export async function createSlackTaskFromThread(
     const project = await prisma.project.findFirst({
       where: {
         AND: [
-          slackCreateProjectWhere(install.defaultProjectId!, install.teamId),
+          slackCreateProjectWhere(install.defaultProjectId!, install.teamId as TeamId),
           getProjectWhere(actor.user.id),
         ],
       },

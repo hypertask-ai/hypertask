@@ -74,7 +74,7 @@ export interface CommentDetail {
   reactions?: Array<{
     id: string;
     emoji: string;
-    userId: UserId | number;
+    userId: UserId;
     user?: {
       id: number;
       displayName?: string;
@@ -95,7 +95,7 @@ export interface GetCommentsResponse {
 
 export type AgentLogEntry = {
   id: string;
-  agentId: AgentId | string;
+  agentId: AgentId;
   agentName: string;
   runId: string;
   type: string;
@@ -313,7 +313,7 @@ export class CommentService {
     }
   }
 
-  async saveComment(params: { commentId: CommentId | number; action: 'pin' | 'star' }): Promise<{ success: boolean; state: string }> {
+  async saveComment(params: { commentId: CommentId; action: 'pin' | 'star' }): Promise<{ success: boolean; state: string }> {
     const correlationId = generateCorrelationId();
 
     try {

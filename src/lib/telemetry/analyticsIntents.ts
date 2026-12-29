@@ -10,7 +10,7 @@ import type { AgentConnectionPayload, AgentTaskCompletionPayload } from "./activ
 import type { TaskId } from "@/lib/ids";
 
 export type AnalyticsIntent =
-  | { kind: "task_created"; payload: { taskId: TaskId | number; actor: SavedWorkActor; channel: CreationChannel } }
+  | { kind: "task_created"; payload: { taskId: TaskId; actor: SavedWorkActor; channel: CreationChannel } }
   | { kind: "board_created"; payload: { boardId: number; method: BoardCreationMethod; actor: SavedWorkActor; occurredAt: string } }
   | { kind: "column_created" | "column_renamed"; payload: { columnId: number; actor: SavedWorkActor; occurredAt: string } }
   | { kind: "stripe_event"; payload: { eventId: string } }
