@@ -23,7 +23,6 @@ import {
 } from "@/lib/mobileBoardSwitcher";
 import type { BoardLastActivity } from "@/lib/boardSwitcherOrder";
 import { markBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
-import type { ProjectId } from "@/lib/ids";
 import { useProjectQuery } from "@/hooks/General/useProjectQuery";
 
 const EMPTY_BOARDS: IProject[] = [];
