@@ -1,3 +1,4 @@
+import type { AgentId, TaskId, UserId } from "@/lib/ids"
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard"
 import { lockTaskTeamScope, TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
@@ -194,7 +195,7 @@ export async function POST(request: NextRequest) {
       }
     }
     return ctx.teamScope != null ? await prisma.$transaction(async (tx) => {
-      await lockTaskTeamScope(tx, task.id, ctx.user.id, ctx.agentId, ctx.teamScope)
+      await lockTaskTeamScope(tx, task.id as TaskId, ctx.user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope)
       return reconcile(tx)
     }) : await reconcile(prisma)
 

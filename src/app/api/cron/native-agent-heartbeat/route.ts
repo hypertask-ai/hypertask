@@ -541,7 +541,7 @@ async function runHeartbeat(request: NextRequest) {
       const heartbeatMessage = encodeHeartbeatTurnMessage(HEARTBEAT_PROMPT, {
         version: 1,
         executionId: execution.executionId,
-        agentId: agent.id,
+        agentId: agent.id as AgentId,
         claimedAt: claimedAt.toISOString(),
         scanWatermark: claimedAt.toISOString(),
         previousHeartbeatAt,

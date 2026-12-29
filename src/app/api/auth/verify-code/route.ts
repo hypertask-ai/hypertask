@@ -172,8 +172,8 @@ export async function POST(request: NextRequest) {
     if (userData.UserSetting) {
       if (existingUser && !existingUser.emailVerified && !existingUser.UserSetting?.isVerified) {
         const ended = (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userData.id))
-          ? await endAllSessionsForUser(userData.id)
-          : await revokeOtherUserSessions(userData.id)
+          ? await endAllSessionsForUser(userData.id as UserId)
+          : await revokeOtherUserSessions(userData.id as UserId)
         if (!ended) console.error('Email verification could not end the earlier sessions for user', userData.id)
       }
       await prisma.userSetting.update({

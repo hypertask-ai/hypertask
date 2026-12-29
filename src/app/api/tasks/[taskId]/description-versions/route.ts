@@ -9,7 +9,7 @@ import type { TaskId } from '@/lib/ids'
 import { parsePositiveInt } from '@/lib/parsePositiveInt'
 import { taskAccessWhere } from '@/utils/controllers/tasks/assertTaskAccess'
 
-type RouteContext = { params: Promise<{ taskId: TaskId | string }> }
+type RouteContext = { params: Promise<Record<'taskId', string>> }
 const MAX_DESCRIPTION_VERSIONS = 100
 
 function stripHtml(html: string): string {
@@ -33,7 +33,7 @@ async function getDescriptionVersions(_request: NextRequest, { params }: RouteCo
     if (!currentUser) return unauthorized()
     const { userId, agentId: actingAgentId } = currentUser
 
-    const taskId = parsePositiveInt((await params).taskId)
+    const taskId = parsePositiveInt((await params).taskId) as TaskId | null
     if (taskId === null) {
       return jsonError('taskId must be a positive integer', 400)
     }

@@ -28,7 +28,7 @@ export const searchConfig = {
   },
 
   urls: {
-    taskDetail: (projectId: ProjectId | number, uniqueIndex: number) =>
+    taskDetail: (projectId: ProjectId, uniqueIndex: number) =>
       `${taskBaseUri}project-${projectId}/${uniqueIndex}`,
   },
 
@@ -52,7 +52,7 @@ export const searchConfig = {
     },
   },
   functions: {
-    mention: (searchQuery: string, projectIds: (ProjectId | number)[]) => {
+    mention: (searchQuery: string, projectIds: ProjectId[]) => {
       return {
         q: searchQuery,
         query_by: "ticketNumber, title",
@@ -91,7 +91,7 @@ export const searchConfig = {
         filter_by: filters,
         per_page: perPage,
       }),
-      comment: (searchQuery: string, projectIds: (ProjectId | number)[]) => {
+      comment: (searchQuery: string, projectIds: ProjectId[]) => {
         return {
           q: searchQuery,
           query_by: "commentText",

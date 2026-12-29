@@ -103,7 +103,7 @@ export function useTaskDetailEditorSave(getContext: () => TaskDetailEditorContex
       const text = editor?.getText() || "";
       if (refreshInbox && !inbox && currentUser?.id) {
         const { prefetchInboxQuery } = await import("@/hooks/Inbox/useGetNotifications");
-        const queryKey = inboxDataQueryKey(currentUser.id);
+        const queryKey = inboxDataQueryKey(currentUser.id as UserId);
         await queryClient.invalidateQueries({ queryKey, exact: true, refetchType: "none" });
         await prefetchInboxQuery(queryClient, currentUser.id);
         inbox = !!inboxMessageForTask(

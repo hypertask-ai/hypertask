@@ -1,4 +1,4 @@
-import type { ProjectId, UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
@@ -101,7 +101,7 @@ async function authenticate(request: NextRequest, requiresWrite = false) {
     const roleRefusal = await requireAgentWriteRole(ctx);
     if (roleRefusal) return roleRefusal;
   }
-  return { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope };
+  return { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope };
 }
 
 async function loadSkill(userId: UserId | number, context: RouteContext, principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {

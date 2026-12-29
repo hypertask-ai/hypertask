@@ -43,7 +43,7 @@ export const fetchInboxAccessibleProjectIds = (
   userId: number,
 ) =>
   queryClient.fetchQuery({
-    queryKey: inboxAccessQueryKey(userId),
+    queryKey: inboxAccessQueryKey(userId as UserId),
     queryFn: () => getInboxAccessibleProjectIds(),
     staleTime: 0,
   });
@@ -250,7 +250,7 @@ const fetchInboxPayload = async (
     if (isInboxAuthorizationError(error)) {
       latestAuthorizationFailureRevisionByAccount.set(userId, revision);
       queryClient.setQueryData(
-        inboxDataQueryKey(userId),
+        inboxDataQueryKey(userId as UserId),
         emptyInboxPayload(userId),
       );
     }
@@ -311,7 +311,7 @@ const fetchInboxPayload = async (
     }
   }
   const current = queryClient.getQueryData<InboxQueryPayload>(
-    inboxDataQueryKey(userId),
+    inboxDataQueryKey(userId as UserId),
   );
   const currentRevision = currentInboxReadModelRevision(userId);
   const cachedRevision = isInboxReadModelRevision(current?.readModelRevision)
@@ -420,7 +420,7 @@ export const useGetNotificationCount = (
   options?: { enabled?: boolean },
 ) => {
   const hydrated = useHydrated();
-  const snapshot = useFirstScreenSurface(userId);
+  const snapshot = useFirstScreenSurface(userId as UserId);
   const document = getBoardDocument(snapshot, userId as UserId) ?? getInboxDocument(snapshot, userId);
   return useQuery({
     ...notificationCountQueryOptions(userId),
@@ -441,7 +441,7 @@ export const useGetNotificationCount = (
 
 export const useGetNotifications = (userId: number) => {
   const hydrated = useHydrated();
-  const document = getInboxDocument(useFirstScreenSurface(userId), userId);
+  const document = getInboxDocument(useFirstScreenSurface(userId as UserId), userId);
   const documentAccessRef = useRef({ accountId: userId, required: false });
   if (documentAccessRef.current.accountId !== userId) {
     documentAccessRef.current = { accountId: userId, required: false };
@@ -466,7 +466,7 @@ export const useGetNotifications = (userId: number) => {
     }
     return startedAtRef.current;
   }, [userId]);
-  const queryKey = useMemo(() => inboxDataQueryKey(userId), [userId]);
+  const queryKey = useMemo(() => inboxDataQueryKey(userId as UserId), [userId]);
   const selectInbox = useCallback((payload: InboxQueryPayload) => {
     if (!payload.notifications.some((notice) => notice.needsYouEnabled)) return payload;
     return { ...payload, ...buildInboxQueryCache(payload.notifications.map((notice) => ({ ...notice, needsYouEnabled: false })), payload.splitsNoImportant, payload.showImportantSplit) };
@@ -626,7 +626,7 @@ export const useGetNotifications = (userId: number) => {
 export const prefetchInboxQuery = (queryClient: QueryClient, userId: number) =>
   queryClient
     .prefetchQuery({
-      queryKey: inboxDataQueryKey(userId),
+      queryKey: inboxDataQueryKey(userId as UserId),
       queryFn: () => fetchInboxPayload(userId, queryClient),
       staleTime: INBOX_QUERY_STALE_TIME_MS,
     })
