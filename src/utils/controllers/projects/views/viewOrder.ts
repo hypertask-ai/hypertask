@@ -34,6 +34,11 @@ export const parseViewOrder = (value: unknown): string[] => {
   return order;
 };
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 const requireProjectAccess = async (projectId: number, userId: number) => {
   const project = await prisma.project.findFirst({
     where: {
@@ -90,8 +95,12 @@ export const saveUserViewOrder = async (
   userId: number,
   requestedOrder: string[]
 ) => {
-  await requireProjectAccess(projectId, userId);
-  const projectView = await getProjectView(projectId);
+  const [accessResult, viewResult] = await Promise.allSettled([
+    requireProjectAccess(projectId, userId),
+    (async () => getProjectView(projectId))(),
+  ]);
+  settledValue(accessResult);
+  const projectView = settledValue(viewResult);
   const viewOrder = await filterToAvailableViews(
     projectView.id,
     userId,
@@ -120,8 +129,12 @@ export const resetUserViewOrder = async (
   projectId: number,
   userId: number
 ) => {
-  await requireProjectAccess(projectId, userId);
-  const projectView = await getProjectView(projectId);
+  const [accessResult, viewResult] = await Promise.allSettled([
+    requireProjectAccess(projectId, userId),
+    (async () => getProjectView(projectId))(),
+  ]);
+  settledValue(accessResult);
+  const projectView = settledValue(viewResult);
   await prisma.user_Project_View.updateMany({
     where: { userId, project_view_id: projectView.id },
     data: { view_order: Prisma.DbNull },
@@ -133,14 +146,18 @@ export const saveDefaultViewOrder = async (
   userId: number,
   requestedOrder: string[]
 ) => {
-  if (!(await isProjectAdmin(userId, projectId))) {
+  const [adminResult, viewResult] = await Promise.allSettled([
+    isProjectAdmin(userId, projectId),
+    (async () => getProjectView(projectId))(),
+  ]);
+  if (!settledValue(adminResult)) {
     throw new ViewOrderError(
       "Only the board owner or an admin can set the default view order",
       403
     );
   }
 
-  const projectView = await getProjectView(projectId);
+  const projectView = settledValue(viewResult);
   const defaultViewOrder = await filterToAvailableViews(
     projectView.id,
     userId,
