@@ -1,20 +1,21 @@
+import type { AgentId, CommentId, ProjectId, TaskId, UserId } from '@/lib/ids';
 import type { CommentFanoutContext } from './commentFanoutTypes';
 
 export async function prepareCommentNotifications(context: CommentFanoutContext) {
   const { dependencies } = context;
   const { broadcastInboxChange, recordHyperAiCommentOrigin, scheduleCommentSummaryGeneration, prisma, broadcastBoardChange, upsertCommentToTurbopuffer, scheduleTaskSummaryGeneration } = dependencies; // trufflehog:ignore
-  const { task, creatorId, creatorIdNum, taskId, agentId, inboundEmailId, agentRunActivity, agentRunSelection, agentRunReplayComment, hyperAiId } = context;
+  const { task, creatorId, creatorIdNum, taskId, agentId, inboundEmailId, agentRunActivity, agentRunSelection, agentRunReplayComment, hyperAiId } = context as CommentFanoutContext & { taskId: TaskId };
   const { comment, resolvedDirectReplyUserId } = context.transactionResult;
   if (resolvedDirectReplyUserId != null) {
-    void broadcastInboxChange(resolvedDirectReplyUserId, {
-      originUserId: creatorId,
+    void broadcastInboxChange(resolvedDirectReplyUserId as UserId, {
+      originUserId: creatorId as UserId,
     });
   }
   await recordHyperAiCommentOrigin({
-    commentId: comment.id,
-    userId: creatorIdNum,
+    commentId: comment.id as CommentId,
+    userId: creatorIdNum as UserId,
     taskId,
-    agentId: agentId ?? null,
+    agentId: agentId as AgentId | null | undefined ?? null,
     text: comment.text,
     createdAt: comment.createdAt,
   }).catch((error) =>
@@ -62,9 +63,9 @@ export async function prepareCommentNotifications(context: CommentFanoutContext)
       },
     });
     if (cleared.count > 0) {
-      void broadcastInboxChange(creatorIdNum, { originUserId: creatorIdNum });
-      void broadcastBoardChange(task.projectId, {
-        originUserId: creatorIdNum,
+      void broadcastInboxChange(creatorIdNum as UserId, { originUserId: creatorIdNum as UserId });
+      void broadcastBoardChange(task.projectId as ProjectId, {
+        originUserId: creatorIdNum as UserId,
       });
     }
   }

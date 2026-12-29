@@ -71,7 +71,7 @@ export function createAssignUserTool(context: ToolContext) {
         ),
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_assign_user");
-        return mutateTaskAssignees(input, "assign");
+        return mutateTaskAssignees(input as typeof input & Parameters<typeof mutateTaskAssignees>[0], "assign");
       }),
     }),
   };

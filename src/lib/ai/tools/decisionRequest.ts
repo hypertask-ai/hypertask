@@ -59,32 +59,24 @@ export function createDecisionRequestTool(context: ToolContext) {
           return { success: false, error: "options must not contain duplicates" };
         }
 
-        const task = await findTaskByIdentifier(user, {
-          task_id: input.task_id,
-          ticket_number: input.ticket_number,
-          project_id: input.project_id,
-          unique_index: input.unique_index,
-        });
-        if (!task) {
-          return { success: false, error: "Task not found or access denied" };
-        }
-
-        const [taskOwner, currentUser] = await Promise.all([
-          prisma.task.findUnique({
-            where: { id: task.id },
-            select: { userId: true },
+        const settledValue = <T,>(result: PromiseSettledResult<T>): T => {
+          if (result.status === "rejected") throw result.reason;
+          return result.value;
+        };
+        const [taskRead, currentUserRead] = await Promise.allSettled([
+          findTaskByIdentifier(user, {
+            task_id: input.task_id,
+            ticket_number: input.ticket_number,
+            project_id: input.project_id,
+            unique_index: input.unique_index,
           }),
-          prisma.user.findUnique({
+          (async () => prisma.user.findUnique({
             where: { id: user.id },
-            select: {
-              id: true,
-              email: true,
-              displayName: true,
-              photoURL: true,
-            },
-          }),
+            select: { id: true, email: true, displayName: true, photoURL: true },
+          }))(),
         ]);
-        if (!taskOwner || !currentUser) {
+        const task = settledValue(taskRead);
+        if (!task) {
           return { success: false, error: "Task not found or access denied" };
         }
 
@@ -96,7 +88,19 @@ export function createDecisionRequestTool(context: ToolContext) {
           `<ol>${optionItems}</ol>` +
           "<p>Reply with your choice.</p>"
         );
-        await enforceAgentWriting(user.id, actingAgentId, { text: commentText });
+        const [taskOwnerRead, writingCheckRead] = await Promise.allSettled([
+          prisma.task.findUnique({
+            where: { id: task.id },
+            select: { userId: true },
+          }),
+          (async () => enforceAgentWriting(user.id, actingAgentId, { text: commentText }))(),
+        ]);
+        const taskOwner = settledValue(taskOwnerRead);
+        const currentUser = settledValue(currentUserRead);
+        if (!taskOwner || !currentUser) {
+          return { success: false, error: "Task not found or access denied" };
+        }
+        settledValue(writingCheckRead);
         const decisionRequest = await prisma.decisionRequest.create({
           data: {
             taskId: task.id,

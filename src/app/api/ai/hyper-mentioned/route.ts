@@ -14,6 +14,7 @@ import { generateText, stepCountIs } from "ai";
 import { z } from "zod";
 
 import prisma from "@/lib/prisma";
+import type { AgentId, CommentId, ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 import { isUneditedHyperAiComment } from "@/lib/ai/hyperAiConfirmation";
 import {
   createTaskWriterUserContent,
@@ -40,6 +41,7 @@ import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { verifyCookieIdentity } from "@/lib/auth/cookieIdentity";
 import { SESSION_COOKIE } from "@/lib/auth/session";
 import { validateMcpAuth } from "@/lib/mcp/auth";
+import type { McpAuthContext } from "@/lib/mcp/auth/types";
 import {
   createHyperAiTools,
   HYPER_AI_TOOL_COUNT,
@@ -137,7 +139,7 @@ async function hyperMention(request: NextRequest) {
       : null;
   const hasAuthorization = request.headers.has("Authorization");
   const bearerContext = hasAuthorization
-    ? await validateMcpAuth(request)
+    ? await validateMcpAuth(request) as (McpAuthContext & { agentId: AgentId | null }) | null
     : null;
   const requestUser = hasAuthorization
     ? bearerContext && !bearerContext.agentId && !bearerContext.management
@@ -209,10 +211,10 @@ async function hyperMention(request: NextRequest) {
         );
       }
       sourceMessageImmutable = await isUneditedHyperAiComment({
-        commentId: sourceComment.id,
-        userId: requestUser.id,
-        taskId: body.taskId,
-        agentId: sourceComment.agentId,
+        commentId: sourceComment.id as CommentId,
+        userId: requestUser.id as UserId,
+        taskId: body.taskId as TaskId,
+        agentId: sourceComment.agentId as AgentId | null,
         text: sourceComment.text,
         createdAt: sourceComment.createdAt,
       });
@@ -220,21 +222,22 @@ async function hyperMention(request: NextRequest) {
       sourceMessageText = sourceComment.text;
       sourceMessageCreatedAt = sourceComment.createdAt;
     }
-    const usageTaskId = await resolveAiUsageTaskId({
-      taskId: body.taskId,
-      projectId: body.projectId,
-      userId: requestUser.id,
-    });
+    const [usageTaskResult, teamContextResult] = await Promise.allSettled([
+      resolveAiUsageTaskId({
+        taskId: body.taskId,
+        projectId: body.projectId,
+        userId: requestUser.id,
+      }),
+      getProjectTeamProviderContext(body.projectId as ProjectId, requestUser.id as UserId),
+    ]);
+    const usageTaskId = settledValue(usageTaskResult);
     if (usageTaskId === null) {
       return NextResponse.json(
         { error: "Task not found in this project" },
         { status: 400 },
       );
     }
-    const teamContext = await getProjectTeamProviderContext(
-      body.projectId,
-      requestUser.id,
-    );
+    const teamContext = settledValue(teamContextResult) as { projectId: ProjectId | null; teamId: TeamId | null; settings: unknown };
     if (teamContext.projectId !== body.projectId) {
       return NextResponse.json(
         { error: "Task not found in this project" },
@@ -247,13 +250,18 @@ async function hyperMention(request: NextRequest) {
         { status: 403 },
       );
     }
-    const skillResolution = await resolveSkills(sourceMessageText, {
-      userId: requestUser.id,
-      projectId: body.projectId,
-    });
+    const [skillResult, haikuResult] = await Promise.allSettled([
+      resolveSkills(sourceMessageText, {
+        userId: requestUser.id as UserId,
+        projectId: body.projectId as ProjectId,
+      }),
+      haiku55ModelEnabled(requestUser.id),
+    ]);
+    const skillResolution = settledValue(skillResult);
+    const haikuEnabled = settledValue(haikuResult);
     const promptText = skillResolution.cleanedText || sourceMessageText;
     const requestedMentionLabel = body.modelMentionLabel?.trim() || null;
-    const requestedMention = resolveAiModelMention(requestedMentionLabel, await haiku55ModelEnabled(requestUser.id));
+    const requestedMention = resolveAiModelMention(requestedMentionLabel, haikuEnabled);
     const selectModel = (useDefault = false) => {
       const useFeatureDefault = useDefault || !requestedMention;
       return selectTaskWriterModel({
@@ -261,9 +269,9 @@ async function hyperMention(request: NextRequest) {
         modelSelected: requestedMention?.modelOption.id,
         modelOptionId: requestedMention?.modelOption.id,
         byokProviderFlags: body.byokProviderFlags,
-        projectId: body.projectId,
-        userId: requestUser.id,
-        agentId: bearerContext?.agentId ?? null,
+        projectId: body.projectId as ProjectId,
+        userId: requestUser.id as UserId,
+        agentId: bearerContext?.agentId as AgentId | null | undefined ?? null,
         feature: "hyper-mentioned",
         aiFeature: useFeatureDefault ? "hyperAi" : undefined,
         teamContext,
@@ -318,7 +326,7 @@ async function hyperMention(request: NextRequest) {
         }),
         loadCurrentTaskImages([body.taskId], requestUser.id),
         retrieveTaskWriterContext({
-          projectId: body.projectId,
+          projectId: body.projectId as ProjectId,
           projectIds:
             accessibleProjectIds.length > 0
               ? accessibleProjectIds
@@ -346,10 +354,10 @@ async function hyperMention(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const tools = createHyperAiTools({
-      user: { id: requestUser.id, email: requester.email },
+      user: { id: requestUser.id as UserId, email: requester.email },
       actingAgentId: bearerContext?.agentId ?? null,
-      projectId: body.projectId,
-      taskId: body.taskId,
+      projectId: body.projectId as ProjectId,
+      taskId: body.taskId as TaskId,
       sourceMessageId,
       sourceMessageText,
       sourceMessageCreatedAt,
@@ -357,10 +365,10 @@ async function hyperMention(request: NextRequest) {
     });
 
     configureAiModelUsage(selected.model, {
-      userId: requestUser.id,
+      userId: requestUser.id as UserId,
       teamId: selected.teamId,
-      projectId: body.projectId,
-      taskId: usageTaskId,
+      projectId: body.projectId as ProjectId,
+      taskId: usageTaskId as TaskId,
       provider: selected.usageProvider,
       feature: "hyper-mentioned",
       reasoningFeature: "hyper-mentioned",
@@ -463,6 +471,11 @@ async function hyperMention(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
 }
 
 function ensureHtmlFragment(value: string) {

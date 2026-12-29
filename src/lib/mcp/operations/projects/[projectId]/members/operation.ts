@@ -1,5 +1,6 @@
-import type { ProjectId } from "@/lib/ids";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { reportMcpOperationCrash } from "@/lib/mcp/operationCrashReport";
+import { parseInt32IdOrNaN } from "@/lib/mcp/parseInt32Id";
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
 
@@ -21,7 +22,12 @@ import {
   resolveMcpAddMemberTarget,
 } from "@/lib/mcp/projects/addMemberTarget";
 
-export async function GET(request: NextRequest, props: { params: Promise<{ projectId: `${ProjectId}` | string }> }) {
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
+export async function GET(request: NextRequest, props: { params: Promise<Record<'projectId', string>> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
   try {
@@ -38,23 +44,25 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
       );
     }
     const user = ctx.user;
-    const projectId = parseInt(params.projectId);
+    const projectId = parseInt32IdOrNaN(params.projectId);
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
         {
           success: false,
           error: "project_id must be a positive integer",
           details: { field: "project_id", code: "invalid_format" },
+          code: "invalid_field",
         },
         { status: 400 }
       );
     }
 
     const requestingUserId = user.id;
-    const [access, result] = await Promise.all([
-      validateProjectAccess(projectId, user.id, ctx.agentId, ctx.teamScope),
+    const [accessResult, membersResult] = await Promise.allSettled([
+      validateProjectAccess(projectId as ProjectId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope),
       getProjectMembers(projectId, undefined, requestingUserId),
     ]);
+    const access = settledValue(accessResult);
     if (access.error) {
       const message =
         access.error.status === 403
@@ -69,6 +77,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
       );
     }
 
+    const result = settledValue(membersResult);
     if (result.error) {
       return NextResponse.json(
         {
@@ -101,7 +110,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
   })(request)
 }
 
-export async function POST(request: NextRequest, props: { params: Promise<{ projectId: `${ProjectId}` | string }> }) {
+export async function POST(request: NextRequest, props: { params: Promise<Record<'projectId', string>> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
   try {
@@ -118,13 +127,14 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       );
     }
     const user = ctx.user;
-    const projectId = parseInt(params.projectId);
+    const projectId = parseInt32IdOrNaN(params.projectId) as ProjectId;
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
         {
           success: false,
           error: "project_id must be a positive integer",
           details: { field: "project_id", code: "invalid_format" },
+          code: "invalid_field",
         },
         { status: 400 }
       );
@@ -151,7 +161,11 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       target.agentId === ctx.agentId &&
       await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, user.id);
 
-    const access = await validateProjectAccess(projectId, user.id, selfJoin ? null : ctx.agentId, ctx.teamScope);
+    const [accessResult, isAdminResult] = await Promise.allSettled([
+      validateProjectAccess(projectId as ProjectId, user.id as UserId, selfJoin ? null : ctx.agentId as AgentId | null, ctx.teamScope),
+      selfJoin ? false : isProjectAdmin(user.id, projectId),
+    ]);
+    const access = settledValue(accessResult);
     if (access.error && !selfJoin) {
       const message =
         access.error.status === 403
@@ -166,7 +180,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       );
     }
 
-    if (!selfJoin && !(await isProjectAdmin(user.id, projectId))) {
+    if (!selfJoin && !settledValue(isAdminResult)) {
       return NextResponse.json(
         {
           success: false,
@@ -177,11 +191,15 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     }
 
     if (ctx.agentId && !selfJoin) {
-      const delegationError = target.kind === "agent"
-        ? await checkAgentBoardDelegation(ctx, target.agentId, { projectId })
-        : await requireRole(ctx, "admin");
+      const [delegationResult, scopeResult] = await Promise.allSettled([
+        target.kind === "agent"
+          ? checkAgentBoardDelegation(ctx, target.agentId, { projectId })
+          : requireRole(ctx, "admin"),
+        assertAgentBoardInviteScope(prisma.member, projectId, user.id as UserId, ctx.agentId as AgentId),
+      ]);
+      const delegationError = settledValue(delegationResult);
       if (delegationError) return delegationError;
-      await assertAgentBoardInviteScope(prisma.member, projectId, user.id, ctx.agentId);
+      settledValue(scopeResult);
     }
 
     if (target.kind === "agent") {
@@ -225,26 +243,27 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
         );
       }
       return NextResponse.json(
-        mcpAddedMemberResponse(projectId, result.outcome, result.member),
+        mcpAddedMemberResponse(projectId, result.outcome, result.member as typeof result.member & { userId: UserId }),
         { status: 200 }
       );
     }
 
     const emailToAdd = target.email;
     const existingEmailUser = await prisma.user.findFirst({
+      relationLoadStrategy: "join",
       where: { email: emailToAdd },
-      select: { id: true, displayName: true, email: true },
-    });
-    const existingEmailMember = existingEmailUser
-      ? await prisma.member.findFirst({
-          where: {
-            projectId,
-            userId: existingEmailUser.id,
-            agentId: null,
-          },
+      select: {
+        id: true,
+        displayName: true,
+        email: true,
+        members: {
+          where: { projectId, agentId: null },
           select: { id: true },
-        })
-      : null;
+          take: 1,
+        },
+      },
+    });
+    const existingEmailMember = existingEmailUser?.members[0] ?? null;
 
     const result = await addMemberController(ctx.user.id, projectId, [emailToAdd], ctx.agentId);
 
@@ -258,16 +277,25 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       );
     }
 
-    const pendingInvite = await prisma.invite.findFirst({
-      where: {
-        projectId,
-        expired: false,
-        emails: { has: emailToAdd },
-      },
-      orderBy: { invitedAt: "desc" },
-      select: { id: true },
-    });
+    const [pendingInviteResult, addedEmailMemberResult] = await Promise.allSettled([
+      prisma.invite.findFirst({
+        where: {
+          projectId,
+          expired: false,
+          emails: { has: emailToAdd },
+        },
+        orderBy: { invitedAt: "desc" },
+        select: { id: true },
+      }),
+      existingEmailUser && !existingEmailMember
+        ? prisma.member.findFirst({
+            where: { projectId, userId: existingEmailUser.id, agentId: null },
+            select: { id: true },
+          })
+        : null,
+    ]);
 
+    const pendingInvite = settledValue(pendingInviteResult);
     if (pendingInvite) {
       return NextResponse.json(
         mcpPendingInviteResponse(projectId, pendingInvite.id),
@@ -276,12 +304,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     }
 
     if (existingEmailUser) {
-      const member =
-        existingEmailMember ??
-        (await prisma.member.findFirst({
-          where: { projectId, userId: existingEmailUser.id, agentId: null },
-          select: { id: true },
-        }));
+      const member = existingEmailMember ?? settledValue(addedEmailMemberResult);
       if (member) {
         return NextResponse.json(
           mcpAddedMemberResponse(
@@ -289,7 +312,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
             existingEmailMember ? "already_member" : "added",
             {
               id: member.id,
-              userId: existingEmailUser.id,
+              userId: existingEmailUser.id as UserId,
               displayName: existingEmailUser.displayName,
               email: existingEmailUser.email,
             },

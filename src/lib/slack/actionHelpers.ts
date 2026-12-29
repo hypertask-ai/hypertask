@@ -8,7 +8,7 @@ import type { IUser } from "@/models/model";
 import { markdownToHtml } from "@/utils/helperFunctions/markdownToHtml";
 import { sanitizeRichHtml } from "@/utils/helperFunctions/sanitizeRichHtml";
 
-export function mapSlackTask(task: any, userId: UserId | number): SlackTaskView {
+export function mapSlackTask(task: any, userId: UserId): SlackTaskView {
   const mapped = mapTaskToMcpGetResponse(task, userId);
   return {
     boardTitle: mapped.boardTitle,

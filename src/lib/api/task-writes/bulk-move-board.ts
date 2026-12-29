@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { taskWriteRoute } from "./route";
@@ -15,12 +16,12 @@ const positiveId = z.number().int().positive();
 export const POST = taskWriteRoute({
   schema: z.object({ ids: z.array(positiveId).min(1).max(BULK_MOVE_BOARD_LIMIT), sourceProjectId: positiveId, projectId: positiveId, sectionId: positiveId, agentId: z.string().optional() }),
   validationMessage: "Invalid move request",
-  prepare: async (session) => ({ session, currentUser: await loadSessionUserRecord(session.userId) }),
+  prepare: async (session) => ({ session, currentUser: await loadSessionUserRecord(session.userId as UserId) }),
   operation: async ({ ids, sourceProjectId, projectId, sectionId }, { session, currentUser }) => {
     if (sourceProjectId === projectId) {
       return NextResponse.json({ message: "Choose another board" }, { status: 400 });
     }
-    const [source, section] = await Promise.all([
+    const [sourceRead, sectionRead, tasksRead] = await Promise.allSettled([
       prisma.project.findFirst({
         where: { id: sourceProjectId, ...taskWriteAccessWhere(session.userId, session.agentId, session.teamScope) },
         select: { id: true },
@@ -29,15 +30,18 @@ export const POST = taskWriteRoute({
         where: { id: sectionId, projectId, deleted: false, visibility: true, project: taskWriteAccessWhere(session.userId, session.agentId, session.teamScope) },
         select: { id: true },
       }),
+      (async () => prisma.task.findMany({
+        where: { projectId: sourceProjectId },
+        select: { id: true, parentTaskId: true },
+      }))(),
     ]);
-    if (!source) return NextResponse.json({ message: "Source board unavailable. Check your access." }, { status: 404 });
-    if (!section) return NextResponse.json({ message: "Destination column unavailable. Check your access and choose a visible column." }, { status: 404 });
+    if (sourceRead.status === "rejected") throw sourceRead.reason;
+    if (sectionRead.status === "rejected") throw sectionRead.reason;
+    if (!sourceRead.value) return NextResponse.json({ message: "Source board unavailable. Check your access." }, { status: 404 });
+    if (!sectionRead.value) return NextResponse.json({ message: "Destination column unavailable. Check your access and choose a visible column." }, { status: 404 });
+    if (tasksRead.status === "rejected") throw tasksRead.reason;
     const selected = [...new Set(ids)];
-    const tasks = await prisma.task.findMany({
-      where: { projectId: sourceProjectId },
-      select: { id: true, parentTaskId: true },
-    });
-    const parents = new Map(tasks.map((task) => [task.id, task.parentTaskId]));
+    const parents = new Map(tasksRead.value.map((task) => [task.id, task.parentTaskId]));
     const selectedSet = new Set(selected);
     const roots = selected.filter((id) => {
       if (!parents.has(id)) return false;
@@ -69,8 +73,9 @@ export const POST = taskWriteRoute({
         errors.set(taskId, `${reason} The family may be partially moved or cleanup may be incomplete. Check both boards before retrying.`);
       }
     }
-    const moved = await prisma.task.findMany({
-      where: { id: { in: selected.filter((id) => parents.has(id)) }, projectId, project: taskWriteAccessWhere(session.userId, session.agentId, session.teamScope) },
+    const selectedOnSource = selected.filter((id) => parents.has(id));
+    const moved = selectedOnSource.length === 0 ? [] : await prisma.task.findMany({
+      where: { id: { in: selectedOnSource }, projectId, project: taskWriteAccessWhere(session.userId, session.agentId, session.teamScope) },
       select: { id: true },
     });
     const movedIds = moved.map((task) => task.id);
@@ -87,7 +92,7 @@ export const POST = taskWriteRoute({
       }
       return movedSet.has(id) ? [] : [{ id, message: "Move was not confirmed. Check both boards before retrying." }];
     });
-    for (const id of [sourceProjectId, projectId]) void broadcastBoardChange(id, { originUserId: session.userId });
+    for (const id of [sourceProjectId, projectId]) void broadcastBoardChange(id as ProjectId, { originUserId: session.userId as UserId });
     return NextResponse.json({ movedIds, failedIds: selected.filter((id) => !movedSet.has(id)), issues });
   },
 });

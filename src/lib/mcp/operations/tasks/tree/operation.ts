@@ -2,6 +2,7 @@ import type { AgentId, TaskId, UserId } from '@/lib/ids';
 import { ApiError } from '@/lib/mcp-server/utils/errors';
 import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
+import { parseInt32Id } from "@/lib/mcp/parseInt32Id";
 import { reportMcpOperationCrash } from "@/lib/mcp/operationCrashReport";
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
@@ -63,8 +64,8 @@ function parseTreeQuery(searchParams: URLSearchParams):
 
   let task_id: number | undefined;
   if (hasTaskId) {
-    const n = parseInt(rawTaskId!.trim(), 10);
-    if (Number.isNaN(n) || n < 1) {
+    const n = parseInt32Id(rawTaskId!.trim());
+    if (n === null) {
       return { ok: false, error: "task_id must be a positive integer" };
     }
     task_id = n;
@@ -92,11 +93,11 @@ function parseTreeQuery(searchParams: URLSearchParams):
 }
 
 async function findRootTaskId(
-  anchorTaskId: TaskId | number,
-  userId: UserId | number,
-  agentId?: AgentId | string | null,
+  anchorTaskId: TaskId,
+  userId: UserId,
+  agentId?: AgentId | null,
   teamScope?: AgentTokenTeamScope | null,
-): Promise<{ rootId: number; rootTask?: TreeTaskRow } | { error: string }> {
+): Promise<{ rootId: TaskId; rootTask?: TreeTaskRow } | { error: string }> {
   const visited = new Set<number>();
   let currentId = anchorTaskId;
 
@@ -120,22 +121,22 @@ async function findRootTaskId(
 
     if (task.parentTaskId == null) {
       return {
-        rootId: task.id,
+        rootId: task.id as TaskId,
         rootTask: typeof task.title === "string" ? task : undefined,
       };
     }
 
-    currentId = task.parentTaskId;
+    currentId = task.parentTaskId as TaskId;
   }
 
   return { error: "Parent chain exceeds maximum depth" };
 }
 
 async function buildTreeNode(
-  taskId: TaskId | number,
-  userId: UserId | number,
+  taskId: TaskId,
+  userId: UserId,
   remainingDepth: number | undefined,
-  agentId?: AgentId | string | null,
+  agentId?: AgentId | null,
   teamScope?: AgentTokenTeamScope | null,
   preloaded?: TreeTaskRow,
 ): Promise<TaskTreeNode> {
@@ -188,7 +189,7 @@ async function buildTreeNode(
   const nextDepth =
     remainingDepth === undefined ? undefined : remainingDepth - 1;
   const children = await Promise.all(
-    childrenRows.map((row) => buildTreeNode(row.id, userId, nextDepth, agentId, teamScope, row))
+    childrenRows.map((row) => buildTreeNode(row.id as TaskId, userId, nextDepth, agentId, teamScope, row))
   );
 
   return { ...node, children };
@@ -236,7 +237,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const rootResult = await findRootTaskId(anchor.id, user.id, ctx.agentId, ctx.teamScope);
+    const rootResult = await findRootTaskId(anchor.id as TaskId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope);
     if ("error" in rootResult) {
       const status =
         rootResult.error.includes("cycle") ||
@@ -251,9 +252,9 @@ export async function GET(request: NextRequest) {
 
     const tree = await buildTreeNode(
       rootResult.rootId,
-      user.id,
+      user.id as UserId,
       parsed.depth,
-      ctx.agentId, ctx.teamScope,
+      ctx.agentId as AgentId | null, ctx.teamScope,
       rootResult.rootTask
     );
 

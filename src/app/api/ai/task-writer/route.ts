@@ -3,8 +3,7 @@ import { applyTaskWriterDueDate, validateTaskWriterDueDate } from "@/lib/ai/task
 import { normalizeTaskWriterTicketType, readTaskWriterTicketType, ticketTypeSafeCut, TICKET_TYPE_HEADER } from "@/lib/ai/taskWriterTicketType";
 import { reportError as reportErrorToBoard } from "@/lib/errors/reportError";
 import { configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
-import type { User } from "@prisma/client";
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { NextRequest, NextResponse } from "next/server";
 import { generateText, Output, streamText } from "ai";
 
@@ -31,7 +30,7 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-async function isRealErrorEnabled(userId: UserId | User["id"]) {
+async function isRealErrorEnabled(userId: UserId) {
   return true;
 }
 
@@ -55,13 +54,13 @@ export async function POST(request: NextRequest) {
   const cliSession = existingUser ? null : await getDesktopCliTokenUser(request.headers, "task-writer");
   const requestUser = existingUser ?? cliSession?.user;
   const respond = <T extends Response>(response: T): T => {
-    logDesktopCliAuthorization(cliSession ?? (existingUser?.source === "cli-bearer" ? { source: "cli-bearer", userId: existingUser.id } : null), "task-writer", response.status);
+    logDesktopCliAuthorization(cliSession ?? (existingUser?.source === "cli-bearer" ? { source: "cli-bearer", userId: existingUser.id as UserId } : null), "task-writer", response.status);
     return response;
   };
   if (!requestUser?.id) {
     return respond(createSseErrorResponse("Unauthorized", 401));
   }
-  const userId = requestUser.id;
+  const userId = requestUser.id as UserId;
   const reportError = async (payload: Parameters<typeof reportErrorToBoard>[0], error: unknown) => {
     if (await isAllowanceLimitMessage(errorMessage(error))) {
       return;
@@ -121,8 +120,8 @@ export async function POST(request: NextRequest) {
     };
     if (splitTasks) {
       configureAiModelUsage(selected.model, {
-        userId, teamId: selected.teamId, projectId: body.projectId,
-        taskId: usageTaskId, provider: selected.usageProvider, feature: "task-writer",
+        userId, teamId: selected.teamId, projectId: body.projectId as ProjectId,
+        taskId: usageTaskId as TaskId | null, provider: selected.usageProvider, feature: "task-writer",
         reasoningFeature: "task-writer",
       });
       const result = await generateText({
@@ -184,8 +183,8 @@ export async function POST(request: NextRequest) {
           configureAiModelUsage(selected.model, {
             userId,
             teamId: selected.teamId,
-            projectId: body.projectId,
-            taskId: usageTaskId,
+            projectId: body.projectId as ProjectId,
+            taskId: usageTaskId as TaskId | null,
             provider: selected.usageProvider,
             feature: "task-writer",
             reasoningFeature: "task-writer",

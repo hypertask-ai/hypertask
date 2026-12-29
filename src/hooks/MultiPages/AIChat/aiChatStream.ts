@@ -1,3 +1,4 @@
+import type { TaskId } from "@/lib/ids";
 import { invalidateSlashSkills } from "@/lib/skills/slashSkills";
 import { IChatMessage, IChatSession } from "@/models/model";
 import { settingsScopeFromPath } from "@/lib/ai/settings/catalog";
@@ -261,7 +262,7 @@ export async function consumeAiChatStream(context: Context) {
                         if (reloadTaskAfterChat) {
                           window.dispatchEvent(new CustomEvent(TASK_EVENT, { detail: { taskId: streamTaskId } }));
                         }
-                        void refreshTaskComments(queryClient, streamTaskId).catch(
+                        void refreshTaskComments(queryClient, streamTaskId as TaskId).catch(
                           (error) =>
                             console.warn(
                               "[AI chat] task comments refresh failed",

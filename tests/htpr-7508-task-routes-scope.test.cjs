@@ -33,6 +33,7 @@ function harness({ actor = "agent", enforce = true, grant = "none", teamless = f
     { id: project.id, projectId: project.id, visibility: true, deleted: false, section_title: "Todo", ranking: "A0100" },
     { id: 999, projectId: 999, visibility: true, deleted: false, section_title: "Foreign", ranking: "A0001" },
   ];
+  project.section = sections.filter(section => section.projectId === project.id);
   const snapshot = { id: 31, entityType: "task_description", entityId: task.id, contentHtml: "<p>Previous</p>", contentText: "Previous", version: 2, authorId: f.user.id, author: { displayName: f.user.displayName }, agentId: null, createdAt: "2026-10-01" };
   const queries = [], writes = [], ranks = [], broadcasts = [];
   function reader(rows, model) {
@@ -44,7 +45,7 @@ function harness({ actor = "agent", enforce = true, grant = "none", teamless = f
   f.prisma.task.findUnique = reader(f.tasks, "task");
   f.prisma.task.findFirst = reader(f.tasks, "task");
   f.prisma.project.findFirst = bypassProject
-    ? async args => { queries.push({ model: "project", ...args }); return { id: project.id }; }
+    ? async args => { queries.push({ model: "project", ...args }); return hydrate(project, args); }
     : reader(f.projects, "project");
   f.prisma.section.findFirst = reader(sections, "section");
   f.prisma.docVersion = {
@@ -237,7 +238,8 @@ test("defaults: stale and foreign sections fall back, hidden/deleted sections ne
   for (const sectionId of ["missing", "999"]) {
     const h = harness({ actor: "owner" });
     await allowed(h, "defaults", { sectionId });
-    assert.equal(h.queries.filter(query => query.model === "section").length, sectionId === "999" ? 2 : 1);
+    assert.equal(h.queries.filter(query => query.model === "section").length, 0);
+    assert.equal(h.queries.filter(query => query.model === "task").at(-1).where.sectionId, h.sections[0].id);
   }
   for (const mutation of [{ visibility: false }, { deleted: true }]) {
     const h = harness({ actor: "owner" });

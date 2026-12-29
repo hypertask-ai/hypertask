@@ -1,16 +1,22 @@
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
 import { validateMcpAuth, checkMcpRateLimit } from "@/lib/mcp/auth";
+import type { McpAuthContext } from "@/lib/mcp/auth/types";
+import { parseInt32IdOrNaN } from "@/lib/mcp/parseInt32Id";
 import { timeTaskRestRequestSchema } from "@/lib/mcp/registry/time";
 import { findTaskByStringIdentifier, taskIdentifierErrorResponse } from "@/lib/mcp/tasks/resolveTask";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { NextRequest, NextResponse } from "next/server";
 
+type McpTimeContext = McpAuthContext & { user: { id: UserId }; agentId: AgentId | null };
+type McpTimeTask = NonNullable<Awaited<ReturnType<typeof findTaskByStringIdentifier>>> & { id: TaskId };
+
 export async function authenticateMcpTime(request: NextRequest) {
   const rateLimited = await checkMcpRateLimit(request);
   if (rateLimited) {
     return { ctx: null, body: null, response: rateLimited };
   }
-  const ctx = await validateMcpAuth(request);
+  const ctx = await validateMcpAuth(request) as McpTimeContext | null;
   if (!ctx) {
     return {
       ctx: null,
@@ -30,9 +36,8 @@ export async function authenticateMcpTime(request: NextRequest) {
 }
 
 export function readEntryId(body: any) {
-  const raw = body?.entry_id;
-  const entryId = typeof raw === "string" ? Number(raw) : raw;
-  if (!Number.isInteger(entryId) || entryId <= 0) {
+  const entryId = parseInt32IdOrNaN(body?.entry_id);
+  if (!Number.isInteger(entryId)) {
     return {
       entryId: null,
       response: NextResponse.json(
@@ -41,7 +46,7 @@ export function readEntryId(body: any) {
       ),
     };
   }
-  return { entryId: entryId as number, response: null };
+  return { entryId, response: null };
 }
 
 export async function resolveMcpTimeTask(
@@ -68,7 +73,7 @@ export async function resolveMcpTimeTask(
 
   let task;
   try {
-    task = await findTaskByStringIdentifier(ctx.user, parsed.data.task, ctx.agentId, ctx.teamScope);
+    task = await findTaskByStringIdentifier(ctx.user, parsed.data.task, ctx.agentId, ctx.teamScope) as McpTimeTask | null;
   } catch (error) {
     const response = taskIdentifierErrorResponse(error);
     if (response) return { ctx, task: null, body, response };

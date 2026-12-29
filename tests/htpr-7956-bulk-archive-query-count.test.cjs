@@ -4,10 +4,10 @@ const { load } = require("./task-route-loader.cjs");
 
 function fixture(rowCount) {
   const rows = Array.from({ length: rowCount }, (_, index) => ({
-    id: index + 1, taskId: 1000 + index, userId: 985, status: "Normal", archivedAt: null,
+    id: index + 1, taskId: 1000 + index, userId: 985, agentId: null, status: "Normal", archivedAt: null,
   }));
-  rows.push({ id: rowCount + 1, taskId: 1000, userId: 985, status: "Normal", archivedAt: null });
-  rows.push({ id: rowCount + 2, taskId: 1001, userId: 7, status: "Normal", archivedAt: null });
+  rows.push({ id: rowCount + 1, taskId: 1000, userId: 985, agentId: null, status: "Normal", archivedAt: null });
+  rows.push({ id: rowCount + 2, taskId: 1001, userId: 7, agentId: null, status: "Normal", archivedAt: null });
   const writes = [];
   const matches = (row, where) => Object.entries(where).every(([key, value]) => {
     if (value && typeof value === "object" && !(value instanceof Date)) {

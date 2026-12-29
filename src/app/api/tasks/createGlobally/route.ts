@@ -41,55 +41,69 @@ const loadDefaults = async (request: Request): Promise<NextResponse> => {
     session = (await getSessionUser(headers)) ?? (await getDesktopCliTokenUser(headers, "task-defaults"));
     if (!session) return reply({ message: "Unauthorized" }, 401);
 
-    const authorizedProject = await prisma.project.findFirst({
-      where: {
-        id: project_id,
-        status: "Normal",
-        ...taskWriteAccessWhere(session.userId, null),
-        AND: [taskWriteAccessWhere(session.userId, session.agentId, session.teamScope)],
-      },
-      select: { id: true },
-    });
+    const requestedSectionId = Number(sectionId);
+    const hasRequestedSection =
+      Number.isInteger(requestedSectionId) &&
+      requestedSectionId > 0 &&
+      requestedSectionId <= 2147483647;
+    const rankingDirection = position === "top" ? "asc" : "desc";
+    const [authorizedProject, requestedSectionTask] = await Promise.all([
+      prisma.project.findFirst({
+        relationLoadStrategy: "join",
+        where: {
+          id: project_id,
+          status: "Normal",
+          ...taskWriteAccessWhere(session.userId, null),
+          AND: [taskWriteAccessWhere(session.userId, session.agentId, session.teamScope)],
+        },
+        select: {
+          id: true,
+          section: {
+            where: { visibility: true, deleted: false },
+            orderBy: { ranking: "asc" },
+            select: { id: true, section_title: true },
+          },
+        },
+      }),
+      hasRequestedSection
+        ? prisma.task.findFirst({
+            where: {
+              sectionId: requestedSectionId,
+              projectId: project_id,
+              status: "Normal",
+              project: taskWriteAccessWhere(session.userId, session.agentId, session.teamScope),
+            },
+            orderBy: { ranking: rankingDirection },
+            select: { id: true, ranking: true },
+          })
+        : null,
+    ]);
     if (!authorizedProject) {
       return reply({ message: "Forbidden" }, 403);
     }
 
-    const requestedSectionId = Number(sectionId);
-    const requestedSection = Number.isInteger(requestedSectionId)
-      ? await prisma.section.findFirst({
-          where: {
-            id: requestedSectionId,
-            projectId: project_id,
-            visibility: true,
-            deleted: false,
-          },
-        })
-      : null;
+    const activeSections = authorizedProject.section;
     const section =
-      requestedSection ??
-      (await prisma.section.findFirst({
-        where: {
-          visibility: true,
-          deleted: false,
-          projectId: project_id,
-        },
-        orderBy: { ranking: "asc" },
-      }));
+      (hasRequestedSection
+        ? activeSections.find((candidate) => candidate.id === requestedSectionId)
+        : undefined) ?? activeSections[0];
     if (!section) {
       return reply({ message: "No active section found" }, 404);
     }
     console.log("🚀 ~ consthandler:NextApiHandler= ~ section:", section);
-    const task = await prisma.task.findFirst({
-      where: {
-        sectionId: section.id,
-        projectId: project_id,
-        status: "Normal",
-        project: taskWriteAccessWhere(session.userId, session.agentId, session.teamScope),
-      },
-      orderBy: {
-        ranking: position === "top" ? "asc" : "desc",
-      },
-    });
+    const task =
+      hasRequestedSection && section.id === requestedSectionId
+        ? requestedSectionTask
+        : await prisma.task.findFirst({
+            where: {
+              sectionId: section.id,
+              projectId: project_id,
+              status: "Normal",
+              project: taskWriteAccessWhere(session.userId, session.agentId, session.teamScope),
+            },
+            orderBy: { ranking: rankingDirection },
+            select: { id: true, ranking: true },
+          });
     await logPersonal(session.userId, "task defaults", { taskId: task?.id ?? null }, task);
 
     if (position === "bottom") {

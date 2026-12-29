@@ -1,4 +1,4 @@
-import type { TeamId, ProjectId } from "@/lib/ids";
+import type { TeamId, ProjectId, SectionId, UserId } from "@/lib/ids";
 import { isPlanLimitReachedError } from "@/lib/planLimits";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import {
@@ -95,7 +95,7 @@ export async function createSlackTaskFromThread(
     const project = await prisma.project.findFirst({
       where: {
         AND: [
-          slackCreateProjectWhere(install.defaultProjectId!, install.teamId),
+          slackCreateProjectWhere(install.defaultProjectId!, install.teamId as TeamId),
           getProjectWhere(actor.user.id),
         ],
       },
@@ -126,7 +126,7 @@ export async function createSlackTaskFromThread(
       {
         botToken,
         channelId: event.channelId,
-        teamId: install.teamId,
+        teamId: install.teamId as TeamId,
         threadTs: event.threadTs,
         userNameCache: new Map(),
       },
@@ -135,27 +135,27 @@ export async function createSlackTaskFromThread(
     if (!source.transcript) throw new Error("Slack thread had no readable messages");
 
     const draft = await writeSlackTaskDraft({
-      actorUserId: actor.user.id,
+      actorUserId: actor.user.id as UserId,
       aiProviderSettings: install.team.aiProviderSettings,
       permalink: source.permalink,
-      projectId: project.id,
-      teamId: install.teamId,
+      projectId: project.id as ProjectId,
+      teamId: install.teamId as TeamId,
       transcript: source.transcript,
     });
     destinationProjectId = project.id;
     ticketTitle = draft.title;
     const task = await createTask({
       creationChannel: "api",
-      projectId: project.id,
+      projectId: project.id as ProjectId,
       title: draft.title,
       description: draft.description,
-      sectionId: section.id,
+      sectionId: section.id as SectionId,
       sectionTitle: section.section_title,
-      userId: actor.user.id,
+      userId: actor.user.id as UserId,
       priorityIndex: 0,
       estimateIndex: 0,
       projectUniqueIdentifier: project.uniqueIdentifier,
-      teamId: project.teamId,
+      teamId: project.teamId as TeamId,
     });
 
     const key = {
@@ -194,7 +194,7 @@ export async function createSlackTaskFromThread(
       botToken,
       event.channelId,
       event.threadTs,
-      `Created ${buildTaskLink(task.projectId, task.uniqueIndex)}`,
+      `Created ${buildTaskLink(task.projectId as ProjectId, task.uniqueIndex)}`,
     );
   } catch (error) {
     if (isPlanLimitReachedError(error)) {
@@ -212,19 +212,19 @@ export async function createSlackTaskFromThread(
 }
 
 async function writeSlackTaskDraft(input: {
-  actorUserId: number;
+  actorUserId: UserId;
   aiProviderSettings: unknown;
   permalink: string;
-  projectId: ProjectId | number;
-  teamId: TeamId | string;
+  projectId: ProjectId;
+  teamId: TeamId;
   transcript: string;
 }): Promise<{ description: string; title: string }> {
-  const defaultContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ trustedTeamId: input.teamId, userId: input.actorUserId }) : { haiku55Enabled: false, byok: undefined };
+  const defaultContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ trustedTeamId: input.teamId, userId: input.actorUserId as UserId }) : { haiku55Enabled: false, byok: undefined };
   const systemModel = resolveSystemModel("summaries", input.aiProviderSettings, defaultContext.haiku55Enabled, defaultContext);
   if (!systemModel) throw new Error("No Slack task-writing model is configured");
   const gatewayApiKey = await getTeamGatewayApiKey({ trustedTeamId: input.teamId });
   const haikuByok = systemModel.model === "anthropic/claude-haiku-5.5" ? defaultContext.byok : undefined;
-  const model = defaultContext.haiku55Enabled ? resolveAutomaticAiModel(haikuByok?.provider === "claude" ? "claude" : haikuByok?.provider === "openrouter" ? "openrouter" : "gateway", haikuByok?.provider === "claude" ? "claude-haiku-5-5" : systemModel.model, haikuByok?.credential ?? gatewayApiKey, { haiku55Enabled: defaultContext.haiku55Enabled, lookup: { trustedTeamId: input.teamId, projectId: input.projectId, userId: input.actorUserId }, feature: "summary" }) : resolveLegacyAiModel("gateway", systemModel.model, gatewayApiKey);
+  const model = defaultContext.haiku55Enabled ? resolveAutomaticAiModel(haikuByok?.provider === "claude" ? "claude" : haikuByok?.provider === "openrouter" ? "openrouter" : "gateway", haikuByok?.provider === "claude" ? "claude-haiku-5-5" : systemModel.model, haikuByok?.credential ?? gatewayApiKey, { haiku55Enabled: defaultContext.haiku55Enabled, lookup: { trustedTeamId: input.teamId, projectId: input.projectId as ProjectId, userId: input.actorUserId as UserId }, feature: "summary" }) : resolveLegacyAiModel("gateway", systemModel.model, gatewayApiKey);
   configureAiModelUsage(model, {
     userId: input.actorUserId,
     teamId: input.teamId,

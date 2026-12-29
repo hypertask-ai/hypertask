@@ -78,8 +78,7 @@ function digestVersion(body: unknown): number | null {
   return typeof version === "number" ? version : 0;
 }
 
-async function outdatedDigestEntryIds(): Promise<number[]> {
-  const rows = await prisma.announcments.findMany({ select: { id: true, body: true } });
+function outdatedDigestEntryIds(rows: readonly { id: number; body: unknown }[]): number[] {
   return rows
     .filter((row) => {
       const version = digestVersion(row.body);
@@ -106,25 +105,31 @@ async function recordRun(now: Date): Promise<void> {
   }
 }
 
+async function readLastDigestRunFromRedis(): Promise<string | null> {
+  try {
+    const redis = await getRedis();
+    return await redis.get(LAST_RUN_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export async function lastDigestRunAt(): Promise<Date | null> {
-  const rows = await prisma.announcments.findMany({
-    where: { createdAt: { gte: new Date(Date.now() - BACKFILL_DAYS * DAY_MS) } },
-    select: { body: true },
-  });
+  const [rows, recorded] = await Promise.all([
+    prisma.announcments.findMany({
+      where: { createdAt: { gte: new Date(Date.now() - BACKFILL_DAYS * DAY_MS) } },
+      select: { body: true },
+    }),
+    readLastDigestRunFromRedis(),
+  ]);
   const runAt = rows
     .map((row) => announcementDigest(row.body)?.runAt)
     .filter((value): value is string => typeof value === "string")
     .map((value) => new Date(value))
     .filter((date) => !Number.isNaN(date.getTime()));
-  try {
-    const redis = await getRedis();
-    const recorded = await redis.get(LAST_RUN_KEY);
-    if (recorded) {
-      const date = new Date(recorded);
-      if (!Number.isNaN(date.getTime())) runAt.push(date);
-    }
-  } catch {
-    return newestOf(runAt);
+  if (recorded) {
+    const date = new Date(recorded);
+    if (!Number.isNaN(date.getTime())) runAt.push(date);
   }
   return newestOf(runAt);
 }
@@ -153,8 +158,9 @@ export async function runRocketDigest({
   if (!dryRun && !(await claim("rocket-digest:run", null, RUN_CLAIM_SECONDS))) {
     return { skipped: true, since: since.toISOString(), until: now.toISOString(), shipped: 0, entries: [], cleared: 0, posted: 0 };
   }
-  const outdated = await outdatedDigestEntryIds();
-  const announced = await announcedTicketIds(outdated);
+  const announcements = await prisma.announcments.findMany({ select: { id: true, body: true } });
+  const outdated = outdatedDigestEntryIds(announcements);
+  const announced = await announcedTicketIds(outdated, announcements);
   const tickets = await selectShippedTickets(DIGEST_PROJECT_ID, since, now, announced);
   const entries = buildDigestEntries(
     tickets,
@@ -271,12 +277,14 @@ async function fileAlarm(
 export async function checkUpdatesFreshness({
   now = new Date(),
 }: { now?: Date } = {}): Promise<FreshnessCheck> {
-  const newest = await prisma.announcments.findFirst({
-    orderBy: { createdAt: "desc" },
-    select: { createdAt: true },
-  });
+  const [newest, lastRunAt] = await Promise.all([
+    prisma.announcments.findFirst({
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    }),
+    lastDigestRunAt(),
+  ]);
   const newestEntryAt = newest?.createdAt ?? null;
-  const lastRunAt = await lastDigestRunAt();
   const since = newestEntryAt ?? new Date(now.getTime() - BACKFILL_DAYS * DAY_MS);
   const staleDays = newestEntryAt
     ? (now.getTime() - newestEntryAt.getTime()) / DAY_MS

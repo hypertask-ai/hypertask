@@ -5,7 +5,7 @@ const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const { createJiti } = require("jiti");
 const { DOMSerializer } = require("@tiptap/pm/model");
 const purifier = require("isomorphic-dompurify");
@@ -17,23 +17,18 @@ const descriptionDir = "src/components/PageComponents/TaskDetail/CommentAndDescr
 const noop = () => {};
 
 function load(file, mocks = {}, extra = "") {
-  const source = fs.readFileSync(path.join(root, file), "utf8") + extra;
-  const compiled = ts.transpileModule(source, {
-    fileName: file,
-    compilerOptions: {
-      jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022, esModuleInterop: true,
+  const stubs = new Proxy(mocks, {
+    has: (known, specifier) => specifier in known || specifier.endsWith(".scss") || /^(?:@\/|\.)/.test(specifier),
+    get: (known, specifier) => {
+      if (specifier in known) return { __esModule: true, ...known[specifier] };
+      if (specifier.endsWith(".scss")) return { default: {} };
+      return jiti(specifier.startsWith("@/")
+        ? path.join(root, "src", specifier.slice(2))
+        : path.resolve(root, path.dirname(file), specifier));
     },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", compiled)((specifier) => {
-    if (specifier in mocks) return { __esModule: true, ...mocks[specifier] };
-    if (specifier.endsWith(".scss")) return { __esModule: true, default: {} };
-    if (specifier.startsWith("@/")) return jiti(path.join(root, "src", specifier.slice(2)));
-    if (specifier.startsWith(".")) return jiti(path.resolve(root, path.dirname(file), specifier));
-    return require(specifier);
-  }, loaded, loaded.exports);
-  return loaded.exports;
+  });
+  if (!extra) return loadModule(file, stubs);
+  return loadSource(fs.readFileSync(path.join(root, file), "utf8") + extra, stubs, { tsx: true });
 }
 
 function withDom(t) {

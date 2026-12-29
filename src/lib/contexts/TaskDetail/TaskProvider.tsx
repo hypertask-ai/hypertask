@@ -1,5 +1,5 @@
 "use client";
-import type { CommentId, ProjectId, TaskId } from "@/lib/ids";
+import type { CommentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import React, {
   createContext,
   useContext,
@@ -32,8 +32,6 @@ import type { TaskThreadFeedItem } from "@/lib/agentRuns/taskActivityFeed";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/General/useAuth";
 import { useHydrated } from "@/hooks/General/useHydrated";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_10738_STEADY_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-10738-steady-ticket-rows";
 import { getUnreadSnapshot, openNewComments } from "@/hooks/Task Detail/CommentAndDescriptionHooks/commentAndDescriptionHelpers";
 import { adoptTaskDetailServerSeed, type TaskDetailServerSeed } from "@/lib/taskDetailReads";
 
@@ -86,7 +84,7 @@ interface GlobalStates extends TaskContextProps {
     avoidDocumentFocus?: boolean
   ) => void;
   currentItemInTasksPlaylist: {
-    projectId: ProjectId | number;
+    projectId: ProjectId;
     uniqueIndex: any;
   };
   onGoback: () => void;
@@ -106,12 +104,12 @@ interface GlobalStates extends TaskContextProps {
   editCommentHandler: (currentIndex: number, shouldTriggerAi?: boolean) => void;
   description: string;
   setDescription: React.Dispatch<React.SetStateAction<string>>;
-  descriptionFocusRequest: { taskId: TaskId | number; nonce: number } | null;
-  requestDescriptionFocus: (taskId: TaskId | number) => void;
+  descriptionFocusRequest: { taskId: TaskId; nonce: number } | null;
+  requestDescriptionFocus: (taskId: TaskId) => void;
   stacked: StackedType;
   setStacked: React.Dispatch<React.SetStateAction<StackedType>>;
-  agentLaneFold: { taskId: TaskId | number | undefined; collapsed: boolean; version: number };
-  setAgentLaneFold: React.Dispatch<React.SetStateAction<{ taskId: TaskId | number | undefined; collapsed: boolean; version: number }>>;
+  agentLaneFold: { taskId: TaskId | undefined; collapsed: boolean; version: number };
+  setAgentLaneFold: React.Dispatch<React.SetStateAction<{ taskId: TaskId | undefined; collapsed: boolean; version: number }>>;
   returnCurrentFocusedType(): TReturnFocusedEl;
   CTRL_J_ENTER_Handler: (shouldTriggerAi?: boolean) => void;
   comments: IComment[];
@@ -120,8 +118,8 @@ interface GlobalStates extends TaskContextProps {
   setAgentRunActivities: React.Dispatch<
     React.SetStateAction<SerializedAgentRunActivity[]>
   >;
-  newCommentIds: (CommentId | number)[];
-  setNewCommentIds: React.Dispatch<React.SetStateAction<(CommentId | number)[]>>;
+  newCommentIds: CommentId[];
+  setNewCommentIds: React.Dispatch<React.SetStateAction<CommentId[]>>;
   newCommentsLastReadAt: string | Date | null;
   setNewCommentsLastReadAt: React.Dispatch<React.SetStateAction<string | Date | null>>;
   newCommentsSnapshotReady: boolean;
@@ -144,7 +142,7 @@ interface GlobalStates extends TaskContextProps {
   setShowTaskOptionsModal: React.Dispatch<React.SetStateAction<boolean>>;
   showRemoveSubtaskModal: boolean;
   setShowRemoveSubtaskModal: React.Dispatch<React.SetStateAction<boolean>>;
-  handlePinComment: (commentId: `${CommentId}` | string, type: ViewVisibility) => Promise<void>;
+  handlePinComment: (commentId: `${CommentId}`, type: ViewVisibility) => Promise<void>;
   handleStarTask: () => Promise<void>;
   createContextOptionsForHTC: () => IAllCommands;
   replyToCommentHandler: (currentIndex: number) => string | undefined;
@@ -202,7 +200,7 @@ const TaskContext = createContext<GlobalStates | undefined>(undefined);
 
 const TasksProvider: React.FC<TaskContextProps> = ({ children, ...props }) => {
   const [loading, setLoading] = useState<boolean>(false);
-  const drawsThreadOnServer = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG) && props.descriptionStart === "server";
+  const drawsThreadOnServer = props.descriptionStart === "server";
   const initialTask = useMemo(() => JSON.parse(props.parsedTask), [props.parsedTask]);
   const [firstThread] = useState(() => {
     if (!drawsThreadOnServer || !props.viewer) return { newCommentIds: [], lastReadAt: null, stacked: props._initialStacked };
@@ -210,7 +208,7 @@ const TasksProvider: React.FC<TaskContextProps> = ({ children, ...props }) => {
     const { ids } = getUnreadSnapshot(comments, initialTask.id, props.viewer.id, lastReadAt, null, []);
     return { newCommentIds: ids, lastReadAt, stacked: openNewComments(comments, ids, props._initialStacked) };
   });
-  const [newCommentIds, setNewCommentIds] = useState<number[]>(firstThread.newCommentIds);
+  const [newCommentIds, setNewCommentIds] = useState<CommentId[]>(firstThread.newCommentIds as CommentId[]);
   const [newCommentsLastReadAt, setNewCommentsLastReadAt] = useState<string | Date | null>(firstThread.lastReadAt);
   const [newCommentsSnapshotReady, setNewCommentsSnapshotReady] =
     useState<boolean>(false);
@@ -221,7 +219,7 @@ const TasksProvider: React.FC<TaskContextProps> = ({ children, ...props }) => {
   const queryClient = useQueryClient();
   const { authenticatedUserId } = useAuth();
   useMemo(() => {
-    if (!props.embedded && !props.isShareView) adoptTaskDetailServerSeed(queryClient, authenticatedUserId, initialTask, props.serverTaskSeed);
+    if (!props.embedded && !props.isShareView) adoptTaskDetailServerSeed(queryClient, authenticatedUserId as UserId | null, initialTask, props.serverTaskSeed);
   }, [props.embedded, props.isShareView, props.serverTaskSeed, authenticatedUserId, initialTask, queryClient]);
   const taskGlobalStates = useTaskDetailGlobalStates(
     initialTask,

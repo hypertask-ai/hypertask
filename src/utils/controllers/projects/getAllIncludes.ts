@@ -5,6 +5,7 @@ import { Prisma, Status, ViewVisibility } from "@prisma/client";
 import { publicAgentSelect } from "@/lib/agents/publicAgent";
 import { CYCLE_WINDOW_SIZE, utcDate } from "@/lib/cycles";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
+import type { UserId } from "@/lib/ids";
 import { visibleUserInboxWhere } from "@/utils/controllers/notifications/visibleInboxScope";
 
 export type GetAllIncludesOptions = {
@@ -59,6 +60,11 @@ export const intersectProjectTeamScope = (
       typeof teamScope.accessBinding !== "string" || !teamScope.accessBinding.trim()) return { id: { in: [] } };
   return { AND: [existing, { teamId: teamScope.teamId }] };
 };
+
+export const withProjectAccess = (
+  access: Prisma.ProjectWhereInput,
+  extra: Prisma.ProjectWhereInput,
+): Prisma.ProjectWhereInput => ({ AND: [access, extra] });
 
 export const projectContentAccessWhere = (
   userId: number,
@@ -180,7 +186,7 @@ export const getTaskIncludeLayers = ({
       where: {
         OR: [
           { agentId: null },
-          { agent: boardAgentVisibilityWhere(userId) },
+          { agent: boardAgentVisibilityWhere(userId as UserId) },
         ],
       },
       include: {
@@ -328,7 +334,7 @@ export const getBoardTaskInclude = (
         where: {
           OR: [
             { agentId: null },
-            { agent: boardAgentVisibilityWhere(options.userId) },
+            { agent: boardAgentVisibilityWhere(options.userId as UserId) },
           ],
         },
         select: {
@@ -552,7 +558,7 @@ export const getProjectIncludeWithoutTasks = (
     where: {
       OR: [
         { agentId: null },
-        { agent: boardAgentVisibilityWhere(options.userId) },
+        { agent: boardAgentVisibilityWhere(options.userId as UserId) },
       ],
     },
     include: {

@@ -71,7 +71,7 @@ test("assignLabel joins labelsBefore and skips duplicate findFirst", async () =>
   const tx = {
     $queryRaw: async () => { const raw = queries.filter((q) => q.raw).length; queries.push({ raw: true }); return raw === 0 ? [{ projectId: 15 }] : raw === 1 ? [{ id: 1 }] : [{ projectId: 15 }]; },
     taskLabel: {
-      findMany: async (args) => { queries.push(args); return [{ taskId: 42, labelId: 9, label: { id: 9, value: "Bug" } }]; },
+      findMany: async (args) => { queries.push(args); return [{ taskId: 42, labelId: "9", label: { id: 9, value: "Bug" } }]; },
       findFirst: async () => { findFirstCalled = true; return null; },
       delete: async () => ({}),
     },
@@ -81,7 +81,7 @@ test("assignLabel joins labelsBefore and skips duplicate findFirst", async () =>
     "@/lib/prisma": { default: { user: { findUnique: async () => ({ id: 6, displayName: "V" }) }, $transaction: async (fn) => fn(tx) } },
     "@/lib/mcp/tasks/services": { validateProjectMemberIds: async () => ({}) },
   });
-  assert.equal((await invoke(loaded.default, { taskId: 42, labelId: 9 })).status, 200);
+  assert.equal((await invoke(loaded.default, { taskId: 42, labelId: "9" })).status, 200);
   const findMany = queries.filter((q) => !q.raw);
   assert.equal(findMany[0].relationLoadStrategy, "join");
   assert.equal(findMany.length, 1);

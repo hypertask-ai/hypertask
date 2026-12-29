@@ -1,7 +1,7 @@
 import type { TeamId, UserId } from "@/lib/ids";
 import type { IProject } from "@/models/model";
 
-export const canManageBoardLifecycle = (project: IProject, userId: UserId | number) =>
+export const canManageBoardLifecycle = (project: IProject, userId: UserId) =>
   String(project.ownerId) === String(userId) ||
   (project.members ?? []).some(
     (member) =>
@@ -11,7 +11,7 @@ export const canManageBoardLifecycle = (project: IProject, userId: UserId | numb
       !member.agentId,
   );
 
-export const canLeaveBoard = (project: IProject, userId: UserId | number) =>
+export const canLeaveBoard = (project: IProject, userId: UserId) =>
   project.ownerId !== null &&
   project.ownerId !== undefined &&
   String(project.ownerId) !== "" &&
@@ -19,8 +19,8 @@ export const canLeaveBoard = (project: IProject, userId: UserId | number) =>
 
 export const archivedProjectsForTeam = (
   projects: IProject[],
-  teamId: TeamId | string | null,
-  ownerId: UserId | number | null,
+  teamId: TeamId | null,
+  ownerId: UserId | null,
 ) => {
   if (!teamId || !ownerId) return [];
 

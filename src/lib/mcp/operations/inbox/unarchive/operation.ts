@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { notificationBoardAccessWhere } from "@/utils/controllers/notifications/boardAccess"
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
@@ -80,7 +81,7 @@ export async function POST(request: NextRequest) {
       unarchived_count: result.count,
     }
 
-    void broadcastInboxChange(user.id, { originUserId: user.id })
+    void broadcastInboxChange(user.id as UserId, { originUserId: user.id as UserId })
 
     return NextResponse.json(response)
   } catch (error) {

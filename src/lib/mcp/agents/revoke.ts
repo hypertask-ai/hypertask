@@ -11,7 +11,7 @@ import { agentWithinTeamWhere } from '@/lib/mcp/managementKeyTeamScope'
 import { releaseRevokedAgentWork } from '@/lib/agentRuns/cleanup'
 import prisma from '@/lib/prisma'
 import { NextRequest, NextResponse } from 'next/server'
-import type { TeamId } from "@/lib/ids"
+import type { AgentId, TeamId, UserId } from "@/lib/ids"
 
 type RevokeAgentBody = {
   agent_id?: unknown
@@ -105,7 +105,7 @@ export async function revokeAgentForUser(
     )
   }
   const agentId = body.agent_id.trim()
-  const agentScope = teamId ? agentWithinTeamWhere(teamId) : {}
+  const agentScope = teamId ? agentWithinTeamWhere(teamId as TeamId) : {}
 
   const agent = await prisma.agent.findFirst({
     where: {
@@ -134,7 +134,7 @@ export async function revokeAgentForUser(
       where: { id: agent.id, userId: user.id, revokedAt: null, ...agentScope },
       data: { revokedAt, ...agentTokenCredentialFields(null), runtimeGeneration: { increment: 1 } },
     })
-    if (result.count === 1) await releaseRevokedAgentWork(tx, agent.id, user.id)
+    if (result.count === 1) await releaseRevokedAgentWork(tx, agent.id as AgentId, user.id as UserId)
     return result
   })
   if (updated.count !== 1) {

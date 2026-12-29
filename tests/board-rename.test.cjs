@@ -128,7 +128,7 @@ test("the scoped update fails closed if board access changes after the permissio
 });
 
 test("UI rename calls the same controller and permission behavior as the API", async () => {
-  assert.match(read("src/components/generalCommandActions.ts"), /axios\.post\("\/api\/projects\/update"/);
+  assert.match(read("src/components/generalCommandActions.ts"), /postJson\("\/api\/projects\/update"/);
   for (const [allowed, title, expectedStatus] of [
     [true, "  Shared rename  ", 200],
     [false, "Shared rename", 403],

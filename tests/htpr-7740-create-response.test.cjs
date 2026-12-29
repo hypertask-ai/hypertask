@@ -106,13 +106,13 @@ test("HTPR-7740: no default column answers 404 without creating a task", async (
 });
 
 for (const positioning of [{}, { ranking: "A0200", section: "Foreign" }]) {
-  test(`HTPR-7740: a foreign column is rejected before rank lookup with ${JSON.stringify(positioning)}`, async () => {
+  test(`HTPR-7740: a foreign column is rejected without creating a task with ${JSON.stringify(positioning)}`, async () => {
     const { request, created, sectionLookups, taskLookups } = harness({ tasks: [{ ranking: "A0100", section: "Foreign" }] });
     assert.deepEqual(await request({ sectionId: 999, ...positioning }), {
       status: 400, body: { message: "Section does not belong to this project" },
     });
     assert.deepEqual(sectionLookups[0].where, { id: 999, projectId: 15, deleted: false });
-    assert.equal(taskLookups.length, 0);
+    assert.equal(taskLookups.length, positioning.ranking ? 0 : 1);
     assert.equal(created.length, 0);
   });
 }

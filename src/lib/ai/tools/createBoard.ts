@@ -8,6 +8,7 @@ import { createBoardFromManifest } from "@/lib/mcp/boards/createBoardFromManifes
 import { withToolErrors } from "@/lib/ai/tools/execution";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
 
+import type { AgentId, TeamId, UserId } from "@/lib/ids";
 import type { ToolContext } from "./context";
 
 export function createCreateBoardTool(context: ToolContext) {
@@ -157,8 +158,12 @@ export function createCreateBoardTool(context: ToolContext) {
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_create_board");
 
+        const settledValue = <T,>(result: PromiseSettledResult<T>): T => {
+          if (result.status === "rejected") throw result.reason;
+          return result.value;
+        };
         const teamId = input.team_id.trim();
-        const [dbUser, team, membership] = await Promise.all([
+        const [userRead, teamRead, membershipRead, boardLimitRead, planLimitsRead] = await Promise.allSettled([
           prisma.user.findUnique({
             where: { id: user.id },
             select: {
@@ -180,10 +185,14 @@ export function createCreateBoardTool(context: ToolContext) {
             },
             select: { id: true },
           }),
+          (async () => isBoardLimitReached(user.id))(),
+          (async () => isPlanLimitsEnabled(user.id))(),
         ]);
+        const dbUser = settledValue(userRead);
         if (!dbUser) {
           return { success: false, error: "User not found" };
         }
+        const team = settledValue(teamRead);
         if (!team) {
           return {
             success: false,
@@ -193,6 +202,7 @@ export function createCreateBoardTool(context: ToolContext) {
           };
         }
 
+        const membership = settledValue(membershipRead);
         const ownsTeam =
           dbUser.accountId != null && dbUser.accountId === team.googleAccountId;
 
@@ -215,7 +225,7 @@ export function createCreateBoardTool(context: ToolContext) {
           };
         }
 
-        if (await isBoardLimitReached(user.id)) {
+        if (settledValue(boardLimitRead)) {
           return {
             success: false,
             error: "board_limit_reached",
@@ -224,16 +234,17 @@ export function createCreateBoardTool(context: ToolContext) {
           };
         }
 
+        const planLimitsEnabled = settledValue(planLimitsRead);
         let result;
         try {
           result = await createBoardFromManifest({
-            teamId: team.id,
+            teamId: team.id as TeamId,
             googleAccountId: team.googleAccountId,
             manifest: validated.data,
-            userId: user.id,
+            userId: user.id as UserId,
             userEmail: dbUser.email,
             userDisplayName: dbUser.displayName,
-            creation: { method: "agent", channel: "agent", agentId: await isPlanLimitsEnabled(user.id) ? context.actingAgentId : undefined },
+            creation: { method: "agent", channel: "agent", agentId: planLimitsEnabled ? context.actingAgentId as AgentId | null : undefined },
           });
         } catch (error) {
           if (isPlanLimitReachedError(error)) return planLimitResponse(error).body;

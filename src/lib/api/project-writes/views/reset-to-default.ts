@@ -19,7 +19,7 @@ const isResetMode = (value: unknown): value is ResetMode =>
 export async function resetUserProjectViewState(
   tx: Prisma.TransactionClient,
   projectViewId: string,
-  userId: UserId | number,
+  userId: UserId,
   mode: ResetMode,
 ) {
   const key = {
@@ -66,8 +66,8 @@ export async function resetUserProjectViewState(
 }
 
 export async function runSerializableViewReset(
-  projectId: ProjectId | number,
-  userId: UserId | number,
+  projectId: ProjectId,
+  userId: UserId,
   mode: ResetMode,
   database: Pick<typeof prisma, "$transaction"> = prisma,
 ) {
@@ -124,10 +124,10 @@ const route = taskWriteRoute({
     const userId = session.userId;
 
     try {
-      await runSerializableViewReset(projectId, userId, mode);
+      await runSerializableViewReset(projectId as ProjectId, userId, mode);
 
       const projectViewUpdated = await getProjectView(projectId, userId);
-      broadcastBoardChange(projectId, { originUserId: userId });
+      broadcastBoardChange(projectId as ProjectId, { originUserId: userId as UserId });
       return viewWriteJson(projectViewUpdated, 200);
     } catch (error) {
       if (error instanceof ViewResetAccessError) {

@@ -48,7 +48,7 @@ function loadMove(updateTaskSingle) {
     "@/utils/controllers/getMemberAndOwnerForBoard": { __esModule: true, default: async () => [7] },
     "@/utils/generateRank": { __esModule: true, default: () => "rank" },
     "./getNextUniqueTaskIndex": { getNextUniqueTaskIndex: async () => 8 },
-    "@/pages/api/queues/duedateQueue": { cancelDueDateJob: async () => {}, scheduleDueDateJob: async () => {} },
+    "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: async () => {}, scheduleDueDateJob: async () => {} },
     "@/utils/controllers/tasks/single": {
       TASK_IDENTITY_CONFLICT_CODE: "TASK_IDENTITY_CONFLICT",
       updateTaskSingle: async (mutation) => {

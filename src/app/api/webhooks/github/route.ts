@@ -1,4 +1,5 @@
 import { agentIdSchema, userIdSchema } from "@/lib/identity";
+import type { ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { columnRoleFor } from "@/lib/mcp/boards/columnRole";
@@ -285,12 +286,12 @@ async function broadcastPullRequestChanges(
   taskIds: Iterable<number>,
 ): Promise<void> {
   const results = await Promise.allSettled([
-    broadcastBoardChange(boardId, {
-      originUserId: generalConfig.hyperAiId,
+    broadcastBoardChange(boardId as ProjectId, {
+      originUserId: generalConfig.hyperAiId as UserId,
     }),
     ...[...taskIds].map((taskId) =>
-      broadcastTaskChange(taskId, {
-        originUserId: generalConfig.hyperAiId,
+      broadcastTaskChange(taskId as TaskId, {
+        originUserId: generalConfig.hyperAiId as UserId,
       }),
     ),
   ]);
@@ -361,7 +362,7 @@ export async function POST(request: NextRequest) {
         ignored: "Board GitHub connection is not enabled",
       });
     }
-    const boardId = routing?.boardId ?? null;
+    const boardId = routing?.boardId as ProjectId | undefined ?? null;
     const repository = repositoryParts(repositoryFullName);
     if (!boardId || !repository) {
       return NextResponse.json({
@@ -539,7 +540,7 @@ export async function POST(request: NextRequest) {
         | "reopened"
         | "synchronize"
         | "closed",
-      actorUserId: generalConfig.hyperAiId,
+      actorUserId: generalConfig.hyperAiId as UserId,
     });
 
     if (syncResult.taskIds.length > 0) {
@@ -563,19 +564,19 @@ export async function POST(request: NextRequest) {
         ) {
           targetSectionName = chooseReviewSectionName(task.riskLevel);
         } else if (pullRequest.merged) {
-          targetSectionName = (await isTaskInDoneColumn(task))
+          targetSectionName = (await isTaskInDoneColumn(task as unknown as WebhookTask))
             ? null
             : MERGED_PULL_REQUEST_SECTION;
         } else if (pullRequestPayload.action === "closed") {
           targetSectionName = await closedUnmergedTargetSection({
-            taskId: task.id,
-            sectionId: task.sectionId,
+            taskId: task.id as TaskId,
+            sectionId: task.sectionId as SectionId | null,
           });
         }
-        if (await moveTaskForPullRequest(task, targetSectionName)) moved += 1;
+        if (await moveTaskForPullRequest(task as WebhookTask, targetSectionName)) moved += 1;
         if (pullRequest.merged) {
           assignmentsChanged =
-            (await reconcileMergedPullRequestAssignees(task)) ||
+            (await reconcileMergedPullRequestAssignees(task as WebhookTask)) ||
             assignmentsChanged;
         }
       }
@@ -661,7 +662,7 @@ export async function POST(request: NextRequest) {
       commentLead = "Pull request opened:";
       commentText = `<p><strong>${commentLead}</strong> <a href="${pullRequest.html_url}">#${pullRequest.number} ${escapedTitle}</a></p><p>Linked to <a href="${ticketUrl}">${ticketId}</a>.</p>`;
     } else if (pullRequest.merged) {
-      targetSectionName = (await isTaskInDoneColumn(task))
+      targetSectionName = (await isTaskInDoneColumn(task as unknown as WebhookTask))
         ? null
         : MERGED_PULL_REQUEST_SECTION;
       commentLead = "Pull request merged:";
@@ -670,8 +671,8 @@ export async function POST(request: NextRequest) {
       targetSectionName =
         payload.action === "closed"
           ? await closedUnmergedTargetSection({
-              taskId: task.id,
-              sectionId: task.sectionId,
+              taskId: task.id as TaskId,
+              sectionId: task.sectionId as SectionId | null,
             })
           : null;
       commentLead = "Pull request closed without merging:";
@@ -703,14 +704,14 @@ export async function POST(request: NextRequest) {
       commented = true;
     }
 
-    const moved = await moveTaskForPullRequest(task, targetSectionName);
+    const moved = await moveTaskForPullRequest(task as unknown as WebhookTask, targetSectionName);
     if (moved) {
       try {
-        await broadcastBoardChange(task.projectId, {
-          originUserId: generalConfig.hyperAiId,
+        await broadcastBoardChange(task.projectId as ProjectId, {
+          originUserId: generalConfig.hyperAiId as UserId,
         });
-        await broadcastTaskChange(task.id, {
-          originUserId: generalConfig.hyperAiId,
+        await broadcastTaskChange(task.id as TaskId, {
+          originUserId: generalConfig.hyperAiId as UserId,
         });
       } catch (error) {
         console.warn("[GitHub webhook] Task moved, but a follow-up side effect failed", { taskId: task.id, error });
@@ -718,12 +719,12 @@ export async function POST(request: NextRequest) {
     }
 
     const assignmentsChanged = pullRequest.merged
-      ? await reconcileMergedPullRequestAssignees(task)
+      ? await reconcileMergedPullRequestAssignees(task as unknown as WebhookTask)
       : false;
     if (assignmentsChanged && moved) {
       try {
-        await broadcastTaskChange(task.id, {
-          originUserId: generalConfig.hyperAiId,
+        await broadcastTaskChange(task.id as TaskId, {
+          originUserId: generalConfig.hyperAiId as UserId,
         });
       } catch (error) {
         console.warn("[GitHub webhook] Task assignments changed, but realtime delivery failed", { taskId: task.id, error });
@@ -731,11 +732,11 @@ export async function POST(request: NextRequest) {
     }
     if (assignmentsChanged && !moved) {
       try {
-        await broadcastBoardChange(task.projectId, {
-          originUserId: generalConfig.hyperAiId,
+        await broadcastBoardChange(task.projectId as ProjectId, {
+          originUserId: generalConfig.hyperAiId as UserId,
         });
-        await broadcastTaskChange(task.id, {
-          originUserId: generalConfig.hyperAiId,
+        await broadcastTaskChange(task.id as TaskId, {
+          originUserId: generalConfig.hyperAiId as UserId,
         });
       } catch (error) {
         console.warn("[GitHub webhook] Task assignments changed, but realtime delivery failed", { taskId: task.id, error });

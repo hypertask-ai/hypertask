@@ -3,7 +3,7 @@ const fs = require("./refactored-module-source.cjs");
 const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.join(__dirname, "..");
 const read = (relativePath) =>
@@ -37,22 +37,12 @@ test("the authenticated board starts its critical requests before LandingPage hy
 });
 
 test("the parser-time script starts both protected requests immediately", async () => {
-  const transpiledBootstrap = ts.transpileModule(bootstrapSource, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const bootstrapModule = { exports: {} };
-  new Function("exports", "module", transpiledBootstrap)(
-    bootstrapModule.exports,
-    bootstrapModule,
-  );
+  const bootstrapModule = loadModule("src/lib/boardBootstrap/earlyBoardBootstrap.ts");
   const {
     buildEarlyBoardBootstrapScript,
     consumeEarlyBoardBootstrap,
     discardEarlyBoardBootstrap,
-  } = bootstrapModule.exports;
+  } = bootstrapModule;
   const calls = [];
   const marks = [];
   const runtimeWindow = {
@@ -163,17 +153,7 @@ test("early requests settle safely and can only be consumed once", () => {
 });
 
 test("a parser-time account or project change resets the readiness runtime", () => {
-  const transpiledBootstrap = ts.transpileModule(bootstrapSource, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const bootstrapModule = { exports: {} };
-  new Function("exports", "module", transpiledBootstrap)(
-    bootstrapModule.exports,
-    bootstrapModule,
-  );
+  const bootstrapModule = loadModule("src/lib/boardBootstrap/earlyBoardBootstrap.ts");
   const marks = ["ht-board-query-published", "ht-board-first-commit"];
   const clearedTimers = [];
   const runtimeWindow = {
@@ -202,7 +182,7 @@ test("a parser-time account or project change resets the readiness runtime", () 
   };
 
   vm.runInNewContext(
-    bootstrapModule.exports.buildEarlyBoardBootstrapScript({
+    bootstrapModule.buildEarlyBoardBootstrapScript({
       accountId: 6,
       projectId: 16,
     }),
@@ -224,17 +204,7 @@ test("a parser-time account or project change resets the readiness runtime", () 
 });
 
 test("successful early request finish is frozen before React consumes it", async () => {
-  const transpiledBootstrap = ts.transpileModule(bootstrapSource, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const bootstrapModule = { exports: {} };
-  new Function("exports", "module", transpiledBootstrap)(
-    bootstrapModule.exports,
-    bootstrapModule,
-  );
+  const bootstrapModule = loadModule("src/lib/boardBootstrap/earlyBoardBootstrap.ts");
   const marks = [];
   const runtimeWindow = {
     fetch: async (url) => ({
@@ -255,7 +225,7 @@ test("successful early request finish is frozen before React consumes it", async
   };
 
   vm.runInNewContext(
-    bootstrapModule.exports.buildEarlyBoardBootstrapScript({
+    bootstrapModule.buildEarlyBoardBootstrapScript({
       accountId: 6,
       projectId: 15,
     }),
@@ -268,7 +238,7 @@ test("successful early request finish is frozen before React consumes it", async
 
   global.window = runtimeWindow;
   try {
-    await bootstrapModule.exports.consumeEarlyBoardBootstrap(
+    await bootstrapModule.consumeEarlyBoardBootstrap(
       "projectsAll",
       6,
       15,
@@ -287,17 +257,7 @@ test("successful early request finish is frozen before React consumes it", async
 });
 
 test("late parser request completions cannot mark a newer route trace", async () => {
-  const transpiledBootstrap = ts.transpileModule(bootstrapSource, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const bootstrapModule = { exports: {} };
-  new Function("exports", "module", transpiledBootstrap)(
-    bootstrapModule.exports,
-    bootstrapModule,
-  );
+  const bootstrapModule = loadModule("src/lib/boardBootstrap/earlyBoardBootstrap.ts");
   const fetchResolvers = [];
   const marks = [];
   const runtimeWindow = {
@@ -314,7 +274,7 @@ test("late parser request completions cannot mark a newer route trace", async ()
   };
 
   vm.runInNewContext(
-    bootstrapModule.exports.buildEarlyBoardBootstrapScript({
+    bootstrapModule.buildEarlyBoardBootstrapScript({
       accountId: 6,
       projectId: 15,
     }),
@@ -351,17 +311,17 @@ test("late parser request completions cannot mark a newer route trace", async ()
 test("a warm persisted board discards unused parser responses", () => {
   assert.match(
     boardsHookSource,
-    /discardEarlyBoardBootstrap\(user\.id, projectId, "projectsAll"\)/,
+    /discardEarlyBoardBootstrap\(user\.id as UserId, projectId as ProjectId, "projectsAll"\)/,
   );
   assert.match(boardsHookSource, /query\.data\.accountId !== user\.id/);
   assert.match(boardsHookSource, /query\.isFetching/);
   assert.match(
     landingSource,
-    /isBoardPayloadHydrated\(proj\)[\s\S]*discardEarlyBoardBootstrap\(user\.id, proj\.id, "boardTasks"\)/,
+    /isBoardPayloadHydrated\(proj\)[\s\S]*discardEarlyBoardBootstrap\(user\.id as UserId, proj\.id as ProjectId, "boardTasks"\)/,
   );
   assert.match(
     landingSource,
-    /isBoardTasksPayload\(warm\)[\s\S]*discardEarlyBoardBootstrap\(user\.id, proj\.id, "boardTasks"\)/,
+    /isBoardTasksPayload\(warm\)[\s\S]*discardEarlyBoardBootstrap\(user\.id as UserId, proj\.id as ProjectId, "boardTasks"\)/,
   );
 });
 

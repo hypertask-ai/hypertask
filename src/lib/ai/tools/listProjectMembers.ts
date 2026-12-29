@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { validateProjectAccess } from "@/lib/mcp/tasks/services";
@@ -17,7 +18,7 @@ export function createListProjectMembersTool(context: ToolContext) {
       }),
       execute: async (input) => {
         sendStatus("hypertask_list_project_members");
-        const access = await validateProjectAccess(input.project_id, user.id);
+        const access = await validateProjectAccess(input.project_id as ProjectId, user.id as UserId);
         if (access.error) {
           return {
             success: false,

@@ -6,42 +6,39 @@ const React = require("react");
 const { renderToString } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
 const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const noop = () => null;
 
 function load(relative, dependencies, declaration) {
   if (/src\/lib\/flags\/(?:keys|definitions)\.ts$/.test(relative)) return require("./helpers/flag-files.cjs").load(relative);
-  let source = fs.readFileSync(path.join(root, relative), "utf8");
-  if (declaration) {
-    const tree = ts.createSourceFile(relative, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-    let node;
-    function visit(statement) {
-      if (statement.name?.text === declaration ||
-          statement.declarationList?.declarations.some((item) => item.name.text === declaration) ||
-          (ts.isJsxElement(statement) && `<${statement.openingElement.tagName.getText(tree)}>` === declaration) ||
-          (ts.isJsxSelfClosingElement(statement) && `<${statement.tagName.getText(tree)}>` === declaration)) node = statement;
-      if (!node) ts.forEachChild(statement, visit);
-    }
-    visit(tree);
-    assert.ok(node, `Missing production declaration ${declaration}`);
-    source = declaration.startsWith("<")
-      ? `exports.component = (${node.getText(tree)});`
-      : `${node.getText(tree)}\nexports.component = ${declaration};`;
+  const stubs = new Proxy(dependencies, {
+    has: (known, name) => {
+      if (name === "react/jsx-runtime") return false;
+      assert.ok(name in known, `Unexpected dependency ${name}`);
+      return true;
+    },
+  });
+  if (!declaration) {
+    const loaded = loadModule(relative, stubs);
+    return loaded.default ?? loaded;
   }
-  const js = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  const exports = {};
-  for (const dependency of Object.values(dependencies)) {
-    if (dependency && typeof dependency === "object" && "default" in dependency) dependency.__esModule = true;
+  const tree = ts.createSourceFile(relative, fs.readFileSync(path.join(root, relative), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let node;
+  function visit(statement) {
+    if (statement.name?.text === declaration ||
+        statement.declarationList?.declarations.some((item) => item.name.text === declaration) ||
+        (ts.isJsxElement(statement) && `<${statement.openingElement.tagName.getText(tree)}>` === declaration) ||
+        (ts.isJsxSelfClosingElement(statement) && `<${statement.tagName.getText(tree)}>` === declaration)) node = statement;
+    if (!node) ts.forEachChild(statement, visit);
   }
-  const names = Object.keys(dependencies).filter((name) => name !== declaration && /^[A-Za-z_$][\w$]*$/.test(name));
-  new Function("require", "exports", ...names, js)((name) => {
-    if (name === "react/jsx-runtime") return require(name);
-    assert.ok(name in dependencies, `Unexpected dependency ${name}`);
-    return dependencies[name];
-  }, exports, ...names.map((name) => dependencies[name]));
-  return declaration ? exports.component : (exports.default ?? exports);
+  visit(tree);
+  assert.ok(node, `Missing production declaration ${declaration}`);
+  const source = declaration.startsWith("<")
+    ? `exports.component = (${node.getText(tree)});`
+    : `${node.getText(tree)}\nexports.component = ${declaration};`;
+  const globals = Object.fromEntries(Object.entries(dependencies).filter(([name]) => name !== declaration && /^[A-Za-z_$][\w$]*$/.test(name)));
+  return loadSource(source, stubs, { tsx: true, globals }).component;
 }
 
 function boardRender(pending, boardControlsHeight) {
@@ -501,7 +498,6 @@ function threadRender({ hydrated, mobile = false, measured = false, comments = f
     NewCommentComponent: () => React.createElement("div", { id: "comment", style: { height: 168 } }, "Composer"),
     taskDetailSpacing: { mobile: {} },
     TaskPagesProvider: ({ children }) => children,
-    HTPR_10738_STEADY_TICKET_ROWS_FLAG: "steady-rows",
     useFirstPaintThread: () => ({ threadRows: [] }),
     CommentsProvider: ({ children }) => children,
     CommentsContainer: () => React.createElement("div", { "data-stored-comment": true }, "Existing comment"),

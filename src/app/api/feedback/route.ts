@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { userIdSchema } from "@/lib/identity";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import prisma from "@/lib/prisma";
@@ -209,7 +210,7 @@ export async function POST(request: NextRequest) {
   ) as FeedbackContext;
 
   try {
-    const [user, project, labelIds] = await Promise.all([
+    const [user, project, labelIds, [membersRead]] = await Promise.all([
       prisma.user.findUnique({
         where: { id: session.userId },
         select: { id: true, displayName: true, email: true },
@@ -233,6 +234,12 @@ export async function POST(request: NextRequest) {
       Promise.all(
         [FEEDBACK_LABEL_VALUE, BRAIN_LABEL_VALUE].map(labelIdFor)
       ),
+      Promise.allSettled([
+        prisma.member.findMany({
+          where: { projectId: FEEDBACK_PROJECT_ID, agentId: null, status: "Accepted" },
+          select: { userId: true },
+        }),
+      ]),
     ]);
 
     const section = project?.section[0];
@@ -262,16 +269,9 @@ export async function POST(request: NextRequest) {
       priorityIndex: FEEDBACK_PRIORITY_INDEX,
     });
 
-    const members = await prisma.member.findMany({
-      where: {
-        projectId: FEEDBACK_PROJECT_ID,
-        agentId: null,
-        status: "Accepted",
-      },
-      select: { userId: true },
-    });
+    if (membersRead.status === "rejected") throw membersRead.reason;
     const recipientIds = [
-      ...new Set([project.ownerId, ...members.map((member) => member.userId)]),
+      ...new Set([project.ownerId, ...membersRead.value.map((member) => member.userId)]),
     ];
     const deliveries = await Promise.allSettled(
       recipientIds.map(async (recipientId) => {
@@ -300,7 +300,7 @@ export async function POST(request: NextRequest) {
               fromUserId: user.id,
             },
           });
-          void broadcastInboxChange(user.id, { originUserId: user.id });
+          void broadcastInboxChange(user.id as UserId, { originUserId: user.id as UserId });
         }
       })
     );

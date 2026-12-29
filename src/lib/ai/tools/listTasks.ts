@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { stripForeignTaskRelations } from "@/lib/tasks/sameBoardRelations";
 import { ASSIGNED_TO_FILTER_MESSAGE, parseAssigneeFilter } from "@/lib/mcp/listQuery";
 import { tool } from "ai";
@@ -50,7 +51,7 @@ export function createListTasksTool(context: ToolContext) {
       }),
       execute: async (input) => {
         sendStatus("hypertask_list_tasks");
-        const accessibleProjectIds = await getAccessibleProjectIds(user.id);
+        const accessibleProjectIds = await getAccessibleProjectIds(user.id as UserId);
         if (accessibleProjectIds.length === 0) {
           return { success: true, tasks: [], total: 0, limit: input.limit, offset: input.offset };
         }
@@ -251,7 +252,7 @@ export function createListTasksTool(context: ToolContext) {
         });
         return sanitizeForJson({
           success: true,
-          tasks: await nameMovedTicketKeys(user.id, listed),
+          tasks: await nameMovedTicketKeys(user.id as UserId, listed),
           total,
           limit: input.limit,
           offset: input.offset,

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ProjectId } from "@/lib/ids";
 import { invalidateSequencedResponse } from "@/lib/agents/responseSequence";
 import { connectRealtimeClient, releaseRealtimeClientIfIdle, } from "@/lib/realtime/client";
 import { BOARD_EVENT, boardChannel } from "@/lib/realtime/shared";
@@ -110,7 +111,7 @@ export function useAgentDetailSubscriptions({
       };
 
       unsubs = boardIds.map((boardId) => {
-        const channelName = boardChannel(boardId);
+        const channelName = boardChannel(boardId as ProjectId);
         const channel = client.subscribe(channelName);
         const onBoardEvent = () => scheduleRefresh();
         channel.bind(BOARD_EVENT, onBoardEvent);

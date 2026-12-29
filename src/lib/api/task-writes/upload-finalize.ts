@@ -1,3 +1,4 @@
+import type { TaskId, UserId } from "@/lib/ids";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -56,7 +57,7 @@ const route = taskWriteRoute({
   allowMissingBodyAgentId: true,
   operation: async (body, session) => {
     if (body?.action === "verify-task-attachments") {
-      const taskId = Number(body?.taskId);
+      const taskId = Number(body?.taskId) as TaskId;
       const sources = body?.sources;
       if (
         !Number.isSafeInteger(taskId) || taskId <= 0 ||
@@ -96,9 +97,9 @@ const route = taskWriteRoute({
         return NextResponse.json({ error: "This upload cannot be linked" }, { status: 403 });
       }
       try {
-        const attachment = await linkTaskAttachment(taskId, session.userId, receipt);
+        const attachment = await linkTaskAttachment(taskId as TaskId, session.userId as UserId, receipt);
         try {
-          await broadcastTaskChange(taskId, { originUserId: session.userId });
+          await broadcastTaskChange(taskId as TaskId, { originUserId: session.userId as UserId });
         } catch (error) {
           console.warn("[uploadFinalize] task realtime delivery failed", error);
         }
@@ -129,7 +130,7 @@ const route = taskWriteRoute({
         return NextResponse.json({ error: "This upload cannot be discarded" }, { status: 403 });
       }
       try {
-        const discarded = await discardTaskAttachment(session.userId, receipt);
+        const discarded = await discardTaskAttachment(session.userId as UserId, receipt);
         return NextResponse.json({ success: true, discarded }, { status: 200 });
       } catch (error) {
         if (error instanceof TaskAttachmentLinkError) {
@@ -222,7 +223,7 @@ const route = taskWriteRoute({
             if (!file) return null;
             return signTaskAttachmentLinkReceipt(
               {
-                userId: session.userId,
+                userId: session.userId as UserId,
                 key,
                 fileName: file.fileName,
                 contentType: file.contentType,

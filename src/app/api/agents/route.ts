@@ -20,7 +20,7 @@ import {
   ensureDefaultTeamAgent,
   lockTeamAgentSeed,
 } from "@/utils/controllers/agents/ensureDefaultTeamAgent";
-import type { AgentId } from "@/lib/ids";
+import type { AgentId, UserId } from "@/lib/ids";
 
 const createAgentSchema = z.object({
   displayName: z.string(),
@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
     crossTeamAgentsEnabled(currentUserId),
     prisma.team?.findFirst
       ? prisma.team.findFirst({
-          where: { id: teamId, ...ownerTeamWhere(currentUserId) },
+          where: { id: teamId, ...ownerTeamWhere(currentUserId as UserId) },
           select: { id: true },
         })
       : Promise.resolve(null),
@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
   const loadAgents = () => prisma.agent.findMany({
     where: {
       AND: [
-        boardAgentVisibilityWhere(currentUserId),
+        boardAgentVisibilityWhere(currentUserId as UserId),
         ...(crossTeamEnabled ? [{ OR: [
           { credentialTeamId: teamId },
           { credentialTeamId: null, credentialTeamAccessBinding: null },
@@ -169,13 +169,13 @@ export async function GET(request: NextRequest) {
   >();
 
   if (agentIds.length > 0) {
-    type CommentRow = { agentId: AgentId | string | null; createdAt: Date | string | null };
+    type CommentRow = { agentId: AgentId | null; createdAt: Date | string | null };
     type OAuthRow = { agent_id: string | null; clientId: string; clientName: string | null; createdAt: Date | string };
     const toIso = (value: Date | string) => (value instanceof Date ? value : new Date(value)).toISOString();
     const raw = typeof prisma.$queryRaw === "function";
     const [lastPosts, usedCodes] = await Promise.all([
       raw
-        ? prisma.$queryRaw<{ agentId: AgentId | string; createdAt: Date | string }[]>`
+        ? prisma.$queryRaw<{ agentId: AgentId; createdAt: Date | string }[]>`
             SELECT a."agentId", latest."createdAt"
             FROM unnest(${agentIds}::text[]) AS a("agentId")
             CROSS JOIN LATERAL (
@@ -193,7 +193,7 @@ export async function GET(request: NextRequest) {
             by: ["agentId"],
             where: { agentId: { in: agentIds }, task: { project: { teamId } } },
             _max: { createdAt: true },
-          }).then((rows): CommentRow[] => rows.map((row) => ({ agentId: row.agentId, createdAt: row._max.createdAt }))),
+          }).then((rows): CommentRow[] => rows.map((row) => ({ agentId: row.agentId as AgentId | null, createdAt: row._max.createdAt }))),
       raw
         ? prisma.$queryRaw<{ agent_id: string; client_id: string; client_name: string | null; createdAt: Date | string }[]>`
             SELECT a."agent_id", latest."client_id", latest."client_name", latest."createdAt"
@@ -397,7 +397,7 @@ export async function POST(request: NextRequest) {
     const mcpToken =
       runtimeType === "NATIVE"
         ? null
-        : createMcpToken(currentUserId, dbUser.email, "30d", createdAgent.id);
+        : createMcpToken(currentUserId as UserId, dbUser.email, "30d", createdAgent.id as AgentId);
 
     await Promise.all([
       mcpToken

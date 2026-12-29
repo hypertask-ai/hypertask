@@ -23,9 +23,9 @@ const webhookActionSchema = z.object({
   deliveryId: z.string().optional(),
 });
 
-async function currentUserId(request: NextRequest): Promise<UserId | number | null> {
+async function currentUserId(request: NextRequest): Promise<UserId | null> {
   const session = await getSessionUser(request.headers);
-  return session?.userId ?? null;
+  return session?.userId as UserId | undefined ?? null;
 }
 
 function hasTrustedMutationOrigin(request: NextRequest): boolean {
@@ -62,18 +62,18 @@ function inputError(error: unknown) {
 
 export async function GET(
   request: NextRequest,
-  props: { params: Promise<{ agentId: AgentId | string }> },
+  props: { params: Promise<Record<"agentId", string>> },
 ) {
   try {
     const session = await getSessionUser(request.headers);
-    const userId = session?.userId;
+    const userId = session?.userId as UserId | undefined;
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
         { status: 401 },
       );
     }
-    const { agentId } = await props.params;
+    const { agentId } = await props.params as { agentId: AgentId };
     return NextResponse.json(
       await manageAgentWebhook({ userId, agentId, action: "get" }),
     );
@@ -84,11 +84,11 @@ export async function GET(
 
 export async function PUT(
   request: NextRequest,
-  props: { params: Promise<{ agentId: AgentId | string }> },
+  props: { params: Promise<Record<"agentId", string>> },
 ) {
   try {
     const session = await getSessionUser(request.headers);
-    const userId = session?.userId;
+    const userId = session?.userId as UserId | undefined;
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
@@ -109,7 +109,7 @@ export async function PUT(
     if (!parsed.success) {
       throw new AgentWebhookInputError("Request body must be a JSON object");
     }
-    const { agentId } = await props.params;
+    const { agentId } = await props.params as { agentId: AgentId };
     const result = await upsertAgentWebhook({
       userId,
       agentId,
@@ -123,11 +123,11 @@ export async function PUT(
 
 export async function DELETE(
   request: NextRequest,
-  props: { params: Promise<{ agentId: AgentId | string }> },
+  props: { params: Promise<Record<"agentId", string>> },
 ) {
   try {
     const session = await getSessionUser(request.headers);
-    const userId = session?.userId;
+    const userId = session?.userId as UserId | undefined;
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
@@ -140,7 +140,7 @@ export async function DELETE(
         { status: 403 },
       );
     }
-    const { agentId } = await props.params;
+    const { agentId } = await props.params as { agentId: AgentId };
     return NextResponse.json(
       await manageAgentWebhook({ userId, agentId, action: "delete" }),
     );
@@ -151,11 +151,11 @@ export async function DELETE(
 
 export async function POST(
   request: NextRequest,
-  props: { params: Promise<{ agentId: AgentId | string }> },
+  props: { params: Promise<Record<"agentId", string>> },
 ) {
   try {
     const session = await getSessionUser(request.headers);
-    const userId = session?.userId;
+    const userId = session?.userId as UserId | undefined;
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
@@ -168,7 +168,7 @@ export async function POST(
         { status: 403 },
       );
     }
-    const { agentId } = await props.params;
+    const { agentId } = await props.params as { agentId: AgentId };
     const body: unknown = await readJsonBody(request);
     if (body === null) {
       throw new AgentWebhookInputError("Request body must be valid JSON");

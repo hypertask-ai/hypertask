@@ -18,7 +18,7 @@ test("re-enabling an agent rotates its credential and reveals it once", () => {
   assert.match(route, /existing\.runtimeType === "EXTERNAL"/);
   assert.match(
     route,
-    /createMcpToken\([\s\S]*?user\.id,[\s\S]*?owner\.email,[\s\S]*?undefined,[\s\S]*?existing\.id/,
+    /createMcpToken\([\s\S]*?user\.id(?: as UserId)?,[\s\S]*?owner\.email,[\s\S]*?undefined,[\s\S]*?existing\.id/,
   );
   assert.match(route, /revokedAt: \{ not: null \}/);
   assert.match(route, /transition\.count === 0/);

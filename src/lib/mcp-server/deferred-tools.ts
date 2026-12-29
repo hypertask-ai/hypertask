@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { TOOL_ANNOTATIONS } from './config/tool-annotations'
+import { TOOL_ANNOTATIONS } from './tool-annotations'
 import {
   DESCRIBE_TOOL_NAME,
   SEARCH_TOOLS_NAME,
@@ -8,6 +8,7 @@ import {
 } from './config/tool-summaries'
 import { TOOL_OUTPUT_SCHEMA, withSharedDefs } from './schema-defs'
 import { frozenJsonSchema } from './jsonSchemaCache'
+import { WAITING_ON_ME, WAITING_ON_ME_INTENT } from './search-phrases'
 
 import type { PortableTool } from './stateless-http'
 
@@ -144,7 +145,7 @@ export function searchToolCatalog(
   query: string,
   limit = 20
 ): Array<{ name: string; description: string }> {
-  const needle = query.trim().toLowerCase()
+  const needle = query.replace(WAITING_ON_ME, WAITING_ON_ME_INTENT).trim().toLowerCase()
   const queryTokens = new Set(searchTokens(needle))
   return tools
     .filter((tool) => !tool.hidden)

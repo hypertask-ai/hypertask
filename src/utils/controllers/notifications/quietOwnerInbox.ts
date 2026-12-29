@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import type { TaskId } from "@/lib/ids";
 import { visibleUserInboxWhere } from "@/utils/controllers/notifications/visibleInboxScope";
 import { eventKeepsImportant, isQuietAgentMention } from "@/lib/inboxQuietAgents";
 
@@ -63,7 +64,7 @@ export async function markQuietAgentMentions<T extends QuietCandidate>(
   for (const entry of own) {
     if (entry.createdAt) answeredAt.set(entry.taskId, entry.createdAt.getTime());
   }
-  const candidates = rows.filter((row) => isQuietAgentMention(row, answeredAt));
+  const candidates = rows.filter((row) => isQuietAgentMention(row as T & { taskId: TaskId | null }, answeredAt));
   if (candidates.length === 0) return rows;
   const candidateTaskIds = Array.from(
     new Set(candidates.flatMap((row) => (row.taskId == null ? [] : [row.taskId]))),
@@ -100,7 +101,7 @@ export async function markQuietAgentMentions<T extends QuietCandidate>(
       .map((event) => event.taskId as number),
   );
   return rows.map((row) =>
-    isQuietAgentMention(row, answeredAt) && !(row.taskId != null && loudTaskIds.has(row.taskId))
+    isQuietAgentMention(row as T & { taskId: TaskId | null }, answeredAt) && !(row.taskId != null && loudTaskIds.has(row.taskId))
       ? { ...row, quietImportant: true }
       : row,
   );

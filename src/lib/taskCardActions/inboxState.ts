@@ -8,10 +8,10 @@ import { syncMyTasksSnoozeFromReminder } from '@/utils/controllers/tasks/myTasks
 import { withTaskInboxWriteLock } from './writeLocks'
 
 type InboxIdentity = {
-  userId: UserId | number
-  agentId?: AgentId | string | null
-  taskId: TaskId | number
-  projectId: ProjectId | number
+  userId: UserId
+  agentId?: AgentId | null
+  taskId: TaskId
+  projectId: ProjectId
   fromUserId?: number | null
   fromAgentId?: string | null
   teamScope?: AgentTokenTeamScope | null
@@ -31,7 +31,7 @@ async function assertCurrentTaskProject(
   tx: Prisma.TransactionClient,
   input: InboxIdentity,
 ) {
-  const task = await tx.$queryRaw<Array<{ projectId: ProjectId | number }>>`
+  const task = await tx.$queryRaw<Array<{ projectId: ProjectId }>>`
     SELECT "projectId"
     FROM "Task"
     WHERE id = ${input.taskId} AND status <> 'Deleted'
@@ -63,7 +63,7 @@ export async function ensureTaskMovedToInbox(
       tx,
     )
   })
-  void broadcastInboxChange(input.userId, { originUserId: input.fromUserId ?? input.userId })
+  void broadcastInboxChange(input.userId as UserId, { originUserId: input.fromUserId as UserId | null | undefined ?? input.userId as UserId })
   return notification
 }
 
@@ -94,28 +94,30 @@ export async function setTaskMovedToInboxState(
       )
     } else {
       const archivedAt = new Date()
-      await tx.notification.updateMany({
-        where: { ...recipient, status: 'Normal' },
-        data: { status: 'Archive', archivedAt },
-      })
-      if (input.agentId == null) {
-        const archivedReminders = await tx.reminder.updateMany({
-          where: {
-            userId: input.userId,
-            taskId: input.taskId,
-            projectId: input.projectId,
-            status: 'Normal',
-          },
-          data: { status: 'Archive', updatedAt: archivedAt },
+      const [, archivedReminders] = await Promise.all([
+        tx.notification.updateMany({
+          where: { ...recipient, status: 'Normal' },
+          data: { status: 'Archive', archivedAt },
+        }),
+        input.agentId == null
+          ? tx.reminder.updateMany({
+              where: {
+                userId: input.userId,
+                taskId: input.taskId,
+                projectId: input.projectId,
+                status: 'Normal',
+              },
+              data: { status: 'Archive', updatedAt: archivedAt },
+            })
+          : null,
+      ])
+      if (archivedReminders && archivedReminders.count > 0) {
+        await syncMyTasksSnoozeFromReminder({
+          userId: input.userId,
+          taskId: input.taskId,
+          snoozeUntil: null,
+          client: tx,
         })
-        if (archivedReminders.count > 0) {
-          await syncMyTasksSnoozeFromReminder({
-            userId: input.userId,
-            taskId: input.taskId,
-            snoozeUntil: null,
-            client: tx,
-          })
-        }
       }
       return false
     }
@@ -124,6 +126,6 @@ export async function setTaskMovedToInboxState(
       select: { id: true },
     })) !== null
   })
-  void broadcastInboxChange(input.userId, { originUserId: input.fromUserId ?? input.userId })
+  void broadcastInboxChange(input.userId as UserId, { originUserId: input.fromUserId as UserId | null | undefined ?? input.userId as UserId })
   return activeAfterWrite
 }

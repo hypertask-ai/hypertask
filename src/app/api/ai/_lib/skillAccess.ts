@@ -6,7 +6,7 @@ import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 
 import { assertProjectAccess } from "./customInstructions";
-import type { UserId, ProjectId } from "@/lib/ids";
+import type { AgentId, UserId, ProjectId } from "@/lib/ids";
 
 export class AccountSkillAccessError extends Error {
   readonly status = 403;
@@ -16,9 +16,9 @@ export class AccountSkillAccessError extends Error {
 export type SkillScope = "user" | "project";
 
 export async function assertSkillScopeAccess(
-  userId: UserId | number,
+  userId: UserId,
   scope: SkillScope,
-  projectId?: ProjectId | number,
+  projectId?: ProjectId,
   principal?: BoardKnowledgePrincipal,
 ) {
   if (scope === "user") {
@@ -26,11 +26,11 @@ export async function assertSkillScopeAccess(
     return { userId, projectId: null };
   }
   if (!projectId) throw new Error("projectId is required for project skills");
-  await assertProjectAccess(userId, projectId, principal?.agentId, principal?.teamScope);
+  await assertProjectAccess(userId, projectId, principal?.agentId as AgentId | null | undefined, principal?.teamScope);
   return { userId: null, projectId };
 }
 
-export async function getAccessibleSkill(userId: UserId | number, id: number, principal?: BoardKnowledgePrincipal) {
+export async function getAccessibleSkill(userId: UserId, id: number, principal?: BoardKnowledgePrincipal) {
   if (principal?.teamScope != null) {
     const global = await prisma.aI_Skill.findFirst({ where: { id, userId, projectId: null }, select: { id: true } });
     if (global) throw new AccountSkillAccessError();

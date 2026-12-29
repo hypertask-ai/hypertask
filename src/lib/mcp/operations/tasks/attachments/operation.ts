@@ -1,4 +1,4 @@
-import type { CommentId } from '@/lib/ids';
+import type { AgentId, CommentId, TaskId, UserId } from '@/lib/ids';
 import { assertUploadAllowedForProject, isPlanLimitsEnabled } from '@/lib/planLimits';
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams';
 import { refusalOf, refusalResponse } from '@/lib/api/refusal';
@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
   }
 
   let descriptionId: string | null = null;
-  let commentId: CommentId | number | null = null;
+  let commentId: CommentId | null = null;
   let mayRewriteTargetText = true;
 
   if (parsed.comment_id !== undefined) {
@@ -157,7 +157,7 @@ export async function POST(request: NextRequest) {
         { status: 404 }
       );
     }
-    commentId = comment.id;
+    commentId = comment.id as CommentId;
     mayRewriteTargetText = comment.creatorId === user.id;
   } else {
     const description = await prisma.description.findUnique({
@@ -184,11 +184,11 @@ export async function POST(request: NextRequest) {
     const createdAttachments = await storeAttachmentBatchWithTargetLock(
       prisma,
       parsed.files,
-      { taskId: task.id, targetKey },
+      { taskId: task.id as TaskId, targetKey },
       {
-        taskId: task.id,
-        userId: ctx.user.id,
-        agentId: ctx.agentId,
+        taskId: task.id as TaskId,
+        userId: ctx.user.id as UserId,
+        agentId: ctx.agentId as AgentId | null,
         teamScope: ctx.teamScope,
         commentId,
         descriptionId,
@@ -203,7 +203,7 @@ export async function POST(request: NextRequest) {
     if (commentId !== null) {
       void broadcastTaskComment(task.id);
     } else {
-      void broadcastTaskChange(task.id);
+      void broadcastTaskChange(task.id as TaskId);
     }
 
     return NextResponse.json({
@@ -237,7 +237,7 @@ export async function POST(request: NextRequest) {
       if (commentId !== null) {
         void broadcastTaskComment(task.id);
       } else {
-        void broadcastTaskChange(task.id);
+        void broadcastTaskChange(task.id as TaskId);
       }
     }
     return NextResponse.json(

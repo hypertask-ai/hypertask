@@ -4,6 +4,7 @@ const path = require('node:path');
 const { createJiti } = require('jiti');
 const { JSDOM } = require('jsdom');
 const { loadSharedRoute } = require('./helpers/groupb-route.cjs');
+const { loadModule, loadSource, stubModule, reloadModule } = require('./helpers/loadModule.cjs');
 const root = path.resolve(__dirname, '..');
 
 const sharedDom = new JSDOM('');
@@ -14,18 +15,27 @@ function once(load) {
   return () => (loaded ??= load());
 }
 
+function isolateModules() {
+  const cached = new Set(Object.keys(require.cache));
+  const restorers = [];
+  const context = { after: (restore) => restorers.push(restore) };
+  return {
+    source: (file, exports) => stubModule(context, file, exports),
+    restore() {
+      for (const restore of restorers) restore();
+      for (const key of Object.keys(require.cache)) if (!cached.has(key)) reloadModule(key);
+    },
+  };
+}
+
 function loadWithStubs(sources, load) {
-  const cached = new Map(Object.entries(require.cache));
+  const { source, restore } = isolateModules();
   try {
-    for (const [file, exports] of Object.entries(sources)) {
-      const filename = path.resolve(root, file);
-      require.cache[filename] = { id: filename, filename, loaded: true, exports };
-    }
+    for (const [file, exports] of Object.entries(sources)) source(file, exports);
     const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false });
     return load((file) => jiti(path.join(root, file)));
   } finally {
-    for (const key of Object.keys(require.cache)) if (!cached.has(key)) delete require.cache[key];
-    for (const [key, value] of cached) require.cache[key] = value;
+    restore();
   }
 }
 
@@ -63,7 +73,7 @@ const loadWriterApi = once(() => {
       for (const key of ['projectId', 'sectionId']) if (key in params) params[key] = Number(params[key]);
       return (await axios.get(url.split('?')[0], { params })).data;
     } },
-    [require.resolve('axios')]: { default: axios },
+    axios: { default: axios },
   }, (load) => load('src/lib/ai/composeTask.ts'));
 });
 
@@ -333,26 +343,25 @@ test('shared server writer sends Compose through the same board access check as 
 });
 
 function loadCreateGlobal(stubs) {
-  const writing = require("./helpers/stub-map.cjs").sharedTicketWritingStubs;
-  for (const key of Object.keys(writing)) if (!(key in stubs)) stubs[key] = writing[key];
-  stubs['@/lib/media/inlineAgentImages.server'] = { inlineAgentImagesForUser: async (html) => html };
-  stubs["@/lib/auth/agentScope"] = require("./helpers/agent-board-scope.cjs").enforcedScope;
-  stubs['@/utils/controllers/tasks/parentTaskAccess'] = require('./helpers/loadModule.cjs').loadModule('src/utils/controllers/tasks/parentTaskAccess.ts', {});
   const real = new Set(['next/server', 'zod', 'better-auth/cookies']);
-  const code = require('typescript').transpileModule(require('node:fs').readFileSync(path.join(root, 'src/lib/api/task-writes/create-global.ts'), 'utf8'), {
-    compilerOptions: { esModuleInterop: true, module: require('typescript').ModuleKind.CommonJS },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function('module', 'exports', 'require', code)(mod, mod.exports, (request) => {
-    if (real.has(request)) return require(request);
-    if (request === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} };
-    if (request === "@/lib/storage/verifyTaskAttachmentLinks") return { verifyTaskAttachmentLinks: async () => new Map() };
-    if (request === "@/utils/controllers/projects/archivedBoardTickets") return { archivedBoardTicketRefusal: async () => null };
-    if (request === "@/utils/controllers/logs/quietPersonalLog") return require("./helpers/stub-map.cjs").quietPersonalLogStub();
-    assert.ok(request in stubs, `Unexpected dependency: ${request}`);
-    return stubs[request];
-  });
-  return mod.exports;
+  const dependencies = {
+    ...require("./helpers/stub-map.cjs").sharedTicketWritingStubs,
+    ...stubs,
+    '@/lib/media/inlineAgentImages.server': { inlineAgentImagesForUser: async (html) => html },
+    "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope,
+    '@/utils/controllers/tasks/parentTaskAccess': loadModule('src/utils/controllers/tasks/parentTaskAccess.ts'),
+    "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} },
+    "@/lib/storage/verifyTaskAttachmentLinks": { verifyTaskAttachmentLinks: async () => new Map() },
+    "@/utils/controllers/projects/archivedBoardTickets": { archivedBoardTicketRefusal: async () => null },
+    "@/utils/controllers/logs/quietPersonalLog": require("./helpers/stub-map.cjs").quietPersonalLogStub(),
+  };
+  return loadModule('src/lib/api/task-writes/create-global.ts', new Proxy(dependencies, {
+    has: (_, request) => !real.has(request),
+    get: (target, request) => {
+      assert.ok(request in target, `Unexpected dependency: ${request}`);
+      return target[request];
+    },
+  }));
 }
 
 test('actual create endpoint authorizes Compose by board access, not a switch, and preserves auth checks', async () => {
@@ -422,10 +431,10 @@ test('standalone dictation improvement never prefixes undefined and disabled mic
   const improve = new Function('editor', 'defaultContent', 'response', 'canDeliver', 'callbackHandler', `return async () => { const htmlContent = ${htmlContent}; const textContent = ${textContent}; ${improveBlock} };`)(null, 'Typed note', { json: async () => ({ response_html: '<p>Spoken note</p>' }) }, () => true, (...args) => delivered.push(args));
   await improve();
   assert.deepEqual(delivered, [['<p>Spoken note</p>', true]]);
+  const createHandler = loadSource(`module.exports = (disabled, recordingRef, activeRef, stopRecording) => {\nconst handler = ${keyHandler};\nreturn handler;\n};`);
   for (const [disabled, active] of [[false, true], [true, true], [false, false]]) {
     const stops = [];
-    const javascript = ts.transpileModule(`const handler = ${keyHandler};`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-    const handler = new Function('disabled', 'recordingRef', 'activeRef', 'stopRecording', `${javascript}; return handler;`)(disabled, { current: true }, { current: active }, (send) => stops.push(send));
+    const handler = createHandler(disabled, { current: true }, { current: active }, (send) => stops.push(send));
     let prevented = false;
     handler({ key: 'Enter', keyCode: 13, preventDefault: () => { prevented = true; } });
     const handled = active && !disabled;

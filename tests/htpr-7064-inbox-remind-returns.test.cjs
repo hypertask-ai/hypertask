@@ -86,6 +86,7 @@ function fixture({ enabled = true, fallbackEnabled = true, existing = true, mute
       },
     },
     task: {
+      findUnique: async () => ({ projectId: 15 }),
       findFirst: async ({ where, select }) => {
         assert.deepEqual(select, { id: true });
         if (where.status?.not === "Deleted" && !where.project) {
@@ -134,6 +135,7 @@ function fixture({ enabled = true, fallbackEnabled = true, existing = true, mute
   for (const relativePath of [
     "src/app/api/queues/inboxReminder/route.ts",
     "src/lib/api/task-writes/appRoute.ts",
+    "src/utils/controllers/reminders/reminderBoard.ts",
     "src/utils/controllers/reminders/invokeReminder.ts",
     "src/utils/controllers/tasks/myTasksSnooze.ts",
   ]) reloadModule(relativePath);

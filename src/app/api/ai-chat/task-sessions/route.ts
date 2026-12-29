@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import { chatAudienceWhere } from "@/lib/agents/chatContentScope";
 import { checkRestRateLimit } from "@/lib/api/rateLimit";
 import { loadCurrentUser } from "@/lib/auth/currentUser";
@@ -13,7 +14,10 @@ const taskIdSchema = z.coerce.number().int().positive();
 
 export async function GET(request: NextRequest) {
   try {
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
+    const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+      console.warn("[ai-chat/task-sessions] Could not load the signed-in user", error instanceof Error ? error.name : "unknown");
+      return null;
+    });
     const { isValid, user } = currentUser
       ? { isValid: true, user: currentUser.user }
       : isValidUser((await cookies()).get("nookies_user")?.value);
@@ -23,7 +27,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (currentUser) {
-      const limited = await checkRestRateLimit(currentUser.userId, "read");
+      const limited = await checkRestRateLimit(currentUser.userId as UserId, "read");
       if (limited) return limited;
     }
 
@@ -40,7 +44,7 @@ export async function GET(request: NextRequest) {
     const sessions = await prisma.chatSession.findMany({
       where: {
         userId: user.id,
-        ...chatAudienceWhere({ userId: user.id, agentId: currentUser?.agentId }),
+        ...chatAudienceWhere({ userId: user.id as UserId, agentId: currentUser?.agentId as AgentId | null | undefined }),
         taskId: parsedTaskId.data,
         messages: { some: {} },
       },

@@ -1,3 +1,4 @@
+import type { ProjectId, SectionId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { validateProjectAccess, getSectionForTask } from "@/lib/mcp/tasks/services";
@@ -34,12 +35,26 @@ export function createMoveTaskBetweenBoardsTool(context: ToolContext) {
       }),
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_move_task_between_boards");
-        const taskResult = await resolveTaskForTool(user, {
-          task_id: input.task_id,
-          ticket_number: input.ticket_number,
-          unique_index: input.unique_index,
-          project_id: input.project_id,
-        });
+        const settledValue = <T,>(result: PromiseSettledResult<T>): T => {
+          if (result.status === "rejected") throw result.reason;
+          return result.value;
+        };
+        const [taskRead, targetAccessRead, sectionRead, userRead] = await Promise.allSettled([
+          resolveTaskForTool(user, {
+            task_id: input.task_id,
+            ticket_number: input.ticket_number,
+            unique_index: input.unique_index,
+            project_id: input.project_id,
+          }),
+          validateProjectAccess(input.target_project_id as ProjectId, user.id as UserId),
+          getSectionForTask(input.target_project_id as ProjectId, input.target_section_id as SectionId | undefined, user.id as UserId),
+          prisma.user.findUnique({
+            where: { id: user.id },
+            select: { id: true, email: true, displayName: true, photoURL: true },
+          }),
+        ]);
+
+        const taskResult = settledValue(taskRead);
         if (taskResult.error) {
           return { success: false, error: taskResult.error };
         }
@@ -49,27 +64,17 @@ export function createMoveTaskBetweenBoardsTool(context: ToolContext) {
           return { success: false, error: "Task not found or access denied" };
         }
 
-        const targetAccess = await validateProjectAccess(
-          input.target_project_id,
-          user.id
-        );
+        const targetAccess = settledValue(targetAccessRead);
         if (targetAccess.error) {
           return { success: false, error: targetAccess.error.message };
         }
 
-        const sectionResult = await getSectionForTask(
-          input.target_project_id,
-          input.target_section_id,
-          user.id
-        );
+        const sectionResult = settledValue(sectionRead);
         if (sectionResult.error) {
           return { success: false, error: sectionResult.error.message };
         }
 
-        const userObj = await prisma.user.findUnique({
-          where: { id: user.id },
-          select: { id: true, email: true, displayName: true, photoURL: true },
-        });
+        const userObj = settledValue(userRead);
         if (!userObj) return { success: false, error: "User not found" };
         const currentUser = buildActivityUser(userObj);
 
@@ -86,22 +91,22 @@ export function createMoveTaskBetweenBoardsTool(context: ToolContext) {
           return { success: false, error: result.error || "Failed to move task" };
         }
 
-        void broadcastBoardChange(task.projectId, { originUserId: user.id });
-        void broadcastBoardChange(input.target_project_id, { originUserId: user.id });
+        void broadcastBoardChange(task.projectId as ProjectId, { originUserId: user.id as UserId });
+        void broadcastBoardChange(input.target_project_id as ProjectId, { originUserId: user.id as UserId });
 
         const finalTask = await prisma.task.findUnique({
           relationLoadStrategy: "join",
           where: { id: task.id },
-          include: taskDetailInclude(user.id),
+          include: taskDetailInclude(user.id as UserId),
         });
         if (!finalTask && !result.task) {
           return { success: false, error: "Task moved but could not be retrieved" };
         }
 
-        const [mappedTask] = await nameMovedTicketKeys(user.id, [
+        const [mappedTask] = await nameMovedTicketKeys(user.id as UserId, [
           finalTask
-            ? mapTaskToDetail(finalTask, user.id)
-            : mapTaskToDetail(result.task, user.id),
+            ? mapTaskToDetail(finalTask, user.id as UserId)
+            : mapTaskToDetail(result.task, user.id as UserId),
         ]);
 
         return sanitizeForJson({

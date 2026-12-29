@@ -39,10 +39,15 @@ const evidenceBodySchema = z.looseObject({
 })
 
 type EvidenceIds = {
-  taskId: TaskId | number | null
+  taskId: TaskId | null
   ticketNumber: string | null
   uniqueIndex: number | null
-  projectId: ProjectId | number | null
+  projectId: ProjectId | null
+}
+
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === 'rejected') throw result.reason
+  return result.value
 }
 
 async function resolveEvidenceTask(ctx: McpAuthContext, ids: EvidenceIds) {
@@ -55,16 +60,21 @@ async function resolveEvidenceTask(ctx: McpAuthContext, ids: EvidenceIds) {
   if (ids.taskId === null && ids.ticketNumber === null && ids.uniqueIndex !== null && ids.projectId === null) {
     return { missingProject: true as const, task: null }
   }
-  const task = await lookup({
+  const identifier = {
     task_id: ids.taskId,
     ticket_number: ids.ticketNumber,
     unique_index: ids.uniqueIndex,
     project_id: ids.projectId,
-  })
-  if (ids.ticketNumber || ids.uniqueIndex != null || ids.taskId === null || ids.projectId === null) {
-    return { task }
   }
-  const byBoardNumber = await lookup({ unique_index: ids.taskId, project_id: ids.projectId })
+  if (ids.ticketNumber || ids.uniqueIndex != null || ids.taskId === null || ids.projectId === null) {
+    return { task: await lookup(identifier) }
+  }
+  const [taskResult, byBoardNumberResult] = await Promise.allSettled([
+    lookup(identifier),
+    lookup({ unique_index: ids.taskId, project_id: ids.projectId }),
+  ])
+  const task = settledValue(taskResult)
+  const byBoardNumber = settledValue(byBoardNumberResult)
   if (task && byBoardNumber && byBoardNumber.id !== task.id) return { ambiguous: true as const, task: null }
   return { task: task ?? byBoardNumber }
 }
@@ -108,10 +118,10 @@ export async function POST(request: NextRequest) {
     }
 
     const ids = {
-      taskId: idFor(body.task_id),
+      taskId: idFor(body.task_id) as TaskId | null,
       ticketNumber: ticketFor(body.ticket_number),
       uniqueIndex: idFor(body.unique_index),
-      projectId: idFor(body.project_id),
+      projectId: idFor(body.project_id) as ProjectId | null,
     }
     if (ids.taskId === null && ids.ticketNumber === null && ids.uniqueIndex === null) {
       return validationError('Provide task_id or ticket_number', 'task_id')
@@ -166,10 +176,10 @@ export async function GET(request: NextRequest) {
 
     const sp = request.nextUrl.searchParams
     const ids = {
-      taskId: idFor(Number(sp.get('task_id'))),
+      taskId: idFor(Number(sp.get('task_id'))) as TaskId | null,
       ticketNumber: ticketFor(sp.get('ticket_number')),
       uniqueIndex: idFor(Number(sp.get('unique_index'))),
-      projectId: idFor(Number(sp.get('project_id'))),
+      projectId: idFor(Number(sp.get('project_id'))) as ProjectId | null,
     }
     if (ids.taskId === null && ids.ticketNumber === null && ids.uniqueIndex === null) {
       return validationError('Provide task_id or ticket_number', 'task_id')

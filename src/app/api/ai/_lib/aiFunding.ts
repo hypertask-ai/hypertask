@@ -263,7 +263,7 @@ export function createFundingGatewayClient(options: { apiKey: string }) {
 }
 
 function safeProviderError(error: unknown): Error {
-  const { errorClass: message, statusCode, providerErrorType } = providerErrorDetails(error);
+  const { errorClass: message, statusCode, ...safeDetails } = providerErrorDetails(error);
   const normalized = APICallError.isInstance(error)
     ? new APICallError({
       message,
@@ -273,7 +273,7 @@ function safeProviderError(error: unknown): Error {
       isRetryable: error.isRetryable === true,
     })
     : new Error(message);
-  Object.assign(normalized, { providerErrorType, ...(statusCode !== null ? { statusCode } : {}) });
+  Object.assign(normalized, { ...safeDetails, ...(statusCode !== null ? { statusCode } : {}) });
   if (error instanceof Error && error.name === "AbortError") normalized.name = "AbortError";
   return normalized;
 }
@@ -431,7 +431,8 @@ async function readAnthropicSpendFromUsageTable(month: string): Promise<number |
     });
     const sum = result?._sum?.costUsd;
     return typeof sum === "number" && Number.isFinite(sum) && sum >= 0 ? sum : 0;
-  } catch {
+  } catch (error) {
+    console.warn("[ai-funding] usage table spend read failed", { errorName: error instanceof Error ? error.name : "unknown" });
     return null;
   }
 }
@@ -443,7 +444,8 @@ async function readAnthropicSpendFromRedis(month: string): Promise<number | null
     if (raw == null) return null;
     const micro = Number(raw);
     return Number.isFinite(micro) && micro >= 0 ? micro / MICRO_USD_PER_USD : null;
-  } catch {
+  } catch (error) {
+    console.warn("[ai-funding] Redis spend read failed", { errorName: error instanceof Error ? error.name : "unknown" });
     return null;
   }
 }
@@ -464,7 +466,9 @@ export async function getAnthropicMonthlySpendUsd(now = new Date()): Promise<num
       const redis = await getRedis();
       const micro = Math.ceil(dbSpend * MICRO_USD_PER_USD);
       await redis.set(anthropicSpendRedisKey(month), String(micro), "EX", MONTH_TTL_SECONDS, "NX");
-    } catch {}
+    } catch (error) {
+      console.warn("[ai-funding] Redis spend seed failed", { errorName: error instanceof Error ? error.name : "unknown" });
+    }
   }
   spendCache = {
     month,
@@ -494,7 +498,9 @@ export async function recordAnthropicMonthlySpend(
     const micro = Math.ceil(costUsd * MICRO_USD_PER_USD);
     await redis.incrby(key, micro);
     await redis.expire(key, MONTH_TTL_SECONDS);
-  } catch {}
+  } catch (error) {
+    console.warn("[ai-funding] Redis spend write failed", { errorName: error instanceof Error ? error.name : "unknown" });
+  }
 }
 
 export async function recordAnthropicCreditExhausted(now = new Date()): Promise<void> {
@@ -508,7 +514,9 @@ export async function recordAnthropicCreditExhausted(now = new Date()): Promise<
       "EX",
       ANTHROPIC_CREDIT_EXHAUSTED_COOLDOWN_SECONDS,
     );
-  } catch {}
+  } catch (error) {
+    console.warn("[ai-funding] credit cooldown write failed", { errorName: error instanceof Error ? error.name : "unknown" });
+  }
 }
 
 async function isAnthropicCreditExhaustedCooldownActive(now: Date): Promise<boolean> {
@@ -522,7 +530,9 @@ async function isAnthropicCreditExhaustedCooldownActive(now: Date): Promise<bool
       creditExhaustedUntil.set(ANTHROPIC_CREDIT_EXHAUSTED_REDIS_KEY, until);
       return true;
     }
-  } catch {}
+  } catch (error) {
+    console.warn("[ai-funding] credit cooldown read failed", { errorName: error instanceof Error ? error.name : "unknown" });
+  }
   return false;
 }
 
@@ -586,7 +596,9 @@ async function claimDailyIncidentSlot(
       reportedIncidentKeys.add(memoryKey);
       return false;
     }
-  } catch {}
+  } catch (error) {
+    console.warn("[ai-funding] incident slot claim failed", { errorName: error instanceof Error ? error.name : "unknown" });
+  }
   reportedIncidentKeys.add(memoryKey);
   return true;
 }
@@ -637,7 +649,9 @@ export async function reportAiFundingIncident(args: {
       teamId: args.teamId ?? null,
       feature: args.feature ?? null,
     },
-  }).catch(() => undefined);
+  }).catch((error: unknown) => {
+    console.warn("[ai-funding] incident report failed", { errorName: error instanceof Error ? error.name : "unknown" });
+  });
   return true;
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import type { TeamId } from "@/lib/ids";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { useSearchParams } from "next/navigation";
@@ -128,7 +129,7 @@ const SlackSection = () => {
                 </button>
               </div>
             ) : (
-              <a className={settingsActionButtonClass} href={slackConnectHref(teamId)}>
+              <a className={settingsActionButtonClass} href={slackConnectHref(teamId as TeamId | null)}>
                 Connect Slack
               </a>
             )

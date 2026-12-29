@@ -64,9 +64,7 @@ import { isGuestCookieUser } from "@/lib/demo/isGuestClient";
 import { useSettingsNavigation } from "@/components/Modals/Settings/settingsNavigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { currentPageActionsAtom } from "@/store/currentPageActions";
-import { useFlag } from "@/hooks/useFlag";
 import { prefetchInboxQuery } from "@/hooks/Inbox/useGetNotifications";
-import { HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG } from "@/lib/flags/definitions/htpr-10616-sidebar-account-avatar";
 import { useLeftSidebarHidden } from "@/hooks/General/useLeftSidebarHidden";
 import { appShellRailWidth, LEFT_SIDEBAR_KEY } from "@/lib/leftSidebar";
 
@@ -128,7 +126,6 @@ const AppShellRail = ({
   const [boardLayout] = useRecoilState(boardLayoutAtom);
   const setShowCommands = useSetRecoilState(showCommandsAtom);
   const setShowAccountSwitcher = useSetRecoilState(showAccountSwitcherAtom);
-  const accountAvatarOn = useFlag(HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG);
   const accountName = currentUser.displayName || currentUser.email;
   const setShowLogin = useSetRecoilState(showGuestLoginAtom);
   const { navigateToBoard } = useAppShellSurfaceShortcuts({ listen: false });
@@ -431,7 +428,7 @@ const AppShellRail = ({
             <Tooltip left={tooltipLeft} bottom={-8} text="Send feedback" keyCombination={[]} />
           </button>
         </RailItem>
-        {accountAvatarOn && !isGuest ? (
+        {(!isGuest) ? (
           <RailItem wide={wide}>
             <button data-testid="app-shell-account" aria-label="Switch account" tabIndex={-1} onClick={() => setShowAccountSwitcher(true)} className="group relative flex h-full w-full min-w-0 items-center justify-center gap-2 text-text-light-gray hover:text-white-black">
               <UserAvatar alt="" className={wide ? "-ml-1" : undefined} name={accountName} photoURL={currentUser.photoURL} size={26} />

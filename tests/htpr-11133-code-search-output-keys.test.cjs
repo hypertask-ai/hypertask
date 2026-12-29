@@ -14,7 +14,7 @@ const options = { cache: new Map() }
 const load = (file) => loadModule(file, stubs, options)
 const { MCP_TOOLS } = load('src/lib/mcp-server/tools/index.ts')
 const { resolvePortableTools } = load('src/lib/mcp-server/listQueryContract.ts')
-const { selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
+const { CALLER_CATALOG_OPTIONS, selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
 const { CONSOLIDATED_TOOL_DESCRIPTIONS } = load('src/lib/mcp-server/config/consolidated-descriptions.ts')
 const { executeToolResult, formatToolResponse } = load('src/lib/mcp-server/tool-response.ts')
 const { assertToolProjection } = load('src/lib/mcp-server/projectionFields.ts')
@@ -27,7 +27,7 @@ const ticketRow = {
 const tools = selectMcpTools(resolvePortableTools(MCP_TOOLS).map((tool) => ({
   ...tool,
   execute: async () => JSON.stringify({ success: true, tasks: [ticketRow] }),
-})), true, {}, ...Array(10).fill(true))
+})), true, {}, CALLER_CATALOG_OPTIONS)
 const catalog = tools.filter((tool) => !tool.hidden)
 const search = (query, limit = 5) => searchCodeCatalog(catalog, query, limit)
 
@@ -57,9 +57,14 @@ test('close scores and a blank query keep every result up to the limit', () => {
 })
 
 test('held-out phrases reach the expected tool and action first', () => {
-  assert.equal(heldOutQueries.length, 22)
-  for (const { query, tool, action, forbidden = [] } of heldOutQueries) {
-    const { tools: hits } = search(query)
+  assert.equal(heldOutQueries.length, 24)
+  for (const { query, tool, action, guidance: expected, forbidden = [] } of heldOutQueries) {
+    const { tools: hits, guidance } = search(query)
+    if (tool === null) {
+      assert.deepEqual(hits, [], query)
+      assert.ok(guidance.startsWith(expected), query)
+      continue
+    }
     assert.deepEqual([hits[0].name, hits[0].matchedActions], [tool, [action]], query)
     for (const { name, matchedActions } of hits) {
       for (const banned of forbidden) assert.ok(!matchedActions.includes(banned), `"${query}" offers ${name} ${banned}`)

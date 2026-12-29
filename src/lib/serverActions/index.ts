@@ -15,7 +15,7 @@ import {
 } from "./uploadAttachmentToAICustomInstruction"
 
 
-export const getTeamById = async (teamId: TeamId | string) => {
+export const getTeamById = async (teamId: TeamId) => {
   const viewer = await actionUserIdOrNull()
   if (viewer === null) return null
   const team = await prisma.team.findFirst({
@@ -27,19 +27,17 @@ export const getTeamById = async (teamId: TeamId | string) => {
   },)
   return team
 }
-export const getTeamInviteUrl = async (userId: UserId | number, teamId: TeamId | string | undefined) => {
+export const getTeamInviteUrl = async (userId: UserId, teamId: TeamId | undefined) => {
   const viewer = await actionUserIdOrNull(userId)
   if (viewer === null) return null
-  userId = viewer
+  userId = viewer as UserId
   if (!teamId) return "Error"
 
-  const team = await prisma.team.findUnique({ where: { id: teamId }, select: { id: true } })
-  if (!team) return "Error"
-
-  const projectFirst = await prisma.project.findFirst({
+  const teamLookup = prisma.team.findUnique({ where: { id: teamId }, select: { id: true } })
+  const projectLookup = prisma.project.findFirst({
     where: {
       status: "Normal",
-      teamId: team.id,
+      teamId,
 
       OR: [
         {
@@ -58,16 +56,21 @@ export const getTeamInviteUrl = async (userId: UserId | number, teamId: TeamId |
 
     orderBy: { createdAt: "asc" }
   })
+  const [teamRead, projectRead] = await Promise.allSettled([teamLookup, projectLookup])
+  if (teamRead.status === "rejected") throw teamRead.reason
+  if (!teamRead.value) return "Error"
+  if (projectRead.status === "rejected") throw projectRead.reason
+  const projectFirst = projectRead.value
   if (!projectFirst) return "Error"
   const inviteURL = await getInviteFromProjectId(projectFirst.id, userId)
   return { inviteURL: inviteURL, projectFirst }
 }
 
 
-export const updateUserSettingOnboarding = async (userId: UserId | number, state: boolean) => {
+export const updateUserSettingOnboarding = async (userId: UserId, state: boolean) => {
   const viewer = await actionUserIdOrNull(userId)
   if (viewer === null) return null
-  userId = viewer
+  userId = viewer as UserId
   const userSetting = await prisma.userSetting.update({
     where: {
       userId
@@ -80,10 +83,10 @@ export const updateUserSettingOnboarding = async (userId: UserId | number, state
   return userSetting
 }
 
-export const updateUserSettingTutorial = async (userId: UserId | number, state: boolean) => {
+export const updateUserSettingTutorial = async (userId: UserId, state: boolean) => {
   const viewer = await actionUserIdOrNull(userId)
   if (viewer === null) return null
-  userId = viewer
+  userId = viewer as UserId
   const userSetting = await prisma.userSetting.update({
     where: {
       userId
@@ -96,10 +99,10 @@ export const updateUserSettingTutorial = async (userId: UserId | number, state: 
   return userSetting
 }
 
-export const updateUserSettingTrial = async (userId: UserId | number, state: boolean) => {
+export const updateUserSettingTrial = async (userId: UserId, state: boolean) => {
   const viewer = await actionUserIdOrNull(userId)
   if (viewer === null) return null
-  userId = viewer
+  userId = viewer as UserId
   const userSetting = await prisma.userSetting.update({
     where: {
       userId

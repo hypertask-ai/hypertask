@@ -86,7 +86,7 @@ function loadUpdater(prisma) {
     "@/utils/controllers/tasks/single": { updateTaskSingle: async () => ({ status: 200 }) },
     "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": { default: async () => {} },
     "@/utils/controllers/activities/createArchiveActivity": { default: async () => {} },
-    "@/pages/api/queues/duedateQueue": { cancelDueDateJob: async () => {}, scheduleDueDateJob: async () => {} },
+    "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: async () => {}, scheduleDueDateJob: async () => {} },
     "@/utils/controllers/activities/createTaskDueDateActivity": { default: async () => {} },
     "@/lib/mcp/tasks/services": { setTaskLabels: async () => {}, mutateTaskLabels: async () => {} },
     "@/lib/mcp/tasks/mappers": { taskDetailInclude: () => ({}) },

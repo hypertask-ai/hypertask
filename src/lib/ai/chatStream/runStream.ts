@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 
 
 import prisma from "@/lib/prisma";
@@ -45,7 +46,7 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
         if (
           await isAiChatCancellationRequested(
             streamLease.redis,
-            dbUser.id,
+            dbUser.id as UserId,
             body.session_id,
             streamId,
           )
@@ -84,7 +85,7 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
           db: prisma,
           messageId: body.assistant_message_id,
           sessionId: body.session_id,
-          userId: dbUser.id,
+          userId: dbUser.id as UserId,
           content: AI_CHAT_TURN_DEADLINE_USER_MESSAGE,
           linkify: linkifyTicketRefs,
         }),
@@ -115,7 +116,7 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
   const stopCancellationWatch = body.session_id && streamId
     ? watchAiChatCancellation(
       streamLease.redis,
-      dbUser.id,
+      dbUser.id as UserId,
       body.session_id,
       streamId,
       () => {
@@ -170,11 +171,11 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
     const providerError = outcome === "failed" && turnError instanceof Error ? providerErrorDetails(turnError) : null;
     const observation = recordAiChatTurn({
       event: "ai_chat_turn",
-      userId: dbUser.id,
-      teamId: gatewayTags.teamId ?? null,
-      projectId: usageProjectId,
-      taskId: contextTaskId,
-      agentId: state.observedAgentId,
+      userId: dbUser.id as UserId,
+      teamId: gatewayTags.teamId as TeamId | null | undefined ?? null,
+      projectId: usageProjectId as ProjectId | null,
+      taskId: contextTaskId as TaskId | null,
+      agentId: state.observedAgentId as AgentId | null,
       model: state.observedModel,
       provider: state.observedProvider,
       traceId: streamId,
@@ -191,7 +192,7 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
       );
     });
     const alertObservation = recordAiChatAlertSample({
-      userId: dbUser.id,
+      userId: dbUser.id as UserId,
       outcome,
       latencyMs: Date.now() - state.generationStartedAt,
     });
@@ -236,8 +237,8 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
     const skillResolution = await resolveSkillsForAiRequest(
       requestMessage,
       {
-        userId: dbUser.id,
-        projectId: body.default_context?.project_id,
+        userId: dbUser.id as UserId,
+        projectId: body.default_context?.project_id as ProjectId | undefined,
         agentId: actingAgent?.id ?? null,
         teamScope: actingAgent ? actingAgent.teamScope : null,
       },
@@ -249,7 +250,7 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
     if (await routeAgentMention(state, resolvedBody)) return;
     await runModelTurn(state, resolvedBody, skillResolution);
   } catch (caughtError) {
-    const error = await normalizeProviderAuthError(caughtError, dbUser.id);
+    const error = await normalizeProviderAuthError(caughtError, dbUser.id as UserId);
     state.recordTurnOutcome(state.cancelled ? "cancelled" : "failed", error);
     if (state.cancelled) {
       if (!state.doneSent) {

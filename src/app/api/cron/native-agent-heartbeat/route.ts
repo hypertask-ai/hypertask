@@ -16,7 +16,9 @@ import {
   heartbeatExecutionIds,
   markHeartbeatExecutionNeedsReconciliation,
   markHeartbeatNotificationDelivered,
+  orderByOldestHeartbeatAttempt,
   pauseHeartbeatExecutionForAllowance,
+  recordHeartbeatAttempt,
   reserveHeartbeatExecution,
   type HeartbeatRecoveryOutcome,
   type HeartbeatExecutionState,
@@ -34,7 +36,7 @@ import {
   streamStoppedOnDailyAllowance,
   streamStoppedOnSpentAllowance,
 } from "@/lib/nativeAgent/heartbeatTurnEnvelope";
-import type { TeamId, UserId } from "@/lib/ids";
+import type { AgentId, TeamId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -72,8 +74,8 @@ function heartbeatSelfCallBase(): string {
 }
 
 type AgentCandidate = {
-  id: string;
-  userId: UserId | number;
+  id: AgentId;
+  userId: UserId;
   displayName: string;
   heartbeatAt: Date | null;
 };
@@ -174,14 +176,14 @@ const deliverCompletedExecution = async (
 const deliverAllowanceExhaustedNotice = async (
   agent: AgentCandidate,
   periodKey: string,
-  teamId: TeamId | string | null,
+  teamId: TeamId | null,
 ) => {
   const delivery = await deliverAgentMessageNotification({
     db: prisma,
     assistantMessageId: heartbeatAllowanceNoticeId(agent.id, periodKey),
     userId: agent.userId,
     agentId: agent.id,
-    content: teamId ? ALLOWANCE_NOTICE + allowanceTeamStamp(teamId) : ALLOWANCE_NOTICE,
+    content: teamId ? ALLOWANCE_NOTICE + allowanceTeamStamp(teamId as TeamId) : ALLOWANCE_NOTICE,
   });
   if (delivery === "created") {
     void broadcastInboxChange(agent.userId, { originUserId: agent.userId });
@@ -435,12 +437,15 @@ async function runHeartbeat(request: NextRequest) {
     );
   }
 
-  const agents: AgentCandidate[] = await prisma.agent.findMany({
+  const candidates = await prisma.agent.findMany({
     where: { runtimeType: "NATIVE", revokedAt: null },
     select: { id: true, userId: true, displayName: true, heartbeatAt: true },
     orderBy: [{ heartbeatAt: { sort: "asc", nulls: "first" } }],
-    take: MAX_AGENTS_PER_RUN,
-  });
+  }) as AgentCandidate[];
+  const agents = (await orderByOldestHeartbeatAttempt(candidates)).slice(
+    0,
+    MAX_AGENTS_PER_RUN,
+  );
 
   let woken = 0;
   const failures: string[] = [];
@@ -453,6 +458,7 @@ async function runHeartbeat(request: NextRequest) {
     }
 
     try {
+      await recordHeartbeatAttempt(agent.id);
       const recovery = await recoverPriorExecution(agent, failures);
       if (recovery === "delivered") {
         woken += 1;
@@ -535,7 +541,7 @@ async function runHeartbeat(request: NextRequest) {
       const heartbeatMessage = encodeHeartbeatTurnMessage(HEARTBEAT_PROMPT, {
         version: 1,
         executionId: execution.executionId,
-        agentId: agent.id,
+        agentId: agent.id as AgentId,
         claimedAt: claimedAt.toISOString(),
         scanWatermark: claimedAt.toISOString(),
         previousHeartbeatAt,

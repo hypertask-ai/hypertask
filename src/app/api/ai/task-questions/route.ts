@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { warnIfAllowanceRefused } from "@/app/api/ai/_lib/allowanceRefusal";
 import { taskWriterSkillsSchema, MAX_SKILL_INPUT_LENGTH } from "@/lib/ai/taskWriterSkills";
@@ -68,8 +69,12 @@ type TaskComment = {
   text: string;
 };
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 export async function POST(request: NextRequest) {
-  const flagViewer = await getCurrentUserFromCookies();
   return withAgentScopeRequest(request, () => taskQuestions(request, false));
 }
 
@@ -79,14 +84,15 @@ async function taskQuestions(request: NextRequest, actionChipsFlag: boolean) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const actingAgentId = (await getSessionUser(request.headers))?.agentId;
-
-  const parsedBody = taskQuestionsRequestSchema.safeParse(
-    await request.json().catch((error: unknown) => {
+  const [sessionResult, bodyResult] = await Promise.allSettled([
+    getSessionUser(request.headers),
+    request.json().catch((error: unknown) => {
       console.warn("[ai/task-questions] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
       return null;
-    })
-  );
+    }),
+  ]);
+  const actingAgentId = settledValue(sessionResult)?.agentId;
+  const parsedBody = taskQuestionsRequestSchema.safeParse(settledValue(bodyResult));
   if (!parsedBody.success) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
@@ -139,20 +145,33 @@ async function taskQuestions(request: NextRequest, actionChipsFlag: boolean) {
       return NextResponse.json({ error: "Task not found" }, { status: 404 });
     }
 
+    const viewerId = viewer.id as UserId;
+    const taskProjectId = task.projectId as ProjectId;
+    const taskProject = task.project;
     const description = convertHtmlToText(task.description_?.content ?? "");
     let skillContext: string | undefined;
     const followupRequest = parsedBody.data.kind === "new-ticket" ? parsedBody.data.skillFollowup : undefined;
-    if (followupRequest) {
+    const loadFollowupSkills = async () => {
+      if (!followupRequest) return null;
       const { resolveSkills } = await import("@/app/api/ai/_lib/skills");
       const resolved = await resolveSkills(followupRequest.skills.map(({ slug }) => `/${slug}`).join(" "), {
-        userId: viewer.id, projectId: task.projectId,
+        userId: viewerId, projectId: taskProjectId,
       });
+      return { resolveSkills, resolved };
+    };
+    const [visibleCommentsResult, followupSkillsResult] = await Promise.allSettled([
+      withPublicWaitingActivities(task.comments, viewer.id, task.projectId),
+      loadFollowupSkills(),
+    ]);
+    const followupSkills = settledValue(followupSkillsResult);
+    if (followupRequest && followupSkills) {
+      const { resolveSkills, resolved } = followupSkills;
       const matchesWriter = resolved.skills.length === followupRequest.skills.length && resolved.skills.every((skill, index) => {
         const written = followupRequest.skills[index];
         return skill.id === written.id && skill.slug === written.slug && skill.updatedAt.toISOString() === written.updatedAt;
       });
       if (!matchesWriter) return NextResponse.json({ questions: [] });
-      const cleaned = await resolveSkills(followupRequest.originalInput, { userId: viewer.id, projectId: task.projectId }, async () => resolved.skills);
+      const cleaned = await resolveSkills(followupRequest.originalInput, { userId: viewer.id as UserId, projectId: task.projectId as ProjectId }, async () => resolved.skills);
       skillContext = JSON.stringify({
         skills: resolved.skills.map(({ slug, name, body }) => ({ slug, name, body })),
         originalInput: cleaned.cleanedText,
@@ -160,7 +179,7 @@ async function taskQuestions(request: NextRequest, actionChipsFlag: boolean) {
       });
     }
 
-    const visibleTaskComments = await withPublicWaitingActivities(task.comments, viewer.id, task.projectId);
+    const visibleTaskComments = settledValue(visibleCommentsResult);
     const comments = visibleTaskComments
       .map((comment): TaskComment | null => {
         const text = convertHtmlToText(
@@ -181,6 +200,35 @@ async function taskQuestions(request: NextRequest, actionChipsFlag: boolean) {
     if (!skillContext && !description && comments.length === 0) {
       return NextResponse.json({ questions: [] });
     }
+
+    const newTicket = parsedBody.data.kind === "new-ticket";
+    const actionChips = newTicket && !skillContext && actionChipsFlag;
+    const writingQuestions = newTicket && !actionChips;
+    const fixedInstructions = skillContext ? SKILL_FOLLOWUP_INSTRUCTIONS : actionChips ? ACTION_CHIPS_INSTRUCTIONS : writingQuestions ? WRITING_QUESTIONS_INSTRUCTIONS : newTicket ? NEW_TICKET_QUESTIONS_INSTRUCTIONS : TASK_QUESTIONS_INSTRUCTIONS;
+    const loadModelPrep = async () => {
+      const defaultContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ trustedTeamId: taskProject.teamId, userId: viewerId }) : { haiku55Enabled: false, byok: undefined };
+      const systemModel = resolveSystemModel(
+        "questionSuggestions",
+        taskProject.team?.aiProviderSettings,
+        defaultContext.haiku55Enabled,
+        defaultContext,
+      );
+      if (!systemModel) return null;
+      const [gatewayApiKeyResult, instructionsResult] = await Promise.allSettled([
+        getTeamGatewayApiKey({ trustedTeamId: taskProject.teamId }),
+        cachedInstructionsForUser(viewerId, { modelId: systemModel.model, fixed: fixedInstructions }),
+      ]);
+      return {
+        defaultContext,
+        systemModel,
+        gatewayApiKey: settledValue(gatewayApiKeyResult),
+        instructions: settledValue(instructionsResult),
+      };
+    };
+    const modelPrepPromise = loadModelPrep().then(
+      (value) => ({ status: "fulfilled" as const, value }),
+      (reason) => ({ status: "rejected" as const, reason }),
+    );
 
     let viewerLastComment = comments.find(
       (comment) => comment.creatorId === viewer.id
@@ -253,42 +301,31 @@ async function taskQuestions(request: NextRequest, actionChipsFlag: boolean) {
           .join("\n\n")
       : "(no comments)";
     allowanceFallbacksEnabled = true;
-    const defaultContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ trustedTeamId: task.project.teamId, userId: viewer.id }) : { haiku55Enabled: false, byok: undefined };
-    const systemModel = resolveSystemModel(
-      "questionSuggestions",
-      task.project.team?.aiProviderSettings,
-      defaultContext.haiku55Enabled,
-      defaultContext,
-    );
-    if (!systemModel) {
+    const modelPrep = settledValue(await modelPrepPromise);
+    if (!modelPrep) {
       return NextResponse.json({ questions: [] });
     }
-    const gatewayApiKey = await getTeamGatewayApiKey({
-      trustedTeamId: task.project.teamId,
-    });
+    const { defaultContext, systemModel, gatewayApiKey, instructions } = modelPrep;
     const gatewayTags: AiGatewayTags = {
-      teamId: task.project.teamId,
-      projectId: task.projectId,
+      teamId: task.project.teamId as TeamId | null,
+      projectId: task.projectId as ProjectId,
     };
     const haikuByok = systemModel.model === "anthropic/claude-haiku-5.5" ? defaultContext.byok : undefined;
-    const model = defaultContext.haiku55Enabled ? resolveAutomaticAiModel(haikuByok?.provider === "claude" ? "claude" : haikuByok?.provider === "openrouter" ? "openrouter" : "gateway", haikuByok?.provider === "claude" ? "claude-haiku-5-5" : systemModel.model, haikuByok?.credential ?? gatewayApiKey, { haiku55Enabled: defaultContext.haiku55Enabled, lookup: { trustedTeamId: task.project.teamId, projectId: task.projectId, userId: viewer.id }, feature: "task-questions" }) : resolveLegacyAiModel("gateway", systemModel.model, gatewayApiKey);
+    const model = defaultContext.haiku55Enabled ? resolveAutomaticAiModel(haikuByok?.provider === "claude" ? "claude" : haikuByok?.provider === "openrouter" ? "openrouter" : "gateway", haikuByok?.provider === "claude" ? "claude-haiku-5-5" : systemModel.model, haikuByok?.credential ?? gatewayApiKey, { haiku55Enabled: defaultContext.haiku55Enabled, lookup: { trustedTeamId: task.project.teamId, projectId: task.projectId as ProjectId, userId: viewer.id as UserId }, feature: "task-questions" }) : resolveLegacyAiModel("gateway", systemModel.model, gatewayApiKey);
     configureAiModelUsage(model, {
-      userId: viewer.id,
-      teamId: task.project.teamId,
-      projectId: task.projectId,
-      taskId: task.id,
+      userId: viewer.id as UserId,
+      teamId: task.project.teamId as TeamId | null,
+      projectId: task.projectId as ProjectId,
+      taskId: task.id as TaskId,
       provider: haikuByok ? aiUsageProviderForCredential(haikuByok.provider, haikuByok.credential) : systemModel.provider,
       feature: "task-questions",
       reasoningFeature: "suggested-questions",
     });
-    const newTicket = parsedBody.data.kind === "new-ticket";
-    const actionChips = newTicket && !skillContext && actionChipsFlag;
-    const writingQuestions = newTicket && !actionChips;
     const boardRules = (task.project.ai_custom_instructions?.[0]?.customInstruction ?? "").trim().slice(0, MAX_BOARD_RULES);
     const result = await generateText({
       experimental_download: downloadWithoutBrotli,
       model,
-      instructions: await cachedInstructionsForUser(viewer.id, { modelId: systemModel.model, fixed: skillContext ? SKILL_FOLLOWUP_INSTRUCTIONS : actionChips ? ACTION_CHIPS_INSTRUCTIONS : writingQuestions ? WRITING_QUESTIONS_INSTRUCTIONS : newTicket ? NEW_TICKET_QUESTIONS_INSTRUCTIONS : TASK_QUESTIONS_INSTRUCTIONS }),
+      instructions,
       prompt: skillContext
         ? renderPrompt("task-questions-skill-followup-prompt-1", (skillContext))
         : actionChips

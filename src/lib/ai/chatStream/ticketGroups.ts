@@ -5,6 +5,7 @@ import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
 import { userIdSchema } from "@/lib/ids";
+import type { UserId } from "@/lib/ids";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 import type { ChatTicketGroupReferences, ChatTicketGroup } from "@/models/model";
 
@@ -82,7 +83,7 @@ export async function hydrateChatTicketMessages<T extends { id: string; messages
   if (groups.length) {
     try {
       const { loadActingAgent } = await import("@/lib/ai/tools/helpers");
-      hydrated = await hydrateTicketGroups(groups, userId, await loadActingAgent(session.id, userId));
+      hydrated = await hydrateTicketGroups(groups, userId, await loadActingAgent(session.id, userId as UserId));
     } catch (error) {
       console.error("[ai/chat/history] ticket row hydration failed", error);
     }

@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const SITE = "https://app.hypertask.ai";
 const post = (url, body, origin = SITE) =>
@@ -60,13 +61,44 @@ test("signup-context keeps valid payloads, optional fields and ignored keys", as
   assert.equal(route.calls[0].method, "google");
 });
 
-function desktopLink() {
+function desktopLink({ limited = true, redisDown = false } = {}) {
   const sent = [];
+  const counts = new Map();
+  const count = (key) => {
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    return counts.get(key);
+  };
+  const redis = {
+    eval: async (_script, _keys, ipKey, identityKey, _window, ipLimit) => {
+      if (redisDown) throw new Error("redis unavailable");
+      const ipCount = count(ipKey);
+      return ipCount > ipLimit ? [-1, ipCount] : [count(identityKey), ipCount];
+    },
+  };
   const { POST } = loadModule("src/app/api/auth/send-desktop-link/route.ts", {
     "@/lib/auth/requestBaseUrl": { getRequestBaseUrl: () => SITE },
     "@/lib/email/sendEmail": { sendEmail: async (message) => sent.push(message) },
+    "@/lib/flags": stubFlags({ "htpr-11130-auth-limits": limited }),
+    "@/lib/redis": { getRedis: async () => redis },
   });
-  return { post: (body) => POST(post("/api/auth/send-desktop-link", body)), sent };
+  return {
+    post: (body, clientIp = "198.51.100.4") => {
+      const request = post("/api/auth/send-desktop-link", body);
+      if (clientIp) request.headers.set("x-real-ip", clientIp);
+      return POST(request);
+    },
+    sent,
+    counts,
+  };
+}
+
+async function withEmailKey(run) {
+  process.env.RESEND_API_KEY = "test-key";
+  try {
+    await run();
+  } finally {
+    delete process.env.RESEND_API_KEY;
+  }
 }
 
 test("send-desktop-link answers 400 instead of 500 for a malformed body", async () => {
@@ -90,6 +122,59 @@ test("send-desktop-link still sends a trimmed valid email", async () => {
   } finally {
     delete process.env.RESEND_API_KEY;
   }
+});
+
+test("send-desktop-link stops emailing one address after five requests from any IP", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+  await withEmailKey(async () => {
+    const route = desktopLink();
+    for (let attempt = 1; attempt <= 6; attempt += 1) {
+      const email = attempt % 2 ? "person@example.test" : "Person@Example.test";
+      const response = await route.post({ email }, `198.51.100.${attempt}`);
+      assert.equal(response.status, attempt <= 5 ? 200 : 429);
+    }
+    assert.equal(route.sent.length, 5);
+    assert.equal([...route.counts.keys()].some((key) => /example\.test|198\.51/i.test(key)), false);
+
+    t.mock.timers.tick(30 * 60 * 1000);
+    assert.equal((await route.post({ email: "person@example.test" })).status, 200);
+  });
+});
+
+test("send-desktop-link stops one IP after fifty addresses", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+  await withEmailKey(async () => {
+    const route = desktopLink();
+    for (let attempt = 1; attempt <= 51; attempt += 1) {
+      const response = await route.post({ email: `person-${attempt}@example.test` });
+      assert.equal(response.status, attempt <= 50 ? 200 : 429);
+    }
+    assert.equal(route.sent.length, 50);
+  });
+});
+
+test("send-desktop-link sends nothing when the limit cannot be checked", async (t) => {
+  t.mock.method(console, "error", () => {});
+  await withEmailKey(async () => {
+    const outage = desktopLink({ redisDown: true });
+    assert.equal((await outage.post({ email: "person@example.test" })).status, 500);
+    assert.deepEqual(outage.sent, []);
+
+    const unknownIp = desktopLink();
+    assert.equal((await unknownIp.post({ email: "person@example.test" }, null)).status, 503);
+    assert.deepEqual(unknownIp.sent, []);
+  });
+});
+
+test("send-desktop-link keeps the earlier behavior with the flag off", async () => {
+  await withEmailKey(async () => {
+    const route = desktopLink({ limited: false });
+    for (let attempt = 1; attempt <= 6; attempt += 1) {
+      assert.equal((await route.post({ email: "person@example.test" }, null)).status, 200);
+    }
+    assert.equal(route.sent.length, 6);
+    assert.equal(route.counts.size, 0);
+  });
 });
 
 function accountSwitch({ user = { id: 1 }, flag = true } = {}) {

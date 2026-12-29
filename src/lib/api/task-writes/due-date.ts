@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { taskWriteRoute } from "./route";
@@ -6,7 +7,7 @@ import prisma from "@/lib/prisma";
 import createTaskDueDateActivity from "@/utils/controllers/activities/createTaskDueDateActivity";
 import sendNotificationForTask from "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove";
 import { subMinutes } from "date-fns";
-import { cancelDueDateJob, scheduleDueDateJob } from "@/pages/api/queues/duedateQueue";
+import { cancelDueDateJob, scheduleDueDateJob } from "@/utils/controllers/tasks/duedateQueue";
 import { updateTaskSingle } from "@/utils/controllers/tasks/single";
 import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server";
 import { loadSessionUserRecord } from "@/lib/auth/sessionUserRecord";
@@ -15,12 +16,12 @@ export const POST = taskWriteRoute({
   schema: z.custom<Record<string, any>>(() => true),
   validationMessage: "Invalid request",
   allowNullBody: true,
-  prepare: async (session) => ({ user: await loadSessionUserRecord(session.userId), session }),
+  prepare: async (session) => ({ user: await loadSessionUserRecord(session.userId as UserId), session }),
   operation: async (body, { user: userObj, session }) => {
     const req = { body };
     try {
       const { taskId, dueDate, agentId: requestedAgentId } = req.body;
-      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId, bodyAgentId: requestedAgentId });
+      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId as AgentId | undefined, bodyAgentId: requestedAgentId });
       if (!actingAgent.ok) {
         return NextResponse.json({ message: actingAgent.message }, { status: actingAgent.status });
       }
@@ -77,9 +78,9 @@ export const POST = taskWriteRoute({
       }
 
       if (status === 200) {
-        void broadcastBoardChange(task?.projectId, { originUserId: userObj.id });
+        void broadcastBoardChange(task?.projectId, { originUserId: userObj.id as UserId });
         void broadcastTaskChange(task?.id ?? Number(taskId), {
-          originUserId: userObj.id,
+          originUserId: userObj.id as UserId,
         });
       }
 

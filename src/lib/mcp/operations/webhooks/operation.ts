@@ -1,4 +1,4 @@
-import type { ProjectId } from '@/lib/ids'
+import type { AgentId, ProjectId, UserId } from '@/lib/ids'
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { openWebhookSigningKey, sealWebhookSigningKey, webhookSigningKeyHint } from '@/lib/webhooks/signingKeyStore'
@@ -43,10 +43,10 @@ function startQuery<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-function targetAgentId(value: unknown, sessionAgentId: string | null | undefined): string | null {
+function targetAgentId(value: unknown, sessionAgentId: string | null | undefined): AgentId | null {
   const requested = agentWebhookIdSchema.safeParse(value)
   if (!requested.success) return null
-  return requested.data === 'self' ? sessionAgentId ?? null : requested.data
+  return requested.data === 'self' ? sessionAgentId as AgentId | null | undefined ?? null : requested.data as AgentId
 }
 
 function validationError(message: string, field?: string) {
@@ -66,7 +66,7 @@ function maskSecret(secret: string): string {
 
 function serialize(sub: {
   id: string
-  projectId: ProjectId | number | null
+  projectId: ProjectId | null
   url: string
   secret: string
   events: string[]
@@ -113,8 +113,8 @@ export async function GET(request: NextRequest) {
       try {
         return NextResponse.json(
           await manageAgentWebhook({
-            userId: ctx.user.id,
-            principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope },
+            userId: ctx.user.id as UserId,
+            principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope },
             agentId,
             action: 'get',
           })
@@ -151,7 +151,7 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const subs = await subsPromise
+    const subs = await subsPromise as (Awaited<typeof subsPromise>[number] & { projectId: ProjectId | null })[]
 
     return NextResponse.json({
       success: true,
@@ -210,8 +210,8 @@ export async function POST(request: NextRequest) {
       const { action } = parsed.data
       try {
         const result = await manageAgentWebhook({
-          userId: ctx.user.id,
-          principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope },
+          userId: ctx.user.id as UserId,
+          principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope },
           agentId,
           action,
           url: body.url,
@@ -309,7 +309,7 @@ export async function POST(request: NextRequest) {
     })
 
     return NextResponse.json(
-      { success: true, subscription: serialize(sub), secret },
+      { success: true, subscription: serialize(sub as typeof sub & { projectId: ProjectId | null }), secret },
       { status: 201 }
     )
       },
@@ -351,8 +351,8 @@ export async function DELETE(request: NextRequest) {
       try {
         return NextResponse.json(
           await manageAgentWebhook({
-            userId: ctx.user.id,
-            principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope },
+            userId: ctx.user.id as UserId,
+            principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope },
             agentId,
             action: 'delete',
           })
@@ -389,7 +389,7 @@ export async function DELETE(request: NextRequest) {
         )
       }
       try {
-        await manageAgentWebhook({ userId: ctx.user.id, agentId: agentSubscription.agentId, action: 'delete', principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope } })
+        await manageAgentWebhook({ userId: ctx.user.id as UserId, agentId: agentSubscription.agentId as AgentId, action: 'delete', principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope } })
       } catch (error) {
         if (error instanceof AgentWebhookInputError) return NextResponse.json({ success: false, error: error.message }, { status: error.status })
         throw error

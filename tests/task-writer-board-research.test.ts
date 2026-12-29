@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import assert from "node:assert/strict";
 import { readFileSync } from "./refactored-module-source.cjs";
 import { resolve } from "node:path";
@@ -89,12 +90,12 @@ test("context budget reserves comment rows on busy boards", () => {
 
 test("candidate URLs use projectId and uniqueIndex", () => {
   assert.equal(
-    taskWriterCandidateUrl({ projectId: 339, uniqueIndex: 1631 }),
+    taskWriterCandidateUrl({ projectId: 339 as ProjectId, uniqueIndex: 1631 }),
     "https://app.hypertask.ai/detail/project-339/1631"
   );
   const block = formatRelatedTicketCandidates([
     {
-      projectId: 339,
+      projectId: 339 as ProjectId,
       uniqueIndex: 1631,
       ticketNumber: "INNE-1631",
       title: "Comparison table",
@@ -113,7 +114,7 @@ test("candidate URLs use projectId and uniqueIndex", () => {
 test("candidate fields cannot inject newlines into the record format", () => {
   const block = formatRelatedTicketCandidates([
     {
-      projectId: 15,
+      projectId: 15 as ProjectId,
       uniqueIndex: 1,
       ticketNumber: "HTPR-1",
       title: "Break\ncandidate:99",

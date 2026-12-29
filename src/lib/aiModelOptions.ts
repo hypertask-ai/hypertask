@@ -550,7 +550,7 @@ export function isOpenAiOnlyPaidTeam({ openaiOnlyDefaultEnabled, plan, hasClaude
 
 export function chatModelRequestFields(
   { currentOption, agentSessionOption, usesPlanDefault }: { currentOption: TAiModelOption; agentSessionOption: TAiModelOption | null; usesPlanDefault: boolean },
-  agentId: AgentId | string | null | undefined,
+  agentId: AgentId | null | undefined,
 ) {
   if (agentId && agentSessionOption) return { modelFromDefault: true };
   return { modelOptionId: currentOption.id, model: currentOption.model, provider: currentOption.source, modelFromDefault: usesPlanDefault };

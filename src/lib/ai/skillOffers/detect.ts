@@ -38,8 +38,8 @@ const patternSchema = z.object({
 });
 
 export async function loadInstructionSources(
-  userId: UserId | number,
-  projectId: ProjectId | number,
+  userId: UserId,
+  projectId: ProjectId,
 ): Promise<ChatInstructionSource[]> {
   const since = new Date(Date.now() - SKILL_OFFER_WINDOW_DAYS * 24 * 60 * 60 * 1000);
   const sessions = await prisma.chatSession.findMany({
@@ -71,9 +71,9 @@ export async function loadInstructionSources(
 }
 
 export async function detectRepeatedInstruction(args: {
-  userId: UserId | number;
-  projectId: ProjectId | number;
-  teamId: TeamId | string | null;
+  userId: UserId;
+  projectId: ProjectId;
+  teamId: TeamId | null;
   sources: ChatInstructionSource[];
 }): Promise<VerifiedSkillOffer | null> {
   if (args.sources.length < SKILL_OFFER_MIN_OCCURRENCES) return null;
@@ -81,11 +81,11 @@ export async function detectRepeatedInstruction(args: {
   const { getByokOrTeamGatewayApiKeyForProvider } = await import("@/app/api/ai/_lib/byokKeys");
   const provider = await import("@/app/api/ai/_lib/modelProvider");
   const gatewayApiKey = await getByokOrTeamGatewayApiKeyForProvider("openai", undefined, {
-    projectId: args.projectId,
-    userId: args.userId,
+    projectId: args.projectId as ProjectId,
+    userId: args.userId as UserId,
   });
   const model = provider.resolveAiModel("openai", SKILL_OFFER_MODEL, gatewayApiKey);
-  const gatewayTags: AiGatewayTags = { projectId: args.projectId, teamId: args.teamId ?? "", userId: args.userId };
+  const gatewayTags: AiGatewayTags = { projectId: args.projectId, teamId: args.teamId ?? "" as TeamId, userId: args.userId };
   provider.configureAiModelUsage(model, {
     userId: args.userId,
     teamId: args.teamId,

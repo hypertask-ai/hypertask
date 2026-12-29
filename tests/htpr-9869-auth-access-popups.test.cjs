@@ -3,10 +3,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
-const { definitions } = require("./helpers/flag-files.cjs");
 
 const root = path.resolve(__dirname, "..");
-const FLAG = "htpr-9869-auth-access-error-handler";
 const AGENT_ACCESS = "src/app/agents/[agentId]/useAgentBoardAccess.ts";
 const CLI_AUTH = "src/app/cli-auth/page.tsx";
 
@@ -37,34 +35,22 @@ function strings(sourceFile) {
   return descendants(sourceFile, ts.isStringLiteral).map((node) => node.text);
 }
 
-test("the auth and access popups flag ships to owners and QA as a small login-and-access risk", () => {
-  const flag = definitions().find((definition) => definition.key === FLAG);
-  assert.ok(flag, `${FLAG} definition is missing`);
-  assert.equal(flag.kind, "bugfix");
-  assert.equal(flag.defaultMode, "OWNER_AND_QA");
-  assert.equal(flag.releaseRisk.risk, "small");
-  assert.equal(flag.releaseRisk.highRisk, "access");
-  assert.equal(flag.releaseRisk.harmEvidence.harm, "auth-bypass");
-  assert.match(flag.description, /notifyError/);
-  assert.match(flag.description, /toast\.error/);
-});
-
-test("agent archive and delete popups go through notifyError behind the flag", () => {
-  const parsed = source(AGENT_ACCESS);
-  assert.equal(imports(parsed, "notifyError", "@/lib/errors/userError").length, 1);
-  assert.equal(imports(parsed, "HTPR_9869_AUTH_ACCESS_ERROR_HANDLER_FLAG", "@/lib/flags/keys").length, 1);
-  const text = parsed.getFullText();
-  assert.match(text, /useFlag\(HTPR_9869_AUTH_ACCESS_ERROR_HANDLER_FLAG\)/);
-  assert.match(text, /notifyError\(error, \{ action, fallback \}\)/);
-  assert.match(text, /reportAgentError\(e, "agent_access\.archive", "Could not archive agent"\)/);
-  assert.match(text, /reportAgentError\(e, "agent_access\.delete", "Could not delete agent"\)/);
-
-  const errorToasts = descendants(parsed, (node) => ts.isCallExpression(node)
+function errorToasts(sourceFile) {
+  return descendants(sourceFile, (node) => ts.isCallExpression(node)
     && ts.isPropertyAccessExpression(node.expression)
     && ts.isIdentifier(node.expression.expression)
     && node.expression.expression.text === "toast"
     && node.expression.name.text === "error");
-  assert.equal(errorToasts.length, 1, "the legacy toast.error stays as the off switch in one place");
+}
+
+test("agent archive and delete popups always go through notifyError", () => {
+  const parsed = source(AGENT_ACCESS);
+  assert.equal(imports(parsed, "notifyError", "@/lib/errors/userError").length, 1);
+  assert.equal(errorToasts(parsed).length, 0, "no error popup bypasses the shared handler");
+  const text = parsed.getFullText();
+  assert.match(text, /notifyError\(error, \{ action, fallback \}\)/);
+  assert.match(text, /reportAgentError\(e, "agent_access\.archive", "Could not archive agent"\)/);
+  assert.match(text, /reportAgentError\(e, "agent_access\.delete", "Could not delete agent"\)/);
 
   const statusAssignments = descendants(parsed, (node) => ts.isPropertyAssignment(node)
     && node.name.text === "status");
@@ -74,10 +60,10 @@ test("agent archive and delete popups go through notifyError behind the flag", (
   assert.equal(responseAssignment.length, 1, "delete error carries the response payload");
 });
 
-test("CLI auth copy and connect popups go through notifyError behind the flag", () => {
+test("CLI auth copy and connect popups always go through notifyError", () => {
   const parsed = source(CLI_AUTH);
   assert.equal(imports(parsed, "notifyError", "@/lib/errors/userError").length, 1);
-  assert.equal(imports(parsed, "HTPR_9869_AUTH_ACCESS_ERROR_HANDLER_FLAG", "@/lib/flags/keys").length, 1);
+  assert.equal(errorToasts(parsed).length, 0, "no error popup bypasses the shared handler");
   const text = parsed.getFullText();
   assert.match(text, /action: "cli_auth\.copy"/);
   assert.match(text, /action: "cli_auth\.connect"/);
@@ -96,7 +82,6 @@ test("CLI auth copy and connect popups go through notifyError behind the flag", 
     && node.initializer.text === "user").length === 1, "a clipboard refusal is classified as the person's own action");
 
   assert.deepEqual(strings(parsed).filter((value) => value.includes("Copy failed")), [
-    "Copy failed. Select the text in the field and copy manually (Ctrl/Cmd+C).",
     "Copy failed. Select the text in the field and copy manually (Ctrl/Cmd+C).",
   ]);
   assert.match(text, /reportCopyFailure\(\);/);

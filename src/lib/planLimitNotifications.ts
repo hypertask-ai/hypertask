@@ -13,11 +13,11 @@ export async function notifyPlanLimitOwner({
   actorUserId,
   error,
 }: {
-  projectId: ProjectId | number;
-  taskId?: TaskId | number | null;
+  projectId: ProjectId;
+  taskId?: TaskId | null;
   title: string;
   sourceKey?: string;
-  actorUserId: UserId | number;
+  actorUserId: UserId;
   error: PlanLimitReachedError;
 }): Promise<void> {
   try {
@@ -52,7 +52,7 @@ export async function notifyPlanLimitOwner({
       });
       return project.ownerId;
     });
-    if (notifiedOwner != null) await broadcastInboxChange(notifiedOwner);
+    if (notifiedOwner != null) await broadcastInboxChange(notifiedOwner as UserId);
   } catch (notificationError) {
     console.warn("[plan-limit] owner notification failed", { projectId, taskId, notificationError });
   }

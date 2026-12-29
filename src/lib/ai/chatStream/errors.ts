@@ -57,7 +57,7 @@ export function includedAllowanceError(error: unknown) {
   return null;
 }
 
-export async function normalizeProviderAuthError(error: unknown, userId: UserId | number) {
+export async function normalizeProviderAuthError(error: unknown, userId: UserId) {
   let current: unknown = error;
   const visited = new Set<unknown>();
   for (let depth = 0; depth < 8 && current && !visited.has(current); depth += 1) {
@@ -153,6 +153,8 @@ export function ownKeyRefusal(provider: string | null | undefined, error: unknow
   return null;
 }
 
+const PROMPT_TOO_LONG_MESSAGE = "This chat or ticket batch is too large for one AI turn. Start a new chat or ask about fewer items at once.";
+
 export function userFacingErrorMessage(
   error: unknown,
   stage: string,
@@ -168,20 +170,21 @@ export function userFacingErrorMessage(
     if (!quiet) console.info(`[ai/chat/stream] ${stage} refused: included AI allowance used up`);
     return allowanceError.message;
   }
-  const ownKeyMessage = isOwnKeyAuthFailure(provider, error) ? ownKeyRejectedMessage(provider) : null;
-  if (ownKeyMessage) {
-    if (!quiet) console.warn(`[ai/chat/stream] ${stage} refused: own provider key rejected`);
-    return ownKeyMessage;
+  const refusal = ownKeyRefusal(provider, error);
+  if (refusal) {
+    if (!quiet) console.warn(`[ai/chat/stream] ${stage} refused: own provider key ${refusal.status === 402 ? "out of credit" : "rejected"}`);
+    return refusal.message;
   }
   if (error instanceof Error && error.name === "AiProviderAuthenticationError") {
     if (!quiet) console.warn(`[ai/chat/stream] ${stage} refused: DeepSeek AI key rejected`);
     return error.message;
   }
   if (!quiet) console.error(`[ai/chat/stream] ${stage} user-facing error`, classifySafeProviderError(error));
+  if (providerErrorDetails(error).providerErrorReason === "prompt_too_long") return PROMPT_TOO_LONG_MESSAGE;
   return "Sorry, something went wrong while generating a response. Please try again.";
 }
 
-export function userFacingErrorDetails(error: unknown, teamId: TeamId | string | null) {
+export function userFacingErrorDetails(error: unknown, teamId: TeamId | null) {
   const periodKey = includedAllowanceError(error)?.periodKey;
   if (!periodKey) return {};
   return {

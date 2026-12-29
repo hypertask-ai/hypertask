@@ -12,7 +12,7 @@ import {
   deleteOwnedAgentProviderKey,
   upsertOwnedAgentProviderKey,
 } from "@/lib/agents/visibility";
-import type { AgentId } from "@/lib/ids";
+import type { AgentId, UserId } from "@/lib/ids";
 
 const UNSUPPORTED_AGENT_PROVIDERS = new Set<string>(["custom", "baseten"]);
 
@@ -43,16 +43,10 @@ async function requireOwnedAgent(request: NextRequest, ref: string) {
   const userId = await authenticatedUserId(request);
   if (!userId) return { error: "Unauthorized" as const, status: 401 };
 
-  const resolved = await resolveOwnedAgent(userId, ref);
+  const resolved = await resolveOwnedAgent(userId as UserId, ref);
   if (!resolved) return { error: "Agent does not exist" as const, status: 404 };
 
-  const agent = await prisma.agent.findFirst({
-    where: { id: resolved.id, userId },
-    select: { id: true },
-  });
-  if (!agent) return { error: "Agent does not exist" as const, status: 404 };
-
-  return { agentId: agent.id, userId };
+  return { agentId: resolved.id, userId };
 }
 
 export async function GET(
@@ -158,8 +152,8 @@ export async function PUT(
   const enabled = parsed.data.enabled ?? true;
 
   const result = await upsertOwnedAgentProviderKey({
-    agentId: access.agentId,
-    userId: access.userId,
+    agentId: access.agentId as AgentId,
+    userId: access.userId as UserId,
     provider,
     ciphertext: encryptByokSecret(apiKey),
     enabled,
@@ -203,8 +197,8 @@ export async function DELETE(
   }
 
   const result = await deleteOwnedAgentProviderKey({
-    agentId: access.agentId,
-    userId: access.userId,
+    agentId: access.agentId as AgentId,
+    userId: access.userId as UserId,
     provider,
   });
   if (!result.ok) {

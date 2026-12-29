@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client'
 import assert from 'node:assert/strict'
+import type { AgentId, UserId } from '../../../../src/lib/ids'
 import { getOwnedAgent } from '../../../../src/lib/mcp/agents/ownedAgents'
 
 async function demo() {
@@ -27,7 +28,7 @@ async function demo() {
     },
   } as unknown as Pick<PrismaClient, 'agent'>
 
-  const found = await getOwnedAgent(database, 6, row.id)
+  const found = await getOwnedAgent(database, 6 as UserId, row.id as AgentId)
   assert.deepEqual(seenWhere, {
     id: row.id,
     userId: 6,
@@ -43,7 +44,7 @@ async function demo() {
     boards: [{ id: 15, name: 'Hypertask Product' }],
   })
 
-  const missing = await getOwnedAgent(database, 6, 'missing-agent')
+  const missing = await getOwnedAgent(database, 6 as UserId, 'missing-agent' as AgentId)
   assert.equal(missing, null)
 
   console.log('getOwnedAgent.test.ts: all assertions passed')

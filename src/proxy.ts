@@ -6,6 +6,7 @@ import { parseSafeReturnTo } from '@/lib/auth/safeReturnTo';
 import { verifySessionEdge } from '@/lib/auth/sessionEdge';
 import { refusedContentEncoding } from '@/lib/net/contentEncoding';
 import { isAgentCookieBridgeRequestAllowed } from '@/lib/auth/agentCookieBridgeRoutes';
+import type { AgentId } from '@/lib/ids';
 import { recordServerCapture } from '@/lib/telemetry/signupAnalytics';
 import { isSessionTokenRevoked } from '@/lib/auth/sessionRevocation';
 import { verifyCookieIdentity } from '@/lib/auth/cookieIdentity';
@@ -17,6 +18,7 @@ import {
 } from '@/lib/tutorial/keyboardShortcutTutorial';
 import { findMcpRoute } from '@/lib/mcp/routeTable';
 import { attachRequestId } from '@/lib/api/requestId';
+import { allowedWebMethods, withAutomaticMethods } from '@/lib/api/webRouteMethods';
 import parityContract from '../config/parity/contract.json';
 
 const onboarding = "/onboarding"
@@ -26,16 +28,8 @@ const login = "/login"
 
 const CLI_LATEST_VERSION = parityContract.latestCliRelease.version
 
-const WEB_API_METHODS = new Map([
-  ['/api/feedback', ['OPTIONS', 'POST']],
-  ['/api/flags', ['GET', 'HEAD', 'OPTIONS']],
-  ['/api/projects/delete', ['POST']],
-  ['/api/tasks/create', ['POST']],
-  ['/api/version', ['GET', 'HEAD', 'OPTIONS']],
-]);
-
 function webMethodNotAllowedResponse(request: NextRequest, currentPath: string): NextResponse | null {
-  const allowed = WEB_API_METHODS.get(currentPath.replace(/\/$/, ''));
+  const allowed = allowedWebMethods(currentPath);
   if (!allowed || allowed.includes(request.method.toUpperCase())) return null;
   return methodNotAllowedProblem(request, currentPath, allowed.join(', '));
 }
@@ -65,8 +59,7 @@ function methodNotAllowedProblem(
 function mcpMethodNotAllowedResponse(request: NextRequest, currentPath: string): NextResponse | null {
   const implemented = findMcpRoute(currentPath)?.methods;
   if (!implemented) return null;
-  const automatic = implemented.includes('GET') ? ['HEAD', 'OPTIONS'] : ['OPTIONS'];
-  const allowed = [...implemented, ...automatic].sort();
+  const allowed = withAutomaticMethods(implemented);
   const allow = allowed.join(', ');
   const method = request.method.toUpperCase();
   if (method === 'OPTIONS') {
@@ -150,7 +143,7 @@ async function authMiddleware(request: NextRequest, session: Awaited<ReturnType<
   }
 
   if (currentPath === '/api/errors') {
-    return NextResponse.next();
+    return webMethodNotAllowedResponse(request, currentPath) ?? NextResponse.next();
   }
 
   if (
@@ -158,7 +151,7 @@ async function authMiddleware(request: NextRequest, session: Awaited<ReturnType<
     currentPath === '/oauth/register' ||
     currentPath === '/oauth/revoke'
   ) {
-    return NextResponse.next();
+    return webMethodNotAllowedResponse(request, currentPath) ?? NextResponse.next();
   }
 
   if (currentPath.startsWith('/oauth')) {
@@ -208,7 +201,7 @@ async function authMiddleware(request: NextRequest, session: Awaited<ReturnType<
 
   if (currentPath.startsWith('/api')) {
     if (currentPath === '/api/auth' || currentPath.startsWith('/api/auth/')) {
-      return NextResponse.next();
+      return webMethodNotAllowedResponse(request, currentPath) ?? NextResponse.next();
     }
     const identity = await verifyCookieIdentity(
       request.cookies.get('nookies_user')?.value,
@@ -443,21 +436,6 @@ async function authMiddleware(request: NextRequest, session: Awaited<ReturnType<
     return NextResponse.redirect(new URL('/', request.url));
   }
 
-
-  if (previousBoard?.value && currentPath === "/") {
-    console.log('🔄 Restoring previous board');
-    const url = request.nextUrl.clone();
-    const [projectId, view] = previousBoard.value.split('|&|');
-    if (projectId) {
-      url.pathname = "project";
-      url.searchParams.set("id", projectId.split("-")[1]);
-      if (view && view.length > 0 && view !== "undefined") {
-        url.searchParams.set("view", view);
-      }
-      return NextResponse.redirect(url);
-    }
-  }
-
   return NextResponse.next();
 }
 
@@ -472,7 +450,7 @@ export default async function requireAuthMiddleware(request: NextRequest) {
   const currentPath = request.nextUrl.pathname;
   const token = request.cookies.get('ht_session')?.value;
   const session = token ? await verifySessionEdge(token) : null;
-  if (session?.agentId && !isAgentCookieBridgeRequestAllowed(session, request.method, currentPath)) {
+  if (session?.agentId && !isAgentCookieBridgeRequestAllowed(session as typeof session & { agentId?: AgentId }, request.method, currentPath)) {
     const now = Date.now();
     const key = `${session.agentId}:${request.method}:${currentPath}`;
     if ((agentCookieRefusals.get(key) ?? 0) <= now) {

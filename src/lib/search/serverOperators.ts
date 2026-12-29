@@ -2,9 +2,43 @@ import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { MAX_SEARCH_OPERATOR_CLAUSES, operatorMatches, parseSearchQuery, type NameOperator, type Names, type ParsedSearch } from './operators'
 
+async function lookupNames(operator: NameOperator, prefix: string, projectIds: number[], personProjectIds: number[]): Promise<string[]> {
+  const scope = operator === 'commenter' ? personProjectIds : projectIds
+  if (!scope.length) return []
+  if (operator === 'in' || operator === 'board') {
+    const rows = await prisma.project.findMany({
+      where: { id: { in: scope }, title: { startsWith: prefix, mode: 'insensitive' } },
+      select: { title: true },
+    })
+    return rows.map((row) => row.title ?? '')
+  }
+  if (operator === 'label') {
+    const rows = await prisma.label.findMany({
+      where: { projectId: { in: scope }, value: { startsWith: prefix, mode: 'insensitive' } },
+      select: { value: true },
+    })
+    return rows.map((row) => row.value ?? '')
+  }
+  const rows = await prisma.user.findMany({
+    where: { displayName: { startsWith: prefix, mode: 'insensitive' }, OR: personScopeWhere(scope, operator === 'commenter') },
+    select: { displayName: true },
+  })
+  return rows.map((row) => row.displayName ?? '')
+}
+
+function personScopeWhere(projectIds: number[], includeCommenters: boolean): Prisma.UserWhereInput[] {
+  return [
+    { tasks: { some: { projectId: { in: projectIds } } } },
+    { assignees: { some: { task: { projectId: { in: projectIds } } } } },
+    { members: { some: { projectId: { in: projectIds } } } },
+    ...(includeCommenters ? [{ comments: { some: { activity: { equals: Prisma.DbNull }, task: { projectId: { in: projectIds }, status: { in: ['Normal' as const, 'Archive' as const] } } } } }] : []),
+  ]
+}
+
 export async function parseSearchWithNames(raw: string, projectIds: number[], personProjectIds = projectIds, logicEnabled = false): Promise<ParsedSearch> {
   const names: Names = {}
   const lookedUp = new Set<string>()
+  const lookups: { operator: NameOperator; prefix: string }[] = []
   for (const { operator, valueStart } of operatorMatches(raw).slice(0, MAX_SEARCH_OPERATOR_CLAUSES)) {
     if (!['from', 'assignee', 'in', 'board', 'label', 'commenter'].includes(operator)) continue
     const token = raw.slice(valueStart).match(/^@?[^\s"]+/)?.[0] ?? ''
@@ -12,46 +46,24 @@ export async function parseSearchWithNames(raw: string, projectIds: number[], pe
     const key = `${operator}:${prefix.toLowerCase()}`
     if (!prefix || /^\d+$/.test(prefix) || lookedUp.has(key)) continue
     lookedUp.add(key)
-    const nameOperator = operator as NameOperator
-    if (nameOperator === 'in' || nameOperator === 'board') {
-      names[nameOperator] = [...(names[nameOperator] ?? []), ...(await prisma.project.findMany({
-        where: { id: { in: projectIds }, title: { startsWith: prefix, mode: 'insensitive' } },
-        select: { title: true },
-      })).map((row) => row.title ?? '')]
-    } else if (operator === 'label') {
-      names.label = [...(names.label ?? []), ...(await prisma.label.findMany({
-        where: { projectId: { in: projectIds }, value: { startsWith: prefix, mode: 'insensitive' } },
-        select: { value: true },
-      })).map((row) => row.value ?? '')]
-    } else {
-      const scope = operator === 'commenter' ? personProjectIds : projectIds
-      names[nameOperator] = [...(names[nameOperator] ?? []), ...(await prisma.user.findMany({
-        where: { displayName: { startsWith: prefix, mode: 'insensitive' }, OR: [
-          { tasks: { some: { projectId: { in: scope } } } },
-          { assignees: { some: { task: { projectId: { in: scope } } } } },
-          { members: { some: { projectId: { in: scope } } } },
-          ...(operator === 'commenter' ? [{ comments: { some: { activity: { equals: Prisma.DbNull }, task: { projectId: { in: personProjectIds }, status: { in: ['Normal' as const, 'Archive' as const] } } } } }] : []),
-        ] },
-        select: { displayName: true },
-      })).map((row) => row.displayName ?? '')]
-    }
+    lookups.push({ operator: operator as NameOperator, prefix })
   }
+  const results = await Promise.all(lookups.map(({ operator, prefix }) => lookupNames(operator, prefix, projectIds, personProjectIds)))
+  lookups.forEach(({ operator }, index) => {
+    names[operator] = [...(names[operator] ?? []), ...results[index]]
+  })
   const parsed = parseSearchQuery(raw, names, true, logicEnabled)
-  for (const [clauses, isCommenter] of [
-    [[...(parsed.filters.from ?? []), ...(parsed.filters.assignee ?? [])], false],
-    [parsed.filters.commenter ?? [], true],
-  ] as const) {
+  const groups = [
+    { clauses: [...(parsed.filters.from ?? []), ...(parsed.filters.assignee ?? [])], isCommenter: false },
+    { clauses: parsed.filters.commenter ?? [], isCommenter: true },
+  ]
+  await Promise.all(groups.map(async ({ clauses, isCommenter }) => {
     const filters = clauses.filter(({ value }) => !/^\d+$/.test(value.replace(/^@/, '').trim()))
-    if (!filters.length) continue
-    const people = await prisma.user.findMany({
-      where: { OR: [
-        { tasks: { some: { projectId: { in: personProjectIds } } } },
-        { assignees: { some: { task: { projectId: { in: personProjectIds } } } } },
-        { members: { some: { projectId: { in: personProjectIds } } } },
-        ...(isCommenter ? [{ comments: { some: { activity: { equals: Prisma.DbNull }, task: { projectId: { in: personProjectIds }, status: { in: ['Normal' as const, 'Archive' as const] } } } } }] : []),
-      ] },
+    if (!filters.length) return
+    const people = personProjectIds.length ? await prisma.user.findMany({
+      where: { OR: personScopeWhere(personProjectIds, isCommenter) },
       select: { id: true, displayName: true, email: true },
-    })
+    }) : []
     const normalize = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
     for (const filter of filters) {
       const value = normalize(filter.value.replace(/^@/, '').trim())
@@ -59,7 +71,7 @@ export async function parseSearchWithNames(raw: string, projectIds: number[], pe
         normalize(person.displayName ?? '').includes(value) || normalize(person.email).includes(value)
       ).map((person) => person.id) : []
     }
-  }
+  }))
   return parsed
 }
 

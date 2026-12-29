@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { stripForeignTaskRelations } from "@/lib/tasks/sameBoardRelations";
 import prisma from "@/lib/prisma";
 import { teamBillingSnapshotSelect } from "@/lib/ai/teamBillingSnapshotSelect";
@@ -95,7 +96,7 @@ const getBoardTasks = async (
 
     const parallel = options.parallel !== false;
     const showsSubtasksRead: Promise<boolean | undefined> = parallel
-      ? boardDefaultShowsSubtasks(currentUserId ?? userId)
+      ? boardDefaultShowsSubtasks(currentUserId as UserId | undefined ?? userId as UserId)
       : Promise.resolve(undefined);
     void showsSubtasksRead.catch((error) => {
       console.warn("[getBoardTasks] Subtask visibility read failed:", error instanceof Error ? error.message : String(error));
@@ -153,7 +154,7 @@ const getBoardTasks = async (
     };
     const tasksWithAgentStatus = await enrichTasks();
 
-    const scopedShowsSubtasks = (await showsSubtasksRead) ?? await boardDefaultShowsSubtasks(currentUserId ?? userId);
+    const scopedShowsSubtasks = (await showsSubtasksRead) ?? await boardDefaultShowsSubtasks(currentUserId as UserId | undefined ?? userId as UserId);
     const sanitizedProject = sanitizeProjectBoardFilters(project, currentUserId ?? userId, false, scopedShowsSubtasks);
     const { allViews = [], ...projectView } =
       sanitizedProject.project_view ?? {};

@@ -1,7 +1,9 @@
+import type { TaskId, UserId } from "@/lib/ids";
 import type { NextApiRequest, NextApiResponse } from "next";
 import prisma from "@/lib/prisma";
 import { canReadTaskNow } from "@/lib/access/canReadTaskNow";
 import { accountNotificationsBlocked } from "@/lib/auth/unverifiedEmailAccount";
+import { HTPR_11137_DIGEST_REMINDER_FIX_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { withQstashSignature } from "@/lib/qstash";
 import { sendEmail } from "@/lib/email/sendEmail";
 import { unsubscribeHeaders } from "@/lib/email/unsubscribe";
@@ -19,9 +21,11 @@ import {
   verbByType,
 } from "@/utils/controllers/notifications/digestEvents";
 import {
+  clearDigestFallback,
   clearDigestWindow,
   getDigestFallback,
   getLastDigestedAt,
+  releaseDigestWindow,
   setLastDigestedAt,
   type DigestJobBody,
 } from "@/utils/controllers/notifications/digest";
@@ -45,22 +49,25 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   }
 
   try {
+    const releaseFirst = await isFeatureEnabled(HTPR_11137_DIGEST_REMINDER_FIX_FLAG, userId);
+    if (releaseFirst) await releaseDigestWindow(userId, taskId, since);
+
     if (!(await canReadTaskNow(userId, taskId))) {
-      await clearDigestWindow(userId, taskId);
+      if (!releaseFirst) await clearDigestWindow(userId, taskId);
       return res
         .status(200)
         .json({ ok: true, sent: false, reason: "access revoked" });
     }
 
     if (await isTaskProjectMuted(userId, taskId)) {
-      await clearDigestWindow(userId, taskId);
+      if (!releaseFirst) await clearDigestWindow(userId, taskId);
       return res
         .status(200)
         .json({ ok: true, sent: false, reason: "board muted" });
     }
 
-    if (await accountNotificationsBlocked(userId)) {
-      await clearDigestWindow(userId, taskId);
+    if (await accountNotificationsBlocked(userId as UserId)) {
+      if (!releaseFirst) await clearDigestWindow(userId, taskId);
       return res
         .status(200)
         .json({ ok: true, sent: false, reason: "unverified account" });
@@ -112,25 +119,25 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
     if (notifications.length === 0) {
       const everExisted = await prisma.notification.count({
-        where: { userId, taskId, createdAt: { gt: effectiveSince } },
+        where: { userId, taskId, createdAt: { gt: releaseFirst ? jobSince : effectiveSince } },
       });
 
       if (everExisted > 0) {
-        await clearDigestWindow(userId, taskId);
+        if (!releaseFirst) await clearDigestWindow(userId, taskId);
         return res
           .status(200)
           .json({ ok: true, sent: false, reason: "all read" });
       }
 
-      const sentFallback = await sendFallback(userId, taskId);
-      await clearDigestWindow(userId, taskId);
+      const sentFallback = await sendFallback(userId, taskId, releaseFirst ? since : undefined);
+      if (!releaseFirst) await clearDigestWindow(userId, taskId);
       return res
         .status(200)
         .json({ ok: true, sent: sentFallback, reason: "no notification row" });
     }
 
     if (!recipient?.email || !recipient.UserSetting || !task) {
-      await clearDigestWindow(userId, taskId);
+      if (!releaseFirst) await clearDigestWindow(userId, taskId);
       return res
         .status(200)
         .json({ ok: false, reason: "recipient or task missing" });
@@ -154,7 +161,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     );
 
     if (events.length === 0) {
-      await clearDigestWindow(userId, taskId);
+      if (!releaseFirst) await clearDigestWindow(userId, taskId);
       return res
         .status(200)
         .json({ ok: true, sent: false, reason: "no opted-in events" });
@@ -171,25 +178,25 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     await sendEmail({
       to: recipient.email,
       from: "Hypertask <notifications@hypertask.ai>",
-      replyTo: createNotificationReplyAddress(taskId, userId),
+      replyTo: createNotificationReplyAddress(taskId as TaskId, userId as UserId),
       subject,
       html,
-      headers: unsubscribeHeaders(userId, recipient.email),
+      headers: unsubscribeHeaders(userId as UserId, recipient.email),
     });
 
     const newest = notifications[notifications.length - 1].createdAt;
-    await setLastDigestedAt(userId, taskId, newest);
-    await clearDigestWindow(userId, taskId);
+    const watermarkSaved = await setLastDigestedAt(userId, taskId, newest);
+    if (!releaseFirst) await clearDigestWindow(userId, taskId);
 
-    return res.status(200).json({ ok: true, sent: true, events: events.length });
+    return res.status(200).json({ ok: true, sent: true, events: events.length, watermarkSaved });
   } catch (error) {
     console.log("🤔 ~ notificationDigestQueue ~ error:", error);
     return res.status(500).json({ ok: false });
   }
 }
 
-async function sendFallback(userId: number, taskId: number): Promise<boolean> {
-  const fallback = await getDigestFallback(userId, taskId);
+async function sendFallback(userId: number, taskId: number, since?: string): Promise<boolean> {
+  const fallback = await getDigestFallback(userId, taskId, since);
   if (!fallback) return false;
 
   const body = fallback.body as unknown as INotificationBody;
@@ -210,11 +217,12 @@ async function sendFallback(userId: number, taskId: number): Promise<boolean> {
   await sendEmail({
     to: body.recipient,
     from: `${body.sender} <notifications@hypertask.ai>`.trim(),
-    replyTo: createNotificationReplyAddress(taskId, userId),
+    replyTo: createNotificationReplyAddress(taskId as TaskId, userId as UserId),
     subject,
     html,
-    headers: unsubscribeHeaders(userId, body.recipient),
+    headers: unsubscribeHeaders(userId as UserId, body.recipient),
   });
+  if (since) await clearDigestFallback(userId, taskId, since);
 
   return true;
 }

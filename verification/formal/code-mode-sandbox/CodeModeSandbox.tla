@@ -24,9 +24,9 @@ Names == CallerCatalog \cup CodeModeTools \cup OutsideTools
 
 Lookup == IF CatalogExcludesCode THEN CallerCatalog ELSE CallerCatalog \cup CodeModeTools
 
-VARIABLES mode, active, expired, calls, queue, dispatched, journal, returned, running
+VARIABLES mode, active, expired, calls, queue, dispatched, journal, returned, running, slots
 
-vars == <<mode, active, expired, calls, queue, dispatched, journal, returned, running>>
+vars == <<mode, active, expired, calls, queue, dispatched, journal, returned, running, slots>>
 
 Init == /\ mode \in ScriptModes
         /\ active = TRUE
@@ -37,6 +37,7 @@ Init == /\ mode \in ScriptModes
         /\ journal = <<>>
         /\ returned = <<>>
         /\ running = [c \in Callers |-> IF c = "owner" THEN 1 ELSE 0]
+        /\ slots = running
 
 closed == ~active \/ expired
 
@@ -55,7 +56,7 @@ Enqueue(t, late) == /\ calls < MaxSubmits
                     /\ calls' = calls + 1
                     /\ queue' = IF calls + 1 > MaxCalls THEN queue
                                 ELSE Append(queue, [tool |-> t, arrivedLate |-> late])
-                    /\ UNCHANGED <<mode, active, expired, dispatched, journal, returned, running>>
+                    /\ UNCHANGED <<mode, active, expired, dispatched, journal, returned, running, slots>>
 
 Submit(t) == /\ ~closed
              /\ Enqueue(t, FALSE)
@@ -68,14 +69,14 @@ Drop == /\ queue # <<>>
         /\ DeadlineGuard
         /\ closed
         /\ queue' = Tail(queue)
-        /\ UNCHANGED <<mode, active, expired, calls, dispatched, journal, returned, running>>
+        /\ UNCHANGED <<mode, active, expired, calls, dispatched, journal, returned, running, slots>>
 
 Refuse == /\ queue # <<>>
           /\ SlotFree
           /\ ~(DeadlineGuard /\ closed)
           /\ ~Permitted(Head(queue).tool)
           /\ queue' = Tail(queue)
-          /\ UNCHANGED <<mode, active, expired, calls, dispatched, journal, returned, running>>
+          /\ UNCHANGED <<mode, active, expired, calls, dispatched, journal, returned, running, slots>>
 
 Dispatch == /\ queue # <<>>
             /\ SlotFree
@@ -86,16 +87,16 @@ Dispatch == /\ queue # <<>>
                                                 outcome |-> "in_flight"])
             /\ journal' = Append(journal, [tool |-> Head(queue).tool, outcome |-> "in_flight"])
             /\ queue' = Tail(queue)
-            /\ UNCHANGED <<mode, active, expired, calls, returned, running>>
+            /\ UNCHANGED <<mode, active, expired, calls, returned, running, slots>>
 
 Complete == /\ \E i \in InFlight, o \in {"ok", "failed"} :
                  /\ dispatched' = [dispatched EXCEPT ![i].outcome = o]
                  /\ journal' = [journal EXCEPT ![i].outcome = o]
-            /\ UNCHANGED <<mode, active, expired, calls, queue, returned, running>>
+            /\ UNCHANGED <<mode, active, expired, calls, queue, returned, running, slots>>
 
 DeadlinePasses == /\ ~expired
                   /\ expired' = TRUE
-                  /\ UNCHANGED <<mode, active, calls, queue, dispatched, journal, returned, running>>
+                  /\ UNCHANGED <<mode, active, calls, queue, dispatched, journal, returned, running, slots>>
 
 TearDown == /\ active
             /\ active' = FALSE
@@ -104,20 +105,31 @@ TearDown == /\ active
                  /\ path = "result" => queue = <<>> /\ InFlight = {}
                  /\ returned' = IF path \in JournalExits THEN journal ELSE <<>>
             /\ running' = [running EXCEPT !["owner"] = @ - 1]
+            /\ slots' = [slots EXCEPT !["owner"] = @ - 1]
             /\ UNCHANGED <<mode, expired, calls, queue, dispatched, journal>>
 
 RunningTotal == Cardinality(UNION {{c} \X (1..running[c]) : c \in Callers})
 
 CanAdmit(c) == /\ RunningTotal < MaxScripts
-               /\ "callerCap" \in Guards => running[c] < MaxScriptsPerCaller
+               /\ "callerCap" \in Guards => slots[c] < MaxScriptsPerCaller
 
 Admit(c) == /\ CanAdmit(c)
             /\ running' = [running EXCEPT ![c] = @ + 1]
+            /\ slots' = [slots EXCEPT ![c] = @ + 1]
             /\ UNCHANGED <<mode, active, expired, calls, queue, dispatched, journal, returned>>
 
 Release(c) == /\ running[c] > IF c = "owner" /\ active THEN 1 ELSE 0
               /\ running' = [running EXCEPT ![c] = @ - 1]
+              /\ slots' = [slots EXCEPT ![c] = @ - 1]
               /\ UNCHANGED <<mode, active, expired, calls, queue, dispatched, journal, returned>>
+
+Crash(c) == /\ running[c] > IF c = "owner" /\ active THEN 1 ELSE 0
+            /\ running' = [running EXCEPT ![c] = @ - 1]
+            /\ UNCHANGED <<mode, active, expired, calls, queue, dispatched, journal, returned, slots>>
+
+SlotExpires(c) == /\ slots[c] > running[c]
+                  /\ slots' = [slots EXCEPT ![c] = @ - 1]
+                  /\ UNCHANGED <<mode, active, expired, calls, queue, dispatched, journal, returned, running>>
 
 Finished == /\ ~active
             /\ queue = <<>>
@@ -130,6 +142,8 @@ Next == \/ \E t \in Names : Submit(t)
         \/ DeadlinePasses \/ TearDown
         \/ \E c \in Callers : Admit(c)
         \/ \E c \in Callers : Release(c)
+        \/ \E c \in Callers : Crash(c)
+        \/ \E c \in Callers : SlotExpires(c)
         \/ Finished
 
 Spec == Init /\ [][Next]_vars
@@ -157,6 +171,8 @@ JournalComplete == ~active => /\ Len(returned) = Len(dispatched)
 
 PerCallerConcurrencyBound == \A c \in Callers : running[c] <= MaxScriptsPerCaller
 
-OtherCallerNotStarved == \A c \in Callers : running[c] = 0 => CanAdmit(c)
+OtherCallerNotStarved == \A c \in Callers : slots[c] = 0 => CanAdmit(c)
+
+SlotsCoverRunning == \A c \in Callers : running[c] <= slots[c]
 
 =============================================================================

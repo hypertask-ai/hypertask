@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import type { AgentId, ProjectId, SectionId, TaskId, UserId } from "../src/lib/ids";
 import {
   CORE_SMOKE_AGENT_NAME,
   CORE_SMOKE_TASK_TITLE,
@@ -21,13 +22,13 @@ import {
 } from "../src/lib/productionSmoke/lock";
 
 const fixture: CoreActionsFixture = {
-  projectId: 71,
-  taskId: 81,
-  baseSectionId: 91,
-  altSectionId: 92,
-  userId: 6,
+  projectId: 71 as ProjectId,
+  taskId: 81 as TaskId,
+  baseSectionId: 91 as SectionId,
+  altSectionId: 92 as SectionId,
+  userId: 6 as UserId,
   userDisplayName: "Smoke User",
-  agentId: "00000000-0000-4000-8000-000000000001",
+  agentId: "00000000-0000-4000-8000-000000000001" as AgentId,
   agentDisplayName: CORE_SMOKE_AGENT_NAME,
 };
 
@@ -44,7 +45,7 @@ test("the operations route admits only a user token with the exact fixture", () 
     true,
   );
   assert.equal(agent.ok ? null : agent.status, 403);
-  const emptyAgent = decideCoreSmokeAccess({ ...user, agentId: "" }, true);
+  const emptyAgent = decideCoreSmokeAccess({ ...user, agentId: "" as AgentId }, true);
   assert.equal(emptyAgent.ok ? null : emptyAgent.status, 403);
   const mismatch = decideCoreSmokeAccess(user, false);
   assert.equal(mismatch.ok ? null : mismatch.status, 409);

@@ -46,7 +46,8 @@ import {
   runTaskShortcutTail,
 } from "./kanbanTaskHelpers";
 import type { BlockerUser } from "./BlockerChip";
-import { splitAssignees } from "@/lib/assignees";
+import { type BrandedAssignees, splitAssignees } from "@/lib/assignees";
+import type { SectionId, TaskId } from "@/lib/ids";
 import { useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionContext";
 import type { DraggableProvided, DraggableStateSnapshot } from "@hello-pangea/dnd";
 
@@ -162,7 +163,7 @@ const TaskContent = ({
   const { addFollowerKanban, removeFollowerKanban } = useFollowerKanban();
 
   const { humanAssignees, agentAssignees } = useMemo(
-    () => splitAssignees(task.assignees),
+    () => splitAssignees(task.assignees as BrandedAssignees | undefined),
     [task.assignees],
   );
 
@@ -361,7 +362,7 @@ const TaskContent = ({
     if (
       handleBulkKeyDown(
         e,
-        task.id,
+        task.id as TaskId,
         Boolean(lastgPress.current),
       )
     ) {
@@ -654,7 +655,7 @@ const TaskContent = ({
       agentAssignees={agentAssignees}
       blockingUser={blockingUser}
       active={active || isActive}
-      selected={isBulkSelected(task.id)}
+      selected={isBulkSelected(task.id as TaskId)}
       hover={hover}
       hasDraft={hasDraft}
       isArchivedOnBoard={isArchivedOnBoard}
@@ -693,8 +694,8 @@ const TaskContent = ({
           : (_id, event) => {
               updateActiveItemAndItemInView(task);
               toggleTaskSelection(
-                task.id,
-                sectionId,
+                task.id as TaskId,
+                sectionId as SectionId,
                 Boolean(event?.shiftKey),
               );
             }

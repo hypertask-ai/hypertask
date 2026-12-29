@@ -1,4 +1,5 @@
-import type { ProjectId } from '@/lib/ids'
+import type { Project } from '@prisma/client'
+import { DATABASE_INT_MAX } from '@/lib/ids'
 import { RefusalError } from '@/lib/api/refusalError'
 
 export const LIST_FILTER_KEYS = [
@@ -218,7 +219,7 @@ export function parseNumericCursor(cursor?: string | null): number | null {
   const trimmed = cursor.trim()
   if (!/^\d+$/.test(trimmed)) return null
   const id = Number(trimmed)
-  return Number.isSafeInteger(id) && id > 0 ? id : null
+  return id > 0 && id <= DATABASE_INT_MAX ? id : null
 }
 
 function assertKnownFilters(filter: ListFilter): void {
@@ -549,7 +550,7 @@ export function applyCollectionQuery<T extends object>(
 
 export function taskUrlFromListItem(task: {
   ticketNumber?: string | null
-  projectId?: ProjectId | number | null
+  projectId?: Project['id'] | null
   uniqueIndex?: number | null
   url?: string
 }): string | undefined {
@@ -569,7 +570,7 @@ export type TaskLinkInfo = {
 
 export function taskLinkFromListItem(task: {
   ticketNumber?: string | null
-  projectId?: ProjectId | number | null
+  projectId?: Project['id'] | null
   uniqueIndex?: number | null
 }): TaskLinkInfo | undefined {
   const url = taskUrlFromListItem(task)
@@ -583,7 +584,7 @@ export function taskLinkFromListItem(task: {
 
 export function withTaskPresentation<T extends {
   ticketNumber?: string | null
-  projectId?: ProjectId | number | null
+  projectId?: Project['id'] | null
   uniqueIndex?: number | null
   url?: string
   link?: TaskLinkInfo

@@ -3,7 +3,7 @@ import type { FirstScreenSnapshot } from "@/lib/firstScreen/SurfaceContext";
 import type { ProjectId } from "@/lib/ids";
 import { groupInboxItemsByDate } from "./inboxDateGroups";
 
-type PlaylistTask = { projectId: ProjectId | number; uniqueIndex: number };
+type PlaylistTask = { projectId: ProjectId; uniqueIndex: number };
 
 type InboxSplitTab = { project: string };
 
@@ -78,7 +78,7 @@ export const pickInboxPlaylistSplit = (
 };
 
 export const inboxPlaylistHoldsTask = (
-  playlist: readonly PlaylistTask[] | null | undefined,
+  playlist: readonly ITasksPlaylist[] | null | undefined,
   task: PlaylistTask,
 ): boolean =>
   Boolean(

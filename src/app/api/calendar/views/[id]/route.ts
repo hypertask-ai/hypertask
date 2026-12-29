@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import type { UserId } from "@/lib/ids";
 import {
   calendarViewSelect,
   canAccessEveryCalendarProject,
@@ -33,10 +34,24 @@ export async function PATCH(
     }
 
     const { id } = await props.params;
-    const existing = await prisma.calendar_View.findUnique({
-      where: { id },
-      select: calendarViewSelect,
-    });
+    let invalidJson = false;
+    let rawBody: unknown = null;
+    try {
+      rawBody = await request.json();
+    } catch {
+      invalidJson = true;
+    }
+    const parsed = bodySchema.safeParse(rawBody);
+    const sharesView = parsed.success && parsed.data.visibility === "Public";
+    const [existingRead, sharedAccessRead] = await Promise.allSettled([
+      prisma.calendar_View.findUnique({
+        where: { id },
+        select: calendarViewSelect,
+      }),
+      sharesView ? getAccessibleCalendarProjectIds(session.userId as UserId) : null,
+    ]);
+    if (existingRead.status === "rejected") throw existingRead.reason;
+    const existing = existingRead.value;
     if (!existing) {
       return NextResponse.json(
         { success: false, error: "Calendar view not found" },
@@ -50,18 +65,12 @@ export async function PATCH(
       );
     }
 
-    let invalidJson = false;
-    const rawBody = await request.json().catch(() => {
-      invalidJson = true;
-      return null;
-    });
     if (invalidJson) {
       return NextResponse.json(
         { success: false, error: "Invalid JSON" },
         { status: 400 },
       );
     }
-    const parsed = bodySchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: "Invalid calendar view update" },
@@ -79,8 +88,10 @@ export async function PATCH(
           { status: 400 },
         );
       }
+      if (sharedAccessRead.status === "rejected") throw sharedAccessRead.reason;
       const accessibleProjectIds = new Set(
-        await getAccessibleCalendarProjectIds(session.userId),
+        sharedAccessRead.value ??
+          (await getAccessibleCalendarProjectIds(session.userId as UserId)),
       );
       if (
         !canAccessEveryCalendarProject(nextProjectIds, accessibleProjectIds)

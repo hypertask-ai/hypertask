@@ -1,12 +1,12 @@
 import type { ProjectId, TaskId } from "@/lib/ids";
 
 export interface IcsTask {
-  id: TaskId | number;
+  id: TaskId;
   uniqueIndex: number;
   ticketNumber: string | null;
   title: string;
   section: string;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   dueDate: Date;
 }
 

@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from '@/lib/ids';
 import type { Prisma } from '@prisma/client';
 import { withAgentScopeRequest, prepareAgentScope, agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
@@ -31,7 +32,7 @@ const handler: NextApiHandler = async (req, res) => {
     const agentId = typeof requestedAgentId === "string" ? requestedAgentId : null;
     await prepareAgentScope(session.userId, agentId);
     if (agentId && agentScopeEnforced()) {
-      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId, bodyAgentId: requestedAgentId });
+      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId as AgentId | undefined, bodyAgentId: requestedAgentId });
       if (!actingAgent.ok) return res.status(actingAgent.status).json({ message: actingAgent.message });
       if (!(await userCanAccessTask(session.userId, taskId, agentId, session.teamScope))) {
         return res.status(403).json({ message: "Forbidden" });
@@ -39,7 +40,7 @@ const handler: NextApiHandler = async (req, res) => {
     }
 
     const [user, agent] = await Promise.all([
-      loadSessionUserRecord(session.userId),
+      loadSessionUserRecord(session.userId as UserId),
       agentId
         ? prisma.agent.findUnique({
             where: { id: agentId },
@@ -137,8 +138,8 @@ const handler: NextApiHandler = async (req, res) => {
     });
     return res.status(result.status).json(result.body);
   } catch (error) {
-    console.error("[priority/setPriority] request failed");
-    return res.status(400).json({ message: JSON.stringify(error) });
+    console.error("[priority/setPriority] request failed", error instanceof Error ? error.name : "unknown");
+    return res.status(500).json({ message: "Internal server error" });
   }
 };
 

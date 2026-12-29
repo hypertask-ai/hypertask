@@ -55,9 +55,9 @@ export async function runUpstashCommandCheck(input: {
   readSample: () => Promise<string | null>;
   writeSample: (value: string) => Promise<void>;
   claim: () => Promise<boolean>;
-  findTicket: (marker: string) => Promise<TaskId | number | null>;
-  createTicket: (ticket: { title: string; description: string; priorityIndex: number }) => Promise<TaskId | number>;
-}): Promise<{ commands: number | null; filed: boolean; taskId: TaskId | number | null; error?: "unreadable" }> {
+  findTicket: (marker: string) => Promise<TaskId | null>;
+  createTicket: (ticket: { title: string; description: string; priorityIndex: number }) => Promise<TaskId>;
+}): Promise<{ commands: number | null; filed: boolean; taskId: TaskId | null; error?: "unreadable" }> {
   const total = readCommandTotal(input.info);
   if (total === null) return { commands: null, filed: false, taskId: null, error: "unreadable" };
   const previous = parseSample(await input.readSample());
@@ -86,7 +86,7 @@ export async function runUpstashCommandCheck(input: {
   }
   const decision = nextCommandSample(previous, total, input.now);
   let filed = false;
-  let taskId: TaskId | number | null = null;
+  let taskId: TaskId | null = null;
   let sampleReady = !decision.alert;
   if (decision.alert && decision.commands !== null) {
     if (await input.claim()) {
@@ -109,9 +109,9 @@ export async function runUpstashCommandCheck(input: {
 }
 
 async function fileAlarm(input: {
-  findTicket: (marker: string) => Promise<TaskId | number | null>;
-  createTicket: (ticket: { title: string; description: string; priorityIndex: number }) => Promise<TaskId | number>;
-}, commands: number, at: number): Promise<{ filed: boolean; taskId: TaskId | number | null }> {
+  findTicket: (marker: string) => Promise<TaskId | null>;
+  createTicket: (ticket: { title: string; description: string; priorityIndex: number }) => Promise<TaskId>;
+}, commands: number, at: number): Promise<{ filed: boolean; taskId: TaskId | null }> {
   const day = upstashAlarmDay(at);
   const marker = upstashAlarmMarker(day);
   const existing = await input.findTicket(marker);

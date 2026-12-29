@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { HTPR_11112_COMMENT_DELETE_OWNERSHIP_FLAG, isFeatureEnabled } from "@/lib/flags";
@@ -13,7 +14,7 @@ import type { ToolContext } from "./context";
 
 export async function passesChatOwnershipCheck(comment: { creatorId: number | null }, userId: AuthedUser["id"]) {
   if (await isFeatureEnabled(HTPR_11112_COMMENT_DELETE_OWNERSHIP_FLAG, userId)) return true;
-  return canDeleteComment(comment, userId);
+  return canDeleteComment(comment, userId as UserId);
 }
 
 export function createDeleteCommentTool(context: ToolContext) {
@@ -50,7 +51,7 @@ export function createDeleteCommentTool(context: ToolContext) {
         if (!comment.task) {
           return { success: false, error: "Comment is not attached to a task" };
         }
-        if (!userHasProjectAccess(comment.task.project, user.id)) {
+        if (!userHasProjectAccess(comment.task.project, user.id as UserId)) {
           return {
             success: false,
             error: "Permission denied",

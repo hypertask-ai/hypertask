@@ -3,11 +3,16 @@ import prisma from "@/lib/prisma";
 import type { ShippedTicket } from "./entries";
 import { RELEASE_SECTION_TITLES, toShippedTickets, type ReleaseEventRow } from "./selection";
 
-export async function announcedTicketIds(exclude: readonly number[] = []): Promise<Set<number>> {
-  const rows = await prisma.announcments.findMany({
-    ...(exclude.length ? { where: { id: { notIn: [...exclude] } } } : {}),
-    select: { body: true },
-  });
+export async function announcedTicketIds(
+  exclude: readonly number[] = [],
+  loaded?: readonly { id: number; body: unknown }[],
+): Promise<Set<number>> {
+  const rows: readonly { body: unknown }[] =
+    loaded?.filter((row) => !exclude.includes(row.id)) ??
+    (await prisma.announcments.findMany({
+      ...(exclude.length ? { where: { id: { notIn: [...exclude] } } } : {}),
+      select: { body: true },
+    }));
   const ids = new Set<number>();
   for (const row of rows) {
     const ticketIds = (row.body as { digest?: { ticketIds?: unknown } } | null)?.digest
@@ -50,7 +55,7 @@ function toRows(
 }
 
 export async function selectShippedTickets(
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   since: Date,
   until: Date,
   announced: ReadonlySet<number> = new Set(),

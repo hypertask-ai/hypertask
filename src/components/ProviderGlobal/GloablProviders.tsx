@@ -1,7 +1,7 @@
 
 "use client";
 import { useAiChatAutoOpen } from "@/hooks/General/useAiChatAutoOpen";
-import { HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG, HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
+import { HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
 import { rememberSwitchConfirmation, useAccountSwitchShortcut } from "@/hooks/General/useAccountSwitchShortcut";
 import { type CSSProperties, lazy, ReactNode, Suspense, useCallback, useEffect, useRef, useState, useContext } from "react";
 import { Toaster } from "react-hot-toast";
@@ -69,6 +69,7 @@ import { usePageLoadReservations } from "@/hooks/General/usePageLoadReservations
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
 import { useGlobalUIState } from "./useGlobalUIState";
 import { useSettingsNavigation } from "@/components/Modals/Settings/settingsNavigation";
+import type { ProjectId, UserId } from "@/lib/ids";
 import {
   getLearnTutorialStorageKey,
   LEARN_TUTORIAL_STORAGE_KEY,
@@ -215,15 +216,15 @@ export default function GlobalProvider({
   authenticatedUserId,
 }: {
   children: ReactNode;
-  authenticatedUserId: number | null;
+  authenticatedUserId: UserId | null;
 }) {
   useMobileToastAutoDismiss();
   useMobileToastAutoDismiss(SINGLE_UNDO_TOASTER_ID);
-  useAccountSwitchShortcut(authenticatedUserId !== null, useFlag(HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG) ? rememberSwitchConfirmation : undefined);
+  useAccountSwitchShortcut(authenticatedUserId !== null, rememberSwitchConfirmation);
   const isApple = useDeviceContext();
   const mbl = useContext(MobileViewContext);
   const pathname = useShownPath(usePathname());
-  const firstScreen = useFirstScreenSurface(authenticatedUserId);
+  const firstScreen = useFirstScreenSurface(authenticatedUserId as UserId | null);
   const routeOwnsMobileChrome = Boolean(firstScreen);
   const ticketBarShown = useTicketBarShown();
   let boardShortcutLookup = boardFromFreshList;
@@ -373,12 +374,12 @@ export default function GlobalProvider({
     showAiChatInterface;
   useEffect(() => {
     if (!isTaskDetailPage) return;
-    void Promise.all([loadChatRuntime(), loadAIChatLayout()]).catch(() => {});
+    void Promise.all([loadChatRuntime(), loadAIChatLayout()]).catch(() => console.warn("[GlobalProviders] Could not preload AI chat"));
   }, [isTaskDetailPage]);
   useEffect(() => {
     if (!currentUser?.id) return;
     window.sessionStorage.removeItem(
-      getLearnTutorialStorageKey(currentUser.id),
+      getLearnTutorialStorageKey(currentUser.id as UserId),
     );
     window.sessionStorage.removeItem(LEARN_TUTORIAL_STORAGE_KEY);
     delete document.documentElement.dataset.learnTutorial;
@@ -532,7 +533,7 @@ export default function GlobalProvider({
           globalAPIHandlers.getAllProjectsMinimal("ExtraMinimal"),
       );
       if (boardId) {
-        markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: boardId });
+        markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: boardId as ProjectId });
         goToProjectShortcut(boardId, true);
       } else {
         router.push("/project");
@@ -582,7 +583,7 @@ export default function GlobalProvider({
         );
         if (index >= 0 && currentProjectIndex !== index) {
           setCurrentProjectIndex(index);
-          markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: favorites[index].project.id });
+          markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: favorites[index].project.id as ProjectId });
           goToProjectShortcut(favorites[index].project.id, true);
         }
         return;

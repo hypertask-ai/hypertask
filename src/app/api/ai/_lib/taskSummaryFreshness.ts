@@ -9,13 +9,13 @@ const VIEW_REFRESH_DELAY_SECONDS = 5;
 const COMPARE_AND_DELETE_SCRIPT =
   'if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) end return 0';
 
-const staleMarkerKey = (taskId: TaskId | number) => `ai-summary:stale:${taskId}`;
-const viewRefreshLockKey = (taskId: TaskId | number) => `ai-summary:view-refresh:${taskId}`;
-const viewRefreshJobId = (taskId: TaskId | number) => `ai-summary-view-for-taskId:${taskId}`;
+const staleMarkerKey = (taskId: TaskId) => `ai-summary:stale:${taskId}`;
+const viewRefreshLockKey = (taskId: TaskId) => `ai-summary:view-refresh:${taskId}`;
+const viewRefreshJobId = (taskId: TaskId) => `ai-summary-view-for-taskId:${taskId}`;
 
 export type SummaryOnViewDecision = "off" | "fresh" | "coalesced" | "scheduled" | "unavailable";
 
-export async function taskSummaryOnViewEnabled(userId: UserId | number | null | undefined) {
+export async function taskSummaryOnViewEnabled(userId: UserId | null | undefined) {
   if (!userId) return false;
   try {
     return true;
@@ -25,7 +25,7 @@ export async function taskSummaryOnViewEnabled(userId: UserId | number | null | 
   }
 }
 
-export async function markTaskSummaryStale(taskId: TaskId | number): Promise<boolean> {
+export async function markTaskSummaryStale(taskId: TaskId): Promise<boolean> {
   try {
     const redis = await getRedis();
     const version = await redis.incr(staleMarkerKey(taskId));
@@ -36,7 +36,7 @@ export async function markTaskSummaryStale(taskId: TaskId | number): Promise<boo
   }
 }
 
-export async function markTaskSummariesStale(taskIds: (TaskId | number)[]): Promise<number> {
+export async function markTaskSummariesStale(taskIds: TaskId[]): Promise<number> {
   if (taskIds.length === 0) return 0;
   try {
     const redis = await getRedis();
@@ -51,7 +51,7 @@ export async function markTaskSummariesStale(taskIds: (TaskId | number)[]): Prom
 }
 
 export async function readTaskSummaryStaleMarker(
-  taskId: TaskId | number,
+  taskId: TaskId,
 ): Promise<string | null> {
   try {
     const redis = await getRedis();
@@ -62,7 +62,7 @@ export async function readTaskSummaryStaleMarker(
   }
 }
 
-export async function clearTaskSummaryStaleMarker(taskId: TaskId | number, marker: string | null): Promise<void> {
+export async function clearTaskSummaryStaleMarker(taskId: TaskId, marker: string | null): Promise<void> {
   if (!marker) return;
   try {
     const redis = await getRedis();
@@ -72,11 +72,11 @@ export async function clearTaskSummaryStaleMarker(taskId: TaskId | number, marke
   }
 }
 
-export async function resolveTaskSummaryOwner(taskId: TaskId | number): Promise<UserId | number | null> {
+export async function resolveTaskSummaryOwner(taskId: TaskId): Promise<UserId | null> {
   try {
     const { default: prisma } = await import("@/lib/prisma");
     const task = await prisma.task.findFirst({ where: { id: taskId }, select: { userId: true, status: true } });
-    if (task && task.status !== "Deleted") return task.userId;
+    if (task && task.status !== "Deleted") return task.userId as UserId;
     await clearTaskSummaryStaleMarker(taskId, await readTaskSummaryStaleMarker(taskId));
     return null;
   } catch (error) {
@@ -86,8 +86,8 @@ export async function resolveTaskSummaryOwner(taskId: TaskId | number): Promise<
 }
 
 export async function requestTaskSummaryRefreshOnView(args: {
-  taskId: TaskId | number;
-  ownerUserId?: UserId | number | null;
+  taskId: TaskId;
+  ownerUserId?: UserId | null;
 }): Promise<SummaryOnViewDecision> {
   const enabled = await taskSummaryOnViewEnabled(args.ownerUserId);
   if (!enabled) return "off";

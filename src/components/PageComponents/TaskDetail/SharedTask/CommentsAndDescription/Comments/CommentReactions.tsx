@@ -1,3 +1,4 @@
+import type { CommentId } from "@/lib/ids";
 import styles from "@/styles/tiptap.module.scss";
 import { useCommentsContext } from "@/lib/contexts/CommentsContext";
 import { currentUserAtom } from "@/store";
@@ -28,7 +29,7 @@ const SharedCommentReactions = () => {
           (reaction, index) => (
             <>
               <EmojiComponent
-                commentId={parseInt(comment.id)}
+                commentId={parseInt(comment.id) as CommentId}
                 currentUser={currentUser}
                 initialCount={reaction.count}
                 reaction={reaction}
@@ -58,7 +59,7 @@ const SharedCommentReactions = () => {
           (reaction, index) => (
             <>
               <EmojiComponent
-                commentId={parseInt(comment.id)}
+                commentId={parseInt(comment.id) as CommentId}
                 currentUser={currentUser}
                 initialCount={reaction.count}
                 reaction={reaction}

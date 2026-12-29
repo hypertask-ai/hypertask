@@ -1,5 +1,5 @@
 import { agentIdSchema, userIdSchema } from "@/lib/identity"
-import type { AgentId, UserId } from "@/lib/ids";
+import type { AgentId, TeamId, UserId } from "@/lib/ids";
 import {
   isVisibilityOnlyBody,
   setOwnedAgentVisibility,
@@ -54,8 +54,8 @@ type AgentPatchBody = {
 
 export const agentLifecycleDeps: AgentLifecycleDeps = {
   mintToken: (userId, email, agentId, teamScope) =>
-    createMcpToken(userId, email, undefined, agentId, teamScope),
-  clearRuntime: (agentId) => clearAgentRuntimeSnapshot(agentId),
+    createMcpToken(userId as number as UserId, email, undefined, agentId as string as AgentId, teamScope),
+  clearRuntime: (agentId) => clearAgentRuntimeSnapshot(agentId as string as AgentId),
   credentialFields: (token) => agentTokenCredentialFields(token),
   resolveTeamScope: (userId, agent) => resolveAgentTeamScope(userId, agent),
 }
@@ -133,7 +133,7 @@ export async function handleArchiveAgentRequest(
   }
 
   const agentScope = ctx.management?.teamId
-    ? agentWithinTeamWhere(ctx.management.teamId)
+    ? agentWithinTeamWhere(ctx.management.teamId as TeamId)
     : {}
 
   try {
@@ -206,7 +206,7 @@ export async function handlePatchAgentRequest(
   }
 
   const agentScope = ctx.management?.teamId
-    ? agentWithinTeamWhere(ctx.management.teamId)
+    ? agentWithinTeamWhere(ctx.management.teamId as TeamId)
     : {}
 
   let body: AgentPatchBody
@@ -235,7 +235,7 @@ export async function handlePatchAgentRequest(
           { status: 403 }
         )
       }
-      return updateOwnAgentProfile(ownerId, agentId, body)
+      return updateOwnAgentProfile(ownerId as UserId, agentId as AgentId, body)
     }
   }
 
@@ -268,7 +268,7 @@ export async function handlePatchAgentRequest(
       const selfJoin = ctx.agentId === agentId &&
         input.addProjectIds.length > 0 &&
         input.removeProjectIds.length === 0
-      const delegationError = selfJoin ? null : await checkAgentBoardDelegation(ctx, agentId, {
+      const delegationError = selfJoin ? null : await checkAgentBoardDelegation(ctx, agentId as AgentId, {
         addProjectIds: input.addProjectIds,
         removeProjectIds: input.removeProjectIds,
       })
@@ -276,10 +276,10 @@ export async function handlePatchAgentRequest(
       const result = await updateOwnedAgentBoards(
         prisma as unknown as AgentBoardUpdateDatabase,
         (id, userId, db) => getAccessibleAgentBoard(id, userId, selfJoin ? null : ctx.agentId, ctx.teamScope, db),
-        ctx.user.id,
+        ctx.user.id as UserId,
         input,
-        ctx.teamScope?.teamId ?? ctx.management?.teamId,
-        selfJoin ? undefined : ctx.agentId ?? undefined,
+        ctx.teamScope?.teamId as TeamId | undefined ?? ctx.management?.teamId as TeamId | undefined,
+        selfJoin ? undefined : ctx.agentId as AgentId | null ?? undefined,
         selfJoin,
       )
       if (ctx.agentId) {
@@ -346,8 +346,8 @@ export async function handlePatchAgentRequest(
       )
     }
     const result = await setOwnedAgentVisibility(
-      agentId,
-      ctx.user.id,
+      agentId as AgentId,
+      ctx.user.id as UserId,
       body.visibility,
       agentScope
     )
@@ -490,8 +490,8 @@ function describe(agent: AgentLifecycleRecord) {
 }
 
 async function updateOwnAgentProfile(
-  userId: UserId | number,
-  agentId: AgentId | string,
+  userId: UserId,
+  agentId: AgentId,
   body: AgentPatchBody
 ): Promise<NextResponse> {
   const data: { displayName?: string; photoURL?: string } = {}

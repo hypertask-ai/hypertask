@@ -113,18 +113,18 @@ test("member and owner lookup joins with slim owner and member ids", async () =>
 });
 test("team members list joins member rows without changing team or user reads", async () => {
   const calls = { team: [], memberTeam: [], user: [] };
-  const handler = load("src/pages/api/members/getAllTeamMembers.ts", {
+  const { GET } = load("src/app/api/members/getAllTeamMembers/route.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6 }) },
-    "@/lib/auth/desktopCliTokenUser": { logDesktopCliResponse: () => {} },
+    "@/lib/auth/desktopCliTokenUser": { logDesktopCliAuthorization: () => {} },
     "@/utils/controllers/teams/hasTeamMembershipAccess": { hasTeamMembershipAccess: async () => true },
     "@/lib/prisma": { default: {
       team: { findUnique: async (args) => { calls.team.push(args); return { googleAccount: { userId: 1 } }; } },
       member_Team: { findMany: async (args) => { calls.memberTeam.push(args); return [{ user: { id: 2, displayName: "Member" } }]; } },
       user: { findUnique: async (args) => { calls.user.push(args); return { id: 1, displayName: "Owner" }; } },
     } },
-  }).default;
-  const { res, result } = response();
-  await handler({ method: "GET", headers: {}, query: { teamId: "team-1" } }, res);
-  assert.equal(result.statusCode, 200); assert.equal(calls.memberTeam.length, 1); assert.equal(calls.memberTeam[0].relationLoadStrategy, "join");
+  });
+  const reply = await GET(new Request("https://example.invalid/api/members/getAllTeamMembers?teamId=team-1"));
+  assert.deepEqual(await reply.json(), { owner: { id: 1, displayName: "Owner" }, members: [{ id: 2, displayName: "Member" }] });
+  assert.equal(reply.status, 200); assert.equal(calls.memberTeam.length, 1); assert.equal(calls.memberTeam[0].relationLoadStrategy, "join");
   assert.equal(Object.hasOwn(calls.team[0], "relationLoadStrategy"), false); assert.equal(Object.hasOwn(calls.user[0], "relationLoadStrategy"), false);
 });

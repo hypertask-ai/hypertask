@@ -2,6 +2,7 @@
 import Unauthorized from "../unauthorized/page";
 import { createBoardReadinessRouteEntryId, flushBoardReadinessTrace, markBoardNetworkQueryPublished } from "@/lib/analytics/boardReadinessPhases";
 import { boardSwitchIntentHoldsAddressRepair } from "@/lib/analytics/boardSwitchLatency";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { useLandingSection } from "./LandingPageSection";
 import type { SectionCompProps } from "./LandingPageSection";
 import FirstScreenMobileChrome from "@/components/Global/FirstScreenMobileChrome";
@@ -21,7 +22,7 @@ import { CommandMode } from "@/models/enums";
 import { showCommandsAtom, currentProjectAtom, boardLayoutAtom, boardLayoutPreferenceAtom, aiChatAutoOpenSuppressedAtom } from "@/store";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { ActiveBoardPayloadUnavailableError, PROJECTS_ALL_QUERY_KEY, purgeRevokedBoardTaskQueries, isRevocationStillActiveBoard, normalizeRequestedProjectId, type ProjectsAuthorizationContext, revokeBoardAccess, useGetAllBoards } from "@/hooks/Homepage/useGetBoards";
 import { useGetNotificationCount } from "@/hooks/Inbox/useGetNotifications";
 import { useQueryClient } from "@tanstack/react-query";
@@ -42,6 +43,7 @@ import { getBoardSyncPilotEnabled } from "@/lib/boardSync/pilot";
 import { useBoardPayloadHydration, useLandingStartupEffects } from "@/lib/boardStartup/landingBoardEffects";
 import { useBoardStartup } from "@/lib/contexts/boardStartupContext";
 import { getNextRouterAwareHistoryState } from "@/lib/navigation/nextHistoryState";
+import { addressNamesAnotherBoard, useBoardSearchParams } from "@/lib/navigation/useBoardSearchParams";
 import { shouldReleaseSecondaryStartupOnBoardRequest } from "@/lib/boardStartup/secondaryRequests";
 import { clearRevokedBoardMarker, clearRevokedBoardReadModel } from "@/lib/localReadModels/clear";
 
@@ -51,7 +53,7 @@ const setRouteCurrentProject = useSetRecoilState(currentProjectAtom)
 const router = useRouter()
 const { releaseSecondaryStartup, secondaryStartupEnabled } = useBoardStartup();
 const isMblForChat = useContext(MobileViewContext)
-const searchParams = useSearchParams()
+const searchParams = useBoardSearchParams()
 const routedProjectId = normalizeRequestedProjectId(searchParams?.get("id"))
 const slugs = routedProjectId !== null ? String(routedProjectId) : slugsProp
 const pilotParameter = searchParams?.get("local_db")
@@ -62,7 +64,7 @@ const [surfaceInitializedFor, setSurfaceInitializedFor] = useState<string | null
 const surfaceResolutionRef = useRef<SurfaceResolution | null>(null)
 const pendingProgrammaticSurfaceRef = useRef<"board" | "table" | null>(null)
 const requestedProjectId = normalizeRequestedProjectId(slugs)
-const document = getBoardDocument(useFirstScreenSurface(user.id), user.id, requestedProjectId);
+const document = getBoardDocument(useFirstScreenSurface(user.id as UserId), user.id as UserId, requestedProjectId);
 const isGuest = isGuestUser(user);
 const boardAccessKey = `${user.id}:${requestedProjectId ?? "none"}`
 const readinessRouteEntryId = useMemo(() => createBoardReadinessRouteEntryId(), [boardAccessKey])
@@ -134,7 +136,7 @@ const boardRevocationRef = useRef<{
 const revokeActiveBoard = useCallback(
   (
     accountId: number,
-    projectId: number,
+    projectId: ProjectId,
     authorization: ProjectsAuthorizationContext,
   ) => {
     const revocationKey = `${accountId}:${projectId}`
@@ -170,7 +172,7 @@ const revokeActiveBoard = useCallback(
           boardRevocationRef.current = null
         }
       })
-      .catch(() => undefined)
+      .catch(() => console.warn("[LandingPage] Could not finish revoking board access"))
     return promise
   },
   [cancelPreparedLocalPublication, queryClient, router],
@@ -354,7 +356,7 @@ const {
           refetchType: "active",
         }),
       )
-      .catch(() => undefined)
+      .catch(() => console.warn("[LandingPage] Could not refresh the board switcher"))
     latestBoardAuthorizationProofRef.current =
       !pilotExplicitlyDisabled
         ? authorizationProof
@@ -471,7 +473,7 @@ useLandingSurfaceReconciliation(context)
 useEffect(() => {
   if (searchParams?.get("welcome_ai") !== "1" || welcomeAiHandledRef.current) return;
   const projectId = Number(searchParams.get("id") || slugs || 0);
-  if (projectId > 0) markSidebarOnboardingWelcome(projectId);
+  if (projectId > 0) markSidebarOnboardingWelcome(projectId as ProjectId);
   welcomeAiHandledRef.current = true;
   setAiChatAutoOpenSuppressed(false);
   setAiChatExplicitOpenAt(Date.now());
@@ -481,7 +483,8 @@ useEffect(() => {
 useEffect(() => {
   if (!searchParams || !slugs || surfaceInitializedFor !== surfaceInitializationKey) return;
   if (window.location.pathname.startsWith("/detail/") && window.history.state?.cachedTaskDetail) return;
-  if (boardSwitchIntentHoldsAddressRepair(Number(slugs))) return;
+  if (boardSwitchIntentHoldsAddressRepair(Number(slugs) as ProjectId)) return;
+  if (addressNamesAnotherBoard(window.location, slugs)) return;
   const currentProject = data?.updatedProjects?.[projectIndex]
   const allViews = currentProject?.project_view?.allViews
   const viewMetadataReady = Boolean(currentProject && Array.isArray(allViews))
@@ -491,7 +494,7 @@ useEffect(() => {
   let shouldReplaceUrl = false;
 
   if (params.get("welcome_ai") === "1") {
-    markSidebarOnboardingWelcome(currentProject.id);
+    markSidebarOnboardingWelcome(currentProject.id as ProjectId);
     if (!welcomeAiHandledRef.current) { welcomeAiHandledRef.current = true; setAiChatAutoOpenSuppressed(false); setAiChatExplicitOpenAt(Date.now()); setShowAiChatInterface(true); }
   }
 

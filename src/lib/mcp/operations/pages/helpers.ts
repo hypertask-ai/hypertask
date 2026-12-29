@@ -1,7 +1,7 @@
 import type { McpAuthContext } from '@/lib/mcp/auth'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { validateProjectAccess } from '@/lib/mcp/tasks/services'
-import type { ProjectId } from '@/lib/ids'
+import { DATABASE_INT_MAX, type ProjectId, type AgentId, type UserId } from '@/lib/ids'
 
 export type PageIdentifier =
   | { id: number; publicId?: never }
@@ -12,7 +12,7 @@ export function isRequestBody(value: unknown): value is Record<string, unknown> 
 }
 
 export function parsePositiveInteger(value: unknown): number | null {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0 || value > DATABASE_INT_MAX) {
     return null
   }
 
@@ -28,11 +28,11 @@ export function parsePageIdentifier(value: unknown): PageIdentifier | null {
   if (typeof value !== 'string') return null
 
   const identifier = value.trim()
-  if (!identifier) return null
+  if (!identifier || identifier.includes('\0')) return null
 
   if (/^\d+$/.test(identifier)) {
-    const id = Number(identifier)
-    return Number.isSafeInteger(id) && id > 0 ? { id } : null
+    const id = parsePositiveInteger(Number(identifier))
+    return id === null ? null : { id }
   }
 
   return { publicId: identifier }
@@ -113,13 +113,13 @@ export function resolvePageIdentifierAlias(
 }
 
 export async function canAccessProject(
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   ctx: McpAuthContext
 ): Promise<boolean> {
   const projectCheck = await validateProjectAccess(
     projectId,
-    ctx.user.id,
-    ctx.agentId, ctx.teamScope
+    ctx.user.id as UserId,
+    ctx.agentId as AgentId | null, ctx.teamScope
   )
 
   return projectCheck.error === null

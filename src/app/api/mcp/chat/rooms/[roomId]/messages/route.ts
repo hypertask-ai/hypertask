@@ -3,7 +3,6 @@ import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
-import type { Agent } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -13,7 +12,7 @@ import {
   createAgentRoomReply,
   listAgentRoom,
 } from "@/lib/agents/roomService";
-import type { AgentId, ProjectId } from "@/lib/ids";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,7 +29,7 @@ async function roomAgent(
   roomId: string,
 ): Promise<
   | { response: NextResponse; agentId: null }
-  | { response: null; agentId: AgentId | Agent["id"]; ctx: McpAuthContext; projectId: ProjectId | number; principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal }
+  | { response: null; agentId: AgentId; ctx: McpAuthContext; projectId: ProjectId; principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal }
 > {
   const rateLimited = await checkMcpRateLimit(request);
   if (rateLimited) return { response: rateLimited, agentId: null };
@@ -53,7 +52,7 @@ async function roomAgent(
       agentId: null,
     };
   }
-  const room = await loadAgentTokenRoom(roomId, ctx.agentId, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope });
+  const room = await loadAgentTokenRoom(roomId, ctx.agentId as AgentId, { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope });
   if (!room) {
     return {
       response: NextResponse.json(
@@ -63,7 +62,7 @@ async function roomAgent(
       agentId: null,
     };
   }
-  return { response: null, agentId: ctx.agentId, ctx, projectId: room.projectId, principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope } };
+  return { response: null, agentId: ctx.agentId, ctx, projectId: room.projectId as ProjectId, principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope } };
 }
 
 export async function GET(
@@ -109,7 +108,7 @@ export async function POST(
       async () => {
     const result = await createAgentRoomReply({
       roomId,
-      agentId: auth.agentId,
+      agentId: auth.agentId as AgentId,
       principal: auth.principal,
       text: body?.text ?? "",
       replyToMessageId: body?.replyToMessageId ?? "",

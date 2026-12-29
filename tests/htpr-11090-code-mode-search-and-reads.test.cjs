@@ -13,7 +13,7 @@ const options = { cache: new Map() }
 const load = (file) => loadModule(file, stubs, options)
 const { MCP_TOOLS } = load('src/lib/mcp-server/tools/index.ts')
 const { resolvePortableTools } = load('src/lib/mcp-server/listQueryContract.ts')
-const { selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
+const { CALLER_CATALOG_OPTIONS, selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
 const { executeToolResult } = load('src/lib/mcp-server/tool-response.ts')
 const { appendCodeModeTools } = load('src/lib/mcp-server/code-mode.ts')
 const { CODE_SEARCH_MAX_BYTES, searchCodeCatalog } = load('src/lib/mcp-server/code-search.ts')
@@ -30,7 +30,7 @@ const tools = selectMcpTools(resolvePortableTools(MCP_TOOLS).map((tool) => ({
     calls.push(args)
     return JSON.stringify({ success: true, tasks: upstream.slice(0, args.limit) })
   },
-})), true, {}, ...Array(10).fill(true))
+})), true, {}, CALLER_CATALOG_OPTIONS)
 const catalog = tools.filter((tool) => !tool.hidden)
 const search = (query, limit = 10) => searchCodeCatalog(catalog, query, limit)
 const listTasks = async (args) => {

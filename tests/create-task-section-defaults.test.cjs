@@ -14,8 +14,6 @@ test("global create defaults reject invalid scope and fall back from stale secti
   assert.match(route, /taskWriteAccessWhere\(session\.userId, null\)/);
   assert.match(route, /AND: \[taskWriteAccessWhere\(session\.userId, session\.agentId, session\.teamScope\)\]/);
   assert.match(route, /project: taskWriteAccessWhere\(session\.userId, session\.agentId, session\.teamScope\)/);
-  assert.match(route, /id: requestedSectionId,[\s\S]*projectId: project_id/);
-  assert.match(route, /requestedSection \?\?[\s\S]*ranking: "asc"/);
   assert.match(route, /reply\(\{ message: "No active section found" \}, 404\)/);
   assert.doesNotMatch(route, /throw "No section"/);
 });

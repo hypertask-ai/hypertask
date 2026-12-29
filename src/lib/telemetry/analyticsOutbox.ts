@@ -9,8 +9,8 @@ const LEASE_MS = 300000;
 
 type DeliveryResult = "delivered" | "failed" | "skipped";
 
-export async function isAnalyticsOutboxEnabled(userId: UserId | number): Promise<boolean> {
-  return await isActivationEligible(userId);
+export async function isAnalyticsOutboxEnabled(userId: UserId): Promise<boolean> {
+  return await isActivationEligible(userId as UserId);
 }
 
 export async function deliverAnalyticsOutbox(row: AnalyticsOutbox): Promise<DeliveryResult> {
@@ -18,7 +18,7 @@ export async function deliverAnalyticsOutbox(row: AnalyticsOutbox): Promise<Deli
   try {
     const client = postHogClient();
     if (!client) return "skipped";
-    const enabled = row.event === "$identify" || await isAnalyticsOutboxEnabled(row.userId);
+    const enabled = row.event === "$identify" || await isAnalyticsOutboxEnabled(row.userId as UserId);
     if (!enabled) {
       await prisma.analyticsOutbox.updateMany({
         where: { id: row.id, deliveredAt: null, nextAttemptAt: { lte: new Date() }, attempts: { lt: 10 } },

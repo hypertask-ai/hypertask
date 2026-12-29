@@ -14,6 +14,7 @@ import {
 } from '@/lib/mcp/idempotency/idempotencyStore'
 import prisma from '@/lib/prisma'
 import { logPersonal } from "@/utils/controllers/logs/quietPersonalLog"
+import type { AgentId, UserId } from '@/lib/ids'
 import { withAdoptedAgentMutationLease } from '@/lib/mcp/tasks/agentMutationLeaseAdoption'
 import {
   executeTaskUpdate,
@@ -91,7 +92,7 @@ export async function POST(request: NextRequest) {
   try {
     const result = await withAdoptedAgentMutationLease(
       prisma,
-      { agentId: ctx.agentId, userId: ctx.user.id },
+      { agentId: ctx.agentId as AgentId | null, userId: ctx.user.id as UserId },
       () =>
         executeTaskUpdate({
           request,
@@ -105,7 +106,7 @@ export async function POST(request: NextRequest) {
               clientIdempotencyKey,
               requestBodyForHashing,
               persistTaskUpdates,
-              ctx.teamScope != null ? ctx.agentId : undefined, ctx.teamScope
+              ctx.agentId, ctx.teamScope
             ) as Promise<UpdateTaskResponse>,
         })
     )

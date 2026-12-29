@@ -85,7 +85,8 @@ const AccountsSection = () => {
       }
       setFigmaConfigured(data.configured === true);
       setFigmaConnection(data.connection ?? null);
-    } catch {
+    } catch (error) {
+      console.warn("[AccountsSection] Could not load the Figma connection", { error });
       setFigmaError("Could not load the Figma connection");
     } finally {
       setFigmaLoading(false);
@@ -192,7 +193,8 @@ const AccountsSection = () => {
       }
       setFigmaConnection(null);
       toast.success("Figma disconnected");
-    } catch {
+    } catch (error) {
+      console.warn("[AccountsSection] Could not disconnect Figma", { error });
       setFigmaError("Could not disconnect Figma");
     } finally {
       setFigmaDisconnecting(false);

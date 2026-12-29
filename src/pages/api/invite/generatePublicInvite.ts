@@ -1,5 +1,5 @@
 import { processAnalyticsIntentSoon } from "@/lib/telemetry/analyticsIntents";
-import { enqueueInviteSent } from "@/lib/telemetry/inviteAnalytics";
+import { enqueueInviteSent, type Invitation } from "@/lib/telemetry/inviteAnalytics";
 
 import type { NextApiRequest, NextApiResponse } from 'next'
 import prisma from "@/lib/prisma";
@@ -11,6 +11,7 @@ import { getSessionUser } from '@/lib/auth/getSessionUser';
 import { projectContentAccessWhere } from '@/utils/controllers/projects/getAllIncludes';
 import getMemberAndOwner from '@/utils/controllers/getMemberAndOwnerForBoard';
 import { unverifiedEmailAccount } from '@/lib/auth/unverifiedEmailAccount';
+import type { UserId } from '@/lib/ids';
 
 
 
@@ -27,7 +28,7 @@ export default  async function handler(
         const {projectId:projectIdFromParam} = req.query
         const projectId = parseInt(projectIdFromParam as string)
         if (!projectId) return res.status(400).json({message:"Missing required information"})
-        if ((await unverifiedEmailAccount(session.userId)) !== "allowed") return res.status(403).json({ message: "Please confirm your email before inviting people." });
+        if ((await unverifiedEmailAccount(session.userId as UserId)) !== "allowed") return res.status(403).json({ message: "Please confirm your email before inviting people." });
         const project = await prisma.project.findFirst({
             where:{
                 id:projectId,
@@ -50,10 +51,11 @@ export default  async function handler(
 
         const {projectId} = req.body
         if (!projectId) return res.status(400).json({message:"Missing required information"})
-        if ((await unverifiedEmailAccount(session.userId)) !== "allowed") return res.status(403).json({ message: "Please confirm your email before inviting people." });
+        if ((await unverifiedEmailAccount(session.userId as UserId)) !== "allowed") return res.status(403).json({ message: "Please confirm your email before inviting people." });
         const project = await prisma.project.findFirst({
             where:{
                 id:projectId,
+                status:"Normal",
                 ...((session.agentId || session.teamScope) ? projectContentAccessWhere(session.userId, session.agentId, session.teamScope) : {})
             },
             include:{
@@ -64,29 +66,22 @@ export default  async function handler(
         if (!projectId || !project) return res.status(400).json({message:"Missing required information"})
         const allowed = await getMemberAndOwner(projectId)
         if (!Array.isArray(allowed) || !allowed.includes(session.userId)) return res.status(403).json({message:"Forbidden"})
-        const oldInvite = await prisma.invite.findFirst({
-            where:{
-                projectId,
-                
-                emails:undefined,
-                key:"public",
-                expired:false
-            }
-        })
-        await prisma.invite.update({
-            where:{
-                id:oldInvite?.id
-            },
-            data:{
-                uses:0,
-                expired:true,
-                expiresAt:new Date()
-            }
-        })
         const { newInvite, analyticsKey } = await prisma.$transaction(async (tx) => {
+            await tx.invite.updateMany({
+                where:{
+                    projectId:project.id,
+                    key:"public",
+                    expired:false
+                },
+                data:{
+                    uses:0,
+                    expired:true,
+                    expiresAt:new Date()
+                }
+            })
             const newInvite = await tx.invite.create({
                 data:{
-                    projectId,
+                    projectId:project.id,
                     uses:-1,
                     expired:false,
                     userId:project.ownerId,
@@ -95,7 +90,7 @@ export default  async function handler(
                 include:{project:{select:{name:true}}},
                 relationLoadStrategy: "join",
             })
-            const analyticsKey = await enqueueInviteSent(tx, newInvite, "link", session.userId);
+            const analyticsKey = await enqueueInviteSent(tx, newInvite as typeof newInvite & Invitation, "link", session.userId);
             return { newInvite, analyticsKey };
         });
         processAnalyticsIntentSoon(analyticsKey);

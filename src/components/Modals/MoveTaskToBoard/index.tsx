@@ -1,6 +1,7 @@
 import { ModalContainerCustom, ModalHeaderComp, ModalInput } from '@/components/Common/CommonModalComponents';
 import { useGetAllProjectsMinimal } from '@/hooks/MultiPages/useGetAllProjectsMinimal';
 import useHandleMouseGlobal from '@/hooks/General/useHandleMouse';
+import type { ProjectId, SectionId } from '@/lib/ids';
 import { IProject } from '@/models/model';
 import { inViewObjectAtom, lastUsedBoardsAtom } from '@/store';
 import { returnActiveOrDefaultColumnSections } from '@/utils/helperFunctions/multiPages';
@@ -31,7 +32,7 @@ type IProps = {
     onSelectBoard?: (boardId: number) => void;
     boards?: IProject[];
     bulkSourceProjectId?: number;
-    onBulkMove?: (projectId: number, sectionId: number) => Promise<void>;
+    onBulkMove?: (projectId: ProjectId, sectionId: SectionId) => Promise<void>;
 }
 const MoveTaskGlobal = (props: IProps) => {
     const composeBoardPicker = Boolean(props.onSelectBoard);
@@ -90,7 +91,7 @@ const MoveTaskGlobal = (props: IProps) => {
             console.log('Submitting...', values);
             setRedirectingToTask(true)
             if (bulkMove) {
-                await props.onBulkMove?.(values.projectId, values.sectionId);
+                await props.onBulkMove?.(values.projectId as ProjectId, values.sectionId as SectionId);
                 return;
             }
             const body = {

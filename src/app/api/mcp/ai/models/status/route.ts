@@ -10,7 +10,7 @@ import prisma from "@/lib/prisma";
 import { providerRows } from "@/utils/controllers/teams/aiProviderSettingsView";
 import { getTeamAiSettingsForViewer } from "@/utils/controllers/teams/getTeamAiSettingsForViewer";
 import { reportAiRequestError } from "@/app/api/ai/_lib/aiErrorReport";
-import type { UserId } from "@/lib/ids";
+import type { UserId, AgentId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +18,11 @@ export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
 
 type AuthContext = NonNullable<Awaited<ReturnType<typeof validateMcpRouteAuth>>>;
+
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
 
 async function resolveTeamId(ctx: AuthContext, requested: string | null) {
   const scoped = ctx.teamScope?.teamId ?? ctx.management?.teamId ?? null;
@@ -35,7 +40,7 @@ const JEV = {
   model: DUPLICATE_DECISION_MODEL_SLUG,
 };
 
-async function readJev(userId: UserId | number) {
+async function readJev(userId: UserId) {
   try {
     return { ...JEV, enabled: true };
   } catch (error) {
@@ -49,18 +54,21 @@ async function readJev(userId: UserId | number) {
 }
 
 async function readSettings(ctx: AuthContext, request: NextRequest) {
-  const jev = await readJev(ctx.user.id);
+  const jev = await readJev(ctx.user.id as UserId);
   try {
-    const teamId = await resolveTeamId(
-      ctx,
-      request.nextUrl.searchParams.get("team_id")?.trim() || null,
-    );
-    if (!teamId) return { teamId: null, gateway: null, jev };
-
-    const account = await prisma.user.findUnique({
+    const requested = request.nextUrl.searchParams.get("team_id")?.trim() || null;
+    const findAccount = async () => prisma.user.findUnique({
       where: { id: ctx.user.id },
       select: { accountId: true },
     });
+    const [teamIdResult, accountResult] = await Promise.allSettled([
+      resolveTeamId(ctx, requested),
+      findAccount(),
+    ]);
+    const teamId = settledValue(teamIdResult);
+    if (!teamId) return { teamId: null, gateway: null, jev };
+
+    const account = settledValue(accountResult);
     const lookup = await getTeamAiSettingsForViewer(
       ctx.user.id,
       account?.accountId ?? undefined,
@@ -71,8 +79,8 @@ async function readSettings(ctx: AuthContext, request: NextRequest) {
     const funding = await getTeamGatewayFunding({
       trustedTeamId: teamId,
       projectId: null,
-      userId: ctx.user.id,
-      agentId: ctx.agentId,
+      userId: ctx.user.id as UserId,
+      agentId: ctx.agentId as AgentId | null,
       teamScope: ctx.teamScope,
     }).catch((error: unknown) => {
       console.warn("[mcp ai models status] Could not read gateway funding", error instanceof Error ? error.name : "unknown");
@@ -108,8 +116,13 @@ export const GET = wrapMcpRoute(async (request: NextRequest) => {
     if (!ctx) {
       return NextResponse.json({ success: false, error: "Invalid or missing authentication token." }, { status: 401, headers });
     }
-    const status = await readModelCanaryStatus();
-    return NextResponse.json({ success: true, ...status, settings: await readSettings(ctx, request) }, { headers });
+    const [statusResult, settingsResult] = await Promise.allSettled([
+      readModelCanaryStatus(),
+      readSettings(ctx, request),
+    ]);
+    const status = settledValue(statusResult);
+    const settings = settledValue(settingsResult);
+    return NextResponse.json({ success: true, ...status, settings }, { headers });
   } catch (error) {
     await reportAiRequestError({
       url: "/api/mcp/ai/models/status",

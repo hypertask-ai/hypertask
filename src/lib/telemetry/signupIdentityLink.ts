@@ -6,7 +6,7 @@ import { scheduleAnalytics } from "./signupAnalytics";
 import { deliverAnalyticsOutbox } from "./analyticsOutbox";
 import type { UserId } from "@/lib/ids";
 
-export function signupIdentityUuid(userId: UserId | number): string {
+export function signupIdentityUuid(userId: UserId): string {
   const bytes = createHash("sha256").update(`hypertask:signup-identity:${userId}`).digest().subarray(0, 16);
   bytes[6] = (bytes[6] & 0x0f) | 0x80;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
@@ -14,7 +14,7 @@ export function signupIdentityUuid(userId: UserId | number): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-function queueSignupIdentify(userId: UserId | number, anonymousId: string) {
+function queueSignupIdentify(userId: UserId, anonymousId: string) {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(7290::int, hashtext(${anonymousId}))`;
     const key = `${userId}:analytics:signup_identify`;
@@ -38,7 +38,7 @@ function unlinked(decision: SignupLinkDecision, reason: string): SignupLinkDecis
 }
 
 export async function recordSignupIdentityLink(
-  userId: UserId | number,
+  userId: UserId,
   isNewUser: boolean,
   contextOrId: SignupIdentityContext | string | null = null,
   cookieHeader: string | null = null,
@@ -48,7 +48,7 @@ export async function recordSignupIdentityLink(
     if (!isNewUser) return null;
     const decision: SignupLinkDecision = context && strictestConsent("all", cookieHeader) !== "all"
       ? { link: false, reason: "consent_withdrawn", attribution: {}, attributionStatus: "withheld" }
-      : decideSignupIdentityLink(userId, context);
+      : decideSignupIdentityLink(userId as UserId, context);
     if (decision.link) {
       let row;
       try {

@@ -1,4 +1,5 @@
 "use client";
+import type { UserId } from "@/lib/ids";
 import { ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { FirstScreenSurfaceProvider } from "@/lib/firstScreen/SurfaceContext";
 import { getBoardDocument, type BoardDocument } from "@/lib/firstScreen/boardDocument";
@@ -59,7 +60,7 @@ const createQueryBoundary = (accountId: number | null, snapshot: BoardDocument |
   const persister = createQueryPersister(accountId);
   if (!snapshot) return { accountId, client, persister };
   const inbox = getInboxDocument(snapshot, accountId ?? 0);
-  const board = getBoardDocument(snapshot, accountId ?? 0);
+  const board = getBoardDocument(snapshot, accountId as UserId | null ?? 0 as UserId);
   if (inbox) adoptInboxDocument(client, inbox);
   if (board) adoptBoardDocument(client, board);
   return { accountId, client, persister: { ...persister,
@@ -80,7 +81,7 @@ const stateInitialValues = (
   const inbox = getInboxDocument(snapshot, authenticatedUserId);
   return inbox
     ? inboxInitialValues(inbox, seedable)
-    : boardInitialValues(getBoardDocument(snapshot, authenticatedUserId), seedable);
+    : boardInitialValues(getBoardDocument(snapshot, authenticatedUserId as UserId), seedable);
 };
 
 const savedPreferenceInitialValues = (display: SavedCookieBoardDisplay): StateInitialValues[number][] => {
@@ -166,7 +167,7 @@ export default function Provider({
 }) {
   const pathname = usePathname();
   const publicShare = isPublicSharePath(pathname);
-  const [initialDocument] = useState(() => getBoardDocument(firstScreen ?? null, authenticatedUserId ?? 0) ?? getInboxDocument(firstScreen ?? null, authenticatedUserId ?? 0));
+  const [initialDocument] = useState(() => getBoardDocument(firstScreen ?? null, authenticatedUserId as UserId | null ?? 0 as UserId) ?? getInboxDocument(firstScreen ?? null, authenticatedUserId ?? 0));
   const snapshot = initialDocument?.scope.accountId === authenticatedUserId ? initialDocument : null;
   const [initialShell] = useState(() => getTicketShellSeed(shellSeed ?? null, authenticatedUserId ?? 0));
   const shell = getTicketShellSeed(initialShell, authenticatedUserId ?? 0);
@@ -231,7 +232,7 @@ export default function Provider({
                           <BoardDisplayMirror accountId={authenticatedUserId} />
                           <FathomSignupCompleted accountId={authenticatedUserId} />
                           <MobileViewFlagBridge />
-                          <GlobalProvider authenticatedUserId={authenticatedUserId}>
+                          <GlobalProvider authenticatedUserId={authenticatedUserId as UserId | null}>
                             {children}
                           </GlobalProvider>
                         </TourProvider>

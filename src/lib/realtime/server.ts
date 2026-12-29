@@ -1,3 +1,4 @@
+import type { Task, User } from "@prisma/client";
 import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import Pusher from "pusher";
 import { waitUntil } from "@vercel/functions";
@@ -89,32 +90,32 @@ export function socketIdFromHeader(
 }
 
 export async function broadcastBoardChange(
-  projectId: ProjectId | number | null | undefined,
-  payload?: { originUserId?: UserId | number }
+  projectId: ProjectId | null | undefined,
+  payload?: { originUserId?: UserId }
 ): Promise<void> {
   if (projectId == null) return;
   await broadcast(boardChannel(projectId), BOARD_EVENT, payload);
 }
 
 export async function broadcastTaskChange(
-  taskId: TaskId | number | null | undefined,
-  payload?: { originUserId?: UserId | number }
+  taskId: TaskId | null | undefined,
+  payload?: { originUserId?: UserId }
 ): Promise<void> {
   if (taskId == null) return;
   await broadcast(taskChannel(taskId), TASK_EVENT, payload);
 }
 
 export async function broadcastTaskComment(
-  taskId: TaskId | number | null | undefined,
-  payload?: { originUserId?: UserId | number; comment?: unknown }
+  taskId: Task["id"] | null | undefined,
+  payload?: { originUserId?: User["id"]; comment?: unknown }
 ): Promise<void> {
   if (taskId == null) return;
-  await broadcast(taskChannel(taskId), COMMENT_EVENT, payload as Record<string, unknown>);
+  await broadcast(taskChannel(taskId as TaskId), COMMENT_EVENT, payload as Record<string, unknown>);
 }
 
 export async function broadcastTimeChange(
-  taskId: TaskId | number | null | undefined,
-  projectId?: ProjectId | number | null
+  taskId: TaskId | null | undefined,
+  projectId?: ProjectId | null
 ): Promise<void> {
   if (taskId == null) return;
   await broadcast(timeTaskChannel(taskId), TIME_EVENT);
@@ -122,8 +123,8 @@ export async function broadcastTimeChange(
 }
 
 export async function broadcastInboxChange(
-  userId: UserId | number | null | undefined,
-  payload?: { originUserId?: UserId | number },
+  userId: UserId | null | undefined,
+  payload?: { originUserId?: UserId },
   excludeSocketId?: string
 ): Promise<void> {
   if (userId == null) return;

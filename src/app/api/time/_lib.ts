@@ -18,12 +18,12 @@ export async function getTimeRequestUser(request: NextRequest) {
     };
   }
 
-  return { userId: session.userId, response: null };
+  return { userId: session.userId as UserId, response: null };
 }
 
 export async function validateTimeTaskAccess(
-  userId: UserId | number,
-  taskId: TaskId | number,
+  userId: UserId,
+  taskId: TaskId,
 ) {
   const task = await prisma.task.findFirst({
     where: {

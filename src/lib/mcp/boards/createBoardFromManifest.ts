@@ -23,13 +23,13 @@ import createEstimateActivity from '@/utils/controllers/activities/createEstimat
 import { createTask } from '@/lib/mcp/tasks/services'
 import { buildMcpBoardUrl, buildMcpTaskUrl } from './links'
 import type { ValidatedBoardManifest } from './types'
-import type { AgentId, ProjectId, SectionId, TeamId, UserId } from "@/lib/ids"
+import type { AgentId, ProjectId, SectionId, TaskId, TeamId, UserId } from "@/lib/ids"
 
 export interface CreateBoardFromManifestParams {
-  teamId: TeamId | string
+  teamId: TeamId
   googleAccountId: string
   manifest: ValidatedBoardManifest
-  userId: UserId | number
+  userId: UserId
   userEmail: string
   userDisplayName?: string | null
   creation: ManifestBoardCreation
@@ -38,7 +38,7 @@ export interface CreateBoardFromManifestParams {
 export interface ManifestBoardCreation {
   method: 'api' | 'agent' | 'seeded'
   channel: CreationChannel
-  agentId?: AgentId | string | null
+  agentId?: AgentId | null
   firstTaskPointerIndex?: number
 }
 
@@ -59,9 +59,9 @@ export interface CreateBoardTaskResult {
   id: number
   ticketNumber?: string
   uniqueIndex?: number
-  projectId: ProjectId | number
+  projectId: ProjectId
   title: string
-  sectionId: SectionId | number
+  sectionId: SectionId
   link?: { url: string; format?: string; example?: string }
 }
 
@@ -79,7 +79,7 @@ export interface CreateBoardFromManifestResult {
   tasks: CreateBoardTaskResult[]
 }
 
-async function compensateFailedBoard(projectId: ProjectId | number): Promise<void> {
+async function compensateFailedBoard(projectId: ProjectId): Promise<void> {
   await prisma.task.updateMany({
     where: { projectId },
     data: { status: 'Deleted' }
@@ -124,7 +124,7 @@ export async function createBoardFromManifest(
     ...(creation.agentId ? { members: { create: { userId, agentId: creation.agentId, status: 'Accepted' } } } : {})
   }, { actorUserId: userId, agentId: creation.agentId, entryPoint: 'boards.createBoardFromManifest' })
 
-  const projectId = projectCore.id
+  const projectId = projectCore.id as ProjectId
 
   const project = await prisma.project.findUniqueOrThrow({
     where: { id: projectId },
@@ -168,7 +168,7 @@ export async function createBoardFromManifest(
       if (!sec) {
         throw new ServerError(`Section "${s.title}" missing after create (index ${idx})`)
       }
-      return sec.id
+      return sec.id as SectionId
     })
 
     const labelsOut: CreateBoardLabelResult[] = []
@@ -228,7 +228,7 @@ export async function createBoardFromManifest(
         id: createdTask.id,
         ticketNumber: createdTask.ticketNumber || undefined,
         uniqueIndex,
-        projectId: createdTask.projectId,
+        projectId: createdTask.projectId as ProjectId,
         title: createdTask.title,
         sectionId,
         link: {
@@ -325,7 +325,7 @@ async function createManifestBoardAtomically(
       }) },
       ...(creation.agentId ? { members: { create: { userId, agentId: creation.agentId, status: 'Accepted' } } } : {}),
     }, context, tx)
-    const projectId = project.id
+    const projectId = project.id as ProjectId
     const identifier = await updateUniqueIdentifier(teamId, manifest.title, projectId, tx)
     const sectionRows = await tx.section.findMany({ where: { projectId }, orderBy: { ranking: 'asc' } })
     const labels: CreateBoardLabelResult[] = []
@@ -375,18 +375,18 @@ async function createManifestBoardAtomically(
         relationLoadStrategy: "join",
         include: { priority: true, estimate: true, project: true, parentTask: true, description_: true },
       })
-      await persistAgentTaskCreatedPending(tx, created.id)
-      createdTasks.push(created)
+      await persistAgentTaskCreatedPending(tx, created.id as TaskId)
+      createdTasks.push(created as typeof created & { id: TaskId })
       deliveryIds.push(...await persistTaskCreatedWebhook(tx, {
         id: created.id, ticketNumber: created.ticketNumber, projectId,
         title: created.title, status: 'Normal', dueDate: created.dueDate,
-        startDate: created.startDate, sectionId: section.id, section: section.section_title,
+        startDate: created.startDate, sectionId: section.id as SectionId, section: section.section_title,
         priority: created.priority,
       }, userId, creation.agentId ?? null))
-      analyticsKeys.push(await enqueueTaskCreated(tx, created.id, actor, creation.channel))
+      analyticsKeys.push(await enqueueTaskCreated(tx, created.id as TaskId, actor, creation.channel))
       tasks.push({
         id: created.id, ticketNumber: created.ticketNumber ?? undefined,
-        uniqueIndex: index + 1, projectId, title: created.title, sectionId: section.id,
+        uniqueIndex: index + 1, projectId, title: created.title, sectionId: section.id as SectionId,
         link: { url: buildMcpTaskUrl(projectId, index + 1), format: 'detail', example: buildMcpTaskUrl(projectId, index + 1) },
       })
     }
@@ -419,7 +419,7 @@ async function createManifestBoardAtomically(
 
   for (const key of committed.analyticsKeys) processAnalyticsIntentSoon(key)
   for (const task of committed.createdTasks) {
-    schedulePostCreateWork({ task, userId, projectId: task.projectId, originUserId: userId, agentId: creation.agentId })
+    schedulePostCreateWork({ task, userId, projectId: task.projectId as ProjectId, originUserId: userId, agentId: creation.agentId })
   }
   waitUntil(Promise.allSettled([
     publishBoardWebhookDeliveries(committed.deliveryIds),
@@ -436,7 +436,7 @@ async function createManifestBoardAtomically(
       }))
     })(),
     ...committed.createdTasks.filter((task) => task.dueDate).map(async (task) => {
-      const { scheduleDueDateJob } = await import('@/pages/api/queues/duedateQueue')
+      const { scheduleDueDateJob } = await import('@/utils/controllers/tasks/duedateQueue')
       await scheduleDueDateJob({ taskId: task.id, projectId: task.projectId }, task.dueDate!)
     }),
   ]).then((results) => {

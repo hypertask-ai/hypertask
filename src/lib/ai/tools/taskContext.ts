@@ -1,3 +1,4 @@
+import type { UserId, ProjectId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { findTaskByIdentifier } from "@/lib/mcp/tasks/resolveTask";
@@ -48,7 +49,7 @@ export function createTaskContextTool(context: ToolContext) {
           status: { not: "Deleted" },
           project: getProjectWhere(user.id),
         } satisfies Prisma.TaskWhereInput;
-        const relatedTaskSelect = relatedTaskContextSelect(user.id);
+        const relatedTaskSelect = relatedTaskContextSelect(user.id as UserId);
 
         const [task, commentCount, recentComments, prComments, relations] =
           await Promise.all([
@@ -115,7 +116,7 @@ export function createTaskContextTool(context: ToolContext) {
           return { success: false, error: "Task not found or access denied" };
         }
 
-        const mappedTask = mapTaskToMcpGetResponse(task, user.id);
+        const mappedTask = mapTaskToMcpGetResponse(task, user.id as UserId);
         const comments = recentComments.reverse().map((comment) => {
           const agent = mapVisibleMcpAgent(
             comment.agent,
@@ -143,7 +144,7 @@ export function createTaskContextTool(context: ToolContext) {
           const relatedTask = outgoing
             ? relation.targetTask
             : relation.sourceTask;
-          const related = await mapRelatedTaskContext(relatedTask, user.id, relatedTaskAccess);
+          const related = await mapRelatedTaskContext(relatedTask, user.id as UserId, relatedTaskAccess);
           return {
             ...related,
             agentActivities: related.agentActivities.map((activity) => ({
@@ -159,8 +160,8 @@ export function createTaskContextTool(context: ToolContext) {
           ...prComments.flatMap((comment) => [comment.text, comment.commentText])
         );
         const agentActivities = (await loadTaskAgentActivities(
-          { id: resolvedTask.id, projectId: input.project_id },
-          user.id,
+          { id: resolvedTask.id, projectId: input.project_id as ProjectId },
+          user.id as UserId,
           relatedTaskAccess,
           true,
         )).map((activity) => ({

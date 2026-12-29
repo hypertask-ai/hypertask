@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { closeTaskAgentRuns, expireStaleAgentTaskRuns } from "@/lib/agentRuns/cleanup";
 import { publishAgentWebhookDeliveries } from "@/lib/agentWebhooks/outbox";
-import type { AgentId, ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
+import type { AgentId, CommentId, ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import { lockAgentMutationFence } from "@/lib/mcp/tasks/agentMutationFence";
 import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server";
 import { BOARDS, VALENTIN_USER_ID, capacityWarning, decideAbandoned, planBoard, releaseNote, shouldPostCapacityWarning, type AbandonedRow, type BoardSpec, type CommentFact } from "./policy";
@@ -24,14 +24,14 @@ function text(value: unknown): string | null {
 }
 function toRow(raw: Raw): AbandonedRow {
   return {
-    id: Number(raw.id), projectId: Number(raw.projectId), section: String(raw.section ?? ""), status: String(raw.status ?? ""), userId: Number(raw.userId),
+    id: Number(raw.id) as TaskId, projectId: Number(raw.projectId) as ProjectId, section: String(raw.section ?? ""), status: String(raw.status ?? ""), userId: Number(raw.userId) as UserId,
     sectionChangedAt: text(raw.sectionChangedAt), createdAt: text(raw.createdAt) ?? new Date(0).toISOString(),
     lastCommentAt: text(raw.lastCommentAt), lastRunAt: text(raw.lastRunAt), liveLeaseAt: text(raw.liveLeaseAt),
-    assignees: list<{ userId: UserId | number; agentId: AgentId | string | null; assignedAt: string }>(raw.assignees).map((assignee) => ({ userId: Number(assignee.userId), agentId: assignee.agentId ?? null, assignedAt: text(assignee.assignedAt) ?? new Date(0).toISOString() })),
+    assignees: list<{ userId: UserId; agentId: AgentId | null; assignedAt: string }>(raw.assignees).map((assignee) => ({ userId: Number(assignee.userId) as UserId, agentId: assignee.agentId ?? null, assignedAt: text(assignee.assignedAt) ?? new Date(0).toISOString() })),
     pullRequests: list<{ url: string; lifecycle: string; updatedAt: string | null }>(raw.pullRequests).map((pull) => ({ url: String(pull.url ?? ""), lifecycle: String(pull.lifecycle ?? ""), updatedAt: text(pull.updatedAt) })),
     comments: list<CommentFact>(raw.comments).map((comment) => ({
-      id: Number(comment.id), createdAt: text(comment.createdAt) ?? new Date(0).toISOString(), text: String(comment.text ?? ""), commentText: String(comment.commentText ?? ""),
-      creatorId: comment.creatorId == null ? null : Number(comment.creatorId), agentId: comment.agentId ?? null, agentDisplayName: comment.agentDisplayName ?? null, kind: comment.kind ?? null,
+      id: Number(comment.id) as CommentId, createdAt: text(comment.createdAt) ?? new Date(0).toISOString(), text: String(comment.text ?? ""), commentText: String(comment.commentText ?? ""),
+      creatorId: comment.creatorId == null ? null : Number(comment.creatorId) as UserId, agentId: comment.agentId ?? null, agentDisplayName: comment.agentDisplayName ?? null, kind: comment.kind ?? null,
       reactions: list<{ emoji: string; at: string }>(comment.reactions).map((reaction) => ({ emoji: String(reaction.emoji ?? ""), at: text(reaction.at) ?? new Date(0).toISOString() })),
     })),
     sectionEvents: list<{ from: string; to: string; at: string }>(raw.sectionEvents).map((event) => ({ from: String(event.from ?? ""), to: String(event.to ?? ""), at: text(event.at) ?? new Date(0).toISOString() })),
@@ -61,9 +61,9 @@ function noteHtml(toSection: string, urls: readonly string[]): string {
   return `<p>${sentence} Open changes still linked: ${urls.map((url) => `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`).join(", ")}.</p>`;
 }
 const KEPT: { outcome: "kept"; deliveryIds: string[] } = { outcome: "kept", deliveryIds: [] };
-async function releaseOne(row: AbandonedRow, board: BoardSpec, sections: Map<string, { id: SectionId | number; projectId: ProjectId | number }>, nowMs: number) {
+async function releaseOne(row: AbandonedRow, board: BoardSpec, sections: Map<string, { id: SectionId; projectId: ProjectId }>, nowMs: number) {
   const { outcome, deliveryIds } = await prisma.$transaction(async (tx) => {
-    await lockAgentMutationFence(tx, row.id);
+    await lockAgentMutationFence(tx, row.id as TaskId);
     const freshRows = await tx.$queryRaw<Raw[]>(snapshotSql(Prisma.sql`t.id = ${row.id}`));
     const fresh = freshRows[0] ? toRow(freshRows[0]) : null;
     if (!fresh) return KEPT;
@@ -87,7 +87,7 @@ async function releaseOne(row: AbandonedRow, board: BoardSpec, sections: Map<str
 export async function sweepAbandonedWork(options: { dryRun?: boolean } = {}) {
   const nowMs = Date.now();
   const [sectionRows, runnerRows] = await Promise.all([
-    prisma.$queryRaw<Array<{ id: SectionId | number; projectId: ProjectId | number; title: string }>>`SELECT id, "projectId", "section_title" AS title FROM "Section" WHERE "projectId" IN (15, 4060) AND deleted = false`,
+    prisma.$queryRaw<Array<{ id: SectionId; projectId: ProjectId; title: string }>>`SELECT id, "projectId", "section_title" AS title FROM "Section" WHERE "projectId" IN (15, 4060) AND deleted = false`,
     prisma.$queryRaw<Array<{ n: number }>>`SELECT COUNT(*)::int AS n FROM (
       SELECT a.id FROM "Agent" a WHERE a."revokedAt" IS NULL AND a."archivedAt" IS NULL AND a."heartbeatAt" >= now() - interval '45 minutes'
       UNION SELECT r."agentId" FROM "AgentRun" r WHERE r."agentId" IS NOT NULL AND r."lastActivityAt" >= now() - interval '45 minutes'
@@ -97,7 +97,7 @@ export async function sweepAbandonedWork(options: { dryRun?: boolean } = {}) {
   const sections = new Map(sectionRows.map((row) => [`${row.projectId}:${row.title}`, row]));
   const liveRunners = runnerRows[0]?.n ?? 0;
   const boards = [];
-  const touched = new Set<TaskId | number>();
+  const touched = new Set<TaskId>();
   for (const board of BOARDS) {
     const raw = await prisma.$queryRaw<Raw[]>(snapshotSql(Prisma.sql`t."projectId" = ${board.projectId} AND t.status = 'Normal' AND t.section = 'In Progress'`));
     const rows = raw.map(toRow);
@@ -107,7 +107,7 @@ export async function sweepAbandonedWork(options: { dryRun?: boolean } = {}) {
       hand: plan.ok ? plan.releases.length : plan.hand, mismatch: !plan.ok, released: 0, kept: 0, failed: 0,
       capacityWarning: false, dryRun: options.dryRun === true,
     };
-    const releasedIds = new Set<TaskId | number>();
+    const releasedIds = new Set<TaskId>();
     if (plan.ok && !options.dryRun) {
       for (const release of plan.releases) {
         const row = rows.find((candidate) => candidate.id === release.id);
@@ -133,6 +133,6 @@ export async function sweepAbandonedWork(options: { dryRun?: boolean } = {}) {
   }
   const expiredRuns = options.dryRun ? 0 : await expireStaleAgentTaskRuns(new Date(nowMs), VALENTIN_USER_ID);
   for (const projectId of new Set(boards.filter((board) => board.released > 0 || board.capacityWarning).map((board) => board.projectId))) void broadcastBoardChange(projectId);
-  for (const taskId of touched) void broadcastTaskChange(taskId);
+  for (const taskId of touched) void broadcastTaskChange(taskId as TaskId);
   return { enabled: true, liveRunners, expiredRuns, boards };
 }

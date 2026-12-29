@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getReport, getReportUrl, deleteReport } from "@/utils/controllers/reports/reportService";
 import { buildBulkOperationKey } from "@/app/api/ai/chat/stream/bulkTools";
 import { requireCrossMessageConfirmation } from "@/lib/ai/bulkConfirmation";
+import type { UserId } from "@/lib/ids";
 import { withToolErrors } from "@/lib/ai/tools/execution";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
 
@@ -38,7 +39,7 @@ export function createDeleteReportTool(context: ToolContext) {
         ]);
         if (
           (await requireCrossMessageConfirmation({
-            userId: user.id,
+            userId: user.id as UserId,
             sessionId: confirmationSessionId,
             operationKey,
             confirmed: input.confirmed,

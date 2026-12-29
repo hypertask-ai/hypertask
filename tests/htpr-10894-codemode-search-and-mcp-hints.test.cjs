@@ -7,7 +7,6 @@ const { loader } = require('./htpr-6927-fixtures.cjs')
 
 const flags = {
   'htpr-9816-mcp-code-mode': true,
-  'htpr-10150-relaxed-mcp-rate-limits': false,
 }
 const stubs = {
   'server-only': {},
@@ -19,7 +18,7 @@ const options = { cache: new Map() }
 const load = (file) => loadModule(file, stubs, options)
 const { MCP_TOOLS } = load('src/lib/mcp-server/tools/index.ts')
 const { resolvePortableTools } = load('src/lib/mcp-server/listQueryContract.ts')
-const { selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
+const { CALLER_CATALOG_OPTIONS, selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
 const { appendAgentChatTools } = load('src/lib/mcp-server/tools/chat-inbox.tool.ts')
 const { searchCodeCatalog } = load('src/lib/mcp-server/code-search.ts')
 
@@ -105,7 +104,7 @@ const safeRoutes = {
 }
 
 const auditRoutes = {
-  'who is waiting on me': ['tasks', 'list'],
+  'who is waiting on me': ['inbox', 'list'],
   'close an old board': ['projects', 'archive'],
   'delete a board': ['projects', 'archive'],
   "what's on my plate today": ['tasks', 'list'],
@@ -159,10 +158,10 @@ const neighbourRoutes = {
   'delete the webhook': ['webhooks', 'delete'],
 }
 
-const humanCatalog = () => selectMcpTools(resolvePortableTools(MCP_TOOLS), true, {}, ...Array(10).fill(true)).filter((tool) => !tool.hidden)
+const humanCatalog = () => selectMcpTools(resolvePortableTools(MCP_TOOLS), true, {}, CALLER_CATALOG_OPTIONS).filter((tool) => !tool.hidden)
 
 async function agentCatalog() {
-  const tools = selectMcpTools(resolvePortableTools(MCP_TOOLS), true, { agent: true, agentRole: 'write' }, ...Array(10).fill(true))
+  const tools = selectMcpTools(resolvePortableTools(MCP_TOOLS), true, { agent: true, agentRole: 'write' }, CALLER_CATALOG_OPTIONS)
   return (await appendAgentChatTools(tools, { agentId: 'agent-1', user: { id: 7 } })).filter((tool) => !tool.hidden)
 }
 
@@ -272,8 +271,8 @@ function transport(t, headersOn) {
 
 test('an admitted /mcp reply reports the limit, the calls left and the reset time', async (t) => {
   const call = transport(t, true)
-  assert.deepEqual(await call(), [200, '120', '119', '120'])
-  assert.deepEqual(await call(), [200, '120', '118', '120'])
+  assert.deepEqual(await call(), [200, '600', '599', '120'])
+  assert.deepEqual(await call(), [200, '600', '598', '120'])
 })
 
 test('an /mcp reply carries no rate-limit headers while the header flag is off', async (t) => {

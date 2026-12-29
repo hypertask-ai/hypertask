@@ -1,3 +1,4 @@
+import type { AgentId, TaskId, UserId } from "@/lib/ids"
 import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
 import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard"
@@ -146,7 +147,7 @@ export async function POST(request: NextRequest) {
       },
     })
     const decisionRequest = ctx.teamScope != null ? await prisma.$transaction(async (tx) => {
-      await lockTaskTeamScope(tx, task.id, ctx.user.id, ctx.agentId, ctx.teamScope)
+      await lockTaskTeamScope(tx, task.id as TaskId, ctx.user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope)
       return decisionRequestWrite(tx)
     }) : await decisionRequestWrite(prisma)
     keepClaim()
@@ -167,7 +168,7 @@ export async function POST(request: NextRequest) {
       data: { commentId: comment.id },
     })
     const savedDecisionRequest = ctx.teamScope != null ? await prisma.$transaction(async (tx) => {
-      await lockTaskTeamScope(tx, task.id, ctx.user.id, ctx.agentId, ctx.teamScope)
+      await lockTaskTeamScope(tx, task.id as TaskId, ctx.user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope)
       return savedDecisionRequestWrite(tx)
     }) : await savedDecisionRequestWrite(prisma)
 

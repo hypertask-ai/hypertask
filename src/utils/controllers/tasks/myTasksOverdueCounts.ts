@@ -5,6 +5,7 @@ import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
 import {
   annotateMyTasksSnoozeFields,
   omitAssigneeSnoozeUntil,
+  type MyTasksSnoozeAssignee,
 } from "@/lib/myTasksSnooze";
 import { myTasksDayBounds } from "@/lib/myTasksTimeZone";
 import type { ApplyMyTasksViewOptions, MyTasksTask } from "@/lib/myTasksFiltering";
@@ -19,6 +20,7 @@ import {
   effectiveMyTasksScopes,
   type MyTasksScope,
 } from "@/lib/myTasksScopes";
+import type { TaskId, UserId } from "@/lib/ids";
 import { listRunning } from "@/lib/timeTracking";
 import type { IFilterRuntimeContext } from "@/models/Filters/model";
 import {
@@ -27,29 +29,29 @@ import {
 } from "@/models/MyTasksView";
 
 const taskIdsForScope = async (
-  userId: number,
+  userId: UserId,
   taskIds: number[],
   scope: MyTasksScope,
-): Promise<Set<number>> => {
+): Promise<Set<TaskId>> => {
   if (taskIds.length === 0) return new Set();
   const scopeOr = buildMyTasksScopeOr(userId, [scope]);
   const rows = await prisma.task.findMany({
     where: { id: { in: taskIds }, OR: scopeOr },
     select: { id: true },
   });
-  return new Set(rows.map((row) => row.id));
+  return new Set(rows.map((row) => row.id as TaskId));
 };
 
 export async function loadMyTasksScopeMembership(
-  userId: number,
+  userId: UserId,
   taskIds: number[],
   neededScopes?: MyTasksScope[],
 ): Promise<MyTasksScopeMembership> {
   if (taskIds.length === 0) {
     return {
       userId,
-      watchingIds: new Set<number>(),
-      mentionedIds: new Set<number>(),
+      watchingIds: new Set<TaskId>(),
+      mentionedIds: new Set<TaskId>(),
     };
   }
   const wantsWatching = !neededScopes || neededScopes.includes("watching");
@@ -57,10 +59,10 @@ export async function loadMyTasksScopeMembership(
   const [watchingIds, mentionedIds] = await Promise.all([
     wantsWatching
       ? taskIdsForScope(userId, taskIds, "watching")
-      : Promise.resolve(new Set<number>()),
+      : Promise.resolve(new Set<TaskId>()),
     wantsMentioned
       ? taskIdsForScope(userId, taskIds, "mentioned")
-      : Promise.resolve(new Set<number>()),
+      : Promise.resolve(new Set<TaskId>()),
   ]);
   return { userId, watchingIds, mentionedIds };
 }
@@ -96,7 +98,7 @@ export async function getMyTasksOverdueCounts(
       where: extraMinimalProjectWhere(args.userId),
       select: { id: true },
     }),
-    listRunning(args.userId),
+    listRunning(args.userId as UserId),
     viewsPromise,
   ]);
   const parsedViews = views.map((view) =>
@@ -113,7 +115,7 @@ export async function getMyTasksOverdueCounts(
     }
   }
   const neededScopes = [...neededScopeSet];
-  const scopeOr = buildMyTasksScopeOr(args.userId, neededScopes);
+  const scopeOr = buildMyTasksScopeOr(args.userId as UserId, neededScopes);
   const needsRichRelations = parsedViews.some((config) => {
     const filters = config.filters;
     return (
@@ -163,7 +165,7 @@ export async function getMyTasksOverdueCounts(
         where: {
           OR: [
             { agentId: null },
-            { agent: boardAgentVisibilityWhere(args.userId) },
+            { agent: boardAgentVisibilityWhere(args.userId as UserId) },
           ],
         },
         include: {
@@ -235,14 +237,17 @@ export async function getMyTasksOverdueCounts(
       },
     }),
     loadMyTasksScopeMembership(
-      args.userId,
+      args.userId as UserId,
       overdueTasks.map((task) => task.id),
       neededScopes,
     ),
   ]);
 
   const annotatedTasks = args.snoozeEnabled
-    ? annotateMyTasksSnoozeFields(overdueTasks, args.userId)
+    ? annotateMyTasksSnoozeFields(
+        overdueTasks as Array<(typeof overdueTasks)[number] & { assignees: MyTasksSnoozeAssignee[] }>,
+        args.userId as UserId,
+      )
     : overdueTasks.map((task) => ({
         ...task,
         assignees: (task.assignees ?? []).map(omitAssigneeSnoozeUntil),

@@ -1,12 +1,15 @@
+import { randomUUID } from 'node:crypto'
 import type { AgentId, UserId } from '@/lib/ids'
 import { z } from 'zod'
 import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_9816_MCP_CODE_MODE_FLAG } from '@/lib/flags/definitions/htpr-9816-mcp-code-mode'
+import { getRedis } from '@/lib/redis'
 import { CONSOLIDATED_TOOL_DESCRIPTIONS } from './config/consolidated-descriptions'
 import { buildCodeActionIndex, searchCodeCatalog } from './code-search'
 import { jsonSchemaFor } from './deferred-tools'
 import { CODE_MODE_LIMITS } from './code-sandbox'
 import { executeCodeWorker } from './code-sandbox-host'
+import { resolveToolAnnotations } from './tool-annotations'
 import { executeToolResult, redactModelFacingMessage } from './tool-response'
 import type { PortableTool } from './stateless-http'
 
@@ -36,15 +39,72 @@ export function isLeanCodeModeRequest(request: Request): boolean {
   return isCode(new URL(request.url).searchParams.get('mode')) || isCode(request.headers.get('X-MCP-Mode'))
 }
 
+const SCRIPT_SLOT_TTL_MS = 60_000
+const SCRIPT_SLOT_WAIT_MS = 500
+const CLAIM_SCRIPT_SLOT = `
+local clock = redis.call('TIME')
+local now = tonumber(clock[1]) * 1000 + math.floor(tonumber(clock[2]) / 1000)
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now)
+if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[2]) then return 0 end
+redis.call('ZADD', KEYS[1], now + tonumber(ARGV[3]), ARGV[1])
+redis.call('PEXPIRE', KEYS[1], ARGV[3])
+return 1
+`
+
 const activeScriptCallers: string[] = []
 
-async function withScriptSlot<T>(caller: string, run: () => Promise<T>): Promise<T> {
-  if (activeScriptCallers.filter((active) => active === caller).length >= CODE_MODE_LIMITS.maxScriptsPerCaller) {
-    throw failedRun(new Error(`too_many_concurrent_scripts: ${CODE_MODE_LIMITS.maxScriptsPerCaller} scripts are already running for this caller; wait for one to finish, then retry`), [], [])
-  }
-  activeScriptCallers.push(caller)
+function sharedSlotFailed(step: 'claim' | 'release', error: unknown): void {
+  console.warn(`[code-mode] shared script slot ${step} failed`, { errorName: error instanceof Error ? error.name : 'unknown' })
+}
+
+async function withinSlotWait<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const tooSlow = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('Redis did not answer in time')), SCRIPT_SLOT_WAIT_MS)
+  })
   try {
-    return await run()
+    return await Promise.race([work, tooSlow])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function releaseSharedSlot(key: string, slot: string): Promise<void> {
+  try {
+    await withinSlotWait(getRedis().then((redis) => redis.zrem(key, slot)))
+  } catch (error) {
+    sharedSlotFailed('release', error)
+  }
+}
+
+async function claimSharedSlot(key: string, slot: string): Promise<'granted' | 'full' | 'unavailable'> {
+  const claim = getRedis().then((redis) => redis.eval(CLAIM_SCRIPT_SLOT, 1, key, slot, CODE_MODE_LIMITS.maxScriptsPerCaller, SCRIPT_SLOT_TTL_MS))
+  try {
+    return Number(await withinSlotWait(claim)) === 1 ? 'granted' : 'full'
+  } catch (error) {
+    sharedSlotFailed('claim', error)
+    void claim.then(() => releaseSharedSlot(key, slot), () => undefined)
+    return 'unavailable'
+  }
+}
+
+function tooManyScripts(): Error {
+  return failedRun(new Error(`too_many_concurrent_scripts: ${CODE_MODE_LIMITS.maxScriptsPerCaller} scripts are already running for this caller; wait for one to finish, then retry`), [], [])
+}
+
+async function withScriptSlot<T>(caller: string, run: () => Promise<T>): Promise<T> {
+  if (activeScriptCallers.filter((active) => active === caller).length >= CODE_MODE_LIMITS.maxScriptsPerCaller) throw tooManyScripts()
+  activeScriptCallers.push(caller)
+  const key = `mcp:code-mode:scripts:${caller}`
+  const slot = randomUUID()
+  try {
+    const claim = await claimSharedSlot(key, slot)
+    if (claim === 'full') throw tooManyScripts()
+    try {
+      return await run()
+    } finally {
+      if (claim === 'granted') await releaseSharedSlot(key, slot)
+    }
   } finally {
     activeScriptCallers.splice(activeScriptCallers.indexOf(caller), 1)
   }
@@ -119,20 +179,18 @@ type ScriptMode = 'execute' | 'query'
 
 const SCRIPT_CALLS_IN_FLIGHT: Record<ScriptMode, number> = { execute: 1, query: CODE_MODE_LIMITS.maxParallelReads }
 
-const SCRIPT_TOOLS: Record<ScriptMode, Pick<PortableTool, 'name' | 'description' | 'annotations'>> = {
+const SCRIPT_TOOLS: Record<ScriptMode, Pick<PortableTool, 'name' | 'description'>> = {
   execute: {
     name: CODE_EXECUTE_NAME,
-    description: 'Run an async JavaScript body with only hypertask.call(name, args), or hypertask.tasks.list(input, { limit }) for short. Return JSON. No Node, files, network or imports. Limits: 25 serialized calls, 5 seconds, 250 ms of script CPU, 16 MiB, 2 scripts at once. Uses caller permissions; cannot call Code Mode. Await every call; a failed call that is not awaited fails the run. Returns { result, calls, logs }. Writes are not rolled back on error or timeout; check before retrying.',
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    description: 'Run an async JavaScript body with only hypertask.call(name, args), or hypertask.tasks.list(input, { limit }) for short. Return JSON. No Node, files, network or imports. Limits: 25 serialized calls, 5 seconds, 250 ms of script CPU, 16 MiB, 2 scripts at once. Uses caller permissions; cannot call Code Mode. Await every call; a failed call that is not awaited fails the run. Writes are not rolled back on error or timeout; check before retrying.',
   },
   query: {
     name: CODE_QUERY_NAME,
-    description: 'Read-only hypertask_code_execute: writes are refused before they start. Use it for reads. Runs 4 reads at once: return Promise.all([15, 16].map((project_id) => hypertask.tasks.list({ project_id })))',
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    description: 'Read-only hypertask_code_execute: writes are refused before they start. Runs 4 reads at once: return Promise.all([15, 16].map((project_id) => hypertask.tasks.list({ project_id })))',
   },
 }
 
-export async function appendCodeModeTools(tools: readonly PortableTool[], userId: UserId | number, options: { lean?: boolean; agentId?: AgentId | string | null } = {}): Promise<readonly PortableTool[]> {
+export async function appendCodeModeTools(tools: readonly PortableTool[], userId: UserId, options: { lean?: boolean; agentId?: AgentId | null } = {}): Promise<readonly PortableTool[]> {
   try {
     if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId)) return tools
   } catch (error) {
@@ -143,6 +201,7 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
   const caller = `${userId}:${options.agentId ?? ''}`
   const scriptTool = (mode: ScriptMode): PortableTool => ({
     ...SCRIPT_TOOLS[mode],
+    annotations: resolveToolAnnotations(SCRIPT_TOOLS[mode].name),
     parameters: executeParameters,
     inputSchema: jsonSchemaFor(executeParameters),
     outputSchema: { type: 'object', properties: { result: {}, error: { type: 'string' }, warning: { type: 'string' }, calls: { type: 'array', items: { type: 'object' } }, logs: { type: 'array' } }, required: ['calls'] },
@@ -178,7 +237,7 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
       `Tools (without hypertask_) and actions, some may need more access:\n${buildCodeActionIndex()}`,
     parameters: searchParameters,
     inputSchema: jsonSchemaFor(searchParameters),
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    annotations: resolveToolAnnotations(CODE_SEARCH_NAME),
     outputSchema: { type: 'object', properties: { tools: { type: 'array', items: { type: 'object' } }, guidance: { type: 'string' } }, required: ['tools'] },
     execute: async (args) => {
       if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId).catch(flagLookupFailed)) throw new Error('Code Mode is unavailable')

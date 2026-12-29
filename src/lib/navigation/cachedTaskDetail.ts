@@ -6,20 +6,20 @@ import type { UserId, ProjectId, TaskId } from "@/lib/ids";
 
 export class TaskAccessDeniedError extends Error {}
 
-export const cachedTaskDetailKey = (accountId: UserId | number, taskId: TaskId | number) =>
+export const cachedTaskDetailKey = (accountId: UserId, taskId: TaskId) =>
   ["cached-task-detail", accountId, taskId] as const;
 
 export type CachedTaskDetailLocation = {
-  accountId: UserId | number;
-  taskId: TaskId | number;
-  projectId: ProjectId | number;
+  accountId: UserId;
+  taskId: TaskId;
+  projectId: ProjectId;
   uniqueIndex: number;
 };
 
 export function findCachedTaskDetail(
   queryClient: QueryClient,
-  accountId: UserId | number,
-  projectId: ProjectId | number,
+  accountId: UserId,
+  projectId: ProjectId,
   uniqueIndex: number,
   suppliedTask?: ITask,
 ): ITask | undefined {
@@ -41,7 +41,7 @@ export function findCachedTaskDetail(
     ...queryClient.getQueriesData<ITask>({ queryKey: ["cached-task-detail", accountId] }).map(([, task]) => task),
   ];
   const task = matches(suppliedTask) ? suppliedTask : tasks.find(matches);
-  if (!task || queryClient.getQueryState(cachedTaskDetailKey(accountId, task.id))?.error instanceof TaskAccessDeniedError) return;
+  if (!task || queryClient.getQueryState(cachedTaskDetailKey(accountId, task.id as TaskId))?.error instanceof TaskAccessDeniedError) return;
   return { ...task, subTasks: task.subTasks ?? [], project: task.project ?? project ?? board?.project };
 }
 
@@ -49,8 +49,8 @@ export function openCachedTaskDetail({
   queryClient, accountId, projectId, uniqueIndex, href, replace = false, task,
 }: {
   queryClient: QueryClient;
-  accountId: UserId | number;
-  projectId: ProjectId | number;
+  accountId: UserId;
+  projectId: ProjectId;
   uniqueIndex: number;
   href: string;
   replace?: boolean;
@@ -58,8 +58,8 @@ export function openCachedTaskDetail({
 }): boolean {
   const cached = findCachedTaskDetail(queryClient, accountId, projectId, uniqueIndex, task);
   if (!cached) return false;
-  queryClient.setQueryData(cachedTaskDetailKey(accountId, cached.id), cached);
-  const location: CachedTaskDetailLocation = { accountId, taskId: cached.id, projectId, uniqueIndex };
+  queryClient.setQueryData(cachedTaskDetailKey(accountId, cached.id as TaskId), cached);
+  const location: CachedTaskDetailLocation = { accountId, taskId: cached.id as TaskId, projectId, uniqueIndex };
   const state = {
     ...getNextRouterAwareHistoryState(window.history.state),
     cachedTaskDetail: location,
@@ -76,7 +76,7 @@ export function openSavedComposeTask(fastOpen: boolean, openCached: () => boolea
 
 export function cachedTaskDetailLocation(
   pathname: string | null,
-  accountId: UserId | number | null,
+  accountId: UserId | null,
   state: { cachedTaskDetail?: CachedTaskDetailLocation } | null,
 ): CachedTaskDetailLocation | undefined {
   const location = state?.cachedTaskDetail;

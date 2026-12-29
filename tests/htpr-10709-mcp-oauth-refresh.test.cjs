@@ -8,7 +8,6 @@ const { stubFlags } = require("./helpers/flags.cjs");
 
 process.env.JWT_SECRET = "htpr-10709-oauth-refresh-test-secret-32-chars";
 process.env.JWT_ISSUER = "hypertask";
-const LOCK_FLAG = "htpr-10376-lock-agent-oauth-scope";
 const TEAM_FLAG = "htpr-6542-team-scoped-management-keys";
 const REFRESH_FLAG = "htpr-10709-mcp-oauth-refresh";
 const LOOPBACK = "http://127.0.0.1:33418/callback";
@@ -20,7 +19,7 @@ const HOUR = 60 * 60;
 const NINETY_DAYS = 90 * 24 * HOUR;
 const hash = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
-function harness({ redirectUri = LOOPBACK, grantTypes = ["authorization_code", "refresh_token"], agentId = null, lockedAgentId = agentId, refreshFlag = true, lockFlag = true } = {}) {
+function harness({ redirectUri = LOOPBACK, grantTypes = ["authorization_code", "refresh_token"], agentId = null, lockedAgentId = agentId, refreshFlag = true } = {}) {
   const owner = { id: 6, email: "owner@example.test", uid: "firebase-owner", mcpTokensRevokedAt: null };
   const code = { code: "one-time-code", client_id: "mcp-client", redirect_uri: redirectUri, code_challenge: CHALLENGE, expires_at: new Date(Date.now() + 60_000), used: false, agent_id: agentId, devicePairingId: null, firebase_uid: owner.uid, user: owner };
   const rows = [], revokedJtis = [], connections = [];
@@ -51,7 +50,7 @@ function harness({ redirectUri = LOOPBACK, grantTypes = ["authorization_code", "
     oAuthClient: { findUnique: async () => ({ client_id: code.client_id, client_name: "Claude Code", grant_types: grantTypes }) },
     oAuthRefreshToken: { findUnique: async ({ where }) => rows.find((row) => row.tokenHash === where.tokenHash) ?? null },
   };
-  const flags = { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG: TEAM_FLAG, ...stubFlags({ [LOCK_FLAG]: lockFlag, [TEAM_FLAG]: true, [REFRESH_FLAG]: refreshFlag, "htpr-11126-oauth-input-cors": true }) };
+  const flags = { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG: TEAM_FLAG, ...stubFlags({ [TEAM_FLAG]: true, [REFRESH_FLAG]: refreshFlag, "htpr-11126-oauth-input-cors": true }) };
   const auth = loadModule("src/lib/mcp/auth/verifyJwt.ts", { "@/lib/prisma": { default: prisma }, "@/lib/flags": flags, "@/utils/controllers/logs/createLog": { default: async () => {} } });
   const { POST } = loadModule("src/app/oauth/token/route.ts", {
     "@/lib/prisma": { default: prisma }, "@/lib/flags": flags, "@/lib/mcp/auth": auth,
@@ -101,7 +100,6 @@ for (const redirectUri of [LOOPBACK, MOBILE]) {
   for (const [name, options] of [
     ["agent chosen before exchange", { agentId: AGENT_ID }],
     ["agent bound while the exchange is running", { agentId: null, lockedAgentId: AGENT_ID }],
-    ["agent chosen with the older unlocked exchange", { agentId: AGENT_ID, lockFlag: false }],
   ]) {
     test(`an agent login never gets a refresh token: ${name} on ${redirectUri}`, async () => {
       const h = harness({ redirectUri, ...options });
@@ -121,7 +119,6 @@ for (const redirectUri of [LOOPBACK, MOBILE]) {
 for (const [name, options] of [
   ["the client did not register refresh_token", { grantTypes: ["authorization_code"] }],
   ["the flag is off", { refreshFlag: false }],
-  ["the agent scope lock is off", { lockFlag: false }],
 ]) {
   test(`an MCP client keeps its 90-day login when ${name}`, async () => {
     const h = harness(options);

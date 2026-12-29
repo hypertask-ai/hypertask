@@ -53,10 +53,7 @@ export async function resolveSeatQuantity(
       memberEmails: [ownerEmail, ...team.members.map((m) => m.user.email)],
     });
   } catch (e) {
-    console.error(
-      e,
-      "resolveSeatQuantity failed, falling back to fallback quantity",
-    );
-    return fallbackQuantity;
+    console.error(e, "resolveSeatQuantity failed");
+    throw e;
   }
 }

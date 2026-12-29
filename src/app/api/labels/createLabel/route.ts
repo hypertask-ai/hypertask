@@ -12,7 +12,7 @@ import {
   publishAgentWebhookDeliveries,
 } from '@/lib/agentWebhooks/outbox';
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-import type { ProjectId, TaskId } from "@/lib/ids";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import type { IUser } from "@/models/model";
 
 export const runtime = "nodejs";
@@ -77,17 +77,17 @@ const createLabel: TaskWriteRoute = async (request) => {
         const createdLabel= await prisma.label.create({
             data: { value, projectId, ai_prompt: aiPrompt },
         })
-        if (aiPrompt) scheduleBackfillAiLabel(createdLabel.id, userRow.id)
-        void broadcastBoardChange(projectId, { originUserId: userObj.id })
+        if (aiPrompt) scheduleBackfillAiLabel(createdLabel.id, userRow.id as UserId)
+        void broadcastBoardChange(projectId as ProjectId, { originUserId: userObj.id as UserId })
         return NextResponse.json(createdLabel)
     }
     if (body.taskId == null) {
       return NextResponse.json({ message: "taskId is required" }, { status: 400 });
     }
-    const taskId = taskIdSchema.parse(body.taskId);
+    const taskId = taskIdSchema.parse(body.taskId) as TaskId;
     const { createdLabel, taskLabels, agentWebhookDeliveryIds } =
       await prisma.$transaction(async (tx) => {
-        const lockedTasks = await tx.$queryRaw<Array<{ id: TaskId | number; projectId: ProjectId | number }>>`
+        const lockedTasks = await tx.$queryRaw<Array<{ id: TaskId; projectId: ProjectId }>>`
           SELECT "id", "projectId"
           FROM "Task"
           WHERE "id" = ${taskId}
@@ -101,11 +101,6 @@ const createLabel: TaskWriteRoute = async (request) => {
           throw new Error("Task does not belong to the label project");
         }
 
-        const labelsBefore = await tx.taskLabel.findMany({
-          where: { taskId },
-          select: { label: { select: { id: true, value: true } } },
-          relationLoadStrategy: "join",
-        });
         const createdLabel = await tx.label.create({
           data: {
             value,
@@ -114,18 +109,16 @@ const createLabel: TaskWriteRoute = async (request) => {
             task: { create: { taskId } },
           },
         });
-        const labelToCheck = await tx.taskLabel.findFirst({
-          where: { taskId, labelId: createdLabel.id },
-          include: { label: true },
-        });
         const taskLabels = await tx.taskLabel.findMany({
           where: { taskId },
           include: { label: true },
           relationLoadStrategy: "join",
         });
+        const labelToCheck = taskLabels.find((item) => item.labelId === createdLabel.id);
         if (!labelToCheck) {
           throw new Error("Created label was not attached to the task");
         }
+        const labelsBefore = taskLabels.filter((item) => item.labelId !== createdLabel.id);
         await createLabelActivity({
           userObj,
           toTaskLabel: labelToCheck,
@@ -135,7 +128,7 @@ const createLabel: TaskWriteRoute = async (request) => {
         });
         const agentWebhookDeliveryIds = await persistAgentTaskUpdatedWebhook(tx, {
           taskId,
-          actor: { userId: userObj.id, displayName: userObj.displayName },
+          actor: { userId: userObj.id as UserId, displayName: userObj.displayName },
           changes: {
             labels: {
               from: labelsBefore.map(({ label }) => ({ id: label.id, value: label.value })),
@@ -146,7 +139,7 @@ const createLabel: TaskWriteRoute = async (request) => {
         return { createdLabel, taskLabels, agentWebhookDeliveryIds };
       });
 
-    if (aiPrompt) scheduleBackfillAiLabel(createdLabel.id, userRow.id)
+    if (aiPrompt) scheduleBackfillAiLabel(createdLabel.id, userRow.id as UserId)
 
     try {
       await publishAgentWebhookDeliveries(agentWebhookDeliveryIds);
@@ -157,7 +150,7 @@ const createLabel: TaskWriteRoute = async (request) => {
       });
     }
 
-    void broadcastBoardChange(projectId, { originUserId: userObj.id })
+    void broadcastBoardChange(projectId as ProjectId, { originUserId: userObj.id as UserId })
     return NextResponse.json(taskLabels)
   } catch (error) {
       console.error("[labels/createLabel] request failed")

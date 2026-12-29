@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { reportError } from "@/lib/errors/reportError";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -27,8 +28,8 @@ export async function DELETE(request: NextRequest) {
     const params = Object.fromEntries(request.nextUrl.searchParams.entries());
     const body = deleteRequestSchema.parse(params);
     const result = await deleteCustomInstructionFile({
-      userId: cookieUser.id,
-      projectId: body.projectId,
+      userId: cookieUser.id as UserId,
+      projectId: body.projectId as ProjectId,
       sourceUrl: body.sourceUrl,
       fileIdToRemove: body.fileIdToRemove,
     });

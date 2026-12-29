@@ -9,7 +9,7 @@ const PROBE_EVENT_KINDS = ["board_created", "task_created", "invite_sent"];
 export type ProbeEvent = { kind: string; processed: boolean };
 
 export type ProbeState = {
-  userId: UserId | number;
+  userId: UserId;
   accountCategory: string;
   boardId: number | null;
   taskCount: number;
@@ -21,10 +21,10 @@ export type ProbeState = {
 
 type IntentRow = { kind: string; payload: unknown; processedAt: Date | null };
 
-function matchesProbe(kind: string, payload: unknown, userId: UserId | number): boolean {
+function matchesProbe(kind: string, payload: unknown, userId: UserId): boolean {
   const value = (payload ?? {}) as {
-    actor?: { userId?: UserId | number };
-    inviterUserId?: UserId | number;
+    actor?: { userId?: UserId };
+    inviterUserId?: UserId;
   };
   if (kind === "board_created" || kind === "task_created") {
     return value.actor?.userId === userId;
@@ -61,11 +61,11 @@ export async function readProbeState(email: string): Promise<ProbeState | null> 
   ]);
 
   const events = (intents as IntentRow[])
-    .filter((row) => matchesProbe(row.kind, row.payload, user.id))
+    .filter((row) => matchesProbe(row.kind, row.payload, user.id as UserId))
     .map((row) => ({ kind: row.kind, processed: row.processedAt !== null }));
 
   return {
-    userId: user.id,
+    userId: user.id as UserId,
     accountCategory: accountCategory({ id: user.id, uid: user.uid, email: user.email }),
     boardId: board?.id ?? null,
     taskCount,

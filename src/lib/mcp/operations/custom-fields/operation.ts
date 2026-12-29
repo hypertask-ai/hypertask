@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import { reportMcpOperationCrash } from "@/lib/mcp/operationCrashReport";
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
@@ -45,6 +46,11 @@ async function authenticate(request: NextRequest) {
   return { response: null, ctx };
 }
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
   try {
@@ -64,20 +70,22 @@ export async function GET(request: NextRequest) {
     }
     const projectId = query.data.project_id;
 
-    const [access, customFields] = await Promise.all([
+    const [accessResult, customFieldsResult] = await Promise.allSettled([
       validateProjectAccess(
-        projectId,
-        auth.ctx.user.id,
-        auth.ctx.agentId, auth.ctx.teamScope
+        projectId as ProjectId,
+        auth.ctx.user.id as UserId,
+        auth.ctx.agentId as AgentId | null, auth.ctx.teamScope
       ),
       getCustomFieldsForProject(projectId),
     ]);
+    const access = settledValue(accessResult);
     if (access.error) {
       return NextResponse.json(
         { success: false, error: access.error.message },
         { status: access.error.status }
       );
     }
+    const customFields = settledValue(customFieldsResult);
     return NextResponse.json({ success: true, projectId, customFields });
   } catch (error) {
     reportMcpOperationCrash(request, error);
@@ -125,9 +133,9 @@ export async function POST(request: NextRequest) {
     const { project_id, name, type, options } = parsed.data;
 
     const access = await validateProjectAccess(
-      project_id,
-      auth.ctx.user.id,
-      auth.ctx.agentId, auth.ctx.teamScope
+      project_id as ProjectId,
+      auth.ctx.user.id as UserId,
+      auth.ctx.agentId as AgentId | null, auth.ctx.teamScope
     );
     if (access.error) {
       return NextResponse.json(

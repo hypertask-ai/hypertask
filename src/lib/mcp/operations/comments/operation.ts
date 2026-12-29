@@ -69,7 +69,7 @@ import {
 } from '@/lib/mcp/listQuery'
 import { readListQuery } from '@/lib/mcp/readListQuery'
 import { parseSortOrderParam } from '@/lib/mcp/listParams'
-import { strictLimitParam } from '@/lib/mcp/registry/list-params'
+import { strictLimitParam, strictOffsetParam } from '@/lib/mcp/registry/list-params'
 
 export interface CommentItem {
   id: number
@@ -244,13 +244,14 @@ export async function GET(request: NextRequest) {
     const uniqueIndex = uniqueIndexParam ? (isNaN(parseInt(uniqueIndexParam)) ? null : parseInt(uniqueIndexParam)) : null
     const projectId = searchParams.get('project_id') ? parseInt(searchParams.get('project_id')!) : null
     const parsedLimit = strictLimitParam(50, 100).safeParse(searchParams.get('limit'))
-    const offset = Math.max(parseInt(searchParams.get('offset') || '0'), 0)
+    const parsedOffset = strictOffsetParam.safeParse(searchParams.get('offset'))
     const requestedSortOrder = searchParams.get('sort_order')?.trim()
     const sortOrder = parseSortOrderParam(requestedSortOrder ?? null, 'desc')
-    if (!parsedLimit.success || !sortOrder) {
-      const message = parsedLimit.error?.issues[0].message ?? 'sort_order must be asc or desc'
+    if (!parsedLimit.success || !parsedOffset.success || !sortOrder) {
+      const message = (parsedLimit.error ?? parsedOffset.error)?.issues[0].message ?? 'sort_order must be asc or desc'
       return NextResponse.json({ success: false, error: 'Validation error', message }, { status: 400 })
     }
+    const offset = parsedOffset.data
     const includeActivity = searchParams.get('include_activity') === 'true'
 
     const parsedListQuery = readListQuery(searchParams)
@@ -747,7 +748,7 @@ export async function POST(request: NextRequest) {
           }
         }
       },
-      ctx.teamScope != null ? ctx.agentId : undefined,
+      ctx.agentId,
       ctx.teamScope
     )
 

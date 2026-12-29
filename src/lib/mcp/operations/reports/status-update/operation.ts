@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
@@ -36,8 +37,8 @@ export const POST = wrapMcpRoute(async (request: NextRequest) => {
     if (!parsed.success) return requestFieldError(parsed.error, { project_id: body.project_id ?? undefined })
 
     const statusUpdate = await generateStatusUpdateReport({
-      projectId: parsed.data.project_id,
-      userId: ctx.user.id,
+      projectId: parsed.data.project_id as ProjectId,
+      userId: ctx.user.id as UserId,
       actingAgentId: ctx.agentId,
       teamScope: ctx.teamScope,
       range: parsed.data.range,

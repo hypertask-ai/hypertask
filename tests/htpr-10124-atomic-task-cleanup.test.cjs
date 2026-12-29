@@ -2,7 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const HTPR_10124_ATOMIC_TASK_CLEANUP_FLAG = "htpr-10124-atomic-task-cleanup";
 const ROOT = 1;
 const CHILD_TASK = 2;
 const CHILD_TABLES = ["readStatus", "notification", "reaction", "attachment", "comment", "taskLabel", "priority", "estimate", "reminder", "drafts", "assignees", "follower", "description", "taskSharing", "taskRelations", "task_Summary", "taskReadState", "savedContent", "taskMute", "customFieldValue"];
@@ -23,7 +22,7 @@ function taskMatch(task, where) {
   return where.parentTaskId?.not !== null || task.parentTaskId !== null;
 }
 
-function harness({ flagEnabled, failOn = null, staleLock = false } = {}) {
+function harness({ failOn = null, staleLock = false } = {}) {
   const deleted = (id, parentTaskId) => ({ id, userId: 6, status: "Deleted", permanentlyDeleteAt: null, hardDeleteProcessingAt: null, parentTaskId });
   const rows = () => ({
     reaction: [], attachment: [{ taskId: ROOT }], comment: [{ taskId: ROOT }, { taskId: CHILD_TASK }],
@@ -78,7 +77,6 @@ function harness({ flagEnabled, failOn = null, staleLock = false } = {}) {
       };
     }
     models.task = {
-      findUnique: async () => ({ subTasks: [] }),
       updateMany: async ({ where, data }) => {
         calls.push(`${via}:task.updateMany`);
         if (data.hardDeleteProcessingAt === null) released = true;
@@ -110,7 +108,6 @@ function harness({ flagEnabled, failOn = null, staleLock = false } = {}) {
     "@/lib/db/softDeleteReads": { anyStatus: {} },
     "@/lib/mcp/tasks/agentMutationFence": { assertAgentAssignmentChangeAllowed: async () => {}, cancelAgentMutationLeaseForHumanOverride: async () => {} },
     "@prisma/client": { Prisma: { join: (ids) => ids.join(", ") } },
-    "@/lib/flags": { HTPR_10124_ATOMIC_TASK_CLEANUP_FLAG, isFeatureEnabled: async (key) => key === HTPR_10124_ATOMIC_TASK_CLEANUP_FLAG && flagEnabled },
     "@/utils/controllers/notifications/broadcastInboxForTask": {
       broadcastInboxForTask: (taskId, userIds) => (broadcasts.push({ taskId, userIds }), events.push("broadcast"), Promise.resolve()),
     },
@@ -129,7 +126,7 @@ function harness({ flagEnabled, failOn = null, staleLock = false } = {}) {
 }
 
 test("a mid-cleanup failure rolls everything back and never touches search or the inbox", async () => {
-  const h = harness({ flagEnabled: true, failOn: "description" });
+  const h = harness({ failOn: "description" });
   assert.equal(await h.permanentlyDeleteTask(ROOT, 6), "error");
   assert.ok(h.atomicLocks() > 0);
   assert.equal(h.calls.includes("tx:task.deleteMany"), false);
@@ -144,7 +141,7 @@ test("a mid-cleanup failure rolls everything back and never touches search or th
 });
 
 test("the atomic cleanup clears every child table, reparents pages, then reads search and inbox after commit", async () => {
-  const h = harness({ flagEnabled: true });
+  const h = harness();
   assert.equal(await h.permanentlyDeleteTask(ROOT, 6), "success");
   assert.deepEqual(
     h.calls.filter((call) => call.startsWith("tx:") && call.endsWith(".deleteMany") && call !== "tx:task.deleteMany"),
@@ -161,7 +158,7 @@ test("the atomic cleanup clears every child table, reparents pages, then reads s
 });
 
 test("a claim that changed under the transaction aborts before any child row is deleted", async () => {
-  const h = harness({ flagEnabled: true, staleLock: true });
+  const h = harness({ staleLock: true });
   assert.equal(await h.permanentlyDeleteTask(ROOT, 6), "error");
   assert.ok(h.atomicLocks() > 0);
   assert.equal(h.calls.filter((call) => call.startsWith("tx:") && call.endsWith(".deleteMany")).length, 0);
@@ -169,14 +166,4 @@ test("a claim that changed under the transaction aborts before any child row is 
   assert.equal(h.db().tasks.length, 2);
   assert.deepEqual(h.search, []);
   assert.deepEqual(h.broadcasts, []);
-});
-
-test("flag off keeps the legacy cleanup that deletes through the root client", async () => {
-  const h = harness({ flagEnabled: false });
-  assert.equal(await h.permanentlyDeleteTask(ROOT, 6), "success");
-  assert.equal(h.atomicLocks(), 0);
-  assert.ok(h.calls.includes("root:comment.deleteMany"));
-  assert.ok(h.calls.includes("root:description.deleteMany"));
-  assert.deepEqual(h.search, ["comments:1", "task:1"]);
-  assert.equal(h.broadcasts.length, 1);
 });

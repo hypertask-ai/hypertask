@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { loadModule } = require('./helpers/loadModule.cjs')
+const { stubFlags } = require('./helpers/flags.cjs')
 const { NextRequest, NextResponse } = require('next/server')
 const cookieHelpers = require('better-auth/cookies')
 
@@ -12,7 +13,8 @@ test.after(() => {
 })
 const session = loadModule('src/lib/auth/session.ts')
 
-function harness() {
+function harness({ honestResult = true } = {}) {
+  const flags = stubFlags({ 'htpr-11130-auth-limits': honestResult })
   const store = new Map()
   const events = []
   const redis = {
@@ -21,7 +23,7 @@ function harness() {
   }
   const revocation = loadModule('src/lib/auth/sessionRevocation.ts', {
     '@/lib/auth/session': session, '@/lib/redis': { getRedis: async () => redis },
-    react: require('react'),
+    '@/lib/flags': flags, react: require('react'),
   })
   return {
     events, store, redis, revocation,
@@ -29,6 +31,7 @@ function harness() {
       'next/server': { NextRequest, NextResponse },
       'better-auth/cookies': cookieHelpers,
       '@/lib/auth/session': session,
+      '@/lib/flags': flags,
       '@/lib/auth/sessionRevocation': revocation,
       '@/lib/auth/betterAuth': { auth: { api: { signOut: async () => NextResponse.json({ success: true }) } } },
     },
@@ -57,12 +60,13 @@ test('force-signout revokes the presented cookie before clearing all auth cookie
   const response = await POST(request('/api/auth/force-signout', token))
   assert.equal(response.status, 200)
   assert.deepEqual(h.events, ['revoke'])
+  assert.deepEqual(await response.json(), { browserCookiesCleared: true, serverSessionsRevoked: true })
   assertCleared(response)
   assert.equal(await h.revocation.isSessionTokenRevoked(token, { failClosed: false }), true)
 })
 
-test('force-signout still clears after a failed Redis write and invalid request JSON', async (t) => {
-  const h = harness()
+for (const honestResult of [true, false]) test(`force-signout still clears after a failed Redis write and reports serverSessionsRevoked ${!honestResult}`, async (t) => {
+  const h = harness({ honestResult })
   const errors = []
   t.mock.method(console, 'error', (...args) => errors.push(args))
   let attempts = 0
@@ -72,6 +76,7 @@ test('force-signout still clears after a failed Redis write and invalid request 
     method: 'POST', headers: { cookie: `ht_session=${session.signSession({ id: 7 })}` }, body: 'not-json',
   }))
   assertCleared(response)
+  assert.deepEqual(await response.json(), { browserCookiesCleared: true, serverSessionsRevoked: !honestResult })
   assert.equal(attempts, 2)
   assert.equal(errors.length, 1)
 })

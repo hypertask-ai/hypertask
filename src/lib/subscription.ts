@@ -1,4 +1,4 @@
-import type { OwnedStripeCustomerId, TeamId } from "@/lib/ids";
+import type { OwnedStripeCustomerId, TeamId, UserId } from "@/lib/ids";
 import Stripe from "stripe";
 import prisma from "@/lib/prisma";
 import { VISIBLE_ROW_STATUS } from "@/lib/db/softDeleteReads";
@@ -12,7 +12,12 @@ import { allMonthlyPrices, allYearlyPrices } from "./subscriptionPlans";
 import { planKindFromStripePriceId } from "./planFromStripePriceId";
 import { stripeCustomerName } from "@/lib/stripeCustomerName";
 import { withTeamSeatBillingLock } from "@/lib/seatBillingLock";
-import { HTPR_9926_PLAN_STATE_GUARDS_FLAG, isFeatureEnabled } from "@/lib/flags";
+import {
+  HTPR_11122_PAST_DUE_PLAN_CONTINUITY_FLAG,
+  HTPR_9926_PLAN_STATE_GUARDS_FLAG,
+  isFeatureEnabled,
+} from "@/lib/flags";
+import { subscriptionStatusGrantsAccess } from "@/lib/subscriptionAccess";
 import { logPersonal, recordId } from "@/utils/controllers/logs/quietPersonalLog";
 
 export const stripe = new Stripe(String(process.env.STRIPE_SECRET_KEY), {
@@ -109,9 +114,12 @@ const hasSubscriptionDeps: HasSubscriptionDeps = { prisma, stripe, withTeamSeatB
 
 const freeSubscriptionState = () => ({ monthly: false, yearly: false, activeStorePlan: "Free" as const, activeBillingInterval: null });
 
-const activeStripeSubscription = async (stripeClient: HasSubscriptionDeps["stripe"], customerId: string) => {
+const activeStripeSubscription = async (stripeClient: HasSubscriptionDeps["stripe"], customerId: string, ownerUserId: UserId | number) => {
   const subscriptions = await stripeClient.subscriptions.list({ customer: customerId, status: "all" });
-  return subscriptions.data.find((sub) => isSubscriptionActive(sub.status));
+  const active = subscriptions.data.find((sub) => isSubscriptionActive(sub.status));
+  const pastDue = active ? undefined : subscriptions.data.find((sub) => subscriptionStatusGrantsAccess(sub.status));
+  if (!pastDue) return active;
+  return (await isFeatureEnabled(HTPR_11122_PAST_DUE_PLAN_CONTINUITY_FLAG, ownerUserId)) ? pastDue : undefined;
 };
 
 const hasStorePrice = (subscription: Stripe.Subscription | undefined) =>
@@ -135,10 +143,11 @@ export async function hasSubscription(teamId: any, deps: HasSubscriptionDeps = h
       })
     : null;
   const customerId = team?.stripe_customer_id;
-  const guardEnabled = await isFeatureEnabled(HTPR_9926_PLAN_STATE_GUARDS_FLAG, team?.googleAccount?.userId ?? 0);
+  const ownerUserId = team?.googleAccount?.userId ?? 0;
+  const guardEnabled = await isFeatureEnabled(HTPR_9926_PLAN_STATE_GUARDS_FLAG, ownerUserId);
   if (!team || !customerId) return freeSubscriptionState();
 
-  let activeSubscription = await activeStripeSubscription(deps.stripe, customerId);
+  let activeSubscription = await activeStripeSubscription(deps.stripe, customerId, ownerUserId);
 
   if (!guardEnabled && !hasStorePrice(activeSubscription)) {
     await deps.prisma.subscriptionPlan.updateMany({
@@ -154,7 +163,7 @@ export async function hasSubscription(teamId: any, deps: HasSubscriptionDeps = h
 
   if (!activeSubscription) {
     if (team.activeSubscriptionPlanId || team.subscriptionPlan.length > 0)
-      activeSubscription = await expireTeamWithoutStripeSubscription(team.id, customerId, deps);
+      activeSubscription = await expireTeamWithoutStripeSubscription(team.id, customerId, ownerUserId, deps) as Stripe.Subscription | undefined;
     if (!activeSubscription) return freeSubscriptionState();
   }
 
@@ -351,14 +360,14 @@ export async function createInvoiceAndPay(
   return "Error";
 }
 
-const expireTeamWithoutStripeSubscription = (teamId: TeamId | string, customerId: string, deps: HasSubscriptionDeps) =>
-  deps.withTeamSeatBillingLock(teamId, async (assertHeld) => {
+const expireTeamWithoutStripeSubscription = (teamId: TeamId | string, customerId: string, ownerUserId: UserId | number, deps: HasSubscriptionDeps) =>
+  deps.withTeamSeatBillingLock(teamId, async (assertHeld): Promise<Stripe.Subscription | void> => {
     assertHeld();
     const team = await deps.prisma.team.findFirst({ where: { id: teamId }, select: { stripe_customer_id: true } });
     if (team?.stripe_customer_id !== customerId) return;
 
     assertHeld();
-    const liveSubscription = await activeStripeSubscription(deps.stripe, customerId);
+    const liveSubscription = await activeStripeSubscription(deps.stripe, customerId, ownerUserId);
     if (liveSubscription) return liveSubscription;
 
     assertHeld();

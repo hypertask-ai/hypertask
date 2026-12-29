@@ -5,7 +5,7 @@ import { taskWriteRoute } from "./route";
 import prisma from "@/lib/prisma";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { lockAgentMutationFence } from "@/lib/mcp/tasks/agentMutationFence";
-import { cancelDueDateJob } from "@/pages/api/queues/duedateQueue";
+import { cancelDueDateJob } from "@/utils/controllers/tasks/duedateQueue";
 import { spawnNextRecurrence } from "@/utils/controllers/tasks/spawnRecurrence";
 import { upsertTaskToTurbopuffer, upsertAllCommentsToTurbopuffer } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 import sendNotificationForTask from "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove";
@@ -13,8 +13,9 @@ import { broadcastInboxForTask } from "@/utils/controllers/notifications/broadca
 import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server";
 import { persistBoardWebhookEvent, publishBoardWebhookDeliveries } from "@/lib/mcp/webhooks/outbox";
 import { persistAgentTaskUpdatedWebhook, publishAgentWebhookDeliveries } from "@/lib/agentWebhooks/outbox";
-import type { WebhookTaskChanges } from "@/lib/mcp/webhooks/events";
-import scheduleTaskSummaryGeneration from "@/pages/api/queues/FAST/generateSummary";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
+import type { WebhookTaskChanges, WebhookTaskReference } from "@/lib/mcp/webhooks/events";
+import scheduleTaskSummaryGeneration from "@/lib/queues/generateSummary";
 
 const positiveId = z.number().int().positive();
 export const POST = taskWriteRoute({
@@ -35,7 +36,7 @@ export const POST = taskWriteRoute({
         const where = { id: { in: selected }, projectId, project: taskWriteAccessWhere(session.userId, null, session.teamScope) };
         const candidates = await tx.task.findMany({ where, select: { id: true } });
         for (const task of candidates.sort((a, b) => a.id - b.id)) {
-          await lockAgentMutationFence(tx, task.id);
+          await lockAgentMutationFence(tx, task.id as TaskId);
         }
         const tasks = await tx.task.findMany({ where: { ...where, status: { in: ["Normal", "Archive"] } } });
         const changed = tasks.filter((task) => task.status === "Normal");
@@ -60,12 +61,12 @@ export const POST = taskWriteRoute({
             status: { from: task.status, to: "Archive" },
             ...(task.dueDate ? { dueDate: { from: task.dueDate.toISOString(), to: null } } : {}),
           };
-          const actor = { userId: user.id, agentId: null, displayName: user.displayName };
+          const actor = { userId: user.id as UserId, agentId: null, displayName: user.displayName };
           const [board, agent] = await Promise.all([
-            persistBoardWebhookEvent(tx, projectId, { event: "task.updated", data: {
-              task: { id: task.id, ticketNumber: task.ticketNumber, projectId, title: task.title }, changes, actor,
+            persistBoardWebhookEvent(tx, projectId as ProjectId, { event: "task.updated", data: {
+              task: { id: task.id, ticketNumber: task.ticketNumber, projectId, title: task.title } as WebhookTaskReference, changes, actor,
             } }),
-            persistAgentTaskUpdatedWebhook(tx, { taskId: task.id, actor, changes }),
+            persistAgentTaskUpdatedWebhook(tx, { taskId: task.id as TaskId, actor, changes }),
           ]);
           return { board, agent };
         }));
@@ -76,13 +77,13 @@ export const POST = taskWriteRoute({
       const recurring = result.changed.filter((task) => task.recurrence);
       for (let offset = 0; offset < recurring.length; offset += 5) {
         const outcomes = await Promise.allSettled(recurring.slice(offset, offset + 5).map((task) =>
-          spawnNextRecurrence(task.id, task.dueDate, user.id, null),
+          spawnNextRecurrence(task.id as TaskId, task.dueDate, user.id, null),
         ));
         for (const outcome of outcomes) if (outcome.status === "rejected") console.error("Bulk archive recurrence failed", outcome.reason);
       }
       waitUntil((async () => {
         const published = await Promise.allSettled([
-          broadcastBoardChange(projectId, { originUserId: user.id }),
+          broadcastBoardChange(projectId as ProjectId, { originUserId: user.id as UserId }),
           publishBoardWebhookDeliveries(result.deliveries.flatMap((delivery) => delivery.board)),
           publishAgentWebhookDeliveries(result.deliveries.flatMap((delivery) => delivery.agent)),
         ]);
@@ -92,7 +93,7 @@ export const POST = taskWriteRoute({
             const work = [
               cancelDueDateJob(task.id, projectId),
               broadcastInboxForTask(task.id),
-              broadcastTaskChange(task.id, { originUserId: user.id }),
+              broadcastTaskChange(task.id as TaskId, { originUserId: user.id as UserId }),
               sendNotificationForTask(user.id, "TaskArchived", task.id, projectId, null),
               upsertTaskToTurbopuffer(task.id, { strict: true }),
               upsertAllCommentsToTurbopuffer(task.id, { strict: true }),

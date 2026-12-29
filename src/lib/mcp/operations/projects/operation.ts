@@ -43,7 +43,7 @@ export interface ProjectListItem {
   labels: ProjectLabel[]
   status: 'Normal' | 'Archive' | 'Deleted'
   createdAt: string
-  teamId?: TeamId | string | null
+  teamId?: TeamId | null
 }
 
 export type { ListProjectsResponse }
@@ -106,6 +106,8 @@ export async function GET(request: NextRequest) {
           success: false,
           error: 'Validation error',
           message: 'cursor must be a previous nextCursor value',
+          code: 'invalid_field',
+          field: 'cursor',
         },
         { status: 400 },
       )
@@ -225,7 +227,7 @@ export async function GET(request: NextRequest) {
       createdAt: project.createdAt.toISOString(),
     }))
     projectList.forEach((row, index) => {
-      row.teamId = projects[index].teamId ?? null
+      row.teamId = projects[index].teamId as TeamId | null ?? null
     })
 
     const response: ListProjectsResponse = {

@@ -1,6 +1,7 @@
 import type { ProjectId } from '@/lib/ids'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
+import { parseInt32IdOrNaN } from '@/lib/mcp/parseInt32Id'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
@@ -16,9 +17,9 @@ function unauthorized() {
   )
 }
 
-function parseProjectId(raw: string): ProjectId | number | null {
-  const id = parseInt(raw, 10)
-  return Number.isSafeInteger(id) && id > 0 ? id : null
+function parseProjectId(raw: string): ProjectId | null {
+  const id = parseInt32IdOrNaN(raw)
+  return Number.isNaN(id) ? null : id as ProjectId
 }
 
 export async function GET(
@@ -35,7 +36,7 @@ export async function GET(
 
     const projectId = parseProjectId(rawId)
     if (projectId === null) {
-      return NextResponse.json({ success: false, error: 'Invalid project ID' }, { status: 400 })
+      return NextResponse.json({ success: false, error: 'Invalid project ID', code: 'invalid_field' }, { status: 400 })
     }
 
     const project = await prisma.project.findFirst({
@@ -78,7 +79,7 @@ export async function PUT(
 
     const projectId = parseProjectId(rawId)
     if (projectId === null) {
-      return NextResponse.json({ success: false, error: 'Invalid project ID' }, { status: 400 })
+      return NextResponse.json({ success: false, error: 'Invalid project ID', code: 'invalid_field' }, { status: 400 })
     }
 
     let body: unknown

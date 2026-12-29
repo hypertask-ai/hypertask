@@ -1,3 +1,4 @@
+import type { ProjectId, SectionId, UserId, AgentId } from "@/lib/ids";
 import { z } from "zod";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
@@ -14,6 +15,7 @@ import {
   chatProposalDescriptionHtml,
   chatTicketProposalSelect,
   serializeChatTicketProposal,
+  type ChatTicketProposalRow,
 } from "@/lib/agents/chatTicketProposal";
 
 export const runtime = "nodejs";
@@ -21,13 +23,18 @@ export const runtime = "nodejs";
 const CONFIRM_LEASE_MS = 60_000;
 const bodySchema = z.object({ action: z.enum(["confirm", "dismiss"]) }).strict();
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 async function confirmProposal(
   request: NextRequest,
   { params }: { params: Promise<{ sessionId: string; proposalId: string }> }
 ) {
   try {
     const sessionUser = await getSessionUser(request.headers);
-    const userId = sessionUser?.userId;
+    const userId = sessionUser?.userId as UserId | undefined;
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -99,7 +106,7 @@ async function confirmProposal(
       notifyOtherTabs();
       return NextResponse.json({
         success: true,
-        proposal: serializeChatTicketProposal(await reread()),
+        proposal: serializeChatTicketProposal(await reread() as ChatTicketProposalRow | null),
       });
     }
 
@@ -108,7 +115,7 @@ async function confirmProposal(
         {
           success: false,
           error: "This proposal was dismissed",
-          proposal: serializeChatTicketProposal(proposal),
+          proposal: serializeChatTicketProposal(proposal as ChatTicketProposalRow),
         },
         { status: 409 }
       );
@@ -116,7 +123,7 @@ async function confirmProposal(
     if (proposal.status === "CONFIRMED" && proposal.taskId) {
       return NextResponse.json({
         success: true,
-        proposal: serializeChatTicketProposal(proposal),
+        proposal: serializeChatTicketProposal(proposal as ChatTicketProposalRow),
       });
     }
 
@@ -143,7 +150,7 @@ async function confirmProposal(
     if (claimed.count === 0) {
       return NextResponse.json({
         success: true,
-        proposal: serializeChatTicketProposal(await reread()),
+        proposal: serializeChatTicketProposal(await reread() as ChatTicketProposalRow | null),
       });
     }
 
@@ -167,31 +174,33 @@ async function confirmProposal(
           success: false,
           error: message,
           ...refusal,
-          proposal: serializeChatTicketProposal(await reread()),
+          proposal: serializeChatTicketProposal(await reread() as ChatTicketProposalRow | null),
         },
         { status }
       );
     };
 
-    const projectCheck = await validateProjectAccess(
-      proposal.targetProjectId,
-      userId,
-      agentId
-    );
+    const [projectResult, roleResult, sectionResult] = await Promise.allSettled([
+      validateProjectAccess(proposal.targetProjectId as ProjectId, userId, agentId as AgentId | null | undefined),
+      getAgentRole({ agentId }),
+      (async () =>
+        getSectionForTask(
+          proposal.targetProjectId as ProjectId,
+          proposal.targetSectionId as SectionId,
+          userId
+        ))(),
+    ]);
+    const projectCheck = settledValue(projectResult);
     if (projectCheck.error) {
       return fail(projectCheck.error.message, projectCheck.error.status);
     }
     if (!projectCheck.project.uniqueIdentifier) {
       return fail("This board cannot create numbered tickets", 400);
     }
-    if ((await getAgentRole({ agentId })) === "read") {
+    if (settledValue(roleResult) === "read") {
       return fail("This agent may only read, so it cannot create tickets", 403);
     }
-    const sectionCheck = await getSectionForTask(
-      proposal.targetProjectId,
-      proposal.targetSectionId,
-      userId
-    );
+    const sectionCheck = settledValue(sectionResult);
     if (sectionCheck.error) {
       return fail(sectionCheck.error.message, sectionCheck.error.status);
     }
@@ -241,7 +250,7 @@ async function confirmProposal(
         {
           success: false,
           error: "This proposal changed while the ticket was being created",
-          proposal: serializeChatTicketProposal(await reread()),
+          proposal: serializeChatTicketProposal(await reread() as ChatTicketProposalRow | null),
         },
         { status: 409 }
       );
@@ -250,7 +259,7 @@ async function confirmProposal(
     notifyOtherTabs();
     return NextResponse.json({
       success: true,
-      proposal: serializeChatTicketProposal(await reread()),
+      proposal: serializeChatTicketProposal(await reread() as ChatTicketProposalRow | null),
     });
   } catch (error: any) {
     console.error("🚀 ~ POST ~ Error confirming chat ticket proposal", error);

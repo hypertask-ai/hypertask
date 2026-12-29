@@ -14,26 +14,26 @@ export interface InboxTab {
   project: string;
   length: number;
   hasUnseen: boolean;
-  projectId: ProjectId | number | null;
+  projectId: ProjectId | null;
 }
 
 export interface InboxNotification {
   id: number;
   type: string;
   status: string;
-  userId: UserId | number;
-  taskId: TaskId | number;
-  projectId: ProjectId | number;
+  userId: UserId;
+  taskId: TaskId;
+  projectId: ProjectId;
   seen: boolean;
   createdAt: string;
   comment?: unknown;
   reaction?: unknown;
   assignee?: unknown;
   notification_invite?: unknown;
-  project?: { id: number; title: string; name?: string; teamId?: TeamId | number };
+  project?: { id: number; title: string; name?: string; teamId?: TeamId };
   task?: {
     id: number;
-    projectId: ProjectId | number;
+    projectId: ProjectId;
     uniqueIndex: number;
     title: string;
     ticketNumber: string;
@@ -72,8 +72,8 @@ export type InboxUnarchiveResponse = InboxArchiveResponse;
 export interface MoveTaskToInboxResponse {
   success: boolean;
   message?: string;
-  taskId?: TaskId | number;
-  userId?: UserId | number;
+  taskId?: TaskId;
+  userId?: UserId;
   error?: string;
 }
 
@@ -94,6 +94,18 @@ export class InboxService {
         });
         return await this.apiClient.makeRequest<InboxCompositionResponse>(
           `/mcp/inbox/composition?${queryParams.toString()}`,
+          { method: 'GET' },
+          correlationId
+        );
+      }
+
+      if (validatedInput.waiting_on !== undefined) {
+        const queryParams = new URLSearchParams({
+          waiting_on: String(validatedInput.waiting_on),
+          ...(validatedInput.project_id === undefined ? {} : { projectId: String(validatedInput.project_id) }),
+        });
+        return await this.apiClient.makeRequest<InboxListResponse>(
+          `/mcp/inbox/list?${queryParams.toString()}`,
           { method: 'GET' },
           correlationId
         );

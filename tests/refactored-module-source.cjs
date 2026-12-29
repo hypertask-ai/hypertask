@@ -5,7 +5,7 @@ const { readRefactoredSource } = require("./helpers/taskDetailTestSources.cjs");
 const root = path.resolve(__dirname, "..");
 const modules = {
   "src/app/api/tasks/createGlobally/route.ts": ["../../../../lib/api/task-writes/create-global-effects.ts"],
-  "src/utils/controllers/assignees/assign.ts": ["assigneeRows.ts"],
+  "src/utils/controllers/assignees/assign.ts": ["assigneeRows.ts", "assignmentDetails.ts", "assignmentTransaction.ts"],
   "src/components/commands.tsx": [
     "useCommandsState.ts", "boardCommandActions.ts", "commandDispatcher.ts",
     "generalCommandActions.ts", "commandModalCallbacks.ts", "commandModals.ts",
@@ -34,6 +34,7 @@ const modules = {
   "src/components/PageComponents/TaskDetail/AI Task Writer/AITaskWriterContainer.tsx": [
     "aiTaskWriterHelpers.ts",
   ],
+  "src/components/RTE/Components/InlineDraftAiFloat.tsx": ["inlineDraftAiActions.ts"],
   "src/components/Common/AttachmentsUpload/index.tsx": [
     "attachmentUploadTypes.ts", "useAttachmentUploadState.ts",
     "MobileAttachmentEdit.tsx", "AttachmentControls.tsx",

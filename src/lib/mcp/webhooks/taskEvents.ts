@@ -2,7 +2,7 @@ import type { UserId, AgentId, ProjectId, TaskId, SectionId } from '@/lib/ids'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { persistBoardWebhookEvent } from './outbox'
 import type { WebhookDelivery, WebhookTaskStatus } from './events'
-import { enqueueTaskCreated, processAnalyticsIntentSoon, type CreationChannel } from '../../telemetry/savedWork'
+import { enqueueTaskCreated, processAnalyticsIntentSoon, type CreationChannel, type SavedWorkActor } from '../../telemetry/savedWork'
 
 
 type TaskCreatedDb = Pick<Prisma.TransactionClient, "agent" | "project" | "task" | "comment" | "chatSession" | "agentRun"> & {
@@ -14,8 +14,8 @@ type TaskCreatedDb = Pick<Prisma.TransactionClient, "agent" | "project" | "task"
 type TaskCreatedRootDb = Pick<PrismaClient, '$transaction'>
 
 interface TaskCreatedActor {
-  userId: UserId | number | null
-  agentId: AgentId | string | null
+  userId: UserId | null
+  agentId: AgentId | null
   actingUserId?: number
   actingAgentId?: string | null
 }
@@ -23,18 +23,18 @@ interface TaskCreatedActor {
 export interface WebhookTaskSnapshot {
   id: number
   ticketNumber: string | null
-  projectId: ProjectId | number
+  projectId: ProjectId
   title: string
   status: WebhookTaskStatus
   dueDate: Date | null
   startDate: Date | null
-  sectionId: SectionId | number | null
+  sectionId: SectionId | null
   section: string
   priority: { id: string; priority_index: number; Priority_Value: string } | null
 }
 
 interface CreatedTaskResult<T> {
-  taskId: TaskId | number
+  taskId: TaskId
   result: T
   webhookTask: WebhookTaskSnapshot
   firstTaskPointerTaskId: number | null
@@ -85,7 +85,7 @@ async function createTaskWithOutbox<T>(
         data: { firstRealTaskCreatedAt: new Date() },
       })
     }
-    const analyticsKey = await enqueueTaskCreated(tx, created.taskId, { userId: actor.userId, agentId: actor.agentId ?? analyticsAgentId }, channel)
+    const analyticsKey = await enqueueTaskCreated(tx, created.taskId as TaskId, { userId: actor.userId, agentId: actor.agentId ?? analyticsAgentId } as SavedWorkActor, channel)
     return { analyticsKey, result: created.result, boardWebhookDeliveryIds }
   })
   processAnalyticsIntentSoon(committed.analyticsKey)
@@ -123,7 +123,7 @@ export async function persistTaskCreatedWebhook(
         dueDate: task.dueDate ? task.dueDate.toISOString() : null,
         startDate: task.startDate ? task.startDate.toISOString() : null,
       },
-      actor: { userId: actorUserId, agentId: actorAgentId },
+      actor: { userId: actorUserId as UserId | null, agentId: actorAgentId as AgentId | null },
     },
   }
   return persistBoardWebhookEvent(tx, task.projectId, createdEvent)

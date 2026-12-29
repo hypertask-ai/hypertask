@@ -8,7 +8,7 @@ import {
   getBoardGithubSettings,
   saveBoardGithubRepositories,
 } from "@/lib/github/boardRepositories";
-import type { ProjectId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -27,7 +27,7 @@ async function handle(request: NextRequest, context: RouteContext, mutation: boo
   if (principal.status !== "allowed") return noStore({ error: "github_unavailable" }, 503);
   if (mutation && !isTrustedMutationOrigin(request)) return noStore({ error: "forbidden" }, 403);
   const { projectId: rawProjectId } = await context.params;
-  const projectId: ProjectId | number = /^[1-9][0-9]{0,9}$/.test(rawProjectId) ? Number(rawProjectId) : NaN;
+  const projectId = /^[1-9][0-9]{0,9}$/.test(rawProjectId) ? Number(rawProjectId) as ProjectId : NaN as ProjectId;
   if (!Number.isSafeInteger(projectId) || projectId > 2147483647) return noStore({ error: "not_found" }, 404);
   let selection: z.infer<typeof repositorySelectionSchema> | undefined;
   if (mutation) {
@@ -40,15 +40,15 @@ async function handle(request: NextRequest, context: RouteContext, mutation: boo
     if (!parsed.success) return noStore({ error: "invalid" }, 400);
     selection = parsed.data;
   }
-  const limited = await checkRestRateLimit(principal.userId, mutation ? "write" : "read");
+  const limited = await checkRestRateLimit(principal.userId as UserId, mutation ? "write" : "read");
   if (limited) {
     limited.headers.set("Cache-Control", "private, no-store");
     return limited;
   }
   try {
     const settings = mutation
-      ? await saveBoardGithubRepositories(principal.userId, projectId, selection)
-      : await getBoardGithubSettings(principal.userId, projectId);
+      ? await saveBoardGithubRepositories(principal.userId as UserId, projectId, selection)
+      : await getBoardGithubSettings(principal.userId as UserId, projectId);
     return noStore(settings, 200);
   } catch (error) {
     if (error instanceof BoardGithubSettingsError) {

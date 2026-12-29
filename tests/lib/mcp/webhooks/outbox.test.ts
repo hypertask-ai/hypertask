@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { persistBoardWebhookEvent, webhookPayloadHash } from '../../../../src/lib/mcp/webhooks/outbox'
+import type { ProjectId, UserId } from '../../../../src/lib/ids'
 import type { WebhookDelivery } from '../../../../src/lib/mcp/webhooks/events'
 import { WEBHOOK_EVENT_DEFINITIONS } from '../../../../src/lib/mcp/webhooks/events'
 import {
@@ -69,9 +70,9 @@ function fakeTx(
 const escalation: WebhookDelivery = {
   event: 'task.escalated',
   data: {
-    task: { id: 7, ticketNumber: 'HTPR-7', projectId: 15, title: 'Stuck' },
+    task: { id: 7, ticketNumber: 'HTPR-7', projectId: 15 as ProjectId, title: 'Stuck' },
     reason: 'blocked on infra',
-    actor: { userId: 6, agentId: null },
+    actor: { userId: 6 as UserId, agentId: null },
   },
 }
 
@@ -81,7 +82,7 @@ test('board webhook outbox writes one durable row per matching subscription', as
     { id: 'sub-match', events: ['task.escalated'] },
   ])
 
-  const ids = await persistBoardWebhookEvent(tx, 15, escalation)
+  const ids = await persistBoardWebhookEvent(tx, 15 as ProjectId, escalation)
 
   assert.equal(ids.length, 2)
   assert.deepEqual(
@@ -105,7 +106,7 @@ test('board webhook outbox writes one durable row per matching subscription', as
 test('board webhook outbox skips subscriptions that did not ask for the event', async () => {
   const tx = fakeTx([{ id: 'sub-other', events: ['comment.created'] }])
 
-  const ids = await persistBoardWebhookEvent(tx, 15, escalation)
+  const ids = await persistBoardWebhookEvent(tx, 15 as ProjectId, escalation)
 
   assert.deepEqual(ids, [])
   assert.equal(tx.rows.length, 0)
@@ -130,14 +131,14 @@ test('task.unassigned preserves legacy subscribers without duplicating new ones'
   const delivery: WebhookDelivery = {
     event: 'task.unassigned',
     data: {
-      task: { id: 7, ticketNumber: 'HTPR-7', projectId: 15, title: 'Stuck' },
+      task: { id: 7, ticketNumber: 'HTPR-7', projectId: 15 as ProjectId, title: 'Stuck' },
       action: 'unassigned',
-      assignee: { userId: 6, agentId: null },
-      actor: { userId: 6, agentId: null },
+      assignee: { userId: 6 as UserId, agentId: null },
+      actor: { userId: 6 as UserId, agentId: null },
     },
   }
 
-  await persistBoardWebhookEvent(tx, 15, delivery)
+  await persistBoardWebhookEvent(tx, 15 as ProjectId, delivery)
 
   assert.deepEqual(
     tx.rows.map((row: Row) => [row.subscriptionId, row.event]),
@@ -181,7 +182,7 @@ test('board webhook payload is the frozen public envelope', async () => {
       actor: { userId: 6, agentId: null },
     },
   } as unknown as WebhookDelivery
-  await persistBoardWebhookEvent(tx, 15, withExtras)
+  await persistBoardWebhookEvent(tx, 15 as ProjectId, withExtras)
 
   const payload = tx.rows[0].payload
   assert.equal(payload.event, 'task.escalated')

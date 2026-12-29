@@ -42,7 +42,7 @@ const boardScopeStatusSql = (boardScope: ArchiveBoardScope) => {
 };
 
 const archivedInboxProjectWhere = (
-  userId: UserId | number,
+  userId: UserId,
   boardScope: ArchiveBoardScope
 ): Prisma.ProjectWhereInput => ({
   ...(boardScope === "all"
@@ -62,8 +62,8 @@ const archivedInboxProjectWhere = (
 });
 
 const getArchivedInboxWhere = (
-  userId: UserId | number,
-  projectId?: ProjectId | number | null,
+  userId: UserId,
+  projectId?: ProjectId | null,
   boardScope: ArchiveBoardScope = "active",
   q?: string
 ): Prisma.NotificationWhereInput => ({
@@ -90,12 +90,12 @@ const getArchivedInboxWhere = (
 });
 
 const getArchivedInboxMeta = async (
-  userId: UserId | number,
-  projectId?: ProjectId | number | null,
+  userId: UserId,
+  projectId?: ProjectId | null,
   boardScope: ArchiveBoardScope = "active"
 ) => {
   if (typeof prisma.$queryRaw === "function") {
-    const rows = await prisma.$queryRaw<Array<{ projectId: ProjectId | number; name: string | null; count: number }>>(Prisma.sql`
+    const rows = await prisma.$queryRaw<Array<{ projectId: ProjectId; name: string | null; count: number }>>(Prisma.sql`
       SELECT
         p.id AS "projectId",
         COALESCE(p.title, p.name) AS name,
@@ -125,7 +125,7 @@ const getArchivedInboxMeta = async (
     `);
     const byProject = rows
       .map((row) => ({
-        projectId: Number(row.projectId),
+        projectId: Number(row.projectId) as ProjectId,
         name: row.name ?? `Project ${Number(row.projectId)}`,
         count: Number(row.count),
       }))
@@ -161,11 +161,11 @@ const getArchivedInboxMeta = async (
 
   const byProject = new Map<
     number,
-    { projectId: ProjectId | number; name: string; count: number }
+    { projectId: ProjectId; name: string; count: number }
   >();
   let total = 0;
   for (const task of tasks) {
-    const pid = task.projectId;
+    const pid = task.projectId as ProjectId;
     const count = pairsPerTask.get(task.id) ?? 0;
     total += count;
     const existing = byProject.get(pid);
@@ -194,10 +194,10 @@ const getRoute = taskWriteRoute({
   validationMessage: "Invalid request",
   allowNullBody: true,
   operation: async (body, session) => {
-    const userId = session.userId;
+    const userId = session.userId as UserId;
     const {cursor, mode, projectId, boardScope: rawBoardScope, q} = body
     const parsedCursor = parseOptionalInt(cursor);
-    const parsedProjectId = parseOptionalInt(projectId);
+    const parsedProjectId = parseOptionalInt(projectId) as ProjectId | undefined;
     const boardScope = parseBoardScope(rawBoardScope);
     const parsedQuery = parseOptionalQuery(q);
 

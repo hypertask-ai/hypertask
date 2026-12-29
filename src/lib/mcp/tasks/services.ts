@@ -5,7 +5,7 @@ import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import prisma from '@/lib/prisma';
 import { CREATION_AGENT_HEADER, CREATION_CHANNEL_HEADER, type CreationChannel } from '@/lib/telemetry/savedWork';
-import type { Prisma } from '@prisma/client';
+import type { Prisma, Project } from '@prisma/client';
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes';
 import { archivedBoardTicketRefusal } from '@/utils/controllers/projects/archivedBoardTickets';
 import { taskDetailInclude } from './mappers';
@@ -35,7 +35,7 @@ const agentLabelRefs = (
 export class TaskProjectScopeError extends RefusalError {
     readonly statusCode = 404;
 
-    constructor(taskId: TaskId | number) {
+    constructor(taskId: TaskId) {
         super({ status: 404, reason: 'not_found', message: `Task ${taskId} was not found in the requested project` });
         this.name = 'TaskProjectScopeError';
     }
@@ -43,14 +43,14 @@ export class TaskProjectScopeError extends RefusalError {
 
 async function emitAgentLabelChangeWebhook(
     tx: Prisma.TransactionClient,
-    taskId: TaskId | number,
+    taskId: TaskId,
     userObj: { id: number; displayName?: string | null },
     before: Array<{ label: { id: string; value: string | null } }>,
     after: Array<{ label: { id: string; value: string | null } }>,
 ): Promise<string[]> {
     return persistAgentTaskUpdatedWebhook(tx, {
         taskId,
-        actor: { userId: userObj.id, displayName: userObj.displayName },
+        actor: { userId: userObj.id as UserId, displayName: userObj.displayName },
         changes: {
             labels: {
                 from: agentLabelRefs(before),
@@ -61,9 +61,9 @@ async function emitAgentLabelChangeWebhook(
 }
 
 export async function validateProjectAccess(
-    projectId: ProjectId | number,
-    userId: UserId | number,
-    agentId?: AgentId | string | null,
+    projectId: ProjectId,
+    userId: UserId,
+    agentId?: AgentId | null,
     teamScope?: AgentTokenTeamScope | null,
     options: { refuseArchivedBoard?: boolean } = {},
 ): Promise<{ project: any; error: null } | { project: null; error: { status: number; message: string } }> {
@@ -124,7 +124,7 @@ export async function validateProjectAccess(
 }
 
 export async function validateParentTask(
-    projectId: ProjectId | number,
+    projectId: ProjectId,
     parentTaskId?: number
 ): Promise<{ error: null } | { error: { status: number; message: string } }> {
     if (!parentTaskId) return { error: null };
@@ -142,9 +142,9 @@ export async function validateParentTask(
 }
 
 export async function getSectionForTask(
-    projectId: ProjectId | number,
-    sectionId?: SectionId | number,
-    userId?: UserId | number
+    projectId: ProjectId,
+    sectionId?: SectionId,
+    userId?: UserId
 ): Promise<{ section: any; error: null } | { section: null; error: { status: number; message: string } }> {
     let section;
 
@@ -186,7 +186,7 @@ export async function getSectionForTask(
 }
 
 export async function validateProjectMemberIds(
-    projectId: ProjectId | number,
+    projectId: Project['id'],
     userIds: number[]
 ): Promise<{ invalidIds: number[]; error: null } | { invalidIds: null; error: { status: number; message: string } }> {
     const uniqueUserIds = [...new Set(userIds)];
@@ -195,6 +195,7 @@ export async function validateProjectMemberIds(
     }
 
     const project = await prisma.project.findFirst({
+        relationLoadStrategy: 'join',
         where: { id: projectId, status: 'Normal' },
         select: {
             ownerId: true,
@@ -248,7 +249,7 @@ export function matchLabelIds(
 }
 
 export async function resolveLabelIds(
-    projectId: ProjectId | number,
+    projectId: ProjectId,
     labels: (string | number)[]
 ): Promise<string[]> {
     if (labels.length === 0) return [];
@@ -268,13 +269,13 @@ export async function resolveLabelIds(
 
 async function assertTaskBelongsToProject(
     tx: Prisma.TransactionClient,
-    taskId: TaskId | number,
-    projectId: ProjectId | number,
-    userId: UserId | number,
-    agentId?: AgentId | string | null,
+    taskId: TaskId,
+    projectId: ProjectId,
+    userId: UserId,
+    agentId?: AgentId | null,
     teamScope?: AgentTokenTeamScope | null,
 ): Promise<void> {
-    const rows = await tx.$queryRaw<Array<{ projectId: ProjectId | number }>>`
+    const rows = await tx.$queryRaw<Array<{ projectId: ProjectId }>>`
         SELECT "projectId"
         FROM "Task"
         WHERE "id" = ${taskId}
@@ -287,8 +288,8 @@ async function assertTaskBelongsToProject(
 }
 
 export async function setTaskLabels(
-    taskId: TaskId | number,
-    projectId: ProjectId | number,
+    taskId: TaskId,
+    projectId: ProjectId,
     labelIds: (string | number)[],
     userObj: { id: number; email: string; displayName?: string | null; photoURL?: string | null },
     fromAgent?: ActingAgent | null,
@@ -296,7 +297,7 @@ export async function setTaskLabels(
 ): Promise<void> {
     const resolvedIds = await resolveLabelIds(projectId, labelIds);
     const deliveryIds = await prisma.$transaction(async (tx) => {
-        await assertTaskBelongsToProject(tx, taskId, projectId, userObj.id, fromAgent?.id, teamScope);
+        await assertTaskBelongsToProject(tx, taskId, projectId, userObj.id as UserId, fromAgent?.id as AgentId | undefined, teamScope);
         const existingTaskLabels = await tx.taskLabel.findMany({
             relationLoadStrategy: "join",
             where: { taskId },
@@ -353,7 +354,7 @@ export async function setTaskLabels(
         });
         return emitAgentLabelChangeWebhook(
             tx,
-            taskId,
+            taskId as TaskId,
             userObj,
             existingTaskLabels,
             finalTaskLabels,
@@ -367,8 +368,8 @@ export async function setTaskLabels(
 }
 
 export async function mutateTaskLabels(
-    taskId: TaskId | number,
-    projectId: ProjectId | number,
+    taskId: TaskId,
+    projectId: ProjectId,
     changes: {
         add?: (string | number)[];
         remove?: (string | number)[];
@@ -383,7 +384,7 @@ export async function mutateTaskLabels(
     const removeIds = await resolveLabelIds(projectId, changes.remove ?? []);
     const skipIfPresentIds = await resolveLabelIds(projectId, changes.skipIfPresent ?? []);
     const deliveryIds = await prisma.$transaction(async (tx) => {
-        await assertTaskBelongsToProject(tx, taskId, projectId, userObj.id, fromAgent?.id, teamScope);
+        await assertTaskBelongsToProject(tx, taskId, projectId, userObj.id as UserId, fromAgent?.id as AgentId | undefined, teamScope);
         const existing = await tx.taskLabel.findMany({
             relationLoadStrategy: "join",
             where: { taskId },
@@ -441,7 +442,7 @@ export async function mutateTaskLabels(
         });
         return emitAgentLabelChangeWebhook(
             tx,
-            taskId,
+            taskId as TaskId,
             userObj,
             existing,
             finalTaskLabels,
@@ -455,22 +456,22 @@ export async function mutateTaskLabels(
 }
 
 export async function createTask(data: {
-    projectId: ProjectId | number;
+    projectId: ProjectId;
     title: string;
     description: string;
-    sectionId: SectionId | number;
+    sectionId: SectionId;
     sectionTitle: string;
-    userId: UserId | number;
+    userId: UserId;
     priorityIndex: number;
     estimateIndex: number;
     dueDate?: Date;
     projectUniqueIdentifier: string | null;
-    teamId: TeamId | string | null;
+    teamId: TeamId | null;
     images?: string[];
     labels?: (string | number)[];
     parentTaskId?: number;
     assigneeIds?: number[];
-    agentId?: AgentId | string | null;
+    agentId?: AgentId | null;
     teamScope?: AgentTokenTeamScope | null;
     agentTokenGeneration?: string | null;
     creationChannel: CreationChannel;
@@ -483,15 +484,18 @@ export async function createTask(data: {
         throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'Project identifier is required', forwarded: true });
     }
 
+    const [labelsResult, userResult, lastTaskResult] = await Promise.allSettled([
+        labelIds && labelIds.length > 0
+            ? prisma.label.findMany({ where: { id: { in: labelIds.map(id => String(id)) }, projectId }, select: { id: true } })
+            : Promise.resolve([]),
+        prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, displayName: true, photoURL: true } }),
+        prisma.task.findFirst({ where: { sectionId, projectId, status: 'Normal' }, orderBy: { ranking: 'desc' }, select: { ranking: true } }),
+    ]);
+
+    if (labelsResult.status === 'rejected') throw labelsResult.reason;
     let tags: { id: string }[] = [];
     if (labelIds && labelIds.length > 0) {
-        const validLabels = await prisma.label.findMany({
-            where: {
-                id: { in: labelIds.map(id => String(id)) },
-                projectId
-            },
-            select: { id: true }
-        });
+        const validLabels: { id: string }[] = labelsResult.value;
         const validIds = new Set(validLabels.map(l => l.id));
         const invalidIds = labelIds.filter(id => !validIds.has(String(id)));
         if (invalidIds.length > 0) {
@@ -500,19 +504,13 @@ export async function createTask(data: {
         tags = validLabels.map(l => ({ id: l.id }));
     }
 
-    const user = await prisma.user.findUnique({
-        where: { id: userId },
-        select: {
-            id: true,
-            email: true,
-            displayName: true,
-            photoURL: true
-        }
-    });
-
+    if (userResult.status === 'rejected') throw userResult.reason;
+    const user = userResult.value;
     if (!user) {
         throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'User not found', forwarded: true });
     }
+    if (lastTaskResult.status === 'rejected') throw lastTaskResult.reason;
+    const lastTask = lastTaskResult.value;
 
     const priority = priorityIndex > 0 
         ? PriorityConstants.find(p => p.priority_index === priorityIndex)
@@ -521,16 +519,6 @@ export async function createTask(data: {
     const estimate = estimateIndex > 0
         ? EstimateConstants.find(e => e.estimate_index === estimateIndex)
         : undefined;
-
-    const lastTask = await prisma.task.findFirst({
-        where: {
-            sectionId,
-            projectId,
-            status: 'Normal'
-        },
-        orderBy: { ranking: 'desc' },
-        select: { ranking: true }
-    });
 
     const generateRank = (await import('@/utils/generateRank')).default;
     const ranking = generateRank(lastTask?.ranking, undefined);
@@ -585,27 +573,23 @@ export async function createTask(data: {
 
     let assigneesMinimal: any[] | undefined = undefined
     if (assigneeIds && assigneeIds.length > 0) {
-        const memberCheck = await validateProjectMemberIds(projectId, assigneeIds);
+        const [memberCheckResult, assigneesResult] = await Promise.allSettled([
+            validateProjectMemberIds(projectId, assigneeIds),
+            prisma.user.findMany({
+                where: { id: { in: assigneeIds } },
+                select: { id: true, displayName: true, photoURL: true, email: true, uid: true },
+            }),
+        ]);
+        if (memberCheckResult.status === 'rejected') throw memberCheckResult.reason;
+        const memberCheck = memberCheckResult.value;
         if (memberCheck.error) {
             throw new RefusalError({ status: 400, reason: 'invalid_field', message: memberCheck.error.message, forwarded: true });
         }
         if (memberCheck.invalidIds.length > 0) {
             throw new RefusalError({ status: 400, reason: 'invalid_field', message: `User(s) ${memberCheck.invalidIds.join(', ')} are not members of this project and cannot be assigned.`, forwarded: true });
         }
-        assigneesMinimal = await prisma.user.findMany({
-            where: {
-                id: {
-                    in: assigneeIds,
-                },
-            },
-            select: {
-                id: true,
-                displayName: true,
-                photoURL: true,
-                email: true,
-                uid: true,
-            },
-        });
+        if (assigneesResult.status === 'rejected') throw assigneesResult.reason;
+        assigneesMinimal = assigneesResult.value;
     }
 
     const response = await fetch(apiUrl, {

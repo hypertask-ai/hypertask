@@ -7,21 +7,21 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { documentPathParameter, REQUEST_EXAMPLES, SCHEMA_EXAMPLES, summarizeOperation, withExamples } from "./openapi-docs.mjs";
 import { BODY_FIELDS, BODY_VALIDATORS, BODYLESS_WRITES, createSchemaReader, DECLARED_BODIES, isUntyped, operationKey, QUERY_VALIDATORS } from "./openapi-schemas.mjs";
+import { documentRequestSchema, OPERATION_FIELD_DESCRIPTIONS } from "./openapi-request-fields.mjs";
 import { createEntityComponents, declaredResponse, findBareObjects, RESPONSE_FIELDS } from "./openapi-responses.mjs";
+import { extractRouteMethods, HTTP_METHODS, servedMethods } from "./route-methods.mjs";
 
+export { extractRouteMethods };
 export const SPEC_FILE = "src/generated/openapi.json";
 export const ROUTES_FILE = "src/generated/mcp-routes.json";
 export const BARE_OBJECT_CEILING = 39;
-export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"];
 const INTERNAL_ROUTES = new Set(["/api/mcp/cli-error", "/api/mcp/factory/[operation]", "/api/mcp/flags", "/api/mcp/flags/reviews", "/api/mcp/manager-leases"]);
 const BODY_METHODS = new Set(["POST", "PUT", "PATCH"]);
 const DYNAMIC_SEGMENT = /^\[(\.\.\.)?([^\]]+)\]$/;
 const CATCH_ALL_ROUTE = /\/\[\.\.\.[^\]]+\]$/;
-const DESTRUCTURED_EXPORT = /^export\s+(?:const|let|var)\s+\{([^}]*)\}\s*=/gm;
 const OWN_QUERY_CHECK = /\brejectUnknownQueryParams\(/;
 const IGNORED_CLIENT_QUERY = {
   "/api/mcp/agents": ["project_id"],
-  "/api/mcp/inbox/list": ["user_id"],
   "/api/mcp/tasks/next": ["cursor"],
 };
 const JSON_OBJECT = { "application/json": { schema: { type: "object" } } };
@@ -88,7 +88,7 @@ const SERVICE_UNAVAILABLE = {
   headers: RETRY_AFTER,
   content: ERROR_CONTENT,
 };
-const FEEDBACK_UNAVAILABLE = { description: "The feedback could not be filed right now. Send it again later.", content: ERROR_CONTENT };
+const FEEDBACK_UNAVAILABLE = { description: "The feedback could not be filed right now, reported with status 503. Send it again later.", content: ERROR_CONTENT };
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const byCodeUnit = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
@@ -107,23 +107,6 @@ function pathParameters(route) {
     const { description, example } = documentPathParameter(match[2], segments[index - 1]);
     return [{ name: match[2], in: "path", required: true, description, schema: { type: "string" }, example }];
   });
-}
-
-export function extractRouteMethods(source) {
-  const names = new Set();
-  for (const [, name] of source.matchAll(/^export\s+(?:async\s+)?(?:function\*?|const|let|var)\s+([A-Z]+)\b/gm)) {
-    names.add(name);
-  }
-  for (const [, list] of source.matchAll(/^export\s*(?:type\s+)?\{([^}]*)\}/gm)) {
-    for (const item of list.split(",")) names.add(item.trim().split(/\s+as\s+/).pop());
-  }
-  return HTTP_METHODS.filter((method) => names.has(method));
-}
-
-function servedMethods(source) {
-  const destructured = Array.from(source.matchAll(DESTRUCTURED_EXPORT), ([, names]) => names.split(",").map((name) => name.split(":").pop().trim())).flat();
-  const exported = new Set([...extractRouteMethods(source), ...destructured]);
-  return HTTP_METHODS.filter((method) => exported.has(method));
 }
 
 function walk(directory) {
@@ -189,7 +172,7 @@ function buildOperation(method, route, job, sources, { requestSchema, queryParam
   const handler = handlerSource(sources, method);
   const entry = `${method} ${route}`;
   if (requestSchema) {
-    operation.requestBody = { required: (requestSchema.anyOf ?? [requestSchema]).every(({ required }) => required?.length > 0), content: { "application/json": { schema: requestSchema, example: REQUEST_EXAMPLES[entry] } } };
+    operation.requestBody = { required: (requestSchema.anyOf ?? [requestSchema]).every(({ required }) => required?.length > 0), content: { "application/json": { schema: documentRequestSchema(entry, requestSchema), example: REQUEST_EXAMPLES[entry] } } };
   } else if (!BODYLESS_WRITES.has(entry) && (BODY_METHODS.has(method) || JSON_BODY_READ.test(handler))) {
     throw new Error(`${entry} has no request schema: add it to DECLARED_BODIES or BODYLESS_WRITES`);
   }
@@ -199,7 +182,7 @@ function buildOperation(method, route, job, sources, { requestSchema, queryParam
       Object.entries(ERROR_RESPONSES).map(([status, [name]]) => [status, { $ref: `#/components/responses/${name}` }]),
     ),
     ...(acceptsIdempotencyKey ? { 503: { $ref: "#/components/responses/ServiceUnavailable" } } : {}),
-    ...(entry === "POST /api/mcp/feedback" ? { 503: FEEDBACK_UNAVAILABLE } : {}),
+    ...(entry === "POST /api/mcp/feedback" ? { default: FEEDBACK_UNAVAILABLE } : {}),
   };
   return operation;
 }
@@ -214,7 +197,7 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
   const entities = createEntityComponents();
   const routes = discoverRoutes(root);
   const entries = new Set(routes.flatMap(({ route, methods }) => methods.map((method) => `${method} ${route}`)));
-  for (const entry of Object.keys({ ...BODY_VALIDATORS, ...BODY_FIELDS, ...DECLARED_BODIES, ...QUERY_VALIDATORS, ...RESPONSE_FIELDS, ...REQUEST_EXAMPLES }).concat(...BODYLESS_WRITES)) {
+  for (const entry of Object.keys({ ...BODY_VALIDATORS, ...BODY_FIELDS, ...DECLARED_BODIES, ...QUERY_VALIDATORS, ...RESPONSE_FIELDS, ...REQUEST_EXAMPLES, ...OPERATION_FIELD_DESCRIPTIONS }).concat(...BODYLESS_WRITES)) {
     if (!entries.has(entry)) throw new Error(`No route serves the mapped operation ${entry}`);
   }
   const served = new Set(routes.flatMap(({ route, methods }) => methods.map((method) => operationKey(method, route))));

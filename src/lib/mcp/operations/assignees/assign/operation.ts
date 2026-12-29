@@ -1,4 +1,4 @@
-import type { AgentId } from "@/lib/ids";
+import type { AgentId, UserId as LeaseUserId, ProjectId, TaskId } from "@/lib/ids";
 import { agentIdSchema, userIdSchema, type UserId } from "@/lib/identity";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
@@ -49,7 +49,7 @@ interface AssignmentResult {
 
 async function findTaskByIdentifier(
   user: { id: number },
-  agentId: AgentId | string | null | undefined,
+  agentId: AgentId | null | undefined,
   options: {
     task_id?: number | null;
     ticket_number?: string | null;
@@ -289,7 +289,7 @@ export async function POST(request: NextRequest) {
       }
       const response = await withAdoptedAgentMutationLease(
         prisma,
-        { agentId: ctx.agentId, userId: currentUser.id },
+        { agentId: ctx.agentId as AgentId | null, userId: currentUser.id as LeaseUserId },
         () =>
           assigneesAssign(
             currentUser,
@@ -318,7 +318,7 @@ export async function POST(request: NextRequest) {
           where: {
             id: targetAgentId,
             ...(isRemoval ? {} : { revokedAt: null }),
-            ...boardAgentVisibilityWhere(ctx.user.id),
+            ...boardAgentVisibilityWhere(ctx.user.id as LeaseUserId),
           },
           select: { id: true },
         }),
@@ -338,7 +338,7 @@ export async function POST(request: NextRequest) {
       }
       const response = await withAdoptedAgentMutationLease(
         prisma,
-        { agentId: ctx.agentId, userId: currentUser.id },
+        { agentId: ctx.agentId as AgentId | null, userId: currentUser.id as LeaseUserId },
         () =>
           assigneesAssign(
             currentUser,
@@ -404,7 +404,7 @@ export async function POST(request: NextRequest) {
       for (const uid of userIdsToProcess) {
         const response = await withAdoptedAgentMutationLease(
           prisma,
-          { agentId: ctx.agentId, userId: currentUser.id },
+          { agentId: ctx.agentId as AgentId | null, userId: currentUser.id as LeaseUserId },
           () =>
             assigneesAssign(currentUser, userIdSchema.parse(uid), task.id, undefined, ctx.agentId == null ? undefined : agentIdSchema.parse(ctx.agentId), {
               intent: assignIntent,
@@ -433,7 +433,7 @@ export async function POST(request: NextRequest) {
         taskId: task.id,
         OR: [
           { agentId: null },
-          { agent: boardAgentVisibilityWhere(ctx.user.id) },
+          { agent: boardAgentVisibilityWhere(ctx.user.id as LeaseUserId) },
         ],
       },
       select: {
@@ -453,8 +453,8 @@ export async function POST(request: NextRequest) {
 
     const sessionAgent = await getMcpSessionAgentSummary(ctx.agentId, user.id);
 
-    void broadcastBoardChange(task.projectId, { originUserId: user.id });
-    void broadcastTaskChange(task.id, { originUserId: user.id });
+    void broadcastBoardChange(task.projectId as ProjectId, { originUserId: user.id as LeaseUserId });
+    void broadcastTaskChange(task.id as TaskId, { originUserId: user.id as LeaseUserId });
 
     return NextResponse.json(
       {

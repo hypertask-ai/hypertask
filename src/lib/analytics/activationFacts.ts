@@ -4,13 +4,14 @@ import { parseUserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { computeBoard3Tasks7dV1, type ActivationFacts } from "./activationMetric";
 
-export async function loadActivationFacts(inputUserId: User["id"]): Promise<ActivationFacts | null> {
+export async function loadActivationFacts(inputUserId: User["id"], signupAt?: Date): Promise<ActivationFacts | null> {
   const parsedUserId = parseUserId(inputUserId);
   if (!parsedUserId.ok) return null;
   const userId = parsedUserId.value;
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { joinedAt: true } });
-  if (!user) return null;
-  const window = { gte: user.joinedAt, lt: new Date(user.joinedAt.getTime() + 7 * 24 * 60 * 60 * 1000) };
+  const joinedAt = signupAt
+    ?? (await prisma.user.findUnique({ where: { id: userId }, select: { joinedAt: true } }))?.joinedAt;
+  if (!joinedAt) return null;
+  const window = { gte: joinedAt, lt: new Date(joinedAt.getTime() + 7 * 24 * 60 * 60 * 1000) };
   const boards = await prisma.project.findMany({
     where: { ownerId: userId, seeded: false, createdAt: window },
     select: { id: true, ownerId: true, seeded: true, createdAt: true, teamId: true },
@@ -21,10 +22,10 @@ export async function loadActivationFacts(inputUserId: User["id"]): Promise<Acti
     select: { id: true, projectId: true, createdAt: true },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   }) : [];
-  return { userId, signupAt: user.joinedAt, boards, tasks };
+  return { userId, signupAt: joinedAt, boards, tasks };
 }
 
-export async function computeActivationForUser(userId: User["id"]) {
-  const facts = await loadActivationFacts(userId);
+export async function computeActivationForUser(userId: User["id"], signupAt?: Date) {
+  const facts = await loadActivationFacts(userId, signupAt);
   return facts ? computeBoard3Tasks7dV1(facts) : null;
 }

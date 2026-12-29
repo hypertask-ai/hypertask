@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const { test } = require('node:test')
-const { stubModule } = require('./helpers/loadModule.cjs')
+const { stubModule, asPagesHandler } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
 const cleanup = { after: (fn) => test.after(fn) }
 let state
@@ -88,7 +88,7 @@ for (const [file, exports] of mocks) stubModule(cleanup, file, exports)
 const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false, interopDefault: true })
 const { parseSearchWithNames, parseSearchWithChipNames } = jiti(path.join(root, 'src/lib/search/serverOperators.ts'))
 const { searchFilterWhere } = jiti(path.join(root, 'src/lib/search/filters.ts'))
-const handler = jiti(path.join(root, 'src/pages/api/search/document.ts')).default
+const handler = asPagesHandler(jiti(path.join(root, 'src/app/api/search/document/route.ts')))
 const { GET } = jiti(path.join(root, 'src/lib/mcp/operations/tasks/search/operation.ts'))
 const { NextRequest } = require('next/server')
 async function filter(query, chips = false) {

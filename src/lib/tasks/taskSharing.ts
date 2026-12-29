@@ -7,7 +7,7 @@ const baseURL = process.env.NEXT_PUBLIC_BASEURL || "https://app.hypertask.ai";
 
 export const shareLinkFor = (shareId: string) => `${baseURL}/share?id=${shareId}`;
 
-const liveShareWhere = (taskId: TaskId | number, userId?: UserId | number) => ({
+const liveShareWhere = (taskId: TaskId, userId?: UserId) => ({
   taskId,
   ...(userId == null ? {} : { userId }),
   expired: false,
@@ -20,9 +20,9 @@ const loadTask = ({
   agentId,
   teamScope,
 }: {
-  taskId: TaskId | number;
+  taskId: TaskId;
   currentUser: { id: number };
-  agentId?: AgentId | string | null;
+  agentId?: AgentId | null;
   teamScope?: AgentTokenTeamScope | null;
 }) =>
   prisma.task.findFirst({
@@ -48,9 +48,9 @@ export async function shareTaskWithLink({
   agentId,
   teamScope,
 }: {
-  taskId: TaskId | number;
+  taskId: TaskId;
   currentUser: { id: number };
-  agentId?: AgentId | string | null;
+  agentId?: AgentId | null;
   teamScope?: AgentTokenTeamScope | null;
 }) {
   const task = await loadTask({ taskId, currentUser, agentId, teamScope });
@@ -62,7 +62,7 @@ export async function shareTaskWithLink({
   }
 
   const live = await prisma.taskSharing.findFirst({
-    where: liveShareWhere(task.id, currentUser.id),
+    where: liveShareWhere(task.id as TaskId, currentUser.id as UserId),
     orderBy: { createdAt: "desc" },
     select: { id: true, shareType: true },
   });
@@ -89,9 +89,9 @@ export async function readTaskShare({
   agentId,
   teamScope,
 }: {
-  taskId: TaskId | number;
+  taskId: TaskId;
   currentUser: { id: number };
-  agentId?: AgentId | string | null;
+  agentId?: AgentId | null;
   teamScope?: AgentTokenTeamScope | null;
 }) {
   const task = await loadTask({ taskId, currentUser, agentId, teamScope });
@@ -100,12 +100,12 @@ export async function readTaskShare({
   }
 
   const ownLive = await prisma.taskSharing.findFirst({
-    where: liveShareWhere(task.id, currentUser.id),
+    where: liveShareWhere(task.id as TaskId, currentUser.id as UserId),
     orderBy: { createdAt: "desc" },
     select: { id: true, shareType: true },
   });
   const live = ownLive ?? await prisma.taskSharing.findFirst({
-    where: liveShareWhere(task.id),
+    where: liveShareWhere(task.id as TaskId),
     orderBy: { createdAt: "desc" },
     select: { id: true, shareType: true },
   });

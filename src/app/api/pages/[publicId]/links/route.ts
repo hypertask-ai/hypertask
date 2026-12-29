@@ -19,19 +19,19 @@ async function changeLink(request: NextRequest, { params }: RouteContext, remove
       return null
     })
 
-    let userId: UserId | number
+    let userId: UserId
     if (currentUser) {
-      userId = currentUser.userId
+      userId = currentUser.userId as UserId
     } else {
       const userCookie = (await cookies()).get('nookies_user')
       if (!userCookie?.value) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
       const { isValid, user } = isValidUser(userCookie.value)
       if (!isValid || !user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-      userId = user.id
+      userId = user.id as UserId
     }
 
     if (currentUser) {
-      const limited = await checkRestRateLimit(currentUser.userId, 'write')
+      const limited = await checkRestRateLimit(currentUser.userId as UserId, 'write')
       if (limited) return limited
     }
 

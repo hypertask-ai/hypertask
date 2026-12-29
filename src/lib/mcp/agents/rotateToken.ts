@@ -1,3 +1,4 @@
+import type { AgentId, TeamId, UserId } from '@/lib/ids'
 import {
   agentTokenCredentialFields,
   checkMcpRateLimit,
@@ -102,7 +103,7 @@ export async function handleRotateAgentTokenRequest(
   }
   const agentId = body.agent_id.trim()
   const agentScope = ctx.management?.teamId
-    ? agentWithinTeamWhere(ctx.management.teamId)
+    ? agentWithinTeamWhere(ctx.management.teamId as TeamId)
     : {}
 
   const agent = await prisma.agent.findFirst({
@@ -137,10 +138,10 @@ export async function handleRotateAgentTokenRequest(
     )
   }
   const token = createMcpToken(
-    ctx.user.id,
+    ctx.user.id as UserId,
     ctx.user.email,
     undefined,
-    agent.id,
+    agent.id as AgentId,
     teamScope ?? undefined
   )
   const updated = await prisma.agent.updateMany({

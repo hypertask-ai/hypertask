@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { NextRequest } = require('next/server');
+const { stubFlags } = require('./helpers/flags.cjs');
 const { load } = require('./task-route-loader.cjs');
 
 const now = '2026-10-06T08:00:00.000Z';
@@ -61,7 +62,7 @@ async function run(operation, requestedMode = 'OFF', options = {}) {
     oAuthAuthorizationCode: {
       findUnique: fn('authCode', { code: 'pending', user_id: missing ? 7 : profileId, used: false, expires_at: new Date('2027-01-01') }),
       findMany: fn('authCodes', [{ client_id: 'client-1', createdAt: new Date(now), agent_id: agentId, agent: { displayName: 'Agent' }, client: { client_name: 'Client', owner_id: profileId, createdAt: new Date(now), enabled: true } }]),
-      deleteMany: fn('authCodesDelete', { count: 2 }), update: fn('authCodeUpdate', {}),
+      deleteMany: fn('authCodesDelete', { count: 2 }), updateMany: fn('authCodeUpdate', { count: 1 }),
     },
     oAuthClientGrant: { deleteMany: fn('grantDelete', { count: 1 }) },
     user: { update: fn('userUpdate', actor), findUnique: fn('userFind', ({ where }) => options.noUserRow ? null : { id: where.id, displayName: 'Actor', email: 'actor@fixture.invalid', UserSetting: null, userPicture: null }) }, revokedToken: { upsert: fn('tokenRevoke', {}) },
@@ -97,7 +98,7 @@ async function run(operation, requestedMode = 'OFF', options = {}) {
       if (mode === 'USER_FAILURE') throw new Error('user lookup failed');
       return mode === 'NO_SESSION' ? null : { userId };
     } },
-    '@/lib/flags': { isFeatureEnabled: async (...args) => args[0] === 'htpr-10376-lock-agent-oauth-scope' ? false : mode === 'ON' },
+    '@/lib/flags': stubFlags({ 'htpr-9004-thinking-effort': mode === 'ON', 'htpr-11134-with-project-access': false }),
     '@/lib/api/rateLimit': { checkRestRateLimit: async (...args) => { limits.push(args); return options.limited ? new Response(JSON.stringify({ error: 'Rate limit exceeded. Please try again shortly.' }), { status: 429, headers: { 'content-type': 'application/json', 'Retry-After': '17' } }) : null; } },
     '@/lib/prisma': { default: prisma },
     '@/utils/controllers/projects/getAllIncludes': { getProjectWhere: (id) => record('scope', [id], { OR: [{ ownerId: id }, { members: { some: { userId: id, agentId: null } } }] }) },
@@ -1911,7 +1912,12 @@ const baseline = {
         [
           {
             "where": {
-              "code": "pending"
+              "code": "pending",
+              "user_id": 985,
+              "used": false,
+              "expires_at": {
+                "gt": "2026-10-06T08:00:00.000Z"
+              }
             },
             "data": {
               "agent_id": "00000000-0000-4000-8000-000000000001"

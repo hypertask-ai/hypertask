@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { BoardAccessError, mutateBoardAccessNotification } from "@/lib/agents/boardAccessRequests/service";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -26,22 +27,15 @@ const route = taskWriteRoute({
       return NextResponse.json({ message: "No valid notification entries found" }, { status: 400 });
     }
 
-    const otherUsersNotification = await prisma.notification.findFirst({
-      where: {
-        id: { in: validEntries.map(({ notificationId }) => notificationId) },
-        userId: { not: session.userId },
-      },
-      select: { id: true },
+    const requestedRows = await prisma.notification.findMany({
+      where: { id: { in: validEntries.map(({ notificationId }) => notificationId) } },
+      select: { id: true, userId: true, type: true, agentId: true },
     });
-    if (otherUsersNotification) {
+    if (requestedRows.some(({ userId }) => userId !== session.userId)) {
       return NextResponse.json({ message: "Forbidden" }, { status: 403 });
     }
 
-    const accessRows = await prisma.notification.findMany({
-      where: { id: { in: validEntries.map(({ notificationId }) => Number(notificationId)) }, type: "AgentBoardAccessRequest" },
-      select: { id: true },
-    });
-    const accessIds = new Set(accessRows.map(({ id }) => id));
+    const accessIds = new Set(requestedRows.filter(({ type }) => type === "AgentBoardAccessRequest").map(({ id }) => id));
     for (const entry of validEntries) {
       if (!accessIds.has(Number(entry.notificationId))) continue;
       if (archiveStatus !== "Normal" && archiveStatus !== "Archive") return NextResponse.json({ message: "Invalid status" }, { status: 400 });
@@ -55,7 +49,7 @@ const route = taskWriteRoute({
       } catch (error) {
         if (!(error instanceof BoardAccessError)) throw error;
         if (committedAccessIds.length > 0) {
-          void broadcastInboxChange(session.userId, { originUserId: session.userId },
+          void broadcastInboxChange(session.userId as UserId, { originUserId: session.userId as UserId },
             socketIdFromHeader(request.rawHeaders ? request.rawHeaders["x-socket-id"] : request.headers.get("x-socket-id")));
         }
         return NextResponse.json({
@@ -68,13 +62,7 @@ const route = taskWriteRoute({
     const restoreInbox = archiveStatus === "Normal";
 
     const taskEntries = validEntries.filter(({ notificationId }) => !accessIds.has(Number(notificationId)));
-    const agentOwnedRows = taskEntries.length > 0
-      ? await prisma.notification.findMany({
-          where: { id: { in: taskEntries.map(({ notificationId }) => Number(notificationId)) }, userId: session.userId },
-          select: { id: true, agentId: true },
-        })
-      : [];
-    const agentOwnedIds = new Set(agentOwnedRows.filter((row) => row.agentId != null).map(({ id }) => id));
+    const agentOwnedIds = new Set(requestedRows.filter((row) => row.agentId != null).map(({ id }) => id));
     const humanEntries = taskEntries.filter(({ notificationId }) => !agentOwnedIds.has(Number(notificationId)));
     const notificationIdList = humanEntries.map(({ notificationId }) => notificationId);
     const taskIds = [...new Set(humanEntries.map(({ taskId }) => taskId).filter(Boolean))];
@@ -85,11 +73,10 @@ const route = taskWriteRoute({
             taskId: { in: taskIds },
             userId: session.userId,
             status: { not: "Deleted" },
+            agentId: { not: null },
           },
-          select: { id: true, agentId: true },
-        }))
-          .filter((row) => row.agentId != null)
-          .map(({ id }) => id)
+          select: { id: true },
+        })).map(({ id }) => id)
       : [];
     const siblingExclusions = [...new Set([...notificationIdList, ...siblingAgentIds])];
 
@@ -125,8 +112,8 @@ const route = taskWriteRoute({
 
     const excludeSocketId = socketIdFromHeader(request.rawHeaders ? request.rawHeaders["x-socket-id"] : request.headers.get("x-socket-id"));
     void broadcastInboxChange(
-      session.userId,
-      { originUserId: session.userId },
+      session.userId as UserId,
+      { originUserId: session.userId as UserId },
       excludeSocketId
     );
 

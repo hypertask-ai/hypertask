@@ -36,14 +36,14 @@ export const BOARD_WEBHOOK_RETRY_WINDOW_MINUTES = Math.ceil(
 export type WebhookEventType = (typeof WEBHOOK_EVENTS)[number]
 
 export type WebhookActor = {
-  userId: UserId | number | null
-  agentId: AgentId | string | null
+  userId: UserId | null
+  agentId: AgentId | null
 }
 
 export type WebhookTaskReference = {
   id: number
   ticketNumber: string | null
-  projectId: ProjectId | number
+  projectId: ProjectId
   title: string
 }
 
@@ -107,15 +107,15 @@ export type WebhookEventPayloadMap = {
     task: WebhookTaskReference
     action: 'assigned' | 'unassigned'
     assignee: {
-      userId: UserId | number
-      agentId: AgentId | string | null
+      userId: UserId
+      agentId: AgentId | null
     }
     actor: WebhookActor
   }
   'task.unassigned': {
     task: WebhookTaskReference
     action: 'unassigned'
-    assignee: { userId: UserId | number; agentId: AgentId | string | null }
+    assignee: { userId: UserId; agentId: AgentId | null }
     actor: WebhookActor
   }
   'task.updated': {
@@ -129,7 +129,7 @@ export type WebhookEventPayload<T extends WebhookEventType> =
   WebhookEventPayloadMap[T]
 
 export type WebhookDeliveryPayloadMap = WebhookEventPayloadMap & {
-  ping: { projectId: ProjectId | number | null; message: string }
+  ping: { projectId: ProjectId | null; message: string }
 }
 
 export type WebhookDeliveryEventType = keyof WebhookDeliveryPayloadMap

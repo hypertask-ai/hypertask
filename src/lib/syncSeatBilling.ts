@@ -6,6 +6,7 @@ import type Stripe from "stripe";
 import { clearStoredSubscriptionEntitlement } from "@/lib/clearStoredSubscriptionEntitlement";
 import {
   HTPR_10572_STRIPE_REQUEST_ID_PREFIX_FLAG,
+  HTPR_11122_PAST_DUE_PLAN_CONTINUITY_FLAG,
   isFeatureEnabled,
 } from "@/lib/flags";
 import prisma from "@/lib/prisma";
@@ -14,6 +15,7 @@ import { stripe } from "@/lib/subscription";
 import { isTeamComped } from "@/lib/teamComp";
 import { resolveSeatQuantity } from "@/lib/resolveSeatQuantity";
 import { isSubscriptionActive } from "@/lib/constants/constants";
+import { subscriptionStatusGrantsAccess } from "@/lib/subscriptionAccess";
 import { reportError } from "@/lib/errors/reportError";
 import { refreshStripeSubscriptionSnapshotWithLockHeld } from "@/lib/stripeSubscriptionSnapshot";
 import {
@@ -422,6 +424,25 @@ async function settleSeatBillingWrite(
   await ledger.clear(teamId, write);
 }
 
+export async function findBillablePlan(
+  team: SeatBillingTeam,
+): Promise<SeatBillingTeam["subscriptionPlan"][number] | undefined> {
+  const plans = team.subscriptionPlan.filter(
+    (plan) => plan.subscriptionId === team.activeSubscriptionPlanId,
+  );
+  const active = plans.find((plan) => isSubscriptionActive(plan.subscriptionStatus));
+  const pastDue = active
+    ? undefined
+    : plans.find((plan) => subscriptionStatusGrantsAccess(plan.subscriptionStatus));
+  if (!pastDue) return active;
+  return (await isFeatureEnabled(
+    HTPR_11122_PAST_DUE_PLAN_CONTINUITY_FLAG,
+    team.googleAccount?.userId ?? 0,
+  ))
+    ? pastDue
+    : undefined;
+}
+
 async function syncSeatBilling(
   teamId: TeamId | string | undefined | null,
   adapter: SeatBillingAdapter,
@@ -444,11 +465,7 @@ async function syncSeatBilling(
     if (isTeamComped(team)) return "SKIPPED";
 
     if (!team.activeSubscriptionPlanId) return "SKIPPED";
-    const activePlan = team.subscriptionPlan.find(
-      (plan) =>
-        plan.subscriptionId === team.activeSubscriptionPlanId &&
-        isSubscriptionActive(plan.subscriptionStatus),
-    );
+    const activePlan = await findBillablePlan(team);
     if (!activePlan) return "SKIPPED";
     const itemId = activePlan.subscriptionItemId;
     if (!itemId) return "SKIPPED";

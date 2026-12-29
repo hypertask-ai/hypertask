@@ -13,11 +13,11 @@ const options = { cache: new Map() }
 const load = (file) => loadModule(file, stubs, options)
 const { MCP_TOOLS } = load('src/lib/mcp-server/tools/index.ts')
 const { resolvePortableTools } = load('src/lib/mcp-server/listQueryContract.ts')
-const { selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
+const { CALLER_CATALOG_OPTIONS, selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
 const { appendCodeModeTools } = load('src/lib/mcp-server/code-mode.ts')
 const { handleStatelessMcpRequest } = load('src/lib/mcp-server/stateless-http.ts')
 
-const catalog = selectMcpTools(resolvePortableTools(MCP_TOOLS), true, {}, ...Array(10).fill(true))
+const catalog = selectMcpTools(resolvePortableTools(MCP_TOOLS), true, {}, CALLER_CATALOG_OPTIONS)
 
 async function rpc(served, query, method, params = {}) {
   const response = await handleStatelessMcpRequest(new Request(`https://x.invalid/mcp${query}`, {
@@ -41,6 +41,12 @@ for (const [query, expected] of [
   ['list boards', 'hypertask_projects'],
   ['add comment', 'hypertask_comments'],
   ['create a column', 'hypertask_sections'],
+  ['create a task', 'hypertask_tasks'],
+  ['list my boards', 'hypertask_projects'],
+  ['add comment to ticket', 'hypertask_comments'],
+  ['log time on ticket', 'hypertask_time'],
+  ['who is waiting on me', 'hypertask_inbox'],
+  ["who's still waiting for us?", 'hypertask_inbox'],
 ]) {
   test(`meta search for "${query}" puts ${expected} first`, async () => {
     assert.equal((await search(query))[0], expected)

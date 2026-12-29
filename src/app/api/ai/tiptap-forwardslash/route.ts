@@ -20,6 +20,7 @@ import { isAiFeatureEnabled } from "@/lib/systemModelLadder";
 import { resolveAiUsageTaskId } from "@/app/api/ai/_lib/currentTaskContext";
 import { projectAccessWhere } from "@/app/api/ai/_lib/taskWriterRun";
 import prisma from "@/lib/prisma";
+import type { AgentId, ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 import { tiptapForwardSlashRequestSchema } from "./requestSchema";
 import { warnIfAllowanceRefused } from "@/app/api/ai/_lib/allowanceRefusal";
 
@@ -30,17 +31,26 @@ export async function POST(request: NextRequest) {
   return withAgentScopeRequest(request, () => tiptapForwardslash(request));
 }
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 async function tiptapForwardslash(request: NextRequest) {
   const cookieUser = await getCurrentUserFromCookies();
   if (!cookieUser?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const actingAgentId = (await getSessionUser(request.headers))?.agentId;
+  const [sessionResult, bodyResult] = await Promise.allSettled([
+    getSessionUser(request.headers),
+    request.json(),
+  ]);
+  const actingAgentId = settledValue(sessionResult)?.agentId;
 
   try {
     const parsedBody = tiptapForwardSlashRequestSchema.safeParse(
-      await request.json()
+      settledValue(bodyResult)
     );
     if (!parsedBody.success) {
       return NextResponse.json(
@@ -55,7 +65,7 @@ async function tiptapForwardslash(request: NextRequest) {
           where: {
             id: body.projectId,
             AND: [
-              projectAccessWhere(cookieUser.id, actingAgentId),
+              projectAccessWhere(cookieUser.id as UserId, actingAgentId as AgentId | null | undefined),
               projectContentAccessWhere(cookieUser.id),
             ],
           },
@@ -69,15 +79,16 @@ async function tiptapForwardslash(request: NextRequest) {
       );
     }
     const usageProjectId = project?.id ?? null;
-    const teamContext = await getProjectTeamProviderContext(
-      usageProjectId,
-      cookieUser.id,
-    );
-    const usageTaskId = await resolveAiUsageTaskId({
-      taskId: body.taskId,
-      projectId: usageProjectId,
-      userId: cookieUser.id,
-    });
+    const [teamContextResult, usageTaskResult] = await Promise.allSettled([
+      getProjectTeamProviderContext(usageProjectId as ProjectId | null, cookieUser.id as UserId),
+      resolveAiUsageTaskId({
+        taskId: body.taskId,
+        projectId: usageProjectId,
+        userId: cookieUser.id,
+      }),
+    ]);
+    const teamContext = settledValue(teamContextResult) as { projectId: ProjectId | null; teamId: TeamId | null; settings: unknown };
+    const usageTaskId = settledValue(usageTaskResult);
     if (!isAiFeatureEnabled("improveWriting", teamContext.settings)) {
       return NextResponse.json(
         { error: "This AI feature is turned off for your team" },
@@ -88,9 +99,9 @@ async function tiptapForwardslash(request: NextRequest) {
     const { stripped, blocks } = extractHtmlBlocks(body.content);
 
     const selected = await selectTiptapModel({
-      projectId: usageProjectId,
-      taskId: usageTaskId,
-      userId: cookieUser.id,
+      projectId: usageProjectId as ProjectId | null,
+      taskId: usageTaskId as TaskId | null,
+      userId: cookieUser.id as UserId,
       teamContext,
     });
     const { text } = await generateText({

@@ -1,3 +1,4 @@
+import type { TeamId, UserId } from "@/lib/ids";
 import { userIdSchema } from "@/lib/identity";
 import { enqueueBoardCreated, processAnalyticsIntentSoon } from "@/lib/telemetry/savedWork";
 import { CreateLogInput, IUser } from "@/models/model";
@@ -22,6 +23,11 @@ export type OnboardingUser = Pick<User, "id"> &
 type CompleteOnboardingFirstStepOptions = {
   createInitialBoard?: boolean;
 };
+
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
 
 const completeOnboardingFirstStep = async (
   exist_user: OnboardingUser,
@@ -76,16 +82,20 @@ const completeOnboardingFirstStep = async (
     });
     let Project = null;
     console.log(" Team Created ========> ", Team);
-    await prisma.team_Activity.create({
-      data: {
-        lastActiviyAt: new Date(),
-        teamId: Team.id,
-      },
-    });
-    await prisma.user_Activity.update({
-      where: { userId: exist_user.id },
-      data: { totalTeamsOwned: { increment: 1 } },
-    });
+    const [teamActivityResult, userActivityResult] = await Promise.allSettled([
+      prisma.team_Activity.create({
+        data: {
+          lastActiviyAt: new Date(),
+          teamId: Team.id,
+        },
+      }),
+      prisma.user_Activity.update({
+        where: { userId: exist_user.id },
+        data: { totalTeamsOwned: { increment: 1 } },
+      }),
+    ]);
+    settledValue(teamActivityResult);
+    settledValue(userActivityResult);
     const TeamCreateLog: CreateLogInput = {
       log: `${exist_user.displayName} created a New Team "${Team.title}"`,
       type: LogType.Team,
@@ -214,7 +224,7 @@ export const createOnboardingSampleBoardProject = async (
     ? STARTER_BOARD_SECTIONS.flatMap((section, sectionIndex) => section.tasks.map((task) => ({ ...task, sectionIndex, labelNames: [], priority: 0, estimate: 0 })))
     : [];
   const result = await createBoardFromManifest({
-    teamId: Team.id,
+    teamId: Team.id as TeamId,
     googleAccountId: googleAccount.id,
     manifest: {
       title: boardTitle,
@@ -225,7 +235,7 @@ export const createOnboardingSampleBoardProject = async (
         { ...connectAiTask, sectionIndex: 0, labelNames: [], priority: 0, estimate: 0 },
       ],
     },
-    userId: exist_user.id,
+    userId: exist_user.id as UserId,
     userEmail: exist_user.email ?? "",
     userDisplayName: exist_user.displayName,
     creation: {
@@ -235,9 +245,13 @@ export const createOnboardingSampleBoardProject = async (
     },
   });
   const pointer = result.tasks[result.tasks.length - 1];
-  const project = await prisma.project.findUniqueOrThrow({ where: { id: result.board.id } });
+  const [projectResult, hyperAiResult] = await Promise.allSettled([
+    prisma.project.findUniqueOrThrow({ where: { id: result.board.id } }),
+    prisma.user.findUnique({ where: { id: generalConfig.hyperAiId } }),
+  ]);
+  const project = settledValue(projectResult);
   try {
-    const hyperAi = await prisma.user.findUnique({ where: { id: generalConfig.hyperAiId } });
+    const hyperAi = settledValue(hyperAiResult);
     if (hyperAi) await assigneesAssign(hyperAi as unknown as IUser, userIdSchema.parse(exist_user.id), pointer.id, undefined, undefined, { intent: "assign" });
   } catch (error) {
     console.error("Error assigning onboarding task:", error);
@@ -273,23 +287,28 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
   ).toUpperCase();
 
   let firstSection: { id: number; section_title: string } | undefined;
-  for (const sectionDef of STARTER_BOARD_SECTIONS) {
-    let section;
-    try {
-      section = await prisma.section.create({
+  const createdSections = await Promise.allSettled(
+    STARTER_BOARD_SECTIONS.map((sectionDef) =>
+      prisma.section.create({
         data: {
           section_title: sectionDef.section_title,
           ranking: sectionDef.ranking,
           project: { connect: { id: Project.id } },
         },
-      });
-    } catch (error) {
+      })
+    )
+  );
+  for (let index = 0; index < STARTER_BOARD_SECTIONS.length; index += 1) {
+    const sectionDef = STARTER_BOARD_SECTIONS[index];
+    const sectionResult = createdSections[index];
+    if (sectionResult.status === "rejected") {
       console.error(
         `Error creating onboarding starter section "${sectionDef.section_title}" (skipping):`,
-        error
+        sectionResult.reason
       );
       continue;
     }
+    const section = sectionResult.value;
     firstSection ??= section;
 
     for (const task of SEED_STARTER_TASKS ? sectionDef.tasks : []) {
@@ -316,7 +335,7 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
   }
 
   try {
-    processAnalyticsIntentSoon(await enqueueBoardCreated(prisma, Project.id, "seeded", { userId: exist_user.id }));
+    processAnalyticsIntentSoon(await enqueueBoardCreated(prisma, Project.id, "seeded", { userId: exist_user.id as UserId }));
   } catch {
     console.error("[saved-work-analytics] intent enqueue failed");
   }
@@ -336,13 +355,17 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
         createDrafts: false,
         updateTeamActivity: false,
       });
-      await prisma.project.update({
-        where: { id: Project.id },
-        data: { firstTaskPointerTaskId: task.id, firstTaskPointerSectionId: firstSection.id },
-      });
-      const hyperAi = await prisma.user.findUnique({
-        where: { id: generalConfig.hyperAiId },
-      });
+      const [pointerUpdateResult, hyperAiResult] = await Promise.allSettled([
+        prisma.project.update({
+          where: { id: Project.id },
+          data: { firstTaskPointerTaskId: task.id, firstTaskPointerSectionId: firstSection.id },
+        }),
+        prisma.user.findUnique({
+          where: { id: generalConfig.hyperAiId },
+        }),
+      ]);
+      settledValue(pointerUpdateResult);
+      const hyperAi = settledValue(hyperAiResult);
       if (hyperAi) {
         await assigneesAssign(
           hyperAi as unknown as IUser,

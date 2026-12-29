@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId } from "@/lib/ids";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,6 +11,7 @@ import {
 } from "@/lib/realtime/client";
 import { TIME_EVENT, timeBoardChannel, timeTaskChannel } from "@/lib/realtime/shared";
 import { currentProjectAtom } from "@/store";
+import type { IProject } from "@/models/model";
 import {
   legacyBoardTimeTotal,
   resolveBoardTimeProjectSettings,
@@ -178,7 +180,10 @@ function useTimeChannel(channelName: string | null, invalidate: () => void) {
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
-  const data = await response.json().catch(() => null);
+  const data = await response.json().catch((error: unknown) => {
+    console.warn("[time-tracking] Response body is not valid JSON", error instanceof Error ? error.name : "unknown");
+    return null;
+  });
   if (!response.ok) {
     const message =
       data && typeof data === "object" && typeof (data as { error?: unknown }).error === "string"
@@ -228,7 +233,7 @@ export function useTaskTime(taskId: number | null) {
     ]);
   };
 
-  useTimeChannel(taskId === null ? null : timeTaskChannel(taskId), () => {
+  useTimeChannel(taskId === null ? null : timeTaskChannel(taskId as TaskId), () => {
     void queryClient.invalidateQueries({ queryKey: taskTimeQueryKey(taskId) });
     if (taskId)
       void queryClient.invalidateQueries({
@@ -284,20 +289,20 @@ export function useBoardRunningTimers(
   projectId: number | null,
   options?: {
     enabled?: boolean;
-    project?: BoardTimeProjectSettings;
+    project?: Omit<BoardTimeProjectSettings, "id"> & { id: number };
   },
 ) {
   const currentProject = useRecoilValue(currentProjectAtom);
   const settings = resolveBoardTimeProjectSettings(
-    projectId,
-    currentProject,
-    options?.project,
+    projectId as ProjectId | null,
+    currentProject as (IProject & { id: ProjectId }) | null,
+    options?.project as BoardTimeProjectSettings | undefined,
   );
   const projectEligible = projectId !== null && settings.enabled;
   const enabled = (options?.enabled ?? true) && projectEligible;
   const queryClient = useQueryClient();
   useTimeChannel(
-    enabled && projectId !== null ? timeBoardChannel(projectId) : null,
+    enabled && projectId !== null ? timeBoardChannel(projectId as ProjectId) : null,
     () => {
       void queryClient.invalidateQueries({
         queryKey: boardRunningTimersQueryKey(projectId),
@@ -511,7 +516,7 @@ export function useCreateTimeEntry() {
       }),
     onSuccess: async (_data, { taskId }) => {
       await Promise.all(
-        timeEntryCreatedInvalidationKeys(taskId).map((queryKey) =>
+        timeEntryCreatedInvalidationKeys(taskId as TaskId).map((queryKey) =>
           queryClient.invalidateQueries({ queryKey }),
         ),
       );
@@ -591,7 +596,8 @@ export function useDeleteTimeEntries() {
             body: JSON.stringify({ entryId: entry.entryId }),
           });
           results.push({ entryId: entry.entryId, success: true });
-        } catch {
+        } catch (error) {
+          console.warn("[time-tracking] Could not delete a time entry", error instanceof Error ? error.message : String(error));
           results.push({ entryId: entry.entryId, success: false });
         }
       }

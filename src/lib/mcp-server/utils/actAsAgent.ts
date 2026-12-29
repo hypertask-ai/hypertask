@@ -1,4 +1,4 @@
-import type { AgentId, CommentId, UserId } from '@/lib/ids'
+import type { AgentId, CommentId, ProjectId, UserId } from '@/lib/ids'
 import prisma from '@/lib/prisma'
 import { ActAsAgentError, actAsAgentContext, type ActAsAgentDatabase } from '@/lib/mcp/agents/actAs'
 import { NextRequest } from 'next/server'
@@ -13,7 +13,7 @@ type ActAsInput = Record<string, unknown>
 const positive = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined
 
-async function boardOfTask(userId: UserId | number, input: ActAsInput): Promise<number | undefined> {
+async function boardOfTask(userId: UserId, input: ActAsInput): Promise<number | undefined> {
   const task_id = positive(input.task_id)
   const ticket_number = typeof input.ticket_number === 'string' ? input.ticket_number : undefined
   const unique_index = positive(input.unique_index)
@@ -24,7 +24,7 @@ async function boardOfTask(userId: UserId | number, input: ActAsInput): Promise<
   return task.projectId
 }
 
-async function boardOfComment(userId: UserId | number, commentId: CommentId | number): Promise<number> {
+async function boardOfComment(userId: UserId, commentId: CommentId): Promise<number> {
   const comment = await prisma.comment.findFirst({
     relationLoadStrategy: 'join',
     where: { id: commentId, task: { status: { not: 'Deleted' }, project: getProjectWhere(userId) } },
@@ -34,7 +34,7 @@ async function boardOfComment(userId: UserId | number, commentId: CommentId | nu
   return comment.task.projectId
 }
 
-async function boardOfDecision(userId: UserId | number, decisionId: number): Promise<number> {
+async function boardOfDecision(userId: UserId, decisionId: number): Promise<number> {
   const decision = await prisma.decisionRequest.findFirst({
     relationLoadStrategy: 'join',
     where: { id: decisionId, task: { status: { not: 'Deleted' }, project: getProjectWhere(userId) } },
@@ -44,12 +44,12 @@ async function boardOfDecision(userId: UserId | number, decisionId: number): Pro
   return decision.task.projectId
 }
 
-export async function resolveActAsBoards(userId: UserId | number, raw: ActAsInput): Promise<number[]> {
+export async function resolveActAsBoards(userId: UserId, raw: ActAsInput): Promise<number[]> {
   const input = normalizeTaskInput(raw)
   const boards = new Set<number>()
   const commentId = positive(input.comment_id)
   const decisionId = positive(input.decision_request_id)
-  if (commentId) boards.add(await boardOfComment(userId, commentId))
+  if (commentId) boards.add(await boardOfComment(userId, commentId as CommentId))
   else if (decisionId) boards.add(await boardOfDecision(userId, decisionId))
   else {
     const board = await boardOfTask(userId, input)
@@ -62,14 +62,14 @@ export async function resolveActAsBoards(userId: UserId | number, raw: ActAsInpu
 
 export async function runAsAgent<T>(
   token: string,
-  request: { agentId: AgentId | string; input: ActAsInput; write: boolean; requireBoard: boolean },
+  request: { agentId: AgentId; input: ActAsInput; write: boolean; requireBoard: boolean },
   run: () => Promise<T>,
 ): Promise<T> {
   const auth = getMcpExecutionContext(token) ?? await validateMcpAuth(
     new NextRequest('http://mcp.internal/mcp', { headers: { Authorization: `Bearer ${token}` } }),
   )
   if (!auth) throw new ActAsAgentError('Unauthorized. Invalid or missing authentication token.')
-  const projectIds = request.requireBoard ? await resolveActAsBoards(auth.user.id, request.input) : []
+  const projectIds = request.requireBoard ? await resolveActAsBoards(auth.user.id as UserId, request.input) as ProjectId[] : []
   const agentAuth = await actAsAgentContext(prisma as unknown as ActAsAgentDatabase, auth, {
     agentId: request.agentId,
     projectIds,

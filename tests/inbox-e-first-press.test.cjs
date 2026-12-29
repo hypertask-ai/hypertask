@@ -5,6 +5,7 @@ const path = require("node:path");
 const ts = require("typescript");
 const { QueryClient } = require("@tanstack/react-query");
 const { load } = require("./task-route-loader.cjs");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const task = { id: 42, projectId: 15, uniqueIndex: 7002, _count: { comments: 3 } };
 const nextTask = { id: 43, projectId: 15, uniqueIndex: 7003 };
@@ -356,11 +357,7 @@ function sourceCallback(file, env, name) {
   }
   visit(tree);
   assert.ok(callback, `${file}: real ${name ?? "keyboard handoff effect"}`);
-  const compiled = ts.transpileModule(`const callback = ${callback.getText(tree)};`, {
-    fileName: "callback.tsx",
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React },
-  }).outputText;
-  return new Function(...Object.keys(env), `${compiled}\nreturn callback;`)(...Object.values(env));
+  return loadSource(`export default (${callback.getText(tree)});`, {}, { tsx: true, globals: env }).default;
 }
 
 const globalProvider = "src/components/ProviderGlobal/GloablProviders.tsx";
@@ -449,12 +446,7 @@ test("phone route commit: early E survives the real workspace frame route change
     "@/components/Common/Tooltip": { __esModule: true, default: () => null },
     "@/lib/flags/keys": {},
   };
-  const frameModule = { exports: {} };
-  const frameSource = ts.transpileModule(fs.readFileSync(path.resolve(__dirname, "..", "src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx"), "utf8"), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  new Function("require", "module", "exports", frameSource)(specifier => frameMocks[specifier] ?? require(specifier), frameModule, frameModule.exports);
-  const Frame = frameModule.exports.default;
+  const Frame = loadModule("src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx", frameMocks).default;
   const tree = ts.createSourceFile(globalProvider, fs.readFileSync(path.resolve(__dirname, "..", globalProvider), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let shell;
   function visit(node) {
@@ -463,9 +455,6 @@ test("phone route commit: early E survives the real workspace frame route change
   }
   visit(tree);
   assert.ok(shell, "exercise the actual global provider workspace subtree");
-  const compiled = ts.transpileModule(`const Shell = ({children}) => ${shell};`, {
-    compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
   function Navigation({ children }) {
     React.useEffect(() => { mounts++; }, []);
     React.useEffect(() => queueSource === cachedNavigation ? flow.mountQueue() : undefined, []);
@@ -477,7 +466,7 @@ test("phone route commit: early E survives the real workspace frame route change
     openAIChatInterface: () => {}, showAiChatInterface: false, sidebarWidthPx: 0,
     shouldMountChatRuntime: false, Suspense: React.Suspense, AIChatPanels: () => null,
   };
-  const Shell = new Function(...Object.keys(env), `${compiled}\nreturn Shell;`)(...Object.values(env));
+  const Shell = loadSource(`export default ({ children }) => ${shell};`, {}, { tsx: true, globals: env }).default;
   function Provider() {
     React.useEffect(() => queueSource === queueHook ? flow.mountQueue() : undefined, []);
     return React.createElement(Shell, null, React.createElement("article"));

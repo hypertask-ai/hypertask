@@ -235,7 +235,7 @@ The three auto-open switches (new tickets, opened tickets, boards) are stored pe
 
 ### Gateway prompt cache
 
-Send a normal gateway chat turn. Claude models on the gateway use automatic caching. OpenAI models on the gateway attach a cache key scoped to the chat session, and the stable rules stay before the live ticket or clock. This is permanent since the `htpr-7689-prompt-caching` flag was retired. The decision lives in `src/app/api/ai/_lib/modelProviderUsage.ts`. Background summaries follow the same path through `src/pages/api/queues/FAST/generateSummary.ts`, and `src/app/api/ai/_lib/taskSummaries.ts` reads comment text only. Direct Anthropic caching is a different flag. This changes paid cache writes, not the words on screen.
+Send a normal gateway chat turn. Claude models on the gateway use automatic caching. OpenAI models on the gateway attach a cache key scoped to the chat session, and the stable rules stay before the live ticket or clock. This is permanent since the `htpr-7689-prompt-caching` flag was retired. The decision lives in `src/app/api/ai/_lib/modelProviderUsage.ts`. Background summaries follow the same path through `src/lib/queues/generateSummary.ts`, and `src/app/api/ai/_lib/taskSummaries.ts` reads comment text only. Direct Anthropic caching is a different flag. This changes paid cache writes, not the words on screen.
 
 ### DeepSeek Flash Fast
 
@@ -695,6 +695,9 @@ The scheduled entry point is `GET /api/cron/native-agent-heartbeat`. An
 unchanged inbox already advances the scan watermark without opening a chat
 stream. It always runs the database probe now that
 `htpr-7042-neon-work-avoidance` is retired, so keep that behavior.
+Each run takes the 20 agents with the oldest attempt time, kept in Redis and
+stamped when an attempt starts. `heartbeatAt` is only the scan watermark, so a failed attempt
+can leave it unchanged while the agent still rotates to the back.
 Use `node --test tests/htpr-7846-idle-heartbeat.test.cjs` for an isolated day
 of 96 idle ticks, one new inbox item, replay, scan boundaries, probe failure,
 active execution recovery, and rejected cron authorization. External persistence

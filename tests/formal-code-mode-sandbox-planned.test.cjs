@@ -8,7 +8,7 @@ const root = path.join(__dirname, "..");
 test("the planned query mode and caller cap hold, and removing each guard breaks its property", () => {
   const expected = {
     "code-mode-sandbox-planned-query": ["holds", "ReadOnlyScope", "JournalComplete", "ParallelReadBound", "SerializedWrites", "LateCallDrop", "CallsWithinCap"],
-    "code-mode-sandbox-planned-caller-cap": ["holds", "PerCallerConcurrencyBound", "OtherCallerNotStarved"],
+    "code-mode-sandbox-planned-caller-cap": ["holds", "PerCallerConcurrencyBound", "OtherCallerNotStarved", "SlotsCoverRunning"],
     "code-mode-sandbox-bug-write-in-query": ["violated (recorded finding)", "ReadOnlyScope"],
     "code-mode-sandbox-bug-missing-journal": ["violated (recorded finding)", "JournalComplete"],
     "code-mode-sandbox-bug-unbounded-parallel": ["violated (recorded finding)", "ParallelReadBound", "SerializedWrites"],

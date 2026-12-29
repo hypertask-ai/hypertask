@@ -33,17 +33,17 @@ export type GuestUserRecord = Prisma.UserGetPayload<{
 }>;
 
 export type ProvisionedGuest = {
-  userId: UserId | number;
-  projectId: ProjectId | number;
+  userId: UserId;
+  projectId: ProjectId;
   uniqueIdentifier: string;
   boardUrl: string;
   userRecord: GuestUserRecord;
 };
 
 export type GuestBoardOwner = {
-  userId: UserId | number;
+  userId: UserId;
   googleAccountId: string;
-  teamId: TeamId | string;
+  teamId: TeamId;
 };
 
 export type ProvisionedGuestBoard = Omit<ProvisionedGuest, "userRecord">;
@@ -58,7 +58,7 @@ type GeneratedLabel = {
   id: string;
   createdAt: Date;
   value: string | null;
-  projectId: ProjectId | number | null;
+  projectId: ProjectId | null;
 };
 
 type GuestBoardKind = "skeleton" | "generated" | "learn";
@@ -185,9 +185,9 @@ async function createGeneratedViews({
 }: {
   board: DemoBoard;
   labels: Map<string, GeneratedLabel>;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   tasks: GeneratedTaskRecord[];
-  userId: UserId | number;
+  userId: UserId;
 }) {
   const projectView = await prisma.project_View.findUniqueOrThrow({
     relationLoadStrategy: "join",
@@ -350,7 +350,7 @@ async function provisionGeneratedBoard(
         if (!label) {
           label = await prisma.label.create({
             data: { projectId: project.id, value: labelValue },
-          });
+          }) as GeneratedLabel;
           labels.set(labelKey!, label);
         }
         await prisma.taskLabel.create({
@@ -401,14 +401,14 @@ async function provisionGeneratedBoard(
   await createGeneratedViews({
     board,
     labels,
-    projectId: project.id,
+    projectId: project.id as ProjectId,
     tasks,
     userId: owner.userId,
   });
 
   return {
     userId: owner.userId,
-    projectId: project.id,
+    projectId: project.id as ProjectId,
     uniqueIdentifier,
     boardUrl: `/project?id=${project.id}`,
   };
@@ -500,14 +500,14 @@ const LEARN_BOARD: DemoBoard = {
   ],
 };
 
-const boardFor = (purpose: string, teamId?: TeamId | string) =>
+const boardFor = (purpose: string, teamId?: TeamId) =>
   purpose ? generateDemoBoard(purpose, teamId) : Promise.resolve(EMPTY_BOARD);
 
 export async function provisionGuestBoard(
   purpose: string,
   owner: GuestBoardOwner,
 ): Promise<ProvisionedGuestBoard> {
-  return provisionGeneratedBoard(await boardFor(purpose, owner.teamId), owner, {
+  return provisionGeneratedBoard(await boardFor(purpose, owner.teamId as TeamId), owner, {
     boardKind: purpose ? "generated" : "skeleton",
   });
 }
@@ -584,9 +584,9 @@ export async function provisionGuest(purpose: string): Promise<ProvisionedGuest>
     ]);
 
     return {
-      userId: user.id,
+      userId: user.id as UserId,
       googleAccountId: googleAccount.id,
-      teamId: team.id,
+      teamId: team.id as TeamId,
     };
   });
 

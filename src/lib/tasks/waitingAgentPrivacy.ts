@@ -2,8 +2,8 @@ import { PRIVATE_AGENT_DISPLAY_NAME } from "@/lib/agents/publicAgent";
 import type { UserId, AgentId, ProjectId } from "@/lib/ids";
 
 export type WaitingAgentRecord = {
-  id: string; displayName: string | null; photoURL: string | null; userId: UserId | number;
-  visibility: "PRIVATE" | "TEAM"; members: readonly { projectId: ProjectId | number }[];
+  id: string; displayName: string | null; photoURL: string | null; userId: UserId;
+  visibility: "PRIVATE" | "TEAM"; members: readonly { projectId: ProjectId }[];
 };
 
 type WaitingData = {
@@ -15,9 +15,9 @@ const waitingData = (activity: unknown): WaitingData | null => {
   const row = activity as { type?: string; data?: WaitingData };
   return row.type === "TaskWaitingOn" && row.data && typeof row.data === "object" ? row.data : null;
 };
-const canSee = (agent: WaitingAgentRecord, userId: UserId | number, projectId: ProjectId | number) =>
+const canSee = (agent: WaitingAgentRecord, userId: UserId, projectId: ProjectId) =>
   agent.userId === userId || (agent.visibility === "TEAM" && agent.members.some((member) => member.projectId === projectId));
-const hides = (data: WaitingData, hiddenIds: ReadonlySet<string>, hiddenNames: ReadonlySet<string>, viewerUserId: UserId | number) => {
+const hides = (data: WaitingData, hiddenIds: ReadonlySet<string>, hiddenNames: ReadonlySet<string>, viewerUserId: UserId) => {
   const agentId = typeof data.waitingOnAgentId === "string" ? data.waitingOnAgentId : "";
   const name = typeof data.waitingOnDisplayName === "string" ? data.waitingOnDisplayName : "";
   const ownerId = typeof data.waitingOnAgentOwnerId === "number" ? data.waitingOnAgentOwnerId : null;
@@ -37,7 +37,7 @@ export function collectWaitingTargets(comments: readonly { activity?: unknown }[
   }
   return { ids: [...ids], names: [...names] };
 }
-export function hiddenWaitingAgents(agents: readonly WaitingAgentRecord[], userId: UserId | number, projectId: ProjectId | number) {
+export function hiddenWaitingAgents(agents: readonly WaitingAgentRecord[], userId: UserId, projectId: ProjectId) {
   const hiddenIds = new Set<string>();
   const hiddenNames = new Set<string>();
   for (const agent of agents) {
@@ -48,7 +48,7 @@ export function hiddenWaitingAgents(agents: readonly WaitingAgentRecord[], userI
   return { hiddenIds, hiddenNames };
 }
 export function concealedWaitingNames(
-  comments: readonly { activity?: unknown }[], hiddenIds: ReadonlySet<string>, hiddenNames: ReadonlySet<string>, viewerUserId: UserId | number,
+  comments: readonly { activity?: unknown }[], hiddenIds: ReadonlySet<string>, hiddenNames: ReadonlySet<string>, viewerUserId: UserId,
 ) {
   const names = new Set<string>();
   for (const comment of comments) {
@@ -64,7 +64,7 @@ export function replaceConcealedNames(text: string, names: readonly string[]) {
     .reduce((current, name) => current.split(name).join(PRIVATE_AGENT_DISPLAY_NAME), text);
 }
 export function redactWaitingOnActivity(
-  activity: unknown, hiddenIds: ReadonlySet<string>, hiddenNames: ReadonlySet<string>, viewerUserId = 0,
+  activity: unknown, hiddenIds: ReadonlySet<string>, hiddenNames: ReadonlySet<string>, viewerUserId: UserId = 0 as UserId,
 ) {
   const data = waitingData(activity);
   if (!data || !hides(data, hiddenIds, hiddenNames, viewerUserId)) return activity;
@@ -72,8 +72,8 @@ export function redactWaitingOnActivity(
   delete publicData.waitingOnAgentOwnerId;
   return { ...(activity as object), data: { ...publicData, waitingOnDisplayName: PRIVATE_AGENT_DISPLAY_NAME, waitingOnAgentId: null } };
 }
-export function presentWaitingAgent<T extends { waitingOnAgentId?: AgentId | string | null; projectId?: ProjectId | number; waitingOnAgent?: unknown }>(
-  task: T, agentsById: ReadonlyMap<string, WaitingAgentRecord>, viewerUserId: UserId | number,
+export function presentWaitingAgent<T extends { waitingOnAgentId?: AgentId | null; projectId?: ProjectId; waitingOnAgent?: unknown }>(
+  task: T, agentsById: ReadonlyMap<string, WaitingAgentRecord>, viewerUserId: UserId,
 ) {
   if (!task.waitingOnAgentId) return task;
   const agent = agentsById.get(task.waitingOnAgentId);

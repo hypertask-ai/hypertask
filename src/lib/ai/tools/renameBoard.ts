@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { RenameBoardInputSchema } from "@/lib/mcp-server/validations/project.validation";
 import { loadSessionUserRecord } from "@/lib/auth/sessionUserRecord";
@@ -15,13 +16,13 @@ export function createRenameBoardTool(context: ToolContext) {
       inputSchema: RenameBoardInputSchema,
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_rename_board");
-        const actor = await loadSessionUserRecord(user.id);
+        const actor = await loadSessionUserRecord(user.id as UserId);
         const result = await updateProject(input.project_id, input.title, undefined, undefined, actor, actingAgentId);
         if (result.status !== 200 || !("id" in result.json)) {
           const error = "message" in result.json ? result.json.message : "Unable to rename board";
           return { success: false, error };
         }
-        void broadcastBoardChange(input.project_id, { originUserId: user.id });
+        void broadcastBoardChange(input.project_id as ProjectId, { originUserId: user.id as UserId });
         const { id, title, name } = result.json;
         return { success: true, project: { id, title, name } };
       }),

@@ -36,10 +36,10 @@ export const runtime = "nodejs";
 
 async function loadOwnedAgentLastCommentsRaw(
   agentIds: string[],
-  userId: UserId | number,
-): Promise<{ agentId: AgentId | string | null; createdAt: Date | null }[]> {
+  userId: UserId,
+): Promise<{ agentId: AgentId | null; createdAt: Date | null }[]> {
   const rows = await prisma.$queryRaw<
-    { agentId: AgentId | string; createdAt: Date | string | null }[]
+    { agentId: AgentId; createdAt: Date | string | null }[]
   >`
     SELECT a."agentId", latest."createdAt"
     FROM unnest(${agentIds}::text[]) AS a("agentId")
@@ -75,12 +75,12 @@ async function loadOwnedAgentLastCommentsRaw(
   }));
 }
 
-async function chatSummaryByAgent(userId: UserId | number): Promise<{
+async function chatSummaryByAgent(userId: UserId): Promise<{
   unreadByAgent: Map<string, number>;
   lastChatMessageByAgent: Map<string, Date>;
 }> {
   const rows = await prisma.$queryRaw<
-    { agentId: AgentId | string; unread: bigint; lastMessageAt: Date }[]
+    { agentId: AgentId; unread: bigint; lastMessageAt: Date }[]
   >`
     SELECT
       s."agentId" AS "agentId",
@@ -106,7 +106,7 @@ async function chatSummaryByAgent(userId: UserId | number): Promise<{
 }
 
 export async function GET(request: NextRequest) {
-  const userId = (await getSessionUser(request.headers))?.userId;
+  const userId = (await getSessionUser(request.headers))?.userId as UserId | undefined;
   if (!userId) {
     return NextResponse.json(
       { success: false, error: "Unauthorized" },
@@ -169,14 +169,14 @@ export async function GET(request: NextRequest) {
   const slugsPromise =
     agents.length < MAX_AGENTS
       ? Promise.resolve(assignAgentSlugs(agents))
-      : startQuery(ownedAgentSlugs(userId));
+      : startQuery(ownedAgentSlugs(userId as UserId));
 
   const agentIds = agents.map((agent) => agent.id);
   const nativeIds = agents
     .filter((agent) => agent.runtimeType === "NATIVE")
     .map((agent) => agent.id);
   const period = nativeIds.length > 0 ? aiAllowancePeriod() : null;
-  const workingByAgentPromise = startQuery(workingOnByAgent(agentIds, userId));
+  const workingByAgentPromise = startQuery(workingOnByAgent(agentIds as AgentId[], userId as UserId));
   const noticesPromise = period
     ? startQuery(
         prisma.notification.findMany({
@@ -191,7 +191,7 @@ export async function GET(request: NextRequest) {
       )
     : Promise.resolve([]);
 
-  type LastCommentRow = { agentId: AgentId | string | null; createdAt: Date | null };
+  type LastCommentRow = { agentId: AgentId | null; createdAt: Date | null };
   const loadLastCommentsGroupBy = () =>
     prisma.comment.groupBy({
         by: ["agentId"],
@@ -207,7 +207,7 @@ export async function GET(request: NextRequest) {
           ? loadOwnedAgentLastCommentsRaw(agentIds, userId)
           : loadLastCommentsGroupBy().then((rows) =>
               rows.map((row) => ({
-                agentId: row.agentId,
+                agentId: row.agentId as AgentId | null,
                 createdAt: row._max?.createdAt ?? null,
               })),
             ),
@@ -242,7 +242,7 @@ export async function GET(request: NextRequest) {
       if (!notice.fromAgentId) continue;
       if (
         !notice.message?.startsWith(
-          agentMessageMarker(heartbeatAllowanceNoticeId(notice.fromAgentId, period.key)),
+          agentMessageMarker(heartbeatAllowanceNoticeId(notice.fromAgentId as AgentId, period.key)),
         )
       ) {
         continue;

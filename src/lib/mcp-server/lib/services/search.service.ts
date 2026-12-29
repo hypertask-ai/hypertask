@@ -15,7 +15,7 @@ export interface TaskSearchResult {
   description: string;
   boardId: number;
   boardTitle: string;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   section: string;
   createdAt: string;
   link?: {

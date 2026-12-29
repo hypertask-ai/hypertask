@@ -1,9 +1,9 @@
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
-import type { Agent, User } from "@prisma/client";
 import type { AgentId, UserId } from "@/lib/ids";
 import { generateText } from "ai";
 import { configureAiModelUsage } from "./modelProvider";
+import type { ModelUsageContext } from "./modelProviderTypes";
 import { filterOneImagePass } from "./editorAi";
 import { prepareTaskWriterRun, type TaskWriterRequest } from "./taskWriterRun";
 import { extractTaskWriterProperties, hasUsableTaskWriterDraft, TASK_WRITER_EMPTY_DRAFT_MESSAGE } from "./taskWriterProperties";
@@ -12,8 +12,8 @@ import { ownKeyNoCreditRefusal } from "@/lib/ai/ownKeyNoCredit";
 
 export async function generateTaskWriterDraft(
   body: TaskWriterRequest,
-  userId: UserId | User["id"],
-  agentId?: AgentId | Agent["id"] | null,
+  userId: UserId,
+  agentId?: AgentId | null,
   abortSignal?: AbortSignal,
   teamScope?: AgentTokenTeamScope | null,
   onPrepared?: () => Promise<void>,
@@ -43,7 +43,7 @@ export async function generateTaskWriterDraft(
     provider: selected.usageProvider,
     feature: "task-writer",
     reasoningFeature: "task-writer",
-  });
+  } as ModelUsageContext);
   abortSignal?.throwIfAborted();
   await onPrepared?.();
   abortSignal?.throwIfAborted();
@@ -59,7 +59,7 @@ export async function generateTaskWriterDraft(
     ...selected.settings,
     ...(abortSignal ? { abortSignal } : {}),
   }).catch(async (error: unknown) => {
-    throw (await ownKeyNoCreditRefusal(selected.usageProvider, error, userId)) ?? error;
+    throw (await ownKeyNoCreditRefusal(selected.usageProvider, error, userId as UserId)) ?? error;
   });
 
   const generatedAt = Date.now();

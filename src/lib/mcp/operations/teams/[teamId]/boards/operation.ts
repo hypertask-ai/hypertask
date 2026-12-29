@@ -1,8 +1,8 @@
-import type { TeamId } from '@/lib/ids'
+import type { AgentId, TeamId, UserId } from '@/lib/ids'
 import { internalServerProblem } from '@/lib/api/problemDetails'
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { IdempotencyAccessError } from "@/lib/mcp/idempotency/idempotencyStore"
-import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
+import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { getMcpOperationContext } from '@/lib/mcp/operationContext'
@@ -33,7 +33,7 @@ const boardRouteDependencies: BoardRouteDependencies = {
 
 export async function POST(
   request: NextRequest,
-  props: { params: Promise<{ teamId: TeamId | string }> },
+  props: { params: Promise<Record<'teamId', string>> },
   dependencies: BoardRouteDependencies = boardRouteDependencies
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -218,16 +218,16 @@ export async function POST(
     const produceResponseBody = async () => {
       const { board, sections, labels, tasks } =
         await dependencies.createBoardFromManifest({
-          teamId: team.id,
+          teamId: team.id as TeamId,
           googleAccountId: team.googleAccountId,
           manifest: validated.data,
-          userId: user.id,
+          userId: user.id as UserId,
           userEmail: dbUser.email,
           userDisplayName: dbUser.displayName,
           creation: {
             method: ctx.agentId ? 'agent' : 'api',
             channel: getMcpOperationContext(request) ? 'mcp' : 'api',
-            agentId: ctx.agentId,
+            agentId: ctx.agentId as AgentId | null,
           }
         })
 
@@ -250,7 +250,7 @@ export async function POST(
         clientIdempotencyKey,
         { teamId: team.id, manifest: validated.data },
         produceResponseBody,
-        ctx.agentId && (ctx.teamScope != null || agentScopeEnforced()) ? ctx.agentId : undefined,
+        ctx.agentId,
         ctx.teamScope
       )
     } catch (error) {

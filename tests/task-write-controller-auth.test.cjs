@@ -1,12 +1,8 @@
 const { withStubs } = require("./helpers/stub-map.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const Module = require("node:module");
-const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const USER_ID = 6;
 const OWNED_AGENT = "agent-owned";
 const REVOKED_AGENT = "agent-revoked";
@@ -43,39 +39,13 @@ function findWritableProject(where) {
   return allowed ? { id: where.id } : null;
 }
 
-function compile(relativePath) {
-  return ts.transpileModule(
-    fs.readFileSync(path.join(root, relativePath), "utf8"),
-    {
-      compilerOptions: {
-        esModuleInterop: true,
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2020,
-      },
-    },
-  ).outputText;
-}
-
-function execute(javascript, stubs) {
+function load(file, stubs = {}) {
   stubs = withStubs({ "@/lib/agents/writing": require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {}) }, stubs);
   stubs = withStubs({ "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertProjectTicketRoom: async () => {} }, "@/lib/storage/verifyTaskAttachmentLinks": { verifyTaskAttachmentLinks: async () => new Map() } }, stubs);
   stubs = withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs);
   stubs = withStubs({ "./singleTaskFieldHelpers": require("./task-route-loader.cjs").load("src/utils/controllers/tasks/singleTaskFieldHelpers.ts", stubs) }, stubs);
   stubs = withStubs({ "./singleTaskHelpers": require("./task-route-loader.cjs").load("src/utils/controllers/tasks/singleTaskHelpers.ts", stubs) }, stubs);
-  const originalLoad = Module._load;
-  Module._load = (request, parent, isMain) =>
-    stubs[request] ?? originalLoad(request, parent, isMain);
-  try {
-    const mod = { exports: {} };
-    new Function("module", "exports", "require", javascript)(
-      mod,
-      mod.exports,
-      (request) => stubs[request] ?? require(request),
-    );
-    return mod.exports;
-  } finally {
-    Module._load = originalLoad;
-  }
+  return loadModule(file, stubs);
 }
 
 test("first-task email integration schedules the committed transition with authenticated actor", async () => {
@@ -273,12 +243,12 @@ function loadUpdateController(
     return { newComment: { id: 1 }, shouldNotify: moveShouldNotify };
   };
   const stubs = {
-    "@/lib/tasks/sameBoardRelations": execute(compile("src/lib/tasks/sameBoardRelations.ts"), {}),
-    "@/utils/controllers/tasks/parentTaskAccess": execute(compile("src/utils/controllers/tasks/parentTaskAccess.ts"), {}),
+    "@/lib/tasks/sameBoardRelations": load("src/lib/tasks/sameBoardRelations.ts"),
+    "@/utils/controllers/tasks/parentTaskAccess": load("src/utils/controllers/tasks/parentTaskAccess.ts"),
     "@/lib/telemetry/analyticsIntents": { enqueueAnalyticsIntent: async () => "intent-key", processAnalyticsIntentSoon: () => {}, enqueueOutsideSaveAndProcessSoon: async (enqueue) => { await enqueue() } },
     "@/lib/telemetry/activationOccurrences": { captureActivationOccurrence: async () => null, enqueueAgentTaskCompletion: async () => null },
     "@/lib/prisma": { __esModule: true, default: prisma },
-    "@/lib/api/errorMessage": execute(compile("src/lib/api/errorMessage.ts"), {}),
+    "@/lib/api/errorMessage": load("src/lib/api/errorMessage.ts"),
     "@/models/ActivityModels": {},
     "@/models/model": {},
     "@prisma/client": {
@@ -302,7 +272,7 @@ function loadUpdateController(
     },
     "../notifications/creation-service/createAndSendNotificationTaskMove": noop,
     "../description/common-description-create": noop,
-    "@/pages/api/queues/FAST/generateSummary": noop,
+    "@/lib/queues/generateSummary": noop,
     "../turbopuffer/turbopufferHelper": {
       upsertAllCommentsToTurbopuffer: noop,
       upsertTaskToTurbopuffer: async () => { noop(); await indexingGate; },
@@ -355,10 +325,7 @@ function loadUpdateController(
     },
   };
   return {
-    updateTaskSingle: execute(
-      compile("src/utils/controllers/tasks/single.ts"),
-      stubs,
-    ).updateTaskSingle,
+    updateTaskSingle: load("src/utils/controllers/tasks/single.ts", stubs).updateTaskSingle,
     calls,
     aliases,
   };
@@ -933,7 +900,7 @@ function loadMoveController({
     "@/lib/telemetry/analyticsIntents": { enqueueAnalyticsIntent: async () => "intent-key", processAnalyticsIntentSoon: () => {}, enqueueOutsideSaveAndProcessSoon: async (enqueue) => { await enqueue() } },
     "@/lib/telemetry/activationOccurrences": { captureActivationOccurrence: async () => null, enqueueAgentTaskCompletion: async () => null },
     "@/lib/prisma": { __esModule: true, default: prisma },
-    "@/lib/api/errorMessage": execute(compile("src/lib/api/errorMessage.ts"), {}),
+    "@/lib/api/errorMessage": load("src/lib/api/errorMessage.ts"),
     "../turbopuffer/turbopufferHelper": {
       upsertPageToTurbopuffer: async () => { throw new Error("No pages in this fixture to index"); },
     },
@@ -945,7 +912,7 @@ function loadMoveController({
         return Math.max(0, ...destinationIndices) + (++taskCount);
       },
     },
-    "@/pages/api/queues/duedateQueue": {
+    "@/utils/controllers/tasks/duedateQueue": {
       cancelDueDateJob: async () => {
         calls.queue += 1;
       },
@@ -965,10 +932,7 @@ function loadMoveController({
     "@/utils/controllers/projects/getAllIncludes": { taskWriteAccessWhere },
     "@/utils/controllers/projects/archivedBoardTickets": { archivedBoardTicketRefusal: async () => null },
   };
-  const { moveTaskToDifferentBoard } = execute(
-    compile("src/utils/controllers/tasks/moveToDifferentBoard.ts"),
-    stubs,
-  );
+  const { moveTaskToDifferentBoard } = load("src/utils/controllers/tasks/moveToDifferentBoard.ts", stubs);
   return {
     move: () =>
       moveTaskToDifferentBoard({

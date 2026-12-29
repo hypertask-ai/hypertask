@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { AgentId, ProjectId, UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, TeamId, UserId } from "@/lib/ids";
 import type { AgentBoardAccessRequest, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { FEATURE_FLAG_MODE_LOCK_NAMESPACE, isFeatureEnabled } from "@/lib/flags";
@@ -13,7 +13,7 @@ import { broadcastInboxChange } from "@/lib/realtime/server";
 import type { BoardAccessReceipt } from "./contracts";
 
 type Database = Prisma.TransactionClient;
-type Actor = { userId: UserId | number; agentId?: AgentId | string | null; credential: "agent_bearer" | "human_cookie" | "agent_cookie" | "cli_bearer" };
+type Actor = { userId: UserId; agentId?: AgentId | null; credential: "agent_bearer" | "human_cookie" | "agent_cookie" | "cli_bearer" };
 const DAY = 86_400_000;
 export class BoardAccessError extends Error {
   constructor(public status: number, public code: string, public retryAfter?: number) {
@@ -21,11 +21,11 @@ export class BoardAccessError extends Error {
   }
 }
 
-export async function boardAccessFeatureEnabled(userId: UserId | number, db: Database = prisma) {
+export async function boardAccessFeatureEnabled(userId: UserId, db: Database = prisma) {
   return isFeatureEnabled(HTPR_7582_AGENT_ACCESS_REQUEST_FLAG, userId, db).catch(() => false);
 }
 
-export async function boardAccessAudit(db: Database, actor: Actor, operation: string, outcome: string, reason: string, row?: Pick<AgentBoardAccessRequest, "id" | "agentIdAtRequest" | "ownerUserIdAtRequest" | "projectIdAtRequest">, projectId?: ProjectId | number) {
+export async function boardAccessAudit(db: Database, actor: Actor, operation: string, outcome: string, reason: string, row?: Pick<AgentBoardAccessRequest, "id" | "agentIdAtRequest" | "ownerUserIdAtRequest" | "projectIdAtRequest">, projectId?: ProjectId) {
   await db.logs.create({ data: {
     type: "Board", status: "Normal", LoggedById: actor.userId,
     log: JSON.stringify({ event: "agent_board_access_request", operation, outcome, reason,
@@ -53,7 +53,7 @@ export async function boardAccessTransaction<T>(run: (db: Database) => Promise<T
   }
 }
 
-async function attempt<T>(actor: Actor, operation: string, run: (db: Database) => Promise<T>, requestId?: string, projectId?: ProjectId | number) {
+async function attempt<T>(actor: Actor, operation: string, run: (db: Database) => Promise<T>, requestId?: string, projectId?: ProjectId) {
   try {
     return await boardAccessTransaction(run);
   } catch (error) {
@@ -67,7 +67,7 @@ async function ownerLock(db: Database, ownerId: number) {
   await db.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${ownerId} FOR UPDATE`;
 }
 
-async function requireFlag(db: Database, userId: UserId | number) {
+async function requireFlag(db: Database, userId: UserId) {
   if (!await boardAccessFeatureEnabled(userId, db)) throw new BoardAccessError(403, "feature_disabled");
 }
 
@@ -82,7 +82,7 @@ async function liveAgent(db: Database, ctx: McpAuthContext, write: boolean) {
   const role = (agent.permissions as { role?: string } | null)?.role ?? "write";
   if (write && !["write", "admin"].includes(role)) throw new BoardAccessError(403, "write_role_required");
   if (ctx.teamScope) {
-    const team = await getManagementKeyTeam(ctx.user.id, ctx.teamScope.teamId, db);
+    const team = await getManagementKeyTeam(ctx.user.id as UserId, ctx.teamScope.teamId as TeamId, db);
     if (team?.accessBinding !== ctx.teamScope.accessBinding) throw new BoardAccessError(401, "invalid_agent_credential");
   }
   return agent;
@@ -94,8 +94,8 @@ async function currentState(db: Database, row: AgentBoardAccessRequest) {
       agent.mcpTokenJti !== row.tokenGeneration || agent.credentialTeamId !== row.credentialTeamId || agent.credentialTeamAccessBinding !== row.credentialTeamAccessBinding) {
     return { invalid: "agent_changed" as const };
   }
-  const scope = row.credentialTeamId && row.credentialTeamAccessBinding ? { teamId: row.credentialTeamId, accessBinding: row.credentialTeamAccessBinding } : null;
-  if (scope && (await getManagementKeyTeam(row.ownerUserIdAtRequest, scope.teamId, db))?.accessBinding !== scope.accessBinding) return { invalid: "credential_changed" as const };
+  const scope = row.credentialTeamId && row.credentialTeamAccessBinding ? { teamId: row.credentialTeamId as TeamId, accessBinding: row.credentialTeamAccessBinding } : null;
+  if (scope && (await getManagementKeyTeam(row.ownerUserIdAtRequest as UserId, scope.teamId as TeamId, db))?.accessBinding !== scope.accessBinding) return { invalid: "credential_changed" as const };
   const board = row.projectId ? await getAccessibleAgentBoard(row.projectId, row.ownerUserIdAtRequest, null, scope, db) : null;
   if (!board?.teamId || board.teamId !== row.targetTeamIdAtRequest || (scope && scope.teamId !== board.teamId)) return { invalid: "board_unavailable" as const };
   const disabled = row.status === "pending" && await db.logs.findFirst({ where: { log: "agent_board_access_requests_disabled", createdAt: { gte: row.createdAt } }, select: { id: true } });
@@ -135,17 +135,17 @@ function receipt(row: AgentBoardAccessRequest, state: Awaited<ReturnType<typeof 
 }
 
 export async function createBoardAccessRequest(ctx: McpAuthContext, input: { project_id: number; reason: string }, at?: Date) {
-  const actor: Actor = { userId: ctx.user.id, agentId: ctx.agentId, credential: "agent_bearer" };
+  const actor: Actor = { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, credential: "agent_bearer" };
   const result = await attempt(actor, "create", async (db) => {
     await ownerLock(db, ctx.user.id);
     const now = at ?? new Date();
-    await requireFlag(db, ctx.user.id);
+    await requireFlag(db, ctx.user.id as UserId);
     const agent = await liveAgent(db, ctx, true);
     const board = await getAccessibleAgentBoard(input.project_id, ctx.user.id, null, ctx.teamScope, db);
     if (!board?.teamId || (ctx.teamScope && ctx.teamScope.teamId !== board.teamId)) throw new BoardAccessError(404, "unavailable");
     const member = await db.member.findFirst({ where: { projectId: board.id, agentId: agent.id }, select: { id: true } });
     if (member) {
-      await boardAccessAudit(db, actor, "create", "allowed", "already_member", undefined, board.id);
+      await boardAccessAudit(db, actor, "create", "allowed", "already_member", undefined, board.id as ProjectId);
       return { created: false, already_member: true };
     }
     const pending = await db.agentBoardAccessRequest.findFirst({ where: { agentId: agent.id, projectId: board.id, status: "pending" } });
@@ -177,21 +177,21 @@ export async function createBoardAccessRequest(ctx: McpAuthContext, input: { pro
       taskId: null, projectId: board.id, boardAccessRequestId: row.id } });
     await boardAccessAudit(db, actor, "create", "allowed", "created", row);
     return { created: true, request: receipt(row, await currentState(db, row)) };
-  }, undefined, input.project_id);
+  }, undefined, input.project_id as ProjectId);
   if ("cooldown" in result && result.cooldown) {
-    await boardAccessAudit(prisma, actor, "create", "denied", "request_cooldown", undefined, input.project_id);
+    await boardAccessAudit(prisma, actor, "create", "denied", "request_cooldown", undefined, input.project_id as ProjectId);
     throw new BoardAccessError(429, "request_cooldown", result.retryAfter);
   }
-  if (result.created) await broadcastInboxChange(ctx.user.id, { originUserId: ctx.user.id }).catch(() => {});
+  if (result.created) await broadcastInboxChange(ctx.user.id as UserId, { originUserId: ctx.user.id as UserId }).catch(() => {});
   return result;
 }
 
 export async function getBoardAccessRequest(ctx: McpAuthContext, id: string, at?: Date) {
-  const actor: Actor = { userId: ctx.user.id, agentId: ctx.agentId, credential: "agent_bearer" };
+  const actor: Actor = { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, credential: "agent_bearer" };
   return attempt(actor, "status", async (db) => {
     await ownerLock(db, ctx.user.id);
     const now = at ?? new Date();
-    await requireFlag(db, ctx.user.id);
+    await requireFlag(db, ctx.user.id as UserId);
     const agent = await liveAgent(db, ctx, false);
     const row = await db.agentBoardAccessRequest.findUnique({ where: { id } });
     if (!row || row.agentId !== agent.id || row.ownerUserIdAtRequest !== ctx.user.id || row.runtimeGeneration !== agent.runtimeGeneration || row.tokenGeneration !== agent.mcpTokenJti || row.credentialTeamId !== agent.credentialTeamId || row.credentialTeamAccessBinding !== agent.credentialTeamAccessBinding) throw new BoardAccessError(404, "unavailable");
@@ -203,12 +203,12 @@ export async function getBoardAccessRequest(ctx: McpAuthContext, id: string, at?
 }
 
 export async function decideBoardAccessRequest(session: SessionUser, id: string, decision: "approve" | "decline", at?: Date) {
-  const actor: Actor = { userId: session.userId, agentId: session.agentId, credential: "human_cookie" };
+  const actor: Actor = { userId: session.userId as UserId, agentId: session.agentId as AgentId | undefined, credential: "human_cookie" };
   const result = await attempt(actor, decision, async (db) => {
     if (session.agentId || session.source === "cli-bearer") throw new BoardAccessError(403, "human_owner_required");
     await ownerLock(db, session.userId);
     const now = at ?? new Date();
-    await requireFlag(db, session.userId);
+    await requireFlag(db, session.userId as UserId);
     const row = await db.agentBoardAccessRequest.findUnique({ where: { id } });
     if (!row || row.ownerUserIdAtRequest !== session.userId) throw new BoardAccessError(404, "unavailable");
     if (row.resolvedAt && row.resolvedAt.getTime() + 30 * DAY <= now.getTime()) throw new BoardAccessError(404, "unavailable");
@@ -242,27 +242,27 @@ export async function decideBoardAccessRequest(session: SessionUser, id: string,
     await boardAccessAudit(db, actor, "approve", "allowed", approved.resolutionReason!, approved);
     return { request: receipt(approved, { ...current.state, member: { id: memberId } }) };
   }, id);
-  await broadcastInboxChange(session.userId, { originUserId: session.userId }).catch(() => {});
+  await broadcastInboxChange(session.userId as UserId, { originUserId: session.userId as UserId }).catch(() => {});
   return result;
 }
 
 export async function getOwnerBoardAccessNotifications(principal: Pick<SessionUser, "userId" | "agentId" | "source"> | undefined, status: "Normal" | "Archive" = "Normal", at?: Date) {
-  if (!principal || principal.agentId || principal.source === "cli-bearer" || !await boardAccessFeatureEnabled(principal.userId)) return [];
+  if (!principal || principal.agentId || principal.source === "cli-bearer" || !await boardAccessFeatureEnabled(principal.userId as UserId)) return [];
   return boardAccessTransaction(async (db) => {
     await ownerLock(db, principal.userId);
     const now = at ?? new Date();
-    if (!await boardAccessFeatureEnabled(principal.userId, db)) return [];
+    if (!await boardAccessFeatureEnabled(principal.userId as UserId, db)) return [];
     const rows = await db.notification.findMany({ where: { userId: principal.userId, agentId: null, type: "AgentBoardAccessRequest", status, ...(status === "Normal" ? { archivedAt: null } : {}),
       boardAccessRequest: { ownerUserIdAtRequest: principal.userId, OR: [{ status: "pending" }, { resolvedAt: { gt: new Date(now.getTime() - 30 * DAY) } }] } },
       include: { boardAccessRequest: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
     const visible = [];
-    const actor: Actor = { userId: principal.userId, credential: "human_cookie" };
+    const actor: Actor = { userId: principal.userId as UserId, credential: "human_cookie" };
     for (const notification of rows) {
       if (!notification.boardAccessRequest) continue;
       const { row, state } = await refresh(db, notification.boardAccessRequest, actor, now);
       if (state.invalid || (row.resolvedAt && row.resolvedAt.getTime() + 30 * DAY <= now.getTime())) continue;
-      visible.push({ ...notification, task: null, isDecision: true, boardAccessRequest: { ...receipt(row, state), agentId: state.agent!.id,
-        agentName: state.agent!.displayName, agentPhotoURL: state.agent!.photoURL, projectId: state.board!.id,
+      visible.push({ ...notification, task: null, isDecision: true, boardAccessRequest: { ...receipt(row, state), agentId: state.agent!.id as AgentId,
+        agentName: state.agent!.displayName, agentPhotoURL: state.agent!.photoURL, projectId: state.board!.id as ProjectId,
         boardName: state.board!.title ?? state.board!.name ?? "Board", sameTeam: Boolean(state.canApprove), reason: row.reason } });
     }
     await boardAccessAudit(db, actor, "list", "allowed", "owner_requests");
@@ -279,8 +279,8 @@ export async function cleanupBoardAccessRequests(now = new Date()) {
       await ownerLock(db, candidate.ownerUserIdAtRequest);
       const row = await db.agentBoardAccessRequest.findUnique({ where: { id: candidate.id } });
       if (!row || row.status !== "pending") continue;
-      const actor: Actor = { userId: row.ownerUserIdAtRequest, credential: "human_cookie" };
-      if (!await boardAccessFeatureEnabled(row.ownerUserIdAtRequest, db)) await resolve(db, row, actor, "cancelled", "feature_disabled", now);
+      const actor: Actor = { userId: row.ownerUserIdAtRequest as UserId, credential: "human_cookie" };
+      if (!await boardAccessFeatureEnabled(row.ownerUserIdAtRequest as UserId, db)) await resolve(db, row, actor, "cancelled", "feature_disabled", now);
       else await refresh(db, row, actor, now);
     }
     const terminal = await db.agentBoardAccessRequest.findMany({ where: { status: { not: "pending" }, resolvedAt: { lte: new Date(now.getTime() - 30 * DAY) } }, select: { id: true }, take: 100 });
@@ -294,16 +294,16 @@ export async function mutateBoardAccessNotification(session: SessionUser, id: nu
   return boardAccessTransaction(async (db) => {
     if (session.agentId || session.source === "cli-bearer" || taskId != null) throw new BoardAccessError(403, "human_owner_required");
     await ownerLock(db, session.userId);
-    await requireFlag(db, session.userId);
+    await requireFlag(db, session.userId as UserId);
     const row = await db.notification.findFirst({ where: { id, userId: session.userId, agentId: null, type: "AgentBoardAccessRequest", status: { not: "Deleted" } }, include: { boardAccessRequest: true } });
     if (!row?.boardAccessRequest || row.boardAccessRequest.ownerUserIdAtRequest !== session.userId) throw new BoardAccessError(404, "unavailable");
-    const current = await refresh(db, row.boardAccessRequest, { userId: session.userId, credential: "human_cookie" }, new Date());
+    const current = await refresh(db, row.boardAccessRequest, { userId: session.userId as UserId, credential: "human_cookie" }, new Date());
     if (current.state.invalid || (current.row.resolvedAt && current.row.resolvedAt.getTime() + 30 * DAY <= Date.now())) throw new BoardAccessError(404, "unavailable");
     return db.notification.update({ where: { id }, data: { ...change, ...(change.status ? { archivedAt: change.status === "Archive" ? new Date() : null } : {}) } });
   });
 }
 
-export async function recordBoardAccessDenial(actor: Actor, operation: string, reason: string, requestId?: string, projectId?: ProjectId | number) {
+export async function recordBoardAccessDenial(actor: Actor, operation: string, reason: string, requestId?: string, projectId?: ProjectId) {
   await boardAccessAudit(prisma, actor, operation, "denied", reason,
     requestId ? { id: requestId, agentIdAtRequest: actor.agentId ?? "", ownerUserIdAtRequest: actor.userId, projectIdAtRequest: projectId ?? 0 } : undefined, projectId);
 }

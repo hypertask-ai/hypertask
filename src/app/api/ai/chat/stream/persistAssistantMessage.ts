@@ -9,10 +9,10 @@ type PersistAssistantMessageArgs = {
   db: ChatPersistenceDb;
   messageId: string;
   sessionId: string;
-  userId: UserId | number;
+  userId: UserId;
   content: string;
-  linkify: (content: string, userId: UserId | number) => Promise<string>;
-  authorAgentId?: AgentId | string | null;
+  linkify: (content: string, userId: UserId) => Promise<string>;
+  authorAgentId?: AgentId | null;
   ticketGroups?: ChatTicketGroupReferences;
 };
 

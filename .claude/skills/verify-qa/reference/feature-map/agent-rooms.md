@@ -44,7 +44,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 A missing `view=rooms` makes `/agents/chat` redirect to the direct-chat sidebar
 (`src/app/agents/chat/page.tsx:25`); embedded board chat hides the rooms link on purpose
-(`src/components/AI_CHAT/AI_Chat_Sidebar.tsx:406`); membership scopes disappear; expired
+(`src/components/AI_CHAT/AI_Chat_Sidebar.tsx:407`); membership scopes disappear; expired
 sessions look empty.
 An unexpected reply failure (`src/app/api/mcp/chat/rooms/[roomId]/messages/route.ts`) returns a 500 with a reference ID, never the raw error.
 A room reply sent again with the same `Idempotency-Key` and body returns the first reply with `idempotent_replayed: true`; another body or room gets 422, and a Redis outage gets 503 with nothing posted.

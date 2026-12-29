@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, SectionId, UserId } from '@/lib/ids';
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
@@ -98,7 +99,11 @@ export async function POST(request: NextRequest) {
 
         const { project_id, title, description, section_id, priority, estimate, due_date, images, labels, parent_task_id, assignee_ids } = validation.data;
 
-        const projectCheck = await validateProjectAccess(project_id, user.id, ctx.agentId, ctx.teamScope, { refuseArchivedBoard: true });
+        const [projectCheckResult, onBoardResult] = await Promise.allSettled([
+            validateProjectAccess(project_id as ProjectId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope, { refuseArchivedBoard: true }),
+            ctx.agentId ? isAgentOnBoard(project_id, ctx.agentId) : Promise.resolve(true),
+        ]);
+        const projectCheck = settledValue(projectCheckResult);
         if (projectCheck.error) {
             const status = projectCheck.error.status;
             return NextResponse.json(
@@ -116,7 +121,7 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        if (ctx.agentId && !(await isAgentOnBoard(project_id, ctx.agentId))) {
+        if (ctx.agentId && !settledValue(onBoardResult)) {
             return NextResponse.json(
                 {
                     ...buildFieldError('forbidden', 'project_id', 'Permission error'),
@@ -128,7 +133,18 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const sectionCheck = await getSectionForTask(project_id, section_id, user.id);
+        const findProjectLabels = () => prisma.label.findMany({ where: { projectId: project_id }, select: { id: true, value: true } });
+        const [sectionCheckResult, projectLabelsResult, parentCheckResult, memberCheckResult] = await Promise.allSettled([
+            getSectionForTask(project_id as ProjectId, section_id as SectionId | undefined, user.id as UserId),
+            labels && labels.length > 0
+                ? findProjectLabels()
+                : Promise.resolve(null),
+            validateParentTask(project_id as ProjectId, parent_task_id),
+            assignee_ids && assignee_ids.length > 0
+                ? validateProjectMemberIds(project_id, assignee_ids)
+                : Promise.resolve(null),
+        ]);
+        const sectionCheck = settledValue(sectionCheckResult);
         if (sectionCheck.error) {
             return NextResponse.json(
                 {
@@ -142,11 +158,8 @@ export async function POST(request: NextRequest) {
         }
 
         let labelIds = labels;
-        if (labels && labels.length > 0) {
-            const projectLabels = await prisma.label.findMany({
-                where: { projectId: project_id },
-                select: { id: true, value: true }
-            });
+        const projectLabels = settledValue(projectLabelsResult);
+        if (labels && projectLabels) {
             const match = matchLabelIds(projectLabels, labels);
             const missing = match.unresolved;
             labelIds = match.ids;
@@ -163,7 +176,7 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        const parentCheck = await validateParentTask(project_id, parent_task_id);
+        const parentCheck = settledValue(parentCheckResult);
         if (parentCheck.error) {
             return NextResponse.json(
                 {
@@ -176,8 +189,8 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        if (assignee_ids && assignee_ids.length > 0) {
-            const memberCheck = await validateProjectMemberIds(project_id, assignee_ids);
+        const memberCheck = settledValue(memberCheckResult);
+        if (memberCheck) {
             if (memberCheck.error) {
                 return NextResponse.json(
                     {
@@ -247,9 +260,9 @@ export async function POST(request: NextRequest) {
 
                 if (validation.data.compose) {
                     composition = await composeCreate({
-                        projectId: project_id,
-                        userId: user.id,
-                        agentId: ctx.agentId,
+                        projectId: project_id as ProjectId,
+                        userId: user.id as UserId,
+                        agentId: ctx.agentId as AgentId | null,
                         teamScope: ctx.teamScope,
                         title,
                         titleWasExplicit: typeof body.title === 'string' && body.title.trim().length > 0,
@@ -268,12 +281,12 @@ export async function POST(request: NextRequest) {
                 }
 
                 const task = await createTask({
-                    projectId: project_id,
+                    projectId: project_id as ProjectId,
                     title: createdTitle,
                     description: await inlineAgentImagesForUser(sanitizeRichHtml(createdDescription || ''), user.id, { inlineImages: validation.data.inline_images, attachments: images?.map((url) => ({ url })) }),
                     sectionId: sectionCheck.section.id,
                     sectionTitle: sectionCheck.section.section_title,
-                    userId: user.id,
+                    userId: user.id as UserId,
                     priorityIndex: createdPriority ?? 0,
                     estimateIndex: createdEstimate ?? 0,
                     dueDate: due_date ? new Date(due_date) : undefined,
@@ -283,7 +296,7 @@ export async function POST(request: NextRequest) {
                     labels: createdLabelIds || [],
                     parentTaskId: parent_task_id || undefined,
                     assigneeIds: assignee_ids && assignee_ids.length > 0 ? assignee_ids : undefined,
-                    agentId: ctx.agentId || undefined, teamScope: ctx.teamScope, agentTokenGeneration: ctx.agentTokenGeneration,
+                    agentId: ctx.agentId as AgentId | null || undefined, teamScope: ctx.teamScope, agentTokenGeneration: ctx.agentTokenGeneration,
                     creationChannel: getMcpOperationContext(request) ? 'mcp' : 'api',
                 });
 
@@ -300,7 +313,7 @@ export async function POST(request: NextRequest) {
 
                 return {
                     success: true,
-                    task: mapTaskToDetail(task, user.id),
+                    task: mapTaskToDetail(task, user.id as UserId),
                     message: 'Task created successfully',
                     ...(sessionAgent ? { agent: sessionAgent } : {}),
                     ...(composition ? {
@@ -309,7 +322,7 @@ export async function POST(request: NextRequest) {
                     } : {})
                 };
             },
-            ctx.teamScope != null ? ctx.agentId : undefined,
+            ctx.agentId,
             ctx.teamScope
         );
 
@@ -331,4 +344,9 @@ export async function POST(request: NextRequest) {
     }
 
   })(request)
+}
+
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+    if (result.status === 'rejected') throw result.reason;
+    return result.value;
 }

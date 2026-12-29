@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import { assertAgentVisibilitySources } from "./helpers/agent-visibility-source";
 import assert from "node:assert/strict";
 
@@ -16,7 +17,7 @@ async function main() {
     upsertOwnedAgentProviderKeyInTransaction,
   } = await import("@/lib/agents/visibility");
 
-  assert.deepEqual(boardAgentVisibilityWhere(42), {
+  assert.deepEqual(boardAgentVisibilityWhere(42 as UserId), {
     OR: [{ userId: 42 }, { visibility: "TEAM" }],
   });
   const accessibleMembership = {
@@ -28,8 +29,8 @@ async function main() {
       ],
     },
   };
-  assert.deepEqual(accessibleAgentMembershipWhere(42), accessibleMembership);
-  assert.deepEqual(accessibleAgentWhere(42), {
+  assert.deepEqual(accessibleAgentMembershipWhere(42 as UserId), accessibleMembership);
+  assert.deepEqual(accessibleAgentWhere(42 as UserId), {
     OR: [
       { userId: 42 },
       {
@@ -41,28 +42,28 @@ async function main() {
   assert.equal(
     isAgentVisibleToUser(
       { userId: 42, visibility: "PRIVATE", members: [] },
-      42,
+      42 as UserId,
     ),
     true,
   );
   assert.equal(
     isAgentVisibleToUser(
       { userId: 7, visibility: "PRIVATE", members: [{ projectId: 15 }] },
-      42,
+      42 as UserId,
     ),
     false,
   );
   assert.equal(
     isAgentVisibleToUser(
       { userId: 7, visibility: "TEAM", members: [] },
-      42,
+      42 as UserId,
     ),
     false,
   );
   assert.equal(
     isAgentVisibleToUser(
       { userId: 7, visibility: "TEAM", members: [{ projectId: 15 }] },
-      42,
+      42 as UserId,
     ),
     true,
   );
@@ -184,8 +185,8 @@ async function main() {
   assert.deepEqual(
     await setOwnedAgentVisibilityInTransaction(
       nativeNoKeyTx,
-      "owned-agent",
-      42,
+      "owned-agent" as AgentId,
+      42 as UserId,
       "TEAM",
     ),
     {
@@ -203,8 +204,8 @@ async function main() {
   assert.deepEqual(
     await setOwnedAgentVisibilityInTransaction(
       nativeWithKeyTx,
-      "owned-agent",
-      42,
+      "owned-agent" as AgentId,
+      42 as UserId,
       "TEAM",
     ),
     { ok: true, visibility: "TEAM" },
@@ -225,8 +226,8 @@ async function main() {
   assert.deepEqual(
     await setOwnedAgentVisibilityInTransaction(
       externalNoKeyTx,
-      "owned-agent",
-      42,
+      "owned-agent" as AgentId,
+      42 as UserId,
       "TEAM",
     ),
     { ok: true, visibility: "TEAM" },
@@ -247,8 +248,8 @@ async function main() {
   } as any;
   const denied = await setOwnedAgentVisibilityInTransaction(
     guessedIdTx,
-    "another-users-agent",
-    42,
+    "another-users-agent" as AgentId,
+    42 as UserId,
     "PRIVATE",
   );
   assert.equal(denied.ok, false);
@@ -285,8 +286,8 @@ async function main() {
   } as any;
 
   const disabled = await upsertOwnedAgentProviderKeyInTransaction(keyTx, {
-    agentId: "owned-agent",
-    userId: 42,
+    agentId: "owned-agent" as AgentId,
+    userId: 42 as UserId,
     provider: "openrouter",
     ciphertext: "secret",
     enabled: false,
@@ -301,8 +302,8 @@ async function main() {
   visibility = "TEAM";
   keyState.set("openrouter", { ciphertext: "secret", enabled: true });
   const deleted = await deleteOwnedAgentProviderKeyInTransaction(keyTx, {
-    agentId: "owned-agent",
-    userId: 42,
+    agentId: "owned-agent" as AgentId,
+    userId: 42 as UserId,
     provider: "openrouter",
   });
   assert.deepEqual(deleted, {
@@ -316,8 +317,8 @@ async function main() {
   keyState.set("openrouter", { ciphertext: "secret", enabled: true });
   keyState.set("anthropic", { ciphertext: "other", enabled: true });
   const retained = await deleteOwnedAgentProviderKeyInTransaction(keyTx, {
-    agentId: "owned-agent",
-    userId: 42,
+    agentId: "owned-agent" as AgentId,
+    userId: 42 as UserId,
     provider: "openrouter",
   });
   assert.deepEqual(retained, {

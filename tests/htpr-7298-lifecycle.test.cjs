@@ -155,9 +155,9 @@ function harness({ tasks = [task(20)], pages = [page(10)], links = [link(10, 20)
         assert.ok(inTx);
         assert.match(sql, /ORDER BY id\s+FOR UPDATE/);
         calls.push("page-lock");
-        const rows = Array.isArray(values[0])
-          ? state.pages.filter((row) => values[0].includes(row.id) || values[1].includes(row.parentPageId))
-          : state.pages.filter((row) => row.taskId === values[0] || state.links.some((edge) => edge.pageId === row.id && edge.taskId === values[0]));
+        const rows = sql.includes('"PageTaskLink"')
+          ? state.pages.filter((row) => values[0].includes(row.taskId) || state.links.some((edge) => edge.pageId === row.id && values[1].includes(edge.taskId)))
+          : state.pages.filter((row) => values[0].includes(row.id) || values[1].includes(row.parentPageId));
         for (const row of rows) locked.add(row.id);
         if (onPageLock) await onPageLock(state);
         return rows.map(({ id }) => ({ id }));
@@ -200,7 +200,7 @@ function harness({ tasks = [task(20)], pages = [page(10)], links = [link(10, 20)
       finally { inTx = false; }
     },
   };
-  for (const name of ["reaction", "attachment", "comment", "taskLabel", "priority", "estimate", "reminder", "drafts", "assignees", "follower", "notification", "description", "taskSharing", "taskRelations", "task_Summary", "taskReadState", "savedContent", "taskMute", "customFieldValue", "readStatus"]) prisma[name] = empty;
+  for (const name of ["reaction", "attachment", "comment", "taskLabel", "priority", "estimate", "reminder", "drafts", "assignees", "follower", "notification", "description", "taskSharing", "taskRelations", "task_Summary", "taskReadState", "savedContent", "taskMute", "customFieldValue", "readStatus"]) prisma[name] = tx[name] = empty;
   const fence = { assertAgentAssignmentChangeAllowed: noop, cancelAgentMutationLeaseForHumanOverride: noop, TaskTeamScopeError: class extends Error {}, AgentMutationLeaseConflictError: class extends Error {} };
   let stubs = {
     "@/lib/prisma": { __esModule: true, default: prisma }, "@prisma/client": client,
@@ -213,7 +213,7 @@ function harness({ tasks = [task(20)], pages = [page(10)], links = [link(10, 20)
     "../activities/sendTaskMoveNotification": {},
     "../notifications/creation-service/createAndSendNotificationTaskMove": {},
     "../description/common-description-create": {},
-    "@/pages/api/queues/FAST/generateSummary": { default: noop, __esModule: true },
+    "@/lib/queues/generateSummary": { default: noop, __esModule: true },
     "../turbopuffer/turbopufferHelper": { upsertTaskToTurbopuffer: noop, upsertAllCommentsToTurbopuffer: noop, deleteTaskInTurbopuffer: noop, deleteManyCommentsInTurbopuffer: noop, upsertPageToTurbopuffer: async (id) => { assert.equal(inTx, false); calls.push(`page-index:${id}`); } },
     "../assignees/autoAssignForSection": {},
     "@/lib/ai/labelClassifier": {}, "./spawnRecurrence": {},
@@ -232,7 +232,7 @@ function harness({ tasks = [task(20)], pages = [page(10)], links = [link(10, 20)
     "@/lib/cycleService": { CycleAssignmentError: class extends Error {} },
     "@/utils/controllers/notifications/broadcastInboxForTask": { broadcastInboxForTask: noop },
   };
-  stubs = withStubs({ "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, HTPR_10124_ATOMIC_TASK_CLEANUP_FLAG: "htpr-10124-atomic-task-cleanup", ...stubFlags({ "htpr-10124-atomic-task-cleanup": false }) } }, stubs);
+  stubs = withStubs({ "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, ...stubFlags({}) } }, stubs);
   const single = load("src/utils/controllers/tasks/single.ts", stubs);
   const mover = load("src/utils/controllers/tasks/moveToDifferentBoard.ts", {
     "@/lib/prisma": stubs["@/lib/prisma"], "@prisma/client": client,
@@ -240,7 +240,7 @@ function harness({ tasks = [task(20)], pages = [page(10)], links = [link(10, 20)
     "@/utils/controllers/getMemberAndOwnerForBoard": { __esModule: true, default: async () => [7] },
     "@/utils/generateRank": { __esModule: true, default: () => "rank" },
     "./getNextUniqueTaskIndex": { getNextUniqueTaskIndex: async () => 100 },
-    "@/pages/api/queues/duedateQueue": { cancelDueDateJob: noop, scheduleDueDateJob: noop },
+    "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: noop, scheduleDueDateJob: noop },
     "date-fns": { subMinutes: (value) => value },
     "@/utils/controllers/tasks/single": single,
     "@/lib/api/errorMessage": { toErrorMessage: (body, fallback) => body?.message ?? fallback },
@@ -521,10 +521,6 @@ function guestHarness(uid = "guest_fixture") {
     "@/utils/controllers/turbopuffer/turbopufferHelper": { deletePageFromTurbopuffer: async (id) => { assert.ok(!pages.some((row) => row.id === id)); calls.push(`page-index-delete:${id}`); } },
     "@/lib/db/softDeleteReads": { anyStatus: { anyStatus: true, status: { in: ["Normal", "Archive", "Deleted"] } } },
     "@/lib/googleCalendar/connection": {}, "./guest": { GUEST_UID_PREFIX: "guest_" },
-    "@/lib/flags": {
-      HTPR_10317_GUEST_CLEANUP_TRASHED_ROWS_FLAG: "htpr-10317-guest-cleanup-trashed-rows",
-      ...stubFlags({ "htpr-10317-guest-cleanup-trashed-rows": true }),
-    },
   });
   return { cleanup, calls, pages: () => pages, links: () => links };
 }

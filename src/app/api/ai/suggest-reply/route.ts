@@ -16,7 +16,7 @@ import {
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
 import { warnIfAllowanceRefused } from "@/app/api/ai/_lib/allowanceRefusal";
-import type { TaskId, UserId } from "@/lib/ids";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -77,7 +77,7 @@ function sanitizeReplyHtml(html: string): string {
 
 type ReplyContext = Awaited<ReturnType<typeof fetchReplyContext>>;
 
-async function fetchReplyContext(taskId: TaskId | number, userId: UserId | number) {
+async function fetchReplyContext(taskId: TaskId, userId: UserId) {
   return prisma.task.findFirst({
     relationLoadStrategy: "join",
     where: {
@@ -116,7 +116,7 @@ async function fetchReplyContext(taskId: TaskId | number, userId: UserId | numbe
   });
 }
 
-async function generateSuggestion(task: NonNullable<ReplyContext>, userId: UserId | number) {
+async function generateSuggestion(task: NonNullable<ReplyContext>, userId: UserId) {
   const comments = [...task.comments].reverse();
   const commentTranscript = comments.length
     ? comments
@@ -143,15 +143,15 @@ async function generateSuggestion(task: NonNullable<ReplyContext>, userId: UserI
   const prompt = renderPrompt("suggest-reply-context-1", (task.title), (task.ticketNumber ? `- Ticket: ${task.ticketNumber}` : ""), (task.project.title), (task.section || "Unknown"), (assignees ? `- Assignees: ${assignees}` : "- Assignees: none"), (task.dueDate ? `- Due date: ${task.dueDate.toISOString().slice(0, 10)}` : ""), (clamp(htmlToPlainText(task.description), MAX_DESCRIPTION_CHARS) || "(empty)"), (commentTranscript));
 
   const selected = await selectTaskWriterModel({
-    projectId: task.projectId,
+    projectId: task.projectId as ProjectId,
     userId,
     feature: "suggest-reply",
   });
   configureAiModelUsage(selected.model, {
     userId,
     teamId: selected.teamId,
-    projectId: task.projectId,
-    taskId: task.id,
+    projectId: task.projectId as ProjectId,
+    taskId: task.id as TaskId,
     provider: selected.usageProvider,
     feature: "suggest-reply",
     reasoningFeature: "task-writer",
@@ -179,10 +179,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let taskId: TaskId | number;
+  let taskId: TaskId;
   try {
     const body = suggestReplyRequestSchema.parse(await request.json());
-    taskId = body.taskId;
+    taskId = body.taskId as TaskId;
   } catch (error) {
     return NextResponse.json(
       { error: `Invalid request: ${errorMessage(error)}` },
@@ -191,12 +191,12 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const task = await fetchReplyContext(taskId, cookieUser.id);
+    const task = await fetchReplyContext(taskId, cookieUser.id as UserId);
     if (!task) {
       return NextResponse.json({ error: "Task not found" }, { status: 404 });
     }
 
-    const safeHtml = await generateSuggestion(task, cookieUser.id);
+    const safeHtml = await generateSuggestion(task, cookieUser.id as UserId);
 
     if (!safeHtml) {
       return NextResponse.json(

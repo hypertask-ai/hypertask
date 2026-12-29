@@ -181,14 +181,15 @@ test('PostHog recorded aggregate exceptions are summary-only and query identical
   assert.equal(events.length, 1);
   assert.equal(events[0].ticket, false);
   assert.equal(events[0].count, 2);
-  const calls = mockHTTP([[200, fixtures.posthog], [200, { results: [] }], [200, { results: [] }]]);
+  const calls = mockHTTP([[200, fixtures.posthog], [200, { results: [] }], [200, { results: [] }], [200, { results: [] }]]);
   await posthog.fetch(context);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
   assert.equal(calls[0].url, 'https://eu.posthog.com/api/projects/236160/query/');
   assert.equal(calls[0].body.refresh, 'force_blocking');
   assert.match(calls[0].body.query.query, /event = '\$exception'/);
   assert.match(calls[1].body.query.query, /event = '\$rageclick'/);
   assert.match(calls[2].body.query.query, /ht_stage = 'seat-billing'/);
+  assert.match(calls[3].body.query.query, /event = 'ai_chat_turn'/);
   assert.throws(() => posthog.parseExceptions({ ...fixtures.posthog, hasMore: true }));
 });
 
@@ -199,13 +200,13 @@ test('HTPR-10449: PostHog prefers POSTHOG_READONLY_API_KEY and falls back to POS
   mkdirSync(fallbackBin);
   writeFileSync(join(readonlyBin, 'stack-key'), `#!${process.execPath}\nconst variable = process.argv[3];\nif (variable.includes('PROJECT_ID')) console.log('236160');\nelse if (variable === 'POSTHOG_FULL_API_KEY') process.exit(1);\nelse if (variable === 'POSTHOG_READONLY_API_KEY') console.log('readonly-credential');\nelse process.exit(1);\n`, { mode: 0o700 });
   writeFileSync(join(fallbackBin, 'stack-key'), `#!${process.execPath}\nconst variable = process.argv[3];\nif (variable.includes('PROJECT_ID')) console.log('236160');\nelse if (variable === 'POSTHOG_READONLY_API_KEY') process.exit(1);\nelse if (variable === 'POSTHOG_FULL_API_KEY') console.log('full-credential');\nelse process.exit(1);\n`, { mode: 0o700 });
-  let calls = mockHTTP([[200, fixtures.posthog], [200, { results: [] }], [200, { results: [] }]]);
+  let calls = mockHTTP([[200, fixtures.posthog], [200, { results: [] }], [200, { results: [] }], [200, { results: [] }]]);
   await posthog.fetch({ ...context, env: { HOME: home, PATH: readonlyBin } });
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
   assert.equal(calls[0].headers.Authorization, 'Bearer readonly-credential');
-  calls = mockHTTP([[200, fixtures.posthog], [200, { results: [] }], [200, { results: [] }]]);
+  calls = mockHTTP([[200, fixtures.posthog], [200, { results: [] }], [200, { results: [] }], [200, { results: [] }]]);
   await posthog.fetch({ ...context, env: { HOME: home, PATH: fallbackBin } });
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
   assert.equal(calls[0].headers.Authorization, 'Bearer full-credential');
 });
 
@@ -298,7 +299,7 @@ console.log(JSON.stringify(args[1] === 'list' ? (args.includes('hypertask-ai/doc
 });
 
 test('R3: PostHog production filter excludes preview and development before aggregation', async () => {
-  const calls = mockHTTP([[200, fixtures.posthog], [200, { results: [] }], [200, { results: [] }]]);
+  const calls = mockHTTP([[200, fixtures.posthog], [200, { results: [] }], [200, { results: [] }], [200, { results: [] }]]);
   await posthog.fetch(context);
   const sql = calls[0].body.query.query;
   const production = "(properties.ht_environment = 'production' OR (properties.ht_environment IS NULL AND properties.$current_url LIKE 'https://app.hypertask.ai/%'))";
@@ -381,11 +382,11 @@ test('R6: journal identical errors are bucketed separately across UTC midnight',
 test('R7: PostHog includes shared until boundary and excludes next since boundary', async () => {
   const boundary = { ...fixtures.posthog, results: fixtures.posthog.results.map(row => row.map((value, index) => index === 3 ? until : value)) };
   const empty = [200, { results: [] }];
-  const calls = mockHTTP([[200, boundary], empty, empty, empty, empty, empty]);
+  const calls = mockHTTP([[200, boundary], empty, empty, empty, empty, empty, empty, empty]);
   const collectorEnv = { ...env, ERROR_COLLECTOR_STATE_DIR: join(home, 'posthog-boundary') };
   await collect({ env: collectorEnv, now: Date.parse(until), sources: [posthog] });
   await collect({ env: collectorEnv, now: Date.parse('2026-10-14T09:00:00.000Z'), sources: [posthog] });
-  for (const [i, start, end] of [[0, since, until], [3, until, '2026-10-14T09:00:00.000Z']]) {
+  for (const [i, start, end] of [[0, since, until], [4, until, '2026-10-14T09:00:00.000Z']]) {
     assert.ok(calls[i].body.query.query.includes(`timestamp > toDateTime('${start}') AND timestamp <= toDateTime('${end}')`));
   }
   const state = JSON.parse(readFileSync(join(collectorEnv.ERROR_COLLECTOR_STATE_DIR, 'state.json')));

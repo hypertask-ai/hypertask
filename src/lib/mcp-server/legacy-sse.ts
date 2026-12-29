@@ -1,5 +1,3 @@
-import { boardAccessCatalog } from "./board-access-catalog";
-import { observeFeedbackTools } from '@/lib/aiFeedback/automatic'
 import { rememberFeedbackClient } from '@/lib/aiFeedback/clientInfo'
 import { feedbackClient } from '@/lib/aiFeedback/input'
 import { recordMcpAnalytics } from '@/lib/telemetry/mcpAnalytics'
@@ -16,15 +14,9 @@ import {
   negotiateProtocolVersion,
   type PortableTool,
 } from './stateless-http'
-import { selectMcpTools } from './consolidated-tools'
-import { appendCodeModeTools } from './code-mode'
-import { appendAgentChatTools } from './tools/chat-inbox.tool'
-import { getAgentPresenceTool } from './tools/agent-presence.tool'
-import { getAgentRole } from '@/lib/mcp/agents/scopes'
-import type { ManagementPermissions } from '@/lib/mcp/managementPermissions'
+import { buildCallerCatalog } from './caller-catalog'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { withMcpExecutionContext } from '@/lib/mcp/operationContext'
-import { actAsAgentAvailable } from './utils/actAsAgentCatalog'
 
 export { publishLegacySse } from './legacySseBus'
 
@@ -166,7 +158,6 @@ export async function handleLegacySseRequest(
           try {
             const method = (incoming.body as { method?: unknown } | null)?.method
             const userId = Number(incoming.authInfo.clientId)
-            const ctx = incoming.authInfo.extra?.mcpAuthContext as McpAuthContext | undefined
             const initParams = method === 'initialize'
               ? (incoming.body as { params?: { protocolVersion?: unknown; clientInfo?: { name?: unknown; version?: unknown } } }).params
               : undefined
@@ -175,17 +166,7 @@ export async function handleLegacySseRequest(
               rememberFeedbackClient(incoming.authInfo.token, initParams?.clientInfo?.name, userId)
             }
             if (method === 'tools/list' || method === 'tools/call') {
-              const presenceTool = getAgentPresenceTool()
-              const actAsAgent = Boolean(ctx && actAsAgentAvailable(ctx))
-              const available = await boardAccessCatalog(tools
-                .map((tool) => tool.name === presenceTool.name ? presenceTool : tool), ctx)
-              const catalog = await appendCodeModeTools(observeFeedbackTools(await appendAgentChatTools(selectMcpTools(available, true, {
-                managementPermissions: incoming.authInfo.extra?.managementPermissions as ManagementPermissions | undefined,
-                teamScoped: incoming.authInfo.extra?.teamScoped === true,
-                agent: incoming.authInfo.extra?.agent === true,
-                ...(ctx?.agentId ? { agentRole: await getAgentRole(ctx) } : {}),
-                ...(actAsAgent ? { actAsAgent } : {}),
-              }, true, true, true, Boolean(ctx?.user?.id), true, true, true, true, false, true), ctx), userId), userId, { agentId: ctx?.agentId })
+              const catalog = await buildCallerCatalog(tools, incoming.authInfo)
               const rpcResponse = await withMcpExecutionContext(incoming.authInfo.token, incoming.authInfo.extra?.mcpAuthContext as McpAuthContext | undefined, () => handleStatelessMcpRequest(new Request('http://localhost/mcp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },

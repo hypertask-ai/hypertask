@@ -4,13 +4,14 @@ import { cache } from 'react'
 
 import { SESSION_TTL_SECONDS, sessionRevocationClaims } from '@/lib/auth/session'
 import { HTPR_11119_END_UNPROVEN_SESSIONS_FLAG } from '@/lib/flags/definitions/htpr-11119-end-unproven-sessions'
+import { HTPR_11130_AUTH_LIMITS_FLAG } from '@/lib/flags/definitions/htpr-11130-auth-limits'
 import { getRedis } from '@/lib/redis'
 
 const revokedTokens = new Map<string, number>()
 const READ_DEADLINE_MS = 300
 const WRITE_DEADLINE_MS = 500
 
-const userRevokedBeforeKey = (userId: UserId | number) => `ht_session:user-revoked-before:${userId}`
+const userRevokedBeforeKey = (userId: UserId) => `ht_session:user-revoked-before:${userId}`
 
 function verifiedToken(token: string | undefined) {
   const claims = sessionRevocationClaims(token)
@@ -20,7 +21,7 @@ function verifiedToken(token: string | undefined) {
   return {
     fingerprint,
     exp: claims.expiresAt,
-    userId: claims.userId,
+    userId: claims.userId as UserId,
     issuedAt: claims.issuedAt,
   }
 }
@@ -51,15 +52,15 @@ async function withDeadline<T>(operation: () => Promise<T>, milliseconds: number
   }
 }
 
-const readRevocation = cache(async (fingerprint: string, userId: UserId | number): Promise<[string | null, string | null]> => {
+const readRevocation = cache(async (fingerprint: string, userId: UserId): Promise<[string | null, string | null]> => {
   const redis = await getRedis()
   const [revoked, revokedBefore] = await redis.mget(`ht_session:revoked:${fingerprint}`, userRevokedBeforeKey(userId))
   return [revoked ?? null, revokedBefore ?? null]
 })
 
-export async function revokeSessionToken(token: string | undefined): Promise<void> {
+export async function revokeSessionToken(token: string | undefined): Promise<boolean> {
   const verified = verifiedToken(token)
-  if (!verified) return
+  if (!verified) return true
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -70,14 +71,22 @@ export async function revokeSessionToken(token: string | undefined): Promise<voi
         await redis.set(`ht_session:revoked:${verified.fingerprint}`, '1', 'EX', ttl)
         cacheRevocation(verified.fingerprint, verified.exp)
       }, WRITE_DEADLINE_MS)
-      return
+      return true
     } catch {
       if (attempt === 1) console.error('Session token revocation failed after retry')
     }
   }
+
+  try {
+    const { isFeatureEnabled } = await import('@/lib/flags')
+    if (!(await isFeatureEnabled(HTPR_11130_AUTH_LIMITS_FLAG, verified.userId))) return true
+  } catch (error) {
+    console.error('Session revocation flag read failed:', error)
+  }
+  return false
 }
 
-export async function revokeOtherUserSessions(userId: UserId | number): Promise<boolean> {
+export async function revokeOtherUserSessions(userId: UserId): Promise<boolean> {
   const revokedBefore = Math.floor(Date.now() / 1000)
 
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -95,7 +104,7 @@ export async function revokeOtherUserSessions(userId: UserId | number): Promise<
   return false
 }
 
-async function deleteBetterAuthSessions(userId: UserId | number, exceptToken: string | undefined): Promise<boolean> {
+async function deleteBetterAuthSessions(userId: UserId, exceptToken: string | undefined): Promise<boolean> {
   try {
     const { isFeatureEnabled } = await import('@/lib/flags')
     if (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userId)) {
@@ -112,7 +121,7 @@ async function deleteBetterAuthSessions(userId: UserId | number, exceptToken: st
 }
 
 export async function endAllSessionsForUser(
-  userId: UserId | number,
+  userId: UserId,
   { exceptBetterAuthToken }: { exceptBetterAuthToken?: string } = {},
 ): Promise<boolean> {
   const legacyEnded = await revokeOtherUserSessions(userId)

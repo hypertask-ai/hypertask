@@ -1,5 +1,6 @@
 import type { AgentId, ProjectId, TaskId, UserId } from '@/lib/ids';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
+import type { Project, Task, User } from "@prisma/client";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { sanitizeAgentCredentials } from "@/lib/agents/publicAgent";
@@ -68,15 +69,15 @@ export interface PublicTaskPullRequest {
 }
 
 interface LinkTaskPullRequestInput {
-  taskId: TaskId | number;
-  userId: UserId | number;
-  agentId?: AgentId | string | null;
+  taskId: TaskId;
+  userId: UserId;
+  agentId?: AgentId | null;
   teamScope?: AgentTokenTeamScope | null;
   url: string;
   boardAuthorization?: (
-    projectId: ProjectId | number,
+    projectId: ProjectId,
     parsed: ParsedGithubPullRequestUrl,
-    userId: UserId | number,
+    userId: UserId,
   ) => Promise<string | null>;
   fetchMetadata?: (
     parsed: ParsedGithubPullRequestUrl,
@@ -86,9 +87,9 @@ interface LinkTaskPullRequestInput {
 }
 
 interface UnlinkTaskPullRequestsInput {
-  taskId: TaskId | number;
-  userId: UserId | number;
-  agentId?: AgentId | string | null;
+  taskId: TaskId;
+  userId: UserId;
+  agentId?: AgentId | null;
   teamScope?: AgentTokenTeamScope | null;
   db?: typeof prisma;
 }
@@ -159,7 +160,7 @@ async function fetchGithub(url: string, boardAuthorization?: string | null): Pro
   const send = (requestHeaders: Record<string, string>) => sendGithub(url, requestHeaders);
   const response = await send(headers);
   if (!retryWithoutAuthorization(response.status, headers)) return response;
-  await response.body?.cancel().catch(() => undefined);
+  await response.body?.cancel().catch(githubBodyCancelFailed);
   const publicHeaders = { ...headers };
   delete publicHeaders.Authorization;
   return send(publicHeaders);
@@ -207,17 +208,27 @@ async function fetchGithubCheckState(
   }
 }
 
+function githubBodyCancelFailed(error: unknown): undefined {
+  console.warn("[Pull requests] GitHub response cancel failed", error instanceof Error ? error.name : "unknown");
+  return undefined;
+}
+
+function githubFetchFailed(error: unknown): null {
+  console.warn("[Pull requests] GitHub request failed", error instanceof Error ? error.name : "unknown");
+  return null;
+}
+
 async function readGithubPullRequest(
   url: string,
   boardAuthorization?: () => Promise<string | null>,
 ): Promise<{ response: Response | null; authorization: string | null }> {
-  const shared = await fetchGithub(url).catch(() => null);
+  const shared = await fetchGithub(url).catch(githubFetchFailed);
   if (shared?.ok || !boardAuthorization) return { response: shared, authorization: null };
   const authorization = await boardAuthorization();
   if (!authorization) return { response: shared, authorization: null };
-  await shared?.body?.cancel().catch(() => undefined);
+  await shared?.body?.cancel().catch(githubBodyCancelFailed);
   return {
-    response: await fetchGithub(url, authorization).catch(() => null),
+    response: await fetchGithub(url, authorization).catch(githubFetchFailed),
     authorization,
   };
 }
@@ -303,7 +314,7 @@ export async function fetchGithubPullRequest(
 }
 
 export async function refreshTaskPullRequests(
-  taskId: TaskId | number,
+  taskId: Task["id"],
   pullRequests: RefreshableTaskPullRequest[],
   {
     db = prisma,
@@ -312,10 +323,10 @@ export async function refreshTaskPullRequests(
     projectId,
     userId,
     boardAuthorization,
-  }: Pick<LinkTaskPullRequestInput, "db" | "fetchMetadata" | "boardAuthorization"> & { now?: Date; projectId?: ProjectId | number; userId?: UserId | number } = {},
+  }: Pick<LinkTaskPullRequestInput, "db" | "fetchMetadata" | "boardAuthorization"> & { now?: Date; projectId?: Project["id"]; userId?: User["id"] } = {},
 ): Promise<RefreshableTaskPullRequest[]> {
   const resolveBoardAuth = boardAuthorization ?? (projectId !== undefined && userId !== undefined
-    ? (boardId: ProjectId | number, parsed: ParsedGithubPullRequestUrl, reader: number) => boardPullRequestAuthorization(boardId, parsed, reader, { db })
+    ? (boardId: ProjectId, parsed: ParsedGithubPullRequestUrl, reader: UserId) => boardPullRequestAuthorization(boardId, parsed, reader, { db })
     : undefined);
   return Promise.all(pullRequests.map(async (pullRequest) => {
     if (
@@ -334,7 +345,7 @@ export async function refreshTaskPullRequests(
     try {
       const metadata = await fetchMetadata(
         parsed,
-        resolveBoardAuth && projectId !== undefined && userId !== undefined ? () => resolveBoardAuth(projectId, parsed, userId) : undefined,
+        resolveBoardAuth && projectId !== undefined && userId !== undefined ? () => resolveBoardAuth(projectId as ProjectId, parsed, userId as UserId) : undefined,
       );
       const checkState = metadata.checkState
         ?? (pullRequest.headSha === metadata.headSha
@@ -438,7 +449,7 @@ export async function linkTaskPullRequest({
   }
 
   const metadata = await fetchMetadata(parsed, () =>
-    boardAuthorization(authorizedTask.projectId, parsed, userId));
+    boardAuthorization(authorizedTask.projectId as ProjectId, parsed, userId));
 
   try {
     return await db.$transaction(async (transaction) => {

@@ -12,6 +12,7 @@ import {
 } from "@/lib/flags";
 import { FLAG_REMOVAL_TICKETS_PER_RUN, PENDING_REMOVAL_TASK_ID, removalProfile, removalWindowForFlag, selectDueFlags } from "@/lib/flags/removal";
 import { createProvisionedTaskCore } from "@/utils/controllers/tasks/createTaskCore";
+import type { AgentId, UserId } from "@/lib/ids";
 import { withAdoptedAgentMutationLease } from "@/lib/mcp/tasks/agentMutationLeaseAdoption";
 
 export const runtime = "nodejs";
@@ -165,7 +166,7 @@ async function sweep(lease: { held: boolean }) {
         (
           await withAdoptedAgentMutationLease(
             prisma,
-            { agentId: FEATURE_FLAG_SWEEP_AGENT_ID, userId: FEATURE_FLAG_OWNER_USER_ID },
+            { agentId: FEATURE_FLAG_SWEEP_AGENT_ID as AgentId, userId: FEATURE_FLAG_OWNER_USER_ID as UserId },
             () => createProvisionedTaskCore({
               creationChannel: "api",
               title,

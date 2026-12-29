@@ -91,7 +91,8 @@ export function useAgentConfig({
     setAgent({ ...agent, modelOptionId: value || null });
     try {
       await patchAgent({ modelOptionId: value || null });
-    } catch {
+    } catch (error) {
+      console.warn("[agent-config] Could not save the agent model", error instanceof Error ? error.name : "unknown");
       setAgent((prev) =>
         prev ? { ...prev, modelOptionId: prevModelOptionId } : prev,
       );

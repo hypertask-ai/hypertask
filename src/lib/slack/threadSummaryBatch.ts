@@ -1,4 +1,4 @@
-import type { TeamId, UserId, TaskId } from "@/lib/ids";
+import type { ProjectId, TeamId, UserId, TaskId } from "@/lib/ids";
 import { fundedBatchAllowed } from "@/app/api/ai/_lib/aiFunding";
 import { remainingSpendPathEnabled, teamPlanAllowanceEnabled } from "@/app/api/ai/_lib/planAllowancePolicy";
 import { gatewayFundingSourceForApiKey } from "@/app/api/ai/_lib/modelProvider";
@@ -25,8 +25,8 @@ export type SlackBatchEntry = {
   transcript: string;
   model: string;
   gatewayKey: string;
-  teamId: TeamId | string;
-  userId: UserId | number;
+  teamId: TeamId;
+  userId: UserId;
 };
 
 export type PreparedSlackSummary =
@@ -37,7 +37,7 @@ export type PreparedSlackSummary =
 export async function prepareSlackSummaryForBatch(
   context: SlackThreadSummaryContext,
   thread: { id: string; lastMessageTs: string },
-  taskIds: Array<TaskId | number>,
+  taskIds: TaskId[],
 ): Promise<PreparedSlackSummary> {
   const source = await loadSlackThreadSource(context);
   if (!source.transcript) return { type: "empty" };
@@ -46,7 +46,10 @@ export async function prepareSlackSummaryForBatch(
   if (!inputs) return { type: "empty" };
   const { systemModel, gatewayApiKey, haikuByok } = inputs;
   const model = gatewayCatalogModelSlug(systemModel.model);
-  const holdsOn = typeof remainingSpendPathEnabled === "function" && await remainingSpendPathEnabled(context.teamId).catch(() => false);
+  const holdsOn = typeof remainingSpendPathEnabled === "function" && await remainingSpendPathEnabled(context.teamId).catch((error) => {
+    console.warn("[slackSummaryBatch] Could not check the remaining spend path", error instanceof Error ? error.name : "unknown");
+    return false;
+  });
   if (haikuByok || !gatewayApiKey || !batchEligibleModel(model)) {
     return { type: "instant", source };
   }
@@ -65,7 +68,7 @@ export async function prepareSlackSummaryForBatch(
       item: {
         threadId: thread.id,
         taskIds,
-        projectId: context.projectId,
+        projectId: context.projectId as ProjectId | null,
         lastMessageTsAtSubmit: thread.lastMessageTs,
         participants: source.participants,
         permalink: source.permalink,
@@ -73,8 +76,8 @@ export async function prepareSlackSummaryForBatch(
       transcript: source.transcript,
       model,
       gatewayKey: gatewayApiKey,
-      teamId: context.teamId,
-      userId: context.installedByUserId,
+      teamId: context.teamId as TeamId,
+      userId: context.installedByUserId as UserId,
     },
   };
 }

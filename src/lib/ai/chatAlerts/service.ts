@@ -63,7 +63,7 @@ async function runAlertCycle(environment: AlertEnvironment, sample?: AlertSample
 }
 
 export async function recordAiChatAlertSample(turn: {
-  userId: UserId | number;
+  userId: UserId;
   outcome: AiChatTurnOutcome;
   latencyMs: number;
 }) {

@@ -98,7 +98,7 @@ test("spawnNextRecurrence joins task loads and overlaps section, label, assignee
     "@/lib/recurrence": { isRecurrenceRule: () => true, nextOccurrence: () => new Date("2026-01-02T00:00:00Z") },
     "@/lib/mcp/boards/columnRole": { columnRoleFor: (s) => (s.isDone ? "done" : "todo") },
     "@/lib/realtime/server": { broadcastBoardChange: () => {} },
-    "@/pages/api/queues/duedateQueue": { scheduleDueDateJob: async () => writes.call("due") },
+    "@/utils/controllers/tasks/duedateQueue": { scheduleDueDateJob: async () => writes.call("due") },
   });
   assert.equal(await spawnNextRecurrence(4, null, 1), 99);
   assert.equal(findUniqueArgs.relationLoadStrategy, "join");

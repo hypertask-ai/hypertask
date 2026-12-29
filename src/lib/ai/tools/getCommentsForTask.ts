@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
@@ -61,7 +62,7 @@ export function createGetCommentsForTaskTool(context: ToolContext) {
           prisma.comment.count({ where: commentWhere }),
           prisma.comment.findMany({
             where: commentWhere,
-            include: commentInclude(user.id, task.projectId),
+            include: commentInclude(user.id as UserId, task.projectId as ProjectId),
             relationLoadStrategy: "join",
             orderBy: { createdAt: input.sort_order },
             take: input.limit,
@@ -77,10 +78,10 @@ export function createGetCommentsForTaskTool(context: ToolContext) {
           comments: visibleComments.map((comment) =>
             input.include_activity
               ? withActivityMetadata(
-                mapCommentToResponse(comment, user.id, task.projectId),
+                mapCommentToResponse(comment, user.id as UserId, task.projectId as ProjectId),
                 comment.activity
               )
-              : mapCommentToResponse(comment, user.id, task.projectId)
+              : mapCommentToResponse(comment, user.id as UserId, task.projectId as ProjectId)
           ),
           total,
           limit: input.limit,
@@ -90,8 +91,8 @@ export function createGetCommentsForTaskTool(context: ToolContext) {
           applyDurableCommentAttribution(
             mapped,
             visibleComments[index],
-            user.id,
-            task.projectId
+            user.id as UserId,
+            task.projectId as ProjectId
           )
         );
         return sanitizeForJson(commentsPayload);

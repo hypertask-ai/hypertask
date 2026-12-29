@@ -2,7 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
 import { activeSectionIdAtom, activeItemAtom, currentProjectAtom, showCommandsAtom, inViewObjectAtom, showQuickTipsAtom, showShortcutsAtom, showAIChatInterfaceAtom, isAiChatSidebarModeAtom, aiChatAutoOpenSuppressedAtom, aiChatExplicitOpenAtAtom, aiChatPinnedAtom, agentToEditAtom, showTaskHistoryAtom, toggleAllCommentsSignalAtom, archiveBoardScopeAtom, boardLayoutAtom, boardZoomedOutAtom, tableVisibleColumnsAtom, myTasksTableColumnsPickerRequestAtom, appShellRailAtom, appShellRailExpandedAtom, calendarSettingsAtom } from "@/store";
 import { CommandMode } from "@/models/enums";
-import { IAgent, IUser } from "@/models/model";
+import { IAgent, IUser, type ITask } from "@/models/model";
 import { getJson } from "@/lib/httpClient";
 import { useRouter, usePathname } from "next/navigation";
 import { notifyError } from "@/lib/errors/userError";
@@ -30,8 +30,9 @@ import { useUndoContext } from "@/hooks/General/useUndo";
 import { useKanbanBulkSelectionOptional } from "@/lib/contexts/Kanban/BulkSelectionContext";
 import { getBulkTaskCommands } from "@/components/Modals/commands/HTC/navigationCommands";
 import { useMyTasksBulkSelectionOptional } from "@/lib/contexts/MyTasks/BulkSelectionContext";
-import { MIXED_BOARD_MESSAGE, sharedProjectId } from "@/lib/myTasksBulkSelection";
+import { MIXED_BOARD_MESSAGE, sharedProjectId, type TaskProjectRef } from "@/lib/myTasksBulkSelection";
 import { taskTemplatePickerForProject, type TaskTemplatePickerState } from "@/lib/taskTemplatePrefill";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { useTaskProjectFallback } from "@/lib/keyboard/taskProjectFallback";
 import type { IHTCProps } from "./commandTypes";
 
@@ -83,7 +84,7 @@ export function useCommandsState(context: Context) {
   const bulkSelection = kanbanBulkSelection ?? myTasksBulkSelection;
   const hasBulkSelection = (bulkSelection?.selectedCount ?? 0) > 0;
   const bulkTasks = bulkSelection?.selectedTasks ?? [];
-  const bulkProjectId = sharedProjectId(bulkTasks);
+  const bulkProjectId = sharedProjectId(bulkTasks as (ITask & TaskProjectRef)[]);
   const bulkBoardCommands = getBulkTaskCommands({
     context: "Kanban",
     bulkSelectionCount: hasBulkSelection ? bulkSelection?.selectedCount : 0,
@@ -178,8 +179,8 @@ export function useCommandsState(context: Context) {
   const { project: taskProject, isLoading: isTaskProjectLoading, isError: isTaskProjectError } =
     useTaskProjectFallback(
       _currentProject,
-      taskProjectId,
-      currentUser.id,
+      taskProjectId as ProjectId | null | undefined,
+      currentUser.id as UserId,
       isRowTaskProjectFallback,
     );
   const activeTaskId =
@@ -326,12 +327,12 @@ export function useCommandsState(context: Context) {
     });
   const taskTemplatePickerForCurrentProject = taskTemplatePickerForProject(
     taskTemplatePicker,
-    _currentProject?.id,
+    _currentProject?.id as ProjectId | undefined,
   );
 
   useEffect(() => {
     if (commandMode !== CommandMode.NewTaskFromTemplate || !_currentProject?.id) return;
-    const projectId = _currentProject.id;
+    const projectId = _currentProject.id as ProjectId;
     let cancelled = false;
     getJson(`/api/task-templates?projectId=${projectId}`)
       .then((data) => {

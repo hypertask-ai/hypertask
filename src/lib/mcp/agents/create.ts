@@ -1,3 +1,4 @@
+import type { AgentId, TeamId, UserId } from '@/lib/ids'
 import {
   agentTokenCredentialFields,
   type AgentTokenTeamScope,
@@ -150,7 +151,7 @@ export async function createAgentForUser(
       userId: user.id,
       displayName,
       revokedAt: null,
-      ...(teamId ? agentWithinTeamWhere(teamId) : {}),
+      ...(teamId ? agentWithinTeamWhere(teamId as TeamId) : {}),
     },
     select: { id: true },
   })
@@ -187,7 +188,7 @@ export async function createAgentForUser(
     if (
       !Array.isArray(body.project_ids) ||
       !body.project_ids.every(
-        (projectId) => Number.isSafeInteger(projectId) && projectId > 0
+        (projectId) => Number.isSafeInteger(projectId) && projectId > 0 && projectId <= 2_147_483_647
       )
     ) {
       return fieldError(
@@ -222,7 +223,7 @@ export async function createAgentForUser(
       }
       if (enabled) {
         const ownerTeamBoard = await tx.project.findFirst({
-          where: { id: projectId, status: 'Normal', team: ownerTeamWhere(user.id) },
+          where: { id: projectId, status: 'Normal', team: ownerTeamWhere(user.id as UserId) },
           select: { id: true },
         })
         if (!ownerTeamBoard) {
@@ -285,10 +286,10 @@ export async function createAgentForUser(
     })
 
     const token = createMcpToken(
-      user.id,
+      user.id as UserId,
       user.email,
       undefined,
-      createdAgent.id,
+      createdAgent.id as AgentId,
       teamScope
     )
 

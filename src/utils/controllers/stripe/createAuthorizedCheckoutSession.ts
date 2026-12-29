@@ -23,35 +23,11 @@ import {
   type CheckoutAttempt,
   type CheckoutAttemptDesired,
   type CheckoutMode,
+  type CheckoutRequestBody,
+  type CheckoutResult,
 } from "@/utils/controllers/stripe/checkoutReservation";
 
-type CheckoutRequestBody = {
-  intent?: unknown;
-  action?: unknown;
-  boardUrl?: unknown;
-  trialDays?: unknown;
-  quantity?: unknown;
-  cancelUrl?: unknown;
-  googleAccountId?: unknown;
-  mode?: unknown;
-  priceId?: unknown;
-  returnUrl?: unknown;
-  stripe_customer_id?: unknown;
-  teamId?: unknown;
-};
-
-export type CheckoutResult = {
-  status: number;
-  body: {
-    canStartPlan?: boolean;
-    trialDays?: number;
-    finishing?: boolean;
-    alreadySubscribed?: true;
-    message?: string;
-    subscriptionId?: string;
-    url?: string | null;
-  };
-};
+export type { CheckoutResult } from "@/utils/controllers/stripe/checkoutReservation";
 
 function validConfiguredPriceId(
   priceId: string | undefined,

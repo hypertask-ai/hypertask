@@ -1,6 +1,7 @@
 import { taskSummary } from "@/lib/timeTracking";
 import { NextRequest, NextResponse } from "next/server";
 import { getTimeRequestUser, parseTaskId, validateTimeTaskAccess } from "../_lib";
+import type { TaskId } from "@/lib/ids";
 
 export async function GET(request: NextRequest) {
   const auth = await getTimeRequestUser(request);
@@ -14,9 +15,9 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const accessError = await validateTimeTaskAccess(auth.userId, taskId);
+  const accessError = await validateTimeTaskAccess(auth.userId, taskId as TaskId);
   if (accessError) return accessError;
 
-  const summary = await taskSummary(auth.userId, taskId);
+  const summary = await taskSummary(auth.userId, taskId as TaskId);
   return NextResponse.json({ success: true, ...summary });
 }

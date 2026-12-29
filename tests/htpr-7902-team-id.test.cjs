@@ -29,7 +29,7 @@ function harness(flatSchema = false, consolidated = true) {
   })
   const presence = getAgentPresenceTool()
   const tool = consolidated
-    ? selectMcpTools([presence], true, {}, flatSchema).find((tool) => tool.name === 'hypertask_agents')
+    ? selectMcpTools([presence], true, {}, { flatSchema }).find((tool) => tool.name === 'hypertask_agents')
     : presence
   const args = (input) => consolidated ? { action: 'presence', input, response_format: 'detailed' } : input
   return { tool, args, calls, getAgentPresenceTool, agentPresenceTool }

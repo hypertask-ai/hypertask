@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
@@ -16,6 +17,12 @@ const inboxArchiveSchema = z.object({
   confirmed: z.boolean().optional(),
 });
 
+const batchSelect = {
+  id: true, taskId: true, type: true, createdAt: true, message: true,
+  comment: { select: { id: true, text: true } },
+  task: { select: { id: true, title: true, ticketNumber: true, projectId: true, uniqueIndex: true } },
+} satisfies Prisma.NotificationSelect;
+
 export function createInboxArchiveTool(context: ToolContext) {
   const { sendStatus, user } = context;
   return {
@@ -26,48 +33,47 @@ export function createInboxArchiveTool(context: ToolContext) {
       execute: withToolErrors(async (input: z.infer<typeof inboxArchiveSchema>) => {
         sendStatus("hypertask_inbox_archive");
         {
-          const pending = input.confirmed ? await readPendingInboxArchive(user.id, context.confirmationSessionId) : null;
+          const pending = input.confirmed ? await readPendingInboxArchive(user.id as UserId, context.confirmationSessionId) : null;
           const notificationIds = input.notification_ids ?? pending?.notification_ids;
           if (!notificationIds) return { success: false, error: "No batch is pending. List and preview the intended messages first." };
           const ids = [...new Set(notificationIds)].sort((left, right) => left - right);
           const matchesPending = pending && JSON.stringify(ids) === JSON.stringify(pending.notification_ids);
           const listTokens = input.list_tokens ?? (matchesPending ? pending.list_tokens : []);
-          if (!await inboxListCoversBatch(user.id, context.confirmationSessionId, listTokens, ids)) {
+          if (!await inboxListCoversBatch(user.id as UserId, context.confirmationSessionId, listTokens, ids)) {
             return { success: false, error: "List this exact batch again and supply its list_tokens. Nothing was archived." };
           }
           const result = await prisma.$transaction(async (tx) => {
             const scope = { type: { not: "AgentBoardAccessRequest" }, userId: user.id, agentId: context.actingAgentId, status: "Normal", archivedAt: null } satisfies Prisma.NotificationWhereInput;
             const selected = await tx.notification.findMany({
+              relationLoadStrategy: "join",
               where: { ...scope, id: { in: ids } },
-              select: { id: true, taskId: true },
+              select: batchSelect,
+              orderBy: { id: "asc" },
             });
             if (selected.length !== ids.length) {
               return { success: false, error: "The listed batch changed. List it again. Nothing was archived." };
             }
-            const taskIds = selected.flatMap(({ taskId }) => taskId === null ? [] : [taskId]);
-            const batch = await tx.notification.findMany({
+            const taskIds = [...new Set(selected.flatMap(({ taskId }) => taskId === null ? [] : [taskId]))];
+            const siblings = taskIds.length === 0 ? [] : await tx.notification.findMany({
               relationLoadStrategy: "join",
-              where: { ...scope, OR: [{ id: { in: ids } }, { taskId: { in: taskIds } }] },
-              select: {
-                id: true, taskId: true, type: true, createdAt: true, message: true,
-                comment: { select: { id: true, text: true } },
-                task: { select: { id: true, title: true, ticketNumber: true, projectId: true, uniqueIndex: true } },
-              },
+              where: { ...scope, id: { notIn: ids }, taskId: { in: taskIds } },
+              select: batchSelect,
               orderBy: { id: "asc" },
             });
+            const batch = [...selected, ...siblings].sort((a, b) => a.id - b.id);
             const notifications = batch.map((notification) => ({
               ...notification,
               sibling: !ids.includes(notification.id),
             }));
             const outcome = await requireCrossMessageConfirmation({
-              userId: user.id,
+              userId: user.id as UserId,
               sessionId: context.confirmationSessionId,
               operationKey: JSON.stringify(["inbox-archive", ids, batch]),
               confirmed: input.confirmed,
               previewsIssuedThisRequest: context.bulkPreviewsIssued,
             });
             if (outcome === "preview") {
-              await recordPendingInboxArchive(user.id, context.confirmationSessionId, { notification_ids: ids, list_tokens: listTokens });
+              await recordPendingInboxArchive(user.id as UserId, context.confirmationSessionId, { notification_ids: ids, list_tokens: listTokens });
               return {
                 success: false,
                 confirmation_required: true,
@@ -91,7 +97,7 @@ export function createInboxArchiveTool(context: ToolContext) {
             };
           }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
           if (result.success) {
-            void broadcastInboxChange(user.id, { originUserId: user.id });
+            void broadcastInboxChange(user.id as UserId, { originUserId: user.id as UserId });
           }
           return sanitizeForJson(result);
         }
@@ -124,7 +130,7 @@ export function createInboxArchiveTool(context: ToolContext) {
           data: { status: "Archive", archivedAt },
         });
 
-        void broadcastInboxChange(user.id, { originUserId: user.id });
+        void broadcastInboxChange(user.id as UserId, { originUserId: user.id as UserId });
 
         return sanitizeForJson({ success: true, archived_count: result.count });
       }),

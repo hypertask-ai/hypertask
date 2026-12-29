@@ -1,3 +1,4 @@
+import type { ProjectId, UserId, TaskId } from "@/lib/ids";
 import { stripForeignTaskRelations } from "@/lib/tasks/sameBoardRelations";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { Prisma, PrismaClient, Status } from "@prisma/client";
@@ -220,7 +221,7 @@ export async function findTaskByTicketNumber(ticketNumber: string, userId: numbe
   }
 }
 
-export function taskDetailInclude(userId: number, projectId: number, relatedTaskWhere = liveTaskWhere()) {
+export function taskDetailInclude(userId: UserId, projectId: ProjectId, relatedTaskWhere = liveTaskWhere()) {
   return {
     user: { select: userSelect },
     waitingOnAgent: {
@@ -463,7 +464,7 @@ export async function fetchTaskDetail(
   const [task, pageLinks, agentPulseEnabled] = await Promise.all([
     prisma.task.findFirst({
       where,
-      include: taskDetailInclude(userId, slug.projectId, hideTrashed ? liveTaskWhere() : {}),
+      include: taskDetailInclude(userId as UserId, slug.projectId as ProjectId, hideTrashed ? liveTaskWhere() : {}),
       relationLoadStrategy: "join",
     }),
     linkedPages(where, userId),
@@ -483,7 +484,7 @@ export async function fetchTaskDetail(
               pullRequest.checkState !== saved.checkState ||
               pullRequest.headSha !== saved.headSha;
           });
-          if (changed) await broadcastTaskChange(task.id);
+          if (changed) await broadcastTaskChange(task.id as TaskId);
         })
         .catch((error) => console.warn("[Pull requests] Background refresh failed", task.id, error)),
     );
@@ -527,7 +528,7 @@ function commentsQuery(db: Db, taskId: number, userId: number) {
   return db.$queryRaw<IComment[]>`
     WITH base_comments AS (
       SELECT c.id, c.text, c.summary, c."taskId", c."creatorId", c."createdAt",
-        ${visibleWaitingOnActivity(userId, Prisma.sql`comment_task."projectId"`, assignmentActivityWithCurrentAvatars)} AS activity,
+        ${visibleWaitingOnActivity(userId as UserId, Prisma.sql`comment_task."projectId"`, assignmentActivityWithCurrentAvatars)} AS activity,
         c."seen",
         CASE WHEN agent_visibility.hidden THEN NULL ELSE c."agentId" END AS "agentId",
         CASE WHEN agent_visibility.hidden THEN 'Private agent'
@@ -649,7 +650,7 @@ export async function fetchCommentsForSlug(slug: TaskDetailSlug, userId: number)
     task_row AS (SELECT id AS "taskId", "projectId" FROM authorized_task),
     base_comments AS (
       SELECT c.id, c.text, c.summary, c."taskId", c."creatorId", c."createdAt",
-        ${visibleWaitingOnActivity(userId, Prisma.sql`ti."projectId"`, assignmentActivityWithCurrentAvatars)} AS activity,
+        ${visibleWaitingOnActivity(userId as UserId, Prisma.sql`ti."projectId"`, assignmentActivityWithCurrentAvatars)} AS activity,
         c."seen",
         CASE WHEN agent_visibility.hidden THEN NULL ELSE c."agentId" END AS "agentId",
         CASE WHEN agent_visibility.hidden THEN 'Private agent'
@@ -732,7 +733,7 @@ export async function fetchCommentsForSlug(slug: TaskDetailSlug, userId: number)
 export function legacyCommentsQuery(db: Db, taskId: number, userId: number) {
   return db.$queryRaw`
     SELECT c.id, c.text, c.summary, c."taskId", c."creatorId", c."createdAt",
-      ${visibleWaitingOnActivity(userId, Prisma.sql`comment_task."projectId"`, Prisma.sql`c.activity`)} AS activity, c."seen",
+      ${visibleWaitingOnActivity(userId as UserId, Prisma.sql`comment_task."projectId"`, Prisma.sql`c.activity`)} AS activity, c."seen",
       CASE WHEN agent_visibility.hidden THEN NULL ELSE c."agentId" END AS "agentId",
       CASE WHEN agent_visibility.hidden THEN 'Private agent'
         ELSE c."agentDisplayName" END AS "agentDisplayName",

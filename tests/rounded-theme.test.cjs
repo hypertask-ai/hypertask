@@ -11,19 +11,17 @@ const { buildThemeBootScript } = jiti("../src/lib/themeBootScript.ts");
 const { seedResponseThemeCookie } = jiti("../src/lib/auth/themeCookie.ts");
 const { getAllCommands } = jiti("../src/components/Modals/commands/HTC/AllCommands.ts");
 
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function load(file, mocks, globals = {}) {
-  const exports = {};
-  const code = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-  new Function("require", "exports", ...Object.keys(globals), code)((id) => {
-    if (Object.hasOwn(mocks, id)) return { __esModule: true, ...mocks[id] };
-    if (id === "react/jsx-runtime") return require(id);
-    throw new Error(`Unexpected import: ${id}`);
-  }, exports, ...Object.values(globals));
-  return exports.default;
+  return loadModule(file, new Proxy(mocks, {
+    has: (known, id) => {
+      if (Object.hasOwn(known, id)) return true;
+      if (id === "react/jsx-runtime") return false;
+      throw new Error(`Unexpected import: ${id}`);
+    },
+    get: (known, id) => ({ __esModule: true, ...known[id] }),
+  }), { globals }).default;
 }
 
 function boot(cookie, dark, enabled, width = 768) {

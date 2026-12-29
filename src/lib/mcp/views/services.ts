@@ -30,10 +30,10 @@ export type CreateViewFilters = {
 };
 
 export type CreateViewInput = {
-    agentId?: AgentId | string | null;
+    agentId?: AgentId | null;
     teamScope?: AgentTokenTeamScope | null;
-    projectId: ProjectId | number;
-    userId: UserId | number;
+    projectId: ProjectId;
+    userId: UserId;
     title: string;
     visibility?: ViewVisibility;
     filters?: CreateViewFilters;
@@ -67,9 +67,9 @@ function withLabelMatch(
 }
 
 async function buildLabelsFilterEntry(
-    projectId: ProjectId | number,
+    projectId: ProjectId,
     labelNames?: string[],
-    userId?: UserId | number,
+    userId?: UserId,
     labelMatch?: LabelMatchMode,
 ): Promise<BoardFilterEntry | undefined> {
     if (!labelNames?.length) return undefined;
@@ -94,7 +94,7 @@ async function buildLabelsFilterEntry(
 }
 
 async function buildAssigneesFilterEntry(
-    projectId: ProjectId | number,
+    projectId: ProjectId,
     assigneeIds?: Array<number | string>
 ): Promise<BoardFilterEntry | undefined> {
     if (!assigneeIds?.length) return undefined;
@@ -107,19 +107,7 @@ async function buildAssigneesFilterEntry(
         (assigneeId): assigneeId is string => typeof assigneeId === 'string'
     );
 
-    const { invalidIds, error } = await validateProjectMemberIds(projectId, userIds);
-    if (error) throw new RefusalError({ status: error.status as ForwardedRefusalStatus, reason: error.status === 403 ? 'forbidden' : 'not_found', message: error.message, forwarded: true });
-    if (invalidIds.length) {
-        throw new RefusalError({ status: 400, reason: 'invalid_value', message: `assignee ${invalidIds[0]} is neither a project member nor an agent on this board`, forwarded: true });
-    }
-
-    const [members, agents] = await Promise.all([
-        userIds.length
-            ? prisma.user.findMany({
-                where: { id: { in: userIds } },
-                select: { id: true, uid: true, displayName: true, photoURL: true },
-            })
-            : Promise.resolve([]),
+    const agentLookup = Promise.allSettled([
         agentIds.length
             ? prisma.agent.findMany({
                 where: {
@@ -131,6 +119,21 @@ async function buildAssigneesFilterEntry(
             })
             : Promise.resolve([]),
     ]);
+    const { invalidIds, error } = await validateProjectMemberIds(projectId, userIds);
+    if (error) throw new RefusalError({ status: error.status as ForwardedRefusalStatus, reason: error.status === 403 ? 'forbidden' : 'not_found', message: error.message, forwarded: true });
+    if (invalidIds.length) {
+        throw new RefusalError({ status: 400, reason: 'invalid_value', message: `assignee ${invalidIds[0]} is neither a project member nor an agent on this board`, forwarded: true });
+    }
+
+    const members = userIds.length
+        ? await prisma.user.findMany({
+            where: { id: { in: userIds } },
+            select: { id: true, uid: true, displayName: true, photoURL: true },
+        })
+        : [];
+    const [agentResult] = await agentLookup;
+    if (agentResult.status === 'rejected') throw agentResult.reason;
+    const agents = agentResult.value;
     const membersById = new Map(members.map((member) => [member.id, member]));
     const missingUserId = userIds.find((userId) => !membersById.has(userId));
     if (missingUserId !== undefined) {
@@ -152,7 +155,7 @@ async function buildAssigneesFilterEntry(
     };
 }
 
-async function buildValidatedNativeBoardFilters(projectId: ProjectId | number, value: unknown) {
+async function buildValidatedNativeBoardFilters(projectId: ProjectId, value: unknown) {
     const normalized = normalizeNativeBoardFilters(value);
     const entries = normalized.addedFilters as Array<{
         type: string;
@@ -188,10 +191,10 @@ function boardFilterEntries(value: unknown): Array<{ type?: unknown; match?: unk
 }
 
 async function applyLegacyFiltersToBoardFilters(
-    projectId: ProjectId | number,
+    projectId: ProjectId,
     baseBoardFilters: unknown,
     filters: CreateViewFilters,
-    userId: UserId | number | undefined,
+    userId: UserId | undefined,
 ) {
     const base = baseBoardFilters && typeof baseBoardFilters === 'object' && !Array.isArray(baseBoardFilters)
         ? baseBoardFilters as { matchFilters?: unknown }
@@ -209,6 +212,9 @@ async function applyLegacyFiltersToBoardFilters(
         return previous === 'ALL' || previous === 'ANY' ? { ...entry, match: previous } : entry;
     };
 
+    const assigneesLookup = Promise.allSettled([
+        buildAssigneesFilterEntry(projectId, filters.assignee_ids),
+    ]);
     const labelsEntry = filters.label_names === undefined
         ? withLabelMatch(storedEntry('Labels'), filters.label_match, storedEntry('Labels')?.match)
         : withLabelMatch(
@@ -216,12 +222,11 @@ async function applyLegacyFiltersToBoardFilters(
               filters.label_match,
               storedEntry('Labels')?.match,
           );
+    const [assigneesResult] = await assigneesLookup;
+    if (assigneesResult.status === 'rejected') throw assigneesResult.reason;
     const assigneesEntry = filters.assignee_ids === undefined
         ? storedEntry('Assignees')
-        : keepMatch(
-              await buildAssigneesFilterEntry(projectId, filters.assignee_ids),
-              'Assignees',
-          );
+        : keepMatch(assigneesResult.value, 'Assignees');
     const existingMatchFilters =
         base.matchFilters === 'ALL' || base.matchFilters === 'ANY' ? base.matchFilters : undefined;
 
@@ -233,7 +238,7 @@ async function applyLegacyFiltersToBoardFilters(
     });
 }
 
-async function buildBoardFilters(projectId: ProjectId | number, filters?: CreateViewFilters, userId?: UserId | number) {
+async function buildBoardFilters(projectId: ProjectId, filters?: CreateViewFilters, userId?: UserId) {
     const addedFilters: BoardFilterEntry[] = [];
 
     const [labelsEntry, assigneesEntry] = await Promise.all([
@@ -343,8 +348,8 @@ export async function createView(input: CreateViewInput) {
 
 export type UpdateViewInput = {
     viewId: string;
-    userId: UserId | number;
-    agentId?: AgentId | string | null;
+    userId: UserId;
+    agentId?: AgentId | null;
     teamScope?: AgentTokenTeamScope | null;
     title?: string;
     visibility?: ViewVisibility;
@@ -380,7 +385,7 @@ export async function updateView(input: UpdateViewInput) {
     });
     if (!view) throw new RefusalError({ status: 400, reason: 'not_found', message: 'View does not exist', forwarded: true });
 
-    const projectId = view.project_view.projectId;
+    const projectId = view.project_view.projectId as ProjectId;
     const access = await validateProjectAccess(projectId, userId, agentId, input.teamScope);
     if (access.error) throw new RefusalError({ status: access.error.status as ForwardedRefusalStatus, reason: access.error.status === 403 ? 'forbidden' : 'not_found', message: access.error.message, forwarded: true });
 
@@ -504,7 +509,7 @@ export async function updateView(input: UpdateViewInput) {
     };
 }
 
-export async function applyView(input: { viewId: string; userId: UserId | number; agentId?: AgentId | string | null; teamScope?: AgentTokenTeamScope | null }) {
+export async function applyView(input: { viewId: string; userId: UserId; agentId?: AgentId | null; teamScope?: AgentTokenTeamScope | null }) {
     const { viewId, userId, agentId } = input;
 
     const view = await prisma.view.findUnique({
@@ -522,7 +527,7 @@ export async function applyView(input: { viewId: string; userId: UserId | number
     });
     if (!view) throw new RefusalError({ status: 400, reason: 'not_found', message: 'View does not exist', forwarded: true });
 
-    const projectId = view.project_view.projectId;
+    const projectId = view.project_view.projectId as ProjectId;
     const access = await validateProjectAccess(projectId, userId, agentId, input.teamScope);
     if (access.error) throw new RefusalError({ status: access.error.status as ForwardedRefusalStatus, reason: access.error.status === 403 ? 'forbidden' : 'not_found', message: access.error.message, forwarded: true });
 
@@ -579,7 +584,7 @@ export async function applyView(input: { viewId: string; userId: UserId | number
     };
 }
 
-export async function deleteView(viewId: string, userId: UserId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
+export async function deleteView(viewId: string, userId: UserId, agentId?: AgentId | null, teamScope?: AgentTokenTeamScope | null) {
     const view = await prisma.view.findUnique({
         relationLoadStrategy: 'join',
         where: { id: viewId },
@@ -593,7 +598,7 @@ export async function deleteView(viewId: string, userId: UserId | number, agentI
     });
     if (!view) throw new RefusalError({ status: 400, reason: 'not_found', message: 'View does not exist', forwarded: true });
 
-    const access = await validateProjectAccess(view.project_view.projectId, userId, agentId, teamScope);
+    const access = await validateProjectAccess(view.project_view.projectId as ProjectId, userId, agentId, teamScope);
     if (access.error) throw new RefusalError({ status: access.error.status as ForwardedRefusalStatus, reason: access.error.status === 403 ? 'forbidden' : 'not_found', message: access.error.message, forwarded: true });
 
     if (view.visibility === 'Private' && view.userId !== userId) {
@@ -635,7 +640,7 @@ export async function deleteView(viewId: string, userId: UserId | number, agentI
         }
     });
 
-    broadcastBoardChange(view.project_view.projectId, { originUserId: userId });
+    broadcastBoardChange(view.project_view.projectId as ProjectId, { originUserId: userId });
 
     return { id: view.id, title: view.title, projectId: view.project_view.projectId };
 }

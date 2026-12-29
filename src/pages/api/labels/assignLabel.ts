@@ -9,6 +9,8 @@ import {
 } from '@/lib/agentWebhooks/outbox';
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { validateProjectMemberIds } from "@/lib/mcp/tasks/services";
+import { labelBodySchema } from "@/lib/api/contracts/taskWrites";
+import type { TaskId, UserId, ProjectId } from "@/lib/ids";
 import type { IUser } from "@/models/model";
 
 class LabelAssignmentError extends Error {
@@ -47,9 +49,10 @@ export default  async function handler(
       displayName: userRow.displayName ?? undefined,
     } as IUser;
     
-    const {taskId,  labelId} = req.body;
-    if (!taskId || !labelId ) return res.status(400).json({message:"Missing Required Information"})
-    const { projectId, taskLabels, agentWebhookDeliveryIds } =
+    const parsed = labelBodySchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Invalid label assignment" });
+    const { taskId, labelId, intent } = parsed.data as typeof parsed.data & { taskId: TaskId };
+    const { changed, projectId, taskLabels, agentWebhookDeliveryIds } =
       await prisma.$transaction(async (tx) => {
       const lockedTasks = await tx.$queryRaw<Array<{ projectId: number }>>`
           SELECT "projectId"
@@ -96,6 +99,12 @@ export default  async function handler(
 
         const labelToCheck = labelsBefore.find((row) => row.labelId === labelId) ?? null;
         let projectId = task.projectId;
+        const alreadyInIntendedState =
+          (intent === "assign" && labelToCheck !== null) ||
+          (intent === "remove" && labelToCheck === null);
+        if (alreadyInIntendedState) {
+          return { changed: false, projectId, taskLabels: labelsBefore, agentWebhookDeliveryIds: [] };
+        }
         let taskLabels;
 
         if (!labelToCheck) {
@@ -126,7 +135,7 @@ export default  async function handler(
         const agentWebhookDeliveryIds = await persistAgentTaskUpdatedWebhook(tx, {
           taskId,
           actor: {
-            userId: userObj.id,
+            userId: userObj.id as UserId,
             displayName: userObj.displayName,
           },
           changes: {
@@ -136,8 +145,10 @@ export default  async function handler(
             },
           },
         });
-        return { projectId, taskLabels, agentWebhookDeliveryIds };
+        return { changed: true, projectId, taskLabels, agentWebhookDeliveryIds };
       });
+
+    if (!changed) return res.status(200).json(taskLabels);
 
     try {
       await publishAgentWebhookDeliveries(agentWebhookDeliveryIds);
@@ -148,8 +159,8 @@ export default  async function handler(
       });
     }
     
-    void broadcastBoardChange(projectId, { originUserId: userObj.id })
-    void broadcastTaskChange(Number(taskId), { originUserId: userObj.id })
+    void broadcastBoardChange(projectId as ProjectId, { originUserId: userObj.id as UserId })
+    void broadcastTaskChange(Number(taskId) as TaskId, { originUserId: userObj.id as UserId })
     return res.status(200).json(taskLabels)
 
   } catch (error) {

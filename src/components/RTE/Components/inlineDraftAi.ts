@@ -1,4 +1,5 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import type { Editor } from "@tiptap/react";
 
 export const INLINE_DRAFT_AI_PROMPT_MAX_LENGTH = 2_000;
 
@@ -213,4 +214,85 @@ export function nextInlineDraftAiScope(
 ): InlineDraftAiRange {
   if (next.to > next.from) return next;
   return previous;
+}
+
+export function visibleInlineDraftAiHtml(
+  review: InlineDraftAiReviewState,
+  sourceDraft: string,
+) {
+  if (review.phase === "review") {
+    return review.showOriginal ? sourceDraft : review.proposal;
+  }
+  return review.isRefining ? review.proposal : sourceDraft;
+}
+
+export function inlineDraftAiLoadingMessage(
+  command: string,
+  writesTask: boolean,
+) {
+  if (writesTask) return "Writing task";
+  return command === "WriteContent" ? "Writing draft" : "Rewriting draft";
+}
+
+export function inlineDraftAiMobileRequestLabel(
+  isRefining: boolean,
+  hasDraft: boolean,
+) {
+  if (isRefining) return "Refine";
+  return hasDraft ? "Custom instruction" : "Write comment";
+}
+
+export function canRetryInlineDraftAiRequest(
+  request: InlineDraftAiRequestDescriptor | null,
+  revisions: { source: number; proposal: number },
+) {
+  if (!request) return false;
+  if (request.sourceRevision === undefined) return true;
+  return request.sourceRevision === revisions[request.sourceKind ?? "source"];
+}
+
+export function isSuggestReplyShortcut(event: KeyboardEvent) {
+  return (
+    event.shiftKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    event.key.toLowerCase() === "r"
+  );
+}
+
+export function replaceInlineDraftAiRange({
+  editor,
+  html,
+  range,
+  keepSelection,
+}: {
+  editor: Editor;
+  html: string;
+  range: InlineDraftAiRange;
+  keepSelection: boolean;
+}): InlineDraftAiRange {
+  const oldDocSize = editor.state.doc.content.size;
+  const wholeDocument = range.from === 0 && range.to === oldDocSize;
+
+  if (wholeDocument || editor.isEmpty) {
+    editor.commands.setContent(html);
+    if (keepSelection) return { from: 0, to: editor.state.doc.content.size };
+    editor.commands.selectAll();
+    const { from, to } = editor.state.selection;
+    return { from, to };
+  }
+
+  editor
+    .chain()
+    .focus()
+    .insertContentAt(range, html, { updateSelection: !keepSelection })
+    .run();
+  const nextRange = rewrittenInlineDraftAiRange({
+    oldDocSize,
+    newDocSize: editor.state.doc.content.size,
+    range,
+  });
+  if (!keepSelection) editor.commands.setTextSelection(nextRange);
+  return nextRange;
 }

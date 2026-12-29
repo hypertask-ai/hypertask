@@ -25,7 +25,7 @@ function between(source, start, end) {
   return source.slice(at, stop);
 }
 
-const activityWriters = ["src/utils/controllers/users/provisionNewUser.ts", "src/utils/controllers/users/completeOnboardingStep.ts", "src/pages/api/teams/create.ts", "src/lib/demo/provisionGuest.ts", "src/pages/api/activity/addLastActiveAt.ts", "src/utils/controllers/tasks/create.ts", "src/utils/controllers/tasks/createTaskCore.ts", "src/lib/api/task-writes/create-global-effects.ts", "src/utils/controllers/stripe/webhook/onSubscriptionUpdated.ts"];
+const activityWriters = ["src/utils/controllers/users/provisionNewUser.ts", "src/utils/controllers/users/completeOnboardingStep.ts", "src/pages/api/teams/create.ts", "src/lib/demo/provisionGuest.ts", "src/app/api/activity/addLastActiveAt/route.ts", "src/utils/controllers/tasks/create.ts", "src/utils/controllers/tasks/createTaskCore.ts", "src/lib/api/task-writes/create-global-effects.ts", "src/utils/controllers/stripe/webhook/onSubscriptionUpdated.ts"];
 
 test("htpr-7786-log-email-ok", () => {
   assert.deepEqual(emailsIn({ displayName: "Ada Lovelace", nested: { note: "write ada@example.com please" }, list: ["bob@example.com", "ada@example.com"] }), ["ada@example.com", "bob@example.com"]);

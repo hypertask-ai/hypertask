@@ -3,6 +3,7 @@ import { RefusalError } from '@/lib/api/refusal'
 import { sealWebhookSigningKey, webhookSigningKeyHint } from '@/lib/webhooks/signingKeyStore'
 import crypto from 'crypto'
 import { Prisma } from '@prisma/client'
+import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
 import prisma from '@/lib/prisma'
 import { assertSafeWebhookTarget } from './ssrfGuard'
 import {
@@ -33,14 +34,14 @@ export class WorkspaceWebhookError extends RefusalError {
 }
 
 const teamSubscriptionWhere = (
-  teamId: TeamId | string,
+  teamId: TeamId,
 ): Prisma.WebhookSubscriptionWhereInput => ({
   OR: [{ teamId, projectId: null }, { project: { teamId } }],
 })
 
 export async function assertWorkspaceWebhookOwner(
-  userId: UserId | number,
-  teamId: TeamId | string,
+  userId: UserId,
+  teamId: TeamId,
 ) {
   const team = await prisma.team.findFirst({
     where: { id: teamId, googleAccount: { userId } },
@@ -61,8 +62,8 @@ function secretHint(secret: string) {
 
 function serializeSubscription(sub: {
   id: string
-  projectId: ProjectId | number | null
-  teamId: TeamId | string | null
+  projectId: ProjectId | null
+  teamId: TeamId | null
   url: string
   secret: string
   events: string[]
@@ -93,7 +94,7 @@ function serializeSubscription(sub: {
 
 function serializeAgentSubscription(sub: {
   id: string
-  projectId: ProjectId | number | null
+  projectId: ProjectId | null
   url: string
   events: string[]
   active: boolean
@@ -186,8 +187,8 @@ function boardDeliveryAttempts(deliveries: Array<{
 }
 
 export async function listWorkspaceWebhooks(input: {
-  userId: UserId | number
-  teamId: TeamId | string
+  userId: UserId
+  teamId: TeamId
   endpointId?: string | null
 }) {
   await assertWorkspaceWebhookOwner(input.userId, input.teamId)
@@ -234,7 +235,10 @@ export async function listWorkspaceWebhooks(input: {
       },
       orderBy: { createdAt: 'desc' },
     }),
-  ])
+  ]) as [
+    Parameters<typeof serializeSubscription>[0][],
+    Parameters<typeof serializeAgentSubscription>[0][],
+  ]
 
   let deliveries: ReturnType<typeof boardDeliveryAttempts> = []
   let selectedKind: 'workspace' | 'agent' | null = null
@@ -372,8 +376,8 @@ function validatedEvents(value: unknown) {
 }
 
 export async function createWorkspaceWebhook(input: {
-  userId: UserId | number
-  teamId: TeamId | string
+  userId: UserId
+  teamId: TeamId
   projectId: unknown
   url: unknown
   events: unknown
@@ -381,24 +385,24 @@ export async function createWorkspaceWebhook(input: {
   await assertWorkspaceWebhookOwner(input.userId, input.teamId)
   const url = await validatedUrl(input.url)
   const events = validatedEvents(input.events)
-  let projectId: ProjectId | number | null = null
+  let projectId: ProjectId | null = null
   if (
     input.projectId !== null &&
     input.projectId !== undefined &&
     input.projectId !== ''
   ) {
     if (typeof input.projectId === 'number') {
-      projectId = input.projectId
+      projectId = input.projectId as ProjectId
     } else if (
       typeof input.projectId === 'string' &&
       /^[1-9]\d*$/.test(input.projectId)
     ) {
-      projectId = Number(input.projectId)
+      projectId = Number(input.projectId) as ProjectId
     } else {
       throw new WorkspaceWebhookError('Select a valid board', 400, 'projectId')
     }
   }
-  if (projectId !== null && (!Number.isSafeInteger(projectId) || projectId <= 0)) {
+  if (projectId !== null && parseInt32Id(projectId) === null) {
     throw new WorkspaceWebhookError('Select a valid board', 400, 'projectId')
   }
 
@@ -455,11 +459,11 @@ export async function createWorkspaceWebhook(input: {
   return {
     success: true,
     secret: result.secret,
-    endpoint: serializeSubscription(result.subscription),
+    endpoint: serializeSubscription(result.subscription as Parameters<typeof serializeSubscription>[0]),
   }
 }
 
-async function ownedSubscription(userId: UserId | number, teamId: TeamId | string, id: string) {
+async function ownedSubscription(userId: UserId, teamId: TeamId, id: string) {
   await assertWorkspaceWebhookOwner(userId, teamId)
   const subscription = await prisma.webhookSubscription.findFirst({
     where: { id, ...teamSubscriptionWhere(teamId) },
@@ -471,8 +475,8 @@ async function ownedSubscription(userId: UserId | number, teamId: TeamId | strin
 }
 
 export async function setWorkspaceWebhookActive(input: {
-  userId: UserId | number
-  teamId: TeamId | string
+  userId: UserId
+  teamId: TeamId
   id: string
   active: unknown
 }) {
@@ -492,8 +496,8 @@ export async function setWorkspaceWebhookActive(input: {
 }
 
 export async function rotateWorkspaceWebhookSecret(input: {
-  userId: UserId | number
-  teamId: TeamId | string
+  userId: UserId
+  teamId: TeamId
   id: string
 }) {
   const subscription = await ownedSubscription(
@@ -512,8 +516,8 @@ export async function rotateWorkspaceWebhookSecret(input: {
 }
 
 export async function testWorkspaceWebhook(input: {
-  userId: UserId | number
-  teamId: TeamId | string
+  userId: UserId
+  teamId: TeamId
   id: string
 }) {
   const subscription = await ownedSubscription(
@@ -526,14 +530,14 @@ export async function testWorkspaceWebhook(input: {
   }
   const deliveryId = await createBoardWebhookTestDelivery({
     subscriptionId: subscription.id,
-    projectId: subscription.projectId,
+    projectId: subscription.projectId as ProjectId | null,
   })
   return { success: true, deliveryId }
 }
 
 export async function retryWorkspaceWebhook(input: {
-  userId: UserId | number
-  teamId: TeamId | string
+  userId: UserId
+  teamId: TeamId
   id: string
   deliveryId: unknown
   idempotencyKey: unknown
@@ -572,8 +576,8 @@ export async function retryWorkspaceWebhook(input: {
 }
 
 export async function deleteWorkspaceWebhook(input: {
-  userId: UserId | number
-  teamId: TeamId | string
+  userId: UserId
+  teamId: TeamId
   id: string
 }) {
   const subscription = await ownedSubscription(

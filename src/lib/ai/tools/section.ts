@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, SectionId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { createSection, updateSection, deleteSection } from "@/lib/mcp/sections/services";
@@ -30,6 +31,10 @@ export function createSectionTool(context: ToolContext) {
           ),
       }),
       execute: withToolErrors(async (input) => {
+        const settledValue = <T,>(result: PromiseSettledResult<T>): T => {
+          if (result.status === "rejected") throw result.reason;
+          return result.value;
+        };
         sendStatus("hypertask_section");
         if (input.action === "create") {
           const title = input.title?.trim();
@@ -37,10 +42,10 @@ export function createSectionTool(context: ToolContext) {
             return { success: false, error: "title is required to create a section" };
           }
           const result = await createSection({
-            projectId: input.project_id,
+            projectId: input.project_id as ProjectId,
             title,
-            userId: user.id,
-            afterSectionId: input.after_section_id,
+            userId: user.id as UserId,
+            afterSectionId: input.after_section_id as SectionId | undefined,
           });
           if (!result.success) {
             return {
@@ -55,7 +60,7 @@ export function createSectionTool(context: ToolContext) {
               status: "Normal",
             },
           });
-          void broadcastBoardChange(input.project_id, { originUserId: user.id });
+          void broadcastBoardChange(input.project_id as ProjectId, { originUserId: user.id as UserId });
           return sanitizeForJson({
             success: true,
             section: { ...result.section, taskCount },
@@ -72,9 +77,9 @@ export function createSectionTool(context: ToolContext) {
             return { success: false, error: "title is required to rename a section" };
           }
           const result = await updateSection({
-            projectId: input.project_id,
-            sectionId: input.section_id,
-            userId: user.id,
+            projectId: input.project_id as ProjectId,
+            sectionId: input.section_id as SectionId,
+            userId: user.id as UserId,
             title,
           });
           if (!result.success) {
@@ -90,7 +95,7 @@ export function createSectionTool(context: ToolContext) {
               status: "Normal",
             },
           });
-          void broadcastBoardChange(input.project_id, { originUserId: user.id });
+          void broadcastBoardChange(input.project_id as ProjectId, { originUserId: user.id as UserId });
           return sanitizeForJson({
             success: true,
             section: { ...result.section, taskCount },
@@ -102,11 +107,7 @@ export function createSectionTool(context: ToolContext) {
           if (!input.section_id) {
             return { success: false, error: "section_id is required to delete a section" };
           }
-          const hasAccess = await assertAccessibleProject(user.id, input.project_id);
-          if (!hasAccess) {
-            return { success: false, error: "Project not found or access denied" };
-          }
-          const section = await prisma.section.findFirst({
+          const sectionPromise = prisma.section.findFirst({
             where: {
               id: input.section_id,
               projectId: input.project_id,
@@ -114,19 +115,28 @@ export function createSectionTool(context: ToolContext) {
             },
             select: { id: true, section_title: true },
           });
+          const taskGroupsPromise = prisma.task.groupBy({
+            by: ["sectionId", "section"],
+            where: { projectId: input.project_id, status: "Normal" },
+            _count: { _all: true },
+          });
+          const [accessRead, sectionRead, taskGroupsRead] = await Promise.allSettled([
+            assertAccessibleProject(user.id as UserId, input.project_id as ProjectId),
+            sectionPromise,
+            taskGroupsPromise,
+          ]);
+          const hasAccess = settledValue(accessRead);
+          if (!hasAccess) {
+            return { success: false, error: "Project not found or access denied" };
+          }
+          const section = settledValue(sectionRead);
+          const taskGroups = settledValue(taskGroupsRead);
           if (!section) {
             return { success: false, error: "Section not found or access denied" };
           }
-          const taskCount = await prisma.task.count({
-            where: {
-              projectId: input.project_id,
-              OR: [
-                { sectionId: section.id },
-                { section: section.section_title },
-              ],
-              status: "Normal",
-            },
-          });
+          const taskCount = taskGroups
+            .filter((group) => group.sectionId === section.id || group.section === section.section_title)
+            .reduce((total, group) => total + group._count._all, 0);
           if (taskCount > 0) {
             const operationKey = `delete-section:${input.project_id}:${section.id}`;
             const destination = await prisma.section.findFirst({
@@ -147,7 +157,7 @@ export function createSectionTool(context: ToolContext) {
             }
             if (
               await requireCrossMessageConfirmation({
-                userId: user.id,
+                userId: user.id as UserId,
                 sessionId: confirmationSessionId,
                 operationKey,
                 confirmed: input.confirmed,
@@ -168,28 +178,23 @@ export function createSectionTool(context: ToolContext) {
             }
           }
           const result = await deleteSection({
-            projectId: input.project_id,
-            sectionId: input.section_id,
-            userId: user.id,
-          }, actingAgentId);
+            projectId: input.project_id as ProjectId,
+            sectionId: input.section_id as SectionId,
+            userId: user.id as UserId,
+          }, actingAgentId as AgentId | null | undefined);
           if (!result.success) {
             return {
               success: false,
               error: result.message || result.error,
             };
           }
-          void broadcastBoardChange(input.project_id, { originUserId: user.id });
+          void broadcastBoardChange(input.project_id as ProjectId, { originUserId: user.id as UserId });
           return sanitizeForJson({
             success: true,
             message: result.message,
             moved_task_count: result.movedTaskCount,
             destination_section: result.destinationSection,
           });
-        }
-
-        const hasAccess = await assertAccessibleProject(user.id, input.project_id);
-        if (!hasAccess) {
-          return { success: false, error: "Project not found or access denied" };
         }
 
         const sectionsPromise = prisma.section.findMany({
@@ -213,10 +218,17 @@ export function createSectionTool(context: ToolContext) {
           where: { projectId: input.project_id, status: "Normal" },
           _count: { _all: true },
         });
-        const [sections, taskCountRows] = await Promise.all([
+        const [accessRead, sectionsRead, taskCountRowsRead] = await Promise.allSettled([
+          assertAccessibleProject(user.id as UserId, input.project_id as ProjectId),
           sectionsPromise,
           taskCountRowsPromise,
         ]);
+        const hasAccess = settledValue(accessRead);
+        if (!hasAccess) {
+          return { success: false, error: "Project not found or access denied" };
+        }
+        const sections = settledValue(sectionsRead);
+        const taskCountRows = settledValue(taskCountRowsRead);
         const taskCountBySection = new Map<string, number>(
           taskCountRows.map((row) => [row.section, row._count._all]),
         );

@@ -1,5 +1,5 @@
+import { userIdSchema, type AgentId, type ProjectId, type TaskId, type UserId } from "@/lib/ids";
 import type { Agent, Project, Task, User } from "@prisma/client";
-import { userIdSchema } from "@/lib/ids";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { resolveAiModel as resolveLegacyAiModel, aiUsageProviderForCredential, configureAiModelUsage, type AiGatewayTags, isAiGatewayEnabled, providerOptionsForAiModel } from "@/app/api/ai/_lib/modelProvider";
 import { defaultModelKeyFor } from "@/lib/aiModelOptions";
@@ -36,10 +36,10 @@ export async function generateConversationTitle(
   byokApiKey?: string,
   tags?: AiGatewayTags,
   usageContext?: {
-    userId: User["id"];
-    projectId?: Project["id"] | null;
-    taskId?: Task["id"] | null;
-    agentId?: Agent["id"] | null;
+    userId: UserId;
+    projectId?: ProjectId | null;
+    taskId?: TaskId | null;
+    agentId?: AgentId | null;
   },
   abortSignal?: AbortSignal,
 ) {
@@ -50,18 +50,18 @@ export async function generateConversationTitle(
   try {
     const rawUserId = usageContext?.userId ?? tags?.userId;
     const userId = rawUserId == null ? rawUserId : userIdSchema.parse(rawUserId);
-    const defaultContext = { ...(typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ trustedTeamId: tags?.teamId, projectId: usageContext?.projectId ?? tags?.projectId, userId }) : { haiku55Enabled: false, byok: undefined }), openaiOnlyDefaultEnabled: false };
+    const defaultContext = { ...(typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ trustedTeamId: tags?.teamId, projectId: usageContext?.projectId as ProjectId | null | undefined ?? tags?.projectId as ProjectId | null | undefined, userId }) : { haiku55Enabled: false, byok: undefined }), openaiOnlyDefaultEnabled: false };
     if ("anthropicDisabled" in defaultContext && defaultContext.anthropicDisabled) return fallback;
     const useHaiku = defaultModelKeyFor(defaultContext, "gpt-6-luna") === "claude-haiku-5-5";
     const provider = useHaiku ? defaultContext.byok?.provider === "openrouter" ? "openrouter" : "claude" : "openai";
     const modelInput = await resolveAiFallbackCredential(async () => useHaiku
       ? defaultContext.byok?.credential ?? await getByokOrTeamGatewayApiKeyForProvider(provider, undefined, {
           trustedTeamId: tags?.teamId,
-          projectId: usageContext?.projectId ?? tags?.projectId,
+          projectId: usageContext?.projectId as ProjectId | null | undefined ?? tags?.projectId as ProjectId | null | undefined,
           userId,
         })
       : byokApiKey, new Error("This team needs its own AI key for titles."));
-    const model = defaultContext.haiku55Enabled ? resolveAutomaticAiModel(provider, useHaiku ? provider === "openrouter" ? "anthropic/claude-haiku-5.5" : "claude-haiku-5-5" : "gpt-6-luna", modelInput, { haiku55Enabled: defaultContext.haiku55Enabled, lookup: { trustedTeamId: tags?.teamId, projectId: usageContext?.projectId ?? tags?.projectId, userId }, feature: "chat" }) : resolveLegacyAiModel("openai", "gpt-6-luna", byokApiKey);
+    const model = defaultContext.haiku55Enabled ? resolveAutomaticAiModel(provider, useHaiku ? provider === "openrouter" ? "anthropic/claude-haiku-5.5" : "claude-haiku-5-5" : "gpt-6-luna", modelInput, { haiku55Enabled: defaultContext.haiku55Enabled, lookup: { trustedTeamId: tags?.teamId, projectId: usageContext?.projectId as ProjectId | null | undefined ?? tags?.projectId as ProjectId | null | undefined, userId }, feature: "chat" }) : resolveLegacyAiModel("openai", "gpt-6-luna", byokApiKey);
     const usageProvider = useHaiku ? aiUsageProviderForCredential(provider, modelInput) : provider;
     const modelId = typeof model === "string" ? model : (model.modelId ?? "gpt-6-luna");
     const titleReasoning = titleReasoningApi();

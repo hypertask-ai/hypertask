@@ -90,11 +90,11 @@ test("the resend route reuses the invitation's inviter and cannot double count a
   h.mocks["@/pages/api/invite/cancelInvite"] = { cancelInvite: async () => {} };
   h.capture.invite(invite, "email");
   await h.drain();
-  const handler = h.load("src/pages/api/invite/reSendInvite.ts").default;
+  h.mocks["@/lib/api/task-writes/appRoute"] = { appTaskWriteHandlers: (routes: any) => ({ POST: async (request: Request) => (await routes["*"]())(request) }) };
+  const { POST } = h.load("src/app/api/invite/reSendInvite/route.ts");
   for (let retry = 0; retry < 2; retry++) {
-    const res = response();
-    await handler({ headers: {}, body: { projectId: 15, email: "invitee@example.test" } }, res);
-    assert.equal(res.code, 200);
+    const res = await POST(new Request("https://app.invalid/", { method: "POST", body: JSON.stringify({ projectId: 15, email: "invitee@example.test" }) }));
+    assert.equal(res.status, 200);
     await h.drain();
   }
   assert.equal(h.captures.length, 1);

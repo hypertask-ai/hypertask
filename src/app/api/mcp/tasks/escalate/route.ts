@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, UserId } from '@/lib/ids'
 import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard"
 import { TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
@@ -121,11 +122,11 @@ export async function POST(request: NextRequest) {
         task: {
           id: task.id,
           ticketNumber: taskOwner.ticketNumber ?? null,
-          projectId: task.projectId,
+          projectId: task.projectId as ProjectId,
           title: taskOwner.title,
         },
         reason,
-        actor: { userId: ctx.user.id, agentId: ctx.agentId ?? null },
+        actor: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null ?? null },
       },
     }
 

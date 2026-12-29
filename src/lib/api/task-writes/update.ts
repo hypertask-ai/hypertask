@@ -21,16 +21,16 @@ const schema = z.custom<{ newTask: Record<string, any>; agentId?: unknown; saveD
   (body) => !!(body as { newTask?: { id?: unknown } } | null)?.newTask?.id,
 );
 
-function taskIdentityFromJson(json: unknown): { projectId?: ProjectId | number; id?: number } {
+function taskIdentityFromJson(json: unknown): { projectId?: ProjectId; id?: number } {
   if (typeof json !== "object" || json === null) return {};
   const body = json as { projectId?: unknown; id?: unknown };
   return {
-    projectId: typeof body.projectId === "number" ? body.projectId : undefined,
+    projectId: typeof body.projectId === "number" ? body.projectId as ProjectId : undefined,
     id: typeof body.id === "number" ? body.id : undefined,
   };
 }
 
-async function userCanAccessProject(userId: UserId | number, projectId: ProjectId | number, agentId: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
+async function userCanAccessProject(userId: UserId, projectId: ProjectId, agentId: AgentId | null, teamScope?: AgentTokenTeamScope | null) {
   const project = await prisma.project.findFirst({
     where: { id: projectId, ...taskWriteAccessWhere(userId, agentId, teamScope) },
     select: { id: true },
@@ -66,7 +66,7 @@ export const PUT = taskWriteRoute({
       if (expectedTitle !== undefined && typeof expectedTitle !== "string") {
         return NextResponse.json({ message: "Invalid expectedTitle" }, { status: 400 });
       }
-      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId, bodyAgentId: agentId });
+      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId as AgentId | undefined, bodyAgentId: agentId });
       if (!actingAgent.ok) {
         return NextResponse.json({ message: actingAgent.message }, { status: actingAgent.status });
       }
@@ -85,7 +85,7 @@ export const PUT = taskWriteRoute({
       if (actingAgentId && !ownedAgent) {
         return NextResponse.json({ message: "Forbidden" }, { status: 403 });
       }
-      if (taskToUpdate && !(await userCanAccessProject(session.userId, taskToUpdate.projectId, actingAgentId, session.teamScope))) {
+      if (taskToUpdate && !(await userCanAccessProject(session.userId, taskToUpdate.projectId as ProjectId, actingAgentId, session.teamScope))) {
         return NextResponse.json({ message: "Forbidden" }, { status: 403 });
       }
       if (taskToUpdate && newTask.projectId != null && newTask.projectId !== taskToUpdate.projectId &&
@@ -97,7 +97,7 @@ export const PUT = taskWriteRoute({
         displayName: sessionUser?.displayName ?? "",
         photoURL: sessionUser?.photoURL ?? undefined,
         email: sessionUser?.email ?? undefined,
-      } as IUser;
+      } as unknown as IUser;
       if (actingAgentId && typeof newTask.description === "string") {
         newTask.description = await inlineAgentImagesForUser(newTask.description, session.userId, { inlineImages: newTask.inline_images });
       }
@@ -117,7 +117,7 @@ export const PUT = taskWriteRoute({
         const written = taskIdentityFromJson(response.json);
         committedResponse = NextResponse.json(response.json, { status: response.status });
         void broadcastBoardChange(written.projectId ?? newTask?.projectId, {
-          originUserId: currentUser?.id,
+          originUserId: currentUser?.id as UserId | undefined,
         });
         void recordHumanBoardActivity(written.projectId ?? taskToUpdate?.projectId, {
           agentId: actingAgentId, source: session.source,
@@ -125,7 +125,7 @@ export const PUT = taskWriteRoute({
         if (newTask?.description !== undefined || newTask?.title !== undefined || newTask?.status !== undefined) {
           try {
             await broadcastTaskChange(written.id ?? newTask?.id, {
-              originUserId: currentUser?.id,
+              originUserId: currentUser?.id as UserId | undefined,
             });
           } catch (error) {
             console.warn("[tasks/single] task realtime broadcast failed", error);

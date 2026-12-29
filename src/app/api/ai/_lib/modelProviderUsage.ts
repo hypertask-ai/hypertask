@@ -16,7 +16,7 @@ import {
 } from "@/app/api/ai/_lib/sharedAllowance";
 import { isHaiku55Model } from "@/lib/aiModelOptions";
 import { identifyPrompt } from "@/lib/ai/prompts/registry";
-import { recordAiChatTurn } from "@/lib/telemetry/aiChatObservability";
+import { recordAiChatTurn, type AiChatTurnRecord } from "@/lib/telemetry/aiChatObservability";
 import { reportError } from "@/lib/errors/reportError";
 import { logAiUsage, type AiUsageRecord } from "./aiUsage";
 import type { ModelUsageContext, RuntimeProvider } from "./modelProviderTypes";
@@ -28,7 +28,8 @@ function reasoningApi(): typeof import("@/app/api/ai/_lib/reasoningEffort") | nu
     const loaded = require("@/app/api/ai/_lib/reasoningEffort") as Partial<typeof import("@/app/api/ai/_lib/reasoningEffort")> | null;
     if (!loaded || typeof loaded.applyReasoningToParams !== "function") return null;
     return loaded as typeof import("@/app/api/ai/_lib/reasoningEffort");
-  } catch {
+  } catch (error) {
+    console.warn("[ai/model-usage] reasoning settings unavailable", { errorName: error instanceof Error ? error.name : "unknown" });
     return null;
   }
 }
@@ -190,7 +191,10 @@ export function createUsageTracingMiddleware(
         } finally {
           if (timer) clearTimeout(timer);
         }
-        const authError = outcome === "failed" && attribution.feature === "chat" && row.provider === "byok:deepseek" && typeof attribution.userId === "number" ? await import("@/lib/ai/chatStream/errors").then(({ normalizeProviderAuthError }) => normalizeProviderAuthError(error, attribution.userId!)).catch(() => error) : error;
+        const authError = outcome === "failed" && attribution.feature === "chat" && row.provider === "byok:deepseek" && typeof attribution.userId === "number" ? await import("@/lib/ai/chatStream/errors").then(({ normalizeProviderAuthError }) => normalizeProviderAuthError(error, attribution.userId!)).catch((authCheckError: unknown) => {
+          console.warn("[ai/model-usage] provider auth error check failed", { errorName: authCheckError instanceof Error ? authCheckError.name : "unknown" });
+          return error;
+        }) : error;
         const ownKeyNoCredit = errorClass === "credit_exhausted" && typeof attribution.userId === "number" ? await import("@/lib/ai/ownKeyNoCredit").then(({ ownKeyNoCreditRefusal }) => ownKeyNoCreditRefusal(row.provider, error, attribution.userId!)).catch((refusalError: unknown) => {
           console.warn("[ai/model-usage] Could not check the own key credit refusal", refusalError instanceof Error ? refusalError.name : "unknown");
           return null;
@@ -201,8 +205,8 @@ export function createUsageTracingMiddleware(
             ? [recordAnthropicMonthlySpend(row.costUsd)]
             : []),
           recordAiChatTurn({
-            ...row, traceId, latencyMs: row.latencyMs!, outcome,
-            teamId: row.teamId,
+            ...row as typeof row & Pick<AiChatTurnRecord, "userId" | "projectId" | "taskId" | "agentId">, traceId, latencyMs: row.latencyMs!, outcome,
+            teamId: row.teamId as AiChatTurnRecord["teamId"],
             teamAllowanceUsd: allowanceSnapshot?.allowanceUsd ?? null,
             teamAllowanceUsedUsd: allowanceSnapshot?.usedUsd ?? null,
             providerError: details,
@@ -236,7 +240,10 @@ export function createUsageTracingMiddleware(
       }
       const enabled = await import("@/app/api/ai/_lib/planGate")
         .then(({ haiku55ModelEnabled }) => haiku55ModelEnabled(context.userId))
-        .catch(() => false);
+        .catch((error: unknown) => {
+          console.warn("[ai/model-usage] Haiku availability check failed", { errorName: error instanceof Error ? error.name : "unknown" });
+          return false;
+        });
       if (!enabled) throw new Error("This AI model is unavailable.");
       const { temperature: _temperature, topP: _topP, topK: _topK, ...supportedParams } = params;
       if (optIn && reasoning) return reasoning.applyReasoningToParams(supportedParams, context, modelId);

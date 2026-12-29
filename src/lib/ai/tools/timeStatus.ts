@@ -4,6 +4,7 @@ import { taskSummary } from "@/lib/timeTracking";
 import { TOOL_TASK_ID_DESCRIPTION } from "@/lib/ai/tools/constants";
 import { withToolErrors, resolveTaskForTool } from "@/lib/ai/tools/execution";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
+import type { TaskId, UserId } from "@/lib/ids";
 
 import type { ToolContext } from "./context";
 
@@ -36,7 +37,7 @@ export function createTimeStatusTool(context: ToolContext) {
           return { success: false, error: "Task not found or access denied" };
         }
 
-        const summary = await taskSummary(user.id, task.id);
+        const summary = await taskSummary(user.id as UserId, task.id as TaskId);
         return sanitizeForJson({ success: true, summary });
       }),
     }),

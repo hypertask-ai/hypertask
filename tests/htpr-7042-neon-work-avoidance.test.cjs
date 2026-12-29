@@ -3,25 +3,13 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const flag = "htpr-10124-atomic-task-cleanup", target = "htpr-8988-chat-window-layout";
+const flag = "htpr-10874-atomic-board-delete", target = "htpr-8988-chat-window-layout";
 function load(file, mocks = {}, modules = new Map()) {
-  if (modules.has(file)) return modules.get(file).exports;
-  const javascript = ts.transpileModule(read(file), { compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
-  const module_ = { exports: {} };
-  modules.set(file, module_);
-  const importModule = (name) => {
-    if (Object.hasOwn(mocks, name)) return { __esModule: true, ...mocks[name] };
-    if (!name.startsWith("@/") && !name.startsWith(".")) return require(name);
-    const base = name.startsWith("@/") ? `src/${name.slice(2)}` : path.join(path.dirname(file), name);
-    const resolved = [base, `${base}.ts`, `${base}.tsx`].find((item) => fs.existsSync(path.join(root, item)) && fs.statSync(path.join(root, item)).isFile());
-    assert.ok(resolved, `Missing import ${name}`);
-    return load(resolved, mocks, modules);
-  };
-  new Function("require", "module", "exports", javascript)(importModule, module_, module_.exports);
-  return module_.exports;
+  const stubs = Object.fromEntries(Object.entries(mocks).map(([name, exports]) => [name, { __esModule: true, ...exports }]));
+  return loadModule(file, stubs, { cache: modules });
 }
 const invalidationScript = `
           redis.call('SET', KEYS[1], '1', 'EX', 5)
@@ -354,16 +342,13 @@ test("registry and uncached flag reads and writes do not load optional cache plu
     };
     mocks["@/lib/flags/definitions"] = load("src/lib/flags/definitions.ts", mocks);
     const imported = [];
-    const module_ = { exports: {} };
-    const javascript = ts.transpileModule(read("src/lib/flags.ts"), {
-      compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-    }).outputText;
-    new Function("require", "module", "exports", javascript)(name => {
-      imported.push(name);
-      assert.ok(Object.hasOwn(mocks, name), `Unexpected import ${name}`);
-      return mocks[name];
-    }, module_, module_.exports);
-    const flags = module_.exports;
+    const flags = loadModule("src/lib/flags.ts", new Proxy(mocks, {
+      has: (known, name) => {
+        imported.push(name);
+        assert.ok(Object.hasOwn(known, name), `Unexpected import ${name}`);
+        return true;
+      },
+    }));
     assert.equal(flags.defaultFeatureFlagMode(flag), "OWNER_AND_QA");
     assert.equal(await flags.isFeatureEnabled(target, 7), true);
     assert.equal(await flags.featureFlagCandidateUserIds(target), null);
@@ -567,8 +552,8 @@ test("sweep Redis error, scan failure and backlog retain the full scan cadence",
 });
 test("sweep minute deadlines and timestamp-granularity sources are never gated", async () => {
   async function tick() {
-    const calls = [], mocks = { "@/lib/flags": { isFeatureEnabled: async (_key) => true }, "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run) => run() }, "@/lib/redis": { getRedis: async () => redis }, "@/lib/qstash": { withQstashSignature: (run) => run }, "@/lib/prisma": { default: { reminder: { findMany: async () => { calls.push("reminders"); return []; } }, chatSession: { findMany: async () => { calls.push("chat-expiry"); return []; } }, $queryRaw: async (sql) => { calls.push(sql.join("").includes("UPDATE") ? "due" : "delete"); return []; } } } };
-    for (const [file, name] of [["tasks/sweepAutoArchive", "sweepAutoArchives"], ["tasks/sweepStaleNudges", "sweepStaleNudges"], ["tasks/sweepValentinWaitingOn", "sweepValentinWaitingOn"], ["reminders/invokeReminder", "invokeDueReminder"], ["tasks/invokeDueDate", "createDueDateOverdueNotifications"], ["tasks/invokeTaskDelete", "claimAndInvokeTaskDelete"], ["ai-chat/invokeChatSessionExpiry", "recreateSessionIfEmpty"]]) mocks[`@/utils/controllers/${file}`] = { [name]: async () => { calls.push(name); return 0; }, CHAT_SESSION_EXPIRY_DAYS: 30 };
+    const calls = [], mocks = { "@/lib/flags": { isFeatureEnabled: async (_key) => true }, "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run) => run() }, "@/lib/redis": { getRedis: async () => redis }, "@/lib/qstash": { withQstashSignature: (run) => run }, "@/lib/prisma": { default: { reminder: { findMany: async () => { calls.push("reminders"); return []; } }, chatSession: { findMany: async () => { calls.push("chat-expiry"); return []; } }, $queryRaw: async (sql) => { calls.push(sql.join("").includes("dueDateNotifiedAt") ? "due" : "delete"); return []; } } } };
+    for (const [file, name] of [["tasks/sweepAutoArchive", "sweepAutoArchives"], ["tasks/sweepStaleNudges", "sweepStaleNudges"], ["tasks/sweepValentinWaitingOn", "sweepValentinWaitingOn"], ["reminders/invokeReminder", "invokeDueReminder"], ["tasks/invokeDueDate", "default"], ["tasks/invokeTaskDelete", "claimAndInvokeTaskDelete"], ["ai-chat/invokeChatSessionExpiry", "recreateSessionIfEmpty"]]) mocks[`@/utils/controllers/${file}`] = { [name]: async () => { calls.push(name); return 0; }, CHAT_SESSION_EXPIRY_DAYS: 30 };
     for (const [file, name] of [["cycleService", "sweepCycleRollovers"], ["agentWebhooks/delivery", "sweepAgentWebhookDeliveries"], ["agentWebhooks/taskCreatedRecovery", "sweepPendingAgentTaskCreatedWebhooks"], ["mcp/webhooks/outboxDelivery", "sweepBoardWebhookDeliveries"], ["agentRuns/service", "sweepExpiredAgentChatTurns"], ["googleCalendar/sync", "sweepGoogleCalendarConnections"]]) mocks[`@/lib/${file}`] = { [name]: async (...args) => { calls.push(name); if (name === "sweepCycleRollovers") assert.equal(args[2], true); return 0; } };
     const handler = load("src/pages/api/queues/sweep.ts", mocks).default;
     await handler({}, { status: () => ({ json: () => {} }) }); return calls;
@@ -614,7 +599,7 @@ function heartbeatHarness() {
     "@/lib/prisma": { default: { agent: { findMany: async () => [agent], findFirst: async (query) => { events.push("probe"); h.query = query; if (h.probeError) throw new Error("Probe failed"); return h.gone ? null : { notificationsToAgent: h.visible ? [{ id: "n1" }] : [] }; }, updateMany: async (query) => { updates.push(query); return { count: 1 }; } }, $queryRaw: async () => { events.push("watermark"); return [{ databaseNow: new Date(claimedAt.getTime() + 1000) }]; }, chatMessage: { findMany: async () => { events.push("recovery-db"); return []; } } } },
     "@/lib/flags": { withFeatureFlagSnapshot: (run) => run() },
     "@/utils/controllers/notifications/getStructuredInboxForAgent": { agentInboxVisibilityWhere: controller.agentInboxVisibilityWhere, getStructuredInboxForAgent: async (query) => { events.push("graph"); h.graphQuery = query; return h.graph; } },
-    "@/app/api/ai/_lib/heartbeatExecution": { heartbeatExecutionIds: () => ({ executionId: "e1" }), getHeartbeatExecution: async () => { events.push("recovery"); return null; }, heartbeatRecoveryAllowsNewClaim: (value) => value === "clear" },
+    "@/app/api/ai/_lib/heartbeatExecution": { heartbeatExecutionIds: () => ({ executionId: "e1" }), getHeartbeatExecution: async () => { events.push("recovery"); return null; }, heartbeatRecoveryAllowsNewClaim: (value) => value === "clear", orderByOldestHeartbeatAttempt: async (agents) => agents, recordHeartbeatAttempt: async () => {} },
     "@/lib/cronAuthorization": { hasValidCronAuthorization: () => true }, "@/lib/ai/chatAlerts/service": {}, "@/lib/realtime/server": {}, "@/lib/aiAllowancePolicy": {}, "./agentMessageDelivery": {},
   });
   h.run = async () => { const old = process.env.NEXT_PUBLIC_APP_URL; process.env.NEXT_PUBLIC_APP_URL = "https://app.hypertask.ai"; try { return await GET(new Request("https://app.hypertask.ai/api/cron/native-agent-heartbeat")); } finally { if (old === undefined) delete process.env.NEXT_PUBLIC_APP_URL; else process.env.NEXT_PUBLIC_APP_URL = old; } };

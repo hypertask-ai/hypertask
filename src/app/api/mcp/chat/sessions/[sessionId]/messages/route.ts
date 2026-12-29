@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, SectionId, UserId } from '@/lib/ids'
 import { internalServerProblem } from '@/lib/api/problemDetails'
 import { chatContentScopeWhere } from "@/lib/agents/chatContentScope"
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes"
@@ -19,6 +20,7 @@ import {
   chatTicketProposalSelect,
   parseChatTicketProposal,
   serializeChatTicketProposal,
+  type ChatTicketProposalRow,
 } from '@/lib/agents/chatTicketProposal'
 import { loadAgentTokenChatSession } from '@/lib/agents/chatAccess'
 import { agentChatContextPayload, readableAgentChatContextIds } from '@/lib/agents/chatContext'
@@ -52,11 +54,11 @@ export async function GET(
     }
     const agentGate = requireAgentToken(ctx.agentId)
     if (agentGate) return agentGate
-    const tokenAgentId = ctx.agentId as string
+    const tokenAgentId = ctx.agentId as AgentId
 
     const { sessionId } = await params
     const access = await loadAgentTokenChatSession({
-      principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope },
+      principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope },
       sessionId,
       agentId: tokenAgentId,
       select: { userId: true, user: { select: { displayName: true } } },
@@ -73,7 +75,7 @@ export async function GET(
       await prisma.chatMessage.findMany({
         where: {
           sessionId: session.id,
-          ...(ctx.teamScope != null ? { session: await chatContentScopeWhere({ userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }) } : {}),
+          ...(ctx.teamScope != null ? { session: await chatContentScopeWhere({ userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope }) } : {}),
           NOT: { role: 'assistant', isDelivered: false, content: { in: [...AGENT_CHAT_SYSTEM_MESSAGES] } },
         },
         orderBy: { createdAt: 'desc' },
@@ -87,12 +89,12 @@ export async function GET(
       latestMessage?.role === 'human' &&
       asksForAgentActivity(latestMessage.content)
     const [readableContextIds, activity] = await Promise.all([
-      readableAgentChatContextIds(prisma, { userId: ctx.user.id, agentId: tokenAgentId, teamScope: ctx.teamScope }, messages),
+      readableAgentChatContextIds(prisma, { userId: ctx.user.id as UserId, agentId: tokenAgentId, teamScope: ctx.teamScope }, messages),
       needsActivity
         ? listAgentChatActivity({
             agentId: tokenAgentId,
             sessionId: session.id,
-            userId: ctx.user.id,
+            userId: ctx.user.id as UserId,
             teamScope: ctx.teamScope,
           })
         : Promise.resolve(null),
@@ -156,7 +158,7 @@ export async function POST(
     }
     const agentGate = requireAgentToken(ctx.agentId)
     if (agentGate) return agentGate
-    const tokenAgentId = ctx.agentId as string
+    const tokenAgentId = ctx.agentId as AgentId
 
     const { sessionId } = await params
     const rawBody: unknown = await request.json().catch(() => {
@@ -179,7 +181,7 @@ export async function POST(
     }
 
     const access = await loadAgentTokenChatSession({
-      principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope },
+      principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope },
       sessionId,
       agentId: tokenAgentId,
       select: { userId: true },
@@ -202,28 +204,30 @@ export async function POST(
       if (ctx.teamScope != null && ticketProposal) {
         if (!await prisma.project.findFirst({ where: { id: ticketProposal.targetProjectId, ...projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope) }, select: { id: true } }) || ticketProposal.taskId != null && !await prisma.task.findFirst({ where: { id: ticketProposal.taskId, project: projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope) }, select: { id: true } })) throw new TaskTeamScopeError()
       }
-      return { id, role, content, createdAt, proposal: serializeChatTicketProposal(ticketProposal) }
+      return { id, role, content, createdAt, proposal: serializeChatTicketProposal(ticketProposal as ChatTicketProposalRow | null | undefined) }
     }
 
     const parsedProposal = parseChatTicketProposal(proposal)
     return await withIdempotentResponse(
       { request, operation: 'reply_chat_message', ctx, projectId: parsedProposal.proposal?.targetProjectId ?? null, requestBody: { sessionId, ...parsed.data } },
       async (keepClaim) => {
-    const target = await prisma.chatMessage.findFirst({
-      where: { id: replyToMessageId, sessionId: session.id, role: 'human' },
-      select: { id: true },
-    })
+    const [target, existing] = await Promise.all([
+      prisma.chatMessage.findFirst({
+        where: { id: replyToMessageId, sessionId: session.id, role: 'human' },
+        select: { id: true },
+      }),
+      prisma.chatMessage.findUnique({
+        relationLoadStrategy: 'join',
+        where: { replyToMessageId },
+        include: { ticketProposal: { select: chatTicketProposalSelect } },
+      }),
+    ])
     if (!target) {
       return NextResponse.json(
         { success: false, error: 'replyToMessageId is not a user message in this session' },
         { status: 400 }
       )
     }
-    const existing = await prisma.chatMessage.findUnique({
-      relationLoadStrategy: 'join',
-      where: { replyToMessageId },
-      include: { ticketProposal: { select: chatTicketProposalSelect } },
-    })
     if (existing) {
       if (existing.sessionId !== session.id) {
         return NextResponse.json(
@@ -257,9 +261,9 @@ export async function POST(
       const scopeError = await requireRole(ctx, 'write')
       if (scopeError) return scopeError
       const projectCheck = await validateProjectAccess(
-        parsedProposal.proposal.targetProjectId,
-        session.userId,
-        ctx.agentId, ctx.teamScope
+        parsedProposal.proposal.targetProjectId as ProjectId,
+        session.userId as UserId,
+        ctx.agentId as AgentId | null, ctx.teamScope
       )
       if (projectCheck.error) {
         return NextResponse.json(
@@ -268,9 +272,9 @@ export async function POST(
         )
       }
       const sectionCheck = await getSectionForTask(
-        parsedProposal.proposal.targetProjectId,
-        parsedProposal.proposal.targetSectionId,
-        session.userId
+        parsedProposal.proposal.targetProjectId as ProjectId,
+        parsedProposal.proposal.targetSectionId as SectionId,
+        session.userId as UserId
       )
       if (sectionCheck.error) {
         return NextResponse.json(
@@ -296,7 +300,7 @@ export async function POST(
       message = await prisma.$transaction(async (tx) => {
         if (ctx.teamScope != null) {
           await tx.$queryRaw`SELECT id FROM "ChatSession" WHERE id = ${session.id} FOR UPDATE`
-          if (!await tx.chatSession.findFirst({ where: { id: session.id, ...await chatContentScopeWhere({ userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }, tx) }, select: { id: true } })) throw new TaskTeamScopeError()
+          if (!await tx.chatSession.findFirst({ where: { id: session.id, ...await chatContentScopeWhere({ userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope }, tx) }, select: { id: true } })) throw new TaskTeamScopeError()
           if (proposalData) {
             await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${proposalData.targetProjectId} FOR UPDATE`
             if (!await tx.project.findFirst({ where: { id: proposalData.targetProjectId, ...projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope) }, select: { id: true } })) throw new TaskTeamScopeError()

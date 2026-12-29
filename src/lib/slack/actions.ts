@@ -1,4 +1,4 @@
-import type { ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
+import type { ProjectId, SectionId, TaskId, TeamId, UserId } from "@/lib/ids";
 import { userIdSchema } from "@/lib/identity";
 import { isPlanLimitReachedError } from "@/lib/planLimits";
 import type { Prisma } from "@prisma/client";
@@ -27,8 +27,8 @@ import {
   type SlackTaskView,
 } from "@/lib/slack/blocks";
 import type { SlackActor } from "@/lib/slack/userLink";
-import { cancelDueDateJob, scheduleDueDateJob } from "@/pages/api/queues/duedateQueue";
-import scheduleTaskSummaryGeneration from "@/pages/api/queues/FAST/generateSummary";
+import { cancelDueDateJob, scheduleDueDateJob } from "@/utils/controllers/tasks/duedateQueue";
+import scheduleTaskSummaryGeneration from "@/lib/queues/generateSummary";
 import createArchiveActivity from "@/utils/controllers/activities/createArchiveActivity";
 import createPriorityActivity from "@/utils/controllers/activities/CreatePriorityActivity";
 import createTaskDueDateActivity from "@/utils/controllers/activities/createTaskDueDateActivity";
@@ -136,7 +136,7 @@ async function createTask(
 
   const sectionRef = optionalString(params.section);
   const section = sectionRef
-    ? await resolveSection(project.id, sectionRef)
+    ? await resolveSection(project.id as ProjectId, sectionRef)
     : await prisma.section.findFirst({
         where: { projectId: project.id, deleted: false, visibility: true },
         orderBy: { ranking: "asc" },
@@ -174,11 +174,11 @@ async function createTask(
   }
 
   const labels = optionalStringArray(params.labels);
-  if (labels.length) await setTaskLabels(result.task.id, project.id, labels, actor.user);
+  if (labels.length) await setTaskLabels(result.task.id as TaskId, project.id as ProjectId, labels, actor.user);
 
   const assigneeRef = optionalString(params.assignee);
   if (assigneeRef) {
-    const assignee = await resolveProjectUser(actor, project.id, assigneeRef);
+    const assignee = await resolveProjectUser(actor, project.id as ProjectId, assigneeRef);
     if (!assignee) {
       return errorBlock(
         `Task ${result.task.ticketNumber} was created, but assignee "${assigneeRef}" was not found in the project.`,
@@ -192,9 +192,9 @@ async function createTask(
   }
   void upsertTaskToTurbopuffer(result.task.id);
   void scheduleTaskSummaryGeneration({ taskId: result.task.id, ownerUserId: actor.user.id });
-  void broadcastBoardChange(project.id, { originUserId: actor.user.id });
+  void broadcastBoardChange(project.id as ProjectId, { originUserId: actor.user.id as UserId });
 
-  const task = await findTaskById(actor, result.task.id);
+  const task = await findTaskById(actor, result.task.id as TaskId);
   return task
     ? [...confirmBlock("Task created!"), ...taskCard(task)]
     : confirmBlock(`Task ${result.task.ticketNumber} created.`);
@@ -246,7 +246,7 @@ async function listTasks(
   ]);
   return [
     headerBlock(`*Tasks:* (${total} found)`),
-    ...taskList(tasks.map((task) => mapSlackTask(task, actor.user.id))),
+    ...taskList(tasks.map((task) => mapSlackTask(task, actor.user.id as UserId))),
   ];
 }
 
@@ -296,7 +296,7 @@ async function searchTasks(
     : rows;
   return [
     headerBlock(`*Search: "${query}"* (${total} found)`),
-    ...taskList(tasks.map((task) => mapSlackTask(task!, actor.user.id))),
+    ...taskList(tasks.map((task) => mapSlackTask(task!, actor.user.id as UserId))),
   ];
 }
 
@@ -339,8 +339,8 @@ async function moveTask(
     },
   );
   if (result.status !== 200) throw new Error("Task move failed");
-  void broadcastBoardChange(task.projectId, { originUserId: actor.user.id });
-  void broadcastTaskChange(task.id, { originUserId: actor.user.id });
+  void broadcastBoardChange(task.projectId as ProjectId, { originUserId: actor.user.id as UserId });
+  void broadcastTaskChange(task.id as TaskId, { originUserId: actor.user.id as UserId });
   return confirmBlock(`Moved ${task.ticketNumber} to ${section.section_title}.`);
 }
 
@@ -384,7 +384,7 @@ async function assignUser(
   if (response.status !== 200) {
     return errorBlock((response.json as { message?: string }).message || "Assignment failed.");
   }
-  void broadcastBoardChange(task.projectId, { originUserId: actor.user.id });
+  void broadcastBoardChange(task.projectId as ProjectId, { originUserId: actor.user.id as UserId });
   return confirmBlock(`Assigned ${target.displayName || target.email} to ${task.ticketNumber}.`);
 }
 
@@ -415,7 +415,7 @@ async function addFollower(
       return errorBlock(body.message || "Could not add the follower.");
     }
   }
-  void broadcastTaskChange(task.id, { originUserId: actor.user.id });
+  void broadcastTaskChange(task.id as TaskId, { originUserId: actor.user.id as UserId });
   return confirmBlock(
     `${remove ? "Removed" : "Added"} ${target.displayName || target.email} ${remove ? "from" : "to"} ${task.ticketNumber} followers.`,
   );
@@ -479,8 +479,8 @@ async function updateTask(
     });
     void sendNotificationForTask(actor.user.id, "TaskDueDate", task.id, task.projectId);
   }
-  void broadcastBoardChange(task.projectId, { originUserId: actor.user.id });
-  void broadcastTaskChange(task.id, { originUserId: actor.user.id });
+  void broadcastBoardChange(task.projectId as ProjectId, { originUserId: actor.user.id as UserId });
+  void broadcastTaskChange(task.id as TaskId, { originUserId: actor.user.id as UserId });
   return confirmBlock(`Updated ${task.ticketNumber}.`);
 }
 
@@ -545,7 +545,7 @@ async function listInbox(actor: SlackActor, limit: number): Promise<SlackBlock[]
   const accessibleProjects = new Set(accessibleProjectIds);
   const notifications =
     result.status === 200 && result.json && "notifications" in result.json
-      ? (result.json.notifications as SlackInboxView[])
+      ? (result.json.notifications as unknown as SlackInboxView[])
           .filter(
             (notification) =>
               notification.task &&
@@ -589,14 +589,14 @@ async function archiveInbox(actor: SlackActor, notificationId: number): Promise<
     where: { id: notification.id },
     data: { status: "Archive", archivedAt: new Date() },
   });
-  void broadcastInboxChange(actor.user.id, { originUserId: actor.user.id });
+  void broadcastInboxChange(actor.user.id as UserId, { originUserId: actor.user.id as UserId });
   return confirmBlock("Notification archived.");
 }
 
 async function setPriority(
-  taskId: TaskId | number,
-  projectId: ProjectId | number,
-  sectionId: SectionId | number | null,
+  taskId: TaskId,
+  projectId: ProjectId,
+  sectionId: SectionId | null,
   value: string,
   user: IUser,
 ): Promise<void> {
@@ -660,7 +660,7 @@ async function resolveProject(actor: SlackActor, reference: string) {
 }
 
 function accessibleProjectWhere(actor: SlackActor): Prisma.ProjectWhereInput {
-  return slackAccessibleProjectWhere(actor.teamId, actor.user.id);
+  return slackAccessibleProjectWhere(actor.teamId as TeamId, actor.user.id as UserId);
 }
 
 async function listAccessibleProjectIds(actor: SlackActor): Promise<number[]> {
@@ -672,7 +672,7 @@ async function listAccessibleProjectIds(actor: SlackActor): Promise<number[]> {
   ).map((project) => project.id);
 }
 
-async function resolveSection(projectId: ProjectId | number, reference: string) {
+async function resolveSection(projectId: ProjectId, reference: string) {
   const numericId = /^\d+$/.test(reference.trim()) ? Number(reference) : null;
   return prisma.section.findFirst({
     where: {
@@ -688,16 +688,16 @@ async function resolveSection(projectId: ProjectId | number, reference: string) 
 
 async function findTask(actor: SlackActor, ticket: string): Promise<SlackTaskView | null> {
   const task = await findTaskRecord(actor, ticket, true);
-  return task ? mapSlackTask(task, actor.user.id) : null;
+  return task ? mapSlackTask(task, actor.user.id as UserId) : null;
 }
 
-async function findTaskById(actor: SlackActor, taskId: TaskId | number): Promise<SlackTaskView | null> {
+async function findTaskById(actor: SlackActor, taskId: TaskId): Promise<SlackTaskView | null> {
   const task = await prisma.task.findFirst({
     relationLoadStrategy: "join",
     where: { id: taskId, project: accessibleProjectWhere(actor) },
     include: taskMcpGetInclude(actor.user.id),
   });
-  return task ? mapSlackTask(task, actor.user.id) : null;
+  return task ? mapSlackTask(task, actor.user.id as UserId) : null;
 }
 
 async function findTaskRecord(actor: SlackActor, ticket: string, full = false): Promise<any | null> {
@@ -737,7 +737,7 @@ async function findTaskRecord(actor: SlackActor, ticket: string, full = false): 
 
 async function resolveProjectUser(
   actor: SlackActor,
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   reference: string,
 ) {
   if (reference.toLowerCase() === "me") return actor.user;
@@ -750,7 +750,7 @@ async function resolveProjectUser(
       },
       select: { user: { select: { id: true, email: true, displayName: true, photoURL: true } } },
     });
-    if (linked && (await isProjectMember(projectId, linked.user.id))) return linked.user;
+    if (linked && (await isProjectMember(projectId, linked.user.id as UserId))) return linked.user;
     return null;
   }
 
@@ -774,7 +774,7 @@ async function resolveProjectUser(
   return allowed.length === 1 ? allowed[0] : null;
 }
 
-async function projectMemberIds(projectId: ProjectId | number): Promise<number[]> {
+async function projectMemberIds(projectId: ProjectId): Promise<number[]> {
   const project = await prisma.project.findUnique({
     where: { id: projectId },
     select: { ownerId: true, members: { where: { agentId: null }, select: { userId: true } } },
@@ -784,6 +784,6 @@ async function projectMemberIds(projectId: ProjectId | number): Promise<number[]
     : [];
 }
 
-async function isProjectMember(projectId: ProjectId | number, userId: UserId | number): Promise<boolean> {
+async function isProjectMember(projectId: ProjectId, userId: UserId): Promise<boolean> {
   return (await projectMemberIds(projectId)).includes(userId);
 }

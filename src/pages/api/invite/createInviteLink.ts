@@ -1,7 +1,8 @@
 import { assertAgentBoardInviteScope } from "@/lib/mcp/agents/delegatedAccess";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import type { Prisma } from "@prisma/client";
 import { enqueueOutsideSaveAndProcessSoon, processAnalyticsIntentSoon } from "@/lib/telemetry/analyticsIntents";
-import { enqueueInviteSent, enqueueMemberJoined } from "@/lib/telemetry/inviteAnalytics";
+import { enqueueInviteSent, enqueueMemberJoined, type Invitation } from "@/lib/telemetry/inviteAnalytics";
 import { NextApiHandler, NextApiRequest, NextApiResponse } from "next";
 import { LogType, Status } from "@prisma/client";
 import { CreateLogInput, IMember, IViewType } from "@/models/model";
@@ -71,7 +72,7 @@ export const addMemberController = async (
   actingAgentId?: string | null,
   teamScope?: SessionUser["teamScope"],
 ) => {
-  if ((await unverifiedEmailAccount(userId)) !== "allowed") return { status: 403, json: { message: "Please confirm your email before inviting people." } };
+  if ((await unverifiedEmailAccount(userId as UserId)) !== "allowed") return { status: 403, json: { message: "Please confirm your email before inviting people." } };
   try {
     const currentProject = await prisma.project.findFirst({
       where: {
@@ -172,7 +173,7 @@ async function sendInviteToNonMember(
   });
   const invite = actingAgentId
     ? await prisma.$transaction(async (tx) => {
-        await assertAgentBoardInviteScope(tx.member, projectId, userId, actingAgentId);
+        await assertAgentBoardInviteScope(tx.member, projectId as ProjectId, userId as UserId, actingAgentId as AgentId | null | undefined);
         return createInvite(tx);
       }, { isolationLevel: "Serializable" })
     : await createInvite(prisma);
@@ -206,7 +207,7 @@ async function sendInviteToNonMember(
     title: invite.project.title ?? "",
     link: inviteLink,
   });
-  if (sent) await enqueueOutsideSaveAndProcessSoon(() => enqueueInviteSent(prisma, invite, "email", invite.userId));
+  if (sent) await enqueueOutsideSaveAndProcessSoon(() => enqueueInviteSent(prisma, invite as typeof invite & Invitation, "email", invite.userId));
 }
 
 export const generateInviteLink = async (
@@ -309,7 +310,7 @@ const sendInviteToAlreadyExistingMember = async (
   const user = await prisma.user.findFirst({ where: { email } });
   if (user) {
     const { member, analyticsKey } = await prisma.$transaction(async (tx) => {
-      await assertAgentBoardInviteScope(tx.member, projectId, inviterUserId, actingAgentId);
+      await assertAgentBoardInviteScope(tx.member, projectId as ProjectId, inviterUserId as UserId, actingAgentId as AgentId | null | undefined);
       const member = await tx.member.create({
         data: {
           userId: user.id,
@@ -319,7 +320,7 @@ const sendInviteToAlreadyExistingMember = async (
           user: true,
         },
       });
-      const analyticsKey = await enqueueMemberJoined(tx, member.id, user.id, projectId, null, inviterUserId);
+      const analyticsKey = await enqueueMemberJoined(tx, member.id, user.id as UserId, projectId as ProjectId, null, inviterUserId);
       return { member, analyticsKey };
     }, actingAgentId ? { isolationLevel: "Serializable" } : undefined);
     processAnalyticsIntentSoon(analyticsKey);

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { getAgentConnectCardState } from "@/lib/onboarding/agentConnection";
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 
@@ -35,12 +36,12 @@ export async function GET(request: NextRequest) {
   const eligible = !!section && realTaskCount === 0;
   if (request.nextUrl.searchParams.get("connectOverlay") === "1") {
     if (!eligible) return NextResponse.json({ eligible: false });
-    const connection = await getAgentConnectCardState(session.userId);
+    const connection = await getAgentConnectCardState(session.userId as UserId);
     return NextResponse.json({ eligible: connection.eligible && !connection.connected && !connection.dismissed && connection.boardId === projectId, sectionId });
   }
   {
     if (!eligible) return NextResponse.json({ eligible: false, starterTaskId, sectionId, connectOverlay: { eligible: false } });
-    const connection = await getAgentConnectCardState(session.userId);
+    const connection = await getAgentConnectCardState(session.userId as UserId);
     const overlayEligible = connection.eligible && !connection.connected && !connection.dismissed && connection.boardId === projectId;
     return NextResponse.json({ eligible, starterTaskId, sectionId, connectOverlay: { eligible: overlayEligible, sectionId } });
   }

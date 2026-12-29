@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { waitUntil } from '@vercel/functions';
 import { getUniqueTaskCount } from './create';
@@ -8,6 +9,7 @@ import { assertBoardTakesNewTickets } from '@/utils/controllers/projects/archive
 import { PriorityConstants, EstimateConstants } from '@/lib/constants/constants';
 import { autoAssignForSection } from '@/utils/controllers/assignees/autoAssignForSection';
 import { createTaskWithBoardWebhookOutbox, createProvisionedTaskWithBoardWebhookOutbox } from '@/lib/mcp/webhooks/taskEvents';
+import type { AgentId, ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import type { CreationChannel } from '@/lib/telemetry/savedWork';
 import { publishBoardWebhookDeliveries } from '@/lib/mcp/webhooks/outbox';
 import {
@@ -37,6 +39,7 @@ export interface CreateTaskCoreOptions {
     labelIds?: string[];
     createDrafts?: boolean;
     updateTeamActivity?: boolean;
+    claimInTx?: (tx: Prisma.TransactionClient) => Promise<void>;
 }
 
 export interface CreateTaskCoreResult {
@@ -72,7 +75,7 @@ async function createTaskCoreWithWriter(options: CreateTaskCoreOptions, writeTas
         labelIds,
         createDrafts = true,
         updateTeamActivity = true
-    } = options;
+    } = options as CreateTaskCoreOptions & { userId: UserId; projectId: ProjectId; agentId?: AgentId | null };
 
     const descriptionContent = normalizeBlockHtml(description);
     const board = await prisma.project.findUnique({
@@ -158,6 +161,7 @@ async function createTaskCoreWithWriter(options: CreateTaskCoreOptions, writeTas
     };
     const createdTask = await writeTask(prisma, taskCreatedActor, async (tx) => {
         const uniqueIndex = (await getUniqueTaskCount(projectId, tx)) + 1;
+        await options.claimInTx?.(tx);
         const created = await tx.task.create({
             data: {
                 ...taskData,
@@ -177,7 +181,7 @@ async function createTaskCoreWithWriter(options: CreateTaskCoreOptions, writeTas
                 }
             }
         });
-        await persistAgentTaskCreatedPending(tx, created.id);
+        await persistAgentTaskCreatedPending(tx, created.id as TaskId);
         const description_ = await upsertTaskDescription({
             taskId: created.id,
             creatorId: userId,
@@ -185,18 +189,18 @@ async function createTaskCoreWithWriter(options: CreateTaskCoreOptions, writeTas
             agentId,
             actingUserId: userId
         }, tx);
-        return { taskId: created.id,
+        return { taskId: created.id as TaskId,
             firstTaskPointerTaskId: created.project.firstTaskPointerTaskId,
             result: { ...created, project: { teamId: created.project.teamId }, description_ },
             webhookTask: {
                 id: created.id,
                 ticketNumber: created.ticketNumber,
-                projectId: created.projectId,
+                projectId: created.projectId as ProjectId,
                 title: created.title,
                 status: created.status,
                 dueDate: created.dueDate,
                 startDate: created.startDate ?? null,
-                sectionId: created.sectionId,
+                sectionId: created.sectionId as SectionId | null,
                 section: created.section,
                 priority: created.priority
                     ? {
@@ -208,7 +212,7 @@ async function createTaskCoreWithWriter(options: CreateTaskCoreOptions, writeTas
             }
         };
     }, creationChannel, null, projectId);
-    const newTask = createdTask.result;
+    const newTask = createdTask.result as typeof createdTask.result & { id: TaskId };
     const boardWebhookDeliveryIds = createdTask.boardWebhookDeliveryIds;
     await publishBoardWebhookDeliveries(boardWebhookDeliveryIds);
 
@@ -223,38 +227,28 @@ async function createTaskCoreWithWriter(options: CreateTaskCoreOptions, writeTas
         await upsertTaskToTurbopuffer(newTask.id);
     })().catch((error) => console.error('[task-create-core] search indexing failed', { taskId: newTask.id, error })));
 
-    if (updateTeamActivity && newTask.project?.teamId) {
-        prisma.team_Activity.update({
-            where: {
-                teamId: newTask.project.teamId
-            },
-            data: {
-                total_tasks: { increment: 1 }
-            }
-        });
-    }
-
-    if (createDrafts) {
-        prisma.drafts.create({
-            data: {
-                taskId: newTask.id,
-                userId,
-                type: 'Comment',
-                projectId,
-                saved: false
-            }
-        });
-
-        prisma.drafts.create({
-            data: {
-                taskId: newTask.id,
-                userId,
-                type: 'Description',
-                projectId,
-                saved: false,
-                content: ''
-            }
-        });
+    const followUpWrites = await Promise.allSettled([
+        updateTeamActivity && newTask.project?.teamId
+            ? prisma.team_Activity.update({
+                where: { teamId: newTask.project.teamId },
+                data: { total_tasks: { increment: 1 } }
+            })
+            : Promise.resolve(),
+        ...(createDrafts
+            ? [
+                prisma.drafts.create({
+                    data: { taskId: newTask.id, userId, type: 'Comment', projectId, saved: false }
+                }),
+                prisma.drafts.create({
+                    data: { taskId: newTask.id, userId, type: 'Description', projectId, saved: false, content: '' }
+                })
+            ]
+            : [])
+    ]);
+    for (const write of followUpWrites) {
+        if (write.status === 'rejected') {
+            console.error('[task-create-core] follow-up write failed', { taskId: newTask.id, error: write.reason });
+        }
     }
 
     const autoAssigned = await autoAssignForSection({

@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import { hydrateTicketGroups } from "./ticketGroups";
 import { TICKET_ROWS_PROMPT } from "@/lib/ai/tools/showTicketRows";
 import type { ChatTicketGroupReferences } from "@/models/model";
@@ -39,7 +40,24 @@ import { nameChatFromFirstMessage } from "./chatNames";
 export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest, skillResolution: Awaited<ReturnType<typeof resolveSkillsForAiRequest>>) {
   const { body, dbUser, heartbeatExecutionId, heartbeatTurn, userMessagePersisted, contextTaskId, titleByokApiKey, gatewayTags, usageProjectId, actingAgent, streamId, streamLease, firstTurn, requestMessage } = state;
 
-  const chatNameGuardTitle = await nameChatFromFirstMessage({ enabled: firstTurn && !heartbeatTurn, sessionId: body.session_id, userId: dbUser.id, message: requestMessage });
+  function settledValue<T>(result: PromiseSettledResult<T>): T {
+    if (result.status === "rejected") throw result.reason;
+    return result.value;
+  }
+
+  configureAiModelUsage(state.selected.model, {
+    initiatingUserId: dbUser.id as UserId,
+    trustedChatSessionId: state.trustedChatSessionId,
+    feature: "chat",
+  });
+  const [chatNameGuardTitleResult, settingsEnabledResult, teamSettingsEnabledResult, currentTaskContextResult, promptCachingEnabledResult] = await Promise.allSettled([
+    nameChatFromFirstMessage({ enabled: firstTurn && !heartbeatTurn, sessionId: body.session_id, userId: dbUser.id, message: requestMessage }),
+    !actingAgent && !!resolvedBody.settings_context ? isFeatureEnabled(HTPR_7622_AI_SETTINGS_FLAG, dbUser.id) : Promise.resolve(false),
+    isFeatureEnabled(HTPR_7769_AI_TEAM_SETTINGS_FLAG, dbUser.id),
+    loadCurrentTaskContext(contextTaskId ? [contextTaskId] : [], dbUser.id, undefined, { projectId: body.default_context?.project_id }),
+    aiPromptCachingEnabled(state.selected.model),
+  ]);
+  const chatNameGuardTitle = settledValue(chatNameGuardTitleResult);
 
   const agentPromptAddition = actingAgent
     ? `You are acting as "${actingAgent.displayName}", a native Hypertask agent. ` +
@@ -47,10 +65,10 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
     `agent, not the human you're talking to.` +
     (actingAgent.prompt ? ` Follow these instructions:\n${actingAgent.prompt}` : "")
     : null;
-  const settingsEnabled = !actingAgent && !!resolvedBody.settings_context && await isFeatureEnabled(HTPR_7622_AI_SETTINGS_FLAG, dbUser.id);
+  const settingsEnabled = !actingAgent && !!resolvedBody.settings_context && settledValue(settingsEnabledResult);
   const settingsScope = settingsEnabled ? resolvedBody.settings_context : undefined;
   const teamAreaChatEnabled = settingsScope ? await isFeatureEnabled(HTPR_9282_TEAM_SETTINGS_CHAT_FLAG, dbUser.id) : false;
-  const teamSettingsEnabled = await isFeatureEnabled(HTPR_7769_AI_TEAM_SETTINGS_FLAG, dbUser.id);
+  const teamSettingsEnabled = settledValue(teamSettingsEnabledResult);
   const ticketRowsEnabled = Boolean(body.session_id && body.assistant_message_id);
   let ticketGroups: ChatTicketGroupReferences | undefined;
   const instructions = [
@@ -74,18 +92,8 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
   ]
     .filter(Boolean)
     .join("\n\n");
-  const currentTaskContext = await loadCurrentTaskContext(
-    contextTaskId ? [contextTaskId] : [],
-    dbUser.id,
-    undefined,
-    { projectId: body.default_context?.project_id },
-  );
-  configureAiModelUsage(state.selected.model, {
-    initiatingUserId: dbUser.id,
-    trustedChatSessionId: state.trustedChatSessionId,
-    feature: "chat",
-  });
-  const promptCachingEnabled = await aiPromptCachingEnabled(state.selected.model);
+  const currentTaskContext = settledValue(currentTaskContextResult);
+  const promptCachingEnabled = settledValue(promptCachingEnabledResult);
   const messages: ModelMessage[] = [
     {
       role: "user",
@@ -115,7 +123,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
         const release = body.session_id && streamId
           ? await acquireAiChatToolFence(
             streamLease.redis,
-            dbUser.id,
+            dbUser.id as UserId,
             body.session_id,
             streamId,
           )
@@ -188,10 +196,10 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
   try {
     const { maybeOfferRepeatedInstruction } = await import("@/lib/ai/skillOffers/offer");
     const skillOfferCard = await maybeOfferRepeatedInstruction({
-      userId: dbUser.id,
-      projectId: usageProjectId,
+      userId: dbUser.id as UserId,
+      projectId: usageProjectId as ProjectId | null,
       sessionId: body.session_id,
-      actingAgentId: actingAgent?.id ?? null,
+      actingAgentId: actingAgent?.id as AgentId | undefined ?? null,
       teamAiSettings: state.teamProviderSettings,
     });
     if (skillOfferCard) {
@@ -210,7 +218,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
   if (body.session_id && streamId && body.assistant_message_id) {
     completionFenceToken = await acquireAiChatCompletionFence(
       streamLease.redis,
-      dbUser.id,
+      dbUser.id as UserId,
       body.session_id,
       streamId,
       body.assistant_message_id,
@@ -223,7 +231,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
     }
     stopCompletionFenceRenewal = keepAiChatCompletionFenceAlive(
       streamLease.redis,
-      dbUser.id,
+      dbUser.id as UserId,
       body.session_id,
       body.assistant_message_id,
       completionFenceToken,
@@ -237,7 +245,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
         db: prisma,
         messageId: body.assistant_message_id,
         sessionId: body.session_id,
-        userId: dbUser.id,
+        userId: dbUser.id as UserId,
         content: chunks.join(""),
         linkify: linkifyTicketRefs,
         ...(ticketGroups && ticketRowsAllowed ? { ticketGroups } : {}),
@@ -254,7 +262,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
           if (assistantPersisted) {
             await finishAiChatCompletionFence(
               streamLease.redis,
-              dbUser.id,
+              dbUser.id as UserId,
               body.session_id,
               body.assistant_message_id,
               completionFenceToken,
@@ -262,7 +270,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
           } else {
             await releaseAiChatCompletionFence(
               streamLease.redis,
-              dbUser.id,
+              dbUser.id as UserId,
               body.session_id,
               body.assistant_message_id,
               completionFenceToken,
@@ -293,16 +301,16 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
     state.heartbeatExecutionTerminal = true;
   }
 
-  if (firstTurn) {
+  const persistGeneratedTitle = async () => {
     const generatedTitle = await generateConversationTitle(
       chunks.join(""),
       skillResolution.cleanedText,
       titleByokApiKey,
       gatewayTags,
       {
-        userId: dbUser.id,
+        userId: dbUser.id as UserId,
         projectId: usageProjectId,
-        taskId: contextTaskId,
+        taskId: contextTaskId as TaskId | null,
         agentId: actingAgent?.id ?? null,
       },
       state.providerAbort.signal,
@@ -323,16 +331,21 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
         }
       }
     }
-  }
-
-  let hydratedTicketGroups;
-  if (assistantPersisted && ticketGroups && ticketRowsAllowed) {
+  };
+  const hydratePersistedTicketGroups = async (groups: ChatTicketGroupReferences["groups"]) => {
     try {
-      hydratedTicketGroups = await hydrateTicketGroups(ticketGroups.groups, dbUser.id, actingAgent);
+      return await hydrateTicketGroups(groups, dbUser.id, actingAgent);
     } catch (error) {
       console.error("[ai/chat/stream] ticket row hydration failed", error);
+      return undefined;
     }
-  }
+  };
+  const [titleTaskResult, hydratedTicketGroupsResult] = await Promise.allSettled([
+    firstTurn ? persistGeneratedTitle() : Promise.resolve(),
+    assistantPersisted && ticketGroups && ticketRowsAllowed ? hydratePersistedTicketGroups(ticketGroups.groups) : Promise.resolve(undefined),
+  ]);
+  settledValue(titleTaskResult);
+  const hydratedTicketGroups = settledValue(hydratedTicketGroupsResult);
 
   state.finish("complete", {
     user_message_persisted: userMessagePersisted,

@@ -1043,7 +1043,7 @@ function loadAtomicCommentService(
       includeSenderInRecipients: () => false,
       shouldNotifyTaskOwnerForComment: () => false,
     },
-    "src/pages/api/queues/FAST/generateSummary.ts": { default: noop },
+    "src/lib/queues/generateSummary.ts": { default: noop },
     "src/utils/controllers/tasks/single.ts": { updateTaskSingle },
     "src/utils/controllers/turbopuffer/turbopufferHelper.ts": {
       upsertCommentToTurbopuffer: noop,
@@ -1066,7 +1066,7 @@ function loadAtomicCommentService(
     "src/utils/controllers/notifications/sendNotification.ts": {
       sendEmailNotification,
     },
-    "src/pages/api/queues/FAST/generateCommentSummary.ts": { default: noop },
+    "src/utils/controllers/comments/scheduleCommentSummary.ts": { default: noop },
     "src/utils/controllers/projects/getAllIncludes.ts": {
       taskWriteAccessWhere: () => ({}),
     },

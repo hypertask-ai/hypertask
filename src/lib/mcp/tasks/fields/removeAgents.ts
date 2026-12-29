@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from '@/lib/ids';
 import prisma from '@/lib/prisma';
 import { agentIdSchema, userIdSchema, type AgentId } from '@/lib/identity';
 import { boardAgentVisibilityWhere } from '@/lib/agents/visibility';
@@ -24,13 +25,13 @@ export async function resolveRemovalAgentIds(context: TaskUpdateFieldContext, ta
     if (requestBody.sectionId && sectionInfo?.projectId !== task.projectId) {
         await updateTaskSection(context, task);
     }
-    await resolveLabelIds(task.projectId, [
+    await resolveLabelIds(task.projectId as ProjectId, [
         ...(requestBody.labels ?? []), ...(requestBody.add_labels ?? []),
         ...(requestBody.remove_labels ?? []), ...(requestBody.skip_if_labels_present ?? []),
     ]);
     const rows = await prisma.assignees.findMany({
         relationLoadStrategy: 'join',
-        where: { taskId: task.id, agentId: { not: null }, agent: boardAgentVisibilityWhere(userObj.id) },
+        where: { taskId: task.id, agentId: { not: null }, agent: boardAgentVisibilityWhere(userObj.id as UserId) },
         select: { agentId: true, agent: { select: { displayName: true } } },
     });
     const agents = rows.flatMap((row) => row.agentId && row.agent

@@ -1,4 +1,4 @@
-import type { TeamId } from '@/lib/ids';
+import type { AgentId, TeamId, UserId } from '@/lib/ids';
 import { prepareAgentScope } from "@/lib/auth/agentScope";
 import { enqueueOutsideSaveAndProcessSoon } from "@/lib/telemetry/analyticsIntents";
 import { enqueueAuthenticatedConnection } from "@/lib/telemetry/activationOccurrences";
@@ -13,6 +13,8 @@ import { ACCOUNT_MANAGEMENT_KEY_PREFIX, getManagementKeyTeam, TEAM_MANAGEMENT_KE
 import { JWT_MCP_AUDIENCE, validateJwtToken, boundedMcpAuthLog } from './verifyJwt';
 import type { McpAuthContext, ValidateMcpAuthOptions } from './types';
 import { getMcpOperationContext } from '../operationContext';
+
+type CliUsageContext = McpAuthContext & { agentId: AgentId | null }
 
 export const MANAGEMENT_KEY_PREFIX = ACCOUNT_MANAGEMENT_KEY_PREFIX
 export const isManagementKeyToken = (token: string) =>
@@ -63,8 +65,8 @@ async function readMcpAuth(
     }
 
     console.log('[MCP Auth] Management API key validated for user:', managementCtx.user.id)
-    await enqueueOutsideSaveAndProcessSoon(() => enqueueAuthenticatedConnection(prisma, request, managementCtx.user.id, token, undefined, `management_key:${managementCtx.management!.keyId}`))
-    logMcpCliUsage(request, token, managementCtx)
+    await enqueueOutsideSaveAndProcessSoon(() => enqueueAuthenticatedConnection(prisma, request, managementCtx.user.id as UserId, token, undefined, `management_key:${managementCtx.management!.keyId}`))
+    logMcpCliUsage(request, token, managementCtx as CliUsageContext)
     return managementCtx
   }
 
@@ -73,8 +75,8 @@ async function readMcpAuth(
     if (validated) {
       const { context: ctx, keyId } = validated
       console.log('[MCP Auth] API key validated for user:', ctx.user.id)
-      await enqueueOutsideSaveAndProcessSoon(() => enqueueAuthenticatedConnection(prisma, request, ctx.user.id, token, undefined, `api_key:${keyId}`))
-      logMcpCliUsage(request, token, ctx)
+      await enqueueOutsideSaveAndProcessSoon(() => enqueueAuthenticatedConnection(prisma, request, ctx.user.id as UserId, token, undefined, `api_key:${keyId}`))
+      logMcpCliUsage(request, token, ctx as CliUsageContext)
       return ctx
     }
 
@@ -87,8 +89,8 @@ async function readMcpAuth(
   if (ctx) {
     const log = options.boundedLogging ? boundedMcpAuthLog : console.log
     log('[MCP Auth] JWT validated for user:', ctx.user.id, 'agentId:', ctx.agentId ?? '(none)')
-    await enqueueOutsideSaveAndProcessSoon(() => enqueueAuthenticatedConnection(prisma, request, ctx.user.id, token, connectedAt, ctx.agentId ? `agent:${ctx.agentId}` : undefined))
-    logMcpCliUsage(request, token, ctx, options.boundedLogging ? boundedMcpAuthLog : undefined)
+    await enqueueOutsideSaveAndProcessSoon(() => enqueueAuthenticatedConnection(prisma, request, ctx.user.id as UserId, token, connectedAt, ctx.agentId ? `agent:${ctx.agentId}` : undefined))
+    logMcpCliUsage(request, token, ctx as CliUsageContext, options.boundedLogging ? boundedMcpAuthLog : undefined)
     return ctx
   }
 
@@ -191,7 +193,7 @@ export async function validateManagementAuth(
       return null
     }
 
-    logMcpCliUsage(request, token, managementCtx)
+    logMcpCliUsage(request, token, managementCtx as CliUsageContext)
     return managementCtx
   }
 
@@ -211,7 +213,7 @@ export async function validateManagementAuth(
     console.log('[MCP Auth] Agent tokens cannot access management endpoints')
     return null
   }
-  logMcpCliUsage(request, token, ctx)
+  logMcpCliUsage(request, token, ctx as CliUsageContext)
   return ctx
 }
 
@@ -291,7 +293,7 @@ export async function validateManagementApiKey(token: string): Promise<McpAuthCo
       return null
     }
 
-    let teamId: TeamId | string | undefined
+    let teamId: TeamId | undefined
     let teamAccessBinding: string | undefined
     if (keyPrefix === TEAM_MANAGEMENT_KEY_PREFIX) {
       if (
@@ -316,7 +318,7 @@ export async function validateManagementApiKey(token: string): Promise<McpAuthCo
       })
       if (!keyRow?.teamId || !keyRow.teamAccessBinding) return null
 
-      const team = await getManagementKeyTeam(user.id, keyRow.teamId)
+      const team = await getManagementKeyTeam(user.id as UserId, keyRow.teamId as TeamId)
       if (!team || team.accessBinding !== keyRow.teamAccessBinding) {
         await prisma.betterAuthApiKey.updateMany({
           where: { id: keyId, userId: user.id, enabled: true },
@@ -324,7 +326,7 @@ export async function validateManagementApiKey(token: string): Promise<McpAuthCo
         })
         return null
       }
-      teamId = team.id
+      teamId = team.id as TeamId
       teamAccessBinding = team.accessBinding
     }
 

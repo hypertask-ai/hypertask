@@ -105,14 +105,21 @@ export async function updateProjectStatus(
     if (status === "Normal" && project.status !== Status.Normal && checkPlanLimits) {
       await assertBoardRoom(tx, scopeForProject(project), 1, context);
     }
-    if (options?.archiveNotifications) {
-      await tx.notification.updateMany({ where: { projectId }, data: { status: "Archive" } });
-    }
-    if (status === "Archive") {
-      await tx.task.updateMany({ where: { projectId, status: "Normal" }, data: { status: "Archive", archivedAt: null } });
-    } else if (project.status === Status.Archive) {
-      await tx.task.updateMany({ where: { projectId, status: "Archive", archivedAt: null }, data: { status: "Normal" } });
-    }
+    const updateTasks = () => {
+      if (status === "Archive") {
+        return tx.task.updateMany({ where: { projectId, status: "Normal" }, data: { status: "Archive", archivedAt: null } });
+      }
+      if (project.status === Status.Archive) {
+        return tx.task.updateMany({ where: { projectId, status: "Archive", archivedAt: null }, data: { status: "Normal" } });
+      }
+      return undefined;
+    };
+    await Promise.all([
+      options?.archiveNotifications
+        ? tx.notification.updateMany({ where: { projectId }, data: { status: "Archive" } })
+        : undefined,
+      updateTasks(),
+    ]);
     if (options?.omitSelect) {
       return tx.project.update({ where: { id: projectId }, data: { status } });
     }

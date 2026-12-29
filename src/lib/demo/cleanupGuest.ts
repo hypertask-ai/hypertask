@@ -3,10 +3,6 @@ import prisma from "@/lib/prisma";
 import { deletePageFromTurbopuffer } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 import { googleCalendarDisconnectData } from "@/lib/googleCalendar/connection";
 import { anyStatus } from "@/lib/db/softDeleteReads";
-import {
-  HTPR_10317_GUEST_CLEANUP_TRASHED_ROWS_FLAG,
-  isFeatureEnabled,
-} from "@/lib/flags";
 
 import { GUEST_UID_PREFIX } from "./guest";
 
@@ -25,12 +21,12 @@ async function deleteRemainingTaskChildren(taskIds: number[]): Promise<void> {
 }
 
 export async function deleteGuestProjectCascade(
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   includeTrashedOverride?: boolean,
 ): Promise<void> {
   const includeTrashed =
     includeTrashedOverride ??
-    (await isFeatureEnabled(HTPR_10317_GUEST_CLEANUP_TRASHED_ROWS_FLAG, 0));
+    true;
   const project = await prisma.project.findUnique({
     where: includeTrashed ? { id: projectId, ...anyStatus } : { id: projectId },
     relationLoadStrategy: "join",
@@ -102,7 +98,7 @@ export async function deleteGuestProjectCascade(
   await prisma.project.deleteMany({ where: { id: projectId } });
 }
 
-export async function deleteGuestCascade(userId: UserId | number): Promise<void> {
+export async function deleteGuestCascade(userId: UserId): Promise<void> {
   const guest = await prisma.user.findUnique({
     where: { id: userId },
     select: { uid: true },
@@ -111,12 +107,8 @@ export async function deleteGuestCascade(userId: UserId | number): Promise<void>
     throw new Error(`refusing to cascade-delete non-guest user ${userId}`);
   }
 
-  const includeTrashed = await isFeatureEnabled(
-    HTPR_10317_GUEST_CLEANUP_TRASHED_ROWS_FLAG,
-    userId,
-  );
   const projects = await prisma.project.findMany({
-    where: includeTrashed ? { ownerId: userId, ...anyStatus } : { ownerId: userId },
+    where: { ownerId: userId, ...anyStatus },
     select: { id: true },
   });
   const teams = await prisma.team.findMany({
@@ -126,11 +118,11 @@ export async function deleteGuestCascade(userId: UserId | number): Promise<void>
   const teamIds = teams.map((team) => team.id);
 
   for (const project of projects) {
-    await deleteGuestProjectCascade(project.id, includeTrashed);
+    await deleteGuestProjectCascade(project.id as ProjectId, true);
   }
 
   const tasks = await prisma.task.findMany({
-    where: includeTrashed ? { userId, ...anyStatus } : { userId },
+    where: { userId, ...anyStatus },
     select: { id: true },
   });
   const taskIds = tasks.map((task) => task.id);
@@ -252,7 +244,7 @@ export async function deleteGuestCascade(userId: UserId | number): Promise<void>
 export async function findStaleGuestIds(
   maxAgeHours: number = GUEST_MAX_AGE_HOURS,
   limit = 200,
-): Promise<number[]> {
+): Promise<UserId[]> {
   const cutoff = new Date(Date.now() - maxAgeHours * 60 * 60 * 1000);
   const guests = await prisma.user.findMany({
     where: {
@@ -263,5 +255,5 @@ export async function findStaleGuestIds(
     select: { id: true },
     take: limit,
   });
-  return guests.map((guest) => guest.id);
+  return guests.map((guest) => guest.id as UserId);
 }

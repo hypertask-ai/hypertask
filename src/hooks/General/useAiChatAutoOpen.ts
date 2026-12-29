@@ -8,6 +8,7 @@ import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { aiChatAutoOpenPageAtom, aiChatAutoOpenSuppressedAtom, aiChatPinnedAtom, aiChatExplicitOpenAtAtom, aiChatEmbeddedTicketPathAtom, aiChatNewTicketPathAtom, currentUserAtom, currentProjectAtom, showAIChatInterfaceAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
 import { chatBoardIdFromUrl, chatNavigationKey, readChatNavigationState, writeChatNavigationState } from "@/lib/aiChat/chatNavigationState";
+import type { ProjectId } from "@/lib/ids";
 import { readChatOpenForSession } from "@/lib/aiChat/chatOpenSession";
 import { aiChatAutoOpenPage } from "@/lib/aiChat/autoOpenPreferences";
 import { guestAutoOpenAllowed, hasSidebarOnboardingWelcome, markSidebarOnboardingWelcome, sidebarOnboardingAutoOpenAllowed, signedInBoardAutoOpenAllowed } from "@/lib/aiChat/guestAutoOpen";
@@ -40,9 +41,9 @@ export function useAiChatAutoOpen(mobile: boolean, authenticatedUserId: number |
   const pathname = embeddedTicketPath ?? route;
   const search = useSearchParams();
   const boardId = board?.id ?? chatBoardIdFromUrl(pathname, search?.get("id"));
-  const navigationKey = chatNavigationKey(user?.id, boardId);
+  const navigationKey = chatNavigationKey(user?.id, boardId as ProjectId | undefined);
   const isWelcomeQuery = search?.get("welcome_ai") === "1";
-  const welcomeBoardId = Number(search?.get("id") || board?.id || 0);
+  const welcomeBoardId = Number(search?.get("id") || board?.id || 0) as ProjectId;
   const handledWelcomeBoards = useRef<Record<number, boolean>>({});
   if (typeof window !== "undefined" && isWelcomeQuery)
     markSidebarOnboardingWelcome(welcomeBoardId);
@@ -138,7 +139,7 @@ export function useAiChatAutoOpen(mobile: boolean, authenticatedUserId: number |
   if (!guestAutoOpen) {
     const canReopen = hydrated && !mobile && !keepChatClosed && page && page !== "aiChatOpenNewTickets" && !manualOpen && restorationPending;
     if (!canReopen) return { reserve: false };
-    const leftOpen = readChatNavigationState(chatNavigationKey(user?.id ?? authenticatedUserId ?? undefined, boardId)).open === true;
+    const leftOpen = readChatNavigationState(chatNavigationKey(user?.id ?? authenticatedUserId ?? undefined, boardId as ProjectId | undefined)).open === true;
     return { reserve: leftOpen || (previousRoute.current === null && readChatOpenForSession()) };
   }
   const active = enabled || !flagReady;

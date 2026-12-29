@@ -1,3 +1,4 @@
+import type { TaskId, UserId } from "@/lib/ids";
 import type { MoveTaskComment, LabelResponse } from "@/lib/api/contracts/taskWrites";
 import { refreshTaskDetailReadAfterWrite } from "@/lib/taskDetailReads";
 import { moveTask, readMoveTaskResponse } from "@/lib/api/typedClient";
@@ -39,7 +40,7 @@ export function useTaskDetailNavigationActions(getContext: () => TaskDetailConte
       const response = await moveTask({ projectId: currentTask.projectId, taskId: currentTask.id, section_title: sectionToMoveTo.section_title, sectionId: sectionToMoveTo.id!, section: sectionToMoveTo.section_title });
 
       if (response.status === taskDetailConfig.httpStatus.ok) {
-        if (currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, currentTask.id, { sectionId: sectionToMoveTo.id, section: sectionToMoveTo.section_title });
+        if (currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id as UserId, currentTask.id as TaskId, { sectionId: sectionToMoveTo.id, section: sectionToMoveTo.section_title });
         const data = await readMoveTaskResponse(response);
         if (data.newComment) taskUpdateCommentsInCache(data.newComment);
 

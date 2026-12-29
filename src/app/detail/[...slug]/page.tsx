@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import TaskDetail from "./TaskDetailComp";
 import {
   fetchCommentsForSlug,
@@ -71,7 +72,7 @@ export default async function Page(
     {
       const task = await findTaskByTicketNumber(params.slug[1], user.id, parseProjectSlug(params.slug[0]));
       if (!task) {
-        await switchToSiblingAccount(user.id, ticketLink);
+        await switchToSiblingAccount(user.id as UserId, ticketLink);
         return <Unauthorized />;
       }
       redirect(`/detail/project-${task.projectId}/${task.uniqueIndex}`);
@@ -112,7 +113,7 @@ export default async function Page(
     if (currentTask) {
       redirect(`/detail/project-${currentTask.projectId}/${currentTask.uniqueIndex}`);
     }
-    await switchToSiblingAccount(userObj.id, ticketLink);
+    await switchToSiblingAccount(userObj.id as UserId, ticketLink);
     return <Unauthorized />;
   }
 
@@ -125,14 +126,16 @@ export default async function Page(
     console.warn("[humanBoardActivity] Switch lookup failed", task.id, error);
   }
   try {
-    waitUntil(requestTaskSummaryRefreshOnView({ taskId: task.id, ownerUserId: task.userId }).catch(() => undefined));
+    waitUntil(requestTaskSummaryRefreshOnView({ taskId: task.id, ownerUserId: task.userId }).catch((error: unknown) => {
+      console.warn("[task-summary] Could not refresh the task summary on view", error instanceof Error ? error.name : "unknown");
+    }));
   } catch (error) {
     console.warn("[task-summary] Switch lookup failed", task.id, error);
   }
 
   [lastReadAt, agentRunActivities] = await Promise.all([
     getTaskReadStateLastReadAt(task.id, userObj.id),
-    listTaskAgentRunActivities(userObj.id, task.id).catch((error) => {
+    listTaskAgentRunActivities(userObj.id as UserId, task.id).catch((error) => {
       console.error("[agent-run] task activity load failed", error);
       return [];
     }),
@@ -175,7 +178,7 @@ export default async function Page(
         _comments={JSON.stringify({ comments: comments.json, stacked: initialMap, lastReadAt, agentRunActivities, updatedAt: commentsUpdatedAt })}
         allowPerks={true}
         parsedTask={JSON.stringify(task)}
-        serverTaskSeed={{ userId: userObj.id, taskId: task.id, projectId: slug.projectId, uniqueIndex: slug.uniqueIndex, updatedAt: currentDate.getTime() }}
+        serverTaskSeed={{ userId: userObj.id as UserId, taskId: task.id as TaskId, projectId: slug.projectId as ProjectId, uniqueIndex: slug.uniqueIndex, updatedAt: currentDate.getTime() }}
         scrollSetting={scrollSetting}
         descriptionStart="server"
         viewer={{ id: userObj.id, displayName: userObj.displayName, photoURL: userObj.photoURL }}

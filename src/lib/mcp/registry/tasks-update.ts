@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DATABASE_INT_MAX } from '@/lib/ids';
 import type { McpFieldErrorCode } from '@/lib/mcp/fieldError';
 import { estimateIndexOptionalSchema, labelsAssignSchema, priorityIndexSchema, statusFilterSchema } from '@/lib/mcp-server/validations/common/filters';
 import { createTaskIdentificationBaseSchema, restIdentifier, taskIdOneOrManySchema, ticketNumberOneOrManySchema } from '@/lib/mcp-server/validations/common/task-identification';
@@ -13,17 +14,17 @@ export const tasksUpdateRequestSchema = createTaskIdentificationBaseSchema().ext
   priority: priorityIndexSchema,
   estimate: estimateIndexOptionalSchema,
   status: statusFilterSchema,
-  sectionId: z.number().int().positive().optional(),
+  sectionId: z.number().int().positive().max(DATABASE_INT_MAX).optional(),
   labels: labelsAssignSchema,
   due_date: z.union([z.string(), z.null()]).optional()
     .describe('Due date in ISO 8601 format (e.g. "2026-03-10"). Pass null to clear/remove the due date.'),
-  assignee: z.array(z.number().int().positive()).optional(),
+  assignee: z.array(z.number().int().positive().max(DATABASE_INT_MAX)).optional(),
   remove_agents: z.array(z.string().trim().min(1).max(120)).min(1).max(20).optional()
     .describe('Agent ids or display names to unassign; people stay assigned.'),
   parent_task_id: z.number().optional().describe('The parent task ID to update the task as a sub-task of.'),
 }).strict();
 
-const restIdSchema = restIdentifier(z.coerce.number().int().positive());
+const restIdSchema = restIdentifier(z.coerce.number().int().positive().max(DATABASE_INT_MAX));
 
 export const tasksUpdateRestRequestSchema = z.looseObject({
   ...tasksUpdateRequestSchema.shape,
@@ -34,7 +35,7 @@ export const tasksUpdateRestRequestSchema = z.looseObject({
   project_id: restIdSchema,
   description: z.string().optional(),
   priority: z.preprocess((value) => (typeof value === 'string' ? priorityIndexFromName(value) ?? value : value), priorityIndexSchema).optional(),
-  sectionId: restIdentifier(z.number().int().positive()),
+  sectionId: restIdentifier(z.number().int().positive().max(DATABASE_INT_MAX)),
   labels: z.preprocess((value) => (Array.isArray(value) ? value : undefined), labelsAssignSchema).optional(),
   assignee: z.array(z.unknown()).optional(),
   parent_task_id: z.number().nullish(),

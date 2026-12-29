@@ -18,7 +18,7 @@ import {
 } from "./gatewayUsage";
 import { storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
 import { teamAiAllowanceUsd } from "@/lib/aiAllowancePolicy";
-import type { AgentId, ProjectId, TaskId, TeamId } from "@/lib/ids";
+import type { AgentId, ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -43,15 +43,15 @@ type FeatureGroupRow = {
   _sum: { totalTokens: number | null };
 };
 type ProjectGroupRow = {
-  projectId: ProjectId | number | null;
+  projectId: ProjectId | null;
   _sum: { totalTokens: number | null };
 };
 type TaskGroupRow = {
-  taskId: TaskId | number | null;
+  taskId: TaskId | null;
   _sum: { totalTokens: number | null };
 };
 type AgentGroupRow = {
-  agentId: AgentId | string | null;
+  agentId: AgentId | null;
   _sum: { totalTokens: number | null };
 };
 type ModelGroupRow = {
@@ -61,9 +61,9 @@ type ModelGroupRow = {
 type GroupingSetRow = {
   grouping: number | bigint;
   feature: string | null;
-  projectId: ProjectId | number | null;
-  taskId: TaskId | number | null;
-  agentId: AgentId | string | null;
+  projectId: ProjectId | null;
+  taskId: TaskId | null;
+  agentId: AgentId | null;
   provider: string | null;
   model: string | null;
   totalTokens: number | bigint | null;
@@ -137,7 +137,7 @@ const toPercentageRows = (
 };
 
 const loadAiUsageBreakdown = async (
-  teamId: TeamId | string,
+  teamId: TeamId,
   startDate: string,
   endDate: string,
   scopeProjectIds?: number[],
@@ -212,7 +212,7 @@ const loadAiUsageBreakdown = async (
           where,
           _sum: { totalTokens: true },
         }),
-      ]);
+      ]) as [FeatureGroupRow[], ProjectGroupRow[], TaskGroupRow[], AgentGroupRow[], ModelGroupRow[]];
     }
 
     const usageProjectIds = byProject.flatMap((row: ProjectGroupRow) =>
@@ -340,7 +340,7 @@ const loadAiUsageBreakdown = async (
 };
 
 const loadMemberSpendRows = async (
-  teamId: TeamId | string,
+  teamId: TeamId,
   tagPayload: unknown,
   teamSpendUsd: number,
 ): Promise<PercentageRow[]> => {
@@ -369,7 +369,7 @@ const loadMemberSpendRows = async (
         users.map((member) => ({
           displayName:
             member.displayName?.trim() || member.email || `User ${member.id}`,
-          userId: member.id,
+          userId: member.id as UserId,
         })),
         tagPayload,
         teamSpendUsd,
@@ -389,7 +389,7 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url);
-  const teamId = url.searchParams.get("teamId")?.trim();
+  const teamId = url.searchParams.get("teamId")?.trim() as TeamId | undefined;
   const projectId = url.searchParams.get("projectId")?.trim();
   if (!teamId) {
     return NextResponse.json({ message: "teamId required" }, { status: 400 });

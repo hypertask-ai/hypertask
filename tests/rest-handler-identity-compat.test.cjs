@@ -4,6 +4,7 @@ const test = require("node:test");
 const { apiResolver } = require("next/dist/server/api-utils/node/api-resolver");
 const { cookies } = require("next/headers");
 const { load, loadEndpoint } = require("./task-route-loader.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 const { graph, getProjectWhere, projectRow, relationFields, visibility } = require("./legacy-task-relations-fixture.cjs");
 const projectContract = require("./htpr-6509-query-contracts.json").project;
 const taskContract = require("./legacy-task-relations-contract.json");
@@ -50,7 +51,9 @@ function fixture(options = {}) {
     "@/lib/agents/visibility": visibility,
   };
   async function invoke(route, { method = "POST", noCache = false } = {}) {
-    const handler = loadEndpoint(route, mocks);
+    const handler = route === "projects/detail"
+      ? callAppRoute(load(`src/app/api/${route}/route.ts`, mocks))
+      : loadEndpoint(route, mocks);
     const url = new URL(`http://127.0.0.1/api/${route}?userId=6`);
     for (const value of compat === undefined ? [] : Array.isArray(compat) ? compat : [compat]) url.searchParams.append("compat", value);
     const query = Object.fromEntries([...new Set(url.searchParams.keys())].map((name) => {
@@ -157,7 +160,7 @@ for (const [name, token] of [["unsigned", null], ["forged", "forged"], ["expired
   });
 }
 
-test("both real Pages handlers retain POST-only handling before identity probes", async () => {
+test("both real handlers retain POST-only handling before identity probes", async () => {
   const f = fixture();
   for (const route of ["projects/detail", "tasks/getAll"]) {
     const response = await f.invoke(route, { method: "GET" });

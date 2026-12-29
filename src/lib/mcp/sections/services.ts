@@ -9,9 +9,9 @@ import { isAgentOnBoard } from '@/utils/controllers/agents/boardMembers'
 export type SectionAutoAssign = number | string | null
 
 async function verifyProjectAccess(
-  projectId: ProjectId | number,
-  userId: UserId | number,
-  agentId?: AgentId | string | null,
+  projectId: ProjectId,
+  userId: UserId,
+  agentId?: AgentId | null,
     teamScope?: AgentTokenTeamScope | null,
 ): Promise<{ ok: true } | { ok: false; error: CreateSectionError }> {
   const projectExists = await prisma.project.findFirst({
@@ -40,10 +40,10 @@ async function verifyProjectAccess(
 }
 
 export interface CreateSectionParams {
-  projectId: ProjectId | number
+  projectId: ProjectId
   title: string
-  userId: UserId | number
-  afterSectionId?: SectionId | number
+  userId: UserId
+  afterSectionId?: SectionId
 }
 
 export interface CreateSectionResult {
@@ -51,7 +51,7 @@ export interface CreateSectionResult {
   section: {
     id: number
     section_title: string
-    projectId: ProjectId | number
+    projectId: ProjectId
     visibility: boolean
     deleted: boolean
     ranking: string
@@ -69,7 +69,7 @@ export interface CreateSectionError {
 
 export async function createSection(
   params: CreateSectionParams,
-  agentId?: AgentId | string | null,
+  agentId?: AgentId | null,
     teamScope?: AgentTokenTeamScope | null,
 ): Promise<CreateSectionResult | CreateSectionError> {
   const { projectId, title, userId, afterSectionId } = params
@@ -121,11 +121,11 @@ export async function createSection(
 
 
 export interface UpdateSectionParams {
-  projectId: ProjectId | number
-  sectionId: SectionId | number
-  userId: UserId | number
+  projectId: ProjectId
+  sectionId: SectionId
+  userId: UserId
   title?: string
-  moveAfterSectionId?: SectionId | number
+  moveAfterSectionId?: SectionId
   isDone?: boolean | null
   autoAssign?: SectionAutoAssign
 }
@@ -137,7 +137,7 @@ export interface UpdateSectionResult {
 
 export async function updateSection(
   params: UpdateSectionParams,
-  agentId?: AgentId | string | null,
+  agentId?: AgentId | null,
     teamScope?: AgentTokenTeamScope | null,
 ): Promise<UpdateSectionResult | CreateSectionError> {
   const { projectId, sectionId, userId, title, moveAfterSectionId, isDone, autoAssign } = params
@@ -162,7 +162,7 @@ export async function updateSection(
     autoAssign !== undefined &&
     autoAssign !== null &&
     !(
-      (typeof autoAssign === 'number' && Number.isInteger(autoAssign) && autoAssign > 0) ||
+      (typeof autoAssign === 'number' && Number.isInteger(autoAssign) && autoAssign > 0 && autoAssign <= 2_147_483_647) ||
       (typeof autoAssign === 'string' && autoAssign.trim().length > 0)
     )
   ) {
@@ -237,8 +237,9 @@ export async function updateSection(
   }
 
   const updatedSection = result.json as CreateSectionResult['section'] & {
-    autoAssignUserId: UserId | number | null
-    autoAssignAgentId: AgentId | string | null
+    wipLimit: number | null
+    autoAssignUserId: UserId | null
+    autoAssignAgentId: AgentId | null
   }
   return {
     success: true,
@@ -258,14 +259,14 @@ export async function updateSection(
 
 
 export interface DeleteSectionParams {
-  projectId: ProjectId | number
-  sectionId: SectionId | number
-  userId: UserId | number
+  projectId: ProjectId
+  sectionId: SectionId
+  userId: UserId
 }
 
 export async function deleteSection(
   params: DeleteSectionParams,
-  agentId?: AgentId | string | null,
+  agentId?: AgentId | null,
     teamScope?: AgentTokenTeamScope | null,
 ): Promise<{
   success: true

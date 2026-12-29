@@ -1,7 +1,8 @@
+import type { UserId, ProjectId, TaskId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import createArchiveActivity from "@/utils/controllers/activities/createArchiveActivity";
 import sendNotificationForTask from "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove";
-import { cancelDueDateJob } from "@/pages/api/queues/duedateQueue";
+import { cancelDueDateJob } from "@/utils/controllers/tasks/duedateQueue";
 import {
   broadcastBoardChange,
   broadcastTaskChange,
@@ -62,7 +63,13 @@ export async function sweepAutoArchives(): Promise<number> {
         where: {
           id: task.id,
           status: "Normal",
-          updatedAt: { lte: cutoff },
+          parentTaskId: null,
+          createdAt: { lte: cutoff },
+          AND: [
+            { OR: [{ updatedAt: null }, { updatedAt: { lte: cutoff } }] },
+            { OR: [{ lastCommentAt: null }, { lastCommentAt: { lte: cutoff } }] },
+            { OR: [{ dueDate: null }, { dueDate: { lte: now } }] },
+          ],
         },
         data: {
           status: "Archive",
@@ -82,7 +89,7 @@ export async function sweepAutoArchives(): Promise<number> {
         newStatus: "Archive",
       });
       sendNotificationForTask(actor.id, "TaskArchived", task.id, task.projectId, null);
-      void broadcastTaskChange(task.id, { originUserId: actor.id });
+      void broadcastTaskChange(task.id as TaskId, { originUserId: actor.id as UserId });
       touchedProjects.add(task.projectId);
       archived += 1;
     } catch (error) {
@@ -91,7 +98,7 @@ export async function sweepAutoArchives(): Promise<number> {
   }
 
   for (const projectId of touchedProjects) {
-    void broadcastBoardChange(projectId, { originUserId: actor.id });
+    void broadcastBoardChange(projectId as ProjectId, { originUserId: actor.id as UserId });
   }
 
   return archived;

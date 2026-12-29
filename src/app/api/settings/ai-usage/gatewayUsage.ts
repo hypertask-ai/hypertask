@@ -21,13 +21,13 @@ export type GatewayModelUsage = {
 
 export type GatewayUserTagUsage = {
   totalCost: number;
-  userId: UserId | number;
+  userId: UserId;
 };
 
 export type GatewayMemberUsage = {
   displayName: string;
   sharePct: number;
-  userId: UserId | number | null;
+  userId: UserId | null;
 };
 
 export type PersonalTeamUsage = {
@@ -179,7 +179,7 @@ export const aggregateGatewayByUserTag = (
     throw new Error("Invalid AI Gateway report response");
   }
 
-  const totals = new Map<number, number>();
+  const totals = new Map<UserId, number>();
 
   for (const value of record.results) {
     const row = asRecord(value);
@@ -190,7 +190,7 @@ export const aggregateGatewayByUserTag = (
     const match = /^user:(\d+)$/.exec(row.tag.trim());
     if (!match) continue;
 
-    const userId = Number(match[1]);
+    const userId = Number(match[1]) as UserId;
     const totalCost = finiteNumber(row.total_cost ?? 0, "total_cost");
     totals.set(userId, (totals.get(userId) ?? 0) + totalCost);
   }
@@ -255,7 +255,7 @@ export const reconcileLegacySystemUserSpend = (
 };
 
 export const buildGatewayMemberSpendRows = (
-  members: Array<{ displayName: string; userId: UserId | number }>,
+  members: Array<{ displayName: string; userId: UserId }>,
   tagPayload: unknown,
   teamSpendUsd: number,
 ): Array<{ label: string; value: number }> => {
@@ -277,7 +277,7 @@ export const buildGatewayMemberSpendRows = (
 };
 
 export const buildGatewayMemberUsage = (
-  members: Array<{ displayName: string; userId: UserId | number }>,
+  members: Array<{ displayName: string; userId: UserId }>,
   userTagUsage: GatewayUserTagUsage[],
   teamSpendUsd: number,
   shareUsd: number,
@@ -292,7 +292,7 @@ export const buildGatewayMemberUsage = (
   const usage: Array<{
     displayName: string;
     spendUsd: number;
-    userId: UserId | number | null;
+    userId: UserId | null;
   }> = members.map((member) => ({
     displayName: member.displayName,
     spendUsd: spendByUserId.get(member.userId) ?? 0,
@@ -345,11 +345,17 @@ const readBoundedGatewayBody = async (
   const chunks: Uint8Array[] = [];
   let totalBytes = 0;
   const cancelOnAbort = () => {
-    void reader.cancel().catch(() => undefined);
+    void reader.cancel().catch((error: unknown) => {
+      console.warn("[settings/ai-usage] gateway response cancel failed", error instanceof Error ? error.name : "unknown");
+      return undefined;
+    });
   };
   signal.addEventListener("abort", cancelOnAbort, { once: true });
   if (signal.aborted) {
-    await reader.cancel().catch(() => undefined);
+    await reader.cancel().catch((error: unknown) => {
+      console.warn("[settings/ai-usage] gateway response cancel failed", error instanceof Error ? error.name : "unknown");
+      return undefined;
+    });
     throw new Error("AI Gateway request aborted");
   }
 
@@ -361,7 +367,10 @@ const readBoundedGatewayBody = async (
 
       const nextTotalBytes = totalBytes + value.byteLength;
       if (nextTotalBytes > maxBytes) {
-        await reader.cancel().catch(() => undefined);
+        await reader.cancel().catch((error: unknown) => {
+          console.warn("[settings/ai-usage] gateway response cancel failed", error instanceof Error ? error.name : "unknown");
+          return undefined;
+        });
         throw new Error("AI Gateway response is too large");
       }
       chunks.push(value);
@@ -446,9 +455,9 @@ export const computePersonalTeamSharePct = async ({
   gatewayKey: string | null;
   includeSystemUsage?: boolean;
   memberIds: number[];
-  members?: Array<{ displayName: string; userId: UserId | number }>;
-  teamId: TeamId | string;
-  userId: UserId | number;
+  members?: Array<{ displayName: string; userId: UserId }>;
+  teamId: TeamId;
+  userId: UserId;
 }): Promise<PersonalTeamUsage> => {
   const memberCount = Math.max(new Set(memberIds).size, 1);
   const shareUsd = allowanceUsd / memberCount;

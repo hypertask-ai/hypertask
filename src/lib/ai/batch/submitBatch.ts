@@ -9,8 +9,8 @@ import prisma from "@/lib/prisma";
 
 export async function submitBatch(args: {
   kind: BatchKind;
-  teamId: TeamId | string;
-  userId: UserId | number;
+  teamId: TeamId;
+  userId: UserId;
   model: string;
   gatewayKey: string;
   requests: BatchTextRequest[];

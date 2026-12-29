@@ -213,7 +213,7 @@ export type AgentWritingContext = { create?: boolean; houseRules?: boolean; comm
 const HOUSE_RULES = new Set(["dashed-code-name", "plain-valentin-quote", "question-shape", "ticket-parts"])
 
 export function assertAgentWriting(
-  agentId: AgentId | string | null | undefined,
+  agentId: AgentId | null | undefined,
   fields: { title?: unknown; description?: unknown; text?: unknown },
   previous: typeof fields = {},
   context: AgentWritingContext = {},

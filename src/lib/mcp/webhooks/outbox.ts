@@ -52,7 +52,7 @@ function eventForSubscription(
 
 export async function persistBoardWebhookEvent(
   tx: BoardWebhookDb,
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   delivery: WebhookDelivery,
 ): Promise<string[]> {
   const eventSelection =
@@ -83,10 +83,10 @@ export async function persistBoardWebhookEvent(
   const subscriptions: Array<{
     id: string
     supportsUnassignedEvent: boolean
-    agentId: AgentId | string | null
+    agentId: AgentId | null
     createdByAgentId: string | null
-    projectId: ProjectId | number | null
-    teamId: TeamId | string | null
+    projectId: ProjectId | null
+    teamId: TeamId | null
   }> =
     await tx.webhookSubscription.findMany({
       where: {
@@ -127,7 +127,7 @@ export async function persistBoardWebhookEvent(
 
 export async function persistBoardWebhookEvents(
   tx: BoardWebhookDb,
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   deliveries: WebhookDelivery[],
 ): Promise<string[]> {
   const deliveryIds: string[] = []
@@ -156,7 +156,7 @@ export async function publishBoardWebhookDeliveries(
 
 export async function createBoardWebhookTestDelivery(input: {
   subscriptionId: string
-  projectId: ProjectId | number | null
+  projectId: ProjectId | null
 }): Promise<string> {
   const deliveryId = crypto.randomUUID()
   const stored = persistedDelivery({
@@ -191,18 +191,21 @@ export async function retryBoardWebhookDelivery(input: {
   idempotencyKey: string
 }): Promise<string | null> {
   const { default: prisma } = await import('@/lib/prisma')
-  const existing = await prisma.boardWebhookDelivery.findFirst({
-    where: {
-      manualRetryKey: input.idempotencyKey,
-      subscriptionId: input.subscriptionId,
-      sourceDeliveryId: input.deliveryId,
-    },
-    select: { id: true },
-  })
-  const source = await prisma.boardWebhookDelivery.findFirst({
-    where: { id: input.deliveryId, subscriptionId: input.subscriptionId },
-    select: { event: true, payload: true, payloadHash: true, subscription: true },
-  })
+  const [existing, source] = await Promise.all([
+    prisma.boardWebhookDelivery.findFirst({
+      where: {
+        manualRetryKey: input.idempotencyKey,
+        subscriptionId: input.subscriptionId,
+        sourceDeliveryId: input.deliveryId,
+      },
+      select: { id: true },
+    }),
+    prisma.boardWebhookDelivery.findFirst({
+      relationLoadStrategy: "join",
+      where: { id: input.deliveryId, subscriptionId: input.subscriptionId },
+      select: { event: true, payload: true, payloadHash: true, subscription: true },
+    }),
+  ])
   if (!source || !await webhookCredentialAllows(source.subscription.agentId, source.payload, source.subscription)) return null
 
   if (existing) return existing.id

@@ -10,7 +10,8 @@ import prisma from '@/lib/prisma'
 import { getProjectListingWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { generalConfig } from '@/lib/configs/general.config'
 import { getBlockers } from '@/lib/mcp/operations/inbox/list/blockers'
-import { inboxAgentInvocationsOperation } from '@/lib/mcp/registry/inbox'
+import { buildFieldError } from '@/lib/mcp/fieldError'
+import { inboxAgentInvocationsOperation, inboxListIdsSchema } from '@/lib/mcp/registry/inbox'
 import { readQueryParams } from '@/lib/mcp/registry/list-fields'
 
 export async function GET(request: NextRequest) {
@@ -83,6 +84,12 @@ export async function GET(request: NextRequest) {
                     created_at: invocation.createdAt.toISOString(),
                 })),
             })
+        }
+
+        const listIds = inboxListIdsSchema.safeParse(readQueryParams(inboxListIdsSchema, request.nextUrl.searchParams))
+        if (!listIds.success) {
+            const [issue] = listIds.error.issues
+            return NextResponse.json(buildFieldError('invalid_field', String(issue.path[0]), issue.message), { status: 400 })
         }
 
         if (ctx.agentId) {

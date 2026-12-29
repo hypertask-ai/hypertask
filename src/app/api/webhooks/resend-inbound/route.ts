@@ -1,3 +1,4 @@
+import type { Task, User } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { verifySvixPayload } from "@/lib/svixWebhook";
 import { retrieveResendReceivedEmail } from "@/lib/email/inboundReply";
@@ -36,12 +37,12 @@ const productionDependencies: InboundDependencies = {
         displayName: true,
         photoURL: true,
       },
-    }),
+    }) as Promise<Pick<User, "id" | "email" | "displayName" | "photoURL"> | null> as ReturnType<InboundDependencies["findUser"]>,
   findTask: (taskId, userId) =>
     prisma.task.findFirst({
       where: { id: taskId, project: taskWriteAccessWhere(userId) },
       select: { id: true, userId: true },
-    }),
+    }) as Promise<Pick<Task, "id" | "userId"> | null> as ReturnType<InboundDependencies["findTask"]>,
   createComment: async (input) => {
     try {
       await createCommentService(input);

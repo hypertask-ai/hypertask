@@ -12,13 +12,13 @@ import {
   cancelLegacyInboxReminderJobIfSafe,
   scheduleInboxReminderJob,
 } from "@/utils/controllers/reminders/inboxReminderJobs";
-import type { AgentId, TaskId } from "@/lib/ids";
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
 
 export type TaskTrackingAction = "follow" | "unfollow" | "star" | "unstar" | "remind" | "read";
 
 type TrackingContext = {
   currentUser: { id: number };
-  agentId?: AgentId | string | null;
+  agentId?: AgentId | null;
   teamScope?: AgentTokenTeamScope | null;
 };
 
@@ -33,7 +33,7 @@ export async function readTaskTracking({
   taskId,
   currentUser,
   agentId,
-}: { taskId: TaskId | number } & TrackingContext): Promise<TaskTrackingState> {
+}: { taskId: TaskId } & TrackingContext): Promise<TaskTrackingState> {
   const [follower, starred, reminder] = await Promise.all([
     prisma.follower.findFirst({
       where: { taskId, userId: currentUser.id, agentId: agentId ?? null },
@@ -57,7 +57,7 @@ export async function readTaskTracking({
   };
 }
 
-async function findTask(taskId: TaskId | number, { currentUser, agentId, teamScope }: TrackingContext) {
+async function findTask(taskId: TaskId, { currentUser, agentId, teamScope }: TrackingContext) {
   return prisma.task.findFirst({
     where: taskAccessWhere(currentUser.id, taskId, { agentId, teamScope }),
     select: { id: true, projectId: true },
@@ -71,7 +71,7 @@ export async function setTaskTracking({
   ...context
 }: {
   action: TaskTrackingAction;
-  taskId: TaskId | number;
+  taskId: TaskId;
   remindAt?: string | null;
 } & TrackingContext): Promise<{ status: number; body: Record<string, unknown> }> {
 
@@ -175,7 +175,7 @@ export async function setTaskTracking({
     await cancelInboxReminderRevisionJob(saved.previous);
     await cancelLegacyInboxReminderJobIfSafe(saved.reminder.userId, saved.reminder.taskId);
     await scheduleInboxReminderJob(saved.reminder, remindAtDate);
-    void broadcastInboxChange(userId, { originUserId: userId });
+    void broadcastInboxChange(userId as UserId, { originUserId: userId as UserId });
   }
 
   const state = await readTaskTracking({ taskId, ...context });

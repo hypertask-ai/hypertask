@@ -14,8 +14,10 @@ import { flagStubsLintConfig } from "./eslint-local-rules/flag-stubs.mjs";
 import { softDeleteReadsLintConfig } from "./eslint-local-rules/soft-delete-reads.mjs";
 import { guardedWritesEditorConfig } from "./eslint-local-rules/guarded-writes.mjs";
 import { noRawToastErrorLintConfig } from "./eslint-local-rules/no-raw-toast-error.mjs";
+import { noBarePrismaWritesLintConfig } from "./eslint-local-rules/no-bare-prisma-writes.mjs";
 import { ticketNumberWritesLintConfig } from "./eslint-local-rules/ticket-number-writes.mjs";
 import { apiBoundarySchemaLintConfig } from "./eslint-local-rules/api-boundary-schema.mjs";
+import { projectAccessSpreadEditorConfig } from "./eslint-local-rules/project-access-spread.mjs";
 import path from "node:path";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -67,8 +69,10 @@ export default defineConfig([
   softDeleteReadsLintConfig,
   guardedWritesEditorConfig,
   noRawToastErrorLintConfig,
+  noBarePrismaWritesLintConfig,
   ticketNumberWritesLintConfig,
   apiBoundarySchemaLintConfig,
+  projectAccessSpreadEditorConfig,
   {
     // HTPR-6160: "@/lib/flags" reaches ioredis through getSessionUser, so a browser
     // component importing it breaks the production build with `Can't resolve 'tls'`.

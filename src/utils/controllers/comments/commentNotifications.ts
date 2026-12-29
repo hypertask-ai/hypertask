@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import type { CommentDependencies, CreateCommentParams } from './commentCreationTypes';
 
@@ -65,6 +66,19 @@ export async function createNotificationForComment(
   dedupeByComment = false,
 ) {
   const { prisma, checkRemindersAndCreateNotifications, broadcastInboxChange } = dependencies;
+  const agentWhere = {
+    taskId: task.id,
+    agentId: { not: null },
+    agent: { revokedAt: null },
+  };
+  const agentInclude = { agent: { select: { id: true, userId: true } } };
+  const agentLookup = Promise.allSettled([
+    Promise.all([
+      prisma.assignees.findMany({ relationLoadStrategy: "join", where: agentWhere, include: agentInclude }),
+      prisma.follower.findMany({ relationLoadStrategy: "join", where: agentWhere, include: agentInclude }),
+    ]),
+  ]);
+
   let inboxRecipientUserIds = recipientUserIds;
   if (
     fromAgentId &&
@@ -107,16 +121,9 @@ export async function createNotificationForComment(
     },
   );
 
-  const agentWhere = {
-    taskId: task.id,
-    agentId: { not: null },
-    agent: { revokedAt: null },
-  };
-  const agentInclude = { agent: { select: { id: true, userId: true } } };
-  const [agentAssignees, agentFollowers] = await Promise.all([
-    prisma.assignees.findMany({ relationLoadStrategy: "join", where: agentWhere, include: agentInclude }),
-    prisma.follower.findMany({ relationLoadStrategy: "join", where: agentWhere, include: agentInclude }),
-  ]);
+  const [agentResult] = await agentLookup;
+  if (agentResult.status === "rejected") throw agentResult.reason;
+  const [agentAssignees, agentFollowers] = agentResult.value;
 
   if (agentAssignees.length + agentFollowers.length === 0) return;
   const isOwnComment = (agentId: string | null) =>
@@ -168,7 +175,7 @@ export async function createNotificationForComment(
     })),
   });
   for (const a of newAgents) {
-    void broadcastInboxChange(a.userId, { originUserId: creatorId });
+    void broadcastInboxChange(a.userId as UserId, { originUserId: creatorId as UserId });
   }
 }
 

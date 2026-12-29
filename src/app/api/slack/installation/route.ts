@@ -53,7 +53,10 @@ export async function PATCH(request: NextRequest) {
 }
 
 async function updateInstallation(request: NextRequest) {
-  const parsed = installationBodySchema.safeParse(await request.json().catch(() => null));
+  const parsed = installationBodySchema.safeParse(await request.json().catch((error: unknown) => {
+    console.warn("[slack/installation] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
+    return null;
+  }));
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
@@ -108,7 +111,10 @@ async function updateInstallation(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const parsed = installationBodySchema.safeParse(await request.json().catch(() => null));
+  const parsed = installationBodySchema.safeParse(await request.json().catch((error: unknown) => {
+    console.warn("[slack/installation] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
+    return null;
+  }));
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }

@@ -1,5 +1,5 @@
 import { agentIdSchema, userIdSchema } from "@/lib/identity";
-import { type ToolTaskIdentifierInput, resolveUserIds } from "@/app/api/ai/chat/stream/bulkTools";
+import { type ProjectAssigneeIdentity, type ToolTaskIdentifierInput, resolveUserIds } from "@/app/api/ai/chat/stream/bulkTools";
 import { getProjectMembers } from "@/utils/controllers/projects/getProjectMembers";
 
 import prisma from "@/lib/prisma";
@@ -14,32 +14,46 @@ import { errorMessage } from "@/lib/ai/chatStream/errors";
 import type { TaskAssigneeContext, TaskAssigneeTarget } from "./taskAssignees";
 import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 
-export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, input: ToolTaskIdentifierInput & { user_ids?: number[]; users?: (number | string)[] }, intent: "assign" | "unassign", activityUser: ReturnType<typeof buildActivityUser>, getMembers: (projectId: ProjectId | number) => ReturnType<typeof getProjectMembers>) {
+export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, input: ToolTaskIdentifierInput & { user_ids?: number[]; users?: (number | string)[] }, intent: "assign" | "unassign", activityUser: ReturnType<typeof buildActivityUser>, getMembers: (projectId: ProjectId) => ReturnType<typeof getProjectMembers>) {
   const { user, actingAgentId } = context;
   return async ({
     identifier,
     resolution: taskResult,
   }: TaskAssigneeTarget) => {
+    const settledValue = <T,>(result: PromiseSettledResult<T>): T => {
+      if (result.status === "rejected") throw result.reason;
+      return result.value;
+    };
     if (taskResult.error || !taskResult.task) {
       return {
         success: false,
         error: taskResult.error ?? "Task not found or access denied",
       };
     }
-    const task = await prisma.task.findUnique({
-      where: { id: taskResult.task.id },
-      select: { id: true, title: true, projectId: true, uniqueIndex: true },
-    });
+    const [taskRead, memberRead, assigneesRead] = await Promise.allSettled([
+      prisma.task.findUnique({
+        where: { id: taskResult.task.id },
+        select: { id: true, title: true, projectId: true, uniqueIndex: true },
+      }),
+      getMembers(taskResult.task.projectId as ProjectId),
+      prisma.assignees.findMany({
+        where: { taskId: taskResult.task.id },
+        select: { userId: true, agentId: true },
+      }),
+    ]);
+    const task = settledValue(taskRead);
     if (!task) return { success: false, error: "Task not found" };
 
-    const memberResult = await getMembers(task.projectId);
+    const memberResult = task.projectId === taskResult.task.projectId
+      ? settledValue(memberRead)
+      : await getMembers(task.projectId as ProjectId);
     if (memberResult.error) {
       return { success: false, error: memberResult.error.message };
     }
     const userResolution = resolveUserIds(
       input,
-      user.id,
-      memberResult.members
+      user.id as UserId,
+      memberResult.members as ProjectAssigneeIdentity[]
     );
     const taskFailures: {
       task_id: number;
@@ -54,10 +68,7 @@ export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, i
       url: buildMcpTaskUrl(task.projectId, task.uniqueIndex),
       ...failure,
     }));
-    const currentAssignees = await prisma.assignees.findMany({
-      where: { taskId: task.id },
-      select: { userId: true, agentId: true },
-    });
+    const currentAssignees = settledValue(assigneesRead);
     const assignedUserIds = new Set(
       currentAssignees
         .filter((row) => row.agentId === null)
@@ -107,7 +118,7 @@ export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, i
       }
 
       const responseRows = (
-        response.json as { body?: { userId: UserId | number; agentId: AgentId | string | null }[] }
+        response.json as unknown as { body?: { userId: UserId; agentId: AgentId | null }[] }
       ).body;
       const nowAssigned = Array.isArray(responseRows)
         ? responseRows.some(
@@ -125,10 +136,14 @@ export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, i
     }
 
     for (const agentId of userResolution.agentIds) {
-      const ownedAgent = await prisma.agent.findFirst({
-        where: { id: agentId, userId: user.id },
-        select: { id: true },
-      });
+      const [ownedAgentRead, onBoardRead] = await Promise.allSettled([
+        prisma.agent.findFirst({
+          where: { id: agentId, userId: user.id },
+          select: { id: true },
+        }),
+        (async () => isAgentOnBoard(task.projectId, agentId))(),
+      ]);
+      const ownedAgent = settledValue(ownedAgentRead);
       if (!ownedAgent) {
         taskFailures.push({
           task_id: task.id,
@@ -139,7 +154,7 @@ export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, i
         });
         continue;
       }
-      if (!(await isAgentOnBoard(task.projectId, agentId))) {
+      if (!settledValue(onBoardRead)) {
         taskFailures.push({
           task_id: task.id,
           title: task.title,
@@ -186,7 +201,7 @@ export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, i
       }
 
       const responseRows = (
-        response.json as { body?: { userId: UserId | number; agentId: AgentId | string | null }[] }
+        response.json as unknown as { body?: { userId: UserId; agentId: AgentId | null }[] }
       ).body;
       const nowAssigned = Array.isArray(responseRows)
         ? responseRows.some((row) => row.agentId === agentId)
@@ -201,7 +216,7 @@ export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, i
       else assignedAgentIds.delete(agentId);
     }
 
-    void broadcastBoardChange(task.projectId, { originUserId: user.id });
+    void broadcastBoardChange(task.projectId as ProjectId, { originUserId: user.id as UserId });
 
     return {
       success: true,

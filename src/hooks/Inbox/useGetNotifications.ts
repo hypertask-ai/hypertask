@@ -31,6 +31,7 @@ import { isStaleInboxHydration } from "@/lib/inboxSync/hydrationStaleness";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { getInboxDocument } from "@/lib/firstScreen/inboxDocument";
+import type { UserId } from "@/lib/ids";
 import { getBoardDocument } from "@/lib/firstScreen/boardDocument";
 
 import { INBOX_QUERY_KEY, inboxAccessQueryKey, inboxDataQueryKey } from "@/lib/inboxQueryKeys";
@@ -42,7 +43,7 @@ export const fetchInboxAccessibleProjectIds = (
   userId: number,
 ) =>
   queryClient.fetchQuery({
-    queryKey: inboxAccessQueryKey(userId),
+    queryKey: inboxAccessQueryKey(userId as UserId),
     queryFn: () => getInboxAccessibleProjectIds(),
     staleTime: 0,
   });
@@ -221,14 +222,20 @@ const fetchInboxPayload = async (
         const { readInboxReadModel } =
           await import("@/lib/inboxSync/indexedDbReadModel");
         return readInboxReadModel(userId);
-      })().catch(() => null)
+      })().catch((error: unknown) => {
+        console.warn("[inbox] Could not read the local inbox copy", error instanceof Error ? error.message : String(error));
+        return null;
+      })
     : Promise.resolve(null);
   const fenceConnectionPromise = enabled
     ? (async () => {
         const { openInboxReadModelConnection } =
           await import("@/lib/inboxSync/indexedDbReadModel");
         return openInboxReadModelConnection();
-      })().catch(() => null)
+      })().catch((error: unknown) => {
+        console.warn("[inbox] Could not open the local inbox connection", error instanceof Error ? error.message : String(error));
+        return null;
+      })
     : Promise.resolve(null);
   let response: InboxQueryPayload;
   try {
@@ -243,7 +250,7 @@ const fetchInboxPayload = async (
     if (isInboxAuthorizationError(error)) {
       latestAuthorizationFailureRevisionByAccount.set(userId, revision);
       queryClient.setQueryData(
-        inboxDataQueryKey(userId),
+        inboxDataQueryKey(userId as UserId),
         emptyInboxPayload(userId),
       );
     }
@@ -295,7 +302,8 @@ const fetchInboxPayload = async (
         userId,
         await fenceConnectionPromise,
       );
-    } catch {
+    } catch (error) {
+      console.warn("[inbox] Could not read the local inbox revision", error instanceof Error ? error.message : String(error));
       persistedRevisionFence = null;
     }
     if (persistedRevisionFence) {
@@ -303,7 +311,7 @@ const fetchInboxPayload = async (
     }
   }
   const current = queryClient.getQueryData<InboxQueryPayload>(
-    inboxDataQueryKey(userId),
+    inboxDataQueryKey(userId as UserId),
   );
   const currentRevision = currentInboxReadModelRevision(userId);
   const cachedRevision = isInboxReadModelRevision(current?.readModelRevision)
@@ -412,8 +420,8 @@ export const useGetNotificationCount = (
   options?: { enabled?: boolean },
 ) => {
   const hydrated = useHydrated();
-  const snapshot = useFirstScreenSurface(userId);
-  const document = getBoardDocument(snapshot, userId) ?? getInboxDocument(snapshot, userId);
+  const snapshot = useFirstScreenSurface(userId as UserId);
+  const document = getBoardDocument(snapshot, userId as UserId) ?? getInboxDocument(snapshot, userId);
   return useQuery({
     ...notificationCountQueryOptions(userId),
     enabled: options?.enabled ?? true,
@@ -433,7 +441,7 @@ export const useGetNotificationCount = (
 
 export const useGetNotifications = (userId: number) => {
   const hydrated = useHydrated();
-  const document = getInboxDocument(useFirstScreenSurface(userId), userId);
+  const document = getInboxDocument(useFirstScreenSurface(userId as UserId), userId);
   const documentAccessRef = useRef({ accountId: userId, required: false });
   if (documentAccessRef.current.accountId !== userId) {
     documentAccessRef.current = { accountId: userId, required: false };
@@ -458,7 +466,7 @@ export const useGetNotifications = (userId: number) => {
     }
     return startedAtRef.current;
   }, [userId]);
-  const queryKey = useMemo(() => inboxDataQueryKey(userId), [userId]);
+  const queryKey = useMemo(() => inboxDataQueryKey(userId as UserId), [userId]);
   const selectInbox = useCallback((payload: InboxQueryPayload) => {
     if (!payload.notifications.some((notice) => notice.needsYouEnabled)) return payload;
     return { ...payload, ...buildInboxQueryCache(payload.notifications.map((notice) => ({ ...notice, needsYouEnabled: false })), payload.splitsNoImportant, payload.showImportantSplit) };
@@ -600,7 +608,8 @@ export const useGetNotifications = (userId: number) => {
           localOutcome: "none",
           latch: readinessLatch,
         });
-      } catch {
+      } catch (error) {
+        console.warn("[inbox] Could not hydrate the inbox from the local copy", error instanceof Error ? error.message : String(error));
         if (cancelled) return;
         readinessLocalOutcome.current = "error";
       }
@@ -617,8 +626,10 @@ export const useGetNotifications = (userId: number) => {
 export const prefetchInboxQuery = (queryClient: QueryClient, userId: number) =>
   queryClient
     .prefetchQuery({
-      queryKey: inboxDataQueryKey(userId),
+      queryKey: inboxDataQueryKey(userId as UserId),
       queryFn: () => fetchInboxPayload(userId, queryClient),
       staleTime: INBOX_QUERY_STALE_TIME_MS,
     })
-    .catch(() => undefined);
+    .catch((error: unknown) => {
+      console.warn("[inbox] Could not prefetch the inbox", error instanceof Error ? error.message : String(error));
+    });

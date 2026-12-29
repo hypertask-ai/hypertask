@@ -39,7 +39,7 @@ const inboxZeroExecuteBodySchema = z.object({
 });
 
 const loadPreview = async (
-  userId: UserId | number,
+  userId: UserId,
   rules: NonNullable<ReturnType<typeof parseInboxZeroRules>>,
   db: Pick<Prisma.TransactionClient, "notification" | "section">,
   now: Date
@@ -68,7 +68,7 @@ const publicPreview = (
 };
 
 const previewChanged = async (
-  userId: UserId | number,
+  userId: UserId,
   rules: NonNullable<ReturnType<typeof parseInboxZeroRules>>
 ) => {
   const preview = await loadPreview(userId, rules, prisma, new Date());
@@ -106,7 +106,7 @@ export async function POST(request: Request) {
   }
   const requestedPreviewVersion = parsed.data.previewVersion ?? null;
   if (!requestedPreviewVersion) {
-    return previewChanged(session.userId, rules);
+    return previewChanged(session.userId as UserId, rules);
   }
 
   const archivedAt = new Date();
@@ -121,7 +121,7 @@ export async function POST(request: Request) {
     result = await prisma.$transaction(
       async (transaction) => {
         const preview = await loadPreview(
-          session.userId,
+          session.userId as UserId,
           rules,
           transaction,
           archivedAt
@@ -175,7 +175,7 @@ export async function POST(request: Request) {
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2034"
     ) {
-      return previewChanged(session.userId, rules);
+      return previewChanged(session.userId as UserId, rules);
     }
     throw error;
   }
@@ -195,8 +195,8 @@ export async function POST(request: Request) {
   if (notificationIds.length > 0) {
     const excludeSocketId = socketIdFromHeader(request.headers.get("x-socket-id"));
     void broadcastInboxChange(
-      session.userId,
-      { originUserId: session.userId },
+      session.userId as UserId,
+      { originUserId: session.userId as UserId },
       excludeSocketId
     );
   }

@@ -70,6 +70,8 @@ function heartbeat(t, { probeFails = false, pending = false } = {}) {
     "@/lib/realtime/server": { broadcastInboxChange: async () => {} },
     "@/app/api/ai/_lib/heartbeatExecution": {
       ...execution,
+      orderByOldestHeartbeatAttempt: async (agents) => agents,
+      recordHeartbeatAttempt: async () => {},
       getHeartbeatExecution: async (id) => executions.get(id) ?? null,
       reserveHeartbeatExecution: async (state) => { executions.set(state.executionId, state); return state; },
       completeHeartbeatExecution: async (id) => { executions.get(id).status = "completed"; },

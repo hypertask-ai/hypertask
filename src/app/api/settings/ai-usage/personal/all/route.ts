@@ -6,14 +6,14 @@ import prisma from "@/lib/prisma";
 import { computePersonalTeamSharePct } from "../../gatewayUsage";
 import { storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
 import { teamAiAllowanceUsd } from "@/lib/aiAllowancePolicy";
-import type { TeamId } from "@/lib/ids";
+import type { TeamId, UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 type PersonalAiUsageAllResponse = {
   teams: Array<{
-    teamId: TeamId | string;
+    teamId: TeamId;
     teamName: string;
     fundingSource: "customer" | "managed" | "shared" | null;
     memberCount: number;
@@ -86,12 +86,12 @@ export async function GET() {
         gatewayKey:
           funding?.source === "customer" ? null : (funding?.apiKey ?? null),
         memberIds,
-        teamId: team.id,
-        userId: user.id,
+        teamId: team.id as TeamId,
+        userId: user.id as UserId,
       });
 
       return {
-        teamId: team.id,
+        teamId: team.id as TeamId,
         teamName: team.title ?? "Untitled team",
         fundingSource: funding?.source ?? null,
         memberCount: usage.memberCount,

@@ -16,7 +16,7 @@ import {
 import {
   KEYBOARD_SHORTCUT_TUTORIAL_ENABLED,
 } from "@/lib/tutorial/keyboardShortcutTutorial";
-import type { ProjectId } from "@/lib/ids";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -35,7 +35,7 @@ const BOARD_TITLE = "Learn Hypertask";
 const TUTORIAL_COLUMN_TITLE = "Ready to ship";
 
 const tutorialBoardUrl = (
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   tutorialInboxTargets: LearnTutorialInboxTarget[],
   returnBoardId: number | null,
 ) =>
@@ -146,9 +146,9 @@ async function learnBoard(request: NextRequest) {
       }
 
       const board = await provisionLearnBoard({
-        userId: session.userId,
+        userId: session.userId as UserId,
         googleAccountId: membership.googleAccountId,
-        teamId: membership.teamId,
+        teamId: membership.teamId as TeamId,
       });
       projectId = board.projectId;
     }
@@ -164,25 +164,27 @@ async function learnBoard(request: NextRequest) {
             select: { id: true },
           })
         : null;
-    const existingColumnTitles = await prisma.section.findMany({
-      where: { deleted: false, projectId },
-      orderBy: { ranking: "asc" },
-      select: { section_title: true },
-    });
+    const [existingColumnTitles, tutorialInboxTargets] = await Promise.all([
+      prisma.section.findMany({
+        where: { deleted: false, projectId },
+        orderBy: { ranking: "asc" },
+        select: { section_title: true },
+      }),
+      requestedTargets
+        ? validateLearnTutorialInboxTargets({
+            archivedNotificationIds: requestedArchivedNotificationIds ?? [],
+            projectId,
+            targets: requestedTargets,
+            userId: session.userId,
+          })
+        : ensureLearnTutorialInbox({
+            projectId,
+            userId: session.userId,
+          }),
+    ]);
     const tutorialColumnTitle = nextTutorialColumnTitle(
       existingColumnTitles.map(({ section_title }) => section_title),
     );
-    const tutorialInboxTargets = requestedTargets
-      ? await validateLearnTutorialInboxTargets({
-          archivedNotificationIds: requestedArchivedNotificationIds ?? [],
-          projectId,
-          targets: requestedTargets,
-          userId: session.userId,
-        })
-      : await ensureLearnTutorialInbox({
-          projectId,
-          userId: session.userId,
-        });
     if (!tutorialInboxTargets) {
       return NextResponse.json(
         { error: "Tutorial inbox context is no longer valid" },
@@ -191,7 +193,7 @@ async function learnBoard(request: NextRequest) {
     }
     return NextResponse.json({
       boardUrl: tutorialBoardUrl(
-        projectId,
+        projectId as ProjectId,
         tutorialInboxTargets,
         returnBoard?.id ?? null,
       ),

@@ -87,15 +87,15 @@ function queueCandidate(
 }
 
 export async function acceptAgentRuntimeHeartbeat(input: {
-  agentId: AgentId | string;
-  userId: UserId | number;
+  agentId: AgentId;
+  userId: UserId;
   authenticatedGeneration: number;
   projectWhere: Prisma.ProjectWhereInput;
   body: Record<string, unknown>;
   now?: Date;
   db: RuntimeHeartbeatDatabase;
   save: (
-    agentId: AgentId | string,
+    agentId: AgentId,
     generation: number,
     snapshot: AgentRuntimeSnapshot,
   ) => Promise<AgentRuntimeSaveResult>;
@@ -248,7 +248,7 @@ export async function acceptAgentRuntimeHeartbeat(input: {
     queue,
   };
   const saveResult = await input.save(
-    agent.id,
+    agent.id as AgentId,
     input.authenticatedGeneration,
     snapshot,
   );

@@ -1,4 +1,4 @@
-import type { SectionId } from '@/lib/ids'
+import { DATABASE_INT_MAX, type SectionId } from '@/lib/ids'
 
 export type SortOrder = 'asc' | 'desc'
 
@@ -8,12 +8,12 @@ export function parseSortOrderParam(raw: string | null, defaultValue: SortOrder)
   return value === 'asc' || value === 'desc' ? value : null
 }
 
-export type SectionFilter = { sectionId?: SectionId | number; section?: string }
+export type SectionFilter = { sectionId?: SectionId; section?: string }
 
 export function parseSectionFilter(raw: string | null | undefined): SectionFilter {
   const value = raw?.trim()
   if (!value) return {}
-  if (/^\d+$/.test(value)) return { sectionId: Number(value) }
+  if (/^\d+$/.test(value)) return { sectionId: Number(value) as SectionId }
   return { section: value }
 }
 
@@ -23,8 +23,6 @@ export function findParamWithNulByte(searchParams: URLSearchParams): string | nu
   }
   return null
 }
-
-const DATABASE_INT_MAX = 2_147_483_647
 
 type IdParamValue = number | readonly number[] | null | undefined
 

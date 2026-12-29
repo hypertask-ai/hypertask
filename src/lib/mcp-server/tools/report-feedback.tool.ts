@@ -5,7 +5,7 @@ import { validateMcpAuth } from '@/lib/mcp/auth'
 import type { UserId } from "@/lib/ids";
 import { getMcpExecutionContext } from '@/lib/mcp/operationContext'
 import { TOOL_METADATA } from '../config/tool-metadata'
-import { TOOL_ANNOTATIONS } from '../config/tool-annotations'
+import { TOOL_ANNOTATIONS } from '../tool-annotations'
 
 const OPERATION_ORIGIN = 'http://mcp.internal'
 
@@ -13,7 +13,7 @@ function parseFeedbackArgs(args: unknown) {
   return aiFeedbackSchema.omit({ surface: true, client: true }).parse(args)
 }
 
-export async function feedbackInput(args: unknown, userId: UserId | number) {
+export async function feedbackInput(args: unknown, userId: UserId) {
   const input = parseFeedbackArgs(args)
   return input
 }
@@ -33,7 +33,7 @@ export const reportFeedbackTool = {
     if (!auth) throw new Error('Unauthorized. Invalid or missing authentication token.')
 
     const { fileAiFeedback } = await import('@/lib/aiFeedback/report')
-    const input = await feedbackInput(args, auth.user.id).catch(() => parseFeedbackArgs(args))
+    const input = await feedbackInput(args, auth.user.id as UserId).catch(() => parseFeedbackArgs(args))
     return JSON.stringify(await fileAiFeedback({
       ...input,
       surface: 'mcp',

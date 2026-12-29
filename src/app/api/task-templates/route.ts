@@ -14,7 +14,7 @@ import type { ProjectId, UserId } from "@/lib/ids";
 
 const TEMPLATE_NAME_MAX = 200;
 
-async function accessibleProject(userId: UserId | number, projectId: ProjectId | number) {
+async function accessibleProject(userId: UserId, projectId: ProjectId) {
   return prisma.project.findFirst({
     where: { id: projectId, ...getProjectWhere(userId) },
     select: { id: true, uniqueIdentifier: true },
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "projectId is required" }, { status: 400 });
   }
   const [project, templates, sections] = await Promise.all([
-    accessibleProject(session.userId, projectId),
+    accessibleProject(session.userId as UserId, projectId as ProjectId),
     prisma.taskTemplate.findMany({
       where: { projectId },
       orderBy: { updatedAt: "desc" },
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
       },
     }),
     prisma.section.findMany({
-      where: taskTemplateSectionWhere(projectId),
+      where: taskTemplateSectionWhere(projectId as ProjectId),
       orderBy: { ranking: "asc" },
       select: { id: true, section_title: true, isDone: true },
     }),
@@ -79,7 +79,10 @@ export async function POST(request: NextRequest) {
   if (!session) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
-  const body = await request.json().catch(() => null);
+  const body = await request.json().catch((error: unknown) => {
+    console.warn("[task-templates] invalid POST JSON body", { errorName: error instanceof Error ? error.name : "unknown" });
+    return null;
+  });
   const parsed = taskTemplateSaveSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ success: false, error: "taskId is required" }, { status: 400 });
@@ -121,7 +124,10 @@ export async function DELETE(request: NextRequest) {
   if (!session) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
-  const body = await request.json().catch(() => null);
+  const body = await request.json().catch((error: unknown) => {
+    console.warn("[task-templates] invalid DELETE JSON body", { errorName: error instanceof Error ? error.name : "unknown" });
+    return null;
+  });
   const parsed = taskTemplateDeleteSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ success: false, error: "templateId is required" }, { status: 400 });

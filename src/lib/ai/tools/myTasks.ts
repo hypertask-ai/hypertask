@@ -4,6 +4,7 @@ import { MY_TASKS_MAX_LIMIT, MY_TASKS_DEFAULT_LIMIT, getMyTasksSummary } from "@
 import { withToolErrors } from "@/lib/ai/tools/execution";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
 
+import type { ProjectId, UserId } from "@/lib/ids";
 import type { ToolContext } from "./context";
 
 export function createMyTasksTool(context: ToolContext) {
@@ -35,8 +36,8 @@ export function createMyTasksTool(context: ToolContext) {
         sendStatus("hypertask_my_tasks");
         return sanitizeForJson(
           await getMyTasksSummary({
-            userId: user.id,
-            projectId: input.project_id ?? null,
+            userId: user.id as UserId,
+            projectId: input.project_id as ProjectId | null | undefined ?? null,
             overdueOnly: input.overdue_only,
             includeTasks: input.include_tasks,
             limit: input.limit,

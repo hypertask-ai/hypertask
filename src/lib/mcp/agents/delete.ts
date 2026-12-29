@@ -4,6 +4,7 @@ import {
 } from '@/lib/mcp/auth'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { hasManagementWritePermission } from '@/lib/mcp/managementPermissions'
+import type { AgentId, UserId } from '@/lib/ids'
 import prisma from '@/lib/prisma'
 import { clearAgentRuntimeSnapshot } from '@/lib/agents/runtimeState'
 import { NextRequest, NextResponse } from 'next/server'
@@ -73,8 +74,8 @@ export async function handleDeleteAgentRequest(
 
   const deletedAgent = await deleteOwnedAgent(
     prisma as unknown as AgentManagementDatabase,
-    ctx.user.id,
-    agentId,
+    ctx.user.id as UserId,
+    agentId as AgentId,
     clearAgentRuntimeSnapshot
   )
   if (!deletedAgent) {

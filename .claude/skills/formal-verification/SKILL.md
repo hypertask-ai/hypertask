@@ -31,7 +31,7 @@ Read every result, pass or fail, with the pstack `/statechart` skill. It turns e
 | seat-billing | `verification/formal/seat-billing/SeatBilling.tla` | `src/lib/syncSeatBilling.ts`, `src/lib/seatBillingLock.ts` | this branch |
 | webhook-retry | `verification/formal/webhook-retry/BoardWebhook.tla` | `src/lib/mcp/webhooks/outboxDelivery.ts`, `src/lib/mcp/webhooks/queue.ts`, `src/lib/mcp/webhooks/events.ts` | HTPR-9466 |
 | chat-send-queue | `verification/formal/chat-send-queue/ChatSendQueue.tla` | `src/lib/aiChat/sessionMessageQueue.ts`, `src/lib/aiChat/queuedMessageOrder.ts`, `src/hooks/MultiPages/AIChat/aiChatSend.ts`, `src/hooks/MultiPages/AIChat/useAiChatSessions.ts`, `src/app/api/ai-chat/add-message/route.ts`, `src/app/api/mcp/chat/pending/route.ts` | HTPR-9617 |
-| code-mode-sandbox | `verification/formal/code-mode-sandbox/CodeModeSandbox.tla` | `src/lib/mcp-server/code-mode.ts`, `src/lib/mcp-server/code-sandbox.ts`, `src/lib/mcp-server/code-sandbox-host.ts`, `src/lib/mcp-server/code-sandbox-worker.ts` | HTPR-10657 |
+| code-mode-sandbox | `verification/formal/code-mode-sandbox/CodeModeSandbox.tla` | `src/lib/mcp-server/code-mode.ts`, `src/lib/mcp-server/code-sandbox.ts`, `src/lib/mcp-server/code-sandbox-host.ts`, `src/lib/mcp-server/code-sandbox-worker.ts` | HTPR-11255 |
 
 ### seat-billing
 
@@ -49,6 +49,7 @@ Each model action stands for one call in the code:
 | `Replayed`, `ReplayDone` | `settleSeatBillingWrite`: replay before reading, with the same idempotency key; discard replaced subscriptions/items and definitive rejections |
 | `EditSeats` | the mutation callback `mutateAndSyncSeatBilling` runs while the lease is held |
 | `ReadDesired` | `adapter.resolveQuantity`, which is `resolveSeatQuantity` |
+| `ReadFailed` | `resolveSeatQuantity` throwing on a database error: the run reports `Error` and releases the lease without a write |
 | `ReadItem` | `retrieveCurrentSubscriptionItem`, a live `stripe.subscriptionItems.retrieve` |
 | `NoWrite`, `Write` | the quantity and `!exact` guards, then `ledger.begin` and `settleSeatBillingWrite` |
 | `Landed`, `Answered`, `TimedOut` | the Stripe call: the write is applied, the response arrives, or the 15 second timeout fires while the request stays in flight |
@@ -164,6 +165,7 @@ Bounds: two messages in one chat, a second chat that holds none, one send at a t
 | `NoPostDeadlineDispatch` | holds | No queued call starts once the deadline passed or the sandbox tore down. |
 | `ReadOnlyScope` | holds | A `hypertask_code_query` script never starts a write action. |
 | `JournalComplete` | holds | Every started call is listed in `calls`, whether the script returned, failed or timed out. |
+| `PerCallerConcurrencyBound`, `SlotsCoverRunning` | holds | A caller never runs more than two scripts across all servers, and every running script holds a shared slot. |
 
 | Action | Code |
 |---|---|
@@ -172,12 +174,14 @@ Bounds: two messages in one chat, a second chat that holds none, one send at a t
 | `Refuse` | the `call` callback in `code-mode.ts` throwing on a Code Mode name, a name missing from `catalog`, or a non-read in query mode; the code also lists refused calls in `calls`, which the model leaves out |
 | `Dispatch`, `Complete` | `executeToolResult` starting the tool, then its result returning; the guard, the lookup and the start run in one synchronous turn |
 | `DeadlinePasses`, `TearDown` | `Date.now()` reaching `deadline`; the outer `finally` setting `active = false` and terminating the worker on any exit, the CPU budget included |
+| `Admit`, `Release` | `withScriptSlot`: the atomic Redis claim in `claimSharedSlot`, then `releaseSharedSlot` in `finally` |
+| `Crash`, `SlotExpires` | a server dying with its slot still held, then `SCRIPT_SLOT_TTL_MS` passing; the 60 second TTL outlasts the 5 second script limit, so a live script never loses its slot |
 
 `CodeModeSandbox.cfg` runs the code as it is, in both script modes. `PlannedQueryMode.cfg` and `PlannedCallerCap.cfg` now describe shipped code too: they check four parallel reads (`startWaitingCalls`) and two scripts per caller (`withScriptSlot`) with larger bounds. `BugNoRecursionOrDeadlineGuard.cfg` turns off three constants at once: `CatalogExcludesCode` (the line that builds `catalog` without the Code Mode tools), `RejectCodeNames` (the explicit recursion throw) and `DeadlineGuard` (both deadline checks). Recursion then reaches `hypertask_code_search` by `Submit`, `Dispatch`; a call queued before the deadline starts after it by `Submit`, `DeadlinePasses`, `Dispatch`. Either recursion guard alone keeps `NoRecursiveCodeMode`.
 
 Two mutations of a copy prove the other properties can fail: chaining every call regardless of `maxCalls` breaks `CallsWithinCap` on the third `Dispatch`; a lookup that also finds hidden and foreign tools breaks `CallerScopeOnly` by `Submit`, `Dispatch`.
 
-Bounds: one read and one write caller tool, two Code Mode tools, one hidden and one foreign tool, `maxCalls` 2 and 3 submissions, one call in flight at a time in execute and up to four in query. The script may submit, throw or finish at any step while `active`. Not covered: QuickJS isolation itself, memory, stack and JSON size limits, result delivery back into the context, flag or permission changes after the catalog snapshot, and rollback of in-flight writes.
+Bounds: one read and one write caller tool, two Code Mode tools, one hidden and one foreign tool, `maxCalls` 2 and 3 submissions, one call in flight at a time in execute and up to four in query. The script may submit, throw or finish at any step while `active`. Not covered: the Redis-down fallback, where the cap counts per server, QuickJS isolation itself, memory, stack and JSON size limits, result delivery back into the context, flag or permission changes after the catalog snapshot, and rollback of in-flight writes.
 
 ## When a covered file changes
 

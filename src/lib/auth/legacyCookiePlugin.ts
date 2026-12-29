@@ -130,7 +130,7 @@ async function setLegacyCookiesForUser(ctx: LegacyCookieCtx, userId: UserId | nu
 
 export async function endSessionsBeforeEmailProof(userId: UserId | number, currentToken: string): Promise<void> {
   if (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userId)) {
-    const ended = await endAllSessionsForUser(userId, { exceptBetterAuthToken: currentToken })
+    const ended = await endAllSessionsForUser(userId as UserId, { exceptBetterAuthToken: currentToken })
     if (!ended) console.error('Email sign-in could not end the earlier sessions for user', userId)
   }
 }
@@ -178,7 +178,7 @@ export function legacyCookiePlugin() {
 
           if (
             (await isFeatureEnabled(HTPR_11119_END_UNPROVEN_SESSIONS_FLAG, userId)) &&
-            (await unverifiedEmailAccount(userId)) !== 'allowed'
+            (await unverifiedEmailAccount(userId as UserId)) !== 'allowed'
           ) {
             throw APIError.fromStatus('FORBIDDEN', {
               message: 'Please confirm your email first',
@@ -214,7 +214,7 @@ export function legacyCookiePlugin() {
             const newSession = ctx.context.newSession
             if (!newSession) return
 
-            const userId = Number(newSession.user.id)
+            const userId = Number(newSession.user.id) as UserId
             if (!Number.isFinite(userId)) return
 
             if (ctx.request && newlyProvenEmailRequests.delete(ctx.request)) {

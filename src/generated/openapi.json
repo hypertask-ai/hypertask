@@ -234,8 +234,8 @@
                         },
                         {
                           "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "minimum": -2147483648,
+                          "maximum": 2147483647
                         }
                       ]
                     },
@@ -278,7 +278,8 @@
             "in": "query",
             "description": "Maximum number of items to return",
             "schema": {
-              "type": "integer"
+              "type": "integer",
+              "maximum": 100
             },
             "example": 20
           },
@@ -409,7 +410,8 @@
                   "display_name": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 60
+                    "maxLength": 60,
+                    "description": "Name shown for the agent"
                   },
                   "project_ids": {
                     "maxItems": 100,
@@ -417,8 +419,9 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    }
+                      "maximum": 2147483647
+                    },
+                    "description": "IDs of the boards the agent can access"
                   },
                   "role": {
                     "type": "string",
@@ -426,7 +429,8 @@
                       "read",
                       "write",
                       "admin"
-                    ]
+                    ],
+                    "description": "Access level granted to the agent"
                   }
                 },
                 "required": [
@@ -879,7 +883,8 @@
                   "name": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 32
+                    "maxLength": 32,
+                    "description": "Name that identifies the key"
                   },
                   "scope": {
                     "default": "management",
@@ -888,17 +893,20 @@
                       "management",
                       "usage",
                       "full"
-                    ]
+                    ],
+                    "description": "What the key can access. Defaults to management."
                   },
                   "expiresInDays": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 365
+                    "maximum": 365,
+                    "description": "Days until the key expires"
                   },
                   "teamId": {
                     "type": "string",
                     "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "ID of the team the key belongs to"
                   }
                 },
                 "required": [
@@ -1010,7 +1018,8 @@
                 "properties": {
                   "keyId": {
                     "type": "string",
-                    "pattern": "^\\d+$"
+                    "pattern": "^\\d+$",
+                    "description": "Numeric ID of the key to revoke, as a string"
                   }
                 },
                 "required": [
@@ -1175,32 +1184,38 @@
                         "teamId": {
                           "type": "string",
                           "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "description": "ID of the team; required without teamIdPrefix"
                         },
                         "teamIdPrefix": {
                           "type": "string",
-                          "pattern": "^[0-9a-f-]{8,36}$"
+                          "pattern": "^[0-9a-f-]{8,36}$",
+                          "description": "Start of the team ID; requires ownerEmail"
                         },
                         "ownerEmail": {
                           "type": "string",
                           "format": "email",
-                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                          "description": "Email of the team owner, used to confirm the team"
                         },
                         "apiKey": {
                           "type": "string",
                           "minLength": 8,
                           "format": "starts_with",
-                          "pattern": "^vck_.*"
+                          "pattern": "^vck_.*",
+                          "description": "Gateway API key, starting with vck_"
                         }
                       },
                       "required": [
                         "apiKey"
                       ]
-                    }
+                    },
+                    "description": "Teams to provision, each with its gateway key"
                   },
                   "removeMatchingLegacyRows": {
                     "default": true,
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Remove older stored copies of the same key. Defaults to true."
                   }
                 },
                 "required": [
@@ -1310,7 +1325,8 @@
                     "default": 30,
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 365
+                    "maximum": 365,
+                    "description": "Days until the token expires. Defaults to 30."
                   }
                 },
                 "additionalProperties": false
@@ -1424,11 +1440,13 @@
                   "token": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 8192
+                    "maxLength": 8192,
+                    "description": "Token to revoke"
                   },
                   "revoke_all": {
                     "type": "boolean",
-                    "const": true
+                    "const": true,
+                    "description": "Send true to revoke every token"
                   }
                 },
                 "additionalProperties": false
@@ -1598,8 +1616,8 @@
                         },
                         {
                           "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "minimum": -2147483648,
+                          "maximum": 2147483647
                         }
                       ]
                     },
@@ -1642,7 +1660,8 @@
             "in": "query",
             "description": "Maximum number of items to return",
             "schema": {
-              "type": "integer"
+              "type": "integer",
+              "maximum": 100
             },
             "example": 20
           },
@@ -1768,7 +1787,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -1878,12 +1897,14 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "ID of the board the agent needs"
                   },
                   "reason": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 1000
+                    "maxLength": 1000,
+                    "description": "Why the agent needs access to the board"
                   }
                 },
                 "required": [
@@ -2149,7 +2170,8 @@
                   "display_name": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 60
+                    "maxLength": 60,
+                    "description": "Name shown for the agent"
                   },
                   "project_ids": {
                     "maxItems": 100,
@@ -2157,8 +2179,9 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    }
+                      "maximum": 2147483647
+                    },
+                    "description": "IDs of the boards the agent can access"
                   },
                   "role": {
                     "type": "string",
@@ -2166,7 +2189,8 @@
                       "read",
                       "write",
                       "admin"
-                    ]
+                    ],
+                    "description": "Access level granted to the agent"
                   }
                 },
                 "required": [
@@ -2372,7 +2396,8 @@
                 "properties": {
                   "agent_id": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "ID of the agent to change"
                   }
                 },
                 "required": [
@@ -2473,7 +2498,8 @@
                 "properties": {
                   "agent_id": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "ID of the agent to change"
                   }
                 },
                 "required": [
@@ -2761,11 +2787,21 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "type": {},
-                  "text": {},
-                  "link": {},
-                  "options": {},
-                  "replyToMessageId": {}
+                  "type": {
+                    "description": "Kind of activity, such as thought, action or response"
+                  },
+                  "text": {
+                    "description": "What the agent did, thought or asked"
+                  },
+                  "link": {
+                    "description": "HTTP(S) URL to open; only valid for action activities"
+                  },
+                  "options": {
+                    "description": "Choices offered to the person; required for elicitation activities"
+                  },
+                  "replyToMessageId": {
+                    "description": "Message being answered; only valid for response activities"
+                  }
                 },
                 "additionalProperties": {}
               },
@@ -2893,7 +2929,8 @@
                 "type": "object",
                 "properties": {
                   "value": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Value of the option the person selected"
                   }
                 },
                 "required": [
@@ -3113,16 +3150,36 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "sequence": {},
-                  "worker_id": {},
-                  "runtime": {},
-                  "model": {},
-                  "scope_label": {},
-                  "cadence_seconds": {},
-                  "last_progress_at": {},
-                  "queue": {},
-                  "processed_tickets": {},
-                  "source_sections": {}
+                  "sequence": {
+                    "description": "Positive number that increases with every heartbeat"
+                  },
+                  "worker_id": {
+                    "description": "Identifier of the worker process"
+                  },
+                  "runtime": {
+                    "description": "Name of the runtime the agent uses"
+                  },
+                  "model": {
+                    "description": "Name of the AI model the agent uses"
+                  },
+                  "scope_label": {
+                    "description": "Short label for the work the agent covers"
+                  },
+                  "cadence_seconds": {
+                    "description": "Seconds between heartbeats, kept between 10 and 3600"
+                  },
+                  "last_progress_at": {
+                    "description": "ISO 8601 time of the last real progress"
+                  },
+                  "queue": {
+                    "description": "Up to 50 tickets the agent is running or waiting on"
+                  },
+                  "processed_tickets": {
+                    "description": "Up to 50 tickets the agent recently finished"
+                  },
+                  "source_sections": {
+                    "description": "Up to 20 board sections the agent takes work from"
+                  }
                 },
                 "additionalProperties": {}
               },
@@ -3230,11 +3287,13 @@
                   "taskId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task the run works on"
                   },
                   "source": {
                     "type": "string",
-                    "const": "runtime"
+                    "const": "runtime",
+                    "description": "Origin of the run; always runtime"
                   },
                   "title": {
                     "anyOf": [
@@ -3246,31 +3305,34 @@
                       {
                         "type": "null"
                       }
-                    ]
+                    ],
+                    "description": "Title of the run"
                   },
                   "projectId": {
                     "anyOf": [
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
                       }
-                    ]
+                    ],
+                    "description": "Numeric ID of the task's board"
                   },
                   "boardNumber": {
                     "anyOf": [
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
                       }
-                    ]
+                    ],
+                    "description": "Number of the task within its board"
                   }
                 },
                 "required": [
@@ -3373,7 +3435,8 @@
                   "display_name": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 60
+                    "maxLength": 60,
+                    "description": "Name shown for the agent"
                   },
                   "picture": {
                     "type": "object",
@@ -3385,7 +3448,8 @@
                           "image/jpeg",
                           "image/gif",
                           "image/webp"
-                        ]
+                        ],
+                        "description": "Image format of the picture"
                       },
                       "data": {
                         "type": "string",
@@ -3395,10 +3459,12 @@
                     "required": [
                       "content_type",
                       "data"
-                    ]
+                    ],
+                    "description": "New profile picture for the agent"
                   },
                   "archived": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "True archives the agent, false restores it"
                   },
                   "revoked": {
                     "description": "Send false to switch the agent back on",
@@ -3418,16 +3484,18 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    }
+                      "maximum": 2147483647
+                    },
+                    "description": "IDs of boards to give the agent access to"
                   },
                   "remove_project_ids": {
                     "type": "array",
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    }
+                      "maximum": 2147483647
+                    },
+                    "description": "IDs of boards to remove from the agent"
                   }
                 }
               },
@@ -3714,16 +3782,19 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "ID of the board that gives the text context"
                   },
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "ID of the task that gives the text context"
                   },
                   "text": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Text to improve"
                   },
                   "command": {
                     "default": "ImproveReadability",
@@ -3744,7 +3815,8 @@
                         "type": "string",
                         "pattern": "^Translate:[A-Za-z][A-Za-z -]{0,39}$"
                       }
-                    ]
+                    ],
+                    "description": "Edit to apply to the text. Defaults to ImproveReadability."
                   }
                 },
                 "required": [
@@ -4003,7 +4075,8 @@
             "in": "query",
             "description": "Maximum number of items to return",
             "schema": {
-              "type": "integer"
+              "type": "integer",
+              "maximum": 100
             },
             "example": 20
           },
@@ -4012,7 +4085,8 @@
             "in": "query",
             "description": "Number of items to skip before the first result",
             "schema": {
-              "type": "integer"
+              "type": "integer",
+              "maximum": 10000
             },
             "example": 0
           },
@@ -4138,24 +4212,27 @@
                   "id": {
                     "type": "string",
                     "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                    "description": "UUID you choose for the new session"
                   },
                   "title": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 120
+                    "maxLength": 120,
+                    "description": "Title of the session"
                   },
                   "project_id": {
                     "anyOf": [
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
                       }
-                    ]
+                    ],
+                    "description": "ID of the board to link to the session"
                   }
                 },
                 "required": [
@@ -4269,7 +4346,8 @@
                   "title": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 120
+                    "maxLength": 120,
+                    "description": "New title of the session"
                   }
                 },
                 "required": [
@@ -4447,11 +4525,13 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "prompt": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "What the AI should write"
                   },
                   "mode": {
                     "default": "task_writer",
@@ -4459,28 +4539,33 @@
                     "enum": [
                       "task_writer",
                       "write_with_ai"
-                    ]
+                    ],
+                    "description": "Writing mode. Defaults to task_writer."
                   },
                   "task_ids": {
                     "default": [],
                     "type": "array",
                     "items": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    }
+                      "exclusiveMinimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "description": "IDs of tasks to use as context"
                   },
                   "task_title": {
                     "default": "",
-                    "type": "string"
+                    "type": "string",
+                    "description": "Current task title to work from"
                   },
                   "task_description": {
                     "default": "",
-                    "type": "string"
+                    "type": "string",
+                    "description": "Current task description to work from"
                   },
                   "custom_instructions": {
                     "default": "",
-                    "type": "string"
+                    "type": "string",
+                    "description": "Extra writing instructions for this request"
                   }
                 },
                 "required": [
@@ -4640,7 +4725,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -4772,23 +4857,27 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task"
                   },
                   "ticket_number": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 50,
-                    "pattern": "^[a-zA-Z0-9_-]+$"
+                    "pattern": "^[a-zA-Z0-9_-]+$",
+                    "description": "Ticket number such as DEMO-42"
                   },
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Number of the task within its board, used with project_id"
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "intent": {
                     "description": "assign: idempotent add — assigns if not already assigned; if already assigned, no-op. unassign: remove this user from assignees.",
@@ -4802,7 +4891,7 @@
                     "description": "User ID to assign or unassign (use intent: unassign to remove).",
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "agent_id": {
                     "description": "Agent owner only: assign or unassign one of your own agents to the task, no user_id needed. Mirrors the REST agent_id field.",
@@ -4919,11 +5008,13 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Progress text to show in the chat, up to 2,000 characters"
                   },
                   "clientMessageId": {
                     "type": "string",
-                    "pattern": "^[A-Za-z0-9_-]{8,64}$"
+                    "pattern": "^[A-Za-z0-9_-]{8,64}$",
+                    "description": "Unique ID you choose for this activity, 8 to 64 characters"
                   }
                 },
                 "required": [
@@ -5481,13 +5572,16 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Text of the message"
                   },
                   "replyToMessageId": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "ID of the message this one replies to"
                   },
                   "ticketNumber": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Ticket number the message is about, such as DEMO-42"
                   }
                 }
               },
@@ -5701,12 +5795,16 @@
                   "text": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 8000
+                    "maxLength": 8000,
+                    "description": "Text of the message"
                   },
                   "replyToMessageId": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "ID of the message this one replies to"
                   },
-                  "proposal": {}
+                  "proposal": {
+                    "description": "Ticket proposal to show with the message"
+                  }
                 },
                 "required": [
                   "text"
@@ -5815,21 +5913,25 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 60,
-                    "pattern": "^[a-z0-9-]+(?: [a-z0-9-]+){0,2}(?![\\s\\S])"
+                    "pattern": "^[a-z0-9-]+(?: [a-z0-9-]+){0,2}(?![\\s\\S])",
+                    "description": "CLI command that failed"
                   },
                   "error": {
                     "type": "string",
-                    "pattern": "^[A-Za-z][A-Za-z0-9]{0,63}(?![\\s\\S])"
+                    "pattern": "^[A-Za-z][A-Za-z0-9]{0,63}(?![\\s\\S])",
+                    "description": "Error name or code, without user data"
                   },
                   "status": {
                     "type": "integer",
                     "minimum": 100,
-                    "maximum": 599
+                    "maximum": 599,
+                    "description": "HTTP status code the CLI received"
                   },
                   "version": {
                     "type": "string",
                     "maxLength": 32,
-                    "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?(?![\\s\\S])"
+                    "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?(?![\\s\\S])",
+                    "description": "Version of the CLI"
                   },
                   "os": {
                     "type": "string",
@@ -5838,7 +5940,8 @@
                       "macos",
                       "windows",
                       "other"
-                    ]
+                    ],
+                    "description": "Operating system the CLI ran on"
                   }
                 },
                 "required": [
@@ -5981,8 +6084,8 @@
                         },
                         {
                           "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "minimum": -2147483648,
+                          "maximum": 2147483647
                         }
                       ]
                     },
@@ -6047,7 +6150,7 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 0
           },
@@ -6058,7 +6161,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -6102,7 +6205,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -6125,7 +6228,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -6257,23 +6360,27 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task"
                   },
                   "ticket_number": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 50,
-                    "pattern": "^[a-zA-Z0-9_-]+$"
+                    "pattern": "^[a-zA-Z0-9_-]+$",
+                    "description": "Ticket number such as DEMO-42"
                   },
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Number of the task within its board, used with project_id"
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "text": {
                     "type": "string",
@@ -6290,7 +6397,8 @@
                     ]
                   },
                   "inline_images": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Images embed inline by default; false keeps them as attachments"
                   },
                   "mentions": {
                     "description": "One display name or user id (\"Mohsin\" or \"193\") per @Name in the text; each becomes a real mention that notifies that board member. An unknown or ambiguous name is refused and nothing posts. { user_id, display_name } also works. List names with list_project_members.",
@@ -6308,11 +6416,13 @@
                             "user_id": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 2147483647,
+                              "description": "Numeric ID of the mentioned user"
                             },
                             "display_name": {
                               "type": "string",
-                              "minLength": 1
+                              "minLength": 1,
+                              "description": "Mentioned person's name as written in the text"
                             }
                           },
                           "required": [
@@ -6340,13 +6450,13 @@
                     "description": "For agent replies, the comment ID that invoked the agent. This routes the answer to the requester's Important inbox.",
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "reply_to_invocation_id": {
                     "description": "For agent replies to a mention in a task description: the Mentioned notification ID. Routes the answer to the requester's Important inbox.",
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "attachments": {
                     "description": "Files to attach after the operation succeeds. Each file needs filename, content_type, and exactly one of data (base64 bytes; 3145728 decoded bytes total) or url (HTTP(S), for files up to 15 MB).",
@@ -6359,12 +6469,14 @@
                         "filename": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 255
+                          "maxLength": 255,
+                          "description": "File name with extension, without a path"
                         },
                         "content_type": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 128
+                          "maxLength": 128,
+                          "description": "MIME type of the file"
                         },
                         "data": {
                           "description": "Base64-encoded raw file bytes (not data URLs)",
@@ -6637,7 +6749,8 @@
                   "text": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 5000
+                    "maxLength": 5000,
+                    "description": "New comment text"
                   },
                   "content_type": {
                     "description": "Input format for text. Defaults to HTML.",
@@ -6648,7 +6761,8 @@
                     ]
                   },
                   "inline_images": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Images embed inline by default; false keeps them as attachments"
                   },
                   "mentions": {
                     "description": "One display name or user id (\"Mohsin\" or \"193\") per @Name in the text; each becomes a real mention that notifies that board member. An unknown or ambiguous name is refused and nothing posts. { user_id, display_name } also works. List names with list_project_members.",
@@ -6666,11 +6780,13 @@
                             "user_id": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 2147483647,
+                              "description": "Numeric ID of the mentioned user"
                             },
                             "display_name": {
                               "type": "string",
-                              "minLength": 1
+                              "minLength": 1,
+                              "description": "Mentioned person's name as written in the text"
                             }
                           },
                           "required": [
@@ -6991,7 +7107,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           }
@@ -7099,11 +7215,13 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "name": {
                     "type": "string",
-                    "pattern": "\\S"
+                    "pattern": "\\S",
+                    "description": "Name of the custom field"
                   },
                   "type": {
                     "type": "string",
@@ -7112,7 +7230,8 @@
                       "Text",
                       "Select",
                       "Date"
-                    ]
+                    ],
+                    "description": "Kind of value the field holds"
                   },
                   "options": {
                     "type": "array",
@@ -7121,21 +7240,25 @@
                       "properties": {
                         "id": {
                           "type": "string",
-                          "pattern": "\\S"
+                          "pattern": "\\S",
+                          "description": "Unique ID of the choice"
                         },
                         "label": {
                           "type": "string",
-                          "pattern": "\\S"
+                          "pattern": "\\S",
+                          "description": "Text shown for the choice"
                         },
                         "color": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "Color of the choice"
                         }
                       },
                       "required": [
                         "id",
                         "label"
                       ]
-                    }
+                    },
+                    "description": "Choices for a Select field"
                   }
                 },
                 "required": [
@@ -7248,7 +7371,7 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991,
+                    "maximum": 2147483647,
                     "description": "Numeric ID of the task that receives the field value."
                   },
                   "field_id": {
@@ -7499,7 +7622,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -7524,7 +7647,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -7547,7 +7670,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -7660,12 +7783,13 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
                       }
-                    ]
+                    ],
+                    "description": "Numeric ID of the task"
                   },
                   "ticket_number": {
                     "anyOf": [
@@ -7676,36 +7800,40 @@
                       {
                         "type": "null"
                       }
-                    ]
+                    ],
+                    "description": "Ticket number such as DEMO-42"
                   },
                   "project_id": {
                     "anyOf": [
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
                       }
-                    ]
+                    ],
+                    "description": "Numeric ID of the board"
                   },
                   "unique_index": {
                     "anyOf": [
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
                       }
-                    ]
+                    ],
+                    "description": "Number of the task within its board, used with project_id"
                   },
                   "question": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 2000
+                    "maxLength": 2000,
+                    "description": "Question the person needs to answer"
                   },
                   "options": {
                     "description": "Distinct choices for the human. Required for create.",
@@ -7940,17 +8068,20 @@
                     "enum": [
                       "answer",
                       "cancel"
-                    ]
+                    ],
+                    "description": "Whether to answer or cancel the decision"
                   },
                   "selected_option": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Chosen option; required when action is answer"
                   },
                   "note": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "description": "Note saved with the answer"
                   }
                 },
                 "required": [
@@ -8060,7 +8191,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -8071,7 +8202,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -8094,7 +8225,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -8199,31 +8330,37 @@
                     "enum": [
                       "comment",
                       "description"
-                    ]
+                    ],
+                    "description": "Whether the draft is a comment or a task description"
                   },
                   "text": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Text of the draft comment or description"
                   },
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task"
                   },
                   "ticket_number": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 50,
-                    "pattern": "^[a-zA-Z0-9_-]+$"
+                    "pattern": "^[a-zA-Z0-9_-]+$",
+                    "description": "Ticket number such as DEMO-42"
                   },
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Number of the task within its board, used with project_id"
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   }
                 },
                 "required": [
@@ -8396,7 +8533,8 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "New draft content"
                   }
                 },
                 "required": [
@@ -8831,7 +8969,8 @@
                       "cli",
                       "api",
                       "agent"
-                    ]
+                    ],
+                    "description": "Where the problem happened"
                   },
                   "kind": {
                     "description": "What the reporter saw: bug, friction, missing or idea. Our own team's agents only; kept on the ticket.",
@@ -8846,11 +8985,13 @@
                   "client": {
                     "type": "string",
                     "maxLength": 40,
-                    "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"
+                    "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$",
+                    "description": "Short name of the client that sent the feedback"
                   },
                   "tool": {
                     "type": "string",
-                    "pattern": "^[a-z0-9_.:\\/-]{1,80}$"
+                    "pattern": "^[a-z0-9_.:\\/-]{1,80}$",
+                    "description": "Tool, command or endpoint the feedback is about"
                   },
                   "status": {
                     "description": "HTTP status code (100 to 599)",
@@ -8861,7 +9002,8 @@
                   "errorCode": {
                     "type": "string",
                     "maxLength": 40,
-                    "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"
+                    "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$",
+                    "description": "Error code the caller received"
                   },
                   "category": {
                     "default": "other",
@@ -8980,8 +9122,8 @@
           "500": {
             "$ref": "#/components/responses/InternalServerError"
           },
-          "503": {
-            "description": "The feedback could not be filed right now. Send it again later.",
+          "default": {
+            "description": "The feedback could not be filed right now, reported with status 503. Send it again later.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9112,7 +9254,8 @@
                 "type": "object",
                 "properties": {
                   "key": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Key of the feature flag"
                   },
                   "mode": {
                     "type": "string",
@@ -9121,41 +9264,49 @@
                       "OWNER_AND_QA",
                       "EVERYONE",
                       "OFF"
-                    ]
+                    ],
+                    "description": "Audience the flag is switched to"
                   },
                   "reason": {
                     "type": "string",
-                    "maxLength": 500
+                    "maxLength": 500,
+                    "description": "Why the flag changes"
                   },
                   "failure": {
                     "type": "string",
-                    "maxLength": 300
+                    "maxLength": 300,
+                    "description": "Reason or URL for a failed live check"
                   },
                   "qaPass": {
                     "type": "string",
-                    "maxLength": 500
+                    "maxLength": 500,
+                    "description": "Evidence that live QA passed"
                   },
                   "ownerRequest": {
                     "type": "object",
                     "properties": {
                       "source": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Where the owner made the request"
                       },
                       "quote": {
                         "type": "string",
-                        "maxLength": 1000
+                        "maxLength": 1000,
+                        "description": "Owner's exact words"
                       },
                       "requestedAt": {
                         "type": "string",
                         "format": "date-time",
-                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "ISO 8601 time of the request, with offset"
                       }
                     },
                     "required": [
                       "source",
                       "quote",
                       "requestedAt"
-                    ]
+                    ],
+                    "description": "Record of the owner's direct request"
                   }
                 },
                 "required": [
@@ -9261,25 +9412,31 @@
                 "type": "object",
                 "properties": {
                   "key": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Key of the feature flag"
                   },
                   "mode": {
                     "type": "string",
-                    "const": "EVERYONE"
+                    "const": "EVERYONE",
+                    "description": "Audience under review; always EVERYONE"
                   },
                   "aiReviewUrl": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "URL of the AI review"
                   },
                   "independentReview": {
                     "type": "string",
-                    "maxLength": 300
+                    "maxLength": 300,
+                    "description": "Outcome of the independent review"
                   },
                   "liveQaUrl": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "URL of the live QA evidence"
                   },
                   "inboxCycle": {
                     "type": "string",
-                    "const": "passed"
+                    "const": "passed",
+                    "description": "Result of the inbox cycle check; always passed"
                   }
                 },
                 "required": [
@@ -9775,8 +9932,9 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    }
+                      "maximum": 2147483647
+                    },
+                    "description": "IDs of the inbox notifications to change"
                   }
                 },
                 "required": [
@@ -9909,7 +10067,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           }
@@ -10035,7 +10193,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -10055,9 +10213,19 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "description": "ID of the user to match",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d+$"
+            },
+            "example": "7"
           },
           {
             "name": "waiting_on",
@@ -10248,28 +10416,32 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task"
                   },
                   "ticket_number": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 50,
-                    "pattern": "^[a-zA-Z0-9_-]+$"
+                    "pattern": "^[a-zA-Z0-9_-]+$",
+                    "description": "Ticket number such as DEMO-42"
                   },
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Number of the task within its board, used with project_id"
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "user_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991,
+                    "maximum": 2147483647,
                     "description": "The project member whose inbox receives the task. Required."
                   }
                 },
@@ -10380,8 +10552,9 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    }
+                      "maximum": 2147483647
+                    },
+                    "description": "IDs of the inbox notifications to change"
                   }
                 },
                 "required": [
@@ -10483,8 +10656,9 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    }
+                      "maximum": 2147483647
+                    },
+                    "description": "IDs of the inbox notifications to change"
                   }
                 },
                 "required": [
@@ -10589,23 +10763,31 @@
                       "release",
                       "handoff",
                       "status"
-                    ]
+                    ],
+                    "description": "Lease operation to run"
                   },
                   "operationId": {
                     "type": "string",
-                    "pattern": "^[A-Za-z0-9_-]{16,64}$"
+                    "pattern": "^[A-Za-z0-9_-]{16,64}$",
+                    "description": "Unique ID that makes a retry safe"
                   },
                   "session": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Name of the session that holds the lease"
                   },
                   "grant": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Secret grant that proves lease ownership"
                   },
                   "grantHash": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "SHA-256 hash of the grant, as 64 hex characters"
                   },
                   "ttlMinutes": {
-                    "type": "number"
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 240,
+                    "description": "Lease length in minutes, 1 to 240; required for take"
                   }
                 },
                 "required": [
@@ -10715,28 +10897,30 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 100
                       }
-                    ]
+                    ],
+                    "description": "Alias of page_id"
                   },
                   "page_id": {
                     "anyOf": [
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 100
                       }
-                    ]
+                    ],
+                    "description": "Numeric ID or public ID of the page"
                   }
                 }
               },
@@ -10829,43 +11013,51 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task"
                   },
                   "ticket_number": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 50,
-                    "pattern": "^[a-zA-Z0-9_-]+$"
+                    "pattern": "^[a-zA-Z0-9_-]+$",
+                    "description": "Ticket number such as DEMO-42"
                   },
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Number of the task within its board, used with project_id"
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "title": {
                     "type": "string",
-                    "maxLength": 500
+                    "maxLength": 500,
+                    "description": "Title of the page"
                   },
                   "content": {
                     "type": "string",
-                    "maxLength": 100000
+                    "maxLength": 100000,
+                    "description": "Page content in the format set by content_type"
                   },
                   "content_type": {
                     "type": "string",
                     "enum": [
                       "markdown",
                       "html"
-                    ]
+                    ],
+                    "description": "Format of the submitted content"
                   },
                   "parent_page_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "ID of the page to nest this page under"
                   }
                 },
                 "required": [
@@ -10985,7 +11177,7 @@
                 {
                   "type": "integer",
                   "exclusiveMinimum": 0,
-                  "maximum": 9007199254740991
+                  "maximum": 2147483647
                 },
                 {
                   "type": "string",
@@ -11005,7 +11197,7 @@
                 {
                   "type": "integer",
                   "exclusiveMinimum": 0,
-                  "maximum": 9007199254740991
+                  "maximum": 2147483647
                 },
                 {
                   "type": "string",
@@ -11099,7 +11291,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -11110,7 +11302,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -11133,7 +11325,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -11225,38 +11417,40 @@
                 "type": "object",
                 "properties": {
                   "version_id": {
-                    "description": "Required when action is restore.",
+                    "description": "ID of the page version to restore",
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "id": {
                     "anyOf": [
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 100
                       }
-                    ]
+                    ],
+                    "description": "Alias of page_id"
                   },
                   "page_id": {
                     "anyOf": [
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 100
                       }
-                    ]
+                    ],
+                    "description": "Numeric ID or public ID of the page"
                   }
                 },
                 "required": [
@@ -11468,30 +11662,34 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 100
                       }
-                    ]
+                    ],
+                    "description": "Numeric ID or public ID of the page"
                   },
                   "title": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 500
+                    "maxLength": 500,
+                    "description": "New title of the page"
                   },
                   "content": {
                     "type": "string",
-                    "maxLength": 100000
+                    "maxLength": 100000,
+                    "description": "Page content in the format set by content_type"
                   },
                   "content_type": {
                     "type": "string",
                     "enum": [
                       "markdown",
                       "html"
-                    ]
+                    ],
+                    "description": "Format of the submitted content"
                   },
                   "mode": {
                     "type": "string",
@@ -11499,16 +11697,19 @@
                       "replace",
                       "append",
                       "prepend"
-                    ]
+                    ],
+                    "description": "Whether content replaces, follows or precedes the current content"
                   },
                   "if_version": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Update only if the page is still at this version"
                   },
                   "note": {
                     "type": "string",
-                    "maxLength": 1000
+                    "maxLength": 1000,
+                    "description": "Short note about the change, kept in version history"
                   }
                 }
               },
@@ -11603,7 +11804,7 @@
                 {
                   "type": "integer",
                   "exclusiveMinimum": 0,
-                  "maximum": 9007199254740991
+                  "maximum": 2147483647
                 },
                 {
                   "type": "string",
@@ -11623,7 +11824,7 @@
                 {
                   "type": "integer",
                   "exclusiveMinimum": 0,
-                  "maximum": 9007199254740991
+                  "maximum": 2147483647
                 },
                 {
                   "type": "string",
@@ -11790,8 +11991,8 @@
                         },
                         {
                           "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "minimum": -2147483648,
+                          "maximum": 2147483647
                         }
                       ]
                     },
@@ -11843,7 +12044,7 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 0
           },
@@ -12037,14 +12238,16 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "status": {
                     "type": "string",
                     "enum": [
                       "Archive",
                       "Normal"
-                    ]
+                    ],
+                    "description": "Archive hides the board, Normal restores it"
                   }
                 },
                 "required": [
@@ -12162,7 +12365,8 @@
                   "title": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 200
+                    "maxLength": 200,
+                    "description": "New name of the board"
                   }
                 },
                 "required": [
@@ -12416,7 +12620,8 @@
                     "items": {
                       "type": "string",
                       "pattern": "^[1-9][0-9]{0,19}$"
-                    }
+                    },
+                    "description": "GitHub repository IDs to link; replaces the current list"
                   },
                   "version": {
                     "type": "string",
@@ -12678,10 +12883,12 @@
                 "type": "object",
                 "properties": {
                   "custom_instruction": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Instructions the AI follows on this board"
                   },
                   "model_selected": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "ID of the AI model the board uses"
                   }
                 },
                 "required": [
@@ -12876,8 +13083,8 @@
                         },
                         {
                           "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "minimum": -2147483648,
+                          "maximum": 2147483647
                         }
                       ]
                     },
@@ -12920,7 +13127,8 @@
             "in": "query",
             "description": "Maximum number of items to return",
             "schema": {
-              "type": "integer"
+              "type": "integer",
+              "maximum": 100
             },
             "example": 20
           },
@@ -13052,7 +13260,8 @@
                 "type": "object",
                 "properties": {
                   "name": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Name of the label"
                   }
                 },
                 "required": [
@@ -13399,12 +13608,12 @@
                 "type": "object",
                 "properties": {
                   "userToAdd": {
-                    "description": "Required when action is invite_member.",
+                    "description": "Email, numeric user ID or agent UUID to add to the board",
                     "anyOf": [
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "string",
@@ -13624,15 +13833,18 @@
                     "items": {
                       "type": "string",
                       "maxLength": 500
-                    }
+                    },
+                    "description": "Conditions a task must meet before it is done"
                   },
                   "working_rules": {
                     "type": "string",
-                    "maxLength": 5000
+                    "maxLength": 5000,
+                    "description": "Rules everyone follows on this board"
                   },
                   "notes": {
                     "type": "string",
-                    "maxLength": 5000
+                    "maxLength": 5000,
+                    "description": "Extra context for people and agents"
                   }
                 }
               },
@@ -13828,8 +14040,8 @@
                         },
                         {
                           "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "minimum": -2147483648,
+                          "maximum": 2147483647
                         }
                       ]
                     },
@@ -14014,12 +14226,14 @@
                 "type": "object",
                 "properties": {
                   "title": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Name of the section"
                   },
                   "after_section_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "ID of the section to place this one after"
                   }
                 },
                 "required": [
@@ -14157,7 +14371,7 @@
                     "description": "For update: move column to appear after this section ID.",
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "is_done": {
                     "description": "For update: tickets here are finished for reports, Inbox Zero and blocking. null clears the flag and guesses from the column name.",
@@ -14174,7 +14388,7 @@
                           {
                             "type": "integer",
                             "exclusiveMinimum": 0,
-                            "maximum": 9007199254740991
+                            "maximum": 2147483647
                           },
                           {
                             "type": "string",
@@ -14353,27 +14567,32 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "slug": {
                     "type": "string",
                     "maxLength": 64,
-                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "description": "URL slug of the report, unique within its board"
                   },
                   "title": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 200
+                    "maxLength": 200,
+                    "description": "Title of the report"
                   },
                   "body_html": {
                     "type": "string",
-                    "maxLength": 500000
+                    "maxLength": 500000,
+                    "description": "Report content as HTML"
                   },
                   "description": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "description": "Short summary of the report, or null for none"
                   }
                 },
                 "required": [
@@ -14484,10 +14703,12 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "slug": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "URL slug of the report to delete"
                   }
                 },
                 "required": [
@@ -14614,7 +14835,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -14763,7 +14984,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           }
@@ -14906,13 +15127,16 @@
                     "type": [
                       "number",
                       "string"
-                    ]
+                    ],
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "range": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "description": "Time range the report covers, such as 7d"
                   }
                 },
                 "required": [
@@ -15019,27 +15243,32 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "slug": {
                     "type": "string",
                     "maxLength": 64,
-                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "description": "URL slug of the report to update"
                   },
                   "title": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 200
+                    "maxLength": 200,
+                    "description": "Title of the report"
                   },
                   "description": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "description": "Short summary of the report, or null for none"
                   },
                   "body_html": {
                     "type": "string",
-                    "maxLength": 500000
+                    "maxLength": 500000,
+                    "description": "Report content as HTML"
                   }
                 },
                 "required": [
@@ -15141,7 +15370,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -15240,7 +15469,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           }
@@ -15357,34 +15586,42 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "markdown": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Full skill file in Markdown, including frontmatter"
                   },
                   "raw_markdown": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Alias of markdown, used when markdown is absent"
                   },
                   "slug": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "URL-safe identifier of the skill"
                   },
                   "name": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Display name of the skill"
                   },
                   "description": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "description": "What the skill does and when to use it"
                   },
                   "argument_hint": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "description": "Hint shown for the arguments the skill accepts"
                   },
                   "body": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Skill instructions in Markdown"
                   },
                   "enabled": {
                     "default": true,
@@ -15494,19 +15731,22 @@
                 "properties": {
                   "url": {
                     "type": "string",
-                    "format": "uri"
+                    "format": "uri",
+                    "description": "GitHub URL to import skills from"
                   },
                   "scope": {
                     "type": "string",
                     "enum": [
                       "user",
                       "project"
-                    ]
+                    ],
+                    "description": "Whether skills are personal or shared on a board"
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "dry_run": {
                     "default": false,
@@ -15517,7 +15757,8 @@
                     "type": "array",
                     "items": {
                       "type": "string"
-                    }
+                    },
+                    "description": "Slugs of the skills to import"
                   }
                 },
                 "required": [
@@ -15718,31 +15959,38 @@
                 "type": "object",
                 "properties": {
                   "markdown": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Full skill file in Markdown, including frontmatter"
                   },
                   "raw_markdown": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Alias of markdown, used when markdown is absent"
                   },
                   "slug": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "URL-safe identifier of the skill"
                   },
                   "name": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Display name of the skill"
                   },
                   "description": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "description": "What the skill does and when to use it"
                   },
                   "argument_hint": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "description": "Hint shown for the arguments the skill accepts"
                   },
                   "body": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Skill instructions in Markdown"
                   },
                   "enabled": {
                     "description": "Whether the skill is enabled",
@@ -15921,14 +16169,14 @@
                 {
                   "type": "integer",
                   "exclusiveMinimum": 0,
-                  "maximum": 9007199254740991
+                  "maximum": 2147483647
                 },
                 {
                   "type": "array",
                   "items": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   }
                 }
               ]
@@ -15960,7 +16208,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 7
           },
@@ -16080,8 +16328,8 @@
                         },
                         {
                           "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "minimum": -2147483648,
+                          "maximum": 2147483647
                         }
                       ]
                     },
@@ -16158,7 +16406,7 @@
                 {
                   "type": "integer",
                   "exclusiveMinimum": 0,
-                  "maximum": 9007199254740991
+                  "maximum": 2147483647
                 },
                 {
                   "type": "array",
@@ -16170,7 +16418,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       }
                     ]
                   }
@@ -16197,7 +16445,7 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 0
           },
@@ -16257,7 +16505,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -16298,7 +16546,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 301
           },
@@ -16363,7 +16611,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -16386,7 +16634,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           },
@@ -16558,23 +16806,27 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task"
                   },
                   "ticket_number": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 50,
-                    "pattern": "^[a-zA-Z0-9_-]+$"
+                    "pattern": "^[a-zA-Z0-9_-]+$",
+                    "description": "Ticket number such as DEMO-42"
                   },
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Number of the task within its board, used with project_id"
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   }
                 }
               },
@@ -16678,7 +16930,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -16689,7 +16941,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           }
@@ -16761,31 +17013,40 @@
                     "type": [
                       "number",
                       "null"
-                    ]
+                    ],
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task"
                   },
                   "ticket_number": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 50,
-                    "pattern": "^[a-zA-Z0-9_-]+$"
+                    "pattern": "^[a-zA-Z0-9_-]+$",
+                    "description": "Ticket number such as DEMO-42"
                   },
                   "unique_index": {
                     "type": [
                       "number",
                       "null"
-                    ]
+                    ],
+                    "maximum": 2147483647,
+                    "description": "Number of the task within its board, used with project_id"
                   },
                   "project_id": {
                     "type": [
                       "number",
                       "null"
-                    ]
+                    ],
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "comment_id": {
                     "type": [
                       "number",
                       "null"
-                    ]
+                    ],
+                    "maximum": 2147483647,
+                    "description": "ID of the comment to attach the files to"
                   },
                   "files": {
                     "minItems": 1,
@@ -16797,12 +17058,14 @@
                         "filename": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 255
+                          "maxLength": 255,
+                          "description": "File name with extension, without a path"
                         },
                         "content_type": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 128
+                          "maxLength": 128,
+                          "description": "MIME type of the file"
                         },
                         "data": {
                           "description": "Base64-encoded raw file bytes (not data URLs)",
@@ -16822,10 +17085,12 @@
                         "content_type"
                       ],
                       "additionalProperties": false
-                    }
+                    },
+                    "description": "Files to attach, up to 10 per request"
                   },
                   "inline_images": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Images embed inline by default; false keeps them as attachments"
                   }
                 },
                 "required": [
@@ -16973,7 +17238,8 @@
                     "enum": [
                       "get",
                       "update"
-                    ]
+                    ],
+                    "description": "Whether to get or update the tasks"
                   },
                   "task_ids": {
                     "maxItems": 100,
@@ -16981,8 +17247,9 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    }
+                      "maximum": 2147483647
+                    },
+                    "description": "Numeric IDs of the tasks"
                   },
                   "ticket_numbers": {
                     "maxItems": 100,
@@ -16990,7 +17257,8 @@
                     "items": {
                       "type": "string",
                       "minLength": 1
-                    }
+                    },
+                    "description": "Ticket numbers of the tasks, such as DEMO-42"
                   },
                   "identifiers": {
                     "maxItems": 100,
@@ -17001,30 +17269,36 @@
                         "task_id": {
                           "type": "integer",
                           "exclusiveMinimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647,
+                          "description": "Numeric ID of the task"
                         },
                         "ticket_number": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "description": "Ticket number such as DEMO-42"
                         },
                         "unique_index": {
                           "type": "integer",
                           "exclusiveMinimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647,
+                          "description": "Number of the task within its board, used with project_id"
                         },
                         "project_id": {
                           "type": "integer",
                           "exclusiveMinimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647,
+                          "description": "Numeric ID of the board"
                         }
                       },
                       "additionalProperties": {}
-                    }
+                    },
+                    "description": "Tasks to get, each named by any supported identifier"
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "updates": {
                     "maxItems": 100,
@@ -17035,30 +17309,36 @@
                         "task_id": {
                           "type": "integer",
                           "exclusiveMinimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647,
+                          "description": "Numeric ID of the task"
                         },
                         "title": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "New title of the task"
                         },
                         "description": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "New description of the task"
                         },
                         "content_type": {
                           "type": "string",
                           "enum": [
                             "html",
                             "markdown"
-                          ]
+                          ],
+                          "description": "Format of the submitted content"
                         },
                         "priority": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 4
+                          "maximum": 4,
+                          "description": "Priority: 0=None, 1=Urgent, 2=High, 3=Medium, 4=Low"
                         },
                         "sectionId": {
                           "type": "integer",
                           "exclusiveMinimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647,
+                          "description": "ID of the board section to move the task to"
                         },
                         "labels": {
                           "type": "array",
@@ -17066,29 +17346,34 @@
                             "type": [
                               "string",
                               "number"
-                            ]
-                          }
+                            ],
+                            "maximum": 2147483647
+                          },
+                          "description": "Label IDs or names that replace the current labels"
                         },
                         "due_date": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "description": "Due date in ISO 8601 format, or null to clear"
                         },
                         "assignee": {
                           "type": "array",
                           "items": {
                             "type": "integer",
                             "exclusiveMinimum": 0,
-                            "maximum": 9007199254740991
-                          }
+                            "maximum": 2147483647
+                          },
+                          "description": "User IDs to assign; an empty array removes all people"
                         }
                       },
                       "required": [
                         "task_id"
                       ],
                       "additionalProperties": {}
-                    }
+                    },
+                    "description": "Changes to make, one entry per task"
                   }
                 },
                 "required": [
@@ -17233,22 +17518,26 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task"
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "action": {
                     "type": "string",
                     "enum": [
                       "star",
                       "inbox"
-                    ]
+                    ],
+                    "description": "Whether to change the star or the inbox state"
                   },
                   "active": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "True turns it on, false turns it off"
                   }
                 },
                 "required": [
@@ -17359,7 +17648,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -17379,7 +17668,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -17402,7 +17691,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -17622,7 +17911,7 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991,
+                    "maximum": 2147483647,
                     "description": "The project ID to create the task in (number; strings like \"1511\" are auto-converted)"
                   },
                   "title": {
@@ -17645,13 +17934,14 @@
                     ]
                   },
                   "inline_images": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Images embed inline by default; false keeps them as attachments"
                   },
                   "section_id": {
                     "description": "The section ID to place the task in. Use hypertask_section with action=list to find available sections.",
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "priority": {
                     "description": "Priority index: 0=None, 1=Urgent, 2=High, 3=Medium, 4=Low",
@@ -17660,10 +17950,10 @@
                     "maximum": 4
                   },
                   "estimate": {
-                    "description": "Estimate index: 0=no size; 2=XS, 3=S, 4=M, 5=L, 6=XL (matches product; 1 and 7 invalid).",
+                    "description": "Estimate: 0=no size; 2=XS, 3=S, 4=M, 5=L, 6=XL (1 is invalid).",
                     "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
+                    "minimum": 0,
+                    "maximum": 6
                   },
                   "labels": {
                     "description": "Label IDs from list_projects or get_user_context. Replaces existing labels; an empty array removes all.",
@@ -17672,7 +17962,8 @@
                       "type": [
                         "string",
                         "number"
-                      ]
+                      ],
+                      "maximum": 2147483647
                     }
                   },
                   "due_date": {
@@ -17681,15 +17972,17 @@
                   },
                   "parent_task_id": {
                     "description": "The parent task ID to create the task as a sub-task of. If not provided, the task will be created as a top-level task.",
-                    "type": "number"
+                    "type": "number",
+                    "maximum": 2147483647
                   },
                   "assignee": {
                     "type": "array",
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    }
+                      "maximum": 2147483647
+                    },
+                    "description": "User IDs to assign to the task"
                   },
                   "compose": {
                     "description": "When true, Task Writer and board search write the title, description, priority, size and labels from prompt or description in one call. The task is still created with your own words when the writer is unavailable.",
@@ -17875,23 +18168,27 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task"
                   },
                   "ticket_number": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 50,
-                    "pattern": "^[a-zA-Z0-9_-]+$"
+                    "pattern": "^[a-zA-Z0-9_-]+$",
+                    "description": "Ticket number such as DEMO-42"
                   },
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Number of the task within its board, used with project_id"
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   }
                 }
               },
@@ -17995,29 +18292,33 @@
                 "type": "object",
                 "properties": {
                   "version_id": {
-                    "description": "Required when action is restore.",
+                    "description": "ID of the description version to restore",
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task"
                   },
                   "ticket_number": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Ticket number such as DEMO-42"
                   },
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Number of the task within its board, used with project_id"
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   }
                 },
                 "required": [
@@ -18112,7 +18413,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -18123,7 +18424,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -18146,7 +18447,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -18245,19 +18546,26 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task"
                   },
                   "ticket_number": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Ticket number such as DEMO-42"
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
-                  "reason": {},
-                  "attempts_summary": {}
+                  "reason": {
+                    "description": "Why the task needs a person, up to 2,000 characters"
+                  },
+                  "attempts_summary": {
+                    "description": "What was already tried, up to 5,000 characters"
+                  }
                 }
               },
               "example": {
@@ -18361,7 +18669,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -18372,7 +18680,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -18395,7 +18703,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -18499,14 +18807,30 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "task_id": {},
-                  "ticket_number": {},
-                  "unique_index": {},
-                  "project_id": {},
-                  "type": {},
-                  "title": {},
-                  "url": {},
-                  "summary": {}
+                  "task_id": {
+                    "description": "Numeric ID of the task"
+                  },
+                  "ticket_number": {
+                    "description": "Ticket number such as DEMO-42"
+                  },
+                  "unique_index": {
+                    "description": "Number of the task within its board, used with project_id"
+                  },
+                  "project_id": {
+                    "description": "Numeric ID of the board"
+                  },
+                  "type": {
+                    "description": "Kind of evidence, such as TestRun or Screenshot"
+                  },
+                  "title": {
+                    "description": "Short title of the evidence"
+                  },
+                  "url": {
+                    "description": "Link to the evidence"
+                  },
+                  "summary": {
+                    "description": "What the evidence shows"
+                  }
                 },
                 "additionalProperties": {}
               },
@@ -18757,20 +19081,28 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task"
                   },
                   "ttl_seconds": {
-                    "type": "number"
+                    "type": "number",
+                    "maximum": 1800,
+                    "description": "Lease length in seconds, kept between 60 and 1800"
                   },
-                  "lease_token": {},
+                  "lease_token": {
+                    "description": "UUID you choose for this lease; send it again to extend it"
+                  },
                   "require_assignment": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Claim only if you are the only assigned agent"
                   },
                   "require_unassigned": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Claim only if the task has no assignees"
                   },
                   "require_no_agent_assignment": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Claim only if no agent is assigned"
                   }
                 },
                 "required": [
@@ -18872,12 +19204,17 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task"
                   },
                   "ttl_seconds": {
-                    "type": "number"
+                    "type": "number",
+                    "maximum": 1800,
+                    "description": "Lease length in seconds, kept between 60 and 1800"
                   },
-                  "lease_token": {}
+                  "lease_token": {
+                    "description": "UUID you sent when you claimed the lease"
+                  }
                 },
                 "required": [
                   "task_id"
@@ -18978,9 +19315,12 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task"
                   },
-                  "lease_token": {}
+                  "lease_token": {
+                    "description": "UUID you sent when you claimed the lease"
+                  }
                 },
                 "required": [
                   "task_id"
@@ -19085,7 +19425,8 @@
             "in": "query",
             "description": "Maximum number of items to return",
             "schema": {
-              "type": "integer"
+              "type": "integer",
+              "maximum": 100
             },
             "example": 20
           },
@@ -19105,7 +19446,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           }
@@ -19233,35 +19574,39 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task"
                   },
                   "ticket_number": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 50,
-                    "pattern": "^[a-zA-Z0-9_-]+$"
+                    "pattern": "^[a-zA-Z0-9_-]+$",
+                    "description": "Ticket number such as DEMO-42"
                   },
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Number of the task within its board, used with project_id"
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "target_project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991,
+                    "maximum": 2147483647,
                     "description": "Destination board ID. Pass the current board with target_section_id to change column."
                   },
                   "target_section_id": {
                     "description": "Column ID on the target board, from hypertask_section list.",
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   }
                 },
                 "required": [
@@ -19392,7 +19737,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 20
           },
@@ -19403,7 +19748,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -19519,7 +19864,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 20
           },
@@ -19530,7 +19875,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -19541,7 +19886,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -19564,7 +19909,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -19661,33 +20006,39 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task"
                   },
                   "ticket_number": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 50,
-                    "pattern": "^[a-zA-Z0-9_-]+$"
+                    "pattern": "^[a-zA-Z0-9_-]+$",
+                    "description": "Ticket number such as DEMO-42"
                   },
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Number of the task within its board, used with project_id"
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "text": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 2000
+                    "maxLength": 2000,
+                    "description": "Text to compare with existing tasks"
                   },
                   "limit": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Maximum number of related tasks to return"
                   }
                 }
               },
@@ -19790,7 +20141,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -19801,7 +20152,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -19824,7 +20175,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 42
           }
@@ -19927,45 +20278,54 @@
                   "source_task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the source task"
                   },
                   "source_ticket_number": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Ticket number of the source task, such as DEMO-42"
                   },
                   "source_unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Number of the source task within its board"
                   },
                   "source_project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Board ID used with source_unique_index"
                   },
                   "target_task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the target task"
                   },
                   "target_ticket_number": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Ticket number of the target task, such as DEMO-42"
                   },
                   "target_unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Number of the target task within its board"
                   },
                   "target_project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Board ID used with target_unique_index"
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Board ID used when a task's own board ID is absent"
                   }
                 },
                 "required": [
@@ -20066,45 +20426,54 @@
                   "source_task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the source task"
                   },
                   "source_ticket_number": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Ticket number of the source task, such as DEMO-42"
                   },
                   "source_unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Number of the source task within its board"
                   },
                   "source_project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Board ID used with source_unique_index"
                   },
                   "target_task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the target task"
                   },
                   "target_ticket_number": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Ticket number of the target task, such as DEMO-42"
                   },
                   "target_unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Number of the target task within its board"
                   },
                   "target_project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Board ID used with target_unique_index"
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Board ID used when a task's own board ID is absent"
                   }
                 }
               },
@@ -20207,7 +20576,7 @@
                 {
                   "type": "integer",
                   "exclusiveMinimum": 0,
-                  "maximum": 9007199254740991
+                  "maximum": 2147483647
                 }
               ]
             },
@@ -20220,7 +20589,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -20307,8 +20676,8 @@
                         },
                         {
                           "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "minimum": -2147483648,
+                          "maximum": 2147483647
                         }
                       ]
                     },
@@ -20406,7 +20775,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -20592,7 +20961,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           },
@@ -20603,7 +20972,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -20714,12 +21083,24 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "task_id": {},
-                  "ticket_number": {},
-                  "project_id": {},
-                  "session_id": {},
-                  "status": {},
-                  "resume_command": {}
+                  "task_id": {
+                    "description": "Numeric ID of the task"
+                  },
+                  "ticket_number": {
+                    "description": "Ticket number such as DEMO-42"
+                  },
+                  "project_id": {
+                    "description": "Numeric ID of the board"
+                  },
+                  "session_id": {
+                    "description": "ID of the agent session, up to 200 characters"
+                  },
+                  "status": {
+                    "description": "Session status: Active, Idle or Dead"
+                  },
+                  "resume_command": {
+                    "description": "Command that resumes the session, up to 1,000 characters"
+                  }
                 },
                 "additionalProperties": {}
               },
@@ -21011,7 +21392,7 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 1
           },
@@ -21022,7 +21403,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 4201
           },
@@ -21130,27 +21511,32 @@
                   "task_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the task"
                   },
                   "ticket_number": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 50,
-                    "pattern": "^[a-zA-Z0-9_-]+$"
+                    "pattern": "^[a-zA-Z0-9_-]+$",
+                    "description": "Ticket number such as DEMO-42"
                   },
                   "unique_index": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Number of the task within its board, used with project_id"
                   },
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "title": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "New title of the task"
                   },
                   "description": {
                     "description": "Task description. HTML or structural markdown; content_type can explicitly select either format.",
@@ -21166,17 +21552,20 @@
                     ]
                   },
                   "inline_images": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Images embed inline by default; false keeps them as attachments"
                   },
                   "priority": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 4
+                    "maximum": 4,
+                    "description": "Priority: 0=None, 1=Urgent, 2=High, 3=Medium, 4=Low"
                   },
                   "estimate": {
                     "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
+                    "minimum": 0,
+                    "maximum": 6,
+                    "description": "Size: 0=none, 2=XS, 3=S, 4=M, 5=L, 6=XL (1 is invalid)"
                   },
                   "status": {
                     "type": "string",
@@ -21184,12 +21573,14 @@
                       "Normal",
                       "Archive",
                       "Deleted"
-                    ]
+                    ],
+                    "description": "Normal restores the task; Archive or Deleted removes it from the board"
                   },
                   "sectionId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "ID of the board section to move the task to"
                   },
                   "labels": {
                     "description": "Label IDs from list_projects or get_user_context. Replaces existing labels; an empty array removes all.",
@@ -21198,7 +21589,8 @@
                       "type": [
                         "string",
                         "number"
-                      ]
+                      ],
+                      "maximum": 2147483647
                     }
                   },
                   "due_date": {
@@ -21213,8 +21605,9 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    }
+                      "maximum": 2147483647
+                    },
+                    "description": "User IDs to assign; an empty array removes all people"
                   },
                   "remove_agents": {
                     "description": "Agent ids or display names to unassign; people stay assigned.",
@@ -21229,7 +21622,8 @@
                   },
                   "parent_task_id": {
                     "description": "The parent task ID to update the task as a sub-task of.",
-                    "type": "number"
+                    "type": "number",
+                    "maximum": 2147483647
                   }
                 }
               },
@@ -21562,7 +21956,8 @@
             "in": "query",
             "description": "Maximum number of items to return",
             "schema": {
-              "type": "integer"
+              "type": "integer",
+              "maximum": 100
             },
             "example": 20
           },
@@ -21571,7 +21966,8 @@
             "in": "query",
             "description": "Number of items to skip before the first result",
             "schema": {
-              "type": "integer"
+              "type": "integer",
+              "maximum": 2147483647
             },
             "example": 0
           }
@@ -21700,7 +22096,8 @@
                         "title": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 200,
+                          "description": "Name of the section"
                         }
                       },
                       "required": [
@@ -21724,10 +22121,12 @@
                         "name": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 100
+                          "maxLength": 100,
+                          "description": "Name of the label"
                         },
                         "color": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "Display color, such as #2563eb"
                         }
                       },
                       "required": [
@@ -21746,16 +22145,18 @@
                         "title": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 500
+                          "maxLength": 500,
+                          "description": "Title of the starter task"
                         },
                         "description": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "Description of the starter task"
                         },
                         "section_index": {
                           "description": "0-based index into sections[]. New work belongs in early columns unless sources say it is active.",
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647
                         },
                         "section_title": {
                           "description": "Must match one sections[].title exactly. Use for placement by workflow state, not theme.",
@@ -21768,7 +22169,8 @@
                           "items": {
                             "type": "string",
                             "minLength": 1
-                          }
+                          },
+                          "description": "Names of labels to apply to the task"
                         },
                         "priority": {
                           "description": "Always set when generating a board: 0=None, 1=Urgent, 2=High, 3=Medium, 4=Low.",
@@ -21779,8 +22181,8 @@
                         "estimate": {
                           "description": "Relative size: 0 = no size, 2 = XS … 6 = XL. Omit if the user declined estimates.",
                           "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
+                          "minimum": 0,
+                          "maximum": 6
                         },
                         "due_date": {
                           "description": "ISO 8601 date when source material implies a milestone or deadline.",
@@ -21933,7 +22335,8 @@
                   "entry_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "ID of the time entry"
                   }
                 },
                 "required": [
@@ -22046,7 +22449,8 @@
                   "minutes": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 1440
+                    "maximum": 1440,
+                    "description": "Time spent in whole minutes, up to 24 hours"
                   },
                   "date": {
                     "description": "logged day in YYYY-MM-DD format; omitted means today",
@@ -23235,23 +23639,30 @@
                   "entry_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "ID of the time entry"
                   },
                   "minutes": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 1440
+                    "maximum": 1440,
+                    "description": "Time spent in whole minutes, up to 24 hours"
                   },
                   "date": {
                     "type": "string",
                     "format": "date",
-                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                    "description": "Day the time was spent, in YYYY-MM-DD format"
                   },
                   "note": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "New note for the time entry"
                   },
                   "timezone_offset_minutes": {
-                    "type": "number"
+                    "type": "integer",
+                    "minimum": -840,
+                    "maximum": 840,
+                    "description": "Minutes west of UTC, as JavaScript getTimezoneOffset returns"
                   }
                 },
                 "required": [
@@ -23810,10 +24221,12 @@
                 "properties": {
                   "displayName": {
                     "type": "string",
-                    "maxLength": 100
+                    "maxLength": 100,
+                    "description": "Name shown to other people"
                   },
                   "photoURL": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "URL of the profile picture"
                   }
                 }
               },
@@ -23956,7 +24369,7 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 0
           },
@@ -24123,18 +24536,21 @@
                   "project_id": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647,
+                    "description": "Numeric ID of the board"
                   },
                   "title": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Name of the view"
                   },
                   "visibility": {
                     "type": "string",
                     "enum": [
                       "Public",
                       "Private"
-                    ]
+                    ],
+                    "description": "Who can see the view"
                   },
                   "filters": {
                     "type": "object",
@@ -24144,7 +24560,8 @@
                         "items": {
                           "type": "string",
                           "minLength": 1
-                        }
+                        },
+                        "description": "Label names to filter by"
                       },
                       "assignee_ids": {
                         "type": "array",
@@ -24153,7 +24570,7 @@
                             {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 2147483647
                             },
                             {
                               "type": "string",
@@ -24161,14 +24578,16 @@
                               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                             }
                           ]
-                        }
+                        },
+                        "description": "User IDs or agent UUIDs whose tasks the view shows"
                       },
                       "match": {
                         "type": "string",
                         "enum": [
                           "ALL",
                           "ANY"
-                        ]
+                        ],
+                        "description": "Whether tasks must meet all filters or any"
                       },
                       "label_match": {
                         "type": "string",
@@ -24176,25 +24595,29 @@
                           "ALL",
                           "ANY",
                           "HIDE"
-                        ]
+                        ],
+                        "description": "Show tasks with all, any or none of the labels"
                       }
                     },
-                    "additionalProperties": false
+                    "additionalProperties": false,
+                    "description": "Label and assignee filters for the view"
                   },
                   "board_filters": {
                     "type": "object",
                     "propertyNames": {
                       "type": "string"
                     },
-                    "additionalProperties": {}
+                    "additionalProperties": {},
+                    "description": "Advanced board filters, keyed by filter name"
                   },
                   "visible_section_ids": {
                     "type": "array",
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    }
+                      "maximum": 2147483647
+                    },
+                    "description": "IDs of the board sections the view shows"
                   },
                   "sorting_mode": {
                     "type": "string",
@@ -24213,14 +24636,16 @@
                       "TimeInColumn",
                       "TimeOnBoard",
                       "TimeWithoutComment"
-                    ]
+                    ],
+                    "description": "Field used to sort tasks in the view"
                   },
                   "sorting_order": {
                     "type": "string",
                     "enum": [
                       "Ascending",
                       "Descending"
-                    ]
+                    ],
+                    "description": "Sort direction for sorting_mode"
                   },
                   "sorting_stack": {
                     "maxItems": 2,
@@ -24244,14 +24669,16 @@
                             "TimeInColumn",
                             "TimeOnBoard",
                             "TimeWithoutComment"
-                          ]
+                          ],
+                          "description": "Field used for this sort level"
                         },
                         "order": {
                           "type": "string",
                           "enum": [
                             "Ascending",
                             "Descending"
-                          ]
+                          ],
+                          "description": "Direction of this sort level"
                         }
                       },
                       "required": [
@@ -24259,7 +24686,8 @@
                         "order"
                       ],
                       "additionalProperties": false
-                    }
+                    },
+                    "description": "Up to two sort levels, applied in order"
                   },
                   "subtask_setting": {
                     "type": "string",
@@ -24273,7 +24701,8 @@
                     "description": "None hides subtasks and their count; Parent shows parent tasks with a subtask count; Flattened shows subtasks as rows; Card shows subtasks on parent cards; Flattened_Card does both."
                   },
                   "set_as_default": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Set to true to make this your default view"
                   }
                 },
                 "required": [
@@ -24468,21 +24897,24 @@
                 "properties": {
                   "title": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Name of the view"
                   },
                   "visibility": {
                     "type": "string",
                     "enum": [
                       "Public",
                       "Private"
-                    ]
+                    ],
+                    "description": "Who can see the view"
                   },
                   "label_names": {
                     "type": "array",
                     "items": {
                       "type": "string",
                       "minLength": 1
-                    }
+                    },
+                    "description": "Label names to filter by"
                   },
                   "assignee_ids": {
                     "type": "array",
@@ -24491,7 +24923,7 @@
                         {
                           "type": "integer",
                           "exclusiveMinimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 2147483647
                         },
                         {
                           "type": "string",
@@ -24499,14 +24931,16 @@
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         }
                       ]
-                    }
+                    },
+                    "description": "User IDs or agent UUIDs whose tasks the view shows"
                   },
                   "match": {
                     "type": "string",
                     "enum": [
                       "ALL",
                       "ANY"
-                    ]
+                    ],
+                    "description": "Whether tasks must meet all filters or any"
                   },
                   "label_match": {
                     "type": "string",
@@ -24514,22 +24948,25 @@
                       "ALL",
                       "ANY",
                       "HIDE"
-                    ]
+                    ],
+                    "description": "Show tasks with all, any or none of the labels"
                   },
                   "board_filters": {
                     "type": "object",
                     "propertyNames": {
                       "type": "string"
                     },
-                    "additionalProperties": {}
+                    "additionalProperties": {},
+                    "description": "Advanced board filters, keyed by filter name"
                   },
                   "visible_section_ids": {
                     "type": "array",
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    }
+                      "maximum": 2147483647
+                    },
+                    "description": "IDs of the board sections the view shows"
                   },
                   "sorting_mode": {
                     "type": "string",
@@ -24548,14 +24985,16 @@
                       "TimeInColumn",
                       "TimeOnBoard",
                       "TimeWithoutComment"
-                    ]
+                    ],
+                    "description": "Field used to sort tasks in the view"
                   },
                   "sorting_order": {
                     "type": "string",
                     "enum": [
                       "Ascending",
                       "Descending"
-                    ]
+                    ],
+                    "description": "Sort direction for sorting_mode"
                   },
                   "sorting_stack": {
                     "maxItems": 2,
@@ -24579,14 +25018,16 @@
                             "TimeInColumn",
                             "TimeOnBoard",
                             "TimeWithoutComment"
-                          ]
+                          ],
+                          "description": "Field used for this sort level"
                         },
                         "order": {
                           "type": "string",
                           "enum": [
                             "Ascending",
                             "Descending"
-                          ]
+                          ],
+                          "description": "Direction of this sort level"
                         }
                       },
                       "required": [
@@ -24594,7 +25035,8 @@
                         "order"
                       ],
                       "additionalProperties": false
-                    }
+                    },
+                    "description": "Up to two sort levels, applied in order"
                   },
                   "subtask_setting": {
                     "type": "string",
@@ -24608,7 +25050,8 @@
                     "description": "None hides subtasks and their count; Parent shows parent tasks with a subtask count; Flattened shows subtasks as rows; Card shows subtasks on parent cards; Flattened_Card does both."
                   },
                   "set_as_default": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Set to true to make this your default view"
                   }
                 }
               },
@@ -24895,7 +25338,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             },
             "example": 101
           }
@@ -25042,25 +25485,30 @@
                           {
                             "type": "null"
                           }
-                        ]
+                        ],
+                        "description": "Webhook operation to run. Defaults to configure."
                       },
-                      "rotate_secret": {},
+                      "rotate_secret": {
+                        "description": "Send true to replace the signing secret"
+                      },
                       "url": {
                         "type": "string",
                         "maxLength": 2000,
-                        "format": "uri"
+                        "format": "uri",
+                        "description": "HTTPS URL that receives the events"
                       },
                       "project_id": {
                         "anyOf": [
                           {
                             "type": "integer",
                             "exclusiveMinimum": 0,
-                            "maximum": 9007199254740991
+                            "maximum": 2147483647
                           },
                           {
                             "type": "null"
                           }
-                        ]
+                        ],
+                        "description": "Numeric ID of the board"
                       },
                       "events": {
                         "minItems": 1,
@@ -25080,33 +25528,40 @@
                             "run.prompted",
                             "run.stopped"
                           ]
-                        }
+                        },
+                        "description": "Event names to send to the webhook"
                       },
                       "active": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Whether the webhook sends events"
                       },
                       "delivery_id": {
                         "type": "string",
                         "format": "uuid",
-                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "ID of the past delivery to replay"
                       },
                       "auth_header_name": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 64
+                        "maxLength": 64,
+                        "description": "Name of a custom header sent with each delivery"
                       },
                       "auth_header_value": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 2000
+                        "maxLength": 2000,
+                        "description": "Value of the custom header"
                       },
                       "bearer_secret": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 1990
+                        "maxLength": 1990,
+                        "description": "Token sent as a Bearer Authorization header"
                       },
                       "clear_auth_header": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Send true to remove the stored header"
                       }
                     },
                     "required": [
@@ -25120,14 +25575,18 @@
                       "project_id": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647,
+                        "description": "Numeric ID of the board"
                       },
                       "url": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 2000
+                        "maxLength": 2000,
+                        "description": "HTTPS URL that receives the events"
                       },
-                      "events": {}
+                      "events": {
+                        "description": "Event names to send to the webhook"
+                      }
                     },
                     "required": [
                       "project_id",

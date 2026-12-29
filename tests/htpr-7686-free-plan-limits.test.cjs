@@ -658,7 +658,7 @@ function moveFixture(options = {}) {
     "@/utils/controllers/getMemberAndOwnerForBoard": { default: async () => [985] },
     "@/utils/generateRank": { default: () => "a" },
     "./getNextUniqueTaskIndex": { getNextUniqueTaskIndex: async () => 999 },
-    "@/pages/api/queues/duedateQueue": { cancelDueDateJob: async () => {}, scheduleDueDateJob: async () => {} },
+    "@/utils/controllers/tasks/duedateQueue": { cancelDueDateJob: async () => {}, scheduleDueDateJob: async () => {} },
     "date-fns": { subMinutes: (date) => date },
     "@/models/model": {},
     "@/lib/api/errorMessage": { toErrorMessage: (body, fallback) => body?.message ?? body?.error ?? fallback },
@@ -805,13 +805,13 @@ test("recurrence refusal retains the rule, passes the completer separately from 
     "@/lib/recurrence": { isRecurrenceRule: () => true, nextOccurrence: () => new Date("2026-10-25T00:00:00Z") },
     "@/lib/mcp/boards/columnRole": { columnRoleFor: () => "todo" },
     "@/lib/realtime/server": { broadcastBoardChange: () => { throw new Error("No spawn to broadcast"); } },
-    "@/pages/api/queues/duedateQueue": { scheduleDueDateJob: () => { throw new Error("No spawn to schedule"); } },
+    "@/utils/controllers/tasks/duedateQueue": { scheduleDueDateJob: () => { throw new Error("No spawn to schedule"); } },
     "@/lib/planLimitNotifications": { notifyPlanLimitOwner: async (notice) => { notices.push(notice); } },
   });
   const { spawnNextRecurrence } = h.load("src/utils/controllers/tasks/spawnRecurrence.ts");
   assert.equal(await spawnNextRecurrence(900, null, 985, "acting-agent"), null);
   assert.equal(task.recurrence, "daily");
-  assert.deepEqual(mutations, [{ recurrence: null }, { recurrence: "daily" }]);
+  assert.deepEqual(mutations, []);
   assert.equal(creations[0].userId, 7);
   assert.equal(creations[0].actingUserId, 985);
   assert.equal(creations[0].actingAgentId, "acting-agent");
@@ -954,8 +954,8 @@ function uiAttachmentFixture(options = {}) {
     "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async text => text },
     "@/lib/realtime/server": { broadcastTaskComment: async () => {} },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertCommentToTurbopuffer() {} },
-    "@/pages/api/queues/FAST/generateSummary": { default() {} },
-    "@/pages/api/queues/FAST/generateCommentSummary": { default: async () => {} },
+    "@/lib/queues/generateSummary": { default() {} },
+    "@/utils/controllers/comments/scheduleCommentSummary": { default: async () => {} },
     "./processMentions": { processMentionsFromCommentText: async () => {} },
     "./readReceipts": { omitCommentSeen: value => value },
     "@/lib/ai/hyperAiConfirmation": { invalidateHyperAiCommentOrigin: async () => {} },
@@ -972,9 +972,9 @@ function uiAttachmentFixture(options = {}) {
   const url = { TaskId: 900, urlString: source, Attachment: true, title: "composer.bin", fileSize: 1 };
   async function request(kind) {
     const routes = {
-      comment: ["src/pages/api/urls/addIntoTask.ts", "POST", { commentId: 44, urlsToAdd: [url] }],
+      comment: ["src/app/api/urls/addIntoTask/route.ts", "POST", { commentId: 44, urlsToAdd: [url] }],
       description: ["src/app/api/urls/addIntoTaskDesc/route.ts", "PUT", { taskId: 900, urlsToAdd: [url] }],
-      edit: ["src/pages/api/comments/updateComment.ts", "PUT", {
+      edit: ["src/app/api/comments/updateComment/route.ts", "PUT", {
         commentId: 44, creatorId: 985, taskId: 900, text: "Edited text", replaceAttachments: true,
         attachments: [{ fileSource: source, fileType: "application/octet-stream", fileName: "composer.bin", fileSize: "1" }],
       }],

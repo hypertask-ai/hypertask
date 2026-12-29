@@ -1,6 +1,7 @@
 import type { IUserDraft } from "@/hooks/General/useGetUserDrafts";
 import type { BulkAction } from "@/hooks/MultiPages/useBulkActions";
 import type { INotification, TRemoveFromInboxMode } from "@/models/model";
+import type { CommentId } from "@/lib/ids";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { groupInboxItemsByDate } from "@/lib/inbox/inboxDateGroups";
 import { inboxConfig } from "@/lib/configs/inbox.config";
@@ -38,7 +39,7 @@ export const ticketFromInbox = ({ task, project }: Pick<INotification, "task" | 
   task && project ? { ...task, project: task.project ?? { ...project, section: undefined } } : task;
 
 export const commentIdHash = (commentId: number) =>
-  inboxConfig.urls.commentHash(commentId);
+  inboxConfig.urls.commentHash(commentId as CommentId);
 
 export const mentionedCommentHash = ({ type, commentId }: INotification) =>
   type === "Mentioned" && commentId ? commentIdHash(commentId) : "";

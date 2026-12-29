@@ -1,3 +1,4 @@
+import type { TaskId, UserId } from "@/lib/ids";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { backgroundClaudeModelEnabled, haiku55ModelEnabled } from "@/app/api/ai/_lib/planGate";
 import { resolveAiFallbackCredential, getByokOrTeamGatewayApiKeyForModelOption, resolveForcedTeamKey, ForcedTeamKeyError } from "@/app/api/ai/_lib/byokKeys";
@@ -27,7 +28,7 @@ import { writeToolNames } from "@/lib/ai/tools/metadata";
 import type { StreamState } from "./streamState";
 
 export async function generateModelReply(state: StreamState, inputs: { instructions: string; messages: ModelMessage[]; tools: ToolSet; toolExecutions: ToolExecution[]; onContent?: (content: string) => void }) {
-  const { dbUser, heartbeatExecutionId, contextTaskId, streamCredential, streamModelOption, gatewayTags, usageProjectId, actingAgent } = state;
+  const { dbUser, heartbeatExecutionId, contextTaskId, streamCredential, streamModelOption, gatewayTags, usageProjectId, actingAgent } = state as StreamState & { dbUser: { id: UserId } };
   const { instructions, messages, tools, toolExecutions } = inputs;
   const heartbeatStepCapEnabled = Boolean(heartbeatExecutionId);
   const maxToolSteps = heartbeatStepCapEnabled ? 4 : MAX_TOOL_STEPS;
@@ -36,7 +37,7 @@ export async function generateModelReply(state: StreamState, inputs: { instructi
   const modelInstructions = `${instructions}\n\nOnly the listed tools are immediately available. For other actions, find the tool with hypertask_search_tools, then call hypertask_describe_tool with its exact name before calling it. Describing a tool does not execute the requested action.`;
 
   const handleModelError = async (error: unknown) => {
-    error = await normalizeProviderAuthError(error, dbUser.id);
+    error = await normalizeProviderAuthError(error, dbUser.id as UserId);
     state.recordTurnOutcome(state.cancelled ? "cancelled" : "failed", error);
     if (state.errorSent) return;
     state.errorSent = true;
@@ -76,22 +77,32 @@ export async function generateModelReply(state: StreamState, inputs: { instructi
     });
   };
 
-  const haiku55Enabled = await haiku55ModelEnabled?.(dbUser.id) ?? false;
-  const sameModelRetry = await backgroundClaudeModelEnabled?.(dbUser.id) ?? false;
+  function settledValue<T>(result: PromiseSettledResult<T>): T {
+    if (result.status === "rejected") throw result.reason;
+    return result.value;
+  }
+
+  const [haiku55EnabledResult, sameModelRetryResult, thinkingChoiceResult] = await Promise.allSettled([
+    haiku55ModelEnabled?.(dbUser.id) ?? Promise.resolve(false),
+    backgroundClaudeModelEnabled?.(dbUser.id) ?? Promise.resolve(false),
+    heartbeatExecutionId ? Promise.resolve(null) : userThinkingChoice(dbUser.id, state.body?.modelOptionId),
+  ]);
+  const haiku55Enabled = settledValue(haiku55EnabledResult) ?? false;
+  const sameModelRetry = settledValue(sameModelRetryResult) ?? false;
   state.selected.resolvedModelId = resolveHaikuModelId(state.selected.resolvedModelId, haiku55Enabled);
   const chunks: string[] = [];
   let ranTools = false;
   let reachedStepLimit = false;
-  const thinkingChoice = heartbeatExecutionId ? null : await userThinkingChoice(dbUser.id, state.body?.modelOptionId);
+  const thinkingChoice = settledValue(thinkingChoiceResult);
   for (let attempt = 0; attempt < 2; attempt++) {
     ranTools = false;
     reachedStepLimit = false;
     let fallbackError: unknown;
     configureAiModelUsage(state.selected.model, {
-      userId: dbUser.id,
+      userId: dbUser.id as UserId,
       teamId: gatewayTags.teamId ?? null,
       projectId: usageProjectId,
-      taskId: contextTaskId,
+      taskId: contextTaskId as TaskId | null,
       agentId: actingAgent?.id ?? null,
       provider: state.selected.usageProvider,
       feature: "chat",
@@ -245,7 +256,7 @@ export async function generateModelReply(state: StreamState, inputs: { instructi
           state.send("content", { content: retryText });
         }
       } catch (retryError) {
-        const normalized = await normalizeProviderAuthError(retryError, dbUser.id);
+        const normalized = await normalizeProviderAuthError(retryError, dbUser.id as UserId);
         if (normalized instanceof Error && normalized.name === "AiProviderAuthenticationError") {
           await handleModelError(normalized);
           return;
@@ -271,7 +282,7 @@ export async function generateModelReply(state: StreamState, inputs: { instructi
       writeToolNames,
       reachedStepLimit,
       maxToolSteps,
-      currentUserId: dbUser.id,
+      currentUserId: dbUser.id as UserId,
     });
     inputs.onContent?.(fallback);
     state.send("content", { content: fallback });

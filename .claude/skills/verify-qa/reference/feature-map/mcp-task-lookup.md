@@ -7,7 +7,7 @@
 - `related-task-context` Related task context.
 - `indexed-ticket-lookup` With `htpr-8977-indexed-ticket-lookup` on, a ticket-number lookup finds candidates with `lower(ticketNumber)` instead of a case-insensitive scan of every task, then returns the same ticket.
 - `materialized-ticket-lookup` With `htpr-8977-materialized-ticket-lookup` on as well, that candidate query is a materialized step, so the lower(ticketNumber) index is used before the database has statistics for it. The returned ticket does not change. Both flags default to Everyone.
-- `strict-list-filters` List reads refuse a bad filter with a 400 that names the field, instead of a 500 or a silently ignored filter. The shared checks are in `src/lib/mcp/registry/list-params.ts`.
+- `strict-list-filters` List reads refuse a bad filter with a 400 that names the field, instead of a 500 or a silently ignored filter. The shared checks are in `src/lib/mcp/registry/list-params.ts`. On MCP `GET` routes, `src/lib/mcp/routeQuery.ts` refuses ticket, board, column, comment and attachment id filters that start as a number but are not an integer from 1 to 2147483647. The comment list and view list refuse a negative, half-numeric or oversized `offset`. Proof: `tests/htpr-11240-id-caps-and-error-masking.test.cjs`.
 
 ## How to get to it (user POV)
 
@@ -99,4 +99,6 @@ Check inaccessible and deleted related tasks are absent. Repeat with a scoped
 agent credential and confirm no outside-board task or private agent name leaks.
 Record unavailable fixtures as `UNREACHABLE`; never create or change tickets.
 
-- Request IDs and code search: `src/app/mcp/route.ts`, `src/app/api/[...notFound]/route.ts`, and `src/proxy.ts` attach `X-Request-Id` on MCP, 404, and 405 replies; `src/lib/mcp-server/code-search.ts` ranks restore and unfollow phrases accurately.
+- Request IDs and code search: `src/app/mcp/route.ts`, `src/app/api/[...notFound]/route.ts`, and `src/proxy.ts` attach `X-Request-Id` on MCP, 404, and 405 replies; the `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource` routes answer POST, PUT, PATCH and DELETE with a 405 problem reply that carries `Allow` and `X-Request-Id`; `src/lib/mcp-server/code-search.ts` ranks unfollow phrases accurately, sends "who is waiting on me" to `hypertask_inbox` `list` with `waiting_on: "me"`, and answers "restore a deleted ticket" with no tool, because only a person can restore from Trash. `src/lib/mcp-server/search-phrases.ts` holds the "waiting on me" phrase for both searches, so `hypertask_search_tools` on `/mcp?tools=meta` also ranks `hypertask_inbox` first.
+- Safety hints: `src/lib/mcp-server/tool-annotations.ts` sets the hints of every listed tool, Code Mode and chat included. Prove it with `tools/list`: each tool carries `readOnlyHint`, `destructiveHint`, `idempotentHint` and `openWorldHint`.
+- Script cap: `src/lib/mcp-server/code-mode.ts` allows one caller 2 Code Mode scripts at once across all server instances. Prove it with three overlapping `hypertask_code_query` calls: one returns `too_many_concurrent_scripts`.

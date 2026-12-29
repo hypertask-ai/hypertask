@@ -25,7 +25,7 @@ import {
 import { auth } from "@/lib/auth/betterAuth";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
 import { getRequestBaseUrl } from "@/lib/auth/requestBaseUrl";
-import type { ProjectId } from "@/lib/ids";
+import type { ProjectId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -57,7 +57,7 @@ async function deviceAccounts(request: Request): Promise<DeviceAccount[]> {
   if (!Array.isArray(sessions)) return [];
   const accounts: DeviceAccount[] = [];
   for (const row of sessions) {
-    const userId = Number(row?.user?.id);
+    const userId = Number(row?.user?.id) as UserId;
     const sessionToken = row?.session?.token;
     if (!Number.isInteger(userId) || userId <= 0) continue;
     if (typeof sessionToken !== "string" || sessionToken.length === 0) continue;
@@ -74,7 +74,7 @@ const accountSwitchJsonBodySchema = z.object({
 
 const accountSwitchProjectId = z.number().int().positive().max(2_147_483_647);
 
-async function readRequest(request: Request): Promise<{ locator: TicketDetailLocator | null; page: boolean; projectId?: ProjectId | number }> {
+async function readRequest(request: Request): Promise<{ locator: TicketDetailLocator | null; page: boolean; projectId?: ProjectId }> {
   const type = request.headers.get("content-type") ?? "";
   if (type.includes("application/json")) {
     const parsed = accountSwitchJsonBodySchema.safeParse(await request.json().catch(() => null));
@@ -82,7 +82,7 @@ async function readRequest(request: Request): Promise<{ locator: TicketDetailLoc
     return {
       locator: ticketDetailFields(parsed.data.projectSlug, parsed.data.uniqueIndex),
       page: false,
-      projectId: accountSwitchProjectId.safeParse(parsed.data.projectId).data,
+      projectId: accountSwitchProjectId.safeParse(parsed.data.projectId).data as ProjectId | undefined,
     };
   }
   if (type.includes("application/x-www-form-urlencoded") || type.includes("multipart/form-data")) {
@@ -120,7 +120,7 @@ export async function POST(request: Request) {
   if (!clientIp) return finish(request, page, "stay", locator);
   let attempt;
   try {
-    attempt = await claimTicketAccountSwitchAttempt(user.id, clientIp);
+    attempt = await claimTicketAccountSwitchAttempt(user.id as UserId, clientIp);
   } catch {
     return finish(request, page, "stay", locator);
   }
@@ -143,11 +143,11 @@ export async function POST(request: Request) {
   let decision: Awaited<ReturnType<typeof resolveTicketAccountSwitch>>;
   try {
     if (projectId) {
-      decision = await resolveBoardAccountSwitch(user.id, projectId, siblings);
+      decision = await resolveBoardAccountSwitch(user.id as UserId, projectId, siblings);
     } else if (locator) {
       decision = await resolveTicketAccountSwitch({
         enabled,
-        currentUserId: user.id,
+        currentUserId: user.id as UserId,
         projectSlug: locator.projectSlug,
         uniqueIndex: locator.uniqueIndex,
         accounts: siblings,
@@ -212,10 +212,10 @@ export async function GET(request: Request) {
   response.headers.append("set-cookie", `${ACCOUNT_SWITCH_GUARD}=1; Path=/; Max-Age=10; SameSite=Lax`);
   const user = destination && topLevelNavigation(request) ? await getServerCookieUser() : null;
   const clientIp = getTicketAccountSwitchClientIp(request);
-  if (!destination || !user || !clientIp || !accountSwitchHandoffValid(query.get("h"), user.id, destination.path)) return response;
+  if (!destination || !user || !clientIp || !accountSwitchHandoffValid(query.get("h"), user.id as UserId, destination.path)) return response;
   try {
-    if (!(await claimTicketAccountSwitchAttempt(user.id, clientIp)).allowed) return response;
-    const decision = await siblingAccountSwitch(request.headers, user.id, destination.target);
+    if (!(await claimTicketAccountSwitchAttempt(user.id as UserId, clientIp)).allowed) return response;
+    const decision = await siblingAccountSwitch(request.headers, user.id as UserId, destination.target);
     if (decision.action !== "switch") return response;
     const switched = await auth.api.setActiveSession({
       body: { sessionToken: decision.sessionToken },

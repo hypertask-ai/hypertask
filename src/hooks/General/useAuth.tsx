@@ -1,4 +1,5 @@
 
+import type { UserId } from "@/lib/ids";
 import { createContext, useContext, useState, useEffect, useRef } from "react";
 import { parseClientCookies, setClientCookie, destroyClientCookie } from "@/lib/clientCookies";
 
@@ -100,7 +101,7 @@ export const AuthProvider = ({
     process.env.NODE_ENV !== "production";
 
   const { data } = useQuery({
-    ...getUserProfileQueryOptions(authenticatedAccountId),
+    ...getUserProfileQueryOptions(authenticatedAccountId as UserId | undefined),
     queryFn: fetchUserById,
   });
 
@@ -463,7 +464,7 @@ export const AuthProvider = ({
     return;
   };
 
-  const getProjects = async (userId: number) => {
+  const getProjects = async (userId: number): Promise<IProject | void> => {
     const response = await fetch(`/api/projects/getAll`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -494,7 +495,7 @@ export const AuthProvider = ({
     return response;
   };
 
-  async function fetchUserById() {
+  async function fetchUserById(): Promise<IUser | void> {
     try {
       const bootstrappedUser =
         await consumeEarlyAppShellBootstrapSlice<IUser>(

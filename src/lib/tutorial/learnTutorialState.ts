@@ -4,7 +4,7 @@ import type { UserId, ProjectId, TaskId, SectionId } from "@/lib/ids";
 export const LEARN_TUTORIAL_STORAGE_KEY = "hypertask:learn-tutorial:v1";
 export const LEARN_TUTORIAL_VERSION = 1 as const;
 
-export const getLearnTutorialStorageKey = (userId: UserId | number | string) =>
+export const getLearnTutorialStorageKey = (userId: UserId) =>
   `${LEARN_TUTORIAL_STORAGE_KEY}:user:${userId}`;
 
 export const isLearnTutorialEligiblePath = (pathname: string) =>
@@ -49,39 +49,39 @@ export type LearnTutorialMovementKey = "j" | "k";
 export type LearnTutorialInboxKey = "j" | "k" | "e";
 export type LearnTutorialBoardMoveDirection = "right" | "left" | "down" | "up";
 export type LearnTutorialBoardPosition = {
-  sectionId: SectionId | number;
+  sectionId: SectionId;
   index: number;
 };
 export type LearnTutorialTaskMovedDetail = {
-  taskId: TaskId | number;
+  taskId: TaskId;
   direction: LearnTutorialBoardMoveDirection;
   from: LearnTutorialBoardPosition;
   to: LearnTutorialBoardPosition;
 };
 export type LearnTutorialTaskPersistedDetail = {
-  taskId: TaskId | number;
+  taskId: TaskId;
   direction: LearnTutorialBoardMoveDirection;
   fromSectionId: number;
   toSectionId: number;
 };
 export type LearnTutorialInboxArchivedDetail = {
   notificationId: number;
-  taskId: TaskId | number;
+  taskId: TaskId;
   source: "inbox" | "detail";
 };
 export type LearnTutorialInboxTarget = {
   notificationId: number;
-  taskId: TaskId | number;
+  taskId: TaskId;
 };
 export type LearnTutorialColumnCreatedDetail = {
   columnId: number;
-  projectId: ProjectId | number;
+  projectId: ProjectId;
   title: string;
 };
 export type LearnTutorialColumnMoveDetail = {
   fromSectionId: number | null;
-  projectId: ProjectId | number;
-  taskId: TaskId | number;
+  projectId: ProjectId;
+  taskId: TaskId;
   toSectionId: number;
   title: string;
 };
@@ -312,7 +312,7 @@ export const observeLearnTutorialEscape = (
 
 export const shouldPreserveLearnTutorialInboxOnComment = (
   state: LearnTutorialState | null,
-  taskId: TaskId | number | null | undefined,
+  taskId: TaskId | null | undefined,
 ) =>
   state?.active === true &&
   (state.scene === "comment" || state.scene === "commentSave") &&

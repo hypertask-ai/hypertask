@@ -14,6 +14,7 @@ import {
   isBuiltinView,
   viewTabIsShown,
 } from '@/lib/constants/builtinViews'
+import type { ProjectId } from '@/lib/ids'
 import useOrderedViews from './useOrderedViews'
 import { useBoardRunningTimers } from '@/hooks/Task Detail/useTimeTracking'
 
@@ -34,7 +35,7 @@ const useRenderedViews = (project: IProject | null) => {
 
   const views: BoardView[] = useMemo(() => (
     orderedViews.filter((view) => viewTabIsShown(view.id, {
-      projectId: project?.id,
+      projectId: project?.id as ProjectId | undefined,
       defaultViewId,
       activeViewId,
       hiddenViewTabIds,

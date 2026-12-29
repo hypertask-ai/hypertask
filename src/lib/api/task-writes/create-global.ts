@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import { verifyTaskAttachmentLinks } from "@/lib/storage/verifyTaskAttachmentLinks";
 import { isPlanLimitReachedError, isPlanLimitsEnabled, planLimitResponse } from "@/lib/planLimits";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
@@ -18,6 +19,7 @@ import { createTaskWithBoardWebhookOutbox } from "@/lib/mcp/webhooks/taskEvents"
 import { publishBoardWebhookDeliveries } from "@/lib/mcp/webhooks/outbox";
 import { persistAgentTaskCreatedPending } from "@/lib/agentWebhooks/outbox";
 import { CREATION_AGENT_HEADER, CREATION_CHANNEL_HEADER, creationChannelFromHeader } from "@/lib/telemetry/savedWork";
+import type { ActingAgent } from "@/lib/agents/activityAttribution";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -64,48 +66,60 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     if (body.existingTaskId != null && body.requestKind !== "compose-task") {
       return NextResponse.json({ message: "New Task window is turned off" }, { status: 403, headers: responseHeaders });
     }
-    const projectId = Number(requestedProjectId);
+    const projectId = Number(requestedProjectId) as ProjectId;
     if (!Number.isInteger(projectId) || projectId <= 0) {
       return NextResponse.json({ message: "Invalid project id" }, { status: 400, headers: responseHeaders });
     }
     const userId = session.userId;
-    const currentUserRecord = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, displayName: true, photoURL: true, email: true },
+    const signedSession = verifySession(request.cookies ? request.cookies[SESSION_COOKIE] : parseCookies(request.headers.get("cookie") ?? "").get(SESSION_COOKIE));
+    const actingAgent = resolveActingAgent({
+      sessionAgentId: signedSession?.agentId as AgentId | undefined ?? null,
+      bodyAgentId: requestedAgentId,
     });
+    const agentId = actingAgent.ok ? actingAgent.agentId : null;
+    const [userRead, agentOwnerRead, agentOnBoardRead, projectRead] = await Promise.allSettled([
+      (async () => prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, displayName: true, photoURL: true, email: true },
+      }))(),
+      (async () => agentId ? getActiveAgentOwnerId(agentId) : null)(),
+      (async () => {
+        if (!agentId) return false;
+        const { isAgentOnBoard } = await import(
+          "@/utils/controllers/agents/boardMembers"
+        );
+        return isAgentOnBoard(Number(projectId), agentId);
+      })(),
+      (async () => actingAgent.ok ? prisma.project.findFirst({
+        where: {
+          id: projectId,
+          status: { not: "Deleted" },
+          ...taskWriteAccessWhere(userId, agentId, session.teamScope),
+        },
+        select: { id: true, name: true, title: true, status: true },
+      }) : null)(),
+    ]);
+    if (userRead.status === "rejected") throw userRead.reason;
+    const currentUserRecord = userRead.value;
     if (!currentUserRecord) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401, headers: responseHeaders });
     }
     const currentUser = currentUserRecord as IUser;
-    const signedSession = verifySession(request.cookies ? request.cookies[SESSION_COOKIE] : parseCookies(request.headers.get("cookie") ?? "").get(SESSION_COOKIE));
-    const actingAgent = resolveActingAgent({
-      sessionAgentId: signedSession?.agentId ?? null,
-      bodyAgentId: requestedAgentId,
-    });
     if (!actingAgent.ok) {
       return NextResponse.json({ message: actingAgent.message }, { status: actingAgent.status });
     }
-    const agentId = actingAgent.agentId;
     if (agentId) {
-      const agentOwnerId = await getActiveAgentOwnerId(agentId);
-      if (agentOwnerId !== session.userId) {
+      if (agentOwnerRead.status === "rejected") throw agentOwnerRead.reason;
+      if (agentOwnerRead.value !== session.userId) {
         return NextResponse.json({ message: "Forbidden" }, { status: 403, headers: responseHeaders });
       }
-      const { isAgentOnBoard } = await import(
-        "@/utils/controllers/agents/boardMembers"
-      );
-      if (!(await isAgentOnBoard(Number(projectId), agentId))) {
+      if (agentOnBoardRead.status === "rejected") throw agentOnBoardRead.reason;
+      if (!agentOnBoardRead.value) {
         return NextResponse.json({ message: "Forbidden" }, { status: 403, headers: responseHeaders });
       }
     }
-    const authorizedProject = await prisma.project.findFirst({
-      where: {
-        id: projectId,
-        status: { not: "Deleted" },
-        ...taskWriteAccessWhere(userId, agentId, session.teamScope),
-      },
-      select: { id: true, name: true, title: true, status: true },
-    });
+    if (projectRead.status === "rejected") throw projectRead.reason;
+    const authorizedProject = projectRead.value;
     if (!authorizedProject) {
       return NextResponse.json({ message: "Forbidden" }, { status: 403, headers: responseHeaders });
     }
@@ -116,7 +130,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     recordAgentBoardScopeMiss(authorizedProject.id, "write");
     if (Array.isArray(urlsToAdd) && urlsToAdd.some((url) => url.Attachment)) {
       try {
-        await verifyTaskAttachmentLinks(prisma, urlsToAdd.filter((url) => url.Attachment).map((url) => url.urlString), { projectId: authorizedProject.id }, {
+        await verifyTaskAttachmentLinks(prisma, urlsToAdd.filter((url) => url.Attachment).map((url) => url.urlString), { projectId: authorizedProject.id as ProjectId }, {
           actorUserId: userId, agentId, entryPoint: "tasks.createGlobally.attachments",
         });
       } catch (error) {
@@ -181,12 +195,12 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         const actingAgent = agentId ? await prisma.agent.findUnique({
           where: { id: agentId },
           select: { id: true, userId: true, displayName: true, photoURL: true },
-        }) : null;
+        }) as ActingAgent | null : null;
         const labelActor = { id: userId, email: currentUser.email ?? "", displayName: currentUser.displayName, photoURL: currentUser.photoURL };
-        await mutateTaskLabels(taskId, projectId, { add: writerLabelIds, skipIfPresent: boardLabelIds }, labelActor, actingAgent);
+        await mutateTaskLabels(taskId as TaskId, projectId as ProjectId, { add: writerLabelIds, skipIfPresent: boardLabelIds }, labelActor, actingAgent);
         const writerBrainIds = writerBrain ? writerLabelIds.filter((id) => writerBrain!.ids.has(id)) : [];
         if (writerBrain && writerBrainIds.length) {
-          await mutateTaskLabels(taskId, projectId, { add: writerBrainIds, skipIfPresent: [...writerBrain.ids] }, labelActor, actingAgent);
+          await mutateTaskLabels(taskId as TaskId, projectId as ProjectId, { add: writerBrainIds, skipIfPresent: [...writerBrain.ids] }, labelActor, actingAgent);
         }
         result.json.taskLabels = await prisma.taskLabel.findMany({ where: { taskId }, include: { label: true }, relationLoadStrategy: "join" });
       }
@@ -195,12 +209,12 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         await saveWriterCustomFieldValues(taskId, customFields);
       }
       if (writerDueDate) {
-        const { cancelDueDateJob, scheduleDueDateJob } = await import("@/pages/api/queues/duedateQueue");
+        const { cancelDueDateJob, scheduleDueDateJob } = await import("@/utils/controllers/tasks/duedateQueue");
         await cancelDueDateJob(taskId, projectId);
         await scheduleDueDateJob({ taskId, projectId }, writerDueDate);
       }
       const { broadcastBoardChange, broadcastTaskChange } = await import("@/lib/realtime/server");
-      await Promise.all([broadcastBoardChange(projectId, { originUserId: userId }), broadcastTaskChange(taskId)]);
+      await Promise.all([broadcastBoardChange(projectId as ProjectId, { originUserId: userId as UserId }), broadcastTaskChange(taskId as TaskId)]);
       return NextResponse.json({ newTask: result.json }, { status: 200, headers: responseHeaders });
     }
     let tagIds: string[] = [];
@@ -234,7 +248,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     let priorityCreated: any = undefined;
     let estimateCreated: any = undefined;
     let relatedTasks: any = { status: 200, json: [] };
-    const normalizedAssignees: NormalizedTaskAssignee[] = [];
+    const normalizedAssignees: Array<{ userId: IUser["id"]; agentId?: IAgent["id"] }> = [];
     if (assignees && assignees.length > 0) {
       const [{ validateProjectMemberIds }, { isAgentOnBoard }] =
         await Promise.all([
@@ -364,9 +378,9 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     const taskCreatedActor = {
       userId: currentUser.id,
       agentId: agentId ?? null,
-    };
+    } as { userId: UserId; agentId: AgentId | null };
     const requestedAnalyticsAgentId = agentId ? null : request.headers.get(CREATION_AGENT_HEADER);
-    const analyticsAgentId = requestedAnalyticsAgentId && (await getActiveAgentOwnerId(requestedAnalyticsAgentId)) === session.userId
+    const analyticsAgentId = requestedAnalyticsAgentId && (await getActiveAgentOwnerId(requestedAnalyticsAgentId as AgentId)) === session.userId
       ? requestedAnalyticsAgentId
       : null;
     try {
@@ -471,15 +485,15 @@ const route = (requestStartedAt: number) => taskWriteRoute({
             await persistAssignee(
               tx,
               currentUser,
-              task.id,
-              assignee,
+              task.id as TaskId,
+              assignee as NormalizedTaskAssignee,
               agentId,
             ),
           );
         }
-        await persistAgentTaskCreatedPending(tx, task.id);
+        await persistAgentTaskCreatedPending(tx, task.id as TaskId);
         return {
-          taskId: task.id,
+          taskId: task.id as TaskId,
           firstTaskPointerTaskId: currentProject?.firstTaskPointerTaskId ?? null,
           result: {
             task,
@@ -491,12 +505,12 @@ const route = (requestStartedAt: number) => taskWriteRoute({
           webhookTask: {
             id: task.id,
             ticketNumber: task.ticketNumber,
-            projectId: task.projectId,
+            projectId: task.projectId as ProjectId,
             title: task.title,
             status: task.status,
             dueDate: task.dueDate,
             startDate: task.startDate,
-            sectionId: task.sectionId,
+            sectionId: task.sectionId as SectionId | null,
             section: sectionRow?.section_title ?? task.section,
             priority: createdPriority
               ? {
@@ -508,7 +522,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
           },
         };
       }, creationChannelFromHeader(request.headers.get(CREATION_CHANNEL_HEADER)), analyticsAgentId, projectId);
-      newTask = created.result.task as TaskCreatedGlobally;
+      newTask = created.result.task as typeof created.result.task & TaskCreatedGlobally;
       boardWebhookDeliveryIds = created.boardWebhookDeliveryIds;
       priorityCreated = created.result.priority;
       estimateCreated = created.result.estimate;
@@ -560,7 +574,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         : Promise.resolve(),
       dueDate
         ? (async () => {
-            const { scheduleDueDateJob } = await import("@/pages/api/queues/duedateQueue");
+            const { scheduleDueDateJob } = await import("@/utils/controllers/tasks/duedateQueue");
             await scheduleDueDateJob(
               { taskId: newTask.id, projectId: newTask.projectId },
               new Date(dueDate),
@@ -613,7 +627,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         createAssigneeActivityAndNotification(
           currentUser,
           newTask.id,
-          newTask.projectId,
+          newTask.projectId as ProjectId,
           assignment,
           agentId,
         ),

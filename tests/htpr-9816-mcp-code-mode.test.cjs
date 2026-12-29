@@ -173,8 +173,8 @@ const loadCatalogModule = (file) => loadModule(file, catalogStubs, catalogOption
 function realCatalog({ flat = true, caller = {} } = {}) {
   const { MCP_TOOLS } = loadCatalogModule('src/lib/mcp-server/tools/index.ts')
   const { resolvePortableTools } = loadCatalogModule('src/lib/mcp-server/listQueryContract.ts')
-  const { selectMcpTools: select } = loadCatalogModule('src/lib/mcp-server/consolidated-tools.ts')
-  return select(resolvePortableTools(MCP_TOOLS), true, caller, ...Array(10).fill(flat))
+  const { CALLER_CATALOG_OPTIONS, selectMcpTools: select } = loadCatalogModule('src/lib/mcp-server/consolidated-tools.ts')
+  return select(resolvePortableTools(MCP_TOOLS), true, caller, flat ? CALLER_CATALOG_OPTIONS : {})
 }
 async function searchCatalog(args, options) {
   const { appendCodeModeTools } = loadCatalogModule('src/lib/mcp-server/code-mode.ts')

@@ -14,11 +14,11 @@
 
 `agent-browser` or `ht-verify`, headless, `https://app.hypertask.ai/...?realtime=on`, QA state `~/.config/hypertask-videos/storageState-qa.json`.
 
-**Verified-unreachable** for QA 985 on owner surfaces: `/admin/flags` and `/admin/flags/htpr-10287-device-login-unpin` must 404; `/logs` redirects home; do not enter `/reset` password. Record UNREACHABLE with prerequisite owner or user 4/6 login.
+**Verified-unreachable** for QA 985 on owner surfaces: `/admin/flags` and `/admin/flags/htpr-10265-agent-self-join` must 404; `/logs` redirects home; do not enter `/reset` password. Record UNREACHABLE with prerequisite owner or user 4/6 login.
 
 ## Gotchas
 
-Never toggle flags or run reset transfers from QA. Flag owner UI matches not-found for outsiders. A demo visitor who logs into an existing account lands on an accessible board, while a new account keeps its adopted demo board (`src/utils/controllers/demo`; flag `htpr-7035-demo-login-own-board` retired in Bulk Sweep 29; always on).
+Never toggle flags or run reset transfers from QA. Flag owner UI matches not-found for outsiders (`src/app/not-found.tsx`). A demo visitor who logs into an existing account lands on an accessible board, while a new account keeps its adopted demo board (`src/utils/controllers/demo`; flag `htpr-7035-demo-login-own-board` retired in Bulk Sweep 29; always on).
 
 ### What proof to collect
 

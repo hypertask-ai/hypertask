@@ -4,12 +4,12 @@ import { listReport } from "@/lib/timeTracking";
 import { TOOL_TASK_ID_DESCRIPTION } from "@/lib/ai/tools/constants";
 import { withToolErrors, resolveTaskForTool } from "@/lib/ai/tools/execution";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
-import type { TaskId } from "@/lib/ids";
+import type { TaskId, TeamId, UserId } from "@/lib/ids";
 
 import type { ToolContext } from "./context";
 
 export function createTimeReportTool(context: ToolContext) {
-  const { sendStatus, user } = context;
+  const { sendStatus, user } = context as ToolContext & { user: { id: UserId } };
   return {
     hypertask_time_report: tool({
       description:
@@ -70,7 +70,7 @@ export function createTimeReportTool(context: ToolContext) {
         }),
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_time_report");
-        let taskId: TaskId | number | undefined;
+        let taskId: TaskId | undefined;
         if (
           input.task_id !== undefined ||
           input.ticket_number !== undefined ||
@@ -83,11 +83,11 @@ export function createTimeReportTool(context: ToolContext) {
               error: resolved.error ?? "Task not found or access denied",
             };
           }
-          taskId = resolved.task.id;
+          taskId = resolved.task.id as TaskId;
         }
 
         const entries = await listReport(user.id, {
-          teamId: input.team_id,
+          teamId: input.team_id as TeamId | undefined,
           boardId: input.board_id,
           taskId,
           filterUserId:

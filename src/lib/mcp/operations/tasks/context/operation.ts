@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from '@/lib/ids';
 import { getMcpSkillContext } from '@/lib/mcp/skills/context';
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport';
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
@@ -123,7 +124,7 @@ export async function GET(request: NextRequest) {
       status: { not: 'Deleted' },
       project: getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope),
     } satisfies Prisma.TaskWhereInput;
-    const relatedTaskSelect = relatedTaskContextSelect(ctx.user.id);
+    const relatedTaskSelect = relatedTaskContextSelect(ctx.user.id as UserId);
     const commentLimit = summary
       ? SUMMARY_COMMENT_LIMIT
       : FULL_COMMENT_LIMIT;
@@ -255,7 +256,7 @@ export async function GET(request: NextRequest) {
       };
     });
     const [[mappedTask], relatedTasks, refreshedPullRequests, agentActivities, reusedKeyCollisions, skillContext] = await Promise.all([
-      nameMovedTicketKeys(ctx.user.id, [baseMappedTask]),
+      nameMovedTicketKeys(ctx.user.id as UserId, [baseMappedTask]),
       Promise.all(relations.map(async (relation) => {
         const outgoing = relation.sourceTaskId === resolvedTask.id;
         const relatedTask = outgoing
@@ -263,15 +264,15 @@ export async function GET(request: NextRequest) {
           : relation.sourceTask;
 
         return {
-          ...await mapRelatedTaskContext(relatedTask, ctx.user.id, relatedTaskAccess),
+          ...await mapRelatedTaskContext(relatedTask, ctx.user.id as UserId, relatedTaskAccess),
           relationType: relation.relationType,
           direction: outgoing ? 'outgoing' : 'incoming',
         };
       })),
       refreshTaskPullRequests(task.id, task.pullRequests, { projectId, userId: ctx.user.id }),
       loadTaskAgentActivities(
-        { id: resolvedTask.id, projectId },
-        ctx.user.id,
+        { id: resolvedTask.id, projectId } as { id: number; projectId: ProjectId },
+        ctx.user.id as UserId,
         relatedTaskAccess,
         true,
       ),

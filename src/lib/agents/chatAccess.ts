@@ -19,7 +19,7 @@ export type ChatAccessDenied = {
 type ChatAccessGranted<TSession> = {
   ok: true;
   session: TSession;
-  agentId: AgentId | string;
+  agentId: AgentId;
   sharedConversationEnabled?: boolean;
 };
 
@@ -35,7 +35,7 @@ const notFound: ChatAccessDenied = {
 
 export function userAgentChatSessionWhere(
   sessionId: string,
-  userId: UserId | number,
+  userId: UserId,
   teamIds: readonly string[],
 ): Prisma.ChatSessionWhereInput {
   return {
@@ -54,7 +54,7 @@ export function userAgentChatSessionWhere(
   };
 }
 
-export async function userTeamIds(userId: UserId | number): Promise<string[]> {
+export async function userTeamIds(userId: UserId): Promise<string[]> {
   const rows = await prisma.member_Team.findMany({
     where: { userId },
     select: { teamId: true },
@@ -62,7 +62,7 @@ export async function userTeamIds(userId: UserId | number): Promise<string[]> {
   return rows.map((row) => row.teamId);
 }
 
-export async function ensureChatParticipant(sessionId: string, userId: UserId | number) {
+export async function ensureChatParticipant(sessionId: string, userId: UserId) {
   return prisma.chatSessionParticipant.upsert({
     where: { sessionId_userId: { sessionId, userId } },
     update: {},
@@ -93,8 +93,8 @@ export async function chatParticipantUserIds(
         const session = await findChatSession(
           userAgentChatSessionWhere(
             sessionId,
-            userId,
-            await userTeamIds(userId),
+            userId as UserId,
+            await userTeamIds(userId as UserId),
           ),
           {},
         );
@@ -110,7 +110,7 @@ export async function chatParticipantUserIds(
 type ChatSessionOf<TSelect extends Prisma.ChatSessionSelect> =
   Prisma.ChatSessionGetPayload<{ select: TSelect }> & {
     id: string;
-    agentId: AgentId | string;
+    agentId: AgentId;
   };
 
 async function findChatSession<TSelect extends Prisma.ChatSessionSelect>(
@@ -122,7 +122,7 @@ async function findChatSession<TSelect extends Prisma.ChatSessionSelect>(
     select: { ...select, id: true, agentId: true },
   });
   return session as unknown as
-    | (Omit<ChatSessionOf<TSelect>, "agentId"> & { agentId: AgentId | string | null })
+    | (Omit<ChatSessionOf<TSelect>, "agentId"> & { agentId: AgentId | null })
     | null;
 }
 
@@ -136,8 +136,8 @@ export function sidebarChatProjectId(headers: Headers): number | undefined {
 }
 
 export async function loadSidebarChatBoard(
-  userId: UserId | number,
-  projectId: ProjectId | number,
+  userId: UserId,
+  projectId: ProjectId,
   actingAgentId?: string | null,
 ) {
   if (actingAgentId || !Number.isSafeInteger(projectId) || projectId <= 0) return null;
@@ -156,9 +156,9 @@ export async function loadSidebarChatBoard(
 }
 
 export async function loadSidebarChatAgent(
-  userId: UserId | number,
-  projectId: ProjectId | number,
-  agentId: AgentId | string,
+  userId: UserId,
+  projectId: ProjectId,
+  agentId: AgentId,
   actingAgentId?: string | null,
 ) {
   if (!(await loadSidebarChatBoard(userId, projectId, actingAgentId))) return null;
@@ -185,7 +185,7 @@ export async function loadUserAgentChatSession<
   actingAgentId,
 }: {
   sessionId: string;
-  userId: UserId | number;
+  userId: UserId;
   sidebarProjectId?: number;
   actingAgentId?: string | null;
   select: TSelect;
@@ -198,7 +198,7 @@ export async function loadUserAgentChatSession<
   if (identity.agent.crossTeamHomeTeamId != null &&
       (identity.agent.userId !== userId || actingAgentId && actingAgentId !== identity.agentId)) return notFound;
   if (sidebarProjectId !== undefined && !(await loadSidebarChatAgent(
-    userId, sidebarProjectId, identity.agentId, actingAgentId,
+    userId, sidebarProjectId as ProjectId, identity.agentId, actingAgentId,
   ))) return notFound;
   const session = await findChatSession(
     userAgentChatSessionWhere(
@@ -226,7 +226,7 @@ export async function loadAgentTokenChatSession<
   principal,
 }: {
   sessionId: string;
-  agentId: AgentId | string;
+  agentId: AgentId;
   principal?: BoardKnowledgePrincipal;
   select: TSelect;
 }): Promise<ChatAccessResult<ChatSessionOf<TSelect>>> {
@@ -262,13 +262,13 @@ export async function loadSidebarChatRequest(
     if (!actor) return notFound;
     const allowed = await findChatSession({
       id: sessionId,
-      ...await chatContentScopeWhere({ userId: actor.userId, agentId: actor.agentId, teamScope: actor.teamScope }),
+      ...await chatContentScopeWhere({ userId: actor.userId as UserId, agentId: actor.agentId as AgentId | null | undefined, teamScope: actor.teamScope }),
     }, {});
     return allowed ? { ok: true as const } : notFound;
   }
   const { getSessionUser } = await import("@/lib/auth/getSessionUser");
   const viewer = await getSessionUser(request.headers);
   if (!viewer || viewer.agentId) return notFound;
-  return loadUserAgentChatSession({ sessionId, userId: viewer.userId,
+  return loadUserAgentChatSession({ sessionId, userId: viewer.userId as UserId,
     actingAgentId: viewer.agentId, sidebarProjectId: projectId, select: {} });
 }

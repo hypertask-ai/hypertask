@@ -341,3 +341,5 @@ send a request to `/api/tasks/searchByParam` from the plan.
 retired. Ticket commands and Ctrl+A select-all in `src/components/commands.tsx`
 and `src/lib/contexts/Kanban/BulkSelectionContext.tsx` no longer read a switch,
 so there is no off state left to check.
+
+- Move-to-column command handler: `src/components/Modals/commands/moveToColumn.tsx`.

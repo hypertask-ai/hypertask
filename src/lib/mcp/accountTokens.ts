@@ -23,7 +23,7 @@ export class InvalidAccountMcpTokenError extends RefusalError {
 
 export function ownedAccountTokenRevocationTarget(
   token: string,
-  userId: UserId | number,
+  userId: UserId,
 ) {
   const decoded = verifyMcpJwtToken(token);
   const jti = decoded?.jti ?? decoded?.jwtid;
@@ -45,7 +45,7 @@ export function mintAccountMcpToken(
   user: { id: number; email: string },
   expiresInDays: number,
 ) {
-  const token = createMcpToken(user.id, user.email, `${expiresInDays}d`);
+  const token = createMcpToken(user.id as UserId, user.email, `${expiresInDays}d`);
   const decoded = jwt.decode(token) as jwt.JwtPayload;
   return {
     success: true as const,
@@ -57,7 +57,7 @@ export function mintAccountMcpToken(
 }
 
 export async function revokeAccountMcpToken(
-  userId: UserId | number,
+  userId: UserId,
   input: { token?: string; revoke_all?: true },
 ) {
   if (input.revoke_all) {

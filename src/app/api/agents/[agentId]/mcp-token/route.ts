@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { agentTokenCredentialFields, createMcpToken } from "@/lib/mcp/auth";
 import { REVOKED_AGENT_ROTATION_ERROR } from "@/lib/mcp/agents/lifecycle";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-import type { AgentId } from "@/lib/ids";
+import type { AgentId, UserId } from "@/lib/ids";
 
 export async function POST(request: NextRequest, props: { params: Promise<{ agentId: AgentId | string }> }) {
   const params = await props.params;
@@ -17,14 +17,20 @@ export async function POST(request: NextRequest, props: { params: Promise<{ agen
     );
   }
 
-  const agent = await prisma.agent.findFirst({
-    where: {
-      id: params.agentId,
-      userId: userId,
-      runtimeType: "EXTERNAL",
-    },
-    select: { id: true, revokedAt: true, runtimeGeneration: true, credentialTeamId: true, credentialTeamAccessBinding: true },
-  });
+  const [agent, user] = await Promise.all([
+    prisma.agent.findFirst({
+      where: {
+        id: params.agentId,
+        userId: userId,
+        runtimeType: "EXTERNAL",
+      },
+      select: { id: true, revokedAt: true, runtimeGeneration: true, credentialTeamId: true, credentialTeamAccessBinding: true },
+    }),
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true },
+    }),
+  ]);
 
   if (!agent) {
     return NextResponse.json(
@@ -39,12 +45,6 @@ export async function POST(request: NextRequest, props: { params: Promise<{ agen
       { status: 409 }
     );
   }
-
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { email: true },
-  });
-
   if (!user) {
     return NextResponse.json(
       { success: false, error: "User not found" },
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ agen
   } catch {
     return NextResponse.json({ success: false, error: "Agent team grant is no longer valid" }, { status: 403 })
   }
-  const token = createMcpToken(userId, user.email, undefined, agent.id, teamScope ?? undefined);
+  const token = createMcpToken(userId as UserId, user.email, undefined, agent.id as AgentId, teamScope ?? undefined);
 
   const updated = await prisma.agent.updateMany({
     where: { id: agent.id, userId, runtimeType: "EXTERNAL", runtimeGeneration: agent.runtimeGeneration },
@@ -86,26 +86,21 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ ag
     );
   }
 
-  const agent = await prisma.agent.findFirst({
+  const updated = await prisma.agent.updateMany({
     where: { id: params.agentId, userId: userId, revokedAt: null },
-    select: { id: true },
-  });
-
-  if (!agent) {
-    return NextResponse.json(
-      { success: false, error: "Agent not found" },
-      { status: 404 }
-    );
-  }
-
-  await prisma.agent.update({
-    where: { id: agent.id },
     data: {
       ...agentTokenCredentialFields(null),
       mcpTokenExpiresAt: null,
       runtimeGeneration: { increment: 1 },
     },
   });
+
+  if (updated.count === 0) {
+    return NextResponse.json(
+      { success: false, error: "Agent not found" },
+      { status: 404 }
+    );
+  }
 
   return NextResponse.json({ success: true });
 }

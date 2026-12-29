@@ -147,21 +147,27 @@ export async function GET(request: NextRequest) {
       ciphertext: true,
     },
   });
+  if (rows.length === 0) {
+    return NextResponse.json({ success: true, keys: [] });
+  }
+
   const teams = await prisma.team.findMany({
     relationLoadStrategy: "join",
-    where: { id: { in: rows.map((row) => row.teamId) } },
+    where: { id: { in: [...new Set(rows.map((row) => row.teamId))] } },
     select: {
       id: true,
       title: true,
       googleAccount: { select: { userId: true } },
     },
   });
-  const owners = await prisma.user.findMany({
-    where: {
-      id: { in: teams.map((team) => team.googleAccount.userId) },
-    },
-    select: { id: true, email: true },
-  });
+  const owners = teams.length === 0
+    ? []
+    : await prisma.user.findMany({
+        where: {
+          id: { in: [...new Set(teams.map((team) => team.googleAccount.userId))] },
+        },
+        select: { id: true, email: true },
+      });
   const ownerEmailById = new Map(owners.map((owner) => [owner.id, owner.email]));
   const teamById = new Map(teams.map((team) => [team.id, team]));
 

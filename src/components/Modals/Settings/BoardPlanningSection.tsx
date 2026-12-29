@@ -1,5 +1,6 @@
 "use client";
 
+import type { ProjectId } from "@/lib/ids";
 import { getJson, postJson } from "@/lib/httpClient";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -85,7 +86,7 @@ export default function BoardPlanningSection() {
   const { project } = useSettingsTeam();
   const projectId = project?.id;
   const queryClient = useQueryClient();
-  const queryKey = projectPlanningQueryKey(projectId ?? 0);
+  const queryKey = projectPlanningQueryKey(projectId as ProjectId | undefined ?? 0 as ProjectId);
   const { data, isError, isLoading } = useQuery({
     enabled: Boolean(projectId),
     queryKey,

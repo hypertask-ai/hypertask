@@ -1,7 +1,6 @@
-import type { User } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
-import type { UserId } from "@/lib/ids";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { buildCalendar, IcsTask } from "@/lib/calendar/ics";
@@ -21,13 +20,13 @@ export async function GET(request: NextRequest) {
     return new NextResponse("Missing token", { status: 401 });
   }
 
-  let userId: UserId | User["id"];
+  let userId: UserId;
   try {
     const payload = jwt.verify(token, JWT_SECRET, {
       issuer: JWT_ISSUER,
       audience: CALENDAR_AUDIENCE,
     }) as jwt.JwtPayload;
-    userId = Number(payload.userId);
+    userId = Number(payload.userId) as UserId;
     if (!Number.isFinite(userId)) {
       return new NextResponse("Invalid token", { status: 401 });
     }
@@ -61,12 +60,12 @@ export async function GET(request: NextRequest) {
   const events: IcsTask[] = tasks
     .filter((t): t is typeof t & { dueDate: Date } => t.dueDate !== null)
     .map((t) => ({
-      id: t.id,
+      id: t.id as TaskId,
       uniqueIndex: t.uniqueIndex,
       ticketNumber: t.ticketNumber,
       title: t.title,
       section: t.section,
-      projectId: t.projectId,
+      projectId: t.projectId as ProjectId,
       dueDate: t.dueDate,
     }));
 

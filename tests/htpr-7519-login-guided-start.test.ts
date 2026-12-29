@@ -35,7 +35,7 @@ for (const consolidated of [false, true]) {
         const tools = selectMcpTools(resolvePortableTools(MCP_TOOLS), consolidated, {
           agent: true,
           agentRole,
-        }, flatSchema)
+        }, { flatSchema })
         const request = new Request('https://mcp.example.test/mcp', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

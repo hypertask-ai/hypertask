@@ -1,3 +1,4 @@
+import type { TaskId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { findRootTaskIdForTree, buildTaskTree } from "@/lib/aiChat/taskTree";
@@ -38,14 +39,14 @@ export function createGetTaskTreeTool(context: ToolContext) {
           return { success: false, error: "Task not found or access denied" };
         }
 
-        const rootResult = await findRootTaskIdForTree(anchor.id, user.id);
+        const rootResult = await findRootTaskIdForTree(anchor.id as TaskId, user.id as UserId);
         if ("error" in rootResult) {
           return { success: false, error: rootResult.error };
         }
 
         const tree = await buildTaskTree(
           rootResult.rootId,
-          user.id,
+          user.id as UserId,
           input.depth
         );
 

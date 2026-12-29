@@ -16,7 +16,7 @@ import {
 const AGENT_MUTATION_LOCK_NAMESPACE = 1213482324
 
 type ActiveTaskLeaseRow = {
-  agentId: AgentId | string | null
+  agentId: AgentId | null
   token: string | null
   adoptionCount: number
 }
@@ -58,7 +58,7 @@ export class TaskTeamScopeError extends RefusalError {
 
 export async function lockAgentMutationFence(
   tx: { $executeRaw: Prisma.TransactionClient["$executeRaw"] },
-  taskId: TaskId | number
+  taskId: TaskId
 ): Promise<void> {
   await tx.$executeRaw`
     WITH fence AS MATERIALIZED (
@@ -76,9 +76,9 @@ export async function lockAgentMutationFence(
 
 async function adoptAgentMutationLease(
   tx: Prisma.TransactionClient,
-  taskId: TaskId | number,
-  agentId: AgentId | string,
-  userId: UserId | number,
+  taskId: TaskId,
+  agentId: AgentId,
+  userId: UserId,
   options: { allowNonNormalLeaseAdoption?: boolean } = {}
 ): Promise<boolean> {
   const grant = consumeAgentMutationLeaseAdoption(agentId, userId, taskId)
@@ -98,7 +98,7 @@ async function adoptAgentMutationLease(
 
   const token = randomUUID()
   const referenceToken = `${token}:${randomUUID()}`
-  const rows = await tx.$queryRaw<Array<{ taskId: TaskId | number }>>`
+  const rows = await tx.$queryRaw<Array<{ taskId: TaskId }>>`
     INSERT INTO "TaskLease" ("taskId", "holder", "agentId", "token", "adoptionCount", "adoptionRefs", "expiresAt", "heartbeatAt")
     VALUES (${taskId}, ${userId}, ${agentId}, ${token}, 1, ARRAY[${referenceToken}]::TEXT[], now() + (${grant.ttlSeconds} * INTERVAL '1 second'), now())
     ON CONFLICT ("taskId") DO UPDATE SET
@@ -127,16 +127,16 @@ async function adoptAgentMutationLease(
 
 async function joinAdoptedAgentMutationLease(
   tx: Prisma.TransactionClient,
-  taskId: TaskId | number,
-  agentId: AgentId | string,
-  userId: UserId | number,
+  taskId: TaskId,
+  agentId: AgentId,
+  userId: UserId,
   token: string
 ): Promise<boolean> {
   const grant = consumeAgentMutationLeaseAdoption(agentId, userId, taskId)
   if (!grant) return false
 
   const referenceToken = `${token}:${randomUUID()}`
-  const rows = await tx.$queryRaw<Array<{ taskId: TaskId | number }>>`
+  const rows = await tx.$queryRaw<Array<{ taskId: TaskId }>>`
     UPDATE "TaskLease"
     SET
       "adoptionCount" = "adoptionCount" + 1,
@@ -174,9 +174,9 @@ async function joinAdoptedAgentMutationLease(
 
 export async function lockTaskTeamScope(
   tx: Prisma.TransactionClient,
-  taskId: TaskId | number,
-  userId: UserId | number,
-  agentId?: AgentId | string | null,
+  taskId: TaskId,
+  userId: UserId,
+  agentId?: AgentId | null,
   teamScope?: AgentTokenTeamScope | null,
 ): Promise<void> {
   if (teamScope == null) return
@@ -189,9 +189,9 @@ export async function lockTaskTeamScope(
 
 export async function assertAgentAssignmentChangeAllowed(
   tx: Prisma.TransactionClient,
-  taskId: TaskId | number,
-  actingAgentId?: AgentId | string | null,
-  actingUserId?: UserId | number | null,
+  taskId: TaskId,
+  actingAgentId?: AgentId | null,
+  actingUserId?: UserId | null,
   options: {
     allowHumanOverride?: boolean
     teamScope?: AgentTokenTeamScope | null
@@ -213,7 +213,7 @@ export async function assertAgentAssignmentChangeAllowed(
       AND "expiresAt" > now()
     LIMIT 1
   `
-  let verifiedActingAgentId: AgentId | string | null = null
+  let verifiedActingAgentId: AgentId | null = null
   if (
     actingAgentId &&
     actingUserId != null
@@ -226,7 +226,7 @@ export async function assertAgentAssignmentChangeAllowed(
       },
       select: { id: true },
     })
-    verifiedActingAgentId = ownedAgent?.id ?? null
+    verifiedActingAgentId = ownedAgent?.id as AgentId | undefined ?? null
   }
   const activeLease = lease != null
   if (actingAgentId) {
@@ -280,7 +280,7 @@ export async function assertAgentAssignmentChangeAllowed(
           tx,
           taskId,
           verifiedActingAgentId,
-          actingUserId as number,
+          actingUserId as UserId,
           {
             allowNonNormalLeaseAdoption: options.allowNonNormalLeaseAdoption,
           }
@@ -304,8 +304,8 @@ export async function assertAgentAssignmentChangeAllowed(
 
 export async function cancelAgentMutationLeaseForHumanOverride(
   tx: Prisma.TransactionClient,
-  taskId: TaskId | number,
-  actingUserId: UserId | number
+  taskId: TaskId,
+  actingUserId: UserId
 ): Promise<void> {
   if (!Number.isInteger(actingUserId) || actingUserId <= 0) {
     throw new AgentMutationLeaseConflictError()

@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { ITask } from "@/models/model";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { useRecoilValue } from "@/lib/state";
 import { currentUserAtom } from "@/store";
 import { PRODUCT_PERFORMANCE_READY_EVENT } from "@/lib/analytics/productPerformance";
@@ -31,7 +32,7 @@ const serverPathname = () => null;
 
 export default function CachedTaskDetailNavigation({ children, accountId }: {
   children: ReactNode;
-  accountId: number | null;
+  accountId: UserId | null;
 }) {
   const queryClient = useQueryClient();
   const [protectedSource, setProtectedSource] = useState<HTMLDivElement | null>(null);
@@ -61,6 +62,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
   }, []);
   useEffect(() => {
     if (historyDestination?.pathname === "/project") return showNewPicture;
+    return undefined;
   }, [historyDestination]);
   useEffect(() => {
     if (accountId === null || currentUser?.id !== accountId) return;
@@ -78,7 +80,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
       }
       if (window.location.pathname === sourcePath) return;
       const route = window.location.pathname.match(/^\/detail\/project-(\d+)\/(\d+)$/);
-      const task = route ? findCachedTaskDetail(queryClient, accountId, Number(route[1]), Number(route[2])) : undefined;
+      const task = route ? findCachedTaskDetail(queryClient, accountId as UserId, Number(route[1]) as ProjectId, Number(route[2])) : undefined;
       if (!task) {
         if (route) flushSync(() => setHistoryDestination({ pathname: window.location.pathname }));
         return;
@@ -89,7 +91,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
         openCachedTaskDetail({
           queryClient, accountId, projectId: task.projectId, uniqueIndex: task.uniqueIndex,
           task, href: window.location.pathname + window.location.search + window.location.hash, replace: true,
-        });
+        } as Parameters<typeof openCachedTaskDetail>[0]);
       });
     };
     window.addEventListener("cached-task-detail-popstate", restoreCachedTask);
@@ -173,13 +175,13 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
     const restoreDestination = () => {
       if (restored || window.location.pathname !== historyDestination.pathname) return;
       const route = historyDestination.pathname.match(/^\/detail\/project-(\d+)\/(\d+)$/);
-      const destination = route && findCachedTaskDetail(queryClient, accountId, Number(route[1]), Number(route[2]));
+      const destination = route && findCachedTaskDetail(queryClient, accountId as UserId, Number(route[1]) as ProjectId, Number(route[2]));
       if (!destination) return;
       restored = true;
       openCachedTaskDetail({
         queryClient, accountId, projectId: destination.projectId, uniqueIndex: destination.uniqueIndex,
         task: destination, href: window.location.pathname + window.location.search + window.location.hash, replace: true,
-      });
+      } as Parameters<typeof openCachedTaskDetail>[0]);
       setHistoryDestination({ pathname: historyDestination.pathname });
     };
     const unsubscribe = queryClient.getQueryCache().subscribe(restoreDestination);

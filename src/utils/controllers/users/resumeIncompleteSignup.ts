@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import type { UserId } from "@/lib/ids";
 import { isGuestUser } from "@/lib/demo/guest";
 import type { SignupAttribution } from "@/lib/telemetry/signupAnalytics";
 import { enqueueOutsideSaveAndProcessSoon } from "@/lib/telemetry/analyticsIntents";
@@ -18,7 +19,7 @@ export function isRecoverableIncompleteSignup(
 }
 
 export async function resumeIncompleteSignup(input: {
-  userId: number;
+  userId: UserId;
   displayName?: string | null;
   photoURL?: string | null;
   stripeCustomerNameEmail?: unknown;

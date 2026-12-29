@@ -1,5 +1,5 @@
 import type { Agent, User } from "@prisma/client";
-import { parseAgentId, parseUserId } from "@/lib/ids";
+import { parseAgentId, parseUserId, type ProjectId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { randomUUID } from "node:crypto";
 import { accessibleAgentWhere } from "@/lib/agents/visibility";
@@ -22,7 +22,7 @@ export async function openAgentChat({ userId: viewerId, agentId: requestedAgentI
   const userId = parsedUserId.value;
   const agentId = parsedAgentId.value;
   const [sidebarAgent, agent] = await Promise.all([
-    sidebarProjectId !== undefined ? loadSidebarChatAgent(userId, sidebarProjectId, agentId, actingAgentId) : Promise.resolve(true),
+    sidebarProjectId !== undefined ? loadSidebarChatAgent(userId, sidebarProjectId as ProjectId, agentId, actingAgentId) : Promise.resolve(true),
     prisma.agent.findFirst({
       where: {
         id: agentId,
@@ -38,8 +38,9 @@ export async function openAgentChat({ userId: viewerId, agentId: requestedAgentI
     return denied;
   }
 
+  const needsTeamId = agent.userId !== userId || !sessionId;
   const [agentTeamIds, teamIds] = await Promise.all([
-    getAgentTeamIds([agent.id]),
+    needsTeamId ? getAgentTeamIds([agent.id]) : Promise.resolve(new Map<string, string | null>()),
     agent.userId !== userId ? userTeamIds(userId) : Promise.resolve([]),
   ]);
   const teamId = agentTeamIds.get(agent.id) ?? null;
@@ -65,6 +66,10 @@ export async function openAgentChat({ userId: viewerId, agentId: requestedAgentI
     if (existing) {
       const access = await loadUserAgentChatSession({ sessionId: existing.id, userId, sidebarProjectId, actingAgentId, select: {} });
       if (!access.ok) return denied;
+      if (!newSession) {
+        await ensureChatParticipant(existing.id, userId);
+        return { ok: true as const, session: { id: existing.id } };
+      }
     }
   }
   const agentSessionKey = newSession ? randomUUID() : "default";

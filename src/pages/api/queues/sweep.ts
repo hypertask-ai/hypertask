@@ -4,7 +4,7 @@ import { subDays } from "date-fns";
 import prisma from "@/lib/prisma";
 import { withQstashSignature } from "@/lib/qstash";
 import { invokeDueReminder } from "@/utils/controllers/reminders/invokeReminder";
-import { createDueDateOverdueNotifications } from "@/utils/controllers/tasks/invokeDueDate";
+import invokeDueDate from "@/utils/controllers/tasks/invokeDueDate";
 import {
   claimAndInvokeTaskDelete,
   HARD_DELETE_PROCESSING_TIMEOUT_MINUTES,
@@ -79,11 +79,9 @@ type ClaimedReminderRow = {
   taskId: number;
 };
 
-type ClaimedDueDateRow = {
+type DueDateCandidateRow = {
   id: number;
-  userId: number;
   projectId: number;
-  dueDateNotifiedAt: Date;
 };
 
 type ClaimedTaskDeleteRow = {
@@ -115,44 +113,25 @@ async function sweepReminders(): Promise<number> {
 }
 
 async function sweepDueDates(): Promise<number> {
-  const claimed = await prisma.$queryRaw<ClaimedDueDateRow[]>`
-    UPDATE "Task"
-    SET "dueDateNotifiedAt" = now()
-    WHERE id IN (
-      SELECT id FROM "Task"
-      WHERE "dueDateNotifiedAt" IS NULL
-        AND "dueDate" <= now()
-        AND status NOT IN ('Deleted', 'Archive')
-      ORDER BY "dueDate"
-      LIMIT ${SWEEP_BATCH}
-      FOR UPDATE SKIP LOCKED
-    )
-    RETURNING id, "userId", "projectId", "dueDateNotifiedAt"
+  const candidates = await prisma.$queryRaw<DueDateCandidateRow[]>`
+    SELECT id, "projectId" FROM "Task"
+    WHERE "dueDateNotifiedAt" IS NULL
+      AND "dueDate" <= now()
+      AND status NOT IN ('Deleted', 'Archive')
+    ORDER BY "dueDate"
+    LIMIT ${SWEEP_BATCH}
   `;
 
   let notified = 0;
-  for (const task of claimed) {
+  for (const task of candidates) {
     try {
-      await createDueDateOverdueNotifications(
-        task.id,
-        task.projectId,
-        task.userId,
-      );
-      notified += 1;
+      const result = await invokeDueDate({
+        taskId: task.id,
+        projectId: task.projectId,
+      });
+      if (result === "invoked") notified += 1;
     } catch (error) {
       console.log("🚀 ~ sweepDueDates ~ row error:", error);
-      try {
-        if (task.dueDateNotifiedAt && typeof prisma.$executeRaw === "function") {
-          await prisma.$executeRaw`
-            UPDATE "Task"
-            SET "dueDateNotifiedAt" = NULL
-            WHERE id = ${task.id}
-              AND "dueDateNotifiedAt" = ${task.dueDateNotifiedAt}
-          `;
-        }
-      } catch (rollbackError) {
-        console.log("🚀 ~ sweepDueDates ~ rollback error:", rollbackError);
-      }
     }
   }
 

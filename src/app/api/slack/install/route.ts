@@ -1,3 +1,4 @@
+import type { TeamId, UserId } from "@/lib/ids";
 import { NextRequest, NextResponse } from "next/server";
 
 import { getRequestBaseUrl } from "@/lib/auth/requestBaseUrl";
@@ -29,11 +30,11 @@ export async function GET(request: NextRequest) {
 
   const requestedTeamId = request.nextUrl.searchParams.get("teamId");
   const teamId = await resolveSlackInstallTeamId(
-    user.id,
+    user.id as UserId,
     requestedTeamId,
     hasTeamMembershipAccess,
     findSoleAccessibleTeamId,
-  );
+  ) as TeamId | null;
   if (!teamId) {
     return NextResponse.redirect(
       settingsRedirect(
@@ -56,7 +57,7 @@ export async function GET(request: NextRequest) {
   const nonce = newSlackInstallNonce();
   authorizeUrl.searchParams.set(
     "state",
-    createSlackOAuthState({ nonce, teamId, userId: user.id }, clientSecret),
+    createSlackOAuthState({ nonce, teamId, userId: user.id as UserId }, clientSecret),
   );
 
   const response = NextResponse.redirect(authorizeUrl);

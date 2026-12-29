@@ -17,6 +17,7 @@ import {
 import UserAvatar from "@/components/Common/UserAvatar";
 import { boardAgentsQueryKey, useAgents } from "@/hooks/MultiPages/useAgents";
 import { addExistingAgentGroups, type OwnedAgentForBoard } from "@/lib/agents/addExistingAgentGroups";
+import type { ProjectId } from "@/lib/ids";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { useRecoilValue } from "@/lib/state";
 import { currentUserAtom } from "@/store";
@@ -61,7 +62,7 @@ const AddExistingAgentPicker = ({ projectId, boardName, boardTeamId, onClose }: 
     enabled: Boolean(currentUser?.id),
     refetchOnWindowFocus: false,
   });
-  const groups = addExistingAgentGroups(ownedAgents, projectId, boardTeamId, keyword, true);
+  const groups = addExistingAgentGroups(ownedAgents, projectId as ProjectId, boardTeamId, keyword, true);
   const enabledAgents = [...groups.onThisTeam, ...groups.notOnAnyBoard];
 
   const pickAgent = (agent: OwnedAgentForBoard) => {

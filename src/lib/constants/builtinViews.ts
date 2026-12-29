@@ -18,7 +18,7 @@ export type BuiltinViewId =
   (typeof BUILTIN_VIEW_IDS)[keyof typeof BUILTIN_VIEW_IDS];
 
 export interface BuiltinViewContext {
-  currentUserId?: UserId | number | null;
+  currentUserId?: UserId | null;
   now?: Date | number;
   doneSectionTitles?: ReadonlySet<string>;
   currentCycleId?: number | null;
@@ -64,9 +64,9 @@ const inFinishedColumn = (task: ITask, context: BuiltinViewContext) =>
   context.leaveFinishedOut === true &&
   isDoneColumn(task.section, context.doneSectionTitles);
 
-export const taskInColumn = <T extends { sectionId?: SectionId | number | null; section?: string | null }>(
+export const taskInColumn = <T extends { sectionId?: SectionId | null; section?: string | null }>(
   task: T,
-  column: { sectionId?: SectionId | number | null; section_title?: string | null },
+  column: { sectionId?: SectionId | null; section_title?: string | null },
 ): T => ({
   ...task,
   sectionId: column.sectionId ?? task.sectionId,
@@ -222,14 +222,14 @@ export const isBuiltinView = (view: BoardView): view is BuiltinView =>
   isBuiltinViewId(view.id);
 
 export const viewTabPreferenceKey = (
-  projectId: ProjectId | number | undefined,
+  projectId: ProjectId | undefined,
   viewId: string,
 ) => (isBuiltinViewId(viewId) ? `${projectId ?? 0}:${viewId}` : viewId);
 
 export const viewTabIsShown = (
   viewId: string,
   options: {
-    projectId: ProjectId | number | undefined;
+    projectId: ProjectId | undefined;
     defaultViewId: string | undefined;
     activeViewId: string | undefined;
     hiddenViewTabIds: Record<string, boolean | undefined>;
@@ -247,7 +247,7 @@ export const getBuiltinView = (id: string | undefined) =>
 
 export const buildBuiltinViewContext = (
   project: IProject | null | undefined,
-  currentUserId?: UserId | number | null,
+  currentUserId?: UserId | null,
   now?: Date | number,
   currentUserDisplayName?: string | null,
   leaveFinishedOut = false,
@@ -310,7 +310,7 @@ export const getHiddenOpenViewToLeave = (
   const activeViewId = getActiveBoardViewId(project, activeBuiltinViews);
   if (!project || !activeViewId) return undefined;
   const shown = viewTabIsShown(activeViewId, {
-    projectId: project.id,
+    projectId: project.id as ProjectId,
     defaultViewId: project.project_view?.default_view_id,
     activeViewId,
     hiddenViewTabIds,
