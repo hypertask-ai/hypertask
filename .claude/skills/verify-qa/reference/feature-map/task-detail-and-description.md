@@ -312,24 +312,22 @@ and label readback. Never change funding, plans or keys to exhaust an allowance.
 
 Smart-label backfills remember completed matching and nonmatching verdicts (`htpr-7850-label-backfill-skip-unchanged` retired ON). A repeat skips unchanged inputs
 only while label membership still matches the verdict. Changed content, prompt,
-or membership remains eligible; unfinished batches are not cached. Off or an
-unavailable flag store retains repeat inference. Batch results superseded by a
+or membership remains eligible; unfinished batches are not cached. Batch results superseded by a
 manual membership or prompt change do not overwrite it; content changes retain
 the existing instant refresh.
 
-Verify repeat, changed-input, flag-off, unavailable-store, and batch collection
+Verify repeat, changed-input, and batch collection
 behavior with `tests/htpr-7850-label-backfill.test.cjs`. For live verification,
 use a disposable QA label and tasks; compare label readback and authorized
 server-side AI usage records before and after repeated backfills. Do not assume
 a public usage API exists. Record live coverage as UNREACHABLE if backfill
 triggering or usage records are unavailable.
 
-With `htpr-8099-smart-label-refusal` retired ON, typed daily/monthly allowance refusals
-skip classification without clearing labels or raising server-error alerts.
+Typed daily/monthly allowance refusals
+(`htpr-8099-smart-label-refusal` retired ON) skip classification without clearing labels or raising server-error alerts.
 Real provider faults still report. Exercise direct and wrapped refusals, funding
-lookup failure, success, Off and unavailable flag-store cases through the
-scheduled dispatch in `tests/htpr-8099-smart-label-refusal.test.cjs`. Its flag
-stub comes from `tests/helpers/flags.cjs` and throws on any other key. Record live
+lookup failure and success cases through the
+scheduled dispatch in `tests/htpr-8099-smart-label-refusal.test.cjs`. Record live
 refusal coverage as UNREACHABLE unless a QA team is already exhausted; local
 fixtures do not replace live proof. Read production task-route logs after the
 live create/edit to confirm their background jobs did not emit allowance errors.

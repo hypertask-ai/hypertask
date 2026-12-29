@@ -40,25 +40,21 @@ description then gains `<p><strong>Notify:</strong> yes</p>`. The title is
 `<kind>: <first line>`, cut at 80 characters. A `screenshotUrl` is validated
 with a HEAD request, so leave it out rather than passing a placeholder.
 
-The flag ships at `defaultMode: EVERYONE`, so flag off is UNREACHABLE in the
-declared mode: every account sees the brain tag. An authorized agent can prove
-the off path only during an Owner + QA hold with the flag Off; runners never
-switch a flag Off.
+`htpr-8887-feedback-brain-tag` is retired ON, so every ticket gets both labels.
 
 ## Gotchas
 
 - A seeded run has no board 15. Open `{boardPath}` (`/project?id={id}`) instead;
   production board 15 stays the fixture for the API calls above.
 
-- The new ticket has `user-feedback` and no `brain-medium` while the flag is on.
-- `brain-medium` appears while the flag is off.
+- The new ticket has `user-feedback` and no `brain-medium`.
 - Every post assigns every accepted human member of board 15, whether `notify`
   is true or false; `notify` only adds a Notify marker to the description.
   Expect the inbox assignment and archive the fixture ticket.
 - The check notifies real board 15 members (user 6 among them). Post once, read
   the labels, archive the same ticket in the same run.
 - On 2026-11-20 user 985 got `user-feedback` and `brain-medium` on HTPR-9518 in
-  section 4389 (Backlog), matching the flag-on expectation.
+  section 4389 (Backlog), as expected.
 
 ### What proof to collect
 

@@ -30,7 +30,7 @@ To verify this by API, use only one action: send `GET /api/mcp/hello` with actio
 
 - With `htpr-10873-rate-limit-headers` on, a 429 from `/api/mcp/*` or `/api/v1/*` is `application/problem+json` with `success: false`, `error`, `message` and `code: "rate_limit_exceeded"`.
 - `PUT`, `PATCH` and `DELETE` on `/mcp` (`src/app/mcp`) answer 405 `application/problem+json` with `Allow: POST, OPTIONS` before sign-in, so they never spend the rate budget.
-- A 429 from `/mcp` carries `{"message":"Rate limit exceeded. Please slow down and try again shortly."}`. A 429 from the refresh route carries `{"error":"Too many requests. Please try again in a moment."}`.
+- A 429 from `/mcp` is JSON-RPC error `-32029`, `Rate limit exceeded. Retry in <N> seconds.`, with `Retry-After`. With `htpr-10873-rate-limit-headers` off, `/api/mcp/*` and `/api/v1/*` carry `{"message":"Rate limit exceeded. Please slow down and try again shortly."}`. A 429 from the refresh route carries `{"error":"Too many requests. Please try again in a moment."}`.
 - With `htpr-10896-shared-agent-rate-limit` on, `htk_` tokens and agent JWTs count in shared Redis across instances. Off, after a failed sign-in, or when Redis fails, each server process keeps its own count.
 - The agent tier is chosen from the resolved auth context or the `htk_` prefix. An agent token that fails to resolve falls back to the standard budget.
 - The MCP rate limit counts against the exact shared counter; the fast approximate path is gone (`htpr-7462-mcp-ratelimit-exact-count` retired; always on).
