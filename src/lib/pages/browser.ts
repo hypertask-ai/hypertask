@@ -30,7 +30,7 @@ export async function listBrowserPages({
   query = "",
   signal,
 }: {
-  projectId?: ProjectId | number;
+  projectId?: ProjectId;
   archived?: boolean;
   query?: string;
   signal?: AbortSignal;
@@ -52,7 +52,7 @@ export async function changePageLink({
   remove = false,
 }: {
   publicId: string;
-  taskId: TaskId | number;
+  taskId: TaskId;
   remove?: boolean;
 }): Promise<void> {
   const response = await fetch(`/api/pages/${publicId}/links`, {

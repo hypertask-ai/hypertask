@@ -5,6 +5,7 @@ import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { useSetRecoilState } from "@/lib/state";
 import { getShortcutDisplay } from "@/lib/utils/keyboardShortcuts";
 import { FIRST_TASK_POINTER_STALE_TIME, fetchFirstTaskPointer, firstTaskPointerQueryKey } from "@/lib/firstTaskPointerQuery";
+import type { ProjectId } from "@/lib/ids";
 import { CommandMode } from "@/models/enums";
 import { activeSectionAtom, activeSectionIdAtom, showCommandsAtom } from "@/store";
 
@@ -26,12 +27,12 @@ export default function FirstTaskPointer({ projectId, sectionId, sectionIndex, t
   const setActiveSection = useSetRecoilState(activeSectionAtom);
   const setActiveSectionId = useSetRecoilState(activeSectionIdAtom);
   const queryClient = useQueryClient();
-  const queryKey = firstTaskPointerQueryKey(projectId);
+  const queryKey = firstTaskPointerQueryKey(projectId as ProjectId);
   const canShow = ready && writable && !filtered;
   const canQuery = canShow && taskIds !== null && taskIds.length <= 1;
   const pointerQuery = {
     queryKey,
-    queryFn: ({ signal }: { signal: AbortSignal }) => fetchFirstTaskPointer(projectId, signal),
+    queryFn: ({ signal }: { signal: AbortSignal }) => fetchFirstTaskPointer(projectId as ProjectId, signal),
     enabled: canQuery,
     retry: false,
   };

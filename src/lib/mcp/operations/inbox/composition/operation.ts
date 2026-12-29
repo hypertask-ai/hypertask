@@ -150,7 +150,7 @@ export async function GET(request: NextRequest) {
         const projectDoneTitles = doneTitlesByProject.get(projectId)
 
         type Bucket = {
-            userId: UserId | number
+            userId: UserId
             total: number
             byType: Record<string, number>
             byActor: Record<ActorKind, number>
@@ -166,7 +166,7 @@ export async function GET(request: NextRequest) {
             let bucket = byUser.get(row.userId)
             if (!bucket) {
                 bucket = {
-                    userId: row.userId,
+                    userId: row.userId as UserId,
                     total: 0,
                     byType: {},
                     byActor: { human: 0, agent: 0, self: 0 },

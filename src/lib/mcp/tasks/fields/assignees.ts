@@ -90,12 +90,12 @@ export async function updateTaskAssignees(context: TaskUpdateFieldContext, task:
             }
         };
 
-        let currentHumanAssignees: { userId: UserId | number }[] | null = null;
+        let currentHumanAssignees: { userId: UserId }[] | null = null;
         try {
             currentHumanAssignees = await prisma.assignees.findMany({
                 where: { taskId: task.id, agentId: null },
                 select: { userId: true },
-            });
+            }) as { userId: UserId }[];
         } catch (assigneeReadErr) {
             console.warn(
                 `[MCP Update Task] Failed to read assignees for task ${task.id}:`,
@@ -108,7 +108,7 @@ export async function updateTaskAssignees(context: TaskUpdateFieldContext, task:
             await updateAssignees(assigneeUserIds, 'assign');
         } else {
             const requestedUserIds = new Set(assigneeUserIds);
-            const currentUserIds = new Set(
+            const currentUserIds = new Set<number>(
                 currentHumanAssignees.map((assignee) => assignee.userId)
             );
             const userIdsToUnassign = [...currentUserIds].filter(

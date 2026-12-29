@@ -1,4 +1,4 @@
-import type { ProjectId } from '@/lib/ids'
+import type { AgentId, ProjectId, UserId } from '@/lib/ids'
 import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { NextRequest } from 'next/server'
 
@@ -42,8 +42,8 @@ export class RagRetrievalService {
         limit: input.limit,
       },
       {
-        userId: ctx.user.id,
-        agentId: ctx.agentId,
+        userId: ctx.user.id as UserId,
+        agentId: ctx.agentId as AgentId | null,
         teamScope: ctx.teamScope,
       }
     )

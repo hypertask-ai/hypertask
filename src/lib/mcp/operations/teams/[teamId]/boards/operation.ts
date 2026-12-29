@@ -33,7 +33,7 @@ const boardRouteDependencies: BoardRouteDependencies = {
 
 export async function POST(
   request: NextRequest,
-  props: { params: Promise<{ teamId: TeamId | string }> },
+  props: { params: Promise<Record<'teamId', string>> },
   dependencies: BoardRouteDependencies = boardRouteDependencies
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {

@@ -7,17 +7,18 @@ import {
   firstTaskPointerQueryKey,
   type FirstTaskPointerPayload,
 } from "@/lib/firstTaskPointerQuery";
+import type { ProjectId } from "@/lib/ids";
 
 type OverlayState = { eligible: boolean; sectionId?: number };
 
 export function useConnectAgentOverlay(projectId: number, userId: number, active = true) {
   const enabled = active;
   const queryClient = useQueryClient();
-  const queryKey = firstTaskPointerQueryKey(projectId);
+  const queryKey = firstTaskPointerQueryKey(projectId as ProjectId);
   const { data, isPending, isError, isFetching } = useQuery<FirstTaskPointerPayload, Error, OverlayState>({
     queryKey,
     queryFn: async ({ signal }) => {
-      return fetchFirstTaskPointer(projectId, signal);
+      return fetchFirstTaskPointer(projectId as ProjectId, signal);
     },
     select: (payload) => payload.connectOverlay ?? { eligible: false },
     enabled: enabled && projectId > 0 && userId > 0,

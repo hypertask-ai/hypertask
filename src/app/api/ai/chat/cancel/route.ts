@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
   }
 
   const [sidebarAccessResult, actingAgentResult] = await Promise.allSettled([
-    loadSidebarChatRequest(request, parsed.data.session_id, { userId: user.id }),
+    loadSidebarChatRequest(request, parsed.data.session_id, { userId: user.id as UserId }),
     loadActingAgent(parsed.data.session_id, user.id as UserId),
   ]);
   const sidebarAccess = settledValue(sidebarAccessResult);

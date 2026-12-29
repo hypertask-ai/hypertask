@@ -9,6 +9,7 @@ import type { BoardAccessReceipt } from "@/lib/agents/boardAccessRequests/contra
 import { INotification, TRemoveFromInboxMode } from "@/models/model";
 import formatDateDifference from "@/utils/generateTime";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
+import type { UserId } from "@/lib/ids";
 import { projectDisplayDate } from "@/lib/firstScreen/display";
 import dynamic from "next/dynamic";
 import type * as CommentProjection from "@/lib/firstScreen/comment";
@@ -126,7 +127,7 @@ const NotificationRow = (props: Props) => {
 
 const CreatedAtDesktop = ({ hidden = false }: { hidden?: boolean }) => {
     const { notification, isIbxSlctd } = useNotificationContext();
-    const snapshot = useFirstScreenSurface(notification.userId);
+    const snapshot = useFirstScreenSurface(notification.userId as UserId);
 
     return (
         <>
@@ -149,7 +150,7 @@ const CreatedAtDesktop = ({ hidden = false }: { hidden?: boolean }) => {
 
 const CreatedAtMobile = () => {
     const { notification, isIbxSlctd } = useNotificationContext();
-    const snapshot = useFirstScreenSurface(notification.userId);
+    const snapshot = useFirstScreenSurface(notification.userId as UserId);
     return (
         <div
             className={
@@ -195,7 +196,7 @@ function extractMentionSnippet(html: string, userId: string): string | null {
 
 export const NotificationContent = () => {
     const { notification } = useNotificationContext();
-    const snapshot = useFirstScreenSurface(notification.userId);
+    const snapshot = useFirstScreenSurface(notification.userId as UserId);
     return snapshot ? <SeededNotificationContent /> : <NotificationContentBody />;
 }
 
@@ -287,7 +288,7 @@ function inboxRowFillDecor({
 
 const RowFillParts = ({ projection }: { projection?: typeof CommentProjection }) => {
     const { notification } = useNotificationContext();
-    const snapshot = useFirstScreenSurface(notification.userId);
+    const snapshot = useFirstScreenSurface(notification.userId as UserId);
     const plain = snapshot && projection ? projection.projectPlainText : convertToPlain;
     const dueDate = notification.task?.dueDate ? new Date(notification.task.dueDate) : null;
     const formattedDueDate = dueDate
@@ -315,7 +316,7 @@ const RowFillParts = ({ projection }: { projection?: typeof CommentProjection })
 
 export const NotificationContentBody = ({ projection }: { projection?: typeof CommentProjection }) => {
     const { notification, isIbxSlctd } = useNotificationContext();
-    const snapshot = useFirstScreenSurface(notification.userId);
+    const snapshot = useFirstScreenSurface(notification.userId as UserId);
     const plain = snapshot && projection ? projection.projectPlainText : convertToPlain;
     const flipMentionHierarchy = false;
     const dueDate = notification.task?.dueDate ? new Date(notification.task.dueDate) : null;
