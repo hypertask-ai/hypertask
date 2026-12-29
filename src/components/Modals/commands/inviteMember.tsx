@@ -334,6 +334,7 @@ const InviteMember = (props: Props) => {
         const url = new URL(inviteURL.inviteLink);
         key = url.searchParams.get("key");
       } catch {
+        console.warn("[inviteMember] Could not read the invite link");
       }
     }
     navigator.clipboard.writeText(`${baseURL}/share/project?id=${key}`);
