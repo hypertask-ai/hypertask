@@ -1,5 +1,6 @@
 "use client";
 
+import type { TaskId } from "@/lib/ids";
 import { formatDistanceToNow } from "date-fns";
 import { FileText, Plus } from "lucide-react";
 import Link from "next/link";
@@ -80,7 +81,7 @@ const DescriptionPages = () => {
     if (!currentTask) return;
     setPageOptions(null);
     try {
-      await changePageLink({ publicId, taskId: currentTask.id });
+      await changePageLink({ publicId, taskId: currentTask.id as TaskId });
       refetch();
       toast.success("Page linked");
     } catch (error) {
