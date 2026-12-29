@@ -9,7 +9,8 @@ function matches(row, where) {
     if (key === "AND") return value.every((part) => matches(row, part));
     const actual = row[key];
     if (value && typeof value === "object") {
-      return "in" in value && value.in.includes(actual);
+      if ("in" in value) return value.in.includes(actual);
+      return actual !== undefined && matches(actual, value);
     }
     return actual === value;
   });
@@ -18,11 +19,10 @@ function matches(row, where) {
 function makeDb() {
   let nextId = 1;
   const relations = [];
-  const tasks = [1, 2, 3].map((id) => ({ id, uniqueIndex: id, title: `Task ${id}`, projectId: 15 }));
+  const tasks = [1, 2, 3].map((id) => ({ id, uniqueIndex: id, title: `Task ${id}`, projectId: 15, project: { status: "Normal" } }));
   const rows = (where) => relations.filter((row) => matches(row, where)).map((row) => ({ ...row }));
   return {
     relations,
-    project: { findMany: async () => [{ id: 15 }] },
     task: {
       findMany: async ({ where }) => tasks.filter((task) => matches(task, where)),
       findFirst: async ({ where }) => {
