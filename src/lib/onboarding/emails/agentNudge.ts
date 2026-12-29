@@ -47,7 +47,7 @@ export async function maybeScheduleAgentNudge(userId: UserId | number) {
   }
 }
 
-export async function sendAgentNudgeEmail(userId: UserId | number) {
+export async function sendAgentNudgeEmail(userId: UserId) {
   const skip = async (reason: string) => {
     await prisma.logs.create({ data: { log: `agent_nudge_email_skipped:${reason}`, type: LogType.Signup, status: Status.Normal, LoggedById: userId } });
     return reason;

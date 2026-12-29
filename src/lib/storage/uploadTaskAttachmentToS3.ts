@@ -77,7 +77,7 @@ export async function uploadTaskAttachmentToS3(
 }
 
 export function buildTaskAttachmentStorageKey(input: {
-  taskId: TaskId | number;
+  taskId: TaskId;
   targetKey: string;
   fileName: string;
   contentType: string;
@@ -153,7 +153,7 @@ export function parseHypertasksAttachmentKeyFromUrl(
 
 export function isDeterministicTaskAttachmentForTarget(
   fileSource: string,
-  taskId: TaskId | number,
+  taskId: TaskId,
   targetKey: string
 ): boolean {
   const key = parseHypertasksStorageKeyFromUrl(fileSource);
