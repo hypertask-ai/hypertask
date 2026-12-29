@@ -1,4 +1,4 @@
-import type { UserId, ProjectId, TaskId } from "@/lib/ids";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { validateProjectAccess } from "@/lib/mcp/tasks/services";
@@ -59,7 +59,7 @@ export function createTaskDescriptionHistoryTool(context: ToolContext) {
 
         if (input.action === "versions") {
           const [accessRead, versionsRead] = await Promise.allSettled([
-            validateProjectAccess(task.projectId, user.id),
+            validateProjectAccess(task.projectId as ProjectId, user.id as UserId),
             prisma.docVersion.findMany({
               where: { entityType: "task_description", entityId: task.id },
               orderBy: [{ version: "desc" }, { createdAt: "desc" }],
@@ -95,7 +95,7 @@ export function createTaskDescriptionHistoryTool(context: ToolContext) {
         }
 
         const [accessRead, snapshotRead] = await Promise.allSettled([
-          validateProjectAccess(task.projectId, user.id),
+          validateProjectAccess(task.projectId as ProjectId, user.id as UserId),
           input.version_id === undefined
             ? null
             : prisma.docVersion.findFirst({

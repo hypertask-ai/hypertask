@@ -57,7 +57,7 @@ const route = taskWriteRoute({
   allowMissingBodyAgentId: true,
   operation: async (body, session) => {
     if (body?.action === "verify-task-attachments") {
-      const taskId = Number(body?.taskId);
+      const taskId = Number(body?.taskId) as TaskId;
       const sources = body?.sources;
       if (
         !Number.isSafeInteger(taskId) || taskId <= 0 ||

@@ -1,4 +1,4 @@
-import type { ProjectId, UserId } from '@/lib/ids'
+import type { ProjectId, AgentId, UserId } from '@/lib/ids'
 import { internalServerProblem } from '@/lib/api/problemDetails'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
@@ -45,7 +45,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
       )
     }
 
-    const access = await validateProjectAccess(projectId, user.id, ctx.agentId, ctx.teamScope)
+    const access = await validateProjectAccess(projectId as ProjectId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope)
     if (access.error) {
       return NextResponse.json(
         { success: false, error: access.error.message },
@@ -113,7 +113,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     }
 
     const [accessResult, parsedBodyResult] = await Promise.allSettled([
-      validateProjectAccess(projectId, user.id, ctx.agentId, ctx.teamScope),
+      validateProjectAccess(projectId as ProjectId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope),
       readJsonBody<{ name?: unknown }>(request),
     ])
     const access = settledValue(accessResult)

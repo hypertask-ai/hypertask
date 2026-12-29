@@ -181,7 +181,7 @@ export async function POST(request: NextRequest) {
     const inviteCarried = Boolean(inviteData) && typeof inviteData === 'object'
       && ['project', 'key', 'projectId'].some((name) => Boolean((inviteData as Record<string, unknown>)[name]))
 
-    if (existingUser && (await unverifiedEmailAccount(existingUser.id)) === 'blocked') {
+    if (existingUser && (await unverifiedEmailAccount(existingUser.id as UserId)) === 'blocked') {
       await sendSignupVerificationEmail(request, normalizedEmail, utmParams).catch((emailError) =>
         console.error('Failed to resend straight-board verification email:', emailError))
     }

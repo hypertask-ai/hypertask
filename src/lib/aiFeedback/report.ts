@@ -298,7 +298,7 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
   if (!parsed.success) {
     throw new AiFeedbackError(400, feedbackIssueMessage(parsed.error))
   }
-  if (!await reserveFeedbackAttempt(userId)) throw new AiFeedbackError(429, 'AI feedback hourly attempt limit reached')
+  if (!await reserveFeedbackAttempt(userId as UserId | undefined)) throw new AiFeedbackError(429, 'AI feedback hourly attempt limit reached')
   const reporterId = userId ?? Number(process.env.AI_FEEDBACK_AGENT_USER_ID)
   if (!Number.isSafeInteger(reporterId) || reporterId <= 0) return
   const input: AutomaticFeedbackInput = { ...parsed.data, client: parsed.data.client?.toLowerCase() }
@@ -413,7 +413,7 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
           console.info('AI feedback not filed: tool input refusal', { surface: input.surface, tool: input.tool, errorCode: input.errorCode, fingerprint: `ai-fb-${fingerprint.slice(0, 12)}` })
           return { success: false as const, filed: false as const, reason: 'input_refused' as const, error: 'Tool input refusal; no new ticket was filed.' }
         }
-        if (!await reserveFeedbackQuota(userId, Boolean(existing))) {
+        if (!await reserveFeedbackQuota(userId as UserId | undefined, Boolean(existing))) {
           throw new AiFeedbackError(429, 'AI feedback hourly limit reached')
         }
         let reopened = false

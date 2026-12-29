@@ -11,6 +11,7 @@ import {
 } from "@/lib/realtime/client";
 import { TIME_EVENT, timeBoardChannel, timeTaskChannel } from "@/lib/realtime/shared";
 import { currentProjectAtom } from "@/store";
+import type { IProject } from "@/models/model";
 import {
   legacyBoardTimeTotal,
   resolveBoardTimeProjectSettings,
@@ -288,14 +289,14 @@ export function useBoardRunningTimers(
   projectId: number | null,
   options?: {
     enabled?: boolean;
-    project?: BoardTimeProjectSettings;
+    project?: Omit<BoardTimeProjectSettings, "id"> & { id: number };
   },
 ) {
   const currentProject = useRecoilValue(currentProjectAtom);
   const settings = resolveBoardTimeProjectSettings(
-    projectId,
-    currentProject,
-    options?.project,
+    projectId as ProjectId | null,
+    currentProject as (IProject & { id: ProjectId }) | null,
+    options?.project as BoardTimeProjectSettings | undefined,
   );
   const projectEligible = projectId !== null && settings.enabled;
   const enabled = (options?.enabled ?? true) && projectEligible;

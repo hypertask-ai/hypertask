@@ -1,3 +1,4 @@
+import type { CommentId } from "@/lib/ids";
 import { SmilePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { debounce } from "@/utils/helperFunctions/helperFunctions";
@@ -15,7 +16,7 @@ const EmojiOptionsComp = ({
   emojiTrigger,
 }: {
   showEmojiPickerAtComment: any;
-  emojiClickHandler: (emojiData: any, event: any, commentId?: number) => void;
+  emojiClickHandler: (emojiData: any, event: any, commentId?: CommentId) => void;
   handleClickOutside: (e: any) => void;
   toggleEmojiPicker: (commentIndex: number) => void;
   i: number;

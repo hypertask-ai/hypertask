@@ -46,7 +46,7 @@ export function createMoveTaskBetweenBoardsTool(context: ToolContext) {
             unique_index: input.unique_index,
             project_id: input.project_id,
           }),
-          validateProjectAccess(input.target_project_id, user.id),
+          validateProjectAccess(input.target_project_id as ProjectId, user.id as UserId),
           getSectionForTask(input.target_project_id as ProjectId, input.target_section_id as SectionId | undefined, user.id as UserId),
           prisma.user.findUnique({
             where: { id: user.id },

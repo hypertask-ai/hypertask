@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { NextRequest } from 'next/server'
+import type { TaskId } from '@/lib/ids'
 
 function makeSearchRow(id: number) {
   return {
@@ -80,7 +81,7 @@ async function demo() {
     const getResponse = await handleRelatedTasksGet(
       request,
       ctx,
-      { taskId: 42, limit: 10 },
+      { taskId: 42 as TaskId, limit: 10 },
       dependencies
     )
     const getBody = await json(getResponse)
@@ -110,7 +111,7 @@ async function demo() {
     const deniedResponse = await handleRelatedTasksGet(
       request,
       ctx,
-      { taskId: 999, limit: null },
+      { taskId: 999 as TaskId, limit: null },
       dependencies
     )
     const deniedBody = await json(deniedResponse)

@@ -598,7 +598,7 @@ export async function deleteView(viewId: string, userId: UserId, agentId?: Agent
     });
     if (!view) throw new RefusalError({ status: 400, reason: 'not_found', message: 'View does not exist', forwarded: true });
 
-    const access = await validateProjectAccess(view.project_view.projectId, userId, agentId, teamScope);
+    const access = await validateProjectAccess(view.project_view.projectId as ProjectId, userId, agentId, teamScope);
     if (access.error) throw new RefusalError({ status: access.error.status as ForwardedRefusalStatus, reason: access.error.status === 403 ? 'forbidden' : 'not_found', message: access.error.message, forwarded: true });
 
     if (view.visibility === 'Private' && view.userId !== userId) {
