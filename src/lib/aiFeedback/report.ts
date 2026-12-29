@@ -417,7 +417,7 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
           throw new AiFeedbackError(429, 'AI feedback hourly limit reached')
         }
         let reopened = false
-        const quietFixable = !existing && reporter.origin === 'automatic' ? await quietFixableReports(userId) : false
+        const quietFixable = !existing && reporter.origin === 'automatic' ? await quietFixableReports(userId as UserId | undefined) : false
         if (!existing) {
           const closedSelect = { id: true, userId: true, ticketNumber: true, uniqueIndex: true, projectId: true, createdAt: true }
           let closed = await tx.task.findFirst({
@@ -529,7 +529,7 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
         return receipt(task, false, count, project.uniqueIdentifier)
       }, { timeout: 30000, maxWait: Math.max(1, deadline - Date.now()) })
       if (result) {
-        if (changedTaskId !== undefined) void broadcastTaskChange(changedTaskId).catch((error: unknown) => {
+        if (changedTaskId !== undefined) void broadcastTaskChange(changedTaskId as TaskId).catch((error: unknown) => {
           console.warn('[ai-feedback] task change broadcast failed', { errorName: error instanceof Error ? error.name : 'unknown' })
         })
         return result

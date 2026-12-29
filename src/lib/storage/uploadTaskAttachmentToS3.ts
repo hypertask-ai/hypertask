@@ -6,7 +6,7 @@ import {
   HYPERTASKS_STORAGE_PUBLIC_BASE_URL,
   parseHypertasksStorageKeyFromUrl,
 } from "@/lib/storage/hypertasksS3";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { MCP_ATTACHMENT_STORAGE_TIMEOUT_MS } from "@/lib/mcp/attachments/constants";
 
 export const TASK_ATTACHMENT_PREFIX = "tasks/attachments";
@@ -77,7 +77,7 @@ export async function uploadTaskAttachmentToS3(
 }
 
 export function buildTaskAttachmentStorageKey(input: {
-  taskId: TaskId | number;
+  taskId: TaskId;
   targetKey: string;
   fileName: string;
   contentType: string;
@@ -106,7 +106,7 @@ export async function uploadAiChatAttachmentToS3(
   const timenow = Date.now();
   const safeName = safeFileNameSegment(fileName);
   const safeSessionId = safePathSegment(sessionId);
-  const key = `${AI_CHAT_ATTACHMENT_PREFIX}/${safeSessionId}/${timenow}_${safeName}`;
+  const key = `${AI_CHAT_ATTACHMENT_PREFIX}/${safeSessionId}/${timenow}_${randomUUID()}_${safeName}`;
 
   await s3
     .upload({
@@ -153,7 +153,7 @@ export function parseHypertasksAttachmentKeyFromUrl(
 
 export function isDeterministicTaskAttachmentForTarget(
   fileSource: string,
-  taskId: TaskId | number,
+  taskId: TaskId,
   targetKey: string
 ): boolean {
   const key = parseHypertasksStorageKeyFromUrl(fileSource);

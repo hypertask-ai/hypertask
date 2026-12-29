@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import { chatAudienceWhere } from "@/lib/agents/chatContentScope";
 import { loadSidebarChatRequest } from "@/lib/agents/chatAccess";
 import { readJsonBody } from "@/lib/mcp/readJsonBody";
@@ -49,6 +50,11 @@ type UploadedAttachment = {
   fileSource: string;
 };
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 function parseDataUrlToBuffer(dataUrl: string): {
   mimeType: string;
   buffer: Buffer;
@@ -83,9 +89,10 @@ export async function POST(request: NextRequest) {
     if (!isValid || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const userId = user.id;
 
     if (currentUser) {
-      const limited = await checkRestRateLimit(currentUser.userId, "write");
+      const limited = await checkRestRateLimit(currentUser.userId as UserId, "write");
       if (limited) return limited;
     }
 
@@ -116,7 +123,22 @@ export async function POST(request: NextRequest) {
       body = parsed.data;
     }
     const { sessionId, message: messageData } = body;
-    const sidebarAccess = await loadSidebarChatRequest(request, sessionId);
+    const findSession = () => prisma.chatSession.findFirst({
+      where: {
+        id: sessionId,
+        userId,
+        ...chatAudienceWhere({ userId: userId as UserId, agentId: currentUser?.agentId as AgentId | null | undefined }),
+      },
+      select: {
+        id: true,
+        agentId: true,
+      },
+    });
+    const [sidebarResult, sessionResult] = await Promise.allSettled([
+      loadSidebarChatRequest(request, sessionId),
+      findSession(),
+    ]);
+    const sidebarAccess = settledValue(sidebarResult);
     if (!sidebarAccess.ok) return NextResponse.json({ success: false, error: sidebarAccess.error }, { status: sidebarAccess.status });
     const incomingAttachments: IncomingAttachment[] = Array.isArray(
       messageData?.attachments
@@ -124,18 +146,7 @@ export async function POST(request: NextRequest) {
       ? messageData.attachments
       : [];
 
-    const session = await prisma.chatSession.findFirst({
-      where: {
-        id: sessionId,
-        userId: user.id,
-        ...chatAudienceWhere({ userId: user.id, agentId: currentUser?.agentId }),
-      },
-      select: {
-        id: true,
-        agentId: true,
-      },
-    });
-
+    const session = settledValue(sessionResult);
     if (!session) {
       return NextResponse.json(
         { success: false, error: "Session not found" },
@@ -143,25 +154,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const uploadedAttachments: UploadedAttachment[] = [];
-    for (let index = 0; index < incomingAttachments.length; index++) {
-      const attachment = incomingAttachments[index];
-      const source = attachment?.url ?? attachment?.fileSource;
-      if (!source) continue;
-
+    const storeAttachment = async (
+      attachment: IncomingAttachment,
+      source: string,
+      index: number,
+    ): Promise<UploadedAttachment> => {
       const fileName =
         attachment.fileName || `chat-attachment-${Date.now()}-${index}`;
 
       const ownKey = resolveOwnAiChatAttachmentKey(source, sessionId);
       if (ownKey) {
         const existingSize = await getHypertasksObjectSize(ownKey);
-        uploadedAttachments.push({
+        return {
           fileName,
           mimeType: attachment.mimeType || "application/octet-stream",
           fileSize: String(existingSize ?? 0),
           fileSource: source,
-        });
-        continue;
+        };
       }
 
       const { mimeType: parsedMimeType, buffer } = parseDataUrlToBuffer(source);
@@ -173,21 +182,25 @@ export async function POST(request: NextRequest) {
         sessionId
       );
 
-      uploadedAttachments.push({
-        fileName,
-        mimeType,
-        fileSize: String(buffer.length),
-        fileSource,
-      });
-    }
+      return { fileName, mimeType, fileSize: String(buffer.length), fileSource };
+    };
 
-    const content =
+    const [attachmentsResult, contentResult] = await Promise.allSettled([
+      Promise.allSettled(
+        incomingAttachments.flatMap((attachment, index) => {
+          const source = attachment?.url ?? attachment?.fileSource;
+          return source ? [storeAttachment(attachment, source, index)] : [];
+        }),
+      ),
       messageData.role === "assistant"
-        ? await linkifyTicketRefs(messageData.content, user.id).catch((err) => {
+        ? linkifyTicketRefs(messageData.content, userId).catch((err) => {
             console.error("linkifyTicketRefs failed, saving unlinked:", err);
             return messageData.content;
           })
-        : messageData.content;
+        : Promise.resolve(messageData.content),
+    ]);
+    const uploadedAttachments = settledValue(attachmentsResult).map((result) => settledValue(result));
+    const content = settledValue(contentResult);
 
     const message = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "ChatSession" WHERE id = ${sessionId} FOR UPDATE`;

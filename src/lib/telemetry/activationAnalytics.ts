@@ -13,7 +13,7 @@ export type ActivationEvent =
   | "invite_accepted"
   | "lifecycle_email_sent";
 
-export async function isActivationEligible(userId: UserId | number): Promise<boolean> {
+export async function isActivationEligible(userId: UserId): Promise<boolean> {
   if (!Number.isSafeInteger(userId) || userId <= 0 || userId === FEATURE_FLAG_QA_USER_ID) return false;
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -26,7 +26,7 @@ export async function isActivationEligible(userId: UserId | number): Promise<boo
 }
 
 export async function trackActivation(
-  userId: UserId | number,
+  userId: UserId,
   event: ActivationEvent,
   props: Record<string, unknown> = {},
 ): Promise<void> {

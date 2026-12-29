@@ -19,6 +19,7 @@ import { createTaskWithBoardWebhookOutbox } from "@/lib/mcp/webhooks/taskEvents"
 import { publishBoardWebhookDeliveries } from "@/lib/mcp/webhooks/outbox";
 import { persistAgentTaskCreatedPending } from "@/lib/agentWebhooks/outbox";
 import { CREATION_AGENT_HEADER, CREATION_CHANNEL_HEADER, creationChannelFromHeader } from "@/lib/telemetry/savedWork";
+import type { ActingAgent } from "@/lib/agents/activityAttribution";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -72,7 +73,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     const userId = session.userId;
     const signedSession = verifySession(request.cookies ? request.cookies[SESSION_COOKIE] : parseCookies(request.headers.get("cookie") ?? "").get(SESSION_COOKIE));
     const actingAgent = resolveActingAgent({
-      sessionAgentId: signedSession?.agentId ?? null,
+      sessionAgentId: signedSession?.agentId as AgentId | undefined ?? null,
       bodyAgentId: requestedAgentId,
     });
     const agentId = actingAgent.ok ? actingAgent.agentId : null;
@@ -129,7 +130,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     recordAgentBoardScopeMiss(authorizedProject.id, "write");
     if (Array.isArray(urlsToAdd) && urlsToAdd.some((url) => url.Attachment)) {
       try {
-        await verifyTaskAttachmentLinks(prisma, urlsToAdd.filter((url) => url.Attachment).map((url) => url.urlString), { projectId: authorizedProject.id }, {
+        await verifyTaskAttachmentLinks(prisma, urlsToAdd.filter((url) => url.Attachment).map((url) => url.urlString), { projectId: authorizedProject.id as ProjectId }, {
           actorUserId: userId, agentId, entryPoint: "tasks.createGlobally.attachments",
         });
       } catch (error) {
@@ -194,7 +195,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         const actingAgent = agentId ? await prisma.agent.findUnique({
           where: { id: agentId },
           select: { id: true, userId: true, displayName: true, photoURL: true },
-        }) : null;
+        }) as ActingAgent | null : null;
         const labelActor = { id: userId, email: currentUser.email ?? "", displayName: currentUser.displayName, photoURL: currentUser.photoURL };
         await mutateTaskLabels(taskId as TaskId, projectId as ProjectId, { add: writerLabelIds, skipIfPresent: boardLabelIds }, labelActor, actingAgent);
         const writerBrainIds = writerBrain ? writerLabelIds.filter((id) => writerBrain!.ids.has(id)) : [];
@@ -213,7 +214,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         await scheduleDueDateJob({ taskId, projectId }, writerDueDate);
       }
       const { broadcastBoardChange, broadcastTaskChange } = await import("@/lib/realtime/server");
-      await Promise.all([broadcastBoardChange(projectId, { originUserId: userId }), broadcastTaskChange(taskId)]);
+      await Promise.all([broadcastBoardChange(projectId as ProjectId, { originUserId: userId as UserId }), broadcastTaskChange(taskId as TaskId)]);
       return NextResponse.json({ newTask: result.json }, { status: 200, headers: responseHeaders });
     }
     let tagIds: string[] = [];

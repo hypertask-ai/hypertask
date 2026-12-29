@@ -183,7 +183,7 @@ const deliverAllowanceExhaustedNotice = async (
     assistantMessageId: heartbeatAllowanceNoticeId(agent.id, periodKey),
     userId: agent.userId,
     agentId: agent.id,
-    content: teamId ? ALLOWANCE_NOTICE + allowanceTeamStamp(teamId) : ALLOWANCE_NOTICE,
+    content: teamId ? ALLOWANCE_NOTICE + allowanceTeamStamp(teamId as TeamId) : ALLOWANCE_NOTICE,
   });
   if (delivery === "created") {
     void broadcastInboxChange(agent.userId, { originUserId: agent.userId });
@@ -541,7 +541,7 @@ async function runHeartbeat(request: NextRequest) {
       const heartbeatMessage = encodeHeartbeatTurnMessage(HEARTBEAT_PROMPT, {
         version: 1,
         executionId: execution.executionId,
-        agentId: agent.id,
+        agentId: agent.id as AgentId,
         claimedAt: claimedAt.toISOString(),
         scanWatermark: claimedAt.toISOString(),
         previousHeartbeatAt,

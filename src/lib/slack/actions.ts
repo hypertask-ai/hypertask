@@ -1,4 +1,4 @@
-import type { ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
+import type { ProjectId, SectionId, TaskId, TeamId, UserId } from "@/lib/ids";
 import { userIdSchema } from "@/lib/identity";
 import { isPlanLimitReachedError } from "@/lib/planLimits";
 import type { Prisma } from "@prisma/client";
@@ -192,7 +192,7 @@ async function createTask(
   }
   void upsertTaskToTurbopuffer(result.task.id);
   void scheduleTaskSummaryGeneration({ taskId: result.task.id, ownerUserId: actor.user.id });
-  void broadcastBoardChange(project.id, { originUserId: actor.user.id });
+  void broadcastBoardChange(project.id as ProjectId, { originUserId: actor.user.id as UserId });
 
   const task = await findTaskById(actor, result.task.id as TaskId);
   return task
@@ -339,8 +339,8 @@ async function moveTask(
     },
   );
   if (result.status !== 200) throw new Error("Task move failed");
-  void broadcastBoardChange(task.projectId, { originUserId: actor.user.id });
-  void broadcastTaskChange(task.id, { originUserId: actor.user.id as UserId });
+  void broadcastBoardChange(task.projectId as ProjectId, { originUserId: actor.user.id as UserId });
+  void broadcastTaskChange(task.id as TaskId, { originUserId: actor.user.id as UserId });
   return confirmBlock(`Moved ${task.ticketNumber} to ${section.section_title}.`);
 }
 
@@ -384,7 +384,7 @@ async function assignUser(
   if (response.status !== 200) {
     return errorBlock((response.json as { message?: string }).message || "Assignment failed.");
   }
-  void broadcastBoardChange(task.projectId, { originUserId: actor.user.id });
+  void broadcastBoardChange(task.projectId as ProjectId, { originUserId: actor.user.id as UserId });
   return confirmBlock(`Assigned ${target.displayName || target.email} to ${task.ticketNumber}.`);
 }
 
@@ -415,7 +415,7 @@ async function addFollower(
       return errorBlock(body.message || "Could not add the follower.");
     }
   }
-  void broadcastTaskChange(task.id, { originUserId: actor.user.id as UserId });
+  void broadcastTaskChange(task.id as TaskId, { originUserId: actor.user.id as UserId });
   return confirmBlock(
     `${remove ? "Removed" : "Added"} ${target.displayName || target.email} ${remove ? "from" : "to"} ${task.ticketNumber} followers.`,
   );
@@ -479,8 +479,8 @@ async function updateTask(
     });
     void sendNotificationForTask(actor.user.id, "TaskDueDate", task.id, task.projectId);
   }
-  void broadcastBoardChange(task.projectId, { originUserId: actor.user.id });
-  void broadcastTaskChange(task.id, { originUserId: actor.user.id as UserId });
+  void broadcastBoardChange(task.projectId as ProjectId, { originUserId: actor.user.id as UserId });
+  void broadcastTaskChange(task.id as TaskId, { originUserId: actor.user.id as UserId });
   return confirmBlock(`Updated ${task.ticketNumber}.`);
 }
 
@@ -660,7 +660,7 @@ async function resolveProject(actor: SlackActor, reference: string) {
 }
 
 function accessibleProjectWhere(actor: SlackActor): Prisma.ProjectWhereInput {
-  return slackAccessibleProjectWhere(actor.teamId, actor.user.id);
+  return slackAccessibleProjectWhere(actor.teamId as TeamId, actor.user.id as UserId);
 }
 
 async function listAccessibleProjectIds(actor: SlackActor): Promise<number[]> {

@@ -60,7 +60,7 @@ export function createSectionTool(context: ToolContext) {
               status: "Normal",
             },
           });
-          void broadcastBoardChange(input.project_id, { originUserId: user.id });
+          void broadcastBoardChange(input.project_id as ProjectId, { originUserId: user.id as UserId });
           return sanitizeForJson({
             success: true,
             section: { ...result.section, taskCount },
@@ -95,7 +95,7 @@ export function createSectionTool(context: ToolContext) {
               status: "Normal",
             },
           });
-          void broadcastBoardChange(input.project_id, { originUserId: user.id });
+          void broadcastBoardChange(input.project_id as ProjectId, { originUserId: user.id as UserId });
           return sanitizeForJson({
             success: true,
             section: { ...result.section, taskCount },
@@ -157,7 +157,7 @@ export function createSectionTool(context: ToolContext) {
             }
             if (
               await requireCrossMessageConfirmation({
-                userId: user.id,
+                userId: user.id as UserId,
                 sessionId: confirmationSessionId,
                 operationKey,
                 confirmed: input.confirmed,
@@ -188,7 +188,7 @@ export function createSectionTool(context: ToolContext) {
               error: result.message || result.error,
             };
           }
-          void broadcastBoardChange(input.project_id, { originUserId: user.id });
+          void broadcastBoardChange(input.project_id as ProjectId, { originUserId: user.id as UserId });
           return sanitizeForJson({
             success: true,
             message: result.message,

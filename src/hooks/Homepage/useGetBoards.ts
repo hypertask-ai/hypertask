@@ -136,8 +136,8 @@ export const revokeBoardAccess = async ({
 }: {
   queryClient: QueryClient;
   accountId: number;
-  projectId: number;
-  clearLocalBoard: (accountId: number, projectId: number) => Promise<boolean>;
+  projectId: ProjectId;
+  clearLocalBoard: (accountId: number, projectId: ProjectId) => Promise<boolean>;
   router: { replace: (href: string) => void };
   isCurrent?: () => boolean;
 }): Promise<void> => {
@@ -176,8 +176,8 @@ export const revokeBoardAccess = async ({
       return false;
     });
   const stubWritten = (await writeStub()) || (await writeStub());
-  if (!stubWritten) persistBoardRevocationFallback(accountId as UserId, projectId as ProjectId);
-  recordBoardRevocationTombstone(accountId as UserId, projectId as ProjectId);
+  if (!stubWritten) persistBoardRevocationFallback(accountId as UserId, projectId);
+  recordBoardRevocationTombstone(accountId as UserId, projectId);
   if (stillRevokingActiveBoard()) router.replace("/");
 };
 
@@ -291,7 +291,7 @@ export const useGetAllBoards = (
       context: ProjectsAuthorizationContext,
     ) => void | boolean | Promise<void | boolean>;
     onActiveBoardDenied?: (
-      projectId: number,
+      projectId: ProjectId,
       context: ProjectsAuthorizationContext,
     ) => void | Promise<void>;
     onCriticalBoardRequestSettled?: () => void;
@@ -302,7 +302,7 @@ export const useGetAllBoards = (
   const accountIdRef = useRef(user.id);
   const optionsRef = useRef(options);
   const renderedProjectId = normalizeRequestedProjectId(slugs);
-  const document = getBoardDocument(useFirstScreenSurface(user.id), user.id, renderedProjectId);
+  const document = getBoardDocument(useFirstScreenSurface(user.id as UserId), user.id as UserId, renderedProjectId);
   const currentScopeRef = useRef({
     accountId: user.id,
     projectId: renderedProjectId,
@@ -652,7 +652,7 @@ export const useWarmProjectsAllQuery = ({
 
     void queryClient
       .prefetchQuery({
-        queryKey: BOARD_TASKS_KEY(Number(projectId), user.id),
+        queryKey: BOARD_TASKS_KEY(Number(projectId) as ProjectId, user.id as UserId),
         queryFn: ({ signal }) =>
           fetchBoardTasks(Number(projectId), user.id, signal, getBoardDetail),
         staleTime: BOARD_TASKS_STALE_TIME_MS,

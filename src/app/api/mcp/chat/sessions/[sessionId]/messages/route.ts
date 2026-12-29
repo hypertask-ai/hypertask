@@ -20,6 +20,7 @@ import {
   chatTicketProposalSelect,
   parseChatTicketProposal,
   serializeChatTicketProposal,
+  type ChatTicketProposalRow,
 } from '@/lib/agents/chatTicketProposal'
 import { loadAgentTokenChatSession } from '@/lib/agents/chatAccess'
 import { agentChatContextPayload, readableAgentChatContextIds } from '@/lib/agents/chatContext'
@@ -57,7 +58,7 @@ export async function GET(
 
     const { sessionId } = await params
     const access = await loadAgentTokenChatSession({
-      principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope },
+      principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope },
       sessionId,
       agentId: tokenAgentId,
       select: { userId: true, user: { select: { displayName: true } } },
@@ -74,7 +75,7 @@ export async function GET(
       await prisma.chatMessage.findMany({
         where: {
           sessionId: session.id,
-          ...(ctx.teamScope != null ? { session: await chatContentScopeWhere({ userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }) } : {}),
+          ...(ctx.teamScope != null ? { session: await chatContentScopeWhere({ userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope }) } : {}),
           NOT: { role: 'assistant', isDelivered: false, content: { in: [...AGENT_CHAT_SYSTEM_MESSAGES] } },
         },
         orderBy: { createdAt: 'desc' },
@@ -88,12 +89,12 @@ export async function GET(
       latestMessage?.role === 'human' &&
       asksForAgentActivity(latestMessage.content)
     const [readableContextIds, activity] = await Promise.all([
-      readableAgentChatContextIds(prisma, { userId: ctx.user.id, agentId: tokenAgentId, teamScope: ctx.teamScope }, messages),
+      readableAgentChatContextIds(prisma, { userId: ctx.user.id as UserId, agentId: tokenAgentId, teamScope: ctx.teamScope }, messages),
       needsActivity
         ? listAgentChatActivity({
             agentId: tokenAgentId,
             sessionId: session.id,
-            userId: ctx.user.id,
+            userId: ctx.user.id as UserId,
             teamScope: ctx.teamScope,
           })
         : Promise.resolve(null),
@@ -180,7 +181,7 @@ export async function POST(
     }
 
     const access = await loadAgentTokenChatSession({
-      principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope },
+      principal: { userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope },
       sessionId,
       agentId: tokenAgentId,
       select: { userId: true },
@@ -203,7 +204,7 @@ export async function POST(
       if (ctx.teamScope != null && ticketProposal) {
         if (!await prisma.project.findFirst({ where: { id: ticketProposal.targetProjectId, ...projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope) }, select: { id: true } }) || ticketProposal.taskId != null && !await prisma.task.findFirst({ where: { id: ticketProposal.taskId, project: projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope) }, select: { id: true } })) throw new TaskTeamScopeError()
       }
-      return { id, role, content, createdAt, proposal: serializeChatTicketProposal(ticketProposal) }
+      return { id, role, content, createdAt, proposal: serializeChatTicketProposal(ticketProposal as ChatTicketProposalRow | null | undefined) }
     }
 
     const parsedProposal = parseChatTicketProposal(proposal)
@@ -299,7 +300,7 @@ export async function POST(
       message = await prisma.$transaction(async (tx) => {
         if (ctx.teamScope != null) {
           await tx.$queryRaw`SELECT id FROM "ChatSession" WHERE id = ${session.id} FOR UPDATE`
-          if (!await tx.chatSession.findFirst({ where: { id: session.id, ...await chatContentScopeWhere({ userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }, tx) }, select: { id: true } })) throw new TaskTeamScopeError()
+          if (!await tx.chatSession.findFirst({ where: { id: session.id, ...await chatContentScopeWhere({ userId: ctx.user.id as UserId, agentId: ctx.agentId as AgentId | null, teamScope: ctx.teamScope }, tx) }, select: { id: true } })) throw new TaskTeamScopeError()
           if (proposalData) {
             await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${proposalData.targetProjectId} FOR UPDATE`
             if (!await tx.project.findFirst({ where: { id: proposalData.targetProjectId, ...projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope) }, select: { id: true } })) throw new TaskTeamScopeError()

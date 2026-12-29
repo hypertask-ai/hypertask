@@ -55,7 +55,7 @@ function toRows(
 }
 
 export async function selectShippedTickets(
-  projectId: ProjectId | number,
+  projectId: ProjectId,
   since: Date,
   until: Date,
   announced: ReadonlySet<number> = new Set(),

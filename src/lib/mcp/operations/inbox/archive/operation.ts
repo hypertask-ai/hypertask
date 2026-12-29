@@ -1,4 +1,4 @@
-import type { TaskId, UserId } from "@/lib/ids"
+import type { AgentId, TaskId, UserId } from "@/lib/ids"
 import { lockTaskTeamScope, TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { notificationBoardAccessWhere } from "@/utils/controllers/notifications/boardAccess"
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
         const candidateTaskIds = [...new Set(notifications.map((item) => item.taskId!))].sort((a, b) => a - b)
         for (const candidateTaskId of candidateTaskIds) {
           await withTaskReminderLock(tx, candidateTaskId as TaskId, () =>
-            lockTaskTeamScope(tx, candidateTaskId, user.id, ctx.agentId, ctx.teamScope))
+            lockTaskTeamScope(tx, candidateTaskId as TaskId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope))
         }
         const lockedNotifications = await tx.notification.findMany({
           where: { id: { in: notificationIds }, userId: user.id, agentId: null, type: { not: 'AgentBoardAccessRequest' }, status: 'Normal', ...(ctx.agentId || ctx.teamScope != null ? { AND: [notificationBoardAccessWhere(user.id, ctx.agentId, ctx.teamScope)] } : {}) },

@@ -30,13 +30,13 @@ export const POST = taskWriteRoute({
     try {
       const { title, description, ranking, projectId, index, fullScreenTask, projectIdentifier, agentId: requestedAgentId } = body;
       let { section, sectionId } = body;
-      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId, bodyAgentId: requestedAgentId });
+      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId as AgentId | undefined, bodyAgentId: requestedAgentId });
       if (!actingAgent.ok) {
         return NextResponse.json({ message: actingAgent.message }, { status: actingAgent.status });
       }
       const agentId = actingAgent.agentId ?? undefined;
       const boardChanged = () => {
-        void broadcastBoardChange(projectId, { originUserId: userObj?.id });
+        void broadcastBoardChange(projectId, { originUserId: userObj?.id as UserId | undefined });
         void recordHumanBoardActivity(projectId, { agentId, source: session.source });
       };
 

@@ -1,5 +1,6 @@
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_11134_WITH_PROJECT_ACCESS_FLAG } from "@/lib/flags/definitions/htpr-11134-with-project-access";
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import {
   buildVelocityReport,
@@ -108,7 +109,7 @@ export async function loadVelocityReport({
     [project.owner, ...project.members.map(({ user }) => user)].map((member) => [
       member.id,
       {
-        userId: member.id,
+        userId: member.id as UserId,
         displayName: member.displayName ?? member.email,
         email: member.email,
       },
@@ -152,7 +153,7 @@ async function loadVelocityCommentActivity(
       GROUP BY c."creatorId"
     `;
     return rows.map((row) => ({
-      userId: Number(row.creatorId),
+      userId: Number(row.creatorId) as UserId,
       comments: Number(row.count),
       lastCommentAt:
         row.lastCommentAt instanceof Date
@@ -174,7 +175,7 @@ async function loadVelocityCommentActivity(
       ? []
       : [
           {
-            userId: comment.creatorId,
+            userId: comment.creatorId as UserId,
             comments: comment._count._all,
             lastCommentAt: comment._max.createdAt,
           },

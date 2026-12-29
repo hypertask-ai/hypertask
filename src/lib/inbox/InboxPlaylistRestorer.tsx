@@ -15,8 +15,8 @@ import { tasksPlayListAtom } from "@/store";
 import { useRecoilState } from "@/lib/state";
 
 type Props = {
-  userId: UserId | number;
-  task: { projectId: ProjectId | number; uniqueIndex: number };
+  userId: UserId;
+  task: { projectId: ProjectId; uniqueIndex: number };
 };
 
 const InboxPlaylistRestorer = ({ userId, task }: Props) => {

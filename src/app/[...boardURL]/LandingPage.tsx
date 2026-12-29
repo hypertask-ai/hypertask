@@ -2,6 +2,7 @@
 import Unauthorized from "../unauthorized/page";
 import { createBoardReadinessRouteEntryId, flushBoardReadinessTrace, markBoardNetworkQueryPublished } from "@/lib/analytics/boardReadinessPhases";
 import { boardSwitchIntentHoldsAddressRepair } from "@/lib/analytics/boardSwitchLatency";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { useLandingSection } from "./LandingPageSection";
 import type { SectionCompProps } from "./LandingPageSection";
 import FirstScreenMobileChrome from "@/components/Global/FirstScreenMobileChrome";
@@ -63,7 +64,7 @@ const [surfaceInitializedFor, setSurfaceInitializedFor] = useState<string | null
 const surfaceResolutionRef = useRef<SurfaceResolution | null>(null)
 const pendingProgrammaticSurfaceRef = useRef<"board" | "table" | null>(null)
 const requestedProjectId = normalizeRequestedProjectId(slugs)
-const document = getBoardDocument(useFirstScreenSurface(user.id), user.id, requestedProjectId);
+const document = getBoardDocument(useFirstScreenSurface(user.id as UserId), user.id as UserId, requestedProjectId);
 const isGuest = isGuestUser(user);
 const boardAccessKey = `${user.id}:${requestedProjectId ?? "none"}`
 const readinessRouteEntryId = useMemo(() => createBoardReadinessRouteEntryId(), [boardAccessKey])
@@ -135,7 +136,7 @@ const boardRevocationRef = useRef<{
 const revokeActiveBoard = useCallback(
   (
     accountId: number,
-    projectId: number,
+    projectId: ProjectId,
     authorization: ProjectsAuthorizationContext,
   ) => {
     const revocationKey = `${accountId}:${projectId}`
@@ -472,7 +473,7 @@ useLandingSurfaceReconciliation(context)
 useEffect(() => {
   if (searchParams?.get("welcome_ai") !== "1" || welcomeAiHandledRef.current) return;
   const projectId = Number(searchParams.get("id") || slugs || 0);
-  if (projectId > 0) markSidebarOnboardingWelcome(projectId);
+  if (projectId > 0) markSidebarOnboardingWelcome(projectId as ProjectId);
   welcomeAiHandledRef.current = true;
   setAiChatAutoOpenSuppressed(false);
   setAiChatExplicitOpenAt(Date.now());
@@ -482,7 +483,7 @@ useEffect(() => {
 useEffect(() => {
   if (!searchParams || !slugs || surfaceInitializedFor !== surfaceInitializationKey) return;
   if (window.location.pathname.startsWith("/detail/") && window.history.state?.cachedTaskDetail) return;
-  if (boardSwitchIntentHoldsAddressRepair(Number(slugs))) return;
+  if (boardSwitchIntentHoldsAddressRepair(Number(slugs) as ProjectId)) return;
   if (addressNamesAnotherBoard(window.location, slugs)) return;
   const currentProject = data?.updatedProjects?.[projectIndex]
   const allViews = currentProject?.project_view?.allViews
@@ -493,7 +494,7 @@ useEffect(() => {
   let shouldReplaceUrl = false;
 
   if (params.get("welcome_ai") === "1") {
-    markSidebarOnboardingWelcome(currentProject.id);
+    markSidebarOnboardingWelcome(currentProject.id as ProjectId);
     if (!welcomeAiHandledRef.current) { welcomeAiHandledRef.current = true; setAiChatAutoOpenSuppressed(false); setAiChatExplicitOpenAt(Date.now()); setShowAiChatInterface(true); }
   }
 

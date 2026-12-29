@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { sanitizeProjectBoardFilters } from "@/utils/helperFunctions/Views/BoardFilterSanitizer";
 import { boardDefaultShowsSubtasks } from "@/lib/savedViews/boardDefaultSubtasks";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -32,7 +33,7 @@ const getFirst = async (userId:number, { withTasks = false }: { withTasks?: bool
                 project_view: getProjectViewInclude({ currentUserId: userId }),
             };
 
-            const showsSubtasksPromise = boardDefaultShowsSubtasks(userId);
+            const showsSubtasksPromise = boardDefaultShowsSubtasks(userId as UserId);
             void showsSubtasksPromise.catch((error) => {
                 console.warn("[getFirst] Subtask visibility read failed:", error instanceof Error ? error.message : String(error));
             });

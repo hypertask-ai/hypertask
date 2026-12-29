@@ -3,7 +3,7 @@ import type { SectionId } from '@/lib/ids'
 export const ACTIVE_TASK_MUTATION_STATUS = 'Normal' as const
 
 interface ActiveTaskMutationInput {
-  sectionId?: SectionId | number
+  sectionId?: SectionId
   assignee?: readonly number[]
   remove_agents?: readonly string[]
 }

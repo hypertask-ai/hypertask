@@ -262,14 +262,14 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
       return { success: false, error: "Task updated but could not be retrieved" };
     }
 
-    void broadcastBoardChange(finalTask.projectId, { originUserId: user.id });
-    void broadcastTaskChange(finalTask.id, { originUserId: user.id as UserId });
+    void broadcastBoardChange(finalTask.projectId as ProjectId, { originUserId: user.id as UserId });
+    void broadcastTaskChange(finalTask.id as TaskId, { originUserId: user.id as UserId });
 
     if (context.provisionalTickets?.has(task.id)) {
       context.provisionalTickets.set(task.id, {
         title: finalTask.title,
         description: finalTask.description_?.content ?? "",
-        projectId: finalTask.projectId,
+        projectId: finalTask.projectId as ProjectId,
       });
     }
 

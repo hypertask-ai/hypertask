@@ -36,7 +36,7 @@ export function useBoardRealtime(
   options?: { accountId?: UserId },
 ): void {
   const queryClient = useQueryClient();
-  const seeded = Boolean(getBoardDocument(useFirstScreenSurface(options?.accountId), options?.accountId ?? 0, projectId));
+  const seeded = Boolean(getBoardDocument(useFirstScreenSurface(options?.accountId), options?.accountId ?? 0 as UserId, projectId));
   const wasConnected = useRef(false);
   const hasSubscribedOnce = useRef(false);
   const skipFirstSubscription = () => {
@@ -171,7 +171,7 @@ export function useBoardRealtime(
         return;
       }
 
-      const channel = retainRealtimeChannel(client, boardChannel(projectId));
+      const channel = retainRealtimeChannel(client, boardChannel(projectId as ProjectId));
       const onBoardEvent = createBoardRealtimeEventHandler(refetch);
       let initialCatchUpComplete = false;
       const onSubscriptionSucceeded = () => {

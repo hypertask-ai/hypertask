@@ -41,7 +41,7 @@ async function openTeam(userId: UserId, scope: SettingsScope, change: TeamSettin
 
 export async function issueTeamGrant(userId: UserId, scope: SettingsScope, change: TeamSettingChange, ttlSeconds: number): Promise<TeamSettingGrant> {
   const team = await openTeam(userId, scope, change);
-  return { teamId: team.id, accessBinding: team.accessBinding, expiresAt: Date.now() + ttlSeconds * 1000 };
+  return { teamId: team.id as TeamId, accessBinding: team.accessBinding, expiresAt: Date.now() + ttlSeconds * 1000 };
 }
 
 async function teamBoard(userId: UserId, teamId: TeamId, projectId: ProjectId | undefined) {
@@ -145,7 +145,7 @@ export async function applyTeamSettingChange(proposal: SettingProposal & { chang
   if (change.kind === "team-role") {
     const result = await setMemberRole(proposal.userId, scope.projectId!, change.targetUserId, to as "Admin" | "Member", from as "Admin" | "Member", receiptRow(proposal, operation), auditRow(proposal, team.id as TeamId, operation, from, to));
     if (result.status !== 200) throw new Error((result.json as { message?: string }).message ?? "Could not change member role.");
-    void broadcastBoardChange(scope.projectId!, { originUserId: proposal.userId });
+    void broadcastBoardChange(scope.projectId as ProjectId, { originUserId: proposal.userId as UserId });
     return;
   }
   const projectId = await prisma.$transaction(async (tx) => {
@@ -168,5 +168,5 @@ export async function applyTeamSettingChange(proposal: SettingProposal & { chang
     await tx.logs.create({ data: auditRow(proposal, team.id as TeamId, operation, from, to) });
     return boardId;
   });
-  void broadcastBoardChange(projectId, { originUserId: proposal.userId });
+  void broadcastBoardChange(projectId as ProjectId, { originUserId: proposal.userId as UserId });
 }

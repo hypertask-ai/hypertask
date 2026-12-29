@@ -1,6 +1,5 @@
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
-import type { Agent, User } from "@prisma/client";
 import type { AgentId, UserId } from "@/lib/ids";
 import { generateText } from "ai";
 import { configureAiModelUsage } from "./modelProvider";
@@ -13,8 +12,8 @@ import { ownKeyNoCreditRefusal } from "@/lib/ai/ownKeyNoCredit";
 
 export async function generateTaskWriterDraft(
   body: TaskWriterRequest,
-  userId: UserId | User["id"],
-  agentId?: AgentId | Agent["id"] | null,
+  userId: UserId,
+  agentId?: AgentId | null,
   abortSignal?: AbortSignal,
   teamScope?: AgentTokenTeamScope | null,
   onPrepared?: () => Promise<void>,
@@ -32,7 +31,7 @@ export async function generateTaskWriterDraft(
     boardLabelIds,
     brainLabels,
     urgentNote,
-  } = await prepareTaskWriterRun(body, userId as UserId, agentId as AgentId | null | undefined, teamScope);
+  } = await prepareTaskWriterRun(body, userId, agentId, teamScope);
   const preparedAt = Date.now();
 
   configureAiModelUsage(selected.model, {
@@ -60,7 +59,7 @@ export async function generateTaskWriterDraft(
     ...selected.settings,
     ...(abortSignal ? { abortSignal } : {}),
   }).catch(async (error: unknown) => {
-    throw (await ownKeyNoCreditRefusal(selected.usageProvider, error, userId)) ?? error;
+    throw (await ownKeyNoCreditRefusal(selected.usageProvider, error, userId as UserId)) ?? error;
   });
 
   const generatedAt = Date.now();

@@ -156,7 +156,7 @@ async function getAgentDetails(
         },
         _max: { createdAt: true },
       }),
-      workingOnByAgent([agent.id], user.id, actingAgentId),
+      workingOnByAgent([agent.id as AgentId], user.id as UserId, actingAgentId as AgentId | undefined),
       prisma.project.findMany({
         relationLoadStrategy: "join",
         where: {
@@ -177,7 +177,7 @@ async function getAgentDetails(
         select: { project: { select: { teamId: true } } },
       }),
       crossTeamAgentsEnabled(user.id),
-      readAgentRuntimeSnapshot(agent.id, agent.runtimeGeneration),
+      readAgentRuntimeSnapshot(agent.id as AgentId, agent.runtimeGeneration),
     ]);
   const eligibleBoardRowsPromise: Promise<{ id: number }[]> =
     crossTeamEnabled && !agent.revokedAt && !agent.archivedAt &&
@@ -187,7 +187,7 @@ async function getAgentDetails(
             ...getProjectWhere(user.id, actingAgentId),
             id: { in: accessibleBoards.map((board) => board.id) },
             status: "Normal",
-            team: ownerTeamWhere(user.id),
+            team: ownerTeamWhere(user.id as UserId),
             ...(agent.credentialTeamId ? { teamId: agent.credentialTeamId } : {}),
           },
           select: { id: true },
@@ -495,7 +495,7 @@ async function patchAgent(
     let reenabledToken: string | null = null;
     const clearRuntimeBestEffort = async () => {
       try {
-        await clearAgentRuntimeSnapshot(existing.id);
+        await clearAgentRuntimeSnapshot(existing.id as AgentId);
       } catch (error) {
         console.warn("[Agent runtime] Snapshot invalidation failed:", error);
       }
@@ -574,7 +574,7 @@ async function patchAgent(
             runtimeGeneration: { increment: 1 },
           },
         });
-        await releaseRevokedAgentWork(tx, existing.id, user.id);
+        await releaseRevokedAgentWork(tx, existing.id as AgentId, user.id as UserId);
       });
       await clearRuntimeBestEffort();
     }

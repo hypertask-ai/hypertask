@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -18,6 +19,7 @@ import { SESSION_COOKIE, signSession } from "@/lib/auth/session";
 import {
   decideCoreSmokeAccess,
   isProductionCoreSmokeRequest,
+  type CoreSmokePrincipal,
 } from "@/lib/productionSmoke/access";
 import {
   CoreSmokeLockUnavailableError,
@@ -47,7 +49,7 @@ export async function POST(request: NextRequest) {
   if (rateLimited) return rateLimited;
 
   const ctx = await validateMcpAuth(request);
-  const access = decideCoreSmokeAccess(ctx, true);
+  const access = decideCoreSmokeAccess(ctx as CoreSmokePrincipal | null, true);
   if (!access.ok) {
     return NextResponse.json(
       { success: false, error: access.error },
@@ -160,7 +162,7 @@ export async function POST(request: NextRequest) {
 
   let result;
   try {
-    await silenceCoreSmokeEmail(user.id, prisma);
+    await silenceCoreSmokeEmail(user.id as UserId, prisma);
     result = await withCoreSmokeLock(`${projectId}:${taskId}`, async (signal) => {
         const runPrune = async () => {
           try {

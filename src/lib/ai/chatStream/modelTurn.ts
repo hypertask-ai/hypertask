@@ -1,4 +1,4 @@
-import type { TaskId, UserId } from "@/lib/ids";
+import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import { hydrateTicketGroups } from "./ticketGroups";
 import { TICKET_ROWS_PROMPT } from "@/lib/ai/tools/showTicketRows";
 import type { ChatTicketGroupReferences } from "@/models/model";
@@ -196,10 +196,10 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
   try {
     const { maybeOfferRepeatedInstruction } = await import("@/lib/ai/skillOffers/offer");
     const skillOfferCard = await maybeOfferRepeatedInstruction({
-      userId: dbUser.id,
-      projectId: usageProjectId,
+      userId: dbUser.id as UserId,
+      projectId: usageProjectId as ProjectId | null,
       sessionId: body.session_id,
-      actingAgentId: actingAgent?.id ?? null,
+      actingAgentId: actingAgent?.id as AgentId | undefined ?? null,
       teamAiSettings: state.teamProviderSettings,
     });
     if (skillOfferCard) {
@@ -245,7 +245,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
         db: prisma,
         messageId: body.assistant_message_id,
         sessionId: body.session_id,
-        userId: dbUser.id,
+        userId: dbUser.id as UserId,
         content: chunks.join(""),
         linkify: linkifyTicketRefs,
         ...(ticketGroups && ticketRowsAllowed ? { ticketGroups } : {}),

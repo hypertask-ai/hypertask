@@ -6,6 +6,7 @@ import { parseSafeReturnTo } from '@/lib/auth/safeReturnTo';
 import { verifySessionEdge } from '@/lib/auth/sessionEdge';
 import { refusedContentEncoding } from '@/lib/net/contentEncoding';
 import { isAgentCookieBridgeRequestAllowed } from '@/lib/auth/agentCookieBridgeRoutes';
+import type { AgentId } from '@/lib/ids';
 import { recordServerCapture } from '@/lib/telemetry/signupAnalytics';
 import { isSessionTokenRevoked } from '@/lib/auth/sessionRevocation';
 import { verifyCookieIdentity } from '@/lib/auth/cookieIdentity';
@@ -449,7 +450,7 @@ export default async function requireAuthMiddleware(request: NextRequest) {
   const currentPath = request.nextUrl.pathname;
   const token = request.cookies.get('ht_session')?.value;
   const session = token ? await verifySessionEdge(token) : null;
-  if (session?.agentId && !isAgentCookieBridgeRequestAllowed(session, request.method, currentPath)) {
+  if (session?.agentId && !isAgentCookieBridgeRequestAllowed(session as typeof session & { agentId?: AgentId }, request.method, currentPath)) {
     const now = Date.now();
     const key = `${session.agentId}:${request.method}:${currentPath}`;
     if ((agentCookieRefusals.get(key) ?? 0) <= now) {

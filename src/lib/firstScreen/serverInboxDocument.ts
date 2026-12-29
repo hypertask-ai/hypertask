@@ -13,6 +13,7 @@ import getUserDrafts from "@/utils/controllers/drafts/getUserDrafts";
 import { fetchUserPreferenceController } from "@/utils/controllers/users/fetch_preferences";
 import type { INotification } from "@/models/model";
 import type { IUserDraft } from "@/hooks/General/useGetUserDrafts";
+import type { ProjectId } from "@/lib/ids";
 import { BOARD_DISPLAY_COOKIE, defaultBoardDisplay, parseBoardDisplay, requestShowsMobile } from "./boardDisplay";
 import { projectBoardDocumentUser } from "./boardDocument";
 import { activeInboxDrafts, INBOX_DOCUMENT_ROUTE_HEADER, INBOX_DOCUMENT_TIMEOUT_MS, type InboxDocument } from "./inboxDocument";
@@ -62,7 +63,7 @@ export async function readInboxDocument(route: string, displayCookie: string | u
   const now = new Date().toISOString();
   const projected = projectInboxFirstScreen({ notifications: rows, splitsNoImportant: raw.splitsNoImportant,
     showImportantSplit: raw.showImportantSplit, now, locale: display.locale,
-    split: url.searchParams.get("split") ?? undefined, projectId: url.searchParams.get("projectId") ?? undefined });
+    split: url.searchParams.get("split") ?? undefined, projectId: url.searchParams.get("projectId") as `${ProjectId}` | null ?? undefined });
   const selectedSplit = url.searchParams.get("showAll") === "true" ? projected.structuredData.data.length - 1 : projected.selectedSplit ?? 0;
   const payload = { notifications: projected.notifications, structuredData: projected.structuredData,
     splitsNoImportant: raw.splitsNoImportant, showImportantSplit: raw.showImportantSplit, accountId: user.id, dataOrigin: "network" as const };

@@ -120,7 +120,7 @@ export async function POST(request: Request) {
   if (!clientIp) return finish(request, page, "stay", locator);
   let attempt;
   try {
-    attempt = await claimTicketAccountSwitchAttempt(user.id, clientIp);
+    attempt = await claimTicketAccountSwitchAttempt(user.id as UserId, clientIp);
   } catch {
     return finish(request, page, "stay", locator);
   }
@@ -214,7 +214,7 @@ export async function GET(request: Request) {
   const clientIp = getTicketAccountSwitchClientIp(request);
   if (!destination || !user || !clientIp || !accountSwitchHandoffValid(query.get("h"), user.id as UserId, destination.path)) return response;
   try {
-    if (!(await claimTicketAccountSwitchAttempt(user.id, clientIp)).allowed) return response;
+    if (!(await claimTicketAccountSwitchAttempt(user.id as UserId, clientIp)).allowed) return response;
     const decision = await siblingAccountSwitch(request.headers, user.id as UserId, destination.target);
     if (decision.action !== "switch") return response;
     const switched = await auth.api.setActiveSession({

@@ -6,7 +6,7 @@ export async function crossTeamAgentsEnabled(_userId: number): Promise<boolean> 
   return true;
 }
 
-export function ownerTeamWhere(userId: UserId | number): Prisma.TeamWhereInput {
+export function ownerTeamWhere(userId: UserId): Prisma.TeamWhereInput {
   return { OR: [
     { googleAccount: { userId } },
     { members: { some: { userId, status: "Accepted" } } },
@@ -14,8 +14,8 @@ export function ownerTeamWhere(userId: UserId | number): Prisma.TeamWhereInput {
 }
 
 export async function crossTeamProjectFence(
-  agentId: AgentId | string,
-  userId: UserId | number,
+  agentId: AgentId,
+  userId: UserId,
   database: Pick<Prisma.TransactionClient, "agent"> = prisma,
 ): Promise<Prisma.ProjectWhereInput | null> {
   const agent = await database.agent.findFirst({

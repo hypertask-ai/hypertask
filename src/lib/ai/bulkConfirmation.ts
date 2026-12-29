@@ -25,7 +25,7 @@ type ScopePreviewTransaction = {
 };
 
 type RequireCrossMessageConfirmationInput = {
-  userId: UserId | number;
+  userId: UserId;
   sessionId: string;
   operationKey: string;
   subjectKeys?: string[];

@@ -1,5 +1,6 @@
 import type { AgentId, ProjectId, TaskId, UserId } from '@/lib/ids';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
+import type { Project, Task, User } from "@prisma/client";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { sanitizeAgentCredentials } from "@/lib/agents/publicAgent";
@@ -313,7 +314,7 @@ export async function fetchGithubPullRequest(
 }
 
 export async function refreshTaskPullRequests(
-  taskId: TaskId | number,
+  taskId: Task["id"],
   pullRequests: RefreshableTaskPullRequest[],
   {
     db = prisma,
@@ -322,7 +323,7 @@ export async function refreshTaskPullRequests(
     projectId,
     userId,
     boardAuthorization,
-  }: Pick<LinkTaskPullRequestInput, "db" | "fetchMetadata" | "boardAuthorization"> & { now?: Date; projectId?: ProjectId | number; userId?: UserId | number } = {},
+  }: Pick<LinkTaskPullRequestInput, "db" | "fetchMetadata" | "boardAuthorization"> & { now?: Date; projectId?: Project["id"]; userId?: User["id"] } = {},
 ): Promise<RefreshableTaskPullRequest[]> {
   const resolveBoardAuth = boardAuthorization ?? (projectId !== undefined && userId !== undefined
     ? (boardId: ProjectId, parsed: ParsedGithubPullRequestUrl, reader: UserId) => boardPullRequestAuthorization(boardId, parsed, reader, { db })

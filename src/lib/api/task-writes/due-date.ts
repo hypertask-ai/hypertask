@@ -1,4 +1,4 @@
-import type { UserId } from "@/lib/ids";
+import type { AgentId, UserId } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { taskWriteRoute } from "./route";
@@ -21,7 +21,7 @@ export const POST = taskWriteRoute({
     const req = { body };
     try {
       const { taskId, dueDate, agentId: requestedAgentId } = req.body;
-      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId, bodyAgentId: requestedAgentId });
+      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId as AgentId | undefined, bodyAgentId: requestedAgentId });
       if (!actingAgent.ok) {
         return NextResponse.json({ message: actingAgent.message }, { status: actingAgent.status });
       }
@@ -78,7 +78,7 @@ export const POST = taskWriteRoute({
       }
 
       if (status === 200) {
-        void broadcastBoardChange(task?.projectId, { originUserId: userObj.id });
+        void broadcastBoardChange(task?.projectId, { originUserId: userObj.id as UserId });
         void broadcastTaskChange(task?.id ?? Number(taskId), {
           originUserId: userObj.id as UserId,
         });

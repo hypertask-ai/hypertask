@@ -22,8 +22,8 @@ export interface BoardKnowledgeSearchInput {
 }
 
 export interface BoardKnowledgePrincipal {
-  userId: UserId | number;
-  agentId?: AgentId | string | null; teamScope?: AgentTokenTeamScope | null;
+  userId: UserId;
+  agentId?: AgentId | null; teamScope?: AgentTokenTeamScope | null;
 }
 
 export type BoardKnowledgeDocument =

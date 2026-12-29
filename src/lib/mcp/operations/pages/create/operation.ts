@@ -6,7 +6,7 @@ import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 
-import type { UserId } from '@/lib/ids'
+import type { ProjectId, UserId } from '@/lib/ids'
 import { getFeaturePageWarnings } from '@/lib/mcp/featureCatalog'
 import { storedPageContentType } from '@/utils/controllers/pages/standaloneContent'
 import { buildFieldError } from '@/lib/mcp/fieldError'
@@ -228,7 +228,7 @@ export async function POST(request: NextRequest) {
       identifier,
       ctx.agentId, undefined, ctx.teamScope
     )
-    if (!task || !(await canAccessProject(task.projectId, ctx))) {
+    if (!task || !(await canAccessProject(task.projectId as ProjectId, ctx))) {
       return NextResponse.json(
         buildFieldError('not_found', 'task_id', 'Task not found or access denied'),
         { status: 404 }

@@ -13,7 +13,7 @@ import {
   isValidTaskId,
 } from '@/lib/mcp/tasks/lease';
 import { lockAgentMutationFence, lockTaskTeamScope, TaskTeamScopeError } from '@/lib/mcp/tasks/agentMutationFence';
-import type { AgentId, TaskId } from '@/lib/ids';
+import type { AgentId, TaskId, UserId } from '@/lib/ids';
 
 type LeaseRow = {
   taskId: TaskId;
@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
 
     const leases = await prisma.$transaction(async (tx) => {
       await lockAgentMutationFence(tx, task.id as TaskId);
-      await lockTaskTeamScope(tx, task.id, ctx.user.id, ctx.agentId, ctx.teamScope);
+      await lockTaskTeamScope(tx, task.id as TaskId, ctx.user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope);
 
       const liveTask = await tx.task.findUnique({
         where: { id: task.id },

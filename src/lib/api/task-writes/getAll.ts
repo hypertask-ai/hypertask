@@ -1,4 +1,3 @@
-import type { Project } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { ProjectId } from "@/lib/ids";
@@ -8,7 +7,7 @@ import { getSessionUser } from "@/lib/auth/getSessionUser";
 import tasksGetAll from "@/utils/controllers/tasks/getAll";
 
 const route = taskWriteRoute({
-  schema: z.custom<{ projectId?: ProjectId | Project["id"] | string | string[] }>(() => true),
+  schema: z.custom<{ projectId?: ProjectId }>(() => true),
   validationMessage: "Missing Required Data",
   allowNullBody: true,
   operation: async (body, session, request) => {

@@ -252,8 +252,8 @@ async function hyperMention(request: NextRequest) {
     }
     const [skillResult, haikuResult] = await Promise.allSettled([
       resolveSkills(sourceMessageText, {
-        userId: requestUser.id,
-        projectId: body.projectId,
+        userId: requestUser.id as UserId,
+        projectId: body.projectId as ProjectId,
       }),
       haiku55ModelEnabled(requestUser.id),
     ]);

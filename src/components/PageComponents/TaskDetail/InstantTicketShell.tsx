@@ -1,6 +1,6 @@
 "use client";
 
-import type { TaskId } from "@/lib/ids";
+import type { TaskId, UserId } from "@/lib/ids";
 import { useContext, useLayoutEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { GitMerge, GitPullRequest, TriangleAlert } from "lucide-react";
@@ -20,7 +20,7 @@ import { ticketStartFrom } from "@/lib/taskDetail/initialTicketPosition";
 import { standInThread } from "@/lib/taskDetail/standInThread";
 import { isCommentCreatedByUser } from "@/lib/htc/isCommentCreatedByUser";
 import { summaryTeaser } from "@/utils/summaryTeaser";
-import { splitAssignees } from "@/lib/assignees";
+import { type BrandedAssignees, splitAssignees } from "@/lib/assignees";
 import { derivePullRequestDisplayState } from "@/lib/pullRequests/githubPullRequests";
 import { taskDetailReadKey } from "@/lib/taskDetailReads";
 import { formatWaitingOnAge } from "@/lib/waitingOn";
@@ -105,7 +105,7 @@ const relatedTickets = (loaded: ITask) => buildRelationSections(loaded).map(({ t
 ));
 
 function ticketRows(task: ITask, loaded: ITask | undefined, viewer: Viewer, now: number, isMbl: boolean): [string, ReactNode][] {
-  const { humanAssignees, agentAssignees } = splitAssignees(task.assignees?.filter((row) => !row.agentId || row.agent || row.userId === viewer?.id));
+  const { humanAssignees, agentAssignees } = splitAssignees(task.assignees?.filter((row) => !row.agentId || row.agent || row.userId === viewer?.id) as BrandedAssignees | undefined);
   const pill = (text: string | undefined, dot?: string) => text && (
     <span key={text} className={cn(isMbl ? "text-meta" : "text-dense", "inline-flex min-h-[20px] w-fit max-w-full items-center gap-1 rounded-sm bg-label-span px-1.5 py-0.5 font-medium leading-none text-white-black")}>
       {dot && <span className="size-[7px] shrink-0 rounded-full" style={{ backgroundColor: dot }} />}
@@ -187,7 +187,7 @@ function commentRow({ comment, files, folded, unread, firstUnread }: Thread["row
     <div className="py-1">
       {divider}
       <div className={cn("flex items-center gap-1 text-meta text-text-light-gray", comment.creator?.id === viewerId && "justify-end")}>{byline}, {when}</div>
-      <div className={cn("rounded-sm", styles.hellow, taskDetailClasses.commentCard, isCommentCreatedByUser(comment, viewerId) ? "bg-self-comment" : "bg-comment-description")}>
+      <div className={cn("rounded-sm", styles.hellow, taskDetailClasses.commentCard, isCommentCreatedByUser(comment, viewerId as UserId) ? "bg-self-comment" : "bg-comment-description")}>
         {text}
         {attachmentTiles(files, isMbl)}
         <div className="mt-2 h-[14px]" />

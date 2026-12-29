@@ -1,4 +1,4 @@
-import type { CommentId } from "@/lib/ids";
+import type { CommentId, TaskId } from "@/lib/ids";
 import { verifyTaskAttachmentLinks } from "@/lib/storage/verifyTaskAttachmentLinks";
 import { assertUploadAllowedForProject, isPlanLimitsEnabled, isPlanLimitReachedError } from "@/lib/planLimits";
 import { tool } from "ai";
@@ -170,7 +170,7 @@ export function createAttachFilesTool(context: ToolContext) {
         }
 
         let descriptionId: string | null = null;
-        let commentId: CommentId | number | null = null;
+        let commentId: CommentId | null = null;
 
         const [commentRead, descriptionRead, taskForUrlRead] = await Promise.allSettled([
           parsed.comment_id !== undefined
@@ -199,7 +199,7 @@ export function createAttachFilesTool(context: ToolContext) {
               error: "Comment not found or does not belong to this task",
             };
           }
-          commentId = comment.id;
+          commentId = comment.id as CommentId;
         } else {
           const description = settledValue(descriptionRead);
           if (!description) {
@@ -291,7 +291,7 @@ export function createAttachFilesTool(context: ToolContext) {
             const created = planLimitContext
               ? await prisma.$transaction(async (tx) => {
                   await verifyTaskAttachmentLinks(tx, [url], {
-                    taskId: task.id,
+                    taskId: task.id as TaskId,
                     newlyUploadedSources: [url],
                     ...(commentId !== null ? { commentId } : {}),
                   }, planLimitContext);

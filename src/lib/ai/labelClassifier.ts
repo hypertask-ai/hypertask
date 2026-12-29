@@ -100,7 +100,7 @@ export async function classifyTaskAgainstLabels(
 
   const model = resolveAutomaticAiModel("gateway", "anthropic/claude-haiku-5.5", gatewayApiKey, {
     haiku55Enabled: true,
-    lookup: { trustedTeamId: tags.teamId, projectId: tags.projectId, userId: tags.userId ?? 0 },
+    lookup: { trustedTeamId: tags.teamId, projectId: tags.projectId, userId: tags.userId ?? 0 as UserId },
     feature: "smart-label",
   });
   configureAiModelUsage(model, {
@@ -361,7 +361,7 @@ export async function applyAiLabelVerdict({
     } catch (error) {
       console.warn("[labelClassifier] agent task.updated queue publish failed; outbox sweep will retry", error);
     }
-    void broadcastBoardChange(projectId, { originUserId: actor.id });
+    void broadcastBoardChange(projectId, { originUserId: actor.id as UserId });
   }
   return undefined;
 }

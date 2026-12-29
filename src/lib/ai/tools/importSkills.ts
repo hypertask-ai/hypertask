@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { assertSkillScopeAccess } from "@/app/api/ai/_lib/skillAccess";
@@ -24,9 +25,9 @@ export function createImportSkillsTool(context: ToolContext) {
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_import_skills");
         const scope = await assertSkillScopeAccess(
-          user.id,
+          user.id as UserId,
           input.scope,
-          input.project_id
+          input.project_id as ProjectId | undefined
         );
         const parsed = await importSkillsFromGitHub(input.url);
         const selected = input.slugs

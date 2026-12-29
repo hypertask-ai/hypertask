@@ -5,6 +5,7 @@ import { CircleAlert, Paperclip, RotateCcw } from "lucide-react";
 import { buildStyles, CircularProgressbar } from "react-circular-progressbar";
 import "react-circular-progressbar/dist/styles.css";
 import type { IAttachment } from "@/models/model";
+import type { TaskId } from "@/lib/ids";
 import { isBrowserRenderableImage } from "@/lib/media/browserRenderableImage";
 import { settledPreviewFor } from "@/lib/media/heicToJpeg";
 import {
@@ -96,7 +97,7 @@ export default function BackgroundTaskAttachments({
     () => 0,
   );
   const uploads = useMemo(
-    () => createTaskUploadsForTask(taskId),
+    () => createTaskUploadsForTask(taskId as TaskId),
     [taskId, version],
   );
 

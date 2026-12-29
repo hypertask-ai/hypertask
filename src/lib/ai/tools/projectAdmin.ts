@@ -109,7 +109,7 @@ export function createProjectAdminTool(context: ToolContext) {
           const operationKey = `project-admin-archive:${project.id}:${status}`;
           if (
             await requireCrossMessageConfirmation({
-              userId: user.id,
+              userId: user.id as UserId,
               sessionId: confirmationSessionId,
               operationKey,
               confirmed: input.confirmed,

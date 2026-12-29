@@ -73,7 +73,7 @@ export function createCreateTaskTool(context: ToolContext) {
           );
           if (
             await requireCrossMessageConfirmation({
-              userId: user.id,
+              userId: user.id as UserId,
               sessionId: confirmationSessionId,
               operationKey,
               confirmed,
@@ -222,7 +222,7 @@ export function createCreateTaskTool(context: ToolContext) {
               if (!briefTitle) throw new Error("Provide a task brief with a usable title.");
               initialTitle = briefTitle;
               earlyTask = await save(initialTitle, undefined, true);
-              context.provisionalTickets?.set(earlyTask.id, { title: initialTitle, description: "", projectId: input.project_id });
+              context.provisionalTickets?.set(earlyTask.id, { title: initialTitle, description: "", projectId: input.project_id as ProjectId });
               if (openCreatedTaskInApp) send("open_task", { projectId: earlyTask.projectId, uniqueIndex: earlyTask.uniqueIndex });
               send("task_created", { content: savedLink(earlyTask) });
               earlyTaskPublished = true;
@@ -234,7 +234,7 @@ export function createCreateTaskTool(context: ToolContext) {
               requestKind: "manual",
               PROMPT: input.brief,
               userRetrievalTexts: [input.brief],
-            }), user.id, actingAgentId, abortSignal, undefined, publishTicket);
+            }), user.id as UserId, actingAgentId as AgentId | null | undefined, abortSignal, undefined, publishTicket);
             if (!draft.success) throw new Error(draft.error);
             if (!draft.title?.trim()) throw new Error("Task Writer returned an empty title. Try again.");
             if (!labels.length && draft.labelIds?.length) {

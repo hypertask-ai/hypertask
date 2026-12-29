@@ -6,7 +6,7 @@ export interface VercelBudgetAlert {
   budgetAmount: number;
   currentSpend: number;
   thresholdPercent: number;
-  teamId: TeamId | string;
+  teamId: TeamId;
   budgetScope: string;
 }
 
@@ -64,7 +64,7 @@ export function parseVercelBudgetAlert(payload: unknown): VercelBudgetAlert | nu
     thresholdPercent,
     teamId,
     budgetScope: typeof scope === "string" && SCOPE_PATTERN.test(scope) ? scope : "team budget",
-  };
+  } as VercelBudgetAlert;
 }
 
 function scopeSlug(alert: VercelBudgetAlert) {

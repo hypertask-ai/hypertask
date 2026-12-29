@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { useEffect, useRef } from "react";
 import {
   connectRealtimeClient,
@@ -86,7 +87,7 @@ export function useMyTasksRealtime(
 
         const subscribedChannels = new Set<string>();
         const channels = projectIds.map((id) => {
-          const channelName = boardChannel(id);
+          const channelName = boardChannel(id as ProjectId);
           const channel = retainRealtimeChannel(client, channelName);
           const onBoardEvent = createMyTasksRealtimeEventHandler(() =>
             refresh("event"),

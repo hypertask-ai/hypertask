@@ -15,7 +15,7 @@ export type JevAutoModelGuess = { level: JevAutoModelLevel; confidence: number |
 export type AutoModelTurnSignals = { longThread: boolean; resent: boolean; codeFence: boolean; stepUp: number };
 export type AutoChatHistory = ReadonlyArray<{ content?: string; role?: string }> | null | undefined;
 export type AutoModelShadowTurn = {
-  userId: UserId | number; teamId: TeamId | string | null; projectId: ProjectId | number | null; chatSessionId?: string | null;
+  userId: UserId; teamId: TeamId | null; projectId: ProjectId | null; chatSessionId?: string | null;
   feature?: string | null; message: string; history?: AutoChatHistory; autoModelKey: string | null;
 };
 
@@ -118,7 +118,7 @@ const askJev = (message: string) => {
 export async function shadowAutoModelTurn(turn: AutoModelShadowTurn): Promise<void> {
   if (!turn.teamId && turn.projectId === null) return;
   try {
-    const funding = await getTeamGatewayFunding({ trustedTeamId: turn.teamId, projectId: turn.projectId, userId: turn.userId });
+    const funding = await getTeamGatewayFunding({ trustedTeamId: turn.teamId, projectId: turn.projectId as ProjectId | null, userId: turn.userId as UserId });
     if (!funding?.apiKey || funding.source === "customer") return;
     const signals = autoModelTurnSignals({ message: turn.message, history: turn.history, longThreadMessages: AUTO_LONG_THREAD_MESSAGES });
     const autoTier = Math.min(3, tierForFeature(turn.feature) + signals.stepUp);

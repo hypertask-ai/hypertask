@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import type { UserId } from "@/lib/ids";
 import { legacyTaskWriteSession, taskWriteRoute, type TaskWriteRoute } from "./route";
 import {
   DIRECT_UPLOAD_MAX_FILES,
@@ -201,7 +202,7 @@ const route = taskWriteRoute({
 
       const grant = signUploadGrant(
         {
-          userId: session.userId,
+          userId: session.userId as UserId,
           keys: uploads.map((upload) => upload.key),
           ...(taskLinkRequested
             ? {

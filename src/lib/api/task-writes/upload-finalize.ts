@@ -57,7 +57,7 @@ const route = taskWriteRoute({
   allowMissingBodyAgentId: true,
   operation: async (body, session) => {
     if (body?.action === "verify-task-attachments") {
-      const taskId = Number(body?.taskId);
+      const taskId = Number(body?.taskId) as TaskId;
       const sources = body?.sources;
       if (
         !Number.isSafeInteger(taskId) || taskId <= 0 ||
@@ -99,7 +99,7 @@ const route = taskWriteRoute({
       try {
         const attachment = await linkTaskAttachment(taskId as TaskId, session.userId, receipt);
         try {
-          await broadcastTaskChange(taskId, { originUserId: session.userId as UserId });
+          await broadcastTaskChange(taskId as TaskId, { originUserId: session.userId as UserId });
         } catch (error) {
           console.warn("[uploadFinalize] task realtime delivery failed", error);
         }
@@ -223,7 +223,7 @@ const route = taskWriteRoute({
             if (!file) return null;
             return signTaskAttachmentLinkReceipt(
               {
-                userId: session.userId,
+                userId: session.userId as UserId,
                 key,
                 fileName: file.fileName,
                 contentType: file.contentType,

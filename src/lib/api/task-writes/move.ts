@@ -40,7 +40,7 @@ export const PUT = taskWriteRoute({
   prepare: async (session) => ({ user: await loadSessionUserRecord(session.userId), session }),
   operation: async ({ taskId, section_title, sectionId, ranking, projectId, agentId: requestedAgentId, expectedSectionId, expectedUpdatedAt }, { user: userObj, session }) => {
     try {
-      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId, bodyAgentId: requestedAgentId });
+      const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId as AgentId | undefined, bodyAgentId: requestedAgentId });
       if (!actingAgent.ok) {
         return NextResponse.json({ message: actingAgent.message }, { status: actingAgent.status });
       }
@@ -88,8 +88,8 @@ export const PUT = taskWriteRoute({
           status: response.status,
         });
       }
-      void broadcastBoardChange(projectId, { originUserId: userObj.id });
-      void broadcastTaskChange(taskId, { originUserId: userObj.id as UserId });
+      void broadcastBoardChange(projectId as ProjectId, { originUserId: userObj.id as UserId });
+      void broadcastTaskChange(taskId as TaskId, { originUserId: userObj.id as UserId });
       return NextResponse.json({
         ...response.json,
         ...(response.moveActivity?.newComment && { newComment: response.moveActivity.newComment }),

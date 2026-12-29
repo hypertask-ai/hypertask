@@ -1,4 +1,4 @@
-import type { TaskId } from "@/lib/ids";
+import type { TaskId, UserId } from "@/lib/ids";
 import { getUpdateTaskSchema } from "./updateTaskSchema";
 import { createTaskUpdater } from "./updateOneTask";
 import { tool } from "ai";
@@ -125,7 +125,7 @@ export function createUpdateTaskTool(context: ToolContext) {
           }));
           if (
             await requireCrossMessageConfirmation({
-              userId: user.id,
+              userId: user.id as UserId,
               sessionId: confirmationSessionId,
               operationKey,
               subjectKeys: bulkOperationSubjectKeys(operationSubjects),

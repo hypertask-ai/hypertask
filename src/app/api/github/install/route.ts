@@ -11,8 +11,8 @@ import {
 import { checkRestRateLimit } from "@/lib/api/rateLimit";
 import { getGithubAppConfig } from "@/lib/github/appConfig";
 import { findBoardGithubAdmin } from "@/lib/github/installAuthority";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import { createGithubInstallAttempt } from "@/lib/github/oauthState";
-import type { ProjectId, UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -62,16 +62,16 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const limited = await checkRestRateLimit(principal.userId, "write");
+  const limited = await checkRestRateLimit(principal.userId as UserId, "write");
   if (limited) return limited;
 
   const attempt = createGithubInstallAttempt(
     {
       installationId: null,
       phase: "install",
-      projectId: admin.projectId,
-      teamId: admin.teamId,
-      userId: principal.userId,
+      projectId: admin.projectId as ProjectId,
+      teamId: admin.teamId as TeamId,
+      userId: principal.userId as UserId,
     },
     config.stateSecret,
   );
