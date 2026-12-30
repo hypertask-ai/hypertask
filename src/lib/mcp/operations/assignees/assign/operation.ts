@@ -220,14 +220,38 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const task = await findTaskByIdentifier(user, ctx.agentId, {
-      task_id: task_id ?? null,
-      ticket_number: ticket_number ?? null,
-      unique_index: unique_index ?? null,
-      project_id: project_id ?? null,
-      allowNonNormalStatus: assignIntent === "unassign",
-    }, ctx.teamScope);
+    const targetAgentId = !assign_self && hasAgentId ? agentIdSchema.parse(agent_id) : null;
+    const isRemoval = assignIntent === "unassign";
+    const [taskRead, userRead, visibleAgentRead] = await Promise.allSettled([
+      (async () => findTaskByIdentifier(user, ctx.agentId, {
+        task_id: task_id ?? null,
+        ticket_number: ticket_number ?? null,
+        unique_index: unique_index ?? null,
+        project_id: project_id ?? null,
+        allowNonNormalStatus: assignIntent === "unassign",
+      }, ctx.teamScope))(),
+      (async () => prisma.user.findUnique({
+        where: { id: user.id },
+        select: {
+          id: true,
+          email: true,
+          displayName: true,
+          photoURL: true,
+        },
+      }))(),
+      (async () => targetAgentId
+        ? prisma.agent.findFirst({
+            where: {
+              id: targetAgentId,
+              ...(isRemoval ? {} : { revokedAt: null }),
+              ...boardAgentVisibilityWhere(ctx.user.id as LeaseUserId),
+            },
+            select: { id: true },
+          })
+        : null)(),
+    ]);
 
+    const task = settledValue(taskRead);
     if (!task) {
       return NextResponse.json(
         {
@@ -238,16 +262,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const userObj = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        photoURL: true,
-      },
-    });
-
+    const userObj = settledValue(userRead);
     if (!userObj) {
       return NextResponse.json(
         {
@@ -310,20 +325,9 @@ export async function POST(request: NextRequest) {
         );
       }
       recordAssignmentResult(response.json as AssignmentResult);
-    } else if (hasAgentId) {
-      const targetAgentId = agentIdSchema.parse(agent_id);
-      const isRemoval = assignIntent === "unassign";
-      const [visibleAgent, onBoard] = await Promise.all([
-        prisma.agent.findFirst({
-          where: {
-            id: targetAgentId,
-            ...(isRemoval ? {} : { revokedAt: null }),
-            ...boardAgentVisibilityWhere(ctx.user.id as LeaseUserId),
-          },
-          select: { id: true },
-        }),
-        isAgentOnBoard(task.projectId, targetAgentId),
-      ]);
+    } else if (targetAgentId) {
+      const visibleAgent = settledValue(visibleAgentRead);
+      const onBoard = await isAgentOnBoard(task.projectId, targetAgentId);
       if (!visibleAgent || (!onBoard && !isRemoval)) {
         return NextResponse.json(
           {
@@ -482,4 +486,9 @@ export async function POST(request: NextRequest) {
   }
 
   })(request)
+}
+
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
 }
