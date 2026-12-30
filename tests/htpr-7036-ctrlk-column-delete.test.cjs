@@ -67,6 +67,7 @@ function fixture({ enabled = true, last = false, empty = false, denied = false, 
     } },
     task: {
       count: async ({ where }) => tasks.filter((task) => matches(task, where)).length,
+      findFirst: async ({ where }) => tasks.find((task) => matches(task, where)) ?? null,
       updateManyAndReturn: async ({ where, data }) => {
         effects.push("move-tasks");
         return tasks.filter((task) => matches(task, where)).map((task) => {
