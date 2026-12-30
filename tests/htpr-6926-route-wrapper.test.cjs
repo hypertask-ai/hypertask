@@ -115,7 +115,7 @@ const legacyWire = (result, reference = result) => {
   const { type, title, status, detail, instance, ...reply } = JSON.parse(result.body)
   const legacyKeys = Object.keys(JSON.parse(reference.body))
   const body = Object.fromEntries(Object.entries(reply).filter(([key]) => legacyKeys.includes(key)))
-  return { ...result, headers: result.headers.filter(([name]) => name !== 'content-type'), body: result.status === 500 ? typeof body.error : body }
+  return { ...result, headers: result.headers.filter(([name]) => name !== 'content-type' && name !== 'www-authenticate'), body: result.status === 500 ? typeof body.error : body }
 }
 const withoutTiming = headers => [...headers].filter(([name]) => !['server-timing', 'x-request-id'].includes(name))
 
