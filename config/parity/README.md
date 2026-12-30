@@ -4,7 +4,20 @@
 
 The npm package and the native binary are pinned separately.
 
-A native release moves in one merge: `latestCliRelease.version`, `TRUSTED_CLI_BINARY_VERSION` and `TRUSTED_CLI_BINARY_SHA256` in both workflows, the browser smoke and MCP client eval pins, and the contract, generated inventory and report. `tests/parity-contract.test.cjs` fails when either parity workflow differs from `latestCliRelease.version` or from the browser smoke digest. When the release adds or removes commands, `parity-contract-trusted` is red on that one pull request, because it still runs the previous binary and contract from the protected base. It is not in the verifier's required checks. Compare the inventory diff with the new binary's `capabilities --json` before merging.
+A native release that keeps the same command list moves in one merge: `latestCliRelease.version`, `TRUSTED_CLI_BINARY_VERSION` and `TRUSTED_CLI_BINARY_SHA256` in both workflows, the browser smoke and MCP client eval pins, and the contract, generated inventory and report. `tests/parity-contract.test.cjs` fails when either parity workflow differs from `latestCliRelease.version` or from the browser smoke digest.
+
+Two checks must be green before any pull request merges:
+
+- `parity-contract-trusted` runs the binary, contract and verifier from the protected base. `pstack-verifier` waits for it.
+- `production-cli-parity` runs the binary the pull request pins. `ci-tests` waits for it, and `pstack-verifier` waits for `ci-tests`. It also runs on every production push, where it compares npm latest with the pin.
+
+A native release that adds commands takes three merges, because the base binary does not know the new commands yet:
+
+1. Register the new commands as `planned` CLI entries with one exact pattern each, and regenerate the report. The pins do not move.
+2. Move `latestCliRelease.version` and every pin. Leave `planned`, the inventory and the report unchanged. `production-cli-parity` passes `--allow-pending-cli-transition`, which leaves registered planned commands out of the comparison, so it fails only on a command nobody registered.
+3. Remove `planned` and regenerate the inventory and report straight after merge 2. Until this lands, `parity-contract-trusted` is red on every other pull request it runs on, and that blocks their merge.
+
+A release that removes commands cannot pass `parity-contract-trusted`, which rejects removed entries. A runner lock change cannot pass it either, because the lock must match the protected base. Both need an administrator merge after review.
 
 An npm package upgrade uses two small merges so an untrusted pull request cannot choose code that the protected-base verifier executes:
 

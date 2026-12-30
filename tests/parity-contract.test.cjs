@@ -684,6 +684,137 @@ test("trusted parity workflows pin the current native CLI and carry no transitio
   }
 });
 
+test("the candidate CLI parity check runs before merge as well as after it", () => {
+  const root = path.resolve(__dirname, "..");
+  const workflow = yaml.load(
+    fs.readFileSync(path.join(root, ".github/workflows/ci-tests.yml"), "utf8"),
+  );
+  const job = workflow.jobs["production-cli-parity"];
+  assert.ok(workflow.on.pull_request);
+  assert.deepEqual(workflow.on.push.branches, ["production"]);
+  assert.equal(
+    job.if,
+    "github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.draft == false)",
+  );
+  assert.ok(workflow.jobs["ci-tests"].needs.includes("production-cli-parity"));
+
+  const commands = job.steps
+    .flatMap((step) => (step.run ?? "").replace(/\\\n\s*/g, "").split("\n"))
+    .map((line) => line.trim());
+  const published = commands.indexOf(
+    'LATEST_VERSION=$(npm view "$TRUSTED_CLI_PACKAGE" version)',
+  );
+  assert.equal(
+    commands[published + 1],
+    '[ "$GITHUB_EVENT_NAME" = "push" ] || LATEST_VERSION="$TRUSTED_CLI_VERSION"',
+    "a new npm release must not fail unrelated pull requests",
+  );
+  assert.ok(
+    commands.includes(
+      'node scripts/parity-contract.mjs --check --allow-pending-cli-transition --cli-capabilities "$PARITY_TMP/capabilities.json" --typescript "$PARITY_TMP/node_modules/typescript/lib/typescript.js"',
+    ),
+  );
+});
+
+test("the verifier holds a merge until the trusted parity check is green", async () => {
+  const { REQUIRED_CI_CONTEXTS, emptyPlanGate } = await import(
+    "../scripts/pstack-verifier.mjs"
+  );
+  assert.ok(REQUIRED_CI_CONTEXTS.includes("parity-contract-trusted"));
+  const gateWithParity = (conclusion) =>
+    emptyPlanGate({
+      runs: REQUIRED_CI_CONTEXTS.map((name) => ({
+        name,
+        conclusion: name === "parity-contract-trusted" ? conclusion : "success",
+      })),
+      statuses: [],
+    });
+  assert.deepEqual(gateWithParity("success"), {
+    checksPassed: true,
+    checksPending: false,
+    failed: false,
+  });
+  assert.deepEqual(gateWithParity("failure"), {
+    checksPassed: false,
+    checksPending: false,
+    failed: true,
+  });
+  assert.deepEqual(gateWithParity(null), {
+    checksPassed: false,
+    checksPending: true,
+    failed: false,
+  });
+});
+
+test("a CLI bump passes with its registered commands pending and fails with an unregistered one", (t) => {
+  const root = path.resolve(__dirname, "..");
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "parity-cli-bump-"));
+  t.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
+  fs.symlinkSync(path.join(root, "src"), path.join(temporary, "src"));
+  fs.mkdirSync(path.join(temporary, "config/parity"), { recursive: true });
+  fs.mkdirSync(path.join(temporary, "docs"));
+
+  const readConfig = (name) =>
+    JSON.parse(fs.readFileSync(path.join(root, "config/parity", name), "utf8"));
+  const contract = readConfig("contract.json");
+  const webhooks = contract.jobs.find((job) => job.id === "webhooks.manage");
+  webhooks.matches.cli = [...(webhooks.matches.cli ?? []), "^webhooks future$"];
+  if (webhooks.exclusions) delete webhooks.exclusions.cli;
+  webhooks.planned = {
+    ...(webhooks.planned ?? {}),
+    cli: {
+      issue: "https://app.hypertask.ai/detail/project-15/5361",
+      expires: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10),
+      entries: ["webhooks future"],
+    },
+  };
+  fs.writeFileSync(
+    path.join(temporary, "config/parity/contract.json"),
+    JSON.stringify(contract),
+  );
+
+  const shipped = readConfig("generated-inventory.json").surfaces.cli;
+  const run = (commands, ...flags) => {
+    const capabilities = path.join(temporary, "capabilities.json");
+    fs.writeFileSync(
+      capabilities,
+      JSON.stringify({ commands: commands.map((name) => ({ name })) }),
+    );
+    return spawnSync(
+      process.execPath,
+      [
+        "scripts/parity-contract.mjs",
+        "--root",
+        temporary,
+        "--cli-capabilities",
+        capabilities,
+        ...flags,
+      ],
+      { cwd: root, encoding: "utf8" },
+    );
+  };
+  const written = run(shipped, "--write");
+  assert.equal(written.status, 0, `${written.stdout}\n${written.stderr}`);
+
+  const bumped = [...shipped, "webhooks future"];
+  const pending = run(bumped, "--check", "--allow-pending-cli-transition");
+  assert.equal(pending.status, 0, `${pending.stdout}\n${pending.stderr}`);
+
+  const strict = run(bumped, "--check");
+  assert.notEqual(strict.status, 0);
+  assert.match(strict.stderr, /planned entries are implemented; remove the transition/);
+
+  const unregistered = run(
+    [...bumped, "unregistered command"],
+    "--check",
+    "--allow-pending-cli-transition",
+  );
+  assert.notEqual(unregistered.status, 0);
+  assert.match(unregistered.stderr, /cli: unregistered command matched 0 jobs/);
+});
+
 function assertBinaryPinsMatchLatestRelease(root, latestVersion) {
   const readJobs = (relative) =>
     yaml.load(fs.readFileSync(path.join(root, relative), "utf8")).jobs;

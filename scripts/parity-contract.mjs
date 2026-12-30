@@ -23,6 +23,7 @@ const reportPath = path.join(root, "docs/parity.md");
 function parseArgs(argv) {
   const result = {
     mode: "check",
+    allowPendingCliTransition: false,
     cliCapabilities: null,
     baseline: null,
     candidateContract: null,
@@ -39,6 +40,8 @@ function parseArgs(argv) {
     if (value === "--write") result.mode = "write";
     else if (value === "--check") result.mode = "check";
     else if (value === "--validate-only") result.mode = "validate-only";
+    else if (value === "--allow-pending-cli-transition")
+      result.allowPendingCliTransition = true;
     else if (value === "--cli-capabilities") {
       result.cliCapabilities = argv[index + 1];
       index += 1;
@@ -202,6 +205,21 @@ function collectInventory(cliCapabilitiesPath) {
     cli: cliInventory(cliCapabilitiesPath, loadCommittedInventory()),
     ai_chat: aiChatInventory(),
     hyperai,
+  };
+}
+
+function withoutPendingCliTransitions(contract, surfaces) {
+  const pending = new Set(
+    contract.jobs
+      .map((job) => job.planned?.cli?.entries ?? [])
+      .filter((entries) =>
+        entries.every((entry) => surfaces.cli.includes(entry)),
+      )
+      .flat(),
+  );
+  return {
+    ...surfaces,
+    cli: surfaces.cli.filter((entry) => !pending.has(entry)),
   };
 }
 
@@ -568,7 +586,10 @@ function assertTrustedContractEvolution(
 }
 
 const contract = JSON.parse(fs.readFileSync(contractPath, "utf8"));
-const surfaces = collectInventory(options.cliCapabilities);
+const collectedSurfaces = collectInventory(options.cliCapabilities);
+const surfaces = options.allowPendingCliTransition
+  ? withoutPendingCliTransitions(contract, collectedSurfaces)
+  : collectedSurfaces;
 const assignments = validateContract(contract, surfaces, {
   checkExpiry: !(
     options.mode === "validate-only" && Boolean(options.candidateContract)

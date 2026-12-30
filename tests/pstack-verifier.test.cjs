@@ -557,6 +557,7 @@ test("PR 3566 ruleset checks pass with no premerge-evidence status", async () =>
     { name: "next-public-secrets", conclusion: "success" },
     { name: "secret-scan", conclusion: "success" },
     { name: "rigor-no-regression", conclusion: "success" },
+    { name: "parity-contract-trusted", conclusion: "success" },
     { name: "production-test-warning", conclusion: "skipped" },
     { name: CONTEXT, conclusion: "failure" },
   ];
@@ -612,7 +613,7 @@ test("agent docs and root markdown are non-app; a src file stays app", async () 
 
 test("a red or pending bot review never fails or holds the empty plan", async () => {
   const { decide, emptyPlanGate, settleWaiting, REQUIRED_CI_CONTEXTS } = await load();
-  const kept = ["ci-tests", "feature-flag-gate", "pr-title", "next-public-secrets", "secret-scan", "rigor-no-regression"];
+  const kept = ["ci-tests", "feature-flag-gate", "pr-title", "next-public-secrets", "secret-scan", "rigor-no-regression", "parity-contract-trusted"];
   assert.deepEqual([...REQUIRED_CI_CONTEXTS].sort(), [...kept].sort());
   const greenRuns = kept.map((name) => ({ name, conclusion: "success" }));
   const greenStatuses = kept.map((context) => ({ context, state: "success" }));

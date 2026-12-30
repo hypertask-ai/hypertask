@@ -58,7 +58,7 @@ function assertParallelChecks(ci) {
   assert.equal(checks.if, "needs.ci-prepare.outputs.run_tests == 'true' || needs.ci-prepare.outputs.boundary_needed == 'true'");
   assert.equal(checks["runs-on"], "ubuntu-latest");
   assert.deepEqual(checks.permissions, { contents: "read" });
-  assert.deepEqual(ci.jobs["ci-tests"].needs, ["ci-prepare", "ci-checks", "ci-test", "ci-fixtures", "production-build"]);
+  assert.deepEqual(ci.jobs["ci-tests"].needs, ["ci-prepare", "ci-checks", "ci-test", "ci-fixtures", "production-build", "production-cli-parity"]);
   const fixtures = ci.jobs["ci-fixtures"];
   assert.ok(fixtures, "fixture regressions need their own lane");
   assert.equal(fixtures.needs, "ci-prepare");
@@ -191,7 +191,7 @@ test("static gates run together, so a serialised gate fails the contract", () =>
   })), "a TypeScript or lint gate lost");
 });
 
-function publish(ci, prepare, runTests, checks, shards, proof, boundaryNeeded = "false", fixtures = "skipped", productionBuild = "success", eventName = "pull_request") {
+function publish(ci, prepare, runTests, checks, shards, proof, boundaryNeeded = "false", fixtures = "skipped", productionBuild = "success", eventName = "pull_request", cliParity = "success") {
   const step = ci.jobs["ci-tests"].steps.find((step) => step.name === "Publish ci-tests result");
   const values = {
     "needs.ci-prepare.result": prepare,
@@ -201,6 +201,7 @@ function publish(ci, prepare, runTests, checks, shards, proof, boundaryNeeded = 
     "needs.ci-test.result": shards,
     "needs.ci-fixtures.result": fixtures,
     "needs.production-build.result": productionBuild,
+    "needs.production-cli-parity.result": cliParity,
     "github.event_name": eventName,
     "steps.prove.outcome": proof,
   };
@@ -278,6 +279,16 @@ test("a missing production build fails ci-tests on a pull request and passes on 
     0,
     "a production push is built by Vercel, so a skipped job may pass",
   );
+});
+
+test("a red or missing CLI parity check fails ci-tests on a pull request only", () => {
+  const ci = workflow();
+  const withParity = (result, eventName) => publish(ci, "success", "true", "success", "success", "success", "false", "skipped", "success", eventName, result);
+  assert.equal(withParity("success", "pull_request"), 0);
+  for (const result of ["failure", "cancelled", "skipped", ""]) {
+    assert.notEqual(withParity(result, "pull_request"), 0, `production-cli-parity ${result}`);
+  }
+  assert.equal(withParity("failure", "push"), 0);
 });
 
 test("docs-only summary accepts only successful preparation and both heavy jobs skipped", () => {

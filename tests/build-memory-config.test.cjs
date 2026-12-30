@@ -205,7 +205,7 @@ test("a pull request runs the production build before it can merge", () => {
   const summary = ciWorkflowSource.slice(ciWorkflowSource.indexOf("\n  ci-tests:\n"));
   assert.match(
     summary,
-    /\n    needs: \[ci-prepare, ci-checks, ci-test, ci-fixtures, production-build\]/,
+    /\n    needs: \[ci-prepare, ci-checks, ci-test, ci-fixtures, production-build, production-cli-parity\]/,
     "the required ci-tests summary must need production-build, or a red build is not a red check",
   );
 });

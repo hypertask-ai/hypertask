@@ -88,12 +88,13 @@ None reads another's output, so the job costs its slowest lane instead of their 
 A lane that fails is named in its own log group and the step fails once every lane
 has finished. Keeping them in one job holds the budget below unchanged.
 
-Static normal non-draft app PR budget after HTPR-9845: **18 jobs** per synchronize
-and opening event: `ci-tests` 13 (prepare, checks, 8 test lanes, production-build,
-the `ci-tests` summary and the `browser-smoke` summary), the verifier and its
+Static normal non-draft app PR budget after HTPR-11437: **19 jobs** per synchronize
+and opening event: `ci-tests` 14 (prepare, checks, 8 test lanes, production-build,
+production-cli-parity, the `ci-tests` summary and the `browser-smoke` summary), the verifier and its
 request shim, `secret-scan`, `pr-guards-trusted`
-and `feature-flag-gate`. The production build is the one job this budget added
-before merge, and it is path-filtered: a docs-only, skill-only or test-only PR
+and `feature-flag-gate`. `production-cli-parity` checks the pinned CLI binary
+against the parity contract before merge as well as after it. The production build
+is path-filtered: a docs-only, skill-only or test-only PR
 runs the job but skips the build (`docs/ci/47-production-build-on-pull-requests.md`). The historical count was **24 jobs** per synchronize and opening event
 (YPER4-721 adds one tiny native scanner summary job; HYCI-42 adds two test lanes;
 HYCI-45 adds a second serial lane; HYCI-32 adds the second browser half and its
@@ -104,7 +105,7 @@ runner slot that has just been freed, and the four page shards simply use the
 pool's spare capacity.
 Path-specific evals, the
 path-specific `visual-compare` check, preview deployments and external review are
-extra. Docs-only PRs start 17 jobs; Dependabot/fork PRs no longer add a trusted
+extra. Docs-only PRs start 18 jobs; Dependabot/fork PRs no longer add a trusted
 scan-publication job. Snapshot actual
 head check runs, including reruns but excluding skipped/unstarted runs, with
 `scripts/ci-jobs-per-push.sh <pr-number...>` before and after a push. Old check
@@ -158,8 +159,9 @@ base and on the head.
 
 `pstack-verifier` is the only required context in the ruleset.
 Cheap checks gate the verifier instead: it waits for `ci-tests`,
-`feature-flag-gate`, `pr-title`, `next-public-secrets`, `secret-scan` and
-`rigor-no-regression`, and a red or pending one fails or holds its verdict.
+`feature-flag-gate`, `pr-title`, `next-public-secrets`, `secret-scan`,
+`rigor-no-regression` and `parity-contract-trusted`, and a red or pending one
+fails or holds its verdict.
 Both smoke contexts stay PR stubs that publish a status.
 Each says "moved to nightly (HTPR-9450)".
 Neither stub builds or starts a browser.
