@@ -79,7 +79,7 @@ for (const text of ['@Mohsin Rohani Approved to go live.', 'Yes and/or no both w
   })
 }
 
-for (const text of ['PR: #123', 'Claimed on branch feat/foo', 'Claimed by CEO RUNNER 4', 'Commit SHA abc1234', 'Resume command: claude --resume 12', 'Handoff notes: tests are green']) {
+for (const text of ['PR: #123', 'Claimed on branch feat/foo', 'Claimed by CEO RUNNER 4', 'Commit SHA abc1234', 'Resume command: claude --resume 12', 'Handoff notes: tests are green', 'Claimed YPER4-910', 'Pushed mcp-cli-api/htpr-11451, opening the PR next']) {
   test(`runner chatter is refused with the way to the agent log: ${text}`, async () => {
     const { post, calls } = setup()
     const response = await post({ text })
