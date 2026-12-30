@@ -535,21 +535,25 @@ test('save existing target enforces edit permissions, board match and empty stat
 
 test('writer existing-task requests gate task edit scope before any AI or board retrieval', async () => {
   let target = null;
-  const taskQueries = []; let boardReads = 0;
+  const taskQueries = []; const projectQueries = []; let project = { id: 7 };
   try {
     activeWriterPrisma = {
       task: { findFirst: async (query) => { taskQueries.push(query); return target; } },
-      project: { findFirst: async () => { boardReads++; return null; } },
+      project: { findFirst: async (query) => { projectQueries.push(query); return project; } },
     };
     const { prepareTaskWriterRun, taskWriterRequestSchema, AiFeatureDisabledError, ProjectAccessError } = loadTaskWriterRun();
     const body = taskWriterRequestSchema.parse({ projectId: 7, PROMPT: 'note', requestKind: 'compose-task', existingTaskId: 52 });
     await assert.rejects(prepareTaskWriterRun(body, 985), ProjectAccessError);
     assert.deepEqual(taskQueries[0].where, { id: 52, projectId: 7, status: 'Normal', project: { writer: 985, agentId: undefined } });
-    assert.equal(boardReads, 0);
+    assert.equal(projectQueries.length, 1);
+    project = null;
     target = { title: '', description_: { content: '' } };
     await assert.rejects(prepareTaskWriterRun(body, 985), ProjectAccessError);
-    assert.equal(boardReads, 1, 'an editable empty task still takes the normal board gate');
+    assert.equal(projectQueries.length, 2, 'an editable empty task still takes the normal board gate');
+    for (const query of projectQueries) assert.deepEqual(query.select, { id: true }, 'the overlapped project read is only an access check');
     await assert.rejects(prepareTaskWriterRun({ ...body, requestKind: 'manual' }, 985), AiFeatureDisabledError);
+    assert.equal(taskQueries.length, 2);
+    assert.equal(projectQueries.length, 2);
   } finally {
     activeWriterPrisma = null;
   }
