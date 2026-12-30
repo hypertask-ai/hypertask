@@ -40,11 +40,17 @@ async function findDraftWithAccess(draftId: number, userId: UserId) {
     where: { id: draftId },
     include: {
       task: {
-        include: {
+        select: {
+          projectId: true,
+          ticketNumber: true,
           project: {
             select: {
               ownerId: true,
-              members: { select: { userId: true } }
+              members: {
+                where: { userId },
+                select: { userId: true },
+                take: 1
+              }
             }
           }
         }
@@ -131,11 +137,12 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ dra
     }
 
     const project = draft.task.project
-    const hasAccess = ctx.agentId && agentScopeEnforced()
+    const checkedTaskAccess = Boolean(ctx.agentId && agentScopeEnforced())
+    const hasAccess = checkedTaskAccess
       ? await userCanAccessTask(user.id, draft.taskId, ctx.agentId, ctx.teamScope)
       : project.ownerId === user.id || project.members.some((m) => m.userId === user.id)
 
-    if (!hasAccess || (ctx.teamScope != null && !await userCanAccessTask(user.id, draft.taskId, ctx.agentId, ctx.teamScope))) {
+    if (!hasAccess || (!checkedTaskAccess && ctx.teamScope != null && !await userCanAccessTask(user.id, draft.taskId, ctx.agentId, ctx.teamScope))) {
       return NextResponse.json(
         { success: false, error: 'Permission denied', message: 'You do not have access to this task' },
         { status: 403 }
@@ -222,11 +229,12 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ dr
     }
 
     const project = draft.task.project
-    const hasAccess = ctx.agentId && agentScopeEnforced()
+    const checkedTaskAccess = Boolean(ctx.agentId && agentScopeEnforced())
+    const hasAccess = checkedTaskAccess
       ? await userCanAccessTask(user.id, draft.taskId, ctx.agentId, ctx.teamScope)
       : project.ownerId === user.id || project.members.some((m) => m.userId === user.id)
 
-    if (!hasAccess || (ctx.teamScope != null && !await userCanAccessTask(user.id, draft.taskId, ctx.agentId, ctx.teamScope))) {
+    if (!hasAccess || (!checkedTaskAccess && ctx.teamScope != null && !await userCanAccessTask(user.id, draft.taskId, ctx.agentId, ctx.teamScope))) {
       return NextResponse.json(
         { success: false, error: 'Permission denied', message: 'You do not have access to this task' },
         { status: 403 }
