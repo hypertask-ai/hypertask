@@ -14,27 +14,30 @@ const idsToSendNotificationsTo = async (
   const userIds =
     taskCreatorId === senderId && !agentActed ? [] : [taskCreatorId];
 
-  const assigneesOfTask = await prisma.assignees.findMany({
-    where: {
-      taskId,
-      ...(!agentActed ? { userId: { not: senderId } } : {}),
-      task: {
-        status: { not: "Deleted" },
+  const [assigneesOfTask, followersOfTask] = await Promise.all([
+    prisma.assignees.findMany({
+      where: {
+        taskId,
+        ...(!agentActed ? { userId: { not: senderId } } : {}),
+        task: {
+          status: { not: "Deleted" },
+        },
+        agentId: null,
       },
-      agentId: null,
-    },
-  });
-
-  const followersOfTask = await prisma.follower.findMany({
-    where: {
-      taskId,
-      ...(!agentActed ? { userId: { not: senderId } } : {}),
-      task: {
-        status: { not: "Deleted" },
+      select: { userId: true },
+    }),
+    prisma.follower.findMany({
+      where: {
+        taskId,
+        ...(!agentActed ? { userId: { not: senderId } } : {}),
+        task: {
+          status: { not: "Deleted" },
+        },
+        agentId: null,
       },
-      agentId: null,
-    },
-  });
+      select: { userId: true },
+    }),
+  ]);
 
   const combinedUserIds = [
     ...userIds,
