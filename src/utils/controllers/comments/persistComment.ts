@@ -5,6 +5,11 @@ import { findCommentWebhookAgentIds } from './agentCommentFanout';
 
 const INBOUND_PROCESSING_LEASE_MS = 5 * 60_000;
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 async function loadAgentRunReplayComment(
   comments: Pick<CommentDependencies['prisma']['comment'], "findFirst">,
   input: {
@@ -265,11 +270,7 @@ export async function persistComment(
     }
     let actorDisplayName = currentUser.displayName?.trim() || "";
     if (agentId) {
-      const actorAgent = await tx.agent.findUnique({
-        where: { id: agentId },
-        select: { displayName: true },
-      });
-      actorDisplayName = actorAgent?.displayName?.trim() || actorDisplayName;
+      actorDisplayName = actingAgentName?.trim() || actorDisplayName;
     } else if (!actorDisplayName) {
       const actorUser = await tx.user.findUnique({
         where: { id: creatorId },
@@ -278,7 +279,6 @@ export async function persistComment(
       actorDisplayName = actorUser?.displayName?.trim() || "Hypertask user";
     }
 
-    const webhookDeliveryIds: Array<string | null> = [];
     const commentCreatedEvent: WebhookDelivery = {
       event: "comment.created",
       data: {
@@ -309,99 +309,85 @@ export async function persistComment(
         },
       });
     }
-    const boardWebhookDeliveryIds = await persistBoardWebhookEvents(
-      tx,
-      currentTask.projectId as ProjectId,
-      boardEvents,
-    );
-    const assignedAgentIds = await findCommentWebhookAgentIds(tx, {
-      taskId,
-      authorAgentId: agentId,
-    });
-    webhookDeliveryIds.push(
-      ...(await persistAgentWebhookEvents(tx, {
-        event: "comment.created",
-        agentIds: assignedAgentIds,
-        projectId: currentTask.projectId as ProjectId,
-        taskId,
-        ticketNumber: currentTask.ticketNumber,
-        taskTitle: currentTask.title,
-        commentId: comment.id as CommentId,
-        commentHtml: comment.text,
-        actor: {
-          userId: creatorId,
-          agentId: agentId ?? null,
-          displayName: actorDisplayName || "Hypertask user",
-        },
-        broadcast: false,
-      })),
-    );
-    const agentWebhookActor = {
+    const actor = {
       userId: creatorId,
       agentId: agentId ?? null,
       displayName: actorDisplayName || "Hypertask user",
     };
-    if (!agentId) {
-      webhookDeliveryIds.push(
-        ...(await persistAgentTaskRunPromptWebhooks(tx, {
-          projectId: currentTask.projectId as ProjectId,
-          taskId,
-          ticketNumber: currentTask.ticketNumber,
-          taskTitle: currentTask.title,
-          commentId: comment.id as CommentId,
-          commentHtml: text,
-          actor: agentWebhookActor,
-          excludeAgentIds: [
-            ...mentionedAgentIds,
-            ...(agentRunSelection ? [agentRunSelection.agentId] : []),
-          ],
-        })),
-      );
-    }
-    if (agentRunSelection && selectedRun) {
-      const selectionDeliveryId = await persistAgentWebhookEvent(tx, {
-        event: "run.prompted",
-        agentId: agentRunSelection.agentId as AgentId,
-        projectId: currentTask.projectId as ProjectId,
-        taskId,
-        ticketNumber: currentTask.ticketNumber,
-        taskTitle: currentTask.title,
-        commentId: comment.id as CommentId,
-        commentHtml: text,
-        actor: agentWebhookActor,
-        runId: selectedRun.id,
-        run: serializeAgentRun(selectedRun),
-        prompt: text,
-        signal: "select",
-        selection: {
-          activityId: agentRunSelection.activityId,
-          value: agentRunSelection.option.value,
-          label: agentRunSelection.option.label,
-        },
-      });
-      if (selectionDeliveryId) webhookDeliveryIds.push(selectionDeliveryId);
-    }
-    for (const mentionedAgentId of mentionedAgentIds) {
-      if (
-        mentionedAgentId === agentId ||
-        mentionedAgentId === agentRunSelection?.agentId
-      ) {
-        continue;
-      }
-      webhookDeliveryIds.push(
-        ...(await persistAgentRunTriggerWebhooks(tx, {
-          event: "comment.mention",
-          agentId: mentionedAgentId as AgentId,
-          projectId: currentTask.projectId as ProjectId,
-          taskId,
-          ticketNumber: currentTask.ticketNumber,
-          taskTitle: currentTask.title,
-          commentId: comment.id as CommentId,
-          commentHtml: text,
-          actor: agentWebhookActor,
-        })),
-      );
-    }
+    const commentContext = {
+      taskId,
+      ticketNumber: currentTask.ticketNumber,
+      taskTitle: currentTask.title,
+      commentId: comment.id as CommentId,
+      commentHtml: text,
+      actor,
+    };
+    const eligibleMentionedAgentIds = mentionedAgentIds.filter(
+      (id) => id !== agentId && id !== agentRunSelection?.agentId,
+    );
+    const [boardResult, assignedResult, promptResult, selectionResult, ...mentionResults] =
+      await Promise.allSettled([
+        (async () => persistBoardWebhookEvents(tx, currentTask.projectId as ProjectId, boardEvents))(),
+        (async () => {
+          const assignedAgentIds = await findCommentWebhookAgentIds(tx, {
+            taskId,
+            authorAgentId: agentId,
+          });
+          return persistAgentWebhookEvents(tx, {
+            event: "comment.created",
+            agentIds: assignedAgentIds,
+            projectId: currentTask.projectId as ProjectId,
+            ...commentContext,
+            commentHtml: comment.text,
+            broadcast: false,
+          });
+        })(),
+        (async () =>
+          agentId
+            ? []
+            : persistAgentTaskRunPromptWebhooks(tx, {
+                projectId: currentTask.projectId as ProjectId,
+                ...commentContext,
+                excludeAgentIds: [
+                  ...mentionedAgentIds,
+                  ...(agentRunSelection ? [agentRunSelection.agentId] : []),
+                ],
+              }))(),
+        (async () =>
+          agentRunSelection && selectedRun
+            ? persistAgentWebhookEvent(tx, {
+                event: "run.prompted",
+                agentId: agentRunSelection.agentId as AgentId,
+                projectId: currentTask.projectId as ProjectId,
+                ...commentContext,
+                runId: selectedRun.id,
+                run: serializeAgentRun(selectedRun),
+                prompt: text,
+                signal: "select",
+                selection: {
+                  activityId: agentRunSelection.activityId,
+                  value: agentRunSelection.option.value,
+                  label: agentRunSelection.option.label,
+                },
+              })
+            : null)(),
+        ...eligibleMentionedAgentIds.map((mentionedAgentId) =>
+          (async () =>
+            persistAgentRunTriggerWebhooks(tx, {
+              event: "comment.mention",
+              agentId: mentionedAgentId as AgentId,
+              projectId: currentTask.projectId as ProjectId,
+              ...commentContext,
+            }))(),
+        ),
+      ]);
+    const boardWebhookDeliveryIds = settledValue(boardResult);
+    const webhookDeliveryIds: Array<string | null> = [
+      ...settledValue(assignedResult),
+      ...settledValue(promptResult),
+      ...[settledValue(selectionResult)].filter(Boolean),
+      ...mentionResults.flatMap((result) => settledValue(result)),
+    ];
     const commentActivityId =
       agentRunActivity?.id ?? agentRunSelection?.activityId;
     if (commentActivityId) {
