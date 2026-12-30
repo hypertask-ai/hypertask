@@ -70,7 +70,7 @@ test('meta search still matches partial words and returns nothing for unknown wo
 })
 
 test('meta search refuses requests no tool can do and says why', async () => {
-  for (const [query, reason] of [['restore a deleted ticket', /Trash/], ['export tickets to csv', /CSV/], ['change my billing plan', /Billing/]]) {
+  for (const [query, reason] of [['restore a deleted ticket', /Trash/], ['export tickets to csv', /CSV/], ['change my billing plan', /Billing/], ['translate this ticket to French', /translates text/], ['order a pizza', /No Hypertask tool matches that request/]]) {
     const { tools, guidance } = await searchPayload(query)
     assert.deepEqual(tools, [], query)
     assert.match(guidance, reason)

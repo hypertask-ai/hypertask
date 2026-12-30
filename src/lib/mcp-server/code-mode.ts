@@ -5,11 +5,11 @@ import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_9816_MCP_CODE_MODE_FLAG } from '@/lib/flags/definitions/htpr-9816-mcp-code-mode'
 import { getRedis } from '@/lib/redis'
 import { CONSOLIDATED_TOOL_DESCRIPTIONS } from './config/consolidated-descriptions'
-import { buildCodeActionIndex, searchCodeCatalog } from './code-search'
+import { READ_ACTIONS, buildCodeActionIndex, searchCodeCatalog } from './code-search'
 import { jsonSchemaFor } from './deferred-tools'
 import { CODE_MODE_LIMITS } from './code-sandbox'
 import { executeCodeWorker } from './code-sandbox-host'
-import { nearestToolName } from './nearest-tool'
+import { nearestToolName, unknownScriptToolMessage } from './nearest-tool'
 import { resolveToolAnnotations } from './tool-annotations'
 import { executeToolResult, redactModelFacingMessage } from './tool-response'
 import type { PortableTool } from './stateless-http'
@@ -19,11 +19,6 @@ export const CODE_EXECUTE_NAME = 'hypertask_code_execute'
 export const CODE_QUERY_NAME = 'hypertask_code_query'
 
 const CODE_MODE_NAMES: ReadonlySet<string> = new Set([CODE_SEARCH_NAME, CODE_EXECUTE_NAME, CODE_QUERY_NAME])
-
-const READ_ACTIONS: ReadonlySet<string> = new Set(
-  (CONSOLIDATED_TOOL_DESCRIPTIONS as { name: string; actions: Record<string, { read_only: boolean }> }[]).flatMap(({ name, actions }) =>
-    Object.keys(actions).filter((action) => actions[action].read_only === true).map((action) => `${name} ${action}`)),
-)
 
 const TOOL_ACTIONS: ReadonlyMap<string, readonly string[]> = new Map(
   CONSOLIDATED_TOOL_DESCRIPTIONS.map(({ name, actions }) => [name, Object.keys(actions)] as const),
@@ -227,14 +222,14 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
       const logs: string[] = []
       const result = await withScriptSlot(caller, () => execute(code, (name, input, index) => journal.record(index, name, input, async () => {
         if (CODE_MODE_NAMES.has(name)) throw new Error('Recursive Code Mode calls are not allowed')
+        const tool = catalog.find((candidate) => candidate.name === name)
+        if (!tool) throw new Error(TOOL_ACTIONS.has(name) ? 'Tool is unavailable for this caller' : unknownScriptToolMessage(name, catalog.map((candidate) => candidate.name)))
         const action = requestedAction(input)
-        const unknownAction = mode === 'query' ? unknownActionMessage(name, action) : undefined
+        const unknownAction = unknownActionMessage(name, action)
         if (unknownAction) throw new Error(unknownAction)
         if (mode === 'query' && !READ_ACTIONS.has(`${name} ${action}`)) {
           throw new Error(`${CODE_QUERY_NAME} only runs reads, so ${name.slice(0, 80)} ${action?.slice(0, 80) ?? 'without an action'} was not started; use ${CODE_EXECUTE_NAME} for writes`)
         }
-        const tool = catalog.find((candidate) => candidate.name === name)
-        if (!tool) throw new Error('Tool is unavailable for this caller')
         const response = await executeToolResult(tool, input, token, invocation ? { ...invocation, requestId: `${invocation.requestId}:code:${index}` } : undefined)
         const text = response.content.find((item) => item.type === 'text')
         if (response.isError) throw Object.assign(new Error(text?.type === 'text' ? text.text : 'Tool call refused'), { receipt: partialReceipt(response) })

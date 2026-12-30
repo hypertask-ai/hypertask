@@ -75,7 +75,7 @@ test('the host bridge is gone and the hypertask binding is frozen', async () => 
 
 test('sandbox refuses recursive Code Mode, hidden tools and foreign tools without dispatching', async () => {
   for (const name of [EXECUTE, SEARCH]) await refuses(`return hypertask.call('${name}', { code: 'return 1' })`, /Recursive Code Mode calls are not allowed/)
-  for (const name of ['hypertask_secret', 'hypertask_foreign']) await refuses(`return hypertask.call('${name}', {})`, /Tool is unavailable for this caller/)
+  for (const name of ['hypertask_secret', 'hypertask_foreign']) await refuses(`return hypertask.call('${name}', {})`, new RegExp(`Unknown tool '${name}'\\. Find the operation with ${SEARCH}`))
   assert.deepEqual(state.calls, [])
 })
 

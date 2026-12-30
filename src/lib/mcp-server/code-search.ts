@@ -44,6 +44,11 @@ export type CodeSearchPayload = { tools: CodeSearchTool[]; guidance?: string }
 
 export type SearchableTool = Pick<PortableTool, 'name' | 'description' | 'inputSchema'> & Partial<Pick<PortableTool, 'parameters'>>
 
+export const READ_ACTIONS: ReadonlySet<string> = new Set(
+  (CONSOLIDATED_TOOL_DESCRIPTIONS as { name: string; actions: Record<string, { read_only: boolean }> }[]).flatMap(({ name, actions }) =>
+    Object.keys(actions).filter((action) => actions[action].read_only === true).map((action) => `${name} ${action}`)),
+)
+
 type RankedTool = {
   tool: SearchableTool
   schema: SchemaNode
@@ -64,6 +69,11 @@ const RESTORE_DELETED_TICKET = /\b(?:restor(?:e|ing)|recover(?:ing)?|retriev(?:e
 const PHRASE_INTENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bto-do/gi, 'todo'],
   [WAITING_ON_ME, WAITING_ON_ME_INTENT],
+  [/^\s*(?:please\s+)?(?:mark|flag|put|set(?!\s+up)|this|it|blocked)\b(?!.*\b(?:no\s+longer|not|isn['’]?t|remove|clear|unlink|chats?|columns?|sections?|lanes?)\b).*\b(?:waiting|blocked)\s+(?:on|for)\b.*$/i, 'update ticket waiting'],
+  [/^(?!.*\b(?:create|write|make|add|edit|update|onboarding|ticket|card|task|issue|page|comment)s?\b).*\b(?:getting\s+started|tutorials?|user\s+guides?|how[\s-]to\s+guides?|how\s+to\s+use\s+hypertask)\b.*$/i, 'search help'],
+  [/^\s*(?:help|guides?|documentation)[\s.?!]*$/i, 'search help'],
+  [/\b(?:my|our)\s+(?:display|full|user)\s*name\b/gi, 'my profile name'],
+  [/\b(?:my|our)\s+(?:avatar|profile\s+(?:picture|image))\b/gi, 'my profile photo'],
   [/^.*\bon\s+my\s+plate\b.*$/i, 'list tickets'],
   [/^\s*(?:(?:this|it)(?:['’]s|\s+is)\s+)?(?:urgent|critical|p[0-4]|(?:top|high|low)\s+priority)[\s.!]*$/i, 'update ticket priority'],
   [/\b(?:split|break)(?:ing)?\b(?=.*\b(?:sub-?tasks?|child\s+(?:ticket|card|task|issue)s?)\b)/gi, 'create'],
@@ -118,14 +128,18 @@ const MAX_ENUM_VALUES = 12
 const NUMBER_CODES = /\d=[\w ]+(?:[,;] \d=[\w ]+)+/
 const OMISSION_GUIDANCE = 'Shortened to fit. Search a tool name plus an action, for example "hypertask_tasks create", to get every input field of that action.'
 
-const NO_MATCH_GUIDANCE = 'No tools matched query. Describe the action in plain English, for example "list tasks" or "add a comment".'
+export const NO_MATCH_GUIDANCE = 'No tools matched query. No Hypertask tool matches that request. Describe the action in plain English, for example "list tasks" or "add a comment".'
 const WAITING_ON_ME_GUIDANCE = 'Pass input { waiting_on: "me" }; the tickets come back in data.blockers[].'
 const RESTORE_DELETED_TICKET_GUIDANCE = 'No tool restores a deleted ticket. A person can restore it from Trash in the app within 30 days. hypertask_tasks restore only brings back an earlier description version.'
 const DECISIVE_SCORE_RATIO = 2
 
 const ASKING = String.raw`^\s*(?:(?:please|how\s+(?:do|can)\s+(?:i|we)|(?:can|could|would)\s+(?:i|we|you)|i\s+(?:want|need)\s+to|help\s+me)\s+)*`
 const NOT_ABOUT_A_RECORD = String.raw`(?!.*\b(?:ticket|(?<!credit\s)card|task|issue|board|project|page|doc|document|comment|label|tag|column|section|webhook|event|view|report|decision|draft|chat|skill|file|attachment|template|token|reminder|notification)s?\b)`
-const UNSUPPORTED_REQUESTS: ReadonlyArray<readonly [RegExp, string]> = [
+const VENDOR = String.raw`(?:slack|jira|linear|gitlab|notion|asana|trello|zapier|discord|microsoft\s+teams)`
+const API_TOKEN_REQUEST = /^(?!.*\b(?:webhook|hook|ticket|card|task|issue|comment|page|doc|document|report|agent|bot)s?\b).*\b(?:(?:api|personal|access|auth|bearer|mcp)\s+(?:access\s+)?(?:token|key)s?|(?:my|a|new)\s+(?:token|pat)s?)\b/i
+const READ_REQUEST = new RegExp(String.raw`${ASKING}(?:show|list|find|view|fetch|display|which|what|get(?!\s+(?:notified|pinged|alerted|sign\w*|approv\w*|rid|back|me\s+(?:off|out))\b))\b(?!.*\b(?:set|make|change|update|mark|edit|move|add|create|delete|remove|rename|assign|share|public|save|send|publish|invite)\b)`, 'i')
+type ActionRef = readonly [tool: string, action: string]
+const UNSUPPORTED_REQUESTS: ReadonlyArray<readonly [asks: RegExp, reason: string, unlessOffered?: ActionRef]> = [
   [RESTORE_DELETED_TICKET, RESTORE_DELETED_TICKET_GUIDANCE],
   [
     new RegExp(String.raw`${ASKING}(?:(?:change|update|upgrade|downgrade|cancel|manage|switch|edit|view|see|show|check|get|find|list|download|pay|renew|stop|make|add|remove)\s+)?(?:(?:me|my|our|the|a|an|this|that|all|current|next|latest|last|past|monthly|annual|yearly|team|workspace|company|account|hypertask)\s+)*(?:billing|subscriptions?|invoices?|payments?|credit\s+cards?)\b${NOT_ABOUT_A_RECORD}`, 'i'),
@@ -143,11 +157,44 @@ const UNSUPPORTED_REQUESTS: ReadonlyArray<readonly [RegExp, string]> = [
     new RegExp(String.raw`${ASKING}(?:delete|close|erase|deactivate|cancel|remove)\s+(?:(?:my|our|this|the|entire|whole|own|user|hypertask)\s+)*accounts?\b${NOT_ABOUT_A_RECORD}`, 'i'),
     'No tool deletes an account. A person can delete their own in the app under Settings, General.',
   ],
+  [API_TOKEN_REQUEST, 'API token management is not available to this caller. Ask a person who manages the account.', ['hypertask_tokens', 'mint']],
+  [
+    new RegExp(String.raw`${ASKING}(?:i\s+)?(?:request|need|get|gain|ask\s+(?:\w+\s+)?for)\s+(?:(?:me|my|some|board|project|to)\s+)*access\b(?!\s+(?:tokens?|keys?|requests?)\b)`, 'i'),
+    'No tool requests access for this caller. Ask a member of that board to invite you.',
+    ['hypertask_agents', 'request_board_access'],
+  ],
+  [
+    new RegExp(String.raw`${ASKING}(?:change|update|edit|set|rename|replace|upload)\s+(?:(?:my|our|a|the|new)\s+)*(?:(?:display|full|user)\s*name|profile(?:\s+(?:name|photo|picture|image))?|avatar)\b${NOT_ABOUT_A_RECORD}`, 'i'),
+    'This caller cannot change a profile. A person can change their own name and photo in the app under Settings.',
+    ['hypertask_user_context', 'profile'],
+  ],
+  [
+    new RegExp(String.raw`${ASKING}(?:change|update|edit|set|reset)\s+(?:(?:my|our|the|account|login|sign-in)\s+)*(?:password|e-?mail(?:\s+address)?)\b${NOT_ABOUT_A_RECORD}`, 'i'),
+    'No tool changes a password or sign-in email. A person can manage their own account in the app under Settings.',
+  ],
+  [
+    new RegExp(String.raw`${ASKING}(?:(?:set\s*up|add|create|connect|enable|configure|install|build|use)\s+)?(?:(?:a|an|the|my|our|new)\s+)*(?:(?:${VENDOR}|github)\s+(?:integration|connector|sync)s?|zapier)\b|${ASKING}(?:connect|integrate|sync)\s+(?:(?:hypertask|my|our|this|the|a|board|project|workspace|it|to|with)\s+)*${VENDOR}\b`, 'i'),
+    'No tool sets up third-party integrations such as Slack, Jira, Linear, GitHub or Zapier. A webhook can send board events to a URL you run.',
+  ],
+  [
+    new RegExp(String.raw`${ASKING}(?:(?:turn\s+(?:on|off)|switch\s+to|enable|disable|activate|use|set|change|toggle|increase|decrease)\s+)?(?:(?:the|my|a|to|app|ui|hypertask|colou?r)\s+)*(?:(?:dark|light)\s+(?:mode|theme)|themes?|font\s+size)\b${NOT_ABOUT_A_RECORD}`, 'i'),
+    'No tool changes the theme, dark mode or font size. A person can change how the app looks in the app itself.',
+  ],
+  [
+    new RegExp(String.raw`${ASKING}translat(?:e|ion)\b`, 'i'),
+    'No tool translates text. Read it with hypertask_tasks get, translate it yourself, then save it with hypertask_tasks update.',
+  ],
+  [
+    new RegExp(String.raw`${ASKING}(?:merge|combine)\s+(?:[\w-]+\s+){0,4}?(?:ticket|card|task|issue)s?\b`, 'i'),
+    'No tool merges tickets. Relate them with hypertask_tasks link instead.',
+  ],
 ]
 
 const STOP_WORDS = new Set(
   'a an the to for of in on onto over my me i we you us our they them and or with from by at as about into against until when whenever while once is are was were be been has have had it its one this that these those how do did does can could should will need want would like so just something please all any every everything manage hypertask'.split(' ')
 )
+
+const GENERIC_WORDS = new Set(['create', 'update', 'delete', 'list', 'get', 'tell', 'send', 'call', 'today'])
 
 const SYNONYMS: Record<string, string> = {
   task: 'ticket issue card todo',
@@ -228,7 +275,7 @@ const ACTION_KEYWORDS: Record<string, Record<string, string>> = {
   hypertask_reports: { velocity: 'speed metric fast pace throughput shipping' },
   hypertask_search: { help: 'article', semantic: 'rag', related: 'similar duplicate' },
   hypertask_time: { start: 'track begin', stop: 'finish end', pause: 'break hold', resume: 'continue carry back', log: 'track minute create', report: 'summary total long work spent spend', running: 'list active current ticking' },
-  hypertask_tokens: { mint: 'create' },
+  hypertask_tokens: { mint: 'create rotate regenerate' },
   hypertask_drafts: { publish: 'saved send' },
   hypertask_views: { create: 'filter later keep remember preset', update: 'filter' },
   hypertask_report_feedback: { report: 'bug create broken problem fail' },
@@ -292,6 +339,15 @@ function indexTool(tool: SearchableTool): ToolIndex {
   return { tool, name: searchTokens(tool.name), schema, actions, ...(whole ? { whole } : {}), description, tokens }
 }
 
+function namesToken({ name, actions, whole }: ToolIndex, token: string): boolean {
+  return name.has(token) || [...actions.values(), ...(whole ? [whole] : [])].some((action) => action.name.has(token) || action.keywords.has(token))
+}
+
+function isOffTopic(tokens: readonly string[], indexes: readonly ToolIndex[]): boolean {
+  const subjects = tokens.filter((token) => !GENERIC_WORDS.has(token))
+  return subjects.length > 0 && !subjects.some((token) => Object.hasOwn(SYNONYMS, token) || indexes.some((index) => namesToken(index, token)))
+}
+
 type Rarity = { action: Map<string, number>; text: Map<string, number> }
 
 function rarityOf(tokens: readonly string[], indexes: readonly ToolIndex[], has: (index: ToolIndex, token: string) => boolean): Map<string, number> {
@@ -320,10 +376,11 @@ function withoutUnaskedDestruction(matched: string[], actions: ReadonlyMap<strin
   return safeActions.length ? safeActions : matched
 }
 
-function rankTool({ tool, name, schema, actions, whole, description }: ToolIndex, tokens: readonly string[], target: Set<string>, rarity: Rarity): RankedTool {
+function rankTool({ tool, name, schema, actions, whole, description }: ToolIndex, tokens: readonly string[], target: Set<string>, rarity: Rarity, reading: boolean): RankedTool {
   const named = tokens.filter((token) => name.has(token))
   const qualifiers = tokens.filter((token) => !name.has(token))
-  const scores = [...actions].map(([action, index]) => ({ action, score: actionScore(index, qualifiers, target, rarity) }))
+  const reads = reading ? [...actions].filter(([action]) => READ_ACTIONS.has(`${tool.name} ${action}`)) : []
+  const scores = (reads.length ? reads : [...actions]).map(([action, index]) => ({ action, score: actionScore(index, qualifiers, target, rarity) }))
   const best = Math.max(0, whole ? actionScore(whole, qualifiers, target, rarity) : 0, ...scores.map(({ score }) => score))
   return {
     tool,
@@ -351,8 +408,12 @@ export function isActionTool(name: string): boolean {
   return Object.hasOwn(ACTION_KEYWORDS, name)
 }
 
-export function unsupportedRequestGuidance(query: string): string | undefined {
-  return UNSUPPORTED_REQUESTS.find(([pattern]) => pattern.test(query))?.[1]
+function offersAction(tools: readonly SearchableTool[], [name, action]: ActionRef): boolean {
+  return tools.some((tool) => tool.name === name && actionSchemas((tool.inputSchema ?? {}) as SchemaNode).has(action))
+}
+
+export function unsupportedRequestGuidance(query: string, tools: readonly SearchableTool[]): string | undefined {
+  return UNSUPPORTED_REQUESTS.find(([asks, , unlessOffered]) => asks.test(query) && !(unlessOffered && offersAction(tools, unlessOffered)))?.[1]
 }
 
 export function rankTools(tools: readonly SearchableTool[], query: string, limit: number): RankedTool[] {
@@ -363,13 +424,16 @@ export function rankTools(tools: readonly SearchableTool[], query: string, limit
   const tokens = [...searchTokens(phrase)]
   if (!tokens.length && query.trim() && (asked !== query || !/[a-z0-9]/i.test(query))) return []
   const target = searchTokens(phrase.split(CONTEXT_START, 1)[0] ?? '')
-  const indexes = (named.length ? named : tools).map(indexTool)
+  const candidates = API_TOKEN_REQUEST.test(asked) ? tools.filter(({ name }) => name !== 'hypertask_webhooks') : tools
+  const indexes = (named.length ? named : candidates).map(indexTool)
+  if (!named.length && isOffTopic(tokens, indexes)) return []
+  const reading = READ_REQUEST.test(asked)
   const rarity = {
-    action: rarityOf(tokens, indexes, ({ name, actions, whole }, token) => name.has(token) || [...actions.values(), ...(whole ? [whole] : [])].some((action) => action.name.has(token) || action.keywords.has(token))),
+    action: rarityOf(tokens, indexes, namesToken),
     text: rarityOf(tokens, indexes, (index, token) => index.tokens.has(token)),
   }
   const ranked = indexes
-    .map((index) => rankTool(index, tokens, target, rarity))
+    .map((index) => rankTool(index, tokens, target, rarity, reading))
     .filter(({ score }) => tokens.length === 0 || named.length > 0 || score > 0)
     .sort((a, b) => b.score - a.score || a.tool.name.localeCompare(b.tool.name))
   return (named.length > 1 ? ranked : withoutWeakRunnersUp(ranked))
@@ -464,7 +528,7 @@ export function buildCodeActionIndex(): string {
 }
 
 export function searchCodeCatalog(tools: readonly PortableTool[], query: string, limit: number): CodeSearchPayload {
-  const unsupported = unsupportedRequestGuidance(query)
+  const unsupported = unsupportedRequestGuidance(query, tools)
   if (unsupported) return { tools: [], guidance: unsupported }
   const ranked = rankTools(tools, query, limit)
   if (!ranked.length) return { tools: [], guidance: NO_MATCH_GUIDANCE }

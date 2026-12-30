@@ -69,8 +69,8 @@ const STATELESS_PROTOCOL_VERSIONS = [
 const DEFAULT_PROTOCOL_VERSION = '2025-03-26'
 
 const ACCEPTED_PROTOCOL_HEADERS: ReadonlySet<string> = new Set([
-  ...STATELESS_PROTOCOL_VERSIONS,
   '2026-07-28',
+  ...STATELESS_PROTOCOL_VERSIONS,
   '2024-11-05',
 ])
 
@@ -302,10 +302,11 @@ function respond(
 function refuseUnsupportedProtocol(request: Request): Response | undefined {
   const requested = request.headers.get('mcp-protocol-version')
   if (!requested || ACCEPTED_PROTOCOL_HEADERS.has(requested)) return undefined
-  const message = `Unsupported MCP-Protocol-Version. Supported versions: ${STATELESS_PROTOCOL_VERSIONS.join(', ')}`
+  const supported = [...ACCEPTED_PROTOCOL_HEADERS]
+  const message = `Unsupported MCP-Protocol-Version. Supported versions: ${supported.join(', ')}`
   return respond(
     request,
-    jsonRpcError(null, -32000, message, { supported: STATELESS_PROTOCOL_VERSIONS, requested: requested.slice(0, 80) }),
+    jsonRpcError(null, -32000, message, { supported, requested: requested.slice(0, 80) }),
     400,
     DEFAULT_PROTOCOL_VERSION
   )

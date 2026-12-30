@@ -9,7 +9,7 @@ import {
 import { TOOL_OUTPUT_SCHEMA, withSharedDefs } from './schema-defs'
 import { frozenJsonSchema } from './jsonSchemaCache'
 import { WAITING_ON_ME, WAITING_ON_ME_INTENT } from './search-phrases'
-import { isActionTool, rankTools, unsupportedRequestGuidance } from './code-search'
+import { NO_MATCH_GUIDANCE, isActionTool, rankTools, unsupportedRequestGuidance } from './code-search'
 
 import type { PortableTool } from './stateless-http'
 
@@ -170,9 +170,10 @@ export function searchToolCatalog(
   const asked = query.slice(0, MAX_QUERY_LENGTH)
   const rowLimit = Math.max(1, Math.min(limit, 50))
   const hasActionTools = visible.some((tool) => tool.inputSchema && isActionTool(tool.name))
-  if (hasActionTools && unsupportedRequestGuidance(asked)) return []
+  if (hasActionTools && unsupportedRequestGuidance(asked, visible)) return []
   const ranked = hasActionTools ? rankTools(visible, asked, rowLimit).map(({ tool }) => tool) : []
-  return (ranked.length ? ranked : searchByWords(visible, asked, rowLimit))
+  const partialNames = hasActionTools ? visible.filter(({ name }) => name.includes(asked.trim().toLowerCase())) : visible
+  return (ranked.length ? ranked : searchByWords(partialNames, asked, rowLimit))
     .map((tool) => ({ name: tool.name, description: deferredDescription(tool) }))
 }
 
@@ -225,8 +226,9 @@ export function createMetaTools(getCatalog: () => readonly CatalogTool[]): Catal
     annotations: TOOL_ANNOTATIONS[SEARCH_TOOLS_NAME],
     execute: async (args) => {
       const parsed = searchParameters.parse(args)
-      const tools = searchToolCatalog(getCatalog(), parsed.query, parsed.limit)
-      const guidance = tools.length ? undefined : unsupportedRequestGuidance(parsed.query.slice(0, MAX_QUERY_LENGTH))
+      const catalog = getCatalog().filter((tool) => !tool.hidden)
+      const tools = searchToolCatalog(catalog, parsed.query, parsed.limit)
+      const guidance = tools.length ? undefined : unsupportedRequestGuidance(parsed.query.slice(0, MAX_QUERY_LENGTH), catalog) ?? NO_MATCH_GUIDANCE
       return JSON.stringify({ tools, ...(guidance ? { guidance } : {}) })
     },
   }
