@@ -38,6 +38,16 @@ type SlackEventEnvelope = {
   type?: string;
 };
 
+const watchedThreadSelect = {
+  id: true,
+  matchedTaskIds: true,
+  lastMessageTs: true,
+} satisfies Prisma.SlackWatchedThreadSelect;
+
+type WatchedThreadRow = Prisma.SlackWatchedThreadGetPayload<{
+  select: typeof watchedThreadSelect;
+}>;
+
 export async function POST(request: NextRequest) {
   const rawBody = await request.text();
   if (
@@ -166,7 +176,7 @@ export async function POST(request: NextRequest) {
   };
   const refs = extractSlackTaskReferences(event.text ?? "");
   const [existing, matchedTaskIds] = await Promise.all([
-    prisma.slackWatchedThread.findUnique({ where: key }),
+    prisma.slackWatchedThread.findUnique({ where: key, select: watchedThreadSelect }),
     hasSlackTaskReferences(refs)
       ? findReferencedTaskIds(refs, install.teamId as TeamId)
       : [],
@@ -189,18 +199,19 @@ export async function POST(request: NextRequest) {
       update: {
         matchedTaskIds: { push: matchedTaskIds },
       },
+      select: watchedThreadSelect,
     });
     const threadId =
       created && typeof created === "object" && "id" in created
         ? created.id
         : null;
     if (threadId) {
-      await mergeWatchedThread(threadId, matchedTaskIds, messageTs);
+      await mergeWatchedThread(threadId, matchedTaskIds, messageTs, created);
     }
     return NextResponse.json({ ok: true });
   }
 
-  await mergeWatchedThread(existing.id, matchedTaskIds, messageTs);
+  await mergeWatchedThread(existing.id, matchedTaskIds, messageTs, existing);
 
   return NextResponse.json({ ok: true });
 }
@@ -234,16 +245,32 @@ async function findReferencedTaskIds(
   );
 }
 
+function isWatchedThreadRow(
+  row: Partial<WatchedThreadRow> | null | undefined,
+): row is WatchedThreadRow {
+  return (
+    typeof row === "object" &&
+    row !== null &&
+    typeof row.id === "string" &&
+    Array.isArray(row.matchedTaskIds) &&
+    typeof row.lastMessageTs === "string"
+  );
+}
+
 async function mergeWatchedThread(
   threadId: string,
   taskIds: number[],
   messageTs: string,
+  initialRow?: Partial<WatchedThreadRow> | null,
 ) {
   for (let attempt = 0; attempt < 5; attempt += 1) {
-    const existing = await prisma.slackWatchedThread.findUnique({
-      where: { id: threadId },
-      select: { id: true, matchedTaskIds: true, lastMessageTs: true },
-    });
+    const existing =
+      attempt === 0 && isWatchedThreadRow(initialRow)
+        ? initialRow
+        : await prisma.slackWatchedThread.findUnique({
+            where: { id: threadId },
+            select: watchedThreadSelect,
+          });
     if (!existing) return;
     const matchedTaskIds = [
       ...new Set([...existing.matchedTaskIds, ...taskIds]),
