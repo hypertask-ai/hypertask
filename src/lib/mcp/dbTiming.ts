@@ -6,7 +6,6 @@ export type McpDbTiming = {
   queries: number
   queryMs: number
   maxMs: number
-  maxOperation?: string
   connections: number
   connectMs: number
   waitMs: number
@@ -20,8 +19,7 @@ export function createMcpDbTiming(): McpDbTiming {
 
 export function mcpDbTimingHeader(timing: McpDbTiming): string {
   return `db_q;dur=${timing.queryMs.toFixed(1)};desc="${timing.queries}", ` +
-    `db_max;dur=${timing.maxMs.toFixed(1)}` + (timing.maxOperation ? `;desc="${timing.maxOperation}"` : '') +
-    `, db_conn;dur=${timing.connectMs.toFixed(1)};desc="${timing.connections}", db_wait;dur=${timing.waitMs.toFixed(1)}`
+    `db_max;dur=${timing.maxMs.toFixed(1)}, db_conn;dur=${timing.connectMs.toFixed(1)};desc="${timing.connections}", db_wait;dur=${timing.waitMs.toFixed(1)}`
 }
 
 type AcquireCallback = (err: Error | undefined, client: PoolClient | undefined, release: (err?: Error | boolean) => void) => void

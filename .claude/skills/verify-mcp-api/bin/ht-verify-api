@@ -22,7 +22,7 @@ const CPU_STOP_MS = 2000;
 const RATE_SAMPLES = 3;
 const DESTRUCTIVE_ACTION = /(^|_)(delete|archive)(_|$)/;
 const BAD_INPUTS = {
-  "/api/mcp/tasks": ["limit=abc", "limit=0", "sort_order=invalid", "unknown_param=1"],
+  "/api/mcp/tasks": ["limit=abc", "limit=0", "limit=101", "sort_order=invalid", "unknown_param=1"],
   "/api/mcp/projects": ["sort_order=invalid", "unknown_param=1"],
 };
 const UNTIMED_TOKEN = /^(htk_|htmk_|httk_)/;

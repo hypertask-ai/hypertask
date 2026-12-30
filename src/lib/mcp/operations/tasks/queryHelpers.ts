@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client'
 import { NextResponse } from 'next/server'
 
 import { DATABASE_INT_MAX, type TaskId } from '@/lib/ids'
+import { MAX_PAGE_LIMIT } from '@/lib/mcp-server/validations/common/pagination'
 import { parseUpdatedSince, projectRows } from '@/lib/mcp/listQuery'
 import { parsePositiveInt32 } from '@/lib/mcp/parseInt32Id'
 import { rejectUnknownFields } from '@/lib/mcp/rejectUnknownFields'
@@ -97,6 +98,12 @@ function parseNonNegativeIntegerParam(searchParams: URLSearchParams, name: strin
   return { ok: true, value }
 }
 
+function parseLimitParam(searchParams: URLSearchParams): { ok: true; value: number | null } | { ok: false; response: NextResponse } {
+  const result = parsePositiveIntegerParam(searchParams, 'limit')
+  if (result.ok && (result.value ?? 1) <= MAX_PAGE_LIMIT) return result
+  return { ok: false, response: validationError(`limit must be an integer between 1 and ${MAX_PAGE_LIMIT}`) }
+}
+
 function parseTaskIdList(raw: string | null): { ok: true; value: number[] | null } | { ok: false; message: string } {
   if (!raw) return { ok: true, value: null }
   const parts = raw.split(',').filter((part) => part.trim() !== '')
@@ -171,6 +178,7 @@ export {
   buildPresenceFilter,
   buildTaskOrderBy,
   findInvalidDateParam,
+  parseLimitParam,
   parseNonNegativeIntegerParam,
   parsePositiveIntegerParam,
   parseTaskIdList,

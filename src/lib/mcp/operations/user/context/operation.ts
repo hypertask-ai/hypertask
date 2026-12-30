@@ -51,6 +51,7 @@ export async function GET(request: NextRequest) {
       },
       select: {
         id: true,
+        teamId: true,
         title: true,
         description: true,
         name: true,
@@ -89,7 +90,7 @@ export async function GET(request: NextRequest) {
       orderBy: { title: 'asc' },
       relationLoadStrategy: 'join',
     }),
-      prisma.agent.findMany({
+      ctx.agentId ? Promise.resolve([]) : prisma.agent.findMany({
       where: { userId: user.id, ...(ctx.teamScope != null ? { ...agentWithinTeamWhere(ctx.teamScope.teamId as TeamId), AND: [{ members: { some: { project: getProjectListingWhere(user.id, ctx.agentId, ctx.teamScope) } } }] } : {}) },
       select: { id: true, displayName: true }
     }),
@@ -119,11 +120,14 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const teams: UserContextTeam[] = Array.from(teamById.values()).sort((a, b) =>
+    const agentTeamIds = ctx.agentId ? new Set(projects.map(project => project.teamId)) : null
+    const visibleTeams = Array.from(teamById.values()).filter(team => !agentTeamIds || agentTeamIds.has(team.id))
+    const teams: UserContextTeam[] = visibleTeams.sort((a, b) =>
       (a.title ?? a.id).localeCompare(b.title ?? b.id)
     )
 
-    const all_agents = agentsByUser.map(agent => ({
+    const visibleAgents = agentSummary ? [agentSummary] : agentsByUser
+    const all_agents = visibleAgents.map(agent => ({
       id: agent.id,
       displayName: agent.displayName
     }))

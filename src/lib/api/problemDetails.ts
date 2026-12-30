@@ -39,7 +39,8 @@ export async function withProblemContentType<T>(result: T, request?: RequestLike
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return result
   const legacy: Record<string, unknown> = { ...body }
   const fields = problemFields(result.status, '', request)
-  const detail = firstText(legacy.detail, legacy.message, legacy.error) ?? fields.title
+  const specificDetail = legacy.detail === legacy.error ? undefined : legacy.detail
+  const detail = firstText(specificDetail, legacy.message, legacy.error) ?? fields.title
   const title = legacy.type === 'about:blank' ? fields.title : legacy.title ?? fields.title
   const headers = new Headers(
     Array.from(result.headers.entries()).filter(([name]) => name.toLowerCase() !== 'content-length'),

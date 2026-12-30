@@ -53,13 +53,13 @@ const request = bearer => new NextRequest('http://local.test/api/mcp/tasks/mine'
 const token = jwt.sign({ userId: 7136 }, 'test-only')
 const tick = () => new Promise(resolve => process.nextTick(resolve))
 
-test('header includes summed operation duration/count, slowest Model.operation, connection count/duration and wait', async () => {
+test('header includes summed operation duration/count, slowest duration, connection count/duration and wait', async () => {
   const { timing } = timingHarness()
   const response = await wrapped(timing)(async () => {
-    Object.assign(timing.mcpDbTimings.getStore(), { queries: 3, queryMs: 12.34, maxMs: 8.76, maxOperation: 'User.findUnique', connections: 2, connectMs: 6.54, waitMs: 2.34 })
+    Object.assign(timing.mcpDbTimings.getStore(), { queries: 3, queryMs: 12.34, maxMs: 8.76, connections: 2, connectMs: 6.54, waitMs: 2.34 })
     return new Response('{}')
   })(request(token))
-  assert.match(response.headers.get('server-timing'), /, db_q;dur=12\.3;desc="3", db_max;dur=8\.8;desc="User.findUnique", db_conn;dur=6\.5;desc="2", db_wait;dur=2\.3$/)
+  assert.match(response.headers.get('server-timing'), /, db_q;dur=12\.3;desc="3", db_max;dur=8\.8, db_conn;dur=6\.5;desc="2", db_wait;dur=2\.3$/)
 })
 
 test('concurrent wrapped requests and operation completions retain separate stores', async () => {
@@ -87,8 +87,8 @@ test('concurrent wrapped requests and operation completions retain separate stor
   const responseB = await second
   releaseA('a')
   const responseA = await first
-  assert.match(responseA.headers.get('server-timing'), /db_q;dur=[\d.]+;desc="1", db_max;dur=[\d.]+;desc="User.findUnique"/)
-  assert.match(responseB.headers.get('server-timing'), /db_q;dur=[\d.]+;desc="2", db_max;dur=[\d.]+;desc="Agent\.(findFirst|count)"/)
+  assert.match(responseA.headers.get('server-timing'), /db_q;dur=[\d.]+;desc="1", db_max;dur=[\d.]+, db_conn/)
+  assert.match(responseB.headers.get('server-timing'), /db_q;dur=[\d.]+;desc="2", db_max;dur=[\d.]+, db_conn/)
   assert.equal(timing.mcpDbTimings.getStore(), undefined)
 })
 
@@ -102,8 +102,8 @@ test('raw SQL, parameters and ids never enter labels, and rejected operations re
     model: undefined, operation: '$queryRaw', args: [sql, 'private-param'], query: async () => { throw error },
   }), actual => actual === error))
   const header = timing.mcpDbTimingHeader(store)
-  assert.match(header, /db_max;dur=[\d.]+;desc="Prisma\.\$queryRaw"/)
-  const privateHeader = value => assert.doesNotMatch(value, /SELECT|private_secret|987654321|private-param/)
+  assert.match(header, /db_max;dur=[\d.]+, db_conn/)
+  const privateHeader = value => assert.doesNotMatch(value, /queryRaw|SELECT|private_secret|987654321|private-param/)
   privateHeader(header)
   assert.throws(() => privateHeader(`${header}, bad;desc="${sql}"`), assert.AssertionError)
   assert.equal(store.queries, 1)

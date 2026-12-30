@@ -101,8 +101,8 @@ for (const mode of ['WATCH', 'ENFORCE', 'FLAG_ERROR']) {
       assert.equal(context.status, 200);
       const contextBody = await context.json();
       assert.equal(JSON.stringify(contextBody).includes('team-b-sentinel'), actor !== 'bound');
-      assert.equal(contextBody.all_agents.some(agent => agent.id === 'b-agent'), actor !== 'bound');
-      assert.equal(contextBody.all_agents.some(agent => agent.id === 'mixed-agent'), actor !== 'bound');
+      assert.equal(contextBody.all_agents.some(agent => agent.id === 'b-agent'), actor === 'human');
+      assert.equal(contextBody.all_agents.some(agent => agent.id === 'mixed-agent'), actor === 'human');
       const calls = [];
       const presence = f.load('src/lib/mcp/operations/agents/presence/operation.ts', { '@/lib/mcp/agents/presence': { getTeamAgentPresence: async (id, principal) => { calls.push({ id, principal }); return [{ agent: { id: 'fixture' } }]; }, TeamAgentPresenceNotFoundError: class extends Error {} } });
       const a = await presence.GET(request('agents/presence?team_id=team-a'));

@@ -2,6 +2,7 @@ import type { IApiClient } from '../../types/index';
 import { logger } from '../../utils/logger';
 import { generateCorrelationId } from '../../utils/correlation';
 import { idempotencyHeadersForInvocation, type McpInvocationIdentity } from '../../utils/invocation-idempotency';
+import { MAX_PAGE_LIMIT } from '../../validations/common/pagination';
 import { SectionCrudInputSchema } from '../../validations/project.validation';
 import { columnRoleFor, type BoardColumnRole } from '@/lib/mcp/boards/columnRole';
 import type {
@@ -161,7 +162,7 @@ export class SectionService {
       return result;
     }
 
-    const limit = params.limit ?? 50;
+    const limit = Math.min(params.limit ?? 50, MAX_PAGE_LIMIT);
     const offset = params.offset ?? 0;
     const tasksQuery = new URLSearchParams({
       project_id: String(params.project_id),

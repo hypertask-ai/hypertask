@@ -59,6 +59,7 @@ import {
   buildPresenceFilter,
   buildTaskOrderBy,
   findInvalidDateParam,
+  parseLimitParam,
   parseNonNegativeIntegerParam,
   parsePositiveIntegerParam,
   parseTaskIdList,
@@ -156,7 +157,7 @@ export async function GET(request: NextRequest) {
     const boardIdResult = parsePositiveIntegerParam(searchParams, 'board_id', ['boardId'])
     if (!boardIdResult.ok) return boardIdResult.response
 
-    const limitResult = parsePositiveIntegerParam(searchParams, 'limit')
+    const limitResult = parseLimitParam(searchParams)
     if (!limitResult.ok) return limitResult.response
 
     const offsetResult = parseNonNegativeIntegerParam(searchParams, 'offset', 0)
@@ -187,8 +188,7 @@ export async function GET(request: NextRequest) {
     if (lookupIdOutOfRange) return validationError(idOutOfRangeMessage(lookupIdOutOfRange))
 
     const methodCount = [!!taskIds, !!ticketNumbers, !!uniqueIndex].filter(Boolean).length
-    if (methodCount === 0) {
-    } else if (methodCount > 1) {
+    if (methodCount > 1) {
       console.warn('[MCP] tasks', {
         reason: 'multiple_identification_methods',
         user: { id: user.id, email: user.email },
@@ -407,7 +407,7 @@ export async function GET(request: NextRequest) {
     let labelsParam = searchParams.getAll('labels')
     let updatedSince = restQuery.updated_since
     let search = restQuery.search
-    let limit = Math.min(limitResult.value ?? 50, 100)
+    let limit = limitResult.value ?? 50
     const offset = offsetResult.value
     let sortBy: string = restQuery.sort_by ?? 'updatedAt'
     const sortOrderParam = parseSortOrderParam(searchParams.get('sort_order'), 'desc')

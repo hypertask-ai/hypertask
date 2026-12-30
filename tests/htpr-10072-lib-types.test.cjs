@@ -97,7 +97,7 @@ test('Prisma preserves raw arguments, rejection identity and timed result identi
     throw error
   } }), actual => actual === error)
   assert.equal(store.queries, 1)
-  assert.equal(store.maxOperation, 'Prisma.$queryRaw')
+  assert.deepEqual(Object.keys(store), ['queries', 'queryMs', 'maxMs'])
   assert.ok(store.queryMs >= 0)
   assert.deepEqual(tracked, [])
   const result = { count: 3 }

@@ -1,7 +1,6 @@
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
 import { queueRestFailure } from '@/lib/aiFeedback/automatic'
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { randomBytes } from 'node:crypto'
 import jwt from 'jsonwebtoken'
 import type { NextRequest, NextResponse } from 'next/server'
 import { withProblemContentType } from '@/lib/api/problemDetails'
@@ -22,10 +21,6 @@ import { createMcpDbTiming, mcpDbTimings, mcpDbTimingHeader } from './dbTiming'
 import { reportMcpOperationCrash, reportUnexplainedMcpServerError } from './operationCrashReport'
 
 const instanceStarted = performance.now()
-const instanceId = randomBytes(4).toString('hex')
-const instanceRegion = (process.env.VERCEL_REGION || 'unknown')
-  .replace(/[^ -~]/g, '')
-  .replace(/["\\]/g, '\\$&') || 'unknown'
 
 export function shouldUseMcpRouteWrapper(request: NextRequest): boolean {
   const token = request.headers?.get?.('Authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]
@@ -64,7 +59,7 @@ function serverTimingHeader(timings: RouteScope['timings'], started: number, wra
   ]
     .filter((phase): phase is [string, number] => phase[1] !== undefined)
     .map(([name, ms]) => `${name};dur=${ms.toFixed(1)}`)
-    .join(', ') + `, inst;desc="${instanceId}", region;desc="${instanceRegion}"`
+    .join(', ')
 }
 
 async function timed<T>(record: (ms: number) => void, run: () => Promise<T>): Promise<T> {

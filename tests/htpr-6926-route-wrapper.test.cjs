@@ -419,7 +419,7 @@ test('wrapped responses carry existing and diagnostic Server-Timing names withou
   const req = h.request()
   const response = await scaffold(h)(req)
   const header = response.headers.get('Server-Timing')
-  assert.match(header, /^auth;dur=\d+\.\d, auth_jwt;dur=\d+\.\d, auth_db;dur=\d+\.\d, ratelimit;dur=\d+\.\d, handler;dur=\d+\.\d, wrap_flag;dur=\d+\.\d, total;dur=\d+\.\d, age;dur=\d+\.\d, inst;desc="[0-9a-f]{8}", region;desc="unknown", db_q;dur=0\.0;desc="0", db_max;dur=0\.0, db_conn;dur=0\.0;desc="0", db_wait;dur=0\.0$/)
+  assert.match(header, /^auth;dur=\d+\.\d, auth_jwt;dur=\d+\.\d, auth_db;dur=\d+\.\d, ratelimit;dur=\d+\.\d, handler;dur=\d+\.\d, wrap_flag;dur=\d+\.\d, total;dur=\d+\.\d, age;dur=\d+\.\d, db_q;dur=0\.0;desc="0", db_max;dur=0\.0, db_conn;dur=0\.0;desc="0", db_wait;dur=0\.0$/)
   const bearer = req.headers.get('Authorization').slice('Bearer '.length)
   const assertPrivate = value => {
     assert.equal(value.includes(bearer), false)
@@ -459,37 +459,21 @@ test('timing excludes wrapper setup from handler, and instance age advances acro
   const run = h.wrapper.wrapMcpRoute(async () => { now += 25; return response })
   assert.equal(await run(h.request()), response)
   const first = response.headers.get('Server-Timing')
-  const id = first.match(/inst;desc="([0-9a-f]{8})"/)[1]
-  assert.equal(first, `handler;dur=25.0, wrap_flag;dur=0.0, total;dur=25.0, age;dur=75.0, inst;desc="${id}", region;desc="iad1", db_q;dur=0.0;desc="0", db_max;dur=0.0, db_conn;dur=0.0;desc="0", db_wait;dur=0.0`)
+  assert.equal(first, `handler;dur=25.0, wrap_flag;dur=0.0, total;dur=25.0, age;dur=75.0, db_q;dur=0.0;desc="0", db_max;dur=0.0, db_conn;dur=0.0;desc="0", db_wait;dur=0.0`)
   assert.equal(response.status, 201)
   assert.equal(response.headers.get('X-Fixture'), 'kept')
   assert.deepEqual(await response.json(), { unchanged: true })
   now += 10
   const second = await h.wrapper.wrapMcpRoute(async () => { now += 5; return NextResponse.json({}) })(h.request())
-  assert.equal(second.headers.get('Server-Timing'), `handler;dur=5.0, wrap_flag;dur=0.0, total;dur=5.0, age;dur=90.0, inst;desc="${id}", region;desc="iad1", db_q;dur=0.0;desc="0", db_max;dur=0.0, db_conn;dur=0.0;desc="0", db_wait;dur=0.0`)
+  assert.equal(second.headers.get('Server-Timing'), `handler;dur=5.0, wrap_flag;dur=0.0, total;dur=5.0, age;dur=90.0, db_q;dur=0.0;desc="0", db_max;dur=0.0, db_conn;dur=0.0;desc="0", db_wait;dur=0.0`)
 })
 
-test('instance id is four random bytes generated only once per module load', async () => {
-  let calls = 0
-  const wrapper = load('src/lib/mcp/routeWrapper.ts', {
-    'node:async_hooks': require('node:async_hooks'), jsonwebtoken: jwt,
-    'node:crypto': { randomBytes: size => { assert.equal(size, 4); calls++; return Buffer.from('89abcdef', 'hex') } },
-    './operationContext': { getMcpOperationContext: () => undefined }, '@/lib/mcp/auth': {}, '@/lib/mcp/readJsonBody': {}, '@/lib/mcp/tasks/agentMutationLeaseAdoption': {},
-  })
-  const request = new NextRequest('http://mcp.test', { headers: { Authorization: `Bearer ${jwt.sign({ userId: 6 }, 'fixture')}` } })
-  for (let i = 0; i < 2; i++) {
-    const response = await wrapper.wrapMcpRoute(async () => NextResponse.json({}))(request)
-    assert.match(response.headers.get('Server-Timing'), /inst;desc="89abcdef"/)
-  }
-  assert.equal(calls, 1)
-})
-
-test('region description escapes quotes and backslashes without injecting timing metrics or invalid headers', async () => {
-  const h = harness({ env: { VERCEL_REGION: 'iad1"\\, injected;dur=9\r\n\u2603' } })
+test('Server-Timing names no instance, region or database model', async () => {
+  const h = harness({ env: { VERCEL_REGION: 'iad1' } })
   const response = await h.wrapper.wrapMcpRoute(async () => NextResponse.json({}))(h.request())
   const header = response.headers.get('Server-Timing')
-  assert.ok(header.includes('region;desc="iad1\\"\\\\, injected;dur=9"'))
-  assert.doesNotMatch(header, /[\r\n\u2603]/)
+  assert.match(header, /total;dur=/)
+  assert.doesNotMatch(header, /inst|region|iad1|desc="[^"\d]/)
 })
 
 test('diagnostics preserve internal responses, immutable headers, non-responses and thrown errors', async () => {

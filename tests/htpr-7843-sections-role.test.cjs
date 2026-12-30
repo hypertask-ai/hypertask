@@ -109,3 +109,11 @@ test('with the flag off, role is ignored and the output matches today', async ()
   assert.equal(got.section.id, 2)
   assert.equal(Object.hasOwn(got.section, 'role'), false)
 })
+
+test('get caps the task page at the list route maximum', async () => {
+  const { client, calls } = service()
+  const got = await client.manageSection({ action: 'get', project_id: 10450, section_id: 2, limit: 500 })
+  assert.equal(got.success, true)
+  const { path } = calls.find((call) => call.path.includes('/tasks?'))
+  assert.equal(new URLSearchParams(path.split('?')[1]).get('limit'), '100')
+})
