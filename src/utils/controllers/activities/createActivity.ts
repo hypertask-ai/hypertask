@@ -43,7 +43,13 @@ const createActivity = async ({
   const safeActivityBody = sanitizeAgentCredentials(activityBody) as Prisma.InputJsonObject & {
     data: { fromUserId?: number; fromUser?: { id?: number } };
   };
-  const comment = await client.comment.create({
+  const fromUserId =
+    safeActivityBody.data?.fromUserId ??
+    safeActivityBody.data?.fromUser?.id;
+  const needsTask =
+    Boolean(fromUserId) ||
+    (shouldRunTaskSummary && activityBody.type !== "TaskDescriptionUpdate");
+  const createComment = () => client.comment.create({
     data: {
       text: "",
       taskId: taskId,
@@ -52,14 +58,17 @@ const createActivity = async ({
       agentDisplayName: activityAgentDisplayName(safeActivityBody),
     },
   });
-  const task = await client.task.findUnique({
-    where: { id: taskId },
-    select: { updatedByUserIds: true, userId: true },
-  });
+  const readTask = () =>
+    needsTask
+      ? client.task.findUnique({
+          where: { id: taskId },
+          select: { updatedByUserIds: true, userId: true },
+        })
+      : null;
+  const [comment, task] = transaction
+    ? [await createComment(), await readTask()]
+    : await Promise.all([createComment(), readTask()]);
 
-  const fromUserId =
-    safeActivityBody.data.fromUserId ??
-    safeActivityBody.data.fromUser?.id;
   if (fromUserId && !task?.updatedByUserIds?.includes(fromUserId)) {
     await client.task.update({
       where: { id: taskId },
