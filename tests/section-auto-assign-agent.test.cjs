@@ -635,7 +635,7 @@ test("an archived task does not trigger column auto-assignment", async () => {
     }),
     "ready",
   );
-  assert.equal(sectionReads, 0);
+  assert.equal(sectionReads, 1);
   assert.equal(assignCalls, 0);
 });
 

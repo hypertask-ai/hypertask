@@ -54,19 +54,9 @@ async function runAutoAssignForSection({
   agentAssignerId,
 }: AutoAssignForSectionProps) {
   const needsDurableHandoff = currentUser == null;
-  try {
-    const task = await prisma.task.findUnique({
-      where: { id: taskId },
-      select: { projectId: true, sectionId: true, status: true },
-    });
-    if (!task) return "ready";
-    if (task.status !== "Normal" || !task.sectionId) return "ready";
-    if (task.projectId !== projectId) {
-      return needsDurableHandoff ? "pending" : "ready";
-    }
-
-    const section = await prisma.section.findUnique({
-      where: { id: task.sectionId },
+  const readSection = (id: number) =>
+    prisma.section.findUnique({
+      where: { id },
       select: {
         projectId: true,
         deleted: true,
@@ -74,6 +64,24 @@ async function runAutoAssignForSection({
         autoAssignUserId: true,
       },
     });
+  try {
+    const [task, preloadedSection] = await Promise.all([
+      prisma.task.findUnique({
+        where: { id: taskId },
+        select: { projectId: true, sectionId: true, status: true },
+      }),
+      sectionId != null ? readSection(sectionId) : null,
+    ]);
+    if (!task) return "ready";
+    if (task.status !== "Normal" || !task.sectionId) return "ready";
+    if (task.projectId !== projectId) {
+      return needsDurableHandoff ? "pending" : "ready";
+    }
+
+    const section =
+      sectionId != null && task.sectionId === sectionId
+        ? preloadedSection
+        : await readSection(task.sectionId);
     if (
       !section ||
       section.deleted ||
