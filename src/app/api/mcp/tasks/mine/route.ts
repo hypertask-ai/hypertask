@@ -44,12 +44,13 @@ export async function GET(request: NextRequest) {
     }
 
     const limitRaw = searchParams.get('limit')
-    if (limitRaw !== null && parsePositiveInteger(limitRaw) === null) {
+    const limit = limitRaw === null ? MY_TASKS_DEFAULT_LIMIT : parsePositiveInteger(limitRaw)
+    if (limit === null || limit > MY_TASKS_MAX_LIMIT) {
       return NextResponse.json(
         {
           success: false,
           error: 'Validation error',
-          message: 'limit must be a positive integer',
+          message: `limit must be an integer between 1 and ${MY_TASKS_MAX_LIMIT}`,
         },
         { status: 400 }
       )
@@ -62,10 +63,7 @@ export async function GET(request: NextRequest) {
       projectId: parsePositiveInteger(projectIdRaw) as ProjectId | null,
       overdueOnly: searchParams.get('overdue_only') === 'true',
       includeTasks: searchParams.get('include_tasks') !== 'false',
-      limit: Math.min(
-        parsePositiveInteger(limitRaw) ?? MY_TASKS_DEFAULT_LIMIT,
-        MY_TASKS_MAX_LIMIT
-      ),
+      limit,
     })
 
     if (!result.success) {

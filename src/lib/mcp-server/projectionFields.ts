@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { TOOL_METADATA } from './config/tool-metadata'
 import { ListQueryParseError, assertKnownProjectionFields, parseFields, readProjectionField } from '@/lib/mcp/listQuery'
-import { PROJECT_LIST_FIELDS } from '@/lib/mcp/projects/readFields'
+import { LABEL_LIST_FIELDS, PROJECT_LIST_FIELDS, SECTION_LIST_FIELDS } from '@/lib/mcp/projects/readFields'
 import { TASK_DETAIL_FIELDS, TASK_LIST_FIELDS, TASK_SEARCH_FIELDS } from '@/lib/mcp/tasks/readFields'
 
 type Projection = { rows: string; known?: readonly string[] }
@@ -13,9 +13,9 @@ const PROJECTIONS: Record<string, Projection> = {
   [TOOL_METADATA.LIST_PROJECTS.name]: { rows: 'projects', known: PROJECT_LIST_FIELDS },
   [TOOL_METADATA.SECTION_CRUD.name]: {
     rows: 'sections',
-    known: ['id', 'section_title', 'name', 'projectId', 'visibility', 'deleted', 'ranking', 'isDone', 'autoAssign', 'taskCount', 'role'],
+    known: [...SECTION_LIST_FIELDS, 'role'],
   },
-  [TOOL_METADATA.LIST_LABELS.name]: { rows: 'labels', known: ['id', 'name'] },
+  [TOOL_METADATA.LIST_LABELS.name]: { rows: 'labels', known: LABEL_LIST_FIELDS },
   [TOOL_METADATA.LIST_AGENTS.name]: {
     rows: 'agents',
     known: ['id', 'display_name', 'revoked', 'created_at', 'visibility', 'boards', 'team_bound'],

@@ -107,7 +107,8 @@ export class SectionService {
       queryParams.append('include_hidden', String(params.include_hidden));
     }
     const fields = parseFields(params.fields);
-    appendListQueryParams(queryParams, roleEnabled && fields.length ? { ...params, fields: [...fields, 'section_title', 'isDone'] } : params)
+    const storedFields = fields.filter((field) => field.toLowerCase() !== 'role');
+    appendListQueryParams(queryParams, roleEnabled && fields.length ? { ...params, fields: [...storedFields, 'section_title', 'isDone'] } : params)
     const response = await this.apiClient.makeRequest<ListSectionsResponse>(
       `/mcp/projects/${params.project_id}/sections?${queryParams.toString()}`,
       { method: 'GET' },

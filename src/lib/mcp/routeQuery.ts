@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { PROBLEM_CONTENT_TYPE, problemFields } from '@/lib/api/problemDetails';
-import { buildFieldError } from '@/lib/mcp/fieldError';
+import { buildFieldError, type McpAllowedValue } from '@/lib/mcp/fieldError';
 import { findParamWithNulByte } from '@/lib/mcp/listParams';
 import { parseInt32Id, parsePositiveInt32 } from '@/lib/mcp/parseInt32Id';
 import { rejectUnknownQueryParams } from '@/lib/mcp/registry/unknown-query-params';
@@ -18,8 +18,8 @@ function isMalformedId(raw: string): boolean {
 const BINARY_CONTENT_TYPE = /^(?:multipart|image|audio|video|font)\/|^application\/(?:octet-stream|pdf|zip)/i;
 const JSON_NUL_ESCAPE = '\\u0000';
 
-function refuseField(field: string, message: string, request: Request): NextResponse {
-  const body = { ...buildFieldError('invalid_field', field, message), ...problemFields(400, message, request) };
+export function refuseField(field: string, message: string, request: Request, allowed?: readonly McpAllowedValue[]): NextResponse {
+  const body = { ...buildFieldError('invalid_field', field, message, allowed), ...problemFields(400, message, request) };
   return NextResponse.json(body, { status: 400, headers: { 'Content-Type': PROBLEM_CONTENT_TYPE } });
 }
 

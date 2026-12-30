@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parsePositiveInt32 } from '@/lib/mcp/parseInt32Id';
 
 const taskReferenceSchema = z.string().trim().min(1).describe('task id, unique index, or ticket id');
 
@@ -38,26 +39,40 @@ const timeLogRestRequestSchema = z.looseObject({
   timezone_offset_minutes: timeRequestSchema.shape.timezone_offset_minutes.catch(undefined),
 } satisfies Partial<Record<TimeField, z.ZodType>>);
 
-function positiveInteger(value: string) {
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+const isoMomentSchema = z.union([z.iso.date(), z.iso.datetime({ offset: true, local: true })]);
+const RUNNING_VALUES = new Map([['true', true], ['1', true], ['false', false], ['0', false]]);
+
+const refusableParam = <T>(parse: (value: string) => { value: T } | { message: string }) =>
+  z.string().trim().transform((value, ctx): T | undefined => {
+    if (!value) return undefined;
+    const parsed = parse(value);
+    if ('value' in parsed) return parsed.value;
+    ctx.addIssue({ code: 'custom', message: parsed.message });
+    return z.NEVER;
+  }).optional();
+
+function parseId(name: string, value: string) {
+  const parsed = parsePositiveInt32(value, name);
+  return parsed.ok ? { value: parsed.value ?? undefined } : { message: parsed.message };
 }
 
-function validDate(value: string) {
-  const parsed = new Date(value);
-  return !value.trim() || Number.isNaN(parsed.getTime()) ? undefined : parsed;
-}
+const dateParam = (name: string) => refusableParam((value) =>
+  isoMomentSchema.safeParse(value).success
+    ? { value: new Date(value) }
+    : { message: `${name} must be an ISO date (YYYY-MM-DD) or ISO 8601 datetime` });
 
 const textParam = z.string().trim().transform((value) => value || undefined).optional();
-const dateParam = z.string().transform(validDate).optional();
 
 const timeReportRestRequestSchema = z.object({
-  board: z.string().transform(positiveInteger).optional(),
+  board: refusableParam((value) => parseId('board', value)),
   task: textParam,
-  user: z.string().trim().transform((value) => (value === 'me' ? ('me' as const) : positiveInteger(value))).optional(),
-  from: dateParam,
-  to: dateParam,
-  running: z.string().trim().toLowerCase().transform((value) => value === '1' || value === 'true').optional(),
+  user: refusableParam<number | 'me' | undefined>((value) => (value === 'me' ? { value } : parseId('user', value))),
+  from: dateParam('from'),
+  to: dateParam('to'),
+  running: refusableParam((value) => {
+    const running = RUNNING_VALUES.get(value.toLowerCase());
+    return running === undefined ? { message: 'running must be true or false' } : { value: running };
+  }),
   team: textParam,
 } satisfies Record<Exclude<TimeField, 'action' | keyof typeof timeLogRestRequestSchema.shape> | 'task' | 'team', z.ZodType>);
 

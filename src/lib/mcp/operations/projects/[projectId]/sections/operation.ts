@@ -12,6 +12,8 @@ import { createSection } from '@/lib/mcp/sections/services'
 import { broadcastBoardChange } from '@/lib/realtime/server'
 import { describeSectionCreateIssue, sectionsCreateOperation, sectionsListOperation } from '@/lib/mcp/registry/management'
 import type { CreateSectionSuccessResponse, ListSectionsResponse } from '@/lib/mcp/registry/management'
+import { SECTION_LIST_FIELDS } from '@/lib/mcp/projects/readFields'
+import { rejectUnknownFields } from '@/lib/mcp/rejectUnknownFields'
 import { readListQuery, tryApplyCollectionQuery } from '@/lib/mcp/readListQuery'
 
 export interface SectionListItem {
@@ -222,6 +224,8 @@ export async function GET(request: NextRequest, props: { params: Promise<Record<
     const parsedListQuery = readListQuery(searchParams)
     if (parsedListQuery.error) return parsedListQuery.error
     const listQuery = parsedListQuery.listQuery
+    const unknownFields = rejectUnknownFields(listQuery?.fields ?? [], SECTION_LIST_FIELDS, request)
+    if (unknownFields) return unknownFields
 
     const where: any = {
       projectId,
