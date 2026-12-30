@@ -319,10 +319,12 @@ export async function createView(input: CreateViewInput) {
             },
         });
         const slug = await getUniqueSlug(project_view.id, title);
-        if (slug) await tx.view.update({ where: { id: view.id }, data: { slug } });
-        if (input.setAsDefault) {
-            await tx.project_View.update({ where: { projectId }, data: { default_view_id: view.id } });
-        }
+        await Promise.all([
+            slug ? tx.view.update({ where: { id: view.id }, data: { slug } }) : undefined,
+            input.setAsDefault
+                ? tx.project_View.update({ where: { projectId }, data: { default_view_id: view.id } })
+                : undefined,
+        ]);
         return { view, slug };
     });
 
@@ -398,32 +400,51 @@ export async function updateView(input: UpdateViewInput) {
 
     const data: Prisma.ViewUpdateInput = {};
 
+    const renamedTitle = input.title !== view.title ? input.title : undefined;
+    const [boardFiltersResult, boardColumnsResult, clashResult, slugResult] = await Promise.allSettled([
+        (async () => {
+            const baseBoardFilters = input.board_filters === undefined
+                ? view.board_filters
+                : await buildValidatedNativeBoardFilters(projectId, input.board_filters);
+            return input.filters === undefined
+                ? baseBoardFilters
+                : applyLegacyFiltersToBoardFilters(projectId, baseBoardFilters, input.filters, userId);
+        })(),
+        (async () => input.visible_section_ids === undefined
+            ? undefined
+            : canonicalBoardColumns(projectId, input.visible_section_ids))(),
+        (async () => renamedTitle === undefined
+            ? null
+            : prisma.view.findFirst({
+                where: {
+                    title: renamedTitle,
+                    project_view: { projectId },
+                    id: { not: viewId },
+                },
+                select: { id: true },
+            }))(),
+        (async () => renamedTitle === undefined
+            ? null
+            : getUniqueSlug(view.project_view.id, renamedTitle))(),
+    ]);
+
     if (input.board_filters !== undefined) {
-        const nativeBoardFilters = await buildValidatedNativeBoardFilters(projectId, input.board_filters);
-        data.board_filters = (input.filters === undefined
-            ? nativeBoardFilters
-            : await applyLegacyFiltersToBoardFilters(projectId, nativeBoardFilters, input.filters, userId)
-        ) as Prisma.InputJsonValue;
+        if (boardFiltersResult.status === 'rejected') throw boardFiltersResult.reason;
+        data.board_filters = boardFiltersResult.value as Prisma.InputJsonValue;
     }
-    if (input.visible_section_ids !== undefined) {
-        data.board_columns_view = await canonicalBoardColumns(projectId, input.visible_section_ids) as unknown as Prisma.InputJsonValue;
+    if (boardColumnsResult.status === 'rejected') throw boardColumnsResult.reason;
+    if (boardColumnsResult.value !== undefined) {
+        data.board_columns_view = boardColumnsResult.value as unknown as Prisma.InputJsonValue;
     }
 
-    if (input.title !== undefined && input.title !== view.title) {
-        const clash = await prisma.view.findFirst({
-            where: {
-                title: input.title,
-                project_view: { projectId },
-                id: { not: viewId },
-            },
-            select: { id: true },
-        });
-        if (clash) {
-            throw new RefusalError({ status: 400, reason: 'invalid_value', message: `A view titled "${input.title}" already exists on this board`, forwarded: true });
+    if (renamedTitle !== undefined) {
+        if (clashResult.status === 'rejected') throw clashResult.reason;
+        if (clashResult.value) {
+            throw new RefusalError({ status: 400, reason: 'invalid_value', message: `A view titled "${renamedTitle}" already exists on this board`, forwarded: true });
         }
-        data.title = input.title;
-        const slug = await getUniqueSlug(view.project_view.id, input.title);
-        if (slug) data.slug = slug;
+        data.title = renamedTitle;
+        if (slugResult.status === 'rejected') throw slugResult.reason;
+        if (slugResult.value) data.slug = slugResult.value;
     }
 
     if (input.visibility !== undefined) data.visibility = input.visibility;
@@ -438,12 +459,8 @@ export async function updateView(input: UpdateViewInput) {
         ) as unknown as Prisma.InputJsonValue;
     }
     if (input.filters !== undefined && input.board_filters === undefined) {
-        data.board_filters = await applyLegacyFiltersToBoardFilters(
-            projectId,
-            view.board_filters,
-            input.filters,
-            userId,
-        ) as Prisma.InputJsonValue;
+        if (boardFiltersResult.status === 'rejected') throw boardFiltersResult.reason;
+        data.board_filters = boardFiltersResult.value as Prisma.InputJsonValue;
     }
 
     const updateArgs = {
@@ -477,13 +494,12 @@ export async function updateView(input: UpdateViewInput) {
                 data.board_filters
             );
         }
-        const result = await tx.view.update(updateArgs);
-        if (input.setAsDefault) {
-            await tx.project_View.update({
-                where: { projectId },
-                data: { default_view_id: viewId },
-            });
-        }
+        const [result] = await Promise.all([
+            tx.view.update(updateArgs),
+            input.setAsDefault
+                ? tx.project_View.update({ where: { projectId }, data: { default_view_id: viewId } })
+                : undefined,
+        ]);
         return result;
     });
 
