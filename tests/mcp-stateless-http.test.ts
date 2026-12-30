@@ -145,6 +145,16 @@ for (const { requested, negotiated } of negotiations) {
   })
 }
 
+for (const method of ['initialize', 'tools/list']) {
+  test(`${method} with an unknown MCP-Protocol-Version header answers 400 with the supported versions`, async () => {
+    const response = await instance()(rpc(method, {}, { protocolVersion: '1999-01-01' }))
+    assert.equal(response.status, 400)
+    const { error } = await json(response)
+    assert.match(error.message, /Unsupported MCP-Protocol-Version/)
+    assert.deepEqual(error.data, { supported: ['2025-11-25', '2025-06-18', '2025-03-26'], requested: '1999-01-01' })
+  })
+}
+
 test('the version requested in initialize wins over the protocol version header', async () => {
   const response = await instance()(
     rpc('initialize', { protocolVersion: '2026-07-28' }, { protocolVersion: '2025-03-26' })

@@ -143,6 +143,30 @@ test('the inbox list asks the blockers route for tickets waiting on me', async (
   assert.equal(paths.length, 2)
 })
 
+test('billing, email, export and account deletion are refused with a reason', () => {
+  for (const [query, reason] of [
+    ['change my billing plan', /billing/], ['cancel our subscription', /billing/], ['show me the latest invoice', /billing/], ['update payment', /billing/],
+    ['send an email to a customer', /sends email/], ['email the customer', /sends email/],
+    ['export tickets to csv', /CSV/], ['csv export', /CSV/],
+    ['delete my account', /account/], ['close my account', /account/], ['how do I erase my account', /account/],
+  ]) {
+    const { tools, guidance } = searchCodeCatalog(catalog, query, 5)
+    assert.deepEqual(tools, [], query)
+    assert.match(guidance, reason, query)
+  }
+})
+
+test('tickets and webhooks that only mention those words still find their tool', () => {
+  for (const [query, expected] of [
+    ['create a ticket about billing', 'hypertask_tasks'],
+    ['list the invoice tickets', 'hypertask_tasks'],
+    ['create a ticket to send an email to a customer', 'hypertask_tasks'],
+    ['create a ticket about csv export', 'hypertask_tasks'],
+    ['attach an invoice to a ticket', 'hypertask_attachments'],
+    ['manage webhook subscriptions', 'hypertask_webhooks'],
+  ]) assert.equal(searchCodeCatalog(catalog, query, 5).tools[0]?.name, expected, query)
+})
+
 test('restoring a deleted ticket is never matched to the description restore', () => {
   for (const query of ['restore a deleted ticket', 'recover the deleted card', 'restore a ticket from the trash']) {
     const { tools, guidance } = searchCodeCatalog(catalog, query, 5)

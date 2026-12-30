@@ -9,6 +9,7 @@ import {
 import { TOOL_OUTPUT_SCHEMA, withSharedDefs } from './schema-defs'
 import { frozenJsonSchema } from './jsonSchemaCache'
 import { WAITING_ON_ME, WAITING_ON_ME_INTENT } from './search-phrases'
+import { isActionTool, rankTools, unsupportedRequestGuidance } from './code-search'
 
 import type { PortableTool } from './stateless-http'
 
@@ -94,6 +95,7 @@ const SEARCH_SYNONYMS = new Map([
   ['board', 'project'],
   ['column', 'section'],
 ])
+const MAX_QUERY_LENGTH = 200
 const SEARCH_WEIGHTS = { namePhrase: 10, nameToken: 4, actionToken: 3, descriptionToken: 1, descriptionPhrase: 1 }
 
 type SearchableTool = Pick<CatalogTool, 'name' | 'description' | 'hidden' | 'inputSchema'>
@@ -140,25 +142,38 @@ function searchScore(tool: SearchableTool, needle: string, queryTokens: Readonly
   return score
 }
 
+function searchByWords(
+  tools: readonly SearchableTool[],
+  query: string,
+  limit: number
+): SearchableTool[] {
+  const needle = query.replace(WAITING_ON_ME, WAITING_ON_ME_INTENT).trim().toLowerCase()
+  const queryTokens = new Set(searchTokens(needle))
+  return tools
+    .map((tool) => ({
+      tool,
+      score: searchScore(tool, needle, queryTokens),
+      nameLength: searchTokens(tool.name).length,
+    }))
+    .filter((row) => row.score > 0)
+    .sort((a, b) => b.score - a.score || a.nameLength - b.nameLength || a.tool.name.localeCompare(b.tool.name))
+    .slice(0, limit)
+    .map(({ tool }) => tool)
+}
+
 export function searchToolCatalog(
   tools: readonly SearchableTool[],
   query: string,
   limit = 20
 ): Array<{ name: string; description: string }> {
-  const needle = query.replace(WAITING_ON_ME, WAITING_ON_ME_INTENT).trim().toLowerCase()
-  const queryTokens = new Set(searchTokens(needle))
-  return tools
-    .filter((tool) => !tool.hidden)
-    .map((tool) => ({
-      name: tool.name,
-      description: deferredDescription(tool),
-      score: searchScore(tool, needle, queryTokens),
-      nameLength: searchTokens(tool.name).length,
-    }))
-    .filter((row) => row.score > 0)
-    .sort((a, b) => b.score - a.score || a.nameLength - b.nameLength || a.name.localeCompare(b.name))
-    .slice(0, Math.max(1, Math.min(limit, 50)))
-    .map(({ name, description }) => ({ name, description }))
+  const visible = tools.filter((tool) => !tool.hidden)
+  const asked = query.slice(0, MAX_QUERY_LENGTH)
+  const rowLimit = Math.max(1, Math.min(limit, 50))
+  const hasActionTools = visible.some((tool) => tool.inputSchema && isActionTool(tool.name))
+  if (hasActionTools && unsupportedRequestGuidance(asked)) return []
+  const ranked = hasActionTools ? rankTools(visible, asked, rowLimit).map(({ tool }) => tool) : []
+  return (ranked.length ? ranked : searchByWords(visible, asked, rowLimit))
+    .map((tool) => ({ name: tool.name, description: deferredDescription(tool) }))
 }
 
 export function describeToolCatalog(
@@ -210,9 +225,9 @@ export function createMetaTools(getCatalog: () => readonly CatalogTool[]): Catal
     annotations: TOOL_ANNOTATIONS[SEARCH_TOOLS_NAME],
     execute: async (args) => {
       const parsed = searchParameters.parse(args)
-      return JSON.stringify({
-        tools: searchToolCatalog(getCatalog(), parsed.query, parsed.limit),
-      })
+      const tools = searchToolCatalog(getCatalog(), parsed.query, parsed.limit)
+      const guidance = tools.length ? undefined : unsupportedRequestGuidance(parsed.query.slice(0, MAX_QUERY_LENGTH))
+      return JSON.stringify({ tools, ...(guidance ? { guidance } : {}) })
     },
   }
 

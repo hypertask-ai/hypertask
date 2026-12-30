@@ -42,8 +42,10 @@ export type CodeSearchTool = {
 
 export type CodeSearchPayload = { tools: CodeSearchTool[]; guidance?: string }
 
+export type SearchableTool = Pick<PortableTool, 'name' | 'description' | 'inputSchema'> & Partial<Pick<PortableTool, 'parameters'>>
+
 type RankedTool = {
-  tool: PortableTool
+  tool: SearchableTool
   schema: SchemaNode
   actions: Map<string, SchemaNode>
   matchedActions: string[]
@@ -63,6 +65,11 @@ const PHRASE_INTENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bto-do/gi, 'todo'],
   [WAITING_ON_ME, WAITING_ON_ME_INTENT],
   [/^.*\bon\s+my\s+plate\b.*$/i, 'list tickets'],
+  [/^\s*(?:(?:this|it)(?:['’]s|\s+is)\s+)?(?:urgent|critical|p[0-4]|(?:top|high|low)\s+priority)[\s.!]*$/i, 'update ticket priority'],
+  [/\b(?:split|break)(?:ing)?\b(?=.*\b(?:sub-?tasks?|child\s+(?:ticket|card|task|issue)s?)\b)/gi, 'create'],
+  [/^\s*(?:(?:read|open|show|see|search|find|look|check)\b(?!.*\b(?:ticket|card|task|issue)s?\b).*)?\bhelp\s+(?:docs?|documentation|guides?|articles?|cent(?:er|re))\b/i, 'search help'],
+  [/\bsign(?:ing)?[\s-]?off\s+on\b/gi, 'approve'],
+  [/\bsign[\s-]?off\b/gi, 'approval'],
   [/^\s*(?:who\s+am\s+i\b|(?:which|what)\s+(?:account|user)\s+am\s+i\b).*$/i, 'whoami'],
   [/\bhow\s+(?:many\s+(?:hours|minutes)|much\s+time|long)\b(?=.*\b(?:log|logged|track|tracked|record|recorded)\b).*$/i, 'report time'],
   [/\b(?:(?:undo|reverse|revert)\s+(?:(?:a|the|this|that|my|our|last)\s+)*(?:delet(?:e|ing|ion)|trash(?:ing)?|remov(?:e|ing|al))(?:\s+of)?|undelete|untrash)(?:\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:ticket|card|task|issue)s?\b|[\s.!?]*$)/gi, 'update ticket status'],
@@ -92,7 +99,7 @@ const PHRASE_INTENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^\s*(?:answer|reply|respond)\b(?=.*\b(?:who|that)\s+(?:messaged|wrote|pinged)\b|.*\bin\s+(?:the\s+)?chat\b)(?!.*\b(?:ticket|card|task|issue|comment)s?\b).*$/i, 'reply in chat'],
   [/\bre(?:send|deliver|try)\b/gi, 'replay'],
   [/\b(?:catch|bring|get)\s+(?:me|us)\s+up\b(?:\s+to\s+(?:speed|date)\b)?/gi, 'missed'],
-  [/\b(?:make|mark|set|flag)\s+(?:(?:(?:a|an|the|this|that|these|those|my|our)\s+)?(?:(?:ticket|card|task|issue)s?|[a-z]\w*-\d+)|this|that|it)\s+(?:as\s+|to\s+)?(?:(?:more|very)\s+)?(?:urgent|critical|important|(?:top|high|low)\s+priority)\b/gi, 'update ticket priority'],
+  [/\b(?:make|mark|set|flag)\s+(?:(?:(?:a|an|the|this|that|these|those|my|our)\s+)?(?:(?:ticket|card|task|issue)s?|[a-z]\w*-\d+)|this|that|it)\s+(?:as\s+|to\s+)?(?:(?:more|very)\s+)?(?:urgent|critical|important|p[0-4]|(?:top|high|low)\s+priority)\b/gi, 'update ticket priority'],
   [/\b(?:remove|delete|break|clear|cut|drop)\s+(?:(?:a|an|the|this|that)\s+)?(?:link|relation|relationship|connection|dependency)\s+between\b(?=.*\b(?:ticket|card|task|issue)s?\b)/gi, 'unlink'],
   [/\b(?:save|store|keep)\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:(?:comment|reply|note|message|description)\s+)?(?:as\s+(?:a\s+)?)?draft\b(?!\s+report)(?:\s+for\s+later\b)?/gi, 'create draft'],
   [/\b(?:post|publish|send)\s+(?:(?:a|the|this|that|my|our)\s+)?(?:(?:saved|comment|reply)\s+)*draft\b(?!\s+report)/gi, 'publish draft'],
@@ -116,6 +123,28 @@ const WAITING_ON_ME_GUIDANCE = 'Pass input { waiting_on: "me" }; the tickets com
 const RESTORE_DELETED_TICKET_GUIDANCE = 'No tool restores a deleted ticket. A person can restore it from Trash in the app within 30 days. hypertask_tasks restore only brings back an earlier description version.'
 const DECISIVE_SCORE_RATIO = 2
 
+const ASKING = String.raw`^\s*(?:(?:please|how\s+(?:do|can)\s+(?:i|we)|(?:can|could|would)\s+(?:i|we|you)|i\s+(?:want|need)\s+to|help\s+me)\s+)*`
+const NOT_ABOUT_A_RECORD = String.raw`(?!.*\b(?:ticket|(?<!credit\s)card|task|issue|board|project|page|doc|document|comment|label|tag|column|section|webhook|event|view|report|decision|draft|chat|skill|file|attachment|template|token|reminder|notification)s?\b)`
+const UNSUPPORTED_REQUESTS: ReadonlyArray<readonly [RegExp, string]> = [
+  [RESTORE_DELETED_TICKET, RESTORE_DELETED_TICKET_GUIDANCE],
+  [
+    new RegExp(String.raw`${ASKING}(?:(?:change|update|upgrade|downgrade|cancel|manage|switch|edit|view|see|show|check|get|find|list|download|pay|renew|stop|make|add|remove)\s+)?(?:(?:me|my|our|the|a|an|this|that|all|current|next|latest|last|past|monthly|annual|yearly|team|workspace|company|account|hypertask)\s+)*(?:billing|subscriptions?|invoices?|payments?|credit\s+cards?)\b${NOT_ABOUT_A_RECORD}`, 'i'),
+    'No tool reads or changes billing, plans, invoices or payments. A person can manage them in the app under Settings, Billing.',
+  ],
+  [
+    new RegExp(String.raw`${ASKING}(?:send\s+(?:(?:a|an|the|this|that|my|our|new)\s+)*(?:(?:customer|client)s?\s+(?:an?\s+)?)?e-?mails?|e-?mail\s+(?:(?:a|an|the|my|our|this|that|all)\s+)*(?:customer|client|user|lead|contact|teammate|colleague|someone|somebody|people|person)s?)\b(?!.*\b(?:when|whenever|every\s+time|invit\w*|notifications?|alerts?|digest)\b)`, 'i'),
+    'No tool sends email. To write to people on a board, add a comment to the ticket with hypertask_comments add.',
+  ],
+  [
+    new RegExp(String.raw`${ASKING}(?:export\b.*\b(?:csv|excel|xlsx|spreadsheet)|download\b.*\b(?:as|to|into)\s+(?:an?\s+)?(?:csv|excel|xlsx|spreadsheet)|csv\s+export)\b`, 'i'),
+    'No tool exports to CSV or a spreadsheet. Read the rows with hypertask_tasks list and build the file from them.',
+  ],
+  [
+    new RegExp(String.raw`${ASKING}(?:delete|close|erase|deactivate|cancel|remove)\s+(?:(?:my|our|this|the|entire|whole|own|user|hypertask)\s+)*accounts?\b${NOT_ABOUT_A_RECORD}`, 'i'),
+    'No tool deletes an account. A person can delete their own in the app under Settings, General.',
+  ],
+]
+
 const STOP_WORDS = new Set(
   'a an the to for of in on onto over my me i we you us our they them and or with from by at as about into against until when whenever while once is are was were be been has have had it its one this that these those how do did does can could should will need want would like so just something please all any every everything manage hypertask'.split(' ')
 )
@@ -130,7 +159,7 @@ const SYNONYMS: Record<string, string> = {
   time: 'timer hour timesheet',
   inbox: 'notification alert',
   member: 'people person teammate colleague someone',
-  page: 'doc document wiki',
+  page: 'doc document documentation wiki guide runbook',
   webhook: 'hook callback',
   agent: 'bot assistant',
   filter: 'filtered filtering',
@@ -156,7 +185,7 @@ const ACTION_KEYWORDS: Record<string, Record<string, string>> = {
   hypertask_tasks: {
     list: 'overdue due filter queue plate assigned',
     get: 'detail who assigned assignee',
-    create: 'duplicate copy clone subtask',
+    create: 'duplicate copy clone subtask split breakdown',
     next: 'work tackle focus',
     update: 'priority due schedule reschedule title description status label estimate size rename name complete close reopen done finish finished',
     move: 'section transfer shift drag push',
@@ -195,9 +224,9 @@ const ACTION_KEYWORDS: Record<string, Record<string, string>> = {
     connections: 'list account oauth',
     features: 'list flag',
   },
-  hypertask_pages: { search: 'look', versions: 'history list', restore: 'version previous undo revert' },
+  hypertask_pages: { search: 'look onboarding', versions: 'history list', restore: 'version previous undo revert' },
   hypertask_reports: { velocity: 'speed metric fast pace throughput shipping' },
-  hypertask_search: { help: 'doc article', semantic: 'rag', related: 'similar duplicate' },
+  hypertask_search: { help: 'article', semantic: 'rag', related: 'similar duplicate' },
   hypertask_time: { start: 'track begin', stop: 'finish end', pause: 'break hold', resume: 'continue carry back', log: 'track minute create', report: 'summary total long work spent spend', running: 'list active current ticking' },
   hypertask_tokens: { mint: 'create' },
   hypertask_drafts: { publish: 'saved send' },
@@ -227,7 +256,7 @@ function searchTokens(text: string): Set<string> {
   )
 }
 
-type ToolIndex = { tool: PortableTool; name: Set<string>; schema: SchemaNode; actions: Map<string, ActionIndex>; whole?: ActionIndex; description: Set<string>; tokens: Set<string> }
+type ToolIndex = { tool: SearchableTool; name: Set<string>; schema: SchemaNode; actions: Map<string, ActionIndex>; whole?: ActionIndex; description: Set<string>; tokens: Set<string> }
 type ActionIndex = { schema: SchemaNode; name: Set<string>; keywords: Set<string>; parameters: Set<string>; parameterDescriptions: Set<string> }
 
 function actionSchemas(schema: SchemaNode): Map<string, SchemaNode> {
@@ -253,8 +282,8 @@ function indexFields(name: string, keywords: string, schema: SchemaNode): Action
   }
 }
 
-function indexTool(tool: PortableTool): ToolIndex {
-  const schema = (tool.inputSchema ?? jsonSchemaFor(tool.parameters)) as SchemaNode
+function indexTool(tool: SearchableTool): ToolIndex {
+  const schema = (tool.inputSchema ?? (tool.parameters ? jsonSchemaFor(tool.parameters) : {})) as SchemaNode
   const actions = new Map([...actionSchemas(schema)].map(([action, input]) =>
     [action, indexFields(action, ACTION_KEYWORDS[tool.name]?.[action] ?? '', input)] as const))
   const whole = actions.size ? undefined : indexFields('', TOOL_KEYWORDS[tool.name] ?? '', schema)
@@ -318,7 +347,15 @@ function withoutWeakRunnersUp(ranked: RankedTool[]): RankedTool[] {
   return top && second && top.score > 0 && top.score >= second.score * DECISIVE_SCORE_RATIO ? [top] : ranked
 }
 
-function rankTools(tools: readonly PortableTool[], query: string, limit: number): RankedTool[] {
+export function isActionTool(name: string): boolean {
+  return Object.hasOwn(ACTION_KEYWORDS, name)
+}
+
+export function unsupportedRequestGuidance(query: string): string | undefined {
+  return UNSUPPORTED_REQUESTS.find(([pattern]) => pattern.test(query))?.[1]
+}
+
+export function rankTools(tools: readonly SearchableTool[], query: string, limit: number): RankedTool[] {
   const asked = query.replace(NEGATED_DESTRUCTION, ' ')
   const words = query.trim().toLowerCase().split(/\s+/)
   const named = tools.filter((tool) => words.includes(tool.name))
@@ -427,7 +464,8 @@ export function buildCodeActionIndex(): string {
 }
 
 export function searchCodeCatalog(tools: readonly PortableTool[], query: string, limit: number): CodeSearchPayload {
-  if (RESTORE_DELETED_TICKET.test(query)) return { tools: [], guidance: RESTORE_DELETED_TICKET_GUIDANCE }
+  const unsupported = unsupportedRequestGuidance(query)
+  if (unsupported) return { tools: [], guidance: unsupported }
   const ranked = rankTools(tools, query, limit)
   if (!ranked.length) return { tools: [], guidance: NO_MATCH_GUIDANCE }
   const hint = WAITING_ON_ME.test(query) && ranked[0].tool.name === 'hypertask_inbox' ? [WAITING_ON_ME_GUIDANCE] : []

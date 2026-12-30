@@ -48,7 +48,7 @@ test('protected-resource metadata advertises the allowed request origin and OAut
       resource: 'https://app.hypertask.ai/mcp', authorization_servers: ['https://app.hypertask.ai'],
       scopes_supported: ['mcp:full'], bearer_methods_supported: ['header'],
     })
-    const options = route.OPTIONS()
+    const options = await route.OPTIONS()
     assert.equal(options.status, 204)
     assert.equal(options.headers.get('Access-Control-Allow-Methods'), 'GET, OPTIONS')
     process.env.NEXT_PUBLIC_MCP_SERVER_URL = 'https://mcp.fixture.invalid/mcp'

@@ -51,6 +51,16 @@ test('the query tool refuses calls that are not a documented read', async () => 
   assert.deepEqual(state.dispatched, [])
 })
 
+test('a mistyped action names the closest real one and never points at the write tool', async () => {
+  const { data } = await run(QUERY, attemptAll([['hypertask_tasks', 'lst'], ['hypertask_tasks', 'LIST'], ['hypertask_tasks', 'constructor']]))
+  const [typo, wrongCase, unrelated] = data.result
+  assert.equal(typo, "Unknown action 'lst' on tasks. Did you mean 'list'?")
+  assert.equal(wrongCase, "Unknown action 'LIST' on tasks. Did you mean 'list'?")
+  assert.match(unrelated, /^Unknown action 'constructor' on tasks\. Its actions are .*\blist\b/)
+  for (const refusal of data.result) assert.doesNotMatch(refusal, /hypertask_code_execute/)
+  assert.deepEqual(state.dispatched, [])
+})
+
 test('the query tool dispatches every read action', async () => {
   const reads = pairs(true)
   for (const batch of chunks(reads)) assert.deepEqual((await run(QUERY, attemptAll(batch))).data.result, [])
