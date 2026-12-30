@@ -201,23 +201,30 @@ export const sendDataOnlyFcm = async (
 ) => {
   const deliveryErrors: unknown[] = [];
   const deliveredDeviceIds = new Set(deliveryOptions?.deliveredDeviceIds);
-  const link = `${process.env.NEXT_PUBLIC_BASEURL}/detail/project-${projectId}/${uniqueIndex}?commentId=comment-${comment.id}`;
-
-  const userPreferenceMap = await filterDevicesByPreferences({
-    devices,
-    creatorId,
-    commentId: comment.id,
-    isHyperAI: creatorId === parseInt(process.env.NEXT_PUBLIC_HYPERAI_ID || "332"),
-    type: "Comment",
-  });
-
   const candidateDevices = devices.filter(device =>
     device && device.userId !== creatorId && !deliveredDeviceIds.has(device.firebaseId)
   );
-  const allowedUserIds = new Set(await filterTaskReadersNow(
-    candidateDevices.map(device => device.userId),
-    comment.taskId,
-  ));
+  if (candidateDevices.length === 0) return;
+
+  const link = `${process.env.NEXT_PUBLIC_BASEURL}/detail/project-${projectId}/${uniqueIndex}?commentId=comment-${comment.id}`;
+
+  const [preferenceResult, readersResult] = await Promise.allSettled([
+    (async () => filterDevicesByPreferences({
+      devices: candidateDevices,
+      creatorId,
+      commentId: comment.id,
+      isHyperAI: creatorId === parseInt(process.env.NEXT_PUBLIC_HYPERAI_ID || "332"),
+      type: "Comment",
+    }))(),
+    (async () => filterTaskReadersNow(
+      candidateDevices.map(device => device.userId),
+      comment.taskId,
+    ))(),
+  ]);
+  if (preferenceResult.status === "rejected") throw preferenceResult.reason;
+  if (readersResult.status === "rejected") throw readersResult.reason;
+  const userPreferenceMap = preferenceResult.value;
+  const allowedUserIds = new Set(readersResult.value);
   const validDevices = candidateDevices.filter(device => allowedUserIds.has(device.userId));
 
   const commentPayload = fcmCommentPayload(comment, commentCreator);
@@ -295,6 +302,8 @@ const removeDeadDeviceToken = async (firebaseId: string) => {
 };
 
 export const sendDataNewCommentFCM = async(props:newCommentFCM) => {
+    if (props.devices.length === 0) return;
+
     const link = process.env.NEXT_PUBLIC_BASEURL + '/' + props.afterAppDomain
     
     const creatorId = props.creatorId;
@@ -304,37 +313,38 @@ export const sendDataNewCommentFCM = async(props:newCommentFCM) => {
         typeof props.type === "string" &&
         Object.hasOwn(fcmTypeToNotificationType, props.type);
 
-    let userPreferenceMap: Map<number, boolean> | null = null;
-    if (!props.skipPreferenceFilter) {
-        if (props.customPreferenceCheck !== undefined) {
-            userPreferenceMap = props.customPreferenceCheck;
-        } else if (creatorId !== undefined || isRecognizedType) {
-            try {
-                userPreferenceMap = await filterDevicesByPreferences({
-                    devices: props.devices,
-                    creatorId: creatorId ?? -1,
-                    commentId,
-                    isHyperAI: false,
-                    type: props.type,
-                });
-            } catch (error) {
-                console.log("🚀 ~ sendDataNewCommentFCM ~ preference filter error:", error);
-                userPreferenceMap = null;
-            }
+    const loadPreferences = async (): Promise<Map<number, boolean> | null> => {
+        if (props.skipPreferenceFilter) return null;
+        if (props.customPreferenceCheck !== undefined) return props.customPreferenceCheck;
+        if (creatorId === undefined && !isRecognizedType) return null;
+        try {
+            return await filterDevicesByPreferences({
+                devices: props.devices,
+                creatorId: creatorId ?? -1,
+                commentId,
+                isHyperAI: false,
+                type: props.type,
+            });
+        } catch (error) {
+            console.log("🚀 ~ sendDataNewCommentFCM ~ preference filter error:", error);
+            return null;
         }
-    }
-    
-    let readerIds: number[];
-    try {
-        readerIds = await filterTaskReadersNow(
+    };
+
+    const [preferenceResult, readersResult] = await Promise.allSettled([
+        loadPreferences(),
+        (async () => filterTaskReadersNow(
             props.devices.map(device => device.userId),
             props.taskId,
-        );
-    } catch (error) {
-        console.error("🚀 ~ sendDataNewCommentFCM ~ task access check failed, push skipped:", error);
+        ))(),
+    ]);
+    if (readersResult.status === "rejected") {
+        console.error("🚀 ~ sendDataNewCommentFCM ~ task access check failed, push skipped:", readersResult.reason);
         return;
     }
-    const allowedUserIds = new Set(readerIds);
+    if (preferenceResult.status === "rejected") throw preferenceResult.reason;
+    const userPreferenceMap = preferenceResult.value;
+    const allowedUserIds = new Set(readersResult.value);
     const validDevices = props.devices.filter(device => allowedUserIds.has(device.userId));
 
     for (const device of validDevices){
