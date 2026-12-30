@@ -29,8 +29,12 @@ export async function getTaskWithNestedSubtasks(taskId: number, visited = new Se
   visited.add(taskId);
   const task = await prisma.task.findUnique({
     where: { id: taskId },
+    omit: { description: true, descriptionJson: true },
     include: {
-      subTasks: { include: { subTasks: true } },
+      subTasks: {
+        omit: { description: true, descriptionJson: true },
+        include: { subTasks: { omit: { description: true, descriptionJson: true } } },
+      },
     },
     relationLoadStrategy: "join",
   });
@@ -500,11 +504,18 @@ export async function moveTaskToDifferentBoard(
   }
 
   const currentProjectId = taskToMove.projectId;
-  const { newProject, currentProject, section } = await getProjectData(
-    targetProjectId,
-    currentProjectId,
-    targetSectionId
-  );
+  const [projectDataResult, canWriteTargetResult] = await Promise.allSettled([
+    (async () => getProjectData(targetProjectId, currentProjectId, targetSectionId))(),
+    (async () => prisma.project.findFirst({
+      where: {
+        id: targetProjectId,
+        ...taskWriteAccessWhere(currentUser.id, agentId, teamScope),
+      },
+      select: { id: true },
+    }))(),
+  ]);
+  if (projectDataResult.status === "rejected") throw projectDataResult.reason;
+  const { newProject, currentProject, section } = projectDataResult.value;
 
   if (!newProject) {
     return { success: false, error: "Target project not found", statusCode: 404 };
@@ -512,13 +523,8 @@ export async function moveTaskToDifferentBoard(
   if (!section) {
     return { success: false, error: "Target section not found", statusCode: 404 };
   }
-  const canWriteTarget = await prisma.project.findFirst({
-    where: {
-      id: targetProjectId,
-      ...taskWriteAccessWhere(currentUser.id, agentId, teamScope),
-    },
-    select: { id: true },
-  });
+  if (canWriteTargetResult.status === "rejected") throw canWriteTargetResult.reason;
+  const canWriteTarget = canWriteTargetResult.value;
   if (!canWriteTarget || section.projectId !== targetProjectId) {
     return { success: false, error: "Target project not found", statusCode: 404 };
   }
