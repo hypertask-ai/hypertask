@@ -172,29 +172,42 @@ function relatedTicketCandidates(
   });
 }
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 export async function prepareTaskWriterRun(
   body: TaskWriterRequest,
   userId: UserId,
   agentId?: AgentId | null,
   teamScope?: AgentTokenTeamScope | null,
 ) {
+  if (body.existingTaskId != null && body.requestKind !== "compose-task") {
+    throw new AiFeatureDisabledError();
+  }
+  const loadTeamContext = async () => body.requestKind !== "auto-description"
+    ? getProjectTeamProviderContext(body.projectId as ProjectId, userId, agentId, teamScope)
+    : null;
+  const [targetRead, projectRead, teamContextRead] = await Promise.allSettled([
+    body.existingTaskId != null
+      ? prisma.task.findFirst({
+          relationLoadStrategy: "join",
+          where: { id: body.existingTaskId, projectId: body.projectId, status: "Normal", project: taskWriteAccessWhere(userId, agentId, teamScope) },
+          select: { title: true, description: true, description_: { select: { content: true } } },
+        })
+      : Promise.resolve(null),
+    prisma.project.findFirst({
+      where: { id: body.projectId, ...projectAccessWhere(userId, agentId, teamScope) },
+      select: { id: true },
+    }),
+    loadTeamContext(),
+  ]);
   if (body.existingTaskId != null) {
-    if (body.requestKind !== "compose-task") {
-      throw new AiFeatureDisabledError();
-    }
-    const target = await prisma.task.findFirst({
-      relationLoadStrategy: "join",
-      where: { id: body.existingTaskId, projectId: body.projectId, status: "Normal", project: taskWriteAccessWhere(userId, agentId, teamScope) },
-      include: { description_: { select: { content: true } } },
-    });
+    const target = settledValue(targetRead);
     if (!target || !isEmptyComposeTarget(target)) throw new ProjectAccessError();
   }
-
-  const project = await prisma.project.findFirst({
-    where: { id: body.projectId, ...projectAccessWhere(userId, agentId, teamScope) },
-    select: { id: true },
-  });
-  if (!project) throw new ProjectAccessError();
+  if (!settledValue(projectRead)) throw new ProjectAccessError();
 
   if (body.requestKind === "auto-description") {
     throw new AutoDescriptionSuggestionsDisabledError();
@@ -202,27 +215,11 @@ export async function prepareTaskWriterRun(
 
   const aiFeature =
     body.aiMode === "AiTaskWriter" ? "taskWriter" : "writeWithAi";
-  const teamContext = await getProjectTeamProviderContext(
-    body.projectId as ProjectId,
-    userId, agentId, teamScope
-  ) as { projectId: ProjectId | null; teamId: TeamId | null; settings: unknown };
+  const teamContext = settledValue(teamContextRead) as { projectId: ProjectId | null; teamId: TeamId | null; settings: unknown };
   if (!isAiFeatureEnabled(aiFeature, teamContext.settings)) {
     throw new AiFeatureDisabledError();
   }
 
-  const selected = await selectTaskWriterModel({
-    sourceSelected: body.sourceSelected,
-    modelSelected: body.modelSelected,
-    modelOptionId: body.modelOptionId,
-    byokProviderFlags: body.byokProviderFlags,
-    projectId: body.projectId as ProjectId,
-    userId,
-    feature: "task-writer",
-    aiFeature,
-    teamContext,
-    taskWriterAgentId: agentId,
-    teamScope,
-  });
   const loadBoardLabels = async () => {
     const enabled = body.aiMode === "AiTaskWriter";
     return enabled ? prisma.label.findMany({
@@ -248,7 +245,20 @@ export async function prepareTaskWriterRun(
     ]);
     return { boardFormatEnabled: enabled, taskTemplatesEnabled, customInstructions, customFieldDefinitions };
   };
-  const [boardLabels, { boardFormatEnabled, taskTemplatesEnabled, customInstructions, customFieldDefinitions }, skillResolution] = await Promise.all([
+  const [selectedRead, boardLabelsRead, boardFormatRead, skillResolutionRead] = await Promise.allSettled([
+    selectTaskWriterModel({
+      sourceSelected: body.sourceSelected,
+      modelSelected: body.modelSelected,
+      modelOptionId: body.modelOptionId,
+      byokProviderFlags: body.byokProviderFlags,
+      projectId: body.projectId as ProjectId,
+      userId,
+      feature: "task-writer",
+      aiFeature,
+      teamContext,
+      taskWriterAgentId: agentId,
+      teamScope,
+    }),
     loadBoardLabels(),
     loadBoardFormat(),
     resolveSkills(body.PROMPT, {
@@ -256,6 +266,10 @@ export async function prepareTaskWriterRun(
       projectId: body.projectId as ProjectId,
     }),
   ]);
+  const selected = settledValue(selectedRead);
+  const boardLabels = settledValue(boardLabelsRead);
+  const { boardFormatEnabled, taskTemplatesEnabled, customInstructions, customFieldDefinitions } = settledValue(boardFormatRead);
+  const skillResolution = settledValue(skillResolutionRead);
   const brainTools = boardLabels
     ? await import("@/lib/ai/taskWriterBrainLabels")
     : null;
