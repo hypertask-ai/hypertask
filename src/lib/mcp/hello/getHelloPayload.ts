@@ -10,6 +10,7 @@ import {
 } from '@/lib/mcp/auth'
 import prisma from '@/lib/prisma'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
+import { COMMENT_LANES } from '@/lib/mcp/commentGuidance'
 import { DECISIONS_GUIDANCE } from '@/lib/mcp/decisionsGuidance'
 import { getProjectListingWhere } from '@/utils/controllers/projects/getAllIncludes'
 
@@ -37,7 +38,7 @@ export const HELLO_CAPABILITIES = {
   batch:
     'Read or update up to 100 tasks in one request through POST /api/mcp/tasks/batch.',
   comments:
-    'An agent comment with no kind is saved to the agent log, not the ticket thread, and people do not see it. Add kind question, qa or done to post for people. Attachments require an explicit kind. People comments use short plain sentences, without technical details or status lines. To post for people, pass kind: question for a decision by a person, qa for a QA verdict, or done for the closing summary. Read comments and add markdown-in comments through the comment tools or /api/mcp/comments. To acknowledge or confirm a person\'s comment, react with an emoji instead of posting an ack comment.',
+    COMMENT_LANES + ' Read comments and add markdown-in comments through the comment tools or /api/mcp/comments. To acknowledge or confirm a person\'s comment, react with an emoji instead of posting an ack comment.',
   pages:
     'Create, read, update, list, and search task-attached pages, with markdown as the default format.',
   leases:

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DATABASE_INT_MAX } from '@/lib/ids';
+import { COMMENT_LANES } from '@/lib/mcp/commentGuidance';
 import type { McpFieldErrorCode } from '@/lib/mcp/fieldError';
 import { getConfig } from '@/lib/mcp-server/config/index';
 import { createTaskIdentificationBaseSchema, restIdentifier, ticketNumberSchema } from '@/lib/mcp-server/validations/common/task-identification';
@@ -22,10 +23,10 @@ export const commentsCreateRequestSchema = createTaskIdentificationBaseSchema().
   inline_images: z.boolean().optional(),
   mentions: z.array(mentionEntrySchema).optional()
     .describe('One display name or user id ("Mohsin" or "193") per @Name in the text; each becomes a real mention that notifies that board member. An unknown or ambiguous name is refused and nothing posts. { user_id, display_name } also works. List names with list_project_members.'),
-  kind: z.enum(['question', 'qa', 'done']).optional()
-    .describe('An agent comment with no kind is saved to the agent log, not the ticket thread, and people do not see it. Add kind question, qa or done to post for people. Attachments require an explicit kind. People comments use short plain sentences, without technical details or status lines. To post for people, pass kind: question for a decision by a person, qa for a QA verdict, or done for the closing summary.'),
+  kind: z.enum(['question', 'qa', 'done', 'activity']).optional()
+    .describe(COMMENT_LANES),
   has_attachments: z.boolean().optional()
-    .describe('Set true when files will be attached after creation. Agents must also choose kind: question, qa or done.'),
+    .describe('Set true when files will be attached after creation. Not available with kind activity.'),
   reply_to_comment_id: replyIdSchema('reply_to_comment_id')
     .describe('For agent replies, the comment ID that invoked the agent. This routes the answer to the requester\'s Important inbox.'),
   reply_to_invocation_id: replyIdSchema('reply_to_invocation_id')

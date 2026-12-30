@@ -46,8 +46,8 @@ test("each board keeps its ticket template and gains its own board link", async 
 test("hello capabilities explain hidden agent logs and human-facing kinds", () => {
   const mod = loadHello([board]);
   const { comments } = mod.HELLO_CAPABILITIES;
-  assert.match(comments, /^An agent comment with no kind is saved to the agent log/);
-  assert.match(comments, /Add kind question, qa or done to post for people/);
+  assert.match(comments, /^A comment is visible to people on the ticket/);
+  assert.match(comments, /kind activity instead: it goes to the private agent log/);
   assert.match(comments, /question for a decision by a person/);
   assert.match(comments, /qa for a QA verdict/);
   assert.match(comments, /done for the closing summary/);

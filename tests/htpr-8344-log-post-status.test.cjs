@@ -4,7 +4,7 @@ const { setup } = require('./helpers/comment-routing.cjs')
 
 test('a post saved to the hidden agent log answers 202, not 201', async () => {
   const { post, calls } = setup()
-  const response = await post()
+  const response = await post({ kind: 'activity' })
   assert.equal(response.body.routedTo, 'log')
   assert.equal(response.status, 202)
   assert.equal(response.body.visibleToPeople, false)
@@ -23,7 +23,7 @@ test('a people comment still answers 201', async () => {
 
 test('a dry run still answers 200 and names the route it would take', async () => {
   const { post } = setup()
-  const response = await post({ dry_run: true })
+  const response = await post({ kind: 'activity', dry_run: true })
   assert.equal(response.status, 200)
   assert.equal(response.body.would.routedTo, 'log')
 })

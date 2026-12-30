@@ -2,7 +2,7 @@ import type { AgentId, UserId } from '@/lib/ids'
 import type { AttachmentFileInput } from '@/lib/mcp-server/validations/attachment.validation'
 import type { McpAgentSummary } from '@/lib/mcp/agents'
 import type { RawMentionInput } from '@/utils/controllers/comments/resolveMentionInputs'
-import type { CommentKind } from './agentChatterRouting'
+import type { CommentPostKind } from './agentChatterRouting'
 import type { AgentLogReceipt } from './agentLog'
 
 export interface McpMentionInput {
@@ -13,7 +13,7 @@ export interface McpMentionInput {
 
 export interface AddCommentRequest {
   dry_run?: boolean
-  kind?: CommentKind
+  kind?: CommentPostKind
   task_id?: number
   ticket_number?: string
   unique_index?: number

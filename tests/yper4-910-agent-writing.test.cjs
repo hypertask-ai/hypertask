@@ -78,20 +78,18 @@ test('real comment POST leaves human text unrestricted', async () => {
 })
 
 for (const body of [{}, { reply_to_comment_id: 12 }, { reply_to_invocation_id: 12 }, { mentions: [{ user_id: 6, display_name: 'Owner' }] }]) {
-  test(`untyped notes remain hidden despite old exceptions: ${JSON.stringify(body)}`, async () => {
+  test(`untyped status lines are refused, never hidden: ${JSON.stringify(body)}`, async () => {
     const h = setup({ flag: false })
     const response = await h.post({ ...body, text: `<p>Next: ${long}</p>` })
-    assert.equal(response.status, 202)
-    assert.equal(response.body.routedTo, 'log')
-    assert.equal(response.body.visibleToPeople, false)
-    assert.equal(h.calls.comments.length + h.calls.broadcasts.length, 0)
-    assert.equal(h.calls.activities.length, 1)
+    assert.equal(response.status, 400)
+    assert.match(response.body.error, /kind "activity"/)
+    assert.equal(h.calls.comments.length + h.calls.broadcasts.length + h.calls.activities.length, 0)
   })
 }
 
-test('without kind, agent progress stays in the log', async () => {
+test('kind activity keeps agent progress in the log', async () => {
   const h = setup()
-  const response = await h.post({ text: 'Next: release checks.' })
+  const response = await h.post({ kind: 'activity', text: 'Next: release checks.' })
   assert.equal(response.status, 202)
   assert.equal(response.body.routedTo, 'log')
   assert.equal(h.calls.comments.length + h.calls.broadcasts.length, 0)
@@ -100,7 +98,7 @@ test('without kind, agent progress stays in the log', async () => {
 for (const options of [{ noRun: true }, { noActivity: true }]) {
   test(`unavailable agent log never leaks a note to people: ${JSON.stringify(options)}`, async () => {
     const h = setup(options)
-    const response = await h.post({ text: 'Next: release checks.' })
+    const response = await h.post({ kind: 'activity', text: 'Next: release checks.' })
     assert.equal(response.status, 503)
     assert.equal(response.body.success, false)
     assert.equal(h.calls.comments.length + h.calls.broadcasts.length, 0)
@@ -108,13 +106,13 @@ for (const options of [{ noRun: true }, { noActivity: true }]) {
 }
 
 for (const body of [{ has_attachments: true }, { images: ['https://example.com/image.png'] }]) {
-  test(`untyped files require an explicit people kind before writes: ${JSON.stringify(body)}`, async () => {
+  test(`files are refused with kind activity and post without a kind: ${JSON.stringify(body)}`, async () => {
     const h = setup()
-    const response = await h.post(body)
+    const response = await h.post({ ...body, kind: 'activity' })
     assert.equal(response.status, 400)
     assert.equal(response.body.field, 'kind')
     assert.equal(h.calls.comments.length + h.calls.activities.length + h.calls.runs.length, 0)
-    assert.equal((await h.post({ ...body, kind: 'qa', text: 'Proof attached.' })).status, 201)
+    assert.equal((await h.post({ ...body, text: 'Proof attached.' })).status, 201)
   })
 }
 
@@ -199,9 +197,9 @@ test('task update permits preserved legacy lines and short agent changes', async
 test('failed logging releases the idempotency claim so the same request can recover', async () => {
   const options = { noActivity: true }
   const h = setup(options)
-  assert.equal((await h.post({ text: 'Next: release checks.' }, 'recoverable-note')).status, 503)
+  assert.equal((await h.post({ kind: 'activity', text: 'Next: release checks.' }, 'recoverable-note')).status, 503)
   options.noActivity = false
-  const recovered = await h.post({ text: 'Next: release checks.' }, 'recoverable-note')
+  const recovered = await h.post({ kind: 'activity', text: 'Next: release checks.' }, 'recoverable-note')
   assert.equal(recovered.status, 202)
   assert.equal(recovered.body.routedTo, 'log')
   assert.equal(h.calls.comments.length, 0)
@@ -209,9 +207,9 @@ test('failed logging releases the idempotency claim so the same request can reco
 })
 
 
-test('untyped embedded images stay in the hidden agent log without losing their source', async () => {
+test('embedded images in an activity stay in the hidden agent log without losing their source', async () => {
   const h = setup({ formattedText: '<p>Evidence</p><img src="https://example.com/proof.png">' })
-  const response = await h.post()
+  const response = await h.post({ kind: 'activity' })
   assert.equal(response.status, 202)
   assert.equal(response.body.routedTo, 'log')
   assert.equal(response.body.visibleToPeople, false)

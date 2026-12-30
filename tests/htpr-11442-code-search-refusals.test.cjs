@@ -15,6 +15,7 @@ const { MCP_TOOLS } = load('src/lib/mcp-server/tools/index.ts')
 const { resolvePortableTools } = load('src/lib/mcp-server/listQueryContract.ts')
 const { CALLER_CATALOG_OPTIONS, selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
 const { searchCodeCatalog } = load('src/lib/mcp-server/code-search.ts')
+const { searchToolCatalog } = load('src/lib/mcp-server/deferred-tools.ts')
 
 const catalogFor = (caller) => selectMcpTools(resolvePortableTools(MCP_TOOLS), true, caller, CALLER_CATALOG_OPTIONS).filter((tool) => !tool.hidden)
 const person = catalogFor({})
@@ -25,6 +26,18 @@ function assertRoute(catalog, query, tool, action) {
   const [top] = searchCodeCatalog(catalog, query, 5).tools
   assert.deepEqual([top?.name, top?.matchedActions[0]], [`hypertask_${tool}`, action], query)
 }
+
+test('agent progress routes to the agent log lane and replies stay comments', () => {
+  for (const catalog of [person, agent]) {
+    for (const query of ['log progress on ticket', 'log agent progress', 'record claim', 'record agent handoff', 'post handoff note', 'save branch status']) {
+      assertRoute(catalog, query, 'comments', 'add')
+      assert.match(searchCodeCatalog(catalog, query, 5).guidance, /kind: "activity"/)
+      assert.equal(searchToolCatalog(catalog, query)[0].name, 'hypertask_comments')
+    }
+    assertRoute(catalog, 'reply to user on ticket', 'comments', 'add')
+    assert.doesNotMatch(searchCodeCatalog(catalog, 'reply to user on ticket', 5).guidance ?? '', /activity/)
+  }
+})
 
 function assertRefused(catalog, query, reason) {
   const { tools, guidance } = searchCodeCatalog(catalog, query, 5)
