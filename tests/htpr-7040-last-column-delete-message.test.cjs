@@ -33,7 +33,7 @@ function serverFixture() {
     "@/lib/prisma": { default: {
       section: { findFirst: async ({ where }) => where.id?.not ? null : section },
       project: { findFirst: async () => ({ id: 15 }) },
-      task: { count: async () => cards.length },
+      task: { findFirst: async () => cards[0] ?? null },
     } },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({ ownerId: 985 }) },
     "@/utils/controllers/notifications/agentFirstTaskEmail": {},

@@ -34,10 +34,11 @@ export async function cancelInboxReminderRevisionJob(reminder: IReminder | null 
 }
 
 export async function cancelLegacyInboxReminderJobIfSafe(userId: number, taskId: number) {
-  const otherActiveOwners = await prisma.reminder.count({
+  const otherActiveReminder = await prisma.reminder.findFirst({
     where: { taskId, status: "Normal", userId: { not: userId } },
+    select: { id: true },
   });
-  if (otherActiveOwners > 0) return false;
+  if (otherActiveReminder) return false;
   await cancelJobById(`notifications-for-task-${taskId}`, INBOX_QUEUE_PATH);
   return true;
 }

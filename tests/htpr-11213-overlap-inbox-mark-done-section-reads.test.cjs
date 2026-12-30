@@ -68,7 +68,7 @@ function sectionService(outcomes) {
         findFirst: ({ where }) => gated.query(where.id === undefined ? "last" : where.id.not ? "fallback" : "target")(),
         findMany: gated.query("ordered"),
       },
-      task: { count: async () => 1 },
+      task: { findFirst: async () => ({ id: 1 }) },
       $transaction: async (work) => work({ section: { create: async ({ data }) => data } }),
     } },
     "@/utils/controllers/notifications/agentFirstTaskEmail": {},

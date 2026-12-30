@@ -155,7 +155,7 @@ test("priority and estimate updates join the current value and report a missing 
   assert.deepEqual(await applyPriorityUpdate(7, "High", 42, { id: 42 }), missing);
   assert.deepEqual(await applyEstimateUpdate(7, 2, 42, { id: 42 }), missing);
   assert.deepEqual(queries, [
-    { where: { id: 7 }, relationLoadStrategy: "join", include: { priority: true } },
-    { where: { id: 7 }, relationLoadStrategy: "join", include: { estimate: true } },
+    { where: { id: 7 }, relationLoadStrategy: "join", select: { projectId: true, sectionId: true, priority: true } },
+    { where: { id: 7 }, relationLoadStrategy: "join", select: { projectId: true, sectionId: true, estimate: true } },
   ]);
 });
