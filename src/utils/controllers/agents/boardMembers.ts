@@ -171,7 +171,7 @@ async function addAgentToBoardTransaction(
     return { ok: false, status: 404, message: "Project not found" };
   }
 
-  const hasHumanAccess =
+  const readHumanAccess = async () =>
     project.ownerId === requestingUserId ||
     (await database.member.findFirst({
       where: {
@@ -179,17 +179,10 @@ async function addAgentToBoardTransaction(
         userId: requestingUserId,
         agentId: null,
       },
+      select: { id: true },
     })) != null;
 
-  if (!hasHumanAccess) {
-    return {
-      ok: false,
-      status: 403,
-      message: "You do not have permission to add agents to this board",
-    };
-  }
-
-  const agent = await database.agent.findFirst({
+  const readAgent = async () => database.agent.findFirst({
     where: {
       id: agentId,
       userId: requestingUserId,
@@ -213,6 +206,18 @@ async function addAgentToBoardTransaction(
       },
     },
   });
+  const [accessResult, agentResult] = await Promise.allSettled([readHumanAccess(), readAgent()]);
+  if (accessResult.status === "rejected") throw accessResult.reason;
+  if (!accessResult.value) {
+    return {
+      ok: false,
+      status: 403,
+      message: "You do not have permission to add agents to this board",
+    };
+  }
+
+  if (agentResult.status === "rejected") throw agentResult.reason;
+  const agent = agentResult.value;
   if (!agent) {
     return {
       ok: false,
@@ -249,31 +254,36 @@ async function addAgentToBoardTransaction(
   ) {
     return { ok: false, status: 403, message: "This agent belongs to another team" };
   }
-  if (enabled || agent.crossTeamAccessGranted) {
-    const ownerTeamBoard = await database.project.findFirst({
-      where: { id: projectId, status: "Normal", team: ownerTeamWhere(requestingUserId as UserId) },
-      select: { id: true },
-    });
-    if (!ownerTeamBoard || agent.archivedAt) {
-      return { ok: false, status: 403, message: "You do not have permission to add this agent to this team" };
-    }
+  const needsOwnerTeamBoard = enabled || agent.crossTeamAccessGranted;
+  const [ownerTeamBoardResult, existingResult] = await Promise.allSettled([
+    needsOwnerTeamBoard
+      ? (async () => database.project.findFirst({
+          where: { id: projectId, status: "Normal", team: ownerTeamWhere(requestingUserId as UserId) },
+          select: { id: true },
+        }))()
+      : Promise.resolve(null),
+    selfJoin
+      ? (async () => database.member.findFirst({
+          where: { projectId, agentId },
+          include: { agent: { select: publicAgentSelect }, user: true },
+        }))()
+      : (async () => database.member.findFirst({
+          where: { projectId, agentId },
+          select: { id: true },
+        }))(),
+  ]);
+  if (ownerTeamBoardResult.status === "rejected") throw ownerTeamBoardResult.reason;
+  if (needsOwnerTeamBoard && (!ownerTeamBoardResult.value || agent.archivedAt)) {
+    return { ok: false, status: 403, message: "You do not have permission to add this agent to this team" };
   }
-
+  if (existingResult.status === "rejected") throw existingResult.reason;
   if (selfJoin) {
-    const existing = await database.member.findFirst({
-      where: { projectId, agentId },
-      include: { agent: { select: publicAgentSelect }, user: true },
-    });
+    const existing = existingResult.value as BoardAgentMemberRow | null;
     if (existing?.agent) {
-      return { ok: true, member: existing as BoardAgentMemberRow };
+      return { ok: true, member: existing };
     }
-  } else {
-    const existing = await database.member.findFirst({
-      where: { projectId, agentId },
-    });
-    if (existing) {
-      return { ok: false, status: 400, message: "Agent is already on this board" };
-    }
+  } else if (existingResult.value) {
+    return { ok: false, status: 400, message: "Agent is already on this board" };
   }
 
   if (actingAgentId) {
@@ -282,27 +292,26 @@ async function addAgentToBoardTransaction(
   const expandsTeams = homeTeamId !== project.teamId || !belongsToTargetTeam;
   const markExpanded = !agent.crossTeamHomeTeamId && expandsTeams;
   const grantCrossTeamAccess = enabled && expandsTeams && !agent.crossTeamAccessGranted;
-  if (!agent.boardHomeTeamId || markExpanded || grantCrossTeamAccess) {
-    await database.agent.update({
-      where: { id: agent.id },
-      data: {
-        ...(!agent.boardHomeTeamId ? { boardHomeTeamId: homeTeamId } : {}),
-        ...(markExpanded ? { crossTeamHomeTeamId: homeTeamId } : {}),
-        ...(grantCrossTeamAccess ? { crossTeamAccessGranted: true } : {}),
-      },
-    });
-  }
-  const member = await database.member.create({
-    data: {
-      projectId,
-      userId: agent.userId,
-      agentId: agent.id,
-    },
-    include: {
-      agent: { select: publicAgentSelect },
-      user: true,
-    },
-  });
+  const needsAgentUpdate = !agent.boardHomeTeamId || markExpanded || grantCrossTeamAccess;
+  const [agentUpdateResult, memberResult] = await Promise.allSettled([
+    needsAgentUpdate
+      ? (async () => database.agent.update({
+          where: { id: agent.id },
+          data: {
+            ...(!agent.boardHomeTeamId ? { boardHomeTeamId: homeTeamId } : {}),
+            ...(markExpanded ? { crossTeamHomeTeamId: homeTeamId } : {}),
+            ...(grantCrossTeamAccess ? { crossTeamAccessGranted: true } : {}),
+          },
+        }))()
+      : Promise.resolve(null),
+    (async () => database.member.create({
+      data: { projectId, userId: agent.userId, agentId: agent.id },
+      include: { agent: { select: publicAgentSelect }, user: true },
+    }))(),
+  ]);
+  if (agentUpdateResult.status === "rejected") throw agentUpdateResult.reason;
+  if (memberResult.status === "rejected") throw memberResult.reason;
+  const member = memberResult.value;
 
   if (!member.agent) {
     return { ok: false, status: 500, message: "Failed to add agent to board" };
