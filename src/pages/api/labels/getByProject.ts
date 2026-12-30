@@ -28,6 +28,7 @@ async function handler(
 
 
   const labels = await prisma.label.findMany({
+    relationLoadStrategy: "join",
     where: {
       projectId: id,
     },

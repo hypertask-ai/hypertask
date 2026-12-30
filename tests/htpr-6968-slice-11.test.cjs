@@ -87,7 +87,7 @@ function fixture(endpoint, scenario = {}) {
       deleteMany: async args => { step("mute-delete", args); state.mute = null; return { count: 1 }; },
     },
     notification: {
-      findMany: async args => { step("inbox-read", args); return scenario.noRows ? [] : [{ id: 20, taskId: 42, status: "Archive" }, { id: 19, taskId: 43, status: "Archive" }]; },
+      findMany: async args => { step("inbox-read", { ...args, relationLoadStrategy: undefined }); return scenario.noRows ? [] : [{ id: 20, taskId: 42, status: "Archive" }, { id: 19, taskId: 43, status: "Archive" }]; },
       groupBy: async args => { step("inbox-pairs", args); return scenario.noPairs ? [] : [{ type: "Comment", taskId: 42 }, { type: "Mention", taskId: 42 }, { type: "Comment", taskId: 43 }, { type: "Comment", taskId: null }, { type: "Comment", taskId: 44 }]; },
     },
     task: { findMany: async args => {
