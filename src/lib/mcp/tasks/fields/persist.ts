@@ -143,7 +143,10 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
 
     console.log('[MCP Update Task] Tasks updated successfully:', updatedTaskIds)
 
-    await broadcastTaskUpdates(updatedTasks, user.id)
+    const [, sessionAgent] = await Promise.all([
+        broadcastTaskUpdates(updatedTasks, user.id),
+        getMcpSessionAgentSummary(ctx.agentId, user.id),
+    ])
 
     const mappedTasks = updatedTasks.map((task) => mapTaskToDetail(task, user.id as UserId))
     
@@ -152,8 +155,6 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
         message += ` (${failedTasks.length} task(s) failed)`
     }
     
-    const sessionAgent = await getMcpSessionAgentSummary(ctx.agentId, user.id);
-
     const partialPlanFailure = failedTasks.find(isPlanLimitReachedError)
     if (isPlanLimitReachedError(partialPlanFailure)) {
         const refusal = planLimitResponse(partialPlanFailure)
