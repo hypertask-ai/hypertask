@@ -104,11 +104,20 @@ export async function POST(request: NextRequest) {
     if (!parsedDecision.success) return firstIssueError(parsedDecision.error)
     const { question, options } = parsedDecision.data
 
-    const task = await findTaskByIdentifier(
-      ctx.user,
-      identifier,
-      ctx.agentId, undefined, ctx.teamScope
-    )
+    const [taskResult, currentUserResult, writingResult] = await Promise.allSettled([
+      (async () => findTaskByIdentifier(ctx.user, identifier, ctx.agentId, undefined, ctx.teamScope))(),
+      (async () => prisma.user.findUnique({
+        where: { id: ctx.user.id },
+        select: { id: true, email: true, displayName: true, photoURL: true },
+      }))(),
+      (async () => {
+        const text = decisionCommentHtml(question, options)
+        await enforceAgentWriting(ctx.user.id, ctx.agentId, { text })
+        return text
+      })(),
+    ])
+    if (taskResult.status === 'rejected') throw taskResult.reason
+    const task = taskResult.value
     if (!task) {
       return NextResponse.json(
         { success: false, error: 'Task not found or access denied' },
@@ -116,13 +125,11 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const [taskOwner, currentUser] = await Promise.all([
+    const [taskOwner] = await Promise.all([
       prisma.task.findUnique({ where: { id: task.id, ...(ctx.teamScope != null ? { project: projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope) } : {}) }, select: { userId: true } }),
-      prisma.user.findUnique({
-        where: { id: ctx.user.id },
-        select: { id: true, email: true, displayName: true, photoURL: true },
-      }),
     ])
+    if (currentUserResult.status === 'rejected') throw currentUserResult.reason
+    const currentUser = currentUserResult.value
     if (!taskOwner || !currentUser) {
       return NextResponse.json(
         { success: false, error: 'Task not found or access denied' },
@@ -130,8 +137,8 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const commentText = decisionCommentHtml(question, options)
-    await enforceAgentWriting(ctx.user.id, ctx.agentId, { text: commentText })
+    if (writingResult.status === 'rejected') throw writingResult.reason
+    const commentText = writingResult.value
 
     return await withIdempotentResponse(
       { request, operation: 'create_decision', ctx, projectId: task.projectId, requestBody: body },

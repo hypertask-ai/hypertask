@@ -114,36 +114,40 @@ export async function POST(request: NextRequest) {
       await lockAgentMutationFence(tx, task.id as TaskId);
       await lockTaskTeamScope(tx, task.id as TaskId, ctx.user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope);
 
-      const liveTask = await tx.task.findUnique({
-        where: { id: task.id },
-        select: { status: true },
-      });
+      const [liveTaskResult, preconditionMetResult] = await Promise.allSettled([
+        (async () => tx.task.findUnique({
+          where: { id: task.id },
+          select: { status: true },
+        }))(),
+        (async () => {
+          if (require_assignment) {
+            const assignments = await tx.assignees.findMany({
+              where: { taskId: task.id, agentId: { not: null } },
+              select: { agentId: true },
+            });
+            return assignments.some(({ agentId }) => agentId === ctx.agentId) &&
+              !assignments.some(({ agentId }) => agentId !== ctx.agentId);
+          }
+          if (require_unassigned) {
+            return !(await tx.assignees.findFirst({
+              where: { taskId: task.id },
+              select: { id: true },
+            }));
+          }
+          if (require_no_agent_assignment) {
+            return !(await tx.assignees.findFirst({
+              where: { taskId: task.id, agentId: { not: null } },
+              select: { id: true },
+            }));
+          }
+          return true;
+        })(),
+      ]);
+      if (liveTaskResult.status === 'rejected') throw liveTaskResult.reason;
+      const liveTask = liveTaskResult.value;
       if (!liveTask || liveTask.status === 'Deleted') return [];
-
-      if (require_assignment) {
-        const assignments = await tx.assignees.findMany({
-          where: { taskId: task.id, agentId: { not: null } },
-          select: { agentId: true },
-        });
-        if (
-          !assignments.some(({ agentId }) => agentId === ctx.agentId) ||
-          assignments.some(({ agentId }) => agentId !== ctx.agentId)
-        ) return [];
-      }
-      if (require_unassigned) {
-        const assignment = await tx.assignees.findFirst({
-          where: { taskId: task.id },
-          select: { id: true },
-        });
-        if (assignment) return [];
-      }
-      if (require_no_agent_assignment) {
-        const agentAssignment = await tx.assignees.findFirst({
-          where: { taskId: task.id, agentId: { not: null } },
-          select: { id: true },
-        });
-        if (agentAssignment) return [];
-      }
+      if (preconditionMetResult.status === 'rejected') throw preconditionMetResult.reason;
+      if (!preconditionMetResult.value) return [];
 
       return tx.$queryRaw<LeaseRow[]>`
         INSERT INTO "TaskLease" ("taskId", "holder", "agentId", "token", "expiresAt", "heartbeatAt")
