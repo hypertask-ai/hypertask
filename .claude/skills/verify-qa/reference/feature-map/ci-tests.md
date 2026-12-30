@@ -51,7 +51,8 @@ is no standalone summary shell file.
 - Pull requests publish untrusted cache contents.
 - A shard omits or repeats a planned test file.
 - `production-cli-parity` runs on non-draft PRs and on pushes, and `ci-tests` needs
-  it on PRs only. It checks the CLI binary the PR pins; `parity-contract-trusted`
+  it on PRs only. It checks the CLI binary the PR pins, and fails when the pins trail
+  live npm or the latest `hypertask-ai/cli` GitHub release; `parity-contract-trusted`
   checks the binary production pins, and `pstack-verifier` waits for that one directly.
 - Queue or cache differences masquerade as speedups.
 - A new `ci-checks` lane (for example `flag-stubs`, HTPR-10106) must also join the
