@@ -19,6 +19,7 @@ export async function spawnNextRecurrence(
   const task = await prisma.task.findUnique({
     relationLoadStrategy: "join",
     where: { id: taskId },
+    omit: { description: true, descriptionJson: true },
     include: {
       description_: { select: { content: true } },
       priority: { select: { priority_index: true } },
