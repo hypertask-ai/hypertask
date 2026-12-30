@@ -38,7 +38,10 @@ export const POST = taskWriteRoute({
         for (const task of candidates.sort((a, b) => a.id - b.id)) {
           await lockAgentMutationFence(tx, task.id as TaskId);
         }
-        const tasks = await tx.task.findMany({ where: { ...where, status: { in: ["Normal", "Archive"] } } });
+        const tasks = await tx.task.findMany({
+          where: { ...where, status: { in: ["Normal", "Archive"] } },
+          select: { id: true, status: true, dueDate: true, ticketNumber: true, title: true, recurrence: true, userId: true },
+        });
         const changed = tasks.filter((task) => task.status === "Normal");
         const changedIds = changed.map((task) => task.id);
         await tx.taskLease.deleteMany({ where: { taskId: { in: changedIds } } });
@@ -47,30 +50,41 @@ export const POST = taskWriteRoute({
           where: { ...where, id: { in: changedIds }, status: "Normal" },
           data: { status: "Archive", archivedAt: now, deletedAt: null, updatedAt: now, dueDate: null },
         });
-        await tx.task.updateMany({
-          where: { id: { in: changedIds }, NOT: { updatedByUserIds: { has: user.id } } },
-          data: { updatedByUserIds: { push: user.id } },
-        });
-        await tx.comment.createMany({ data: changed.map((task) => ({
-          taskId: task.id, text: "", activity: { type: "TaskArchive", data: {
-            fromUserId: user.id, fromUserDisplayName: user.displayName, fromUser: user, fromAgent: null, newStatus: "Archive",
-          } },
-        })) });
-        const deliveries = await Promise.all(changed.map(async (task) => {
-          const changes: WebhookTaskChanges = {
-            status: { from: task.status, to: "Archive" },
-            ...(task.dueDate ? { dueDate: { from: task.dueDate.toISOString(), to: null } } : {}),
-          };
-          const actor = { userId: user.id as UserId, agentId: null, displayName: user.displayName };
-          const [board, agent] = await Promise.all([
-            persistBoardWebhookEvent(tx, projectId as ProjectId, { event: "task.updated", data: {
-              task: { id: task.id, ticketNumber: task.ticketNumber, projectId, title: task.title } as WebhookTaskReference, changes, actor,
-            } }),
-            persistAgentTaskUpdatedWebhook(tx, { taskId: task.id as TaskId, actor, changes }),
-          ]);
-          return { board, agent };
-        }));
-        return { tasks, changed, deliveries };
+        const [editorResult, commentsResult, deliveriesResult] = await Promise.allSettled([
+          (async () => {
+            await tx.task.updateMany({
+              where: { id: { in: changedIds }, NOT: { updatedByUserIds: { has: user.id } } },
+              data: { updatedByUserIds: { push: user.id } },
+            });
+          })(),
+          (async () => {
+            await tx.comment.createMany({ data: changed.map((task) => ({
+              taskId: task.id, text: "", activity: { type: "TaskArchive", data: {
+                fromUserId: user.id, fromUserDisplayName: user.displayName, fromUser: user, fromAgent: null, newStatus: "Archive",
+              } },
+            })) });
+          })(),
+          (async () => {
+            return Promise.all(changed.map(async (task) => {
+              const changes: WebhookTaskChanges = {
+                status: { from: task.status, to: "Archive" },
+                ...(task.dueDate ? { dueDate: { from: task.dueDate.toISOString(), to: null } } : {}),
+              };
+              const actor = { userId: user.id as UserId, agentId: null, displayName: user.displayName };
+              const [board, agent] = await Promise.all([
+                persistBoardWebhookEvent(tx, projectId as ProjectId, { event: "task.updated", data: {
+                  task: { id: task.id, ticketNumber: task.ticketNumber, projectId, title: task.title } as WebhookTaskReference, changes, actor,
+                } }),
+                persistAgentTaskUpdatedWebhook(tx, { taskId: task.id as TaskId, actor, changes }),
+              ]);
+              return { board, agent };
+            }));
+          })(),
+        ]);
+        if (editorResult.status === "rejected") throw editorResult.reason;
+        if (commentsResult.status === "rejected") throw commentsResult.reason;
+        if (deliveriesResult.status === "rejected") throw deliveriesResult.reason;
+        return { tasks, changed, deliveries: deliveriesResult.value };
       }, { timeout: 30_000 });
       const archivedIds = result.tasks.map((task) => task.id);
       const archived = new Set(archivedIds);

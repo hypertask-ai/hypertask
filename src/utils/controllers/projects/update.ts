@@ -38,18 +38,28 @@ export async function changeProjectPrefix(
     });
     if (clash) throw new Error("Ticket prefix is already used by another board in this team");
     const previousPrefix = board.uniqueIdentifier?.toUpperCase();
-    if (previousPrefix && previousPrefix !== prefix) {
-      await tx.projectPrefixAlias.upsert({
-        where: { projectId_prefix: { projectId, prefix: previousPrefix } },
-        create: { projectId, prefix: previousPrefix },
-        update: {},
-      });
-    }
-    await tx.project.update({
-      where: { id: projectId, status: { not: "Deleted" }, AND: accessWhere },
-      data: { ...settings, uniqueIdentifier: prefix },
-    });
-    await tx.$executeRaw`UPDATE "Task" SET "ticketNumber" = ${prefix} || '-' || "uniqueIndex", "updatedAt" = CURRENT_TIMESTAMP WHERE "projectId" = ${projectId}`;
+    const [aliasResult, projectResult, tasksResult] = await Promise.allSettled([
+      (async () => {
+        if (!previousPrefix || previousPrefix === prefix) return;
+        await tx.projectPrefixAlias.upsert({
+          where: { projectId_prefix: { projectId, prefix: previousPrefix } },
+          create: { projectId, prefix: previousPrefix },
+          update: {},
+        });
+      })(),
+      (async () => {
+        await tx.project.update({
+          where: { id: projectId, status: { not: "Deleted" }, AND: accessWhere },
+          data: { ...settings, uniqueIdentifier: prefix },
+        });
+      })(),
+      (async () => {
+        await tx.$executeRaw`UPDATE "Task" SET "ticketNumber" = ${prefix} || '-' || "uniqueIndex", "updatedAt" = CURRENT_TIMESTAMP WHERE "projectId" = ${projectId}`;
+      })(),
+    ]);
+    if (aliasResult.status === "rejected") throw aliasResult.reason;
+    if (projectResult.status === "rejected") throw projectResult.reason;
+    if (tasksResult.status === "rejected") throw tasksResult.reason;
     return tx.project.findUnique({ where: { id: projectId }, include: { tasks: { select: { id: true } } }, relationLoadStrategy: "join" });
   });
   if (!project) return { status: 403, json: { message: "Not allowed to edit this board" } };
