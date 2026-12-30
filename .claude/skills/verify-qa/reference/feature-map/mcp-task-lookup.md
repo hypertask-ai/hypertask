@@ -7,7 +7,7 @@
 - `related-task-context` Related task context.
 - `indexed-ticket-lookup` A ticket-number lookup finds candidates with `lower(ticketNumber)` instead of a case-insensitive scan of every task, then returns the same ticket (`htpr-8977-indexed-ticket-lookup` retired ON).
 - `materialized-ticket-lookup` That candidate query is a materialized step, so the lower(ticketNumber) index is used before the database has statistics for it. The returned ticket does not change. `htpr-8977-materialized-ticket-lookup` is retired ON.
-- `strict-list-filters` List reads refuse a bad filter with a 400 that names the field, instead of a 500 or a silently ignored filter. The shared checks are in `src/lib/mcp/registry/list-params.ts`. On MCP `GET` routes, `src/lib/mcp/routeQuery.ts` refuses ticket, board, column, comment and attachment id filters that start as a number but are not an integer from 1 to 2147483647. The comment list and view list refuse a negative, half-numeric or oversized `offset`. Proof: `tests/htpr-11240-id-caps-and-error-masking.test.cjs`.
+- `strict-list-filters` List reads refuse a bad filter with a 400 that names the field, instead of a 500 or a silently ignored filter. The shared checks are in `src/lib/mcp/registry/list-params.ts`. On MCP `GET` routes, `src/lib/mcp/routeQuery.ts` refuses ticket, board, column, comment and attachment id filters that start as a number but are not an integer from 1 to 2147483647. The task list refuses a `limit` outside 1 to 100 instead of clamping it. The comment list and view list refuse a negative, half-numeric or oversized `offset`. Proof: `tests/htpr-11240-id-caps-and-error-masking.test.cjs`.
 
 ## How to get to it (user POV)
 
@@ -38,7 +38,7 @@ The equality lookup runs inside a materialized step first. Wildcard numbers stay
 
 ### Strict list filters
 
-With a QA bearer token, require 400 and the field name for `GET /api/mcp/tasks?project_id=999999999999`, the same route with `has_due_date=1`, `created_by=abc` or `sort_by=bogus`, `GET /api/mcp/projects?limit=abc`, and `GET /api/mcp/comments?task_id=<readable ticket>` with `limit=0` or `sort_order=bogus`. Repeat each route with valid or blank values and require 200. Local proof: `node --test tests/htpr-11093-strict-list-parsers.test.cjs`.
+With a QA bearer token, require 400 and the field name for `GET /api/mcp/tasks?project_id=999999999999`, the same route with `has_due_date=1`, `created_by=abc`, `sort_by=bogus` or `limit=101`, `GET /api/mcp/projects?limit=abc`, and `GET /api/mcp/comments?task_id=<readable ticket>` with `limit=0` or `sort_order=bogus`. Repeat each route with valid or blank values and require 200, except a blank task list `limit`, which is refused. The `detail` field repeats the specific `message`, never a bare `Validation error`. `hypertask_sections` `get` with `limit: 500` still succeeds and returns at most 100 tasks. Local proof: `node --test tests/htpr-11093-strict-list-parsers.test.cjs`.
 
 ### Unknown input field guidance
 
