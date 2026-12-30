@@ -133,15 +133,19 @@ export async function fanOutCommentNotifications(context: CommentFanoutContext) 
       agentRunCommentNotificationClaim.processingAt = renewedAt;
     };
 
-    await prepareCommentNotifications(context);
-
-    const recipientUserIds = await resolveCommentRecipientUserIds(dependencies, 
-      task,
-      creatorId,
-      ownerId,
-      agentId ?? null,
-      committedText,
-    );
+    const [prepareResult, recipientsResult] = await Promise.allSettled([
+      (async () => prepareCommentNotifications(context))(),
+      (async () => resolveCommentRecipientUserIds(dependencies,
+        task,
+        creatorId,
+        ownerId,
+        agentId ?? null,
+        committedText,
+      ))(),
+    ]);
+    if (prepareResult.status === "rejected") throw prepareResult.reason;
+    if (recipientsResult.status === "rejected") throw recipientsResult.reason;
+    const recipientUserIds = recipientsResult.value;
     if (resolvedDirectReplyUserId != null) {
       recipientUserIds.push(resolvedDirectReplyUserId);
     }
