@@ -84,7 +84,7 @@ test("a missing comment is looked up with a join and never reaches the AI", asyn
   assert.deepEqual(queries[0].where, { id: 44 });
 });
 
-test("a task that disappears after the owner lookup is read with a join and never reaches the AI", async () => {
+test("a missing task is looked up once with a join and never reaches the AI", async () => {
   const queries = [];
   let generations = 0;
   const { generateAndStoreTaskSummary } = loadModule("src/app/api/ai/_lib/taskSummaries.ts", {
@@ -98,7 +98,7 @@ test("a task that disappears after the owner lookup is read with a join and neve
         task: {
           findUnique: async (query) => {
             queries.push(query);
-            return queries.length === 1 ? { userId: 6 } : null;
+            return null;
           },
         },
       },
@@ -107,10 +107,10 @@ test("a task that disappears after the owner lookup is read with a join and neve
 
   assert.equal(await generateAndStoreTaskSummary(91), null);
   assert.equal(generations, 0);
-  assert.deepEqual(queries[0], { where: { id: 91 }, select: { userId: true } });
-  assert.equal(queries.length, 2);
-  assert.equal(queries[1].relationLoadStrategy, "join");
-  assert.deepEqual(queries[1].where, { id: 91 });
+  assert.equal(queries.length, 1);
+  assert.equal(queries[0].relationLoadStrategy, "join");
+  assert.deepEqual(queries[0].where, { id: 91 });
+  assert.equal(queries[0].select.userId, true);
 });
 
 test("chat on a requested board joins the board's team", async () => {

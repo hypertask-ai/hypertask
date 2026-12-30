@@ -48,7 +48,7 @@ test("createCommentService joins its task lookup", async () => {
 
 function relationDb() {
   const calls = { current: [], existing: [], create: [], update: [] };
-  let existing = null;
+  let existing = [];
   const db = {
     project: { findMany: async () => [{ id: 15 }] },
     task: {
@@ -61,7 +61,7 @@ function relationDb() {
       })),
     },
     taskRelations: {
-      findFirst: async (args) => { calls.existing.push(args); return existing; },
+      findMany: async (args) => { calls.existing.push(args); return existing; },
       create: async (args) => { calls.create.push(args); return { id: 9, ...args.data }; },
       update: async (args) => { calls.update.push(args); return { id: args.where.id, ...args.data }; },
     },
@@ -89,7 +89,7 @@ test("addRelatedTasks joins current task, relation writes, and slims relation lo
   assert.equal(Object.hasOwn(calls.existing[0], "include"), false);
   assert.equal(calls.create[0].relationLoadStrategy, "join");
 
-  setExisting({ id: 5, relationType: "RelatedTo", sourceTaskId: 2, targetTaskId: 1 });
+  setExisting([{ id: 5, relationType: "RelatedTo", sourceTaskId: 2, targetTaskId: 1 }]);
   assert.equal((await addRelatedTasks(relations(2), 1)).status, 200);
   assert.equal(calls.update[0].relationLoadStrategy, "join");
 });

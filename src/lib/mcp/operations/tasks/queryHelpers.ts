@@ -1,10 +1,10 @@
 import type { Prisma } from '@prisma/client'
 import { NextResponse } from 'next/server'
 
-import { PROBLEM_CONTENT_TYPE, problemFields } from '@/lib/api/problemDetails'
 import { DATABASE_INT_MAX, type TaskId } from '@/lib/ids'
-import { buildFieldError } from '@/lib/mcp/fieldError'
-import { parseUpdatedSince, projectRows, unknownProjectionFields } from '@/lib/mcp/listQuery'
+import { parseUpdatedSince, projectRows } from '@/lib/mcp/listQuery'
+import { parsePositiveInt32 } from '@/lib/mcp/parseInt32Id'
+import { rejectUnknownFields } from '@/lib/mcp/rejectUnknownFields'
 
 function attachmentDownloadHint(taskId: TaskId, attachmentId: number) {
   return `GET /api/mcp/tasks/attachments?task_id=${taskId}&attachment_id=${attachmentId} with the same bearer token. fileSource is not an agent download.`
@@ -63,15 +63,7 @@ function rejectUnknownTaskFields(
   knownFields: readonly string[],
   request: Request,
 ): NextResponse | null {
-  if (fields.length === 0) return null
-  const allowed = ['ticket', ...knownFields]
-  const unknown = unknownProjectionFields(fields, allowed)
-  if (unknown.length === 0) return null
-  const message = `fields must be a comma-separated subset of: ${allowed.join(', ')} (not known: ${unknown.join(', ')})`
-  return NextResponse.json(
-    { ...buildFieldError('invalid_field', 'fields', message, allowed), ...problemFields(400, message, request) },
-    { status: 400, headers: { 'Content-Type': PROBLEM_CONTENT_TYPE } },
-  )
+  return rejectUnknownFields(fields, ['ticket', ...knownFields], request)
 }
 
 function projectTaskRows<T extends { ticketNumber?: unknown }>(rows: T[], fields: string[]): T[] {
@@ -103,6 +95,18 @@ function parseNonNegativeIntegerParam(searchParams: URLSearchParams, name: strin
   }
 
   return { ok: true, value }
+}
+
+function parseTaskIdList(raw: string | null): { ok: true; value: number[] | null } | { ok: false; message: string } {
+  if (!raw) return { ok: true, value: null }
+  const parts = raw.split(',').filter((part) => part.trim() !== '')
+  const ids: number[] = []
+  for (const part of parts.length > 0 ? parts : [raw]) {
+    const parsed = parsePositiveInt32(part, 'task_id')
+    if (!parsed.ok) return parsed
+    if (parsed.value !== null) ids.push(parsed.value)
+  }
+  return { ok: true, value: ids }
 }
 
 function buildDueDateFilter(
@@ -169,6 +173,7 @@ export {
   findInvalidDateParam,
   parseNonNegativeIntegerParam,
   parsePositiveIntegerParam,
+  parseTaskIdList,
   projectTaskRows,
   rejectUnknownTaskFields,
   validationError,

@@ -5,16 +5,18 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 function loadProcessMentions(prisma) {
   return loadModule("src/utils/controllers/comments/processMentions.ts", {
     "@/lib/prisma": { default: prisma },
-    "@/lib/httpClient": {},
+    "@/lib/httpClient": { postJsonWithResponse: async () => {} },
     "@/lib/configs/taskDetail.config": { default: {} },
-    "@/lib/auth/session": {},
+    "@/lib/auth/session": { SESSION_COOKIE: "session", signSession: () => "signed" },
     "@/utils/helperFunctions/multiPages/multipages.functions": {
-      extractTipTapContent: () => ({ mentions: [], agentMentions: [] }),
+      extractTipTapContent: () => ({ mentions: ["7"], agentMentions: [] }),
       stripBlockquoteContent: (text) => text,
     },
-    "../notifications/sendMentionEmail": {},
+    "../notifications/sendMentionEmail": { sendMentionEmail: async () => true },
     "@/utils/controllers/projects/getProjectMembers": {},
-    "@/utils/controllers/followers/createFollowerService": {},
+    "@/utils/controllers/followers/createFollowerService": {
+      createFollowerService: async () => ({ status: 201 }),
+    },
   }).processMentionsFromCommentText;
 }
 

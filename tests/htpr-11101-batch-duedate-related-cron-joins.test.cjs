@@ -107,7 +107,7 @@ function relationHarness(targets) {
     project: { findMany: async () => [{ id: 15 }, { id: 16 }] },
     task: { findFirst: current.read, findMany: preload.read },
     taskRelations: {
-      findFirst: async () => null,
+      findMany: async () => [],
       create: async ({ data }) => {
         created.push(data);
         return { id: created.length, ...data };

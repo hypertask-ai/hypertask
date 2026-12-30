@@ -131,12 +131,6 @@ async function generateAndStoreTaskSummaryWithLease(
   options: { force?: boolean; agentId?: AgentId | null },
 ) {
   const staleMarker = await readTaskSummaryStaleMarker(taskId as TaskId);
-  const owner = await prisma.task.findUnique({
-    where: { id: taskId },
-    select: { userId: true },
-  });
-  if (!owner) return null;
-
   const task = await prisma.task.findUnique({
     relationLoadStrategy: "join",
     where: { id: taskId },

@@ -116,7 +116,7 @@ const text = (value = "OK") => [{ type: "text-delta", text: value }, { type: "fi
 const probe = (option = catalog.aiModelOptions[0], lane = "gateway", credential = KEY) =>
   canary.probeModelCanary(option, lane, credential, TEAM, new AbortController().signal);
 const rows = async () => (await canary.readModelCanaryStatus()).models;
-const request = (authorization) => ({ headers: new Headers(authorization ? { authorization } : {}) });
+const request = (authorization) => ({ headers: new Headers(authorization ? { authorization } : {}), nextUrl: new URL("http://localhost/api/mcp/ai/models/status") });
 
 test.beforeEach(() => {
   now = new NativeDate("2026-10-24T04:40:00Z").getTime();

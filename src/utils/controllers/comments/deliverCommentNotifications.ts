@@ -28,9 +28,11 @@ export async function deliverCommentNotifications(
       throw new Error("Run activity notification claim is missing");
     }
     if (!agentRunCommentNotificationState.commentFcmAttemptedAt) {
-      const devices = await prisma.subscribedDevices.findMany({
-        where: { userId: { in: userIds } },
-      });
+      const devices = userIds.length === 0
+        ? []
+        : await prisma.subscribedDevices.findMany({
+            where: { userId: { in: userIds } },
+          });
       await sendDataOnlyFcm(
         devices,
         commentCreator!,
@@ -116,9 +118,11 @@ export async function deliverCommentNotifications(
     }
     agentRunCommentNotificationClaim = null;
   } else {
-    const devices = await prisma.subscribedDevices.findMany({
-      where: { userId: { in: userIds } },
-    });
+    const devices = userIds.length === 0
+      ? []
+      : await prisma.subscribedDevices.findMany({
+          where: { userId: { in: userIds } },
+        });
     const fcmDelivery = sendDataOnlyFcm(
       devices,
       commentCreator!,

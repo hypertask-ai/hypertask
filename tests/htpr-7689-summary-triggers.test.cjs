@@ -50,7 +50,6 @@ function harness({ enabled = true, comments = [comment(1)] } = {}) {
   const prisma = {
     task: { findUnique: async ({ where, select }) => {
       assert.equal(where.id, 42);
-      if (!select.comments) return { userId: task.userId };
       queries.push(select.comments);
       const rows = select.comments.where
         ? task.comments.filter((row) => row.activity === null)

@@ -97,6 +97,55 @@ export const addRelatedTasks = async (relations: any, userId: number, agentId?: 
           targetTasksByKey.set(`${projectId}:${uniqueIndex}`, { id, title });
         }
       }
+      const excludedIds = new Set<number>([
+        currentTask.id,
+        ...(currentTask.parentTaskId == null ? [] : [currentTask.parentTaskId]),
+        ...currentTask.subTasks.map(({ id }) => id),
+      ]);
+      const candidateTargetIds = [
+        ...new Set(
+          [...targetTasksByKey.values()]
+            .map(({ id }) => id)
+            .filter((id) => !excludedIds.has(id))
+        ),
+      ];
+      const existingByPair = new Map<
+        string,
+        {
+          id: number;
+          relationType: TaskRelationType;
+          sourceTaskId: number;
+          targetTaskId: number;
+        }
+      >();
+      if (candidateTargetIds.length > 0) {
+        const existingRelations = await prisma.taskRelations.findMany({
+          where: {
+            OR: [
+              {
+                sourceTaskId: currentTask.id,
+                targetTaskId: { in: candidateTargetIds },
+              },
+              {
+                sourceTaskId: { in: candidateTargetIds },
+                targetTaskId: currentTask.id,
+              },
+            ],
+          },
+          select: {
+            id: true,
+            relationType: true,
+            sourceTaskId: true,
+            targetTaskId: true,
+          },
+        });
+        for (const rel of existingRelations) {
+          existingByPair.set(`${rel.sourceTaskId}:${rel.targetTaskId}`, {
+            ...rel,
+            relationType: rel.relationType as TaskRelationType,
+          });
+        }
+      }
       for (const related of relatedTasks) {
         const relatedProjectId = parseInt(related.projectId);
         if (!accessibleProjectIdSet.has(relatedProjectId)) continue;
@@ -107,94 +156,81 @@ export const addRelatedTasks = async (relations: any, userId: number, agentId?: 
         console.log("🚀 ~ addRelatedTasks ~ taskToFind:", taskToFind);
 
         if (taskToFind) {
-          if (taskToFind.id === currentTask.id) continue;
-          if (
-            currentTask.parentTaskId !== taskToFind.id &&
-            currentTask.subTasks.every(
-              (subtask) => subtask.id !== taskToFind.id
-            )
-          ) {
-            const relationType: TaskRelationType =
-              related.relationType ?? "RelatedTo";
-            const existingRelationPromise = prisma.taskRelations.findFirst({
-              where: {
-                OR: [
-                  {
-                    sourceTaskId: currentTask.id,
-                    targetTaskId: taskToFind.id,
-                  },
-                  {
-                    sourceTaskId: taskToFind.id,
-                    targetTaskId: currentTask.id,
-                  },
-                ],
+          if (excludedIds.has(taskToFind.id)) continue;
+          const relationType: TaskRelationType =
+            related.relationType ?? "RelatedTo";
+          const forwardKey = `${currentTask.id}:${taskToFind.id}`;
+          const reverseKey = `${taskToFind.id}:${currentTask.id}`;
+          const existingRelation =
+            existingByPair.get(forwardKey) ??
+            existingByPair.get(reverseKey) ??
+            null;
+          const wouldCreateCycle = isBlockingRelationType(relationType)
+            ? await wouldCreateBlockingCycle(prisma, {
+                sourceTaskId: currentTask.id,
+                targetTaskId: taskToFind.id,
+                relationType,
+              })
+            : false;
+          console.log(
+            "🚀 ~ addRelatedTasks ~ existingRelation:",
+            existingRelation
+          );
+
+          if (wouldCreateCycle) {
+            return {
+              status: 400,
+              json: { message: "Blocking relation would create a dependency cycle" },
+            };
+          }
+
+          if (!existingRelation) {
+            const relation = await prisma.taskRelations.create({
+              data: {
+                sourceTaskId: currentTask.id,
+                targetTaskId: taskToFind.id,
+                relationType: relationType,
               },
-              select: {
-                id: true,
-                relationType: true,
-                sourceTaskId: true,
-                targetTaskId: true,
+              include: {
+                targetTask: true,
               },
+              relationLoadStrategy: "join",
             });
-            const cyclePromise = isBlockingRelationType(relationType)
-              ? wouldCreateBlockingCycle(prisma, {
-                  sourceTaskId: currentTask.id,
-                  targetTaskId: taskToFind.id,
-                  relationType,
-                })
-              : Promise.resolve(false);
-            const [existingRelation, wouldCreateCycle] = await Promise.all([
-              existingRelationPromise,
-              cyclePromise,
-            ]);
-            console.log(
-              "🚀 ~ addRelatedTasks ~ existingRelation:",
-              existingRelation
-            );
 
-            if (wouldCreateCycle) {
-              return {
-                status: 400,
-                json: { message: "Blocking relation would create a dependency cycle" },
-              };
-            }
+            existingByPair.set(forwardKey, {
+              id: relation.id,
+              sourceTaskId: currentTask.id,
+              targetTaskId: taskToFind.id,
+              relationType,
+            });
+            relationAdded.push(relation);
+          } else if (
+            existingRelation.relationType !== relationType ||
+            existingRelation.sourceTaskId !== currentTask.id ||
+            existingRelation.targetTaskId !== taskToFind.id
+          ) {
+            const relation = await prisma.taskRelations.update({
+              where: {
+                id: existingRelation.id,
+              },
+              data: {
+                sourceTaskId: currentTask.id,
+                targetTaskId: taskToFind.id,
+                relationType: relationType,
+              },
+              include: {
+                targetTask: true,
+              },
+              relationLoadStrategy: "join",
+            });
 
-            if (!existingRelation) {
-              const relation = await prisma.taskRelations.create({
-                data: {
-                  sourceTaskId: currentTask.id,
-                  targetTaskId: taskToFind.id,
-                  relationType: relationType,
-                },
-                include: {
-                  targetTask: true,
-                },
-                relationLoadStrategy: "join",
-              });
-
-              relationAdded.push(relation);
-            } else if (
-              existingRelation.relationType !== relationType ||
-              existingRelation.sourceTaskId !== currentTask.id ||
-              existingRelation.targetTaskId !== taskToFind.id
-            ) {
-              const relation = await prisma.taskRelations.update({
-                where: {
-                  id: existingRelation.id,
-                },
-                data: {
-                  sourceTaskId: currentTask.id,
-                  targetTaskId: taskToFind.id,
-                  relationType: relationType,
-                },
-                include: {
-                  targetTask: true,
-                },
-                relationLoadStrategy: "join",
-              });
-
-              relationAdded.push(relation);
-            }
+            existingByPair.set(forwardKey, {
+              id: relation.id,
+              sourceTaskId: currentTask.id,
+              targetTaskId: taskToFind.id,
+              relationType,
+            });
+            relationAdded.push(relation);
           }
         }
       }

@@ -102,3 +102,16 @@ test('unauthenticated callers remain rejected before project queries', async () 
   assert.equal(response.status, 401)
   assert.equal(queries.length, 0)
 })
+
+test('unknown projection fields return 400 with the allowed list before any project query', async () => {
+  for (const [fields, unknown] of [['bogus', 'bogus'], ['id,bogus', 'bogus'], ['ticket', 'ticket']]) {
+    const { status, body } = await read(`?fields=${fields}`)
+    assert.equal(status, 400, fields)
+    assert.equal(body.code, 'invalid_field')
+    assert.equal(body.field, 'fields')
+    assert.ok(body.detail.endsWith(`(not known: ${unknown})`), body.detail)
+    for (const field of ['id', 'title', 'teamId']) assert.ok(body.allowed_values.includes(field), field)
+    assert.equal(queries.length, 0)
+  }
+  assert.deepEqual((await read('?limit=1&fields=id,unique_identifier')).body.projects, [{ id: 1, unique_identifier: 'B1' }])
+})

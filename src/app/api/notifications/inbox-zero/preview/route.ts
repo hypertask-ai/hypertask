@@ -58,16 +58,22 @@ export async function POST(request: Request) {
 
   const jevOn = await isFeatureEnabled(HTPR_9045_JEV_INBOX_TRIAGE_FLAG, session.userId);
   const notifications = await loadActiveInboxZeroNotifications(session.userId, undefined, undefined, Boolean(rules.safeUpdates) || jevOn);
+  const doneTitlesPromise = loadInboxZeroDoneTitlesByProject(notifications);
   let evaluationRules = jevOn ? rules : withoutJevTriage(rules);
   if (jevOn) {
-    const candidates = jevTriageCandidates(notifications, session.userId, rules.keep);
-    const { noiseIds } = await jevInboxTriage({ items: candidates.map((candidate) => candidate.item), userId: session.userId as UserId });
-    const noise = new Set(noiseIds);
-    const jevNotificationIds: number[] = [];
-    for (const candidate of candidates) if (noise.has(candidate.key) && jevNotificationIds.length + candidate.notificationIds.length <= JEV_TRIAGE_MAX_ITEMS) jevNotificationIds.push(...candidate.notificationIds);
-    evaluationRules = { ...rules, jevNotificationIds };
+    const loadJevNotificationIds = async () => {
+      const candidates = jevTriageCandidates(notifications, session.userId, rules.keep);
+      const { noiseIds } = await jevInboxTriage({ items: candidates.map((candidate) => candidate.item), userId: session.userId as UserId });
+      const noise = new Set(noiseIds);
+      const jevNotificationIds: number[] = [];
+      for (const candidate of candidates) if (noise.has(candidate.key) && jevNotificationIds.length + candidate.notificationIds.length <= JEV_TRIAGE_MAX_ITEMS) jevNotificationIds.push(...candidate.notificationIds);
+      return jevNotificationIds;
+    };
+    const [triage] = await Promise.allSettled([loadJevNotificationIds(), doneTitlesPromise]);
+    if (triage.status === "rejected") throw triage.reason;
+    evaluationRules = { ...rules, jevNotificationIds: triage.value };
   }
-  const doneTitlesByProject = await loadInboxZeroDoneTitlesByProject(notifications);
+  const doneTitlesByProject = await doneTitlesPromise;
   const { notificationIds: _notificationIds, ...preview } = evaluateInboxZero(
     notifications,
     session.userId,

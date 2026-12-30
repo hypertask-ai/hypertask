@@ -206,3 +206,52 @@ test("no MCP schema accepts ids above the database limit", () => {
   }
   assert.deepEqual(unbounded, []);
 });
+
+const isIdName = (name) => ["unique_index", "uniqueIndex"].includes(name) || name.endsWith("_id") || name.endsWith("Id");
+const singular = (name) => (name.endsWith("s") ? name.slice(0, -1) : name);
+
+function acceptsAnything(node) {
+  if (!ts.isCallExpression(node) || node.expression.getText() !== "z.custom") return false;
+  const [check] = node.arguments;
+  return !check || (ts.isArrowFunction(check) && check.body.kind === ts.SyntaxKind.TrueKeyword);
+}
+
+function looseIdReads(source) {
+  const tree = ts.createSourceFile("source.ts", source, ts.ScriptTarget.Latest, true);
+  const contains = (node, matches) => matches(node) || Boolean(ts.forEachChild(node, (child) => contains(child, matches) || undefined));
+  const walk = (node, visit) => { visit(node); ts.forEachChild(node, (child) => walk(child, visit)); };
+  const looseHelpers = new Set(["uncheckedBodyValue"]);
+  walk(tree, (node) => {
+    if (ts.isVariableDeclaration(node) && node.initializer && ts.isArrowFunction(node.initializer) && contains(node.initializer, acceptsAnything)) looseHelpers.add(node.name.getText());
+  });
+  const isLooseSchema = (node) => acceptsAnything(node) || (ts.isIdentifier(node) && looseHelpers.has(node.text));
+  const isParseInt = (node) => ts.isCallExpression(node) && ["parseInt", "Number.parseInt"].includes(node.expression.getText());
+  const isQueryRead = (node) => ts.isIdentifier(node) && (node.text === "searchParams" || node.text.endsWith("Param"));
+  const found = [];
+  walk(tree, (node) => {
+    if (ts.isPropertyAssignment(node) && isIdName(node.name.getText()) && contains(node.initializer, isLooseSchema)) found.push(node.name.getText());
+    if (!ts.isVariableDeclaration(node) || !node.initializer || !isIdName(singular(node.name.getText()))) return;
+    if (contains(node.initializer, isParseInt) && contains(node.initializer, isQueryRead)) found.push(node.name.getText());
+  });
+  return found;
+}
+
+test("the loose id guard recognizes unchecked body ids and parseInt query ids", () => {
+  for (const [source, found] of [
+    ["const uncheckedBodyValue = () => z.custom(() => true).optional(); z.object({ task_id: uncheckedBodyValue() });", ["task_id"]],
+    ["const anything = () => z.custom().optional(); z.object({ project_id: anything(), title: anything() });", ["project_id"]],
+    ["z.object({ unique_index: z.custom(() => true) });", ["unique_index"]],
+    ["const taskIds = taskIdParam ? taskIdParam.split(',').map(id => parseInt(id.trim())) : null;", ["taskIds"]],
+    ["const uniqueIndex = parseInt(searchParams.get('unique_index'));", ["uniqueIndex"]],
+    ["z.object({ task_id: z.custom((value) => parseInt32Id(value) !== null) });", []],
+    ["const depth = parseInt(searchParams.get('depth'));", []],
+    ["const mentionIds = mentions.map((id) => parseInt(id, 10));", []],
+  ]) assert.deepEqual(looseIdReads(source), found, source);
+});
+
+test("MCP routes never read ids through accept-anything schemas or parseInt", () => {
+  const refusedByRouteWrapper = [`${OPS}/comments/operation.ts`, `${OPS}/tasks/search/operation.ts`];
+  const files = ["src/app/api/mcp", "src/lib/mcp"].flatMap((folder) => fs.readdirSync(folder, { recursive: true }).map((name) => `${folder}/${name}`));
+  const loose = files.filter((name) => name.endsWith(".ts") && looseIdReads(fs.readFileSync(name, "utf8")).length > 0);
+  assert.deepEqual(loose.sort(), refusedByRouteWrapper);
+});
