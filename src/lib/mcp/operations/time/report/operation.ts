@@ -1,5 +1,5 @@
 import type { AgentId, TaskId, TeamId, UserId } from '@/lib/ids';
-import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams';
+import { refuseField } from '@/lib/mcp/routeQuery';
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 
 import { readQueryParams } from "@/lib/mcp/registry/list-fields";
@@ -26,16 +26,13 @@ export async function GET(request: NextRequest) {
   if (unknownParam) return unknownParam;
 
   const { restRequest } = timeOperations.report;
-  const query = restRequest.parse(readQueryParams(restRequest, request.nextUrl.searchParams));
-  const filterUserId = query.user === "me" ? ctx.user.id : query.user;
-
-  const outOfRange = findIdParamOutOfRange({ user: filterUserId, board: query.board });
-  if (outOfRange) {
-    return NextResponse.json(
-      { success: false, error: idOutOfRangeMessage(outOfRange), code: 'invalid_field' },
-      { status: 400 }
-    );
+  const parsedQuery = restRequest.safeParse(readQueryParams(restRequest, request.nextUrl.searchParams));
+  if (!parsedQuery.success) {
+    const [{ path, message }] = parsedQuery.error.issues;
+    return refuseField(String(path[0]), message, request);
   }
+  const query = parsedQuery.data;
+  const filterUserId = query.user === "me" ? ctx.user.id : query.user;
 
   let taskId: TaskId | undefined;
   if (query.task) {

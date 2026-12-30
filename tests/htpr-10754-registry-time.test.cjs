@@ -79,10 +79,10 @@ test("invalid time bodies keep their status and message", async () => {
   }
 });
 
-test("legacy report queries ignore malformed filters and reject ids past the database range", async () => {
+test("report queries apply valid filters, skip blank ones and reject ids past the database range", async () => {
   for (const [query, expected] of [
     ["?board=15&user=me&running=TRUE&team=%20team-1%20&task=HTPR-1", { boardId: 15, filterUserId: 6, runningOnly: true, teamId: "team-1", taskId: 42 }],
-    ["?board=abc&user=-1&running=yes&team=&from=junk&to=", {}],
+    ["?board=&user=&running=&team=&from=&to=", {}],
     ["?from=2026-12-01", { from: new Date("2026-12-01") }],
   ]) {
     const report = timeRoute("report", "GET");

@@ -20,6 +20,7 @@ const LABEL_ID_UUID_RE =
 
 
 const CANDIDATE_LIMIT = 500
+const MAX_LIMIT = 100
 const mcpDoneNameFallback = (title: string) => columnRole(title) === 'done'
 
 function parkedSection(title: string): boolean {
@@ -88,11 +89,10 @@ export async function GET(request: NextRequest) {
     if (projectIdOutOfRange) return validationError(idOutOfRangeMessage(projectIdOutOfRange))
 
     const limitRaw = searchParams.get('limit')
-    const parsedLimit = limitRaw === null ? 10 : parsePositiveInteger(limitRaw)
-    if (parsedLimit === null) {
-      return validationError('limit must be a positive integer')
+    const limit = limitRaw === null ? 10 : parsePositiveInteger(limitRaw)
+    if (limit === null || limit > MAX_LIMIT) {
+      return validationError(`limit must be an integer between 1 and ${MAX_LIMIT}`)
     }
-    const limit = Math.min(parsedLimit, 50)
 
     const projectAccessWhere = getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope)
     const project = await prisma.project.findFirst({

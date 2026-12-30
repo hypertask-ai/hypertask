@@ -1,4 +1,4 @@
-import type { CommentId, ProjectId } from "@/lib/ids";
+import type { CommentId, ProjectId, SectionId } from "@/lib/ids";
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
@@ -25,14 +25,21 @@ import {
   parseNumericCursor,
   parseSectionNot,
   parseUpdatedSince,
-  projectRows,
   resolveListLimit,
   TASK_SEARCH_SORT_FIELDS,
   withTaskPresentation,
 } from '@/lib/mcp/listQuery'
 import { readListQuery } from '@/lib/mcp/readListQuery'
-import { strictLimitParam } from '@/lib/mcp/registry/list-params'
+import { strictBooleanParam, strictLimitParam } from '@/lib/mcp/registry/list-params'
+import { projectTaskRows, rejectUnknownTaskFields } from '@/lib/mcp/operations/tasks/queryHelpers'
+import { parsePositiveInt32 } from '@/lib/mcp/parseInt32Id'
+import { parsePriorityFilter } from '@/lib/mcp/priorityFilter'
+import { refuseField } from '@/lib/mcp/routeQuery'
+import { TASK_SEARCH_FIELDS } from '@/lib/mcp/tasks/readFields'
 import { findIdParamOutOfRange, idOutOfRangeMessage, parseSectionFilter } from '@/lib/mcp/listParams'
+
+const SEARCH_CANDIDATE_CAP = 100
+const PRIORITY_NAMES = ['None', 'Urgent', 'High', 'Medium', 'Low'] as const
 
 type SearchSortField = (typeof TASK_SEARCH_SORT_FIELDS)[number]
 
@@ -92,6 +99,8 @@ export async function GET(request: NextRequest) {
     const parsedListQuery = readListQuery(searchParams)
     if (parsedListQuery.error) return parsedListQuery.error
     const listQuery = parsedListQuery.listQuery
+    const unknownFields = rejectUnknownTaskFields(listQuery?.fields ?? [], TASK_SEARCH_FIELDS, request)
+    if (unknownFields) return unknownFields
     const excludedSections = parseSectionNot(listQuery?.filter.section_not)
     let sectionNotEnabled = false
     if (excludedSections.length > 0) {
@@ -107,11 +116,16 @@ export async function GET(request: NextRequest) {
     const boardId = searchParams.get('board_id') ? parseInt(searchParams.get('board_id')!) : null
     const projectId = searchParams.get('project_id') ? parseInt(searchParams.get('project_id')!) : null
     let assignedTo = searchParams.get('assigned_to') || undefined
-    const priorityParam = searchParams.get('priority')
+    const priorityFilter = parsePriorityFilter(searchParams.getAll('priority'))
+    if (!priorityFilter) return refuseField('priority', `priority must be one of ${PRIORITY_NAMES.join(', ')}`, request, PRIORITY_NAMES)
+    const sectionIdParam = parsePositiveInt32(searchParams.get('section_id') || null, 'section_id')
+    if (!sectionIdParam.ok) return refuseField('section_id', sectionIdParam.message, request)
     const sectionFilter = parseSectionFilter(searchParams.get('section'))
     let sectionId = sectionFilter.sectionId
     let section = sectionFilter.section
-    const hasDueDate = searchParams.get('has_due_date') ? searchParams.get('has_due_date') === 'true' : undefined
+    const dueDateParam = strictBooleanParam('has_due_date').safeParse(searchParams.get('has_due_date'))
+    if (!dueDateParam.success) return refuseField('has_due_date', dueDateParam.error.issues[0].message, request, [true, false])
+    const hasDueDate = dueDateParam.data
     const statusParam = parseTaskStatusParam(searchParams.get('status'), ['Normal', 'Archive'])
     if (!statusParam) {
       return NextResponse.json(
@@ -133,6 +147,7 @@ export async function GET(request: NextRequest) {
       sectionId = filterSection.sectionId
       section = filterSection.section
     }
+    sectionId = (sectionIdParam.value as SectionId | null) ?? sectionId
     let assigneeFromFilter = false
     if (listQuery?.filter.assignee !== undefined) {
       assignedTo = String(listQuery.filter.assignee)
@@ -247,7 +262,8 @@ export async function GET(request: NextRequest) {
 
     if (sectionId !== undefined) {
       where.sectionId = sectionId
-    } else if (section) {
+    }
+    if (section) {
       where.section = section
     } else if (sectionNotEnabled) {
       where.section = { notIn: excludedSections, mode: 'insensitive' }
@@ -307,11 +323,9 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    if (priorityParam) {
-      const priorities = Array.isArray(priorityParam) ? priorityParam : [priorityParam]
-      where.priority = {
-        Priority_Value: { in: priorities }
-      }
+    if (priorityFilter.length > 0) {
+      const byIndex = { priority: { priority_index: { in: priorityFilter } } }
+      where.AND = [priorityFilter.includes(0) ? { OR: [byIndex, { priority: { is: null } }] } : byIndex]
     }
 
     if (hasDueDate !== undefined) {
@@ -354,7 +368,7 @@ export async function GET(request: NextRequest) {
       },
     }
     let operatorResult: Awaited<ReturnType<typeof legacySearch>> | null = null
-    let operatorPartial = false
+    let partial = false
     let commentById: Awaited<ReturnType<typeof rankedSearchWhere>>['commentById'] | undefined
 
     const personProjectIds = targetProjectId != null ? [targetProjectId] : accessibleProjectIds
@@ -385,8 +399,8 @@ export async function GET(request: NextRequest) {
       if (aliasMatch && !filtered.rankedIds.includes(aliasMatch.id)) filtered.rankedIds.unshift(aliasMatch.id)
       commentById = filtered.commentById
       const rankedResults = Boolean(parsed.text || filtered.commentMode)
-      operatorPartial = parsed.text ? filtered.partial : false
-      where.AND = withAliasBoardScope(filtered.where.AND)
+      partial = parsed.text ? filtered.partial : false
+      where.AND = withAliasBoardScope(where.AND ? [...where.AND, ...[filtered.where.AND ?? []].flat()] : filtered.where.AND)
       if (parsed.filters.is) where.status = filtered.where.status
       if (rankedResults && !filtered.paged) where.id = { in: filtered.rankedIds }
       const rankedIds = filtered.rankedIds
@@ -417,13 +431,14 @@ export async function GET(request: NextRequest) {
     }
     async function legacySearch(query: string) {
     if (aliasOffBoardScope) where.AND = withAliasBoardScope(where.AND)
-    const rawTurbopufferIds = await turbopufferSearchTaskIds({
+    const foundIds = await turbopufferSearchTaskIds({
       searchQuery: query,
       projectIds: accessibleProjectIds,
       status,
       projectId: targetProjectId ?? undefined,
-      perPage: Math.min(limit * 5, 100),
+      perPage: SEARCH_CANDIDATE_CAP + 1,
     })
+    const rawTurbopufferIds = foundIds.slice(0, SEARCH_CANDIDATE_CAP)
     const turbopufferIds =
       aliasMatch && !rawTurbopufferIds.includes(aliasMatch.id)
         ? [aliasMatch.id, ...rawTurbopufferIds]
@@ -432,6 +447,7 @@ export async function GET(request: NextRequest) {
       turbopufferIds.length > 0 && !extraFilters && !sortField
 
     if (useTurbopufferWindow) {
+      partial = foundIds.length > SEARCH_CANDIDATE_CAP
       where.id = { in: turbopufferIds }
     } else {
       where.OR = [
@@ -529,11 +545,9 @@ export async function GET(request: NextRequest) {
 
     const response: SearchTasksResponse = {
       success: true,
-      tasks: (listQuery?.fields.length
-        ? projectRows(taskList, listQuery.fields)
-        : taskList),
+      tasks: projectTaskRows(taskList, listQuery?.fields ?? []),
       total,
-      ...(operatorPartial ? { partial: true } : {}),
+      ...(partial ? { partial: true } : {}),
       ...(reusedKeyCollisions.length ? { reusedKeyCollisions } : {}),
       boardId: boardId || projectId || undefined,
       nextCursor: nextCursor || null,

@@ -12,6 +12,9 @@ import { validateProjectAccess } from '@/lib/mcp/tasks/services'
 import { broadcastBoardChange } from '@/lib/realtime/server'
 
 import { describeLabelNameIssue, labelsCreateOperation, type ListLabelsResponse } from '@/lib/mcp/registry/management'
+import { parseLimitParam } from '@/lib/mcp/operations/tasks/queryHelpers'
+import { LABEL_LIST_FIELDS } from '@/lib/mcp/projects/readFields'
+import { rejectUnknownFields } from '@/lib/mcp/rejectUnknownFields'
 import { readListQuery, tryApplyCollectionQuery } from '@/lib/mcp/readListQuery'
 
 function settledValue<T>(result: PromiseSettledResult<T>): T {
@@ -53,6 +56,15 @@ export async function GET(request: NextRequest, props: { params: Promise<Record<
       )
     }
 
+    const searchParams = request.nextUrl.searchParams
+    const parsedLimit = parseLimitParam(searchParams)
+    if (!parsedLimit.ok) return parsedLimit.response
+    const parsedListQuery = readListQuery(searchParams)
+    if (parsedListQuery.error) return parsedListQuery.error
+    const listQuery = parsedListQuery.listQuery
+    const unknownFields = rejectUnknownFields(listQuery?.fields ?? [], LABEL_LIST_FIELDS, request)
+    if (unknownFields) return unknownFields
+
     const labels = await prisma.label.findMany({
       where: { projectId },
       select: { id: true, value: true },
@@ -60,11 +72,6 @@ export async function GET(request: NextRequest, props: { params: Promise<Record<
     })
     const mapped = labels.map((label) => ({ id: label.id, name: label.value || '' }))
 
-    const parsedListQuery = readListQuery(
-      request.nextUrl.searchParams,
-    )
-    if (parsedListQuery.error) return parsedListQuery.error
-    const listQuery = parsedListQuery.listQuery
     const projected = listQuery
       ? tryApplyCollectionQuery(mapped, listQuery, { searchFields: ['name'] })
       : null
