@@ -1,7 +1,7 @@
 import type { CommentId, ProjectId } from "@/lib/ids";
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
-import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
+import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, mcpRouteUnauthorizedResponse as mcpUnauthorizedResponse } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
@@ -78,13 +78,7 @@ export async function GET(request: NextRequest) {
     if (rateLimited) return rateLimited
     const ctx = await validateMcpAuth(request)
     if (!ctx) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Unauthorized. Invalid or missing authentication token.'
-        },
-        { status: 401 }
-      )
+      return await mcpUnauthorizedResponse(request)
     }
     const user = ctx.user;
     const searchParams = request.nextUrl.searchParams
@@ -120,7 +114,7 @@ export async function GET(request: NextRequest) {
       )
     }
     let status = statusParam
-    const parsedLimit = strictLimitParam(10, 50).safeParse(searchParams.get('limit'))
+    const parsedLimit = strictLimitParam(10, 50, 50).safeParse(searchParams.get('limit'))
     if (!parsedLimit.success) {
       return NextResponse.json(
         { success: false, error: 'Validation error', message: parsedLimit.error.issues[0].message },

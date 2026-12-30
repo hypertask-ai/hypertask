@@ -28,7 +28,9 @@ async function validate(options: ExecuteTaskUpdateOptions) {
   const parsed = tasksUpdateOperation.restRequest.safeParse(requestBody)
   if (!parsed.success) {
     const [issue] = parsed.error.issues
-    return NextResponse.json({ ...buildFieldError('invalid_field', String(issue.path[0] ?? 'body'), issue.message), ...(dryRun && { valid: false }) }, { status: 400 })
+    const field = String(issue.path[0] ?? 'body')
+    const message = field === 'task_id' ? 'task_id must be a positive integer' : issue.message
+    return NextResponse.json({ ...buildFieldError('invalid_field', field, message), ...(dryRun && { valid: false }) }, { status: 400 })
   }
   const { task_id, ticket_number, unique_index, project_id } = parsed.data
   return { fields, identifiers: { ...identifiers, task_id, ticket_number, unique_index, project_id } }

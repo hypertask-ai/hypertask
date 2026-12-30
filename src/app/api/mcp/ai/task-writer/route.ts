@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { AgentId, UserId } from "@/lib/ids";
 
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
+import { requestErrorMessage } from '@/lib/mcp/requestErrorMessage'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { errorMessage } from "@/app/api/ai/_lib/editorAi";
 import {
@@ -53,7 +54,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof AccountSkillAccessError) return NextResponse.json({ success: false, error: error.message }, { status: 403 });
     return NextResponse.json(
-      { success: false, error: `Invalid request: ${errorMessage(error)}` },
+      { success: false, error: requestErrorMessage(error) },
       { status: 400 }
     );
   }

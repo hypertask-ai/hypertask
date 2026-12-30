@@ -7,9 +7,9 @@ import { z } from "zod";
 
 import { requestSchema } from "@/app/api/mcp/ai/improve/schema";
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
+import { requestErrorMessage } from '@/lib/mcp/requestErrorMessage'
 import {
   createPromptForTiptapForwardSlash,
-  errorMessage,
   extractHtmlBlocks,
   normalizeTiptapOutput,
   reattachHtmlBlocks,
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     input = requestSchema.parse(await request.json());
   } catch (error) {
     return NextResponse.json(
-      { success: false, error: `Invalid request: ${errorMessage(error)}` },
+      { success: false, error: requestErrorMessage(error) },
       { status: 400 }
     );
   }

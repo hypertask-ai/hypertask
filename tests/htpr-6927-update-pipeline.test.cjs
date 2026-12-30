@@ -264,3 +264,11 @@ test('dry-run receipts retain normalization, validation and missing-target outco
     assert.deepEqual(after.events, [])
   }
 })
+
+test('a non-numeric task_id is refused with the rule it broke', async () => {
+  for (const dry_run of [false, true]) {
+    const refused = await execute(executor, { task_id: 'x', title: 'After', dry_run })
+    const { field, detail } = JSON.parse(refused.text)
+    assert.deepEqual([refused.status, field, detail, refused.events], [400, 'task_id', 'task_id must be a positive integer', []])
+  }
+})

@@ -52,6 +52,14 @@ export async function withProblemContentType<T>(result: T, request?: RequestLike
   )
 }
 
+export function unexpectedErrorProblem(request?: RequestLike) {
+  const detail = 'An unexpected internal error occurred.'
+  return NextResponse.json(
+    { success: false, code: 'internal_error', ...problemFields(500, detail, request), error: detail },
+    { status: 500, headers: { 'Content-Type': PROBLEM_CONTENT_TYPE } },
+  )
+}
+
 function correlationIdFor(request?: RequestLike): string {
   const supplied = request?.headers?.get?.('X-Correlation-ID')
   return supplied && /^[\w.-]{1,64}$/.test(supplied) ? supplied : randomUUID().slice(0, 8)

@@ -476,7 +476,7 @@ test('Server-Timing names no instance, region or database model', async () => {
   assert.doesNotMatch(header, /inst|region|iad1|desc="[^"\d]/)
 })
 
-test('diagnostics preserve internal responses, immutable headers, non-responses and thrown errors', async () => {
+test('diagnostics preserve internal responses, immutable headers, non-responses and direct thrown errors', async () => {
   const h = harness()
   const internal = h.request()
   h.context.bindMcpOperationContext(internal, h.authContext, true)
@@ -488,5 +488,9 @@ test('diagnostics preserve internal responses, immutable headers, non-responses 
   const value = { fixture: true }
   assert.equal(await h.wrapper.wrapMcpRoute(async () => value)(h.request()), value)
   const error = new Error('fixture failure')
-  await assert.rejects(h.wrapper.wrapMcpRoute(async () => { throw error })(h.request()), actual => actual === error)
+  const failed = await h.wrapper.wrapMcpRoute(async () => { throw error })(h.request())
+  assert.deepEqual([failed.status, (await failed.json()).code], [500, 'internal_error'])
+  const direct = h.request()
+  h.context.bindMcpOperationContext(direct, h.authContext, true)
+  await assert.rejects(h.wrapper.wrapMcpRoute(async () => { throw error })(direct), actual => actual === error)
 })

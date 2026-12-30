@@ -39,7 +39,7 @@ function harness(t, { ctx = caller, limited = false, task = { id: 150, projectId
     '@/lib/auth/agentScope': { withAgentScopeRequest: (_request, run) => run(), prepareAgentScope: async () => {} },
     '@/lib/aiFeedback/automatic': { queueRestFailure: () => {} },
     '@/lib/planLimits': { isPlanLimitReachedError: () => false },
-    '@/lib/mcp/routeQuery': { rejectUnknownRouteQuery: () => null },
+    '@/lib/mcp/routeQuery': { rejectUnknownRouteQuery: () => null, rejectNulQuery: () => null, mayCarryJsonBody: () => false },
     '@/lib/mcp/operationCrashReport': crashReport,
     './operationCrashReport': crashReport,
     '@/lib/mcp/tasks/agentMutationLeaseAdoption': {},

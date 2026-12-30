@@ -69,7 +69,7 @@ import {
 } from '@/lib/mcp/listQuery'
 import { readListQuery } from '@/lib/mcp/readListQuery'
 import { parseSortOrderParam } from '@/lib/mcp/listParams'
-import { strictLimitParam, strictOffsetParam } from '@/lib/mcp/registry/list-params'
+import { strictIdParam, strictLimitParam, strictOffsetParam } from '@/lib/mcp/registry/list-params'
 
 export interface CommentItem {
   id: number
@@ -238,12 +238,14 @@ export async function GET(request: NextRequest) {
     if (!ctx) return await mcpUnauthorizedResponse(request)
     const user = ctx.user;
     const searchParams = request.nextUrl.searchParams
-    const taskId = searchParams.get('task_id') ? parseInt(searchParams.get('task_id')!) : null
+    const parsedTaskId = strictIdParam('task_id').optional().safeParse(searchParams.get('task_id')?.trim() || undefined)
+    if (!parsedTaskId.success) return refuseField(false, 400, ['invalid_field', 'task_id', parsedTaskId.error.issues[0].message])
+    const taskId = parsedTaskId.data ?? null
     const ticketNumber = searchParams.get('ticket_number') || undefined
     const uniqueIndexParam = searchParams.get('unique_index')
     const uniqueIndex = uniqueIndexParam ? (isNaN(parseInt(uniqueIndexParam)) ? null : parseInt(uniqueIndexParam)) : null
     const projectId = searchParams.get('project_id') ? parseInt(searchParams.get('project_id')!) : null
-    const parsedLimit = strictLimitParam(50, 100).safeParse(searchParams.get('limit'))
+    const parsedLimit = strictLimitParam(50, 100, 100).safeParse(searchParams.get('limit'))
     const parsedOffset = strictOffsetParam.safeParse(searchParams.get('offset'))
     const requestedSortOrder = searchParams.get('sort_order')?.trim()
     const sortOrder = parseSortOrderParam(requestedSortOrder ?? null, 'desc')
