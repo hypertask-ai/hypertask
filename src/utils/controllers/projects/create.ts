@@ -44,17 +44,22 @@ const create = async (userId: number, title: string, teamId: string, googleAccou
       })
     }
 
-    const team = await prisma.team.findFirst({
-      where: {
-        id: teamId,
-        OR: [
-          ...(user.accountId ? [{ googleAccountId: user.accountId }] : []),
-          { googleAccount: { is: { userId } } },
-          { members: { some: { userId, status: "Accepted" } } },
-        ],
-      },
-      select: { googleAccountId: true },
-    })
+    const [teamResult, boardLimitResult] = await Promise.allSettled([
+      (async () => prisma.team.findFirst({
+        where: {
+          id: teamId,
+          OR: [
+            ...(user.accountId ? [{ googleAccountId: user.accountId }] : []),
+            { googleAccount: { is: { userId } } },
+            { members: { some: { userId, status: "Accepted" } } },
+          ],
+        },
+        select: { googleAccountId: true },
+      }))(),
+      (async () => isBoardLimitReached(userId))(),
+    ]);
+    if (teamResult.status === "rejected") throw teamResult.reason;
+    const team = teamResult.value;
     if (!team) {
       return ({
         status: 403,
@@ -62,7 +67,8 @@ const create = async (userId: number, title: string, teamId: string, googleAccou
       })
     }
 
-    if (await isBoardLimitReached(userId)) {
+    if (boardLimitResult.status === "rejected") throw boardLimitResult.reason;
+    if (boardLimitResult.value) {
       return ({
         status: 403,
         json: { message: FREE_BOARD_LIMIT_MESSAGE }
