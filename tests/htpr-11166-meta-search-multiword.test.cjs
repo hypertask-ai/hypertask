@@ -55,6 +55,7 @@ for (const [query, expected] of [
   ['split this into subtasks', 'hypertask_tasks'],
   ['find docs about onboarding', 'hypertask_pages'],
   ['find the deploy runbook', 'hypertask_pages'],
+  ['read the help docs', 'hypertask_search'],
   ['ask Valentin for approval', 'hypertask_decisions'],
   ['get sign-off from the client', 'hypertask_decisions'],
 ]) {

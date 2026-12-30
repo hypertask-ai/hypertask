@@ -67,6 +67,7 @@ const PHRASE_INTENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^.*\bon\s+my\s+plate\b.*$/i, 'list tickets'],
   [/^\s*(?:(?:this|it)(?:['’]s|\s+is)\s+)?(?:urgent|critical|p[0-4]|(?:top|high|low)\s+priority)[\s.!]*$/i, 'update ticket priority'],
   [/\b(?:split|break)(?:ing)?\b(?=.*\b(?:sub-?tasks?|child\s+(?:ticket|card|task|issue)s?)\b)/gi, 'create'],
+  [/^\s*(?:(?:read|open|show|see|search|find|look|check)\b(?!.*\b(?:ticket|card|task|issue)s?\b).*)?\bhelp\s+(?:docs?|documentation|guides?|articles?|cent(?:er|re))\b/i, 'search help'],
   [/\bsign(?:ing)?[\s-]?off\s+on\b/gi, 'approve'],
   [/\bsign[\s-]?off\b/gi, 'approval'],
   [/^\s*(?:who\s+am\s+i\b|(?:which|what)\s+(?:account|user)\s+am\s+i\b).*$/i, 'whoami'],
