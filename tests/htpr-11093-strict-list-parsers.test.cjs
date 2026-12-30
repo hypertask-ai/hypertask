@@ -70,6 +70,14 @@ test("tasks refuses filters it used to ignore and keeps valid and blank ones", a
   ]);
 });
 
+test("tasks refuses a limit outside 1 to 100 instead of clamping it", async () => {
+  const read = scoped("tasks");
+  await assertRefused(read, ["101", "9999", "0", "-1", "abc"].map((value) => [`project_id=15&limit=${value}`, "limit must be an integer between 1 and 100"]));
+  for (const [query, limit] of [["project_id=15", 50], ["project_id=15&limit=1", 1], ["project_id=15&limit=100", 100]]) {
+    assert.equal((await read(query)).body.limit, limit, query);
+  }
+});
+
 test("projects refuses a bad limit and keeps the default and the cap", async () => {
   const read = scoped("projects");
   await assertRefused(read, ["abc", "0", "-5", "1.5"].map((value) => [`limit=${value}`, LIMIT]));

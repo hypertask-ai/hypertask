@@ -1,8 +1,10 @@
 
 import { z } from 'zod';
 
+export const MAX_PAGE_LIMIT = 100;
+
 export const paginationSchema = z.object({
-  limit: z.number().int().positive().max(100).optional(),
+  limit: z.number().int().positive().max(MAX_PAGE_LIMIT).optional(),
   offset: z.number().int().nonnegative().optional(),
 });
 

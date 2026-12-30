@@ -44,6 +44,15 @@ test('field errors leave the route wrapper as problem documents with the real st
 
 const reply = (body, status, headers) => wrapper.wrapMcpRoute(async () => NextResponse.json(body, { status, headers }))(new NextRequest(url))
 
+test('detail names the specific reason when the field error only says validation failed', async () => {
+  const message = 'project_id must be a positive integer'
+  const response = await reply({ ...buildFieldError('invalid_field', 'project_id', 'Validation error'), message }, 400)
+  const body = await response.json()
+  assert.deepEqual([body.detail, body.message, body.error], [message, message, 'Validation error'])
+  const explicit = await reply({ error: 'Validation error', message: 'Short', detail: 'Longer reason' }, 400)
+  assert.equal((await explicit.json()).detail, 'Longer reason')
+})
+
 test('plain error replies become problem documents that keep every original key', async () => {
   for (const [body, status, title, code, detail] of [
     [{ error: 'Project not found' }, 404, 'Not Found', 'not_found', 'Project not found'],

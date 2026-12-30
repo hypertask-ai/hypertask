@@ -34,7 +34,7 @@ test("the search battery holds 30 distinct phrases with expected tools and actio
 
 const LEAN = ["hypertask_code_search", "hypertask_code_execute", "hypertask_code_query"];
 const HEALTHY = { discover: true, search: "ranked", codeMode: true, repeatPage: false, toolPadding: 0, cpuError: "Code Mode script used more than 250 ms of CPU", rate: () => ({}), badInputs: {} };
-const BAD_INPUTS = { limit: ["abc", "0"], sort_order: ["invalid"], unknown_param: ["1"] };
+const BAD_INPUTS = { limit: ["abc", "0", "101"], sort_order: ["invalid"], unknown_param: ["1"] };
 
 function rateHeaders(overrides) {
   const values = { limit: 120, remaining: 119, reset: Math.floor(Date.now() / 1000) + 30, ...overrides };

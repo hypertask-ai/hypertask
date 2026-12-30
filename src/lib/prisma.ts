@@ -61,10 +61,7 @@ const prismaClientSingleton = () => {
           } finally {
             const ms = performance.now() - started
             store.queryMs += ms
-            if (!store.maxOperation || ms > store.maxMs) {
-              store.maxMs = ms
-              store.maxOperation = `${model ?? 'Prisma'}.${operation}`
-            }
+            store.maxMs = Math.max(store.maxMs, ms)
           }
         }
         return guardSoftDeleteRead({ model, operation, args, query: timed }) as ReturnType<typeof query>
