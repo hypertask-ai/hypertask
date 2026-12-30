@@ -551,6 +551,7 @@ test("trusted parity workflows pin the current native CLI and carry no transitio
     productionJob.env.TRUSTED_CLI_BINARY_SHA256,
     verifierJob.env.TRUSTED_CLI_BINARY_SHA256,
   );
+  assertBinaryPinsMatchLatestRelease(root, contract.latestCliRelease.version);
   assert.match(
     verifierJob.env.TRUSTED_CLI_NPM_INTEGRITY,
     /^sha512-[A-Za-z0-9+/]+={0,2}$/,
@@ -682,6 +683,33 @@ test("trusted parity workflows pin the current native CLI and carry no transitio
     assert.equal(curl, downloadCurl);
   }
 });
+
+function assertBinaryPinsMatchLatestRelease(root, latestVersion) {
+  const readJobs = (relative) =>
+    yaml.load(fs.readFileSync(path.join(root, relative), "utf8")).jobs;
+  const ciJobs = readJobs(".github/workflows/ci-tests.yml");
+  const trustedJobs = readJobs(".github/workflows/parity-contract-trusted.yml");
+  const smokePin = ciJobs["browser-smoke-desktop"].steps.find(
+    (step) => step.name === "Download checksum-verified pinned native CLI",
+  ).env;
+  const pins = {
+    "browser-smoke-desktop": smokePin,
+    "production-cli-parity": ciJobs["production-cli-parity"].env,
+    "parity-contract-trusted": trustedJobs["parity-contract-trusted"].env,
+  };
+  for (const [jobName, env] of Object.entries(pins)) {
+    assert.equal(
+      env.TRUSTED_CLI_BINARY_VERSION,
+      latestVersion,
+      `${jobName} must run latestCliRelease.version from config/parity/contract.json`,
+    );
+    assert.equal(
+      env.TRUSTED_CLI_BINARY_SHA256,
+      smokePin.TRUSTED_CLI_BINARY_SHA256,
+      `${jobName} must verify the pinned Linux x86_64 SHA-256`,
+    );
+  }
+}
 
 function assertNativeBinaryVerified(logicalCommands, label) {
   const download = logicalCommands.findIndex((line) =>
