@@ -84,11 +84,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const access = await validateProjectAccess(
-      task.projectId as ProjectId,
-      ctx.user.id as UserId,
-      ctx.agentId as AgentId | null, ctx.teamScope
-    );
+    const [accessRead, fieldRead] = await Promise.allSettled([
+      (async () => validateProjectAccess(
+        task.projectId as ProjectId,
+        ctx.user.id as UserId,
+        ctx.agentId as AgentId | null, ctx.teamScope
+      ))(),
+      (async () => field_id !== undefined
+        ? getCustomFieldForProjectById(task.projectId, field_id)
+        : getCustomFieldForProjectByName(task.projectId, field_name as string))(),
+    ]);
+
+    const access = settledValue(accessRead);
     if (access.error) {
       return NextResponse.json(
         { success: false, error: "Task not found or access denied" },
@@ -99,10 +106,7 @@ export async function POST(request: NextRequest) {
     const normalizedValue = value === null ? null : String(value);
     let customField;
     if (field_id !== undefined) {
-      customField = await getCustomFieldForProjectById(
-        task.projectId,
-        field_id
-      );
+      customField = settledValue(fieldRead);
       if (!customField) {
         return NextResponse.json(
           {
@@ -114,10 +118,7 @@ export async function POST(request: NextRequest) {
       }
     } else {
       const trimmedFieldName = field_name as string;
-      customField = await getCustomFieldForProjectByName(
-        task.projectId,
-        trimmedFieldName
-      );
+      customField = settledValue(fieldRead);
       if (!customField && normalizedValue !== null && normalizedValue !== "") {
         customField = await createCustomField(
           task.projectId,
@@ -166,4 +167,9 @@ export async function POST(request: NextRequest) {
   }
 
   })(request)
+}
+
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
 }
