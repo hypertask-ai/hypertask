@@ -194,6 +194,4 @@ jobs:
         if: steps.scope.outputs.build == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh workflow run prod-health.yml --repo "$GITHUB_REPOSITORY" --ref production
-          gh workflow run mcp-api-live-verify.yml --repo "$GITHUB_REPOSITORY" --ref production -f post_deploy=true
+        run: gh workflow run prod-health.yml --repo "$GITHUB_REPOSITORY" --ref production

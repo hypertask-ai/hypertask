@@ -961,6 +961,19 @@ jobs:
       - name: Check Pusher status
         run: bash .github/scripts/pusher-status.sh
 
+  live-api-verify:
+    needs: health
+    if: ${{ github.event_name == 'push' && needs.health.outputs.live == 'true' && needs.health.result == 'success' }}
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Start the live API checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run mcp-api-live-verify.yml --repo "$GITHUB_REPOSITORY" --ref production -f post_deploy=true
+
   core-actions:
     needs: health
     if: ${{ !cancelled() && inputs.provision_core_actions != true && ((github.event_name == 'push' && needs.health.outputs.live == 'true' && needs.health.result == 'success') || github.event_name == 'workflow_dispatch') }}

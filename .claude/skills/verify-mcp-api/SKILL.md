@@ -57,7 +57,7 @@ version (`2026-07-28`, `2025-11-25`, `2025-03-26`). Without a token, those check
 | `rate-limit-headers` | three samples of three routes each carry integer `X-RateLimit-Limit`, `-Remaining` and `-Reset`; remaining never exceeds limit, and reset falls inside the next window; `remainingIncreases` and `Server-Timing` are reported |
 | `write-idempotency` | two creates with one `Idempotency-Key` return the same task id, a changed body with that key gets 422 `idempotency_key_mismatch`, the board holds one task, and the temporary task is deleted and gone; `--board <id>` picks the sandbox, default 7049; boards 15 and 4060 are refused |
 
-`.github/workflows/mcp-api-live-verify.yml` runs every area against production each night, one job per area, and every area except `write-idempotency` after each production deploy. `vercel-prebuilt-deploy.yml` starts that run with `post_deploy=true`, because GitHub starts no workflow from a deployment status posted with `GITHUB_TOKEN`. `write-idempotency` writes only to sandbox board 7049, so the workflow's agent must be a member of it.
+`.github/workflows/mcp-api-live-verify.yml` runs every area against production each night, one job per area, and every area except `write-idempotency` after each production deploy. `prod-health.yml` starts that run with `post_deploy=true` once its health job passes. Never start it earlier: the health job uses the same token, and a 429 there can roll production back. `write-idempotency` writes only to sandbox board 7049, so the workflow's agent must be a member of it.
 
 Each feature file under [features/](features/README.md) lists the sub-features and gotchas.
 Every drive except `write-idempotency` sends only reads, or sandboxed read-only scripts.

@@ -245,9 +245,10 @@ async function checkFilters(base, t) {
   const listed = await call(base, "GET", `${boardRoute}&limit=50`);
   const rows = listed.json?.tasks ?? [];
   const literal = rows.filter((row) => /test/i.test(row.title));
-  const seed = literal.find((row) => row.section !== rows[0].section) ?? literal[0];
-  const [sectionId] = await sectionIdsOf(base, seed ? [seed.id] : []);
-  if (!sectionId) return t("search section filter", listed.status === 200 && Array.isArray(listed.json?.tasks), listed, { exercised: false, rows: rows.length });
+  const otherSections = literal.filter((row) => row.section !== rows[0].section);
+  const seeds = (otherSections.length ? otherSections : literal).slice(0, 10);
+  const sectionId = (await sectionIdsOf(base, seeds.map((row) => row.id))).find(Boolean);
+  if (!sectionId) return t("search section filter", listed.status === 200 && Array.isArray(listed.json?.tasks) && seeds.length === 0, listed, { exercised: false, rows: rows.length });
   const filtered = await call(base, "GET", `${boardRoute}&section_id=${sectionId}&limit=10`);
   const taskIds = (filtered.json?.tasks ?? []).map((task) => task.id);
   const found = await sectionIdsOf(base, taskIds);

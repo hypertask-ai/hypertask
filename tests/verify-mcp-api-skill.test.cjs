@@ -33,7 +33,7 @@ test("the search battery holds 30 distinct phrases with expected tools and actio
 });
 
 const LEAN = ["hypertask_code_search", "hypertask_code_execute", "hypertask_code_query"];
-const HEALTHY = { discover: true, search: "ranked", codeMode: true, repeatPage: false, toolPadding: 0, cpuError: "Code Mode script used more than 250 ms of CPU", rate: () => ({}), badInputs: {}, ignoreSection: false, totalFollowsLimit: false };
+const HEALTHY = { discover: true, search: "ranked", codeMode: true, repeatPage: false, toolPadding: 0, cpuError: "Code Mode script used more than 250 ms of CPU", rate: () => ({}), badInputs: {}, ignoreSection: false, readBackFails: false, totalFollowsLimit: false };
 const BAD_INPUTS = { limit: ["abc", "0", "101"], sort_order: ["invalid"], unknown_param: ["1"], from: ["last week"], section_id: ["zz"] };
 const FIXTURE_TASKS = [9, 8, 7, 6, 5, 4, 3].map((id) => ({ id, title: `${TOKEN} test`, sectionId: 4389 + (id % 2), section: `Column ${id % 2}` }));
 
@@ -85,6 +85,7 @@ function fixture(behavior) {
     if (url.pathname === "/api/mcp/projects") return json(res, 200, { success: true, projects: [{ id: 1, name: TOKEN }] }, timing);
     if (url.pathname === "/api/mcp/tasks/search") return json(res, 200, searchTasks(url.searchParams, behavior), timing);
     const taskIds = url.pathname === "/api/mcp/tasks" && url.searchParams.get("task_id")?.split(",").map(Number);
+    if (taskIds && behavior.readBackFails) return json(res, 500, { success: false }, timing);
     if (taskIds) return json(res, 200, { success: true, tasks: FIXTURE_TASKS.filter(({ id }) => taskIds.includes(id)) }, timing);
     if (url.pathname === "/api/mcp/tasks") return json(res, 200, { success: true, ...taskPage(url.searchParams.get("cursor"), behavior.repeatPage) }, timing);
     if (url.pathname === "/api/mcp/tasks/mine") return json(res, 200, { success: true, total: 0, overdue_total: 0, board_count: 0, returned: 0, truncated: false, boards: [] }, timing);
@@ -151,6 +152,7 @@ for (const [area, overrides, expected] of [
   ["rest-tasks-boards", { badInputs: { "/api/mcp/time/report?from=last week": 200 } }, "bad filter 400 /api/mcp/time/report?from=last+week"],
   ["rest-tasks-boards", { badInputs: { "/api/mcp/tasks/search?section_id=zz": 200 } }, "bad filter 400 /api/mcp/tasks/search?q=test&section_id=zz"],
   ["rest-tasks-boards", { ignoreSection: true }, "search section filter"],
+  ["rest-tasks-boards", { readBackFails: true }, "search section filter"],
   ["rest-tasks-boards", { totalFollowsLimit: true }, "search total ignores limit"],
 ]) {
   test(`${area} fails only on: ${expected}`, async (t) => {
@@ -192,18 +194,10 @@ test("the nightly workflow drives every area against production and cannot hide 
   const { drive } = workflow.jobs;
   assert.equal(workflow.on.schedule.length, 1);
   assert.ok(Object.hasOwn(workflow.on, "workflow_dispatch"));
-  assert.deepEqual(Object.keys(workflow.on).sort(), ["deployment_status", "schedule", "workflow_dispatch"]);
+  assert.deepEqual(Object.keys(workflow.on).sort(), ["schedule", "workflow_dispatch"]);
   assert.deepEqual([workflow.on.workflow_dispatch.inputs.post_deploy.type, workflow.on.workflow_dispatch.inputs.post_deploy.default], ["boolean", false]);
-  const starts = (event_name, { ref = "", state, environment } = {}) =>
-    new Function("github", `return ${drive.if}`)({ event_name, ref, event: { deployment_status: { state }, deployment: { environment } } });
-  for (const event of ["schedule", "workflow_dispatch"]) {
-    assert.equal(starts(event, { ref: "refs/heads/production" }), true, event);
-    assert.equal(starts(event, { ref: "refs/heads/feature" }), false, event);
-  }
-  assert.equal(starts("deployment_status", { state: "success", environment: "Production" }), true);
-  assert.equal(starts("deployment_status", { state: "failure", environment: "Production" }), false);
-  assert.equal(starts("deployment_status", { state: "success", environment: "pstack-verifier", ref: "refs/heads/production" }), false);
-  assert.match(drive.strategy.matrix.exclude, /\(github\.event_name == 'deployment_status' \|\| inputs\.post_deploy\) && '\[\{"area":"write-idempotency"\}\]' \|\| '\[\]'/);
+  assert.equal(drive.if, "github.ref == 'refs/heads/production'");
+  assert.match(drive.strategy.matrix.exclude, /inputs\.post_deploy && '\[\{"area":"write-idempotency"\}\]' \|\| '\[\]'/);
   assert.deepEqual(workflow.permissions, { contents: "read" });
   assert.deepEqual(drive.strategy.matrix.area, [...AREAS, "write-idempotency"]);
   assert.equal(drive.strategy["fail-fast"], false);
@@ -212,4 +206,13 @@ test("the nightly workflow drives every area against production and cannot hide 
   assert.ok(String(driveStep.env.HYPERTASKS_JWT_TOKEN).includes("HYPERTASK_HEALTH_USER_TOKEN"));
   assert.ok(drive.steps.every((step) => !step["continue-on-error"] && !String(step.run ?? "").includes("|| true")));
   assert.ok(!drive["continue-on-error"]);
+});
+
+test("a healthy production deploy starts the live checks only after the health verdict", () => {
+  const { jobs } = yaml.load(readFileSync(path.resolve(__dirname, "../.github/workflows/prod-health.yml"), "utf8"));
+  const starter = jobs["live-api-verify"];
+  assert.equal(starter.needs, "health");
+  for (const condition of ["github.event_name == 'push'", "needs.health.outputs.live == 'true'", "needs.health.result == 'success'"]) assert.ok(starter.if.includes(condition), condition);
+  assert.deepEqual(starter.permissions, { actions: "write" });
+  assert.match(starter.steps[0].run, /^gh workflow run mcp-api-live-verify\.yml .*--ref production -f post_deploy=true$/);
 });

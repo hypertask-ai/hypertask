@@ -55,9 +55,6 @@ working tree, not from `--ref`).
   `docs/ci-policy.yml` is not in that digest, so a policy edit keeps the old
   approval. The approval path is dead today because
   `docs/ci-policy.yml:38` is `null`.
-- The checker reads only `topology.compute` and
-  `runner_policy.private_hosted_approval` from `docs/ci-policy.yml`. A change
-  to another block, such as a workflow's `triggers`, cannot change its verdict.
 - A stale or dirty working tree silently evaluates production workflows
   against the wrong policy, because the policy comes from the checkout and the
   workflows come from `--ref`.
