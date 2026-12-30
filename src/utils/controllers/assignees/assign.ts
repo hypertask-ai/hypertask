@@ -57,31 +57,34 @@ const assigneesAssign = async (
     let assignStatus: "Assigned" | "Unassigned" = "Assigned";
     let assignmentOutcome: AssignmentOutcome = "already-assigned";
 
-    const task = await prisma.task.findUnique({
-      where: {
-        id: taskId,
-      },
-    });
+    const isRemoval = intent === "unassign";
+    const [taskRead, agentRead] = await Promise.allSettled([
+      (async () => prisma.task.findUnique({
+        where: { id: taskId },
+        omit: { descriptionJson: true, description: true },
+      }))(),
+      (async () => agentId
+        ? prisma.agent.findFirst({
+            where: {
+              id: agentId,
+              ...(isRemoval ? {} : { revokedAt: null }),
+              ...boardAgentVisibilityWhere(currentUser.id as LeaseUserId),
+            },
+            select: { userId: true },
+          })
+        : null)(),
+    ]);
+    if (taskRead.status === "rejected") throw taskRead.reason;
+    const task = taskRead.value;
     if (!task) {
       return { status: 400, json: { message: "Task not found" } };
     }
 
     let assigneeUserId = userId;
     if (agentId) {
-      const isRemoval = intent === "unassign";
-      const [agent, onBoard] = await Promise.all([
-        prisma.agent.findFirst({
-          where: {
-            id: agentId,
-            ...(isRemoval ? {} : { revokedAt: null }),
-            ...boardAgentVisibilityWhere(currentUser.id as LeaseUserId),
-          },
-          select: { userId: true },
-        }),
-        isAgentOnBoard(task.projectId, agentId),
-      ]);
-
-      if (!agent || (!onBoard && !isRemoval)) {
+      if (agentRead.status === "rejected") throw agentRead.reason;
+      const agent = agentRead.value;
+      if (!agent || (!isRemoval && !(await isAgentOnBoard(task.projectId, agentId)))) {
         return {
           status: 400,
           json: {
@@ -673,7 +676,10 @@ export const clearHumanAssignees = async (
       UserSettingId: "",
       UserSetting: {} as IUser["UserSetting"],
     };
-    const task = await prisma.task.findUnique({ where: { id: taskId } });
+    const task = await prisma.task.findUnique({
+      where: { id: taskId },
+      omit: { descriptionJson: true, description: true },
+    });
     if (!task) {
       return { status: 400, json: { message: "Task not found" } };
     }
