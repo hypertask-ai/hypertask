@@ -118,12 +118,12 @@ export async function deliverCommentNotifications(
     }
     agentRunCommentNotificationClaim = null;
   } else {
-    const devices = userIds.length === 0
+    const findDevices = async () => userIds.length === 0
       ? []
       : await prisma.subscribedDevices.findMany({
           where: { userId: { in: userIds } },
         });
-    const fcmDelivery = sendDataOnlyFcm(
+    const sendPush = async (devices: Awaited<ReturnType<typeof findDevices>>) => sendDataOnlyFcm(
       devices,
       commentCreator!,
       task.title,
@@ -132,9 +132,8 @@ export async function deliverCommentNotifications(
       creatorId,
       comment,
     );
-    if (inboundEmailId) {
-      await fcmDelivery;
-      await sendCommentEmails(dependencies, {
+    const deliverEmails = () =>
+      (async () => sendCommentEmails(dependencies, {
         task,
         text: committedText,
         creatorId,
@@ -142,9 +141,12 @@ export async function deliverCommentNotifications(
         recipientUserIds,
         mentionedUserIds,
         fromAgentId: agentId ?? null,
-      }).catch((err) =>
+      }))().catch((err) =>
         console.warn("[createCommentService] sendCommentEmails failed:", err),
       );
+    if (inboundEmailId) {
+      await sendPush(await findDevices());
+      await deliverEmails();
       if (!inboundProcessingStartedAt) {
         throw new Error("Inbound email processing lease is missing");
       }
@@ -155,20 +157,13 @@ export async function deliverCommentNotifications(
         inboundProcessingStartedAt,
       );
     } else {
-      void fcmDelivery.catch((error) =>
-        console.warn("[createCommentService] FCM delivery failed:", error),
-      );
-      await sendCommentEmails(dependencies, {
-        task,
-        text: committedText,
-        creatorId,
-        currentUser,
-        recipientUserIds,
-        mentionedUserIds,
-        fromAgentId: agentId ?? null,
-      }).catch((err) =>
-        console.warn("[createCommentService] sendCommentEmails failed:", err),
-      );
+      const fcmDispatch = findDevices().then((devices) => {
+        void sendPush(devices).catch((error) =>
+          console.warn("[createCommentService] FCM delivery failed:", error),
+        );
+      });
+      const [fcmDispatchResult] = await Promise.allSettled([fcmDispatch, deliverEmails()]);
+      if (fcmDispatchResult.status === "rejected") throw fcmDispatchResult.reason;
     }
   }
   return agentRunCommentNotificationClaim;
