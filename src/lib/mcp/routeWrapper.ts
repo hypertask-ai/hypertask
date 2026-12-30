@@ -3,7 +3,7 @@ import { queueRestFailure } from '@/lib/aiFeedback/automatic'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import jwt from 'jsonwebtoken'
 import type { NextRequest, NextResponse } from 'next/server'
-import { withProblemContentType } from '@/lib/api/problemDetails'
+import { unexpectedErrorProblem, withProblemContentType } from '@/lib/api/problemDetails'
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { attachRequestId } from '@/lib/api/requestId'
 import {
@@ -12,7 +12,7 @@ import {
   validateMcpAuth,
 } from '@/lib/mcp/auth'
 import type { McpAuthContext, McpAuthFailureSnapshot, McpAuthTimings, ValidateMcpAuthOptions } from './auth/types'
-import { rejectUnknownRouteQuery } from '@/lib/mcp/routeQuery'
+import { mayCarryJsonBody, rejectNulBody, rejectNulQuery, rejectUnknownRouteQuery } from '@/lib/mcp/routeQuery'
 import { withRateLimitHeaders } from '@/lib/mcp/rateLimitHeaders'
 import { readJsonBody } from '@/lib/mcp/readJsonBody'
 import { getMcpOperationContext } from './operationContext'
@@ -76,6 +76,13 @@ function scopeFor(request: NextRequest): RouteScope | undefined {
   return scope?.request === request ? scope : undefined
 }
 
+function withBearerChallenge<T>(result: T): T {
+  if (result instanceof Response && result.status === 401 && !result.headers.has('WWW-Authenticate')) {
+    result.headers.set('WWW-Authenticate', 'Bearer realm="hypertask-mcp", error="invalid_token"')
+  }
+  return result
+}
+
 const reportedServerFaults = new WeakSet<Request>()
 
 export function reportServerFault(request: Request, error: unknown): void {
@@ -96,12 +103,14 @@ export function wrapMcpRoute<Args extends unknown[], Result>(
   return async (request, ...args) => attachRequestId(request, await withAgentScopeRequest(request, async () => {
     const started = performance.now()
     const operationContext = getMcpOperationContext(request)
+    const nulInput = rejectNulQuery(request) ?? (mayCarryJsonBody(request) ? await rejectNulBody(request) : null)
+    if (nulInput) return nulInput
     const unknownQuery = operationContext ? null : rejectUnknownRouteQuery(request)
     if (unknownQuery) return unknownQuery
     const execute = async (input: NextRequest) => {
       try {
         if (operationContext) await prepareAgentScope(operationContext.auth.user.id, operationContext.auth.agentId)
-        const result = withRateLimitHeaders(await withProblemContentType(await legacy(input, ...args), request), input, request)
+        const result = withBearerChallenge(withRateLimitHeaders(await withProblemContentType(await legacy(input, ...args), request), input, request))
         if (result instanceof Response && result.status >= 500 && !reportedServerFaults.has(input)) {
           try {
             queueRestFailure(request, result.status)
@@ -115,10 +124,11 @@ export function wrapMcpRoute<Args extends unknown[], Result>(
         const refusal = refusalOf(error)
         if (refusal) {
           console.warn('[MCP] caller refusal', refusal)
-          return withRateLimitHeaders(refusalResponse(refusal, request), input, request)
+          return withBearerChallenge(withRateLimitHeaders(refusalResponse(refusal, request), input, request))
         }
         reportServerFault(input, error)
-        throw error
+        if (operationContext) throw error
+        return withRateLimitHeaders(unexpectedErrorProblem(request), input, request)
       }
     }
     if (operationContext || !shouldUseMcpRouteWrapper(request)) return execute(request)

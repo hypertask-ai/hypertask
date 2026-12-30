@@ -107,11 +107,15 @@ function harness({ legacy = false, count = 1, revoked = false, agent = false, us
 }
 
 const legacyWire = (result, reference = result) => {
+  if (reference.thrown && result.status === 500) {
+    const parsed = JSON.parse(result.body)
+    return { thrown: parsed.code === 'internal_error' ? reference.thrown : result.body, events: result.events }
+  }
   if (!(result.status >= 400)) return result
   const { type, title, status, detail, instance, ...reply } = JSON.parse(result.body)
   const legacyKeys = Object.keys(JSON.parse(reference.body))
   const body = Object.fromEntries(Object.entries(reply).filter(([key]) => legacyKeys.includes(key)))
-  return { ...result, headers: result.headers.filter(([name]) => name !== 'content-type'), body: result.status === 500 ? typeof body.error : body }
+  return { ...result, headers: result.headers.filter(([name]) => name !== 'content-type' && name !== 'www-authenticate'), body: result.status === 500 ? typeof body.error : body }
 }
 const withoutTiming = headers => [...headers].filter(([name]) => !['server-timing', 'x-request-id'].includes(name))
 
@@ -476,7 +480,7 @@ test('Server-Timing names no instance, region or database model', async () => {
   assert.doesNotMatch(header, /inst|region|iad1|desc="[^"\d]/)
 })
 
-test('diagnostics preserve internal responses, immutable headers, non-responses and thrown errors', async () => {
+test('diagnostics preserve internal responses, immutable headers, non-responses and direct thrown errors', async () => {
   const h = harness()
   const internal = h.request()
   h.context.bindMcpOperationContext(internal, h.authContext, true)
@@ -488,5 +492,9 @@ test('diagnostics preserve internal responses, immutable headers, non-responses 
   const value = { fixture: true }
   assert.equal(await h.wrapper.wrapMcpRoute(async () => value)(h.request()), value)
   const error = new Error('fixture failure')
-  await assert.rejects(h.wrapper.wrapMcpRoute(async () => { throw error })(h.request()), actual => actual === error)
+  const failed = await h.wrapper.wrapMcpRoute(async () => { throw error })(h.request())
+  assert.deepEqual([failed.status, (await failed.json()).code], [500, 'internal_error'])
+  const direct = h.request()
+  h.context.bindMcpOperationContext(direct, h.authContext, true)
+  await assert.rejects(h.wrapper.wrapMcpRoute(async () => { throw error })(direct), actual => actual === error)
 })

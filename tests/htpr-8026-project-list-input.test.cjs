@@ -17,6 +17,7 @@ const route = load('src/lib/mcp/operations/projects/operation.ts', {
   '@/lib/mcp/routeWrapper': {
     wrapMcpRoute: handler => handler,
     checkMcpRouteRateLimit: async () => null,
+    mcpRouteUnauthorizedResponse: async () => Response.json({}, { status: 401 }),
     validateMcpRouteAuth: async () => authorized
       ? { user: { id: 985 }, agentId: 'test-agent', teamScope: 'test-team' }
       : null,

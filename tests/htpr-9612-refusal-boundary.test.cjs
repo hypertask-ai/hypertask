@@ -125,11 +125,12 @@ for (const transport of ['http', 'direct']) {
   test(`${transport}: a plain Error stays a server fault and logs, reports, and queues feedback once`, async t => {
     const fault = new Error('Database unavailable');
     const h = harness(t, fault);
-    await assert.rejects(h[transport], error => {
-      if (transport === 'http') assert.equal(error, fault);
-      else assert.equal(error.httpStatus, 500);
-      return true;
-    });
+    if (transport === 'http') {
+      const response = await h.http();
+      const text = await response.text();
+      assert.deepEqual([response.status, JSON.parse(text).code], [500, 'internal_error']);
+      assert.doesNotMatch(text, /Database unavailable/);
+    } else await assert.rejects(h.direct, error => error.httpStatus === 500);
     await h.settle();
     assert.equal(h.logs.length, 1);
     assert.equal(h.reports.length, 1);

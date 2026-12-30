@@ -137,11 +137,6 @@ export async function GET(request: NextRequest) {
     const user = ctx.user;
     const searchParams = request.nextUrl.searchParams
     const query = Object.fromEntries(searchParams)
-    console.log('[MCP] tasks', {
-      user: { id: user.id, email: user.email },
-      query,
-    })
-
     const paramWithNulByte = findParamWithNulByte(searchParams)
     if (paramWithNulByte !== null) return validationError(`${paramWithNulByte} must not contain a NUL character`)
     const unknownParam = rejectUnknownQueryParams(searchParams, tasksListOperation.queryKeys, request, tasksListOperation.queryAliases)
@@ -191,7 +186,7 @@ export async function GET(request: NextRequest) {
     if (methodCount > 1) {
       console.warn('[MCP] tasks', {
         reason: 'multiple_identification_methods',
-        user: { id: user.id, email: user.email },
+        user: { id: user.id },
         query,
       })
       return NextResponse.json(
@@ -204,7 +199,7 @@ export async function GET(request: NextRequest) {
     } else if (uniqueIndex && !projectIdForLookup) {
       console.warn('[MCP] tasks', {
         reason: 'project_id_required_with_unique_index',
-        user: { id: user.id, email: user.email },
+        user: { id: user.id },
         query,
       })
       return NextResponse.json(
@@ -307,7 +302,7 @@ export async function GET(request: NextRequest) {
         if (tasks.length === 0) {
           console.warn('[MCP] tasks', {
             reason: 'task_not_found_or_access_denied',
-            user: { id: user.id, email: user.email },
+            user: { id: user.id },
             query,
           })
           return NextResponse.json(
@@ -504,7 +499,7 @@ export async function GET(request: NextRequest) {
       } else {
         console.warn('[MCP] tasks', {
           reason: 'project_not_found_or_access_denied',
-          user: { id: user.id, email: user.email },
+          user: { id: user.id },
           query,
           targetProjectId: targetId,
         })

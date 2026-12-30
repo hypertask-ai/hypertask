@@ -102,6 +102,10 @@ export function validateCreateTaskBody(
         return titleError(correlationId, dryRun);
     }
 
+    if (typeof body.title === 'string' && body.title.includes('\0')) {
+        return { valid: false, response: NextResponse.json({ ...buildFieldError('invalid_field', 'title', 'title must not contain a NUL character'), ...(dryRun && { valid: false }), ...(correlationId && { correlationId }) }, { status: 400 }) };
+    }
+
     let title = typeof body.title === 'string' ? body.title.trim() : '';
     if (title.length === 0 && compose) {
         title = composeTitle(composePrompt, body.description);

@@ -120,7 +120,7 @@ export async function GET(request: NextRequest) {
       )
     }
     let status = statusParam
-    const parsedLimit = strictLimitParam(10, 50).safeParse(searchParams.get('limit'))
+    const parsedLimit = strictLimitParam(10, 50, 50).safeParse(searchParams.get('limit'))
     if (!parsedLimit.success) {
       return NextResponse.json(
         { success: false, error: 'Validation error', message: parsedLimit.error.issues[0].message },

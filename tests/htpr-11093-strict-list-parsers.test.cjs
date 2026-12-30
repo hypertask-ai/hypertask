@@ -94,7 +94,8 @@ test("task search refuses a bad limit and still returns matches", async () => {
     "@/lib/mcp/agents": { mcpVisibleAgentSelect: () => ({}), mapVisibleMcpAgent: () => null },
   });
   await assertRefused(read, ["abc", "0", "-5"].map((value) => [`q=scope&limit=${value}`, LIMIT]));
-  await assertAccepted(read, ["q=scope", "q=scope&limit=5", "q=scope&limit=500"]);
+  await assertRefused(read, ["51", "500"].map((value) => [`q=scope&limit=${value}`, "limit must be at most 50"]));
+  await assertAccepted(read, ["q=scope", "q=scope&limit=5", "q=scope&limit=50"]);
 });
 
 test("comments refuses a bad limit or sort order and keeps valid paging", async () => {
@@ -103,17 +104,19 @@ test("comments refuses a bad limit or sort order and keeps valid paging", async 
     [{ limit: "0" }, LIMIT],
     [{ limit: "-5" }, LIMIT],
     [{ limit: "abc" }, LIMIT],
+    [{ limit: "101" }, "limit must be at most 100"],
+    [{ task_id: "abc" }, "task_id must be a positive integer"],
     [{ sort_order: "bogus" }, "sort_order must be asc or desc"],
   ]) {
     const response = await route.get({ task_id: "100", ...params });
     assert.equal(response.status, 400, JSON.stringify(params));
-    assert.equal(response.body.message, message);
+    assert.equal(response.body.message ?? response.body.error, message);
     assert.equal(route.getQuery(), undefined);
   }
   for (const [params, take, order] of [
     [{}, 50, "desc"],
     [{ limit: "5", sort_order: "ASC" }, 5, "asc"],
-    [{ limit: "500", sort: "createdAt:asc" }, 100, "asc"],
+    [{ limit: "100", sort: "createdAt:asc" }, 100, "asc"],
   ]) {
     assert.equal((await route.get({ task_id: "100", ...params })).status, 200);
     assert.equal(route.getQuery().take, take);
