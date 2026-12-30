@@ -70,7 +70,7 @@ test("mention and assignment outbox rows share their domain transactions", () =>
   assert.match(comments, /persistAgentRunTriggerWebhooks\(tx,/);
   assert.match(
     comments,
-    /for \(const mentionedAgentId of mentionedAgentIds\) \{\s*if \(\s*mentionedAgentId === agentId \|\|\s*mentionedAgentId === agentRunSelection\?\.agentId\s*\) \{\s*continue;\s*\}\s*webhookDeliveryIds\.push\(\s*\.\.\.\(await persistAgentRunTriggerWebhooks\(tx,/,
+    /const eligibleMentionedAgentIds = mentionedAgentIds\.filter\(\s*\(id\) => id !== agentId && id !== agentRunSelection\?\.agentId,?\s*\);[\s\S]*?eligibleMentionedAgentIds\.map\([\s\S]*?persistAgentRunTriggerWebhooks\(tx,/,
   );
 
   assert.match(assignments, /tx\.assignees\.create/);
