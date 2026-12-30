@@ -41,7 +41,10 @@ test('questions reach a read action and waiting reaches the waiting action', () 
     ['this ticket is blocked on Sam', 'tasks', 'waiting_on'],
     ['show me how to archive tickets', 'tasks', 'archive'],
     ['show me how to configure webhooks', 'webhooks', 'configure'],
+    ['HTPR-12 is blocked on Sam', 'tasks', 'waiting_on'],
+    ['which tickets are blocked on Sam', 'tasks', 'list'],
     ['guide for getting started', 'search', 'help'],
+    ['how do I get started', 'search', 'help'],
     ['find docs about onboarding', 'pages', 'search'],
   ]) assertRoute(person, query, tool, action)
 })
@@ -53,7 +56,7 @@ test('a request that only names a field still finds the tool that takes it', () 
 })
 
 test('an API token request reaches the token tool or is refused, never a webhook', () => {
-  assertRoute(person, 'rotate my api token', 'tokens', 'mint')
+  for (const query of ['rotate my api token', 'create a PAT']) assertRoute(person, query, 'tokens', 'mint')
   assert.ok(searchCodeCatalog(person, 'rotate my api token', 10).tools.every(({ name }) => name !== 'hypertask_webhooks'))
   for (const query of ['rotate my api token', 'create a personal access token']) assertRefused(withoutTokens, query, /API token management is not available to this caller/)
   assertRoute(withoutTokens, 'rotate the webhook secret', 'webhooks', 'rotate')
@@ -74,7 +77,7 @@ test('requests no tool can do return no tools and a reason', () => {
     ['translate this ticket to French', /translates text/],
     ['merge two tickets', /merges tickets/], ['combine duplicate tasks', /merges tickets/],
     ['change my password', /password/],
-    ['order a pizza', /No Hypertask tool matches/], ["what's the weather today", /No Hypertask tool matches/], ['book a flight', /No Hypertask tool matches/],
+    ['order a pizza', /No Hypertask tool matches/], ["what's the weather today", /No Hypertask tool matches/], ['book a flight before Friday', /No Hypertask tool matches/],
   ]) assertRefused(person, query, reason)
 })
 

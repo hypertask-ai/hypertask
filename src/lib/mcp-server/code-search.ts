@@ -70,7 +70,9 @@ const PHRASE_INTENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bto-do/gi, 'todo'],
   [WAITING_ON_ME, WAITING_ON_ME_INTENT],
   [/^\s*(?:please\s+)?(?:mark|flag|put|set(?!\s+up)|this|it|blocked)\b(?!.*\b(?:no\s+longer|not|isn['’]?t|remove|clear|unlink|chats?|columns?|sections?|lanes?)\b).*\b(?:waiting|blocked)\s+(?:on|for)\b.*$/i, 'update ticket waiting'],
-  [/^(?!.*\b(?:create|write|make|add|edit|update|onboarding|ticket|card|task|issue|page|comment)s?\b).*\b(?:getting\s+started|tutorials?|user\s+guides?|how[\s-]to\s+guides?|how\s+to\s+use\s+hypertask)\b.*$/i, 'search help'],
+  [/\bblocked\s+on\b/gi, 'waiting'],
+  [/\b(?:my|a|new)\s+pats?\b/gi, 'api token'],
+  [/^(?!.*\b(?:create|write|make|add|edit|update|onboarding|ticket|card|task|issue|page|comment)s?\b).*\b(?:get(?:ting)?\s+started|tutorials?|user\s+guides?|how[\s-]to\s+guides?|how\s+to\s+use\s+hypertask)\b.*$/i, 'search help'],
   [/^\s*(?:help|guides?|documentation)[\s.?!]*$/i, 'search help'],
   [/\b(?:my|our)\s+(?:display|full|user)\s*name\b/gi, 'my profile name'],
   [/\b(?:my|our)\s+(?:avatar|profile\s+(?:picture|image))\b/gi, 'my profile photo'],
@@ -194,7 +196,7 @@ const STOP_WORDS = new Set(
   'a an the to for of in on onto over my me i we you us our they them and or with from by at as about into against until when whenever while once is are was were be been has have had it its one this that these those how do did does can could should will need want would like so just something please all any every everything manage hypertask'.split(' ')
 )
 
-const GENERIC_WORDS = new Set(['create', 'update', 'delete', 'list', 'get', 'tell', 'send', 'call', 'order', 'today'])
+const GENERIC_WORDS = new Set(['create', 'update', 'delete', 'list', 'get', 'tell', 'send', 'call', 'order', 'today', 'before', 'after', 'since', 'not'])
 
 const SYNONYMS: Record<string, string> = {
   task: 'ticket issue card todo',
