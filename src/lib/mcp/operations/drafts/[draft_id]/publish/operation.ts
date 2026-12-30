@@ -23,19 +23,30 @@ interface PublishDraftResponse {
   message: string
 }
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === 'rejected') throw result.reason
+  return result.value
+}
+
 async function findDraftWithAccess(draftId: number, userId: UserId) {
   return prisma.drafts.findUnique({
     where: { id: draftId },
     include: {
       task: {
-        include: {
+        select: {
+          projectId: true,
+          ticketNumber: true,
           project: {
             select: {
               ownerId: true,
-              members: { select: { userId: true } }
-            }
-          }
-        }
+              members: {
+                where: { userId },
+                select: { userId: true },
+                take: 1,
+              },
+            },
+          },
+        },
       }
     },
     relationLoadStrategy: "join",
@@ -78,18 +89,26 @@ export async function POST(request: NextRequest, props: { params: Promise<{ draf
     }
     const draftId = path.data.draft_id
 
-    const draft = await findDraftWithAccess(draftId, user.id as UserId)
+    const [draftRead, userRead] = await Promise.allSettled([
+      (async () => findDraftWithAccess(draftId, user.id as UserId))(),
+      (async () => prisma.user.findUnique({
+        where: { id: user.id },
+        select: { id: true, email: true, displayName: true, photoURL: true }
+      }))(),
+    ])
+    const draft = settledValue(draftRead)
 
     if (!draft) {
       return NextResponse.json({ success: false, error: 'Draft not found' }, { status: 404 })
     }
 
     const project = draft.task.project
-    const hasAccess = ctx.agentId && agentScopeEnforced()
+    const checkedTaskAccess = Boolean(ctx.agentId && agentScopeEnforced())
+    const hasAccess = checkedTaskAccess
       ? await userCanAccessTask(user.id, draft.taskId, ctx.agentId, ctx.teamScope)
       : project.ownerId === user.id || project.members.some((m) => m.userId === user.id)
 
-    if (!hasAccess || (ctx.teamScope != null && !await userCanAccessTask(user.id, draft.taskId, ctx.agentId, ctx.teamScope))) {
+    if (!hasAccess || (!checkedTaskAccess && ctx.teamScope != null && !await userCanAccessTask(user.id, draft.taskId, ctx.agentId, ctx.teamScope))) {
       return NextResponse.json(
         { success: false, error: 'Permission denied', message: 'You do not have access to this task' },
         { status: 403 }
@@ -117,10 +136,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ draf
         return NextResponse.json({ success: false, error: 'Task not found' }, { status: 404 })
       }
 
-      const userObj = await prisma.user.findUnique({
-        where: { id: user.id },
-        select: { id: true, email: true, displayName: true, photoURL: true }
-      })
+      const userObj = settledValue(userRead)
 
       if (!userObj) {
         return NextResponse.json({ success: false, error: 'User not found' }, { status: 404 })
@@ -148,10 +164,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ draf
     }
 
     if (draft.type === 'Description') {
-      const userObj = await prisma.user.findUnique({
-        where: { id: user.id },
-        select: { id: true, email: true, displayName: true, photoURL: true }
-      })
+      const userObj = settledValue(userRead)
 
       if (!userObj) {
         return NextResponse.json({ success: false, error: 'User not found' }, { status: 404 })
