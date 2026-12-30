@@ -315,14 +315,15 @@ export async function deleteSection(input: DeleteSectionInput): Promise<DeleteSe
   const firstSection = firstSectionResult.value
 
   if (!firstSection) {
-    const taskCount = await prisma.task.count({
+    const remainingTask = await prisma.task.findFirst({
       where: {
         projectId,
         OR: [{ sectionId }, { section: section.section_title }],
         status: 'Normal'
-      }
+      },
+      select: { id: true }
     })
-    if (taskCount > 0) {
+    if (remainingTask) {
       return {
         status: 400,
         json: {

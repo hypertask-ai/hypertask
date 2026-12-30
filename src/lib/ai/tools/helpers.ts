@@ -155,7 +155,7 @@ export async function applyPriorityUpdate(
   const task = await prisma.task.findUnique({
     where: { id: taskId },
     relationLoadStrategy: "join",
-    include: { priority: true },
+    select: { projectId: true, sectionId: true, priority: true },
   });
   if (!task) return { error: "Task not found" };
 
@@ -259,7 +259,7 @@ export async function applyEstimateUpdate(
   const task = await prisma.task.findUnique({
     where: { id: taskId },
     relationLoadStrategy: "join",
-    include: { estimate: true },
+    select: { projectId: true, sectionId: true, estimate: true },
   });
   if (!task) return { error: "Task not found" };
 

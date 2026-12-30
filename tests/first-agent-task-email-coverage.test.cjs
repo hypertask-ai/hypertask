@@ -59,7 +59,7 @@ function fixture(options = {}) {
         return [source, destination, { id: 3, section_title: "Shipped", isDone: true }];
       },
     },
-    task: { count: async () => before.length },
+    task: { findFirst: async () => before[0] ?? null },
     agent: { findFirst: async ({ where }) => {
       assert.deepEqual(where, { id: agentId, userId });
       return { displayName: "Release agent", userId };
