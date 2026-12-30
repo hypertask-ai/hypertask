@@ -137,13 +137,15 @@ export async function POST(request: NextRequest) {
     )
   }
 
+  const [sourceResult, targetResult] = await Promise.allSettled([
+    (async () => findTaskByIdentifier(ctx.user, sourceIdentifier, ctx.agentId, undefined, ctx.teamScope))(),
+    (async () => findTaskByIdentifier(ctx.user, targetIdentifier, ctx.agentId, undefined, ctx.teamScope))(),
+  ])
+
   let sourceTask
   try {
-    sourceTask = await findTaskByIdentifier(
-      ctx.user,
-      sourceIdentifier,
-      ctx.agentId, undefined, ctx.teamScope
-    )
+    if (sourceResult.status === 'rejected') throw sourceResult.reason
+    sourceTask = sourceResult.value
   } catch (error) {
     const identifierResponse = taskIdentifierErrorResponse(error, 'source_ticket_number')
     if (identifierResponse) return identifierResponse
@@ -152,11 +154,8 @@ export async function POST(request: NextRequest) {
 
   let targetTask
   try {
-    targetTask = await findTaskByIdentifier(
-      ctx.user,
-      targetIdentifier,
-      ctx.agentId, undefined, ctx.teamScope
-    )
+    if (targetResult.status === 'rejected') throw targetResult.reason
+    targetTask = targetResult.value
   } catch (error) {
     const identifierResponse = taskIdentifierErrorResponse(error, 'target_ticket_number')
     if (identifierResponse) return identifierResponse
@@ -181,24 +180,30 @@ export async function POST(request: NextRequest) {
         targetTaskId: targetTask.id,
         relationType,
       }
-      if (await wouldCreateBlockingCycle(db, candidate)) return { cycle: true as const }
       const relationSelect = {
         id: true,
         sourceTaskId: true,
         targetTaskId: true,
         relationType: true,
       } as const
-      const pairRows = isBlockingRelationType(relationType)
-        ? await db.taskRelations.findMany({
-            where: {
-              OR: [
-                { sourceTaskId: sourceTask.id, targetTaskId: targetTask.id },
-                { sourceTaskId: targetTask.id, targetTaskId: sourceTask.id },
-              ],
-            },
-            select: relationSelect,
-          })
-        : []
+      const [cycleResult, pairRowsResult] = await Promise.allSettled([
+        (async () => wouldCreateBlockingCycle(db, candidate))(),
+        (async () => isBlockingRelationType(relationType)
+          ? db.taskRelations.findMany({
+              where: {
+                OR: [
+                  { sourceTaskId: sourceTask.id, targetTaskId: targetTask.id },
+                  { sourceTaskId: targetTask.id, targetTaskId: sourceTask.id },
+                ],
+              },
+              select: relationSelect,
+            })
+          : [])(),
+      ])
+      if (cycleResult.status === 'rejected') throw cycleResult.reason
+      if (cycleResult.value) return { cycle: true as const }
+      if (pairRowsResult.status === 'rejected') throw pairRowsResult.reason
+      const pairRows = pairRowsResult.value
       const hasExactRow = pairRows.some(
         (row) => row.sourceTaskId === sourceTask.id && row.targetTaskId === targetTask.id,
       )
@@ -441,13 +446,15 @@ export async function DELETE(request: NextRequest) {
     return validationError(`Invalid target task identifier: ${targetValidation.error}`)
   }
 
+  const [sourceResult, targetResult] = await Promise.allSettled([
+    (async () => findTaskByIdentifier(ctx.user, sourceIdentifier, ctx.agentId, undefined, ctx.teamScope))(),
+    (async () => findTaskByIdentifier(ctx.user, targetIdentifier, ctx.agentId, undefined, ctx.teamScope))(),
+  ])
+
   let sourceTask
   try {
-    sourceTask = await findTaskByIdentifier(
-      ctx.user,
-      sourceIdentifier,
-      ctx.agentId, undefined, ctx.teamScope
-    )
+    if (sourceResult.status === 'rejected') throw sourceResult.reason
+    sourceTask = sourceResult.value
   } catch (error) {
     const identifierResponse = taskIdentifierErrorResponse(error, 'source_ticket_number')
     if (identifierResponse) return identifierResponse
@@ -456,11 +463,8 @@ export async function DELETE(request: NextRequest) {
 
   let targetTask
   try {
-    targetTask = await findTaskByIdentifier(
-      ctx.user,
-      targetIdentifier,
-      ctx.agentId, undefined, ctx.teamScope
-    )
+    if (targetResult.status === 'rejected') throw targetResult.reason
+    targetTask = targetResult.value
   } catch (error) {
     const identifierResponse = taskIdentifierErrorResponse(error, 'target_ticket_number')
     if (identifierResponse) return identifierResponse
