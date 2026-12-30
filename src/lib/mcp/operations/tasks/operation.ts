@@ -283,7 +283,7 @@ export async function GET(request: NextRequest) {
             select: { id: true, type: true },
           },
         }
-        const tasks = await prisma.task.findMany({ where, include, relationLoadStrategy: "join" })
+        const tasks = await prisma.task.findMany({ where, include, omit: { descriptionJson: true }, relationLoadStrategy: "join" })
         const requestedTickets = ticketNumbers ?? (legacyTicketNumber ? [legacyTicketNumber] : [])
         const missingTickets = requestedTickets.filter(number => !tasks.some(task => task.ticketNumber === number))
         const aliasTargets = await Promise.all([
@@ -299,6 +299,7 @@ export async function GET(request: NextRequest) {
           tasks.push(...await prisma.task.findMany({
             where: { id: { in: aliasIds }, status: { not: 'Deleted' }, project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope) },
             include,
+            omit: { descriptionJson: true },
             relationLoadStrategy: "join",
           }))
         }

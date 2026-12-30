@@ -84,7 +84,7 @@ function bulkMoveRoute({ source = { id: 10 }, section = { id: 20 }, accessGate, 
     "@/lib/prisma": { default: {
       project: { findFirst: async () => { calls.push("source"); await accessGate?.opened; return source; } },
       section: { findFirst: async () => { calls.push("section"); await accessGate?.opened; return section; } },
-      task: { findMany: async ({ where }) => { calls.push(where.id ? "confirm" : "tasks"); return readTasks(); } },
+      task: { findMany: async ({ where }) => { calls.push(where.projectId === 20 ? "confirm" : "tasks"); return readTasks(); } },
     } },
   });
   return { calls, request: () => POST({ ids: [1, 2], sourceProjectId: 10, projectId: 20, sectionId: 20 }) };
