@@ -873,7 +873,7 @@ mcp_api_live_verify:
   workflow: .github/workflows/mcp-api-live-verify.yml
   job: drive
   required: false
-  triggers: [schedule, workflow_dispatch]
+  triggers: [schedule, workflow_dispatch, deployment_status]
   trusted_ref: production
   cron_utc: "41 4 * * *"
   credentials: [HYPERTASK_MCP_TOKEN]

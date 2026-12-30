@@ -77,6 +77,17 @@ test('query and execute both name the closest tool or action and dispatch nothin
   assert.deepEqual(state.dispatched, [])
 })
 
+test('only the tool that can write warns that finished writes stay', async () => {
+  const code = "await hypertask.tasks.list({ project_id: 15 }); throw new Error('boom')"
+  const query = await run(QUERY, code)
+  assert.equal(query.failed, true)
+  assert.match(query.text, /^boom[^]*Calls started: #1 hypertask_tasks list ok\./)
+  assert.doesNotMatch(query.text, /Finished writes are not rolled back/)
+  const execute = await run(EXECUTE, code)
+  assert.equal(execute.failed, true)
+  assert.match(execute.text, /Finished writes are not rolled back/)
+})
+
 test('the query tool dispatches every read action', async () => {
   const reads = pairs(true)
   for (const batch of chunks(reads)) assert.deepEqual((await run(QUERY, attemptAll(batch))).data.result, [])

@@ -33,8 +33,9 @@ test("the search battery holds 30 distinct phrases with expected tools and actio
 });
 
 const LEAN = ["hypertask_code_search", "hypertask_code_execute", "hypertask_code_query"];
-const HEALTHY = { discover: true, search: "ranked", codeMode: true, repeatPage: false, toolPadding: 0, cpuError: "Code Mode script used more than 250 ms of CPU", rate: () => ({}), badInputs: {} };
-const BAD_INPUTS = { limit: ["abc", "0", "101"], sort_order: ["invalid"], unknown_param: ["1"] };
+const HEALTHY = { discover: true, search: "ranked", codeMode: true, repeatPage: false, toolPadding: 0, cpuError: "Code Mode script used more than 250 ms of CPU", rate: () => ({}), badInputs: {}, ignoreSection: false, totalFollowsLimit: false };
+const BAD_INPUTS = { limit: ["abc", "0", "101"], sort_order: ["invalid"], unknown_param: ["1"], from: ["last week"], section_id: ["zz"] };
+const FIXTURE_TASKS = [9, 8, 7, 6, 5, 4, 3].map((id) => ({ id, title: `${TOKEN} test`, sectionId: 4389 + (id % 2), section: `Column ${id % 2}` }));
 
 function rateHeaders(overrides) {
   const values = { limit: 120, remaining: 119, reset: Math.floor(Date.now() / 1000) + 30, ...overrides };
@@ -45,6 +46,14 @@ function taskPage(cursor, repeatPage) {
   const start = cursor && !repeatPage ? 5 : 0;
   const tasks = [9, 8, 7, 6, 5, 4, 3].slice(start, start + 5).map((id) => ({ id, title: TOKEN }));
   return { tasks, nextCursor: tasks.length === 5 ? "5" : null };
+}
+
+function searchTasks(params, { ignoreSection, totalFollowsLimit }) {
+  const limit = Number(params.get("limit"));
+  const sectionId = ignoreSection ? null : params.get("section_id");
+  const matches = FIXTURE_TASKS.filter((task) => !sectionId || task.sectionId === Number(sectionId));
+  const tasks = matches.slice(0, limit).map(({ sectionId: _, ...task }) => task);
+  return { success: true, tasks, total: totalFollowsLimit ? Math.min(limit * 5, matches.length) : matches.length };
 }
 
 function runTool({ name, arguments: { query, code } }, search) {
@@ -74,6 +83,9 @@ function fixture(behavior) {
     }
     const timing = { "server-timing": `auth_db;dur=1.5, total;dur=4.2;desc="${TOKEN}"`, "retry-after": "1", ...rateHeaders(behavior.rate(timed++)) };
     if (url.pathname === "/api/mcp/projects") return json(res, 200, { success: true, projects: [{ id: 1, name: TOKEN }] }, timing);
+    if (url.pathname === "/api/mcp/tasks/search") return json(res, 200, searchTasks(url.searchParams, behavior), timing);
+    const taskIds = url.pathname === "/api/mcp/tasks" && url.searchParams.get("task_id")?.split(",").map(Number);
+    if (taskIds) return json(res, 200, { success: true, tasks: FIXTURE_TASKS.filter(({ id }) => taskIds.includes(id)) }, timing);
     if (url.pathname === "/api/mcp/tasks") return json(res, 200, { success: true, ...taskPage(url.searchParams.get("cursor"), behavior.repeatPage) }, timing);
     if (url.pathname === "/api/mcp/tasks/mine") return json(res, 200, { success: true, total: 0, overdue_total: 0, board_count: 0, returned: 0, truncated: false, boards: [] }, timing);
     let raw = "";
@@ -111,6 +123,7 @@ test("ht-verify-api proves every area against a loopback fixture without leaking
     assert.ok(!readFileSync(result.evidence, "utf8").includes(TOKEN), result.evidence);
     if (args[1] === "code-mode") assert.ok(result.data.checks.some((check) => check.executed === true), stdout);
     if (args[1] === "rest-tasks-boards") assert.ok(result.data.checks.some((check) => check.exercised && check.page2 === 2), stdout);
+    if (args[1] === "rest-tasks-boards") assert.deepEqual(result.data.checks.find((check) => check.name === "search section filter").found, [4389, 4389, 4389]);
     if (args[1] === "rate-limit-headers") {
       const { "x-ratelimit-reset": reset, ...rest } = result.data.checks[0].rateLimitHeaders[0];
       assert.deepEqual(rest, { "retry-after": "1", "x-ratelimit-limit": "120", "x-ratelimit-remaining": "119" });
@@ -135,6 +148,10 @@ for (const [area, overrides, expected] of [
   ["rest-tasks-boards", { repeatPage: true }, "cursor pagination"],
   ["rest-tasks-boards", { badInputs: { "/api/mcp/tasks?limit=abc": 200 } }, "bad input 400 /api/mcp/tasks?limit=abc"],
   ["rest-tasks-boards", { badInputs: { "/api/mcp/projects?unknown_param=1": 500 } }, "bad input 400 /api/mcp/projects?unknown_param=1"],
+  ["rest-tasks-boards", { badInputs: { "/api/mcp/time/report?from=last week": 200 } }, "bad filter 400 /api/mcp/time/report?from=last+week"],
+  ["rest-tasks-boards", { badInputs: { "/api/mcp/tasks/search?section_id=zz": 200 } }, "bad filter 400 /api/mcp/tasks/search?q=test&section_id=zz"],
+  ["rest-tasks-boards", { ignoreSection: true }, "search section filter"],
+  ["rest-tasks-boards", { totalFollowsLimit: true }, "search total ignores limit"],
 ]) {
   test(`${area} fails only on: ${expected}`, async (t) => {
     const { cli } = await startFixture(t, overrides);
@@ -175,10 +192,18 @@ test("the nightly workflow drives every area against production and cannot hide 
   const { drive } = workflow.jobs;
   assert.equal(workflow.on.schedule.length, 1);
   assert.ok(Object.hasOwn(workflow.on, "workflow_dispatch"));
-  const prodHealth = yaml.load(readFileSync(path.resolve(__dirname, "../.github/workflows/prod-health.yml"), "utf8"));
-  assert.deepEqual(workflow.on.workflow_run, { workflows: [prodHealth.name], types: ["completed"] });
-  assert.match(drive.if, /github\.event\.workflow_run\.event == 'push'/);
-  assert.match(drive.strategy.matrix.exclude, /github\.event_name == 'workflow_run' && '\[\{"area":"write-idempotency"\}\]' \|\| '\[\]'/);
+  assert.deepEqual(Object.keys(workflow.on).sort(), ["deployment_status", "schedule", "workflow_dispatch"]);
+  assert.deepEqual([workflow.on.workflow_dispatch.inputs.post_deploy.type, workflow.on.workflow_dispatch.inputs.post_deploy.default], ["boolean", false]);
+  const starts = (event_name, { ref = "", state, environment } = {}) =>
+    new Function("github", `return ${drive.if}`)({ event_name, ref, event: { deployment_status: { state }, deployment: { environment } } });
+  for (const event of ["schedule", "workflow_dispatch"]) {
+    assert.equal(starts(event, { ref: "refs/heads/production" }), true, event);
+    assert.equal(starts(event, { ref: "refs/heads/feature" }), false, event);
+  }
+  assert.equal(starts("deployment_status", { state: "success", environment: "Production" }), true);
+  assert.equal(starts("deployment_status", { state: "failure", environment: "Production" }), false);
+  assert.equal(starts("deployment_status", { state: "success", environment: "pstack-verifier", ref: "refs/heads/production" }), false);
+  assert.match(drive.strategy.matrix.exclude, /\(github\.event_name == 'deployment_status' \|\| inputs\.post_deploy\) && '\[\{"area":"write-idempotency"\}\]' \|\| '\[\]'/);
   assert.deepEqual(workflow.permissions, { contents: "read" });
   assert.deepEqual(drive.strategy.matrix.area, [...AREAS, "write-idempotency"]);
   assert.equal(drive.strategy["fail-fast"], false);

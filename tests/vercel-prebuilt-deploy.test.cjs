@@ -131,6 +131,7 @@ test('production health runs after the prebuilt deploy lands', () => {
   assert.equal(health.if, "steps.scope.outputs.build == 'true'");
   assert.equal(health.env.GH_TOKEN, '${{ github.token }}');
   assert.match(health.run, /gh workflow run prod-health\.yml .*--ref production/);
+  assert.match(health.run, /gh workflow run mcp-api-live-verify\.yml .*--ref production -f post_deploy=true/);
   assert.equal(stepIndex('Run production health check on the prebuilt deploy'), job.steps.length - 1);
   assert.ok(stepIndex('Deploy prebuilt output to production') < stepIndex('Run production health check on the prebuilt deploy'));
 });

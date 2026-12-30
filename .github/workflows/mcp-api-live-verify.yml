@@ -3,21 +3,26 @@ on:
   schedule:
     - cron: '41 4 * * *'
   workflow_dispatch:
-  workflow_run:
-    workflows: ["Prod Health Check + Auto-Rollback"]
-    types: [completed]
+    inputs:
+      post_deploy:
+        description: Skip the write area, as every production deploy does
+        required: false
+        type: boolean
+        default: false
+  deployment_status:
 permissions:
   contents: read
 concurrency:
-  group: mcp-api-live-verify-production
+  group: mcp-api-live-verify-${{ github.event.deployment.environment || 'Production' }}
   cancel-in-progress: false
 jobs:
   drive:
     name: mcp-api-live-verify (${{ matrix.area }})
     if: >-
-      github.ref == 'refs/heads/production' &&
-      (github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'cancelled'))
+      (github.event_name == 'deployment_status' &&
+      github.event.deployment_status.state == 'success' &&
+      github.event.deployment.environment == 'Production') ||
+      (github.event_name != 'deployment_status' && github.ref == 'refs/heads/production')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -30,7 +35,7 @@ jobs:
           - code-mode
           - rate-limit-headers
           - write-idempotency
-        exclude: ${{ fromJSON(github.event_name == 'workflow_run' && '[{"area":"write-idempotency"}]' || '[]') }}
+        exclude: ${{ fromJSON((github.event_name == 'deployment_status' || inputs.post_deploy) && '[{"area":"write-idempotency"}]' || '[]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
