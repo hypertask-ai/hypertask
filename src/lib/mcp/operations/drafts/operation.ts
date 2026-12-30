@@ -119,7 +119,8 @@ export async function POST(request: NextRequest) {
         taskId: task.id,
         type: draftTypeEnum,
         userId: user.id
-      }
+      },
+      select: { id: true }
     })
 
     if (existing) {
