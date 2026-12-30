@@ -28,11 +28,13 @@ async function rpc(served, query, method, params = {}) {
   return (await response.json()).result
 }
 
-async function search(query) {
+async function searchPayload(query) {
   const result = await rpc(catalog, '?tools=meta', 'tools/call', { name: 'hypertask_search_tools', arguments: { query } })
   assert.notEqual(result.isError, true, query)
-  return JSON.parse(result.content[0].text).tools.map((tool) => tool.name)
+  return JSON.parse(result.content[0].text)
 }
+
+const search = async (query) => (await searchPayload(query)).tools.map((tool) => tool.name)
 
 for (const [query, expected] of [
   ['create task', 'hypertask_tasks'],
@@ -47,6 +49,14 @@ for (const [query, expected] of [
   ['log time on ticket', 'hypertask_time'],
   ['who is waiting on me', 'hypertask_inbox'],
   ["who's still waiting for us?", 'hypertask_inbox'],
+  ['make this urgent', 'hypertask_tasks'],
+  ['set this to high priority', 'hypertask_tasks'],
+  ['make this p0', 'hypertask_tasks'],
+  ['split this into subtasks', 'hypertask_tasks'],
+  ['find docs about onboarding', 'hypertask_pages'],
+  ['find the deploy runbook', 'hypertask_pages'],
+  ['ask Valentin for approval', 'hypertask_decisions'],
+  ['get sign-off from the client', 'hypertask_decisions'],
 ]) {
   test(`meta search for "${query}" puts ${expected} first`, async () => {
     assert.equal((await search(query))[0], expected)
@@ -56,6 +66,14 @@ for (const [query, expected] of [
 test('meta search still matches partial words and returns nothing for unknown words', async () => {
   assert.equal((await search('comm'))[0], 'hypertask_comments')
   assert.deepEqual(await search('zzqx vvkw'), [])
+})
+
+test('meta search refuses requests no tool can do and says why', async () => {
+  for (const [query, reason] of [['restore a deleted ticket', /Trash/], ['export tickets to csv', /CSV/], ['change my billing plan', /Billing/]]) {
+    const { tools, guidance } = await searchPayload(query)
+    assert.deepEqual(tools, [], query)
+    assert.match(guidance, reason)
+  }
 })
 
 test('meta-mode instructions name the two listed tools and never the hidden Code Mode tools', async () => {

@@ -8,6 +8,7 @@ const ORIGIN = "https://app.hypertask.ai";
 const CORS_FLAG = "htpr-11241-oauth-metadata-cors";
 const REFUSAL_FLAG = "htpr-11255-oauth-discovery-405";
 const MCP_REFUSAL_FLAG = "htpr-11407-oauth-mcp-resource-405";
+const PREFLIGHT_FLAG = "htpr-11436-oauth-resource-preflight";
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"];
 
 const discovery = (isFeatureEnabled) => loadModule("src/app/.well-known/oauth-authorization-server/route.ts", {
@@ -71,6 +72,24 @@ for (const [name, file] of [
       const route = loadModule(file, { "@/lib/flags": stubFlags(flags) });
       const response = await route.POST(new Request(`${ORIGIN}/.well-known/${name}`, { method: "POST" }));
       assert.deepEqual([response.status, await response.text(), response.headers.get("allow")], [405, "", null]);
+    }
+  });
+}
+
+for (const file of ["route.ts", "mcp/route.ts"]) {
+  test(`the protected-resource preflight in ${file} allows MCP-Protocol-Version only while its flag is readable and on`, async (t) => {
+    t.mock.method(console, "warn", () => {});
+    for (const [flag, allowed] of [
+      [true, "Content-Type, Authorization, Accept, MCP-Protocol-Version"],
+      [false, "Content-Type, Authorization"],
+      [() => { throw new Error("database unavailable"); }, "Content-Type, Authorization"],
+    ]) {
+      const route = loadModule(`src/app/.well-known/oauth-protected-resource/${file}`, { "@/lib/flags": stubFlags({ [PREFLIGHT_FLAG]: flag }) });
+      const response = await route.OPTIONS();
+      assert.equal(response.status, 204);
+      assert.equal(response.headers.get("access-control-allow-origin"), "*");
+      assert.equal(response.headers.get("access-control-allow-methods"), "GET, OPTIONS");
+      assert.equal(response.headers.get("access-control-allow-headers"), allowed);
     }
   });
 }

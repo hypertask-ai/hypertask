@@ -9,6 +9,7 @@ import { buildCodeActionIndex, searchCodeCatalog } from './code-search'
 import { jsonSchemaFor } from './deferred-tools'
 import { CODE_MODE_LIMITS } from './code-sandbox'
 import { executeCodeWorker } from './code-sandbox-host'
+import { nearestToolName } from './nearest-tool'
 import { resolveToolAnnotations } from './tool-annotations'
 import { executeToolResult, redactModelFacingMessage } from './tool-response'
 import type { PortableTool } from './stateless-http'
@@ -23,6 +24,19 @@ const READ_ACTIONS: ReadonlySet<string> = new Set(
   (CONSOLIDATED_TOOL_DESCRIPTIONS as { name: string; actions: Record<string, { read_only: boolean }> }[]).flatMap(({ name, actions }) =>
     Object.keys(actions).filter((action) => actions[action].read_only === true).map((action) => `${name} ${action}`)),
 )
+
+const TOOL_ACTIONS: ReadonlyMap<string, readonly string[]> = new Map(
+  CONSOLIDATED_TOOL_DESCRIPTIONS.map(({ name, actions }) => [name, Object.keys(actions)] as const),
+)
+
+function unknownActionMessage(name: string, action: string | null): string | undefined {
+  const actions = TOOL_ACTIONS.get(name)
+  if (action === null || !actions || actions.includes(action)) return undefined
+  const shown = action.slice(0, 80)
+  const nearest = nearestToolName(shown, actions)
+  const advice = nearest ? `Did you mean '${nearest}'?` : `Its actions are ${actions.join(', ')}.`
+  return `Unknown action '${shown}' on ${name.replace(/^hypertask_/, '')}. ${advice}`
+}
 
 const searchParameters = z.object({
   query: z.string().max(200).default(''),
@@ -214,6 +228,8 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
       const result = await withScriptSlot(caller, () => execute(code, (name, input, index) => journal.record(index, name, input, async () => {
         if (CODE_MODE_NAMES.has(name)) throw new Error('Recursive Code Mode calls are not allowed')
         const action = requestedAction(input)
+        const unknownAction = mode === 'query' ? unknownActionMessage(name, action) : undefined
+        if (unknownAction) throw new Error(unknownAction)
         if (mode === 'query' && !READ_ACTIONS.has(`${name} ${action}`)) {
           throw new Error(`${CODE_QUERY_NAME} only runs reads, so ${name.slice(0, 80)} ${action?.slice(0, 80) ?? 'without an action'} was not started; use ${CODE_EXECUTE_NAME} for writes`)
         }

@@ -111,7 +111,7 @@ test('path-suffixed route reuses GET/OPTIONS and proxy permits anonymous discove
   assert.equal(suffixed.GET, f.route.GET)
   assert.equal(suffixed.OPTIONS, f.route.OPTIONS)
   assert.equal((await (await suffixed.GET(new Request(`https://app.hypertask.ai${metadataPath}/mcp`))).json()).resource, 'https://app.hypertask.ai/mcp')
-  assert.equal(suffixed.OPTIONS().status, 204)
+  assert.equal((await suffixed.OPTIONS()).status, 204)
   const proxy = loader({
     './utils/edgeHelpers': { isValidUser: () => ({ isValid: false }) },
     './utils/serverActions': {},

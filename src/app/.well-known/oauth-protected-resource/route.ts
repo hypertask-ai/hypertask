@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_11255_OAUTH_DISCOVERY_405_FLAG } from '@/lib/flags/definitions/htpr-11255-oauth-discovery-405'
+import { HTPR_11436_OAUTH_RESOURCE_PREFLIGHT_FLAG } from '@/lib/flags/definitions/htpr-11436-oauth-resource-preflight'
 import { methodNotAllowedProblem } from '@/lib/api/methodNotAllowedProblem'
 import { withOpenCors } from '@/lib/net/publicFormEndpoint'
 import { getMcpRequestOrigin, MCP_RESOURCE_URL } from '@/lib/mcp-server/resource-url'
@@ -49,7 +50,14 @@ export async function DELETE(request: Request) {
   return refuseMethod(request)
 }
 
-export function OPTIONS(): Response {
+export async function OPTIONS(): Promise<Response> {
+  try {
+    if (await isFeatureEnabled(HTPR_11436_OAUTH_RESOURCE_PREFLIGHT_FLAG, 0)) {
+      return withOpenCors(new NextResponse(null, { status: 204 }), 'GET')
+    }
+  } catch (error) {
+    console.warn('[OAuth Metadata] preflight flag check failed, sending the shorter header list:', error)
+  }
   return new Response(null, {
     status: 204,
     headers: {
