@@ -37,7 +37,19 @@ const sendNotificationForTask = async (
 ) => {
   if (isQuietNotification(type, fromAgentId)) return true;
 
-  const task = await prisma.task.findUnique({ where: { id: taskId } });
+  const task = await prisma.task.findUnique({
+    where: { id: taskId },
+    select: {
+      id: true,
+      userId: true,
+      title: true,
+      status: true,
+      dueDate: true,
+      projectId: true,
+      uniqueIndex: true,
+      sectionId: true,
+    },
+  });
   if (!task) return false;
 
   const userIds = await idsToSendNotificationsTo(
@@ -192,6 +204,7 @@ async function avoidSpamNotification(userIds: number[], taskId: number) {
       userId: { in: userIds },
       type: "TaskMoved",
     },
+    select: { id: true },
   });
 
   if (notifications.length > 0) {

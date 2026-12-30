@@ -21,6 +21,7 @@ const route = taskWriteRoute({
         ? await prisma.task.findMany({
             take: 10,
             relationLoadStrategy: "join",
+            omit: { description: true, descriptionJson: true },
             where: {
               deletedAt: null,
               dueDate: null,
@@ -63,6 +64,7 @@ const route = taskWriteRoute({
         : await prisma.task.findMany({
             take: 10,
             relationLoadStrategy: "join",
+            omit: { description: true, descriptionJson: true },
             where: {
               deletedAt: null,
               dueDate: null,
