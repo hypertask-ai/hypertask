@@ -230,23 +230,28 @@ export async function prepareTaskWriterRun(
   const loadBoardFormat = async () => {
     const enabled = body.aiMode === "AiTaskWriter";
     const taskTemplatesEnabled = false;
-    const [customInstructions, customFieldDefinitions] = await Promise.all([
-      (enabled || taskTemplatesEnabled) && !body.customInstructions.trim()
-        ? import("@/app/api/ai/_lib/customInstructions").then((mod) => mod.loadCustomInstructionText(body.projectId as ProjectId))
-        : body.customInstructions,
-      enabled
+    const [customInstructionsRead, customFieldsRead] = await Promise.allSettled([
+      (async () => (enabled || taskTemplatesEnabled) && !body.customInstructions.trim()
+        ? (await import("@/app/api/ai/_lib/customInstructions")).loadCustomInstructionText(body.projectId as ProjectId)
+        : body.customInstructions)(),
+      (async () => enabled
         ? prisma.customField.findMany({
             where: { projectId: body.projectId },
             orderBy: { ranking: "asc" },
             take: 50,
             select: { id: true, name: true, type: true, options: true },
           }) as Promise<TaskWriterCustomFieldDefinition[]>
-        : undefined,
+        : undefined)(),
     ]);
-    return { boardFormatEnabled: enabled, taskTemplatesEnabled, customInstructions, customFieldDefinitions };
+    return {
+      boardFormatEnabled: enabled,
+      taskTemplatesEnabled,
+      customInstructions: settledValue(customInstructionsRead),
+      customFieldDefinitions: settledValue(customFieldsRead),
+    };
   };
   const [selectedRead, boardLabelsRead, boardFormatRead, skillResolutionRead] = await Promise.allSettled([
-    selectTaskWriterModel({
+    (async () => selectTaskWriterModel({
       sourceSelected: body.sourceSelected,
       modelSelected: body.modelSelected,
       modelOptionId: body.modelOptionId,
@@ -258,13 +263,13 @@ export async function prepareTaskWriterRun(
       teamContext,
       taskWriterAgentId: agentId,
       teamScope,
-    }),
+    }))(),
     loadBoardLabels(),
     loadBoardFormat(),
-    resolveSkills(body.PROMPT, {
+    (async () => resolveSkills(body.PROMPT, {
       userId, agentId, teamScope,
       projectId: body.projectId as ProjectId,
-    }),
+    }))(),
   ]);
   const selected = settledValue(selectedRead);
   const boardLabels = settledValue(boardLabelsRead);
