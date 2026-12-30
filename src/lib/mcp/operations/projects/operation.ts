@@ -14,7 +14,9 @@ import {
   parseNumericCursor,
   projectRows,
 } from '@/lib/mcp/listQuery'
+import { PROJECT_LIST_FIELDS } from '@/lib/mcp/projects/readFields'
 import { readListQuery } from '@/lib/mcp/readListQuery'
+import { rejectUnknownFields } from '@/lib/mcp/rejectUnknownFields'
 import { readQueryParams } from '@/lib/mcp/registry/list-fields'
 import { projectsListOperation, type ListProjectsResponse } from '@/lib/mcp/registry/projects-list'
 
@@ -69,6 +71,8 @@ export async function GET(request: NextRequest) {
     const parsedListQuery = readListQuery(searchParams)
     if (parsedListQuery.error) return parsedListQuery.error
     const listQuery = parsedListQuery.listQuery
+    const unknownFields = rejectUnknownFields(listQuery?.fields ?? [], PROJECT_LIST_FIELDS, request)
+    if (unknownFields) return unknownFields
     const rawStatus = listQuery?.filter.status ?? searchParams.get('status')
     const status = rawStatus ? normalizeTaskStatus(rawStatus) : null
     if (rawStatus && !status) {
