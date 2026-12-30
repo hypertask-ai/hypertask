@@ -154,6 +154,7 @@ async function handleBatchGet(
       id: { in: taskIds },
       project: getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope),
     },
+    omit: { descriptionJson: true },
     include: taskMcpGetInclude(ctx.user.id, ctx.agentId, ctx.teamScope),
     relationLoadStrategy: 'join',
   })
