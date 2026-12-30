@@ -732,10 +732,9 @@ test("the pinned CLI binary must be the latest GitHub release", (t) => {
   const job = yaml.load(
     fs.readFileSync(path.join(root, ".github/workflows/ci-tests.yml"), "utf8"),
   ).jobs["production-cli-parity"];
-  const releaseSteps = job.steps.filter((step) =>
-    step.run?.includes(
-      "https://api.github.com/repos/hypertask-ai/cli/releases/latest",
-    ),
+  const releaseSteps = job.steps.filter(
+    (step) =>
+      step.name === "Verify pinned CLI binary is the latest GitHub release",
   );
   assert.equal(releaseSteps.length, 1);
   const [step] = releaseSteps;
@@ -750,7 +749,7 @@ test("the pinned CLI binary must be the latest GitHub release", (t) => {
   t.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
   fs.writeFileSync(
     path.join(temporary, "curl"),
-    '#!/bin/sh\n[ -n "$FAKE_RELEASE" ] || exit 22\nprintf "%s" "$FAKE_RELEASE"\n',
+    '#!/bin/sh\nfor url; do :; done\n[ "$url" = "$EXPECTED_URL" ] && [ -n "$FAKE_RELEASE" ] || exit 22\nprintf "%s" "$FAKE_RELEASE"\n',
     { mode: 0o755 },
   );
   const run = (release) =>
@@ -761,6 +760,8 @@ test("the pinned CLI binary must be the latest GitHub release", (t) => {
         PATH: `${temporary}${path.delimiter}${process.env.PATH}`,
         GH_TOKEN: "placeholder",
         TRUSTED_CLI_BINARY_VERSION: job.env.TRUSTED_CLI_BINARY_VERSION,
+        EXPECTED_URL:
+          "https://api.github.com/repos/hypertask-ai/cli/releases/latest",
         FAKE_RELEASE: release,
       },
     });
