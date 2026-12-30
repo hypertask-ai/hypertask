@@ -150,8 +150,12 @@ for (const method of ['initialize', 'tools/list']) {
     const response = await instance()(rpc(method, {}, { protocolVersion: '1999-01-01' }))
     assert.equal(response.status, 400)
     const { error } = await json(response)
-    assert.match(error.message, /Unsupported MCP-Protocol-Version/)
-    assert.deepEqual(error.data, { supported: ['2025-11-25', '2025-06-18', '2025-03-26'], requested: '1999-01-01' })
+    const supported = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
+    assert.equal(error.message, `Unsupported MCP-Protocol-Version. Supported versions: ${supported.join(', ')}`)
+    assert.deepEqual(error.data, { supported, requested: '1999-01-01' })
+    for (const version of supported) {
+      assert.equal((await instance()(rpc(method, {}, { protocolVersion: version }))).status, 200, version)
+    }
   })
 }
 

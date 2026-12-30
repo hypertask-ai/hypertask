@@ -44,6 +44,12 @@ export function nearestToolName(unknownName: string, accepted: readonly string[]
   return tied ? undefined : best
 }
 
+export function unknownScriptToolMessage(unknownName: string, available: readonly string[]): string {
+  const shown = unknownName.slice(0, 80)
+  const nearest = nearestToolName(shown, available)
+  return `Unknown tool '${shown}'. ${nearest ? `Did you mean '${nearest}'?` : `Find the operation with ${CODE_SEARCH_TOOL_NAME}.`}`
+}
+
 function discoveryAdvice(advertised: readonly string[]): string {
   if (advertised.includes(SEARCH_TOOLS_NAME)) return `refresh tools/list or search it with ${SEARCH_TOOLS_NAME} and ${DESCRIBE_TOOL_NAME}`
   if (advertised[0] === CODE_SEARCH_TOOL_NAME) return `find the operation with ${CODE_SEARCH_TOOL_NAME}`

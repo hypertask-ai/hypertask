@@ -61,6 +61,22 @@ test('a mistyped action names the closest real one and never points at the write
   assert.deepEqual(state.dispatched, [])
 })
 
+test('query and execute both name the closest tool or action and dispatch nothing', async () => {
+  for (const mode of [QUERY, EXECUTE]) {
+    for (const [code, expected] of [
+      ["hypertask.call('hypertask_taskz', { action: 'list', input: {} })", "Unknown tool 'hypertask_taskz'. Did you mean 'hypertask_tasks'?"],
+      ['hypertask.taskz.list()', "Unknown tool 'hypertask_taskz'. Did you mean 'hypertask_tasks'?"],
+      ['hypertask.tasks.creat({})', "Unknown action 'creat' on tasks. Did you mean 'create'?"],
+      ['hypertask.weather.list()', "Unknown tool 'hypertask_weather'. Find the operation with hypertask_code_search."],
+    ]) {
+      const { data } = await run(mode, `try { await ${code} } catch (error) { return error.message }`)
+      assert.equal(data.result, expected, `${mode} ${code}`)
+      assert.doesNotMatch(data.result, /hypertask_code_execute/)
+    }
+  }
+  assert.deepEqual(state.dispatched, [])
+})
+
 test('the query tool dispatches every read action', async () => {
   const reads = pairs(true)
   for (const batch of chunks(reads)) assert.deepEqual((await run(QUERY, attemptAll(batch))).data.result, [])
