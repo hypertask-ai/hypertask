@@ -860,11 +860,11 @@ test("trusted validation permits date-only renewals from seven days before expir
   );
 
   const changedIssue = structuredClone(renewedContract);
-  plannedTransition(changedIssue, "boards.structure", "mcp").issue =
+  plannedTransition(changedIssue, "inbox.manage", "cli").issue =
     "https://app.hypertask.ai/detail/project-15/9999";
   rejected(
     run(expiredContract, changedIssue),
-    /boards\.structure: mcp transition changed before every trusted entry was implemented/,
+    /inbox\.manage: cli transition changed before every trusted entry was implemented/,
   );
 
   const changedEntries = structuredClone(renewedContract);
@@ -878,10 +878,10 @@ test("trusted validation permits date-only renewals from seven days before expir
 
   const unexpiredContract = setAllExpiry(structuredClone(contract), renewed);
   const changedUnexpired = structuredClone(unexpiredContract);
-  plannedTransition(changedUnexpired, "boards.structure", "mcp").expires = alternate;
+  plannedTransition(changedUnexpired, "inbox.manage", "cli").expires = alternate;
   rejected(
     run(unexpiredContract, changedUnexpired),
-    /boards\.structure: mcp transition changed before every trusted entry was implemented/,
+    /inbox\.manage: cli transition changed before every trusted entry was implemented/,
   );
 
   const expiringSoon = setAllExpiry(structuredClone(contract), dayFromNow(6));
@@ -894,11 +894,11 @@ test("trusted validation permits date-only renewals from seven days before expir
 
   rejected(
     run(setAllExpiry(structuredClone(contract), dayFromNow(8)), renewedContract),
-    /boards\.structure: mcp transition changed before every trusted entry was implemented/,
+    /inbox\.manage: cli transition changed before every trusted entry was implemented/,
   );
   rejected(
     run(expiringSoon, changedIssue),
-    /boards\.structure: mcp transition changed before every trusted entry was implemented/,
+    /inbox\.manage: cli transition changed before every trusted entry was implemented/,
   );
   rejected(
     run(expiringSoon, changedEntries),
@@ -909,7 +909,7 @@ test("trusted validation permits date-only renewals from seven days before expir
       expiringSoon,
       setAllExpiry(structuredClone(contract), dayFromNow(3)),
     ),
-    /boards\.structure: mcp transition changed before every trusted entry was implemented/,
+    /inbox\.manage: cli transition changed before every trusted entry was implemented/,
   );
   rejected(
     run(
