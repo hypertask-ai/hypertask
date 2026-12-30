@@ -14,9 +14,9 @@ function fixture({ sourceAllowed = true, targetAllowed = true, targetVisible = t
     project: { findFirst: async () => sourceAllowed ? { id: 10 } : null },
     section: { findFirst: async ({ where }) => targetAllowed && (where.visibility === undefined || where.visibility === targetVisible) ? { id: 20 } : null },
     task: { findFirst: async ({ where }) => tasks.find(t => t.id === where.id && t.projectId === where.projectId) ?? null,
-      findMany: async ({ where }) => where.id
-      ? tasks.filter(t => where.id.in.includes(t.id) && t.projectId === where.projectId).map(({ id }) => ({ id }))
-      : tasks.filter(t => t.projectId === where.projectId).map(({ id, parentTaskId }) => ({ id, parentTaskId })) },
+      findMany: async ({ where, select }) => tasks
+        .filter(t => where.id.in.includes(t.id) && t.projectId === where.projectId)
+        .map(({ id, parentTaskId }) => select.parentTaskId ? { id, parentTaskId } : { id }) },
   };
   const route = load('src/lib/api/task-writes/bulk-move-board.ts', {
     './route': { taskWriteRoute: options => async body => options.operation(body, { session: { userId: 6, teamScope: null }, currentUser: { id: 6 } }) },

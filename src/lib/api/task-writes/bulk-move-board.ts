@@ -13,6 +13,26 @@ import { BULK_MOVE_BOARD_LIMIT } from "@/lib/kanbanBulkSelection";
 
 const positiveId = z.number().int().positive();
 
+async function loadParentChains(sourceProjectId: number, selected: number[]) {
+  const parents = new Map<number, number | null>();
+  const queried = new Set<number>();
+  let frontier = selected;
+  while (frontier.length > 0) {
+    for (const id of frontier) queried.add(id);
+    const rows = await prisma.task.findMany({
+      where: { projectId: sourceProjectId, id: { in: frontier } },
+      select: { id: true, parentTaskId: true },
+    });
+    const next = new Set<number>();
+    for (const { id, parentTaskId } of rows) {
+      parents.set(id, parentTaskId);
+      if (parentTaskId != null && !queried.has(parentTaskId)) next.add(parentTaskId);
+    }
+    frontier = [...next];
+  }
+  return parents;
+}
+
 export const POST = taskWriteRoute({
   schema: z.object({ ids: z.array(positiveId).min(1).max(BULK_MOVE_BOARD_LIMIT), sourceProjectId: positiveId, projectId: positiveId, sectionId: positiveId, agentId: z.string().optional() }),
   validationMessage: "Invalid move request",
@@ -21,7 +41,8 @@ export const POST = taskWriteRoute({
     if (sourceProjectId === projectId) {
       return NextResponse.json({ message: "Choose another board" }, { status: 400 });
     }
-    const [sourceRead, sectionRead, tasksRead] = await Promise.allSettled([
+    const selected = [...new Set(ids)];
+    const [sourceRead, sectionRead, parentsRead] = await Promise.allSettled([
       prisma.project.findFirst({
         where: { id: sourceProjectId, ...taskWriteAccessWhere(session.userId, session.agentId, session.teamScope) },
         select: { id: true },
@@ -30,18 +51,14 @@ export const POST = taskWriteRoute({
         where: { id: sectionId, projectId, deleted: false, visibility: true, project: taskWriteAccessWhere(session.userId, session.agentId, session.teamScope) },
         select: { id: true },
       }),
-      (async () => prisma.task.findMany({
-        where: { projectId: sourceProjectId },
-        select: { id: true, parentTaskId: true },
-      }))(),
+      loadParentChains(sourceProjectId, selected),
     ]);
     if (sourceRead.status === "rejected") throw sourceRead.reason;
     if (sectionRead.status === "rejected") throw sectionRead.reason;
     if (!sourceRead.value) return NextResponse.json({ message: "Source board unavailable. Check your access." }, { status: 404 });
     if (!sectionRead.value) return NextResponse.json({ message: "Destination column unavailable. Check your access and choose a visible column." }, { status: 404 });
-    if (tasksRead.status === "rejected") throw tasksRead.reason;
-    const selected = [...new Set(ids)];
-    const parents = new Map(tasksRead.value.map((task) => [task.id, task.parentTaskId]));
+    if (parentsRead.status === "rejected") throw parentsRead.reason;
+    const parents = parentsRead.value;
     const selectedSet = new Set(selected);
     const roots = selected.filter((id) => {
       if (!parents.has(id)) return false;

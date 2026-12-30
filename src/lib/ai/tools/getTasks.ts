@@ -61,6 +61,7 @@ export function createGetTasksTool(context: ToolContext) {
 
         const tasks = await prisma.task.findMany({
           relationLoadStrategy: "join",
+          omit: { descriptionJson: true },
           where: {
             OR: orConditions,
             project: getProjectWhere(user.id),
