@@ -101,12 +101,22 @@ export async function POST(request: NextRequest) {
           throw new ReminderSelectionConflict('Inbox selection changed before the reminder was saved.')
         }
         const tasks = [...new Map(lockedNotifications.map((item) => [item.taskId!, item])).values()]
+        const taskIds = tasks.map((item) => item.taskId!)
+        const existingReminders = taskIds.length === 0
+          ? []
+          : await tx.reminder.findMany({
+              where: { userId: user.id, taskId: { in: taskIds } },
+              orderBy: { id: 'asc' },
+            })
+        const remindersByTask = new Map<number, typeof existingReminders>()
+        for (const reminder of existingReminders) {
+          const taskReminders = remindersByTask.get(reminder.taskId)
+          if (taskReminders) taskReminders.push(reminder)
+          else remindersByTask.set(reminder.taskId, [reminder])
+        }
         const saved = []
         for (const item of tasks) {
-          const existing = await tx.reminder.findMany({
-            where: { userId: user.id, taskId: item.taskId! },
-            orderBy: { id: 'asc' },
-          })
+          const existing = remindersByTask.get(item.taskId!) ?? []
           const writeRevision = nextReminderRevision(existing)
           const active = existing.filter((reminder) => reminder.status === 'Normal')
           if (active.length > 1) {
@@ -116,8 +126,9 @@ export async function POST(request: NextRequest) {
             })
           }
           const previous = active[0] ?? null
-          const reminder = previous
-              ? await tx.reminder.update({
+          const [reminderResult, syncResult] = await Promise.allSettled([
+            (async () => previous
+              ? tx.reminder.update({
                   where: { id: previous.id },
                   data: {
                     projectId: item.projectId!,
@@ -126,7 +137,7 @@ export async function POST(request: NextRequest) {
                     invokeCondition: 'DurationComplete',
                   },
                 })
-              : await tx.reminder.create({
+              : tx.reminder.create({
                   data: {
                     userId: user.id,
                     taskId: item.taskId!,
@@ -135,16 +146,20 @@ export async function POST(request: NextRequest) {
                     updatedAt: writeRevision,
                     invokeCondition: 'DurationComplete',
                   },
-                })
-          saved.push({ reminder, previous })
-          if (hideOnMyTasks) {
-            await syncMyTasksSnoozeFromReminder({
-              userId: user.id,
-              taskId: item.taskId!,
-              snoozeUntil: remindAt,
-              client: tx,
-            })
-          }
+                }))(),
+            (async () => {
+              if (!hideOnMyTasks) return
+              await syncMyTasksSnoozeFromReminder({
+                userId: user.id,
+                taskId: item.taskId!,
+                snoozeUntil: remindAt,
+                client: tx,
+              })
+            })(),
+          ])
+          if (reminderResult.status === 'rejected') throw reminderResult.reason
+          if (syncResult.status === 'rejected') throw syncResult.reason
+          saved.push({ reminder: reminderResult.value, previous })
         }
         await tx.notification.updateMany({
           where: { userId: user.id, agentId: null, type: { not: 'AgentBoardAccessRequest' }, taskId: { in: tasks.map((item) => item.taskId!) }, status: 'Normal', ...(ctx.agentId || ctx.teamScope != null ? { AND: [notificationBoardAccessWhere(user.id, ctx.agentId, ctx.teamScope)] } : {}) },

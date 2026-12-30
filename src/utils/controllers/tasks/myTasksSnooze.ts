@@ -26,6 +26,17 @@ function isPositiveInt(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value > 0;
 }
 
+function readTaskAndAccess(userId: number, taskId: number) {
+  return Promise.allSettled([
+    (async () =>
+      prisma.task.findFirst({
+        where: { id: taskId, deletedAt: null, status: "Normal" },
+        select: { id: true, projectId: true },
+      }))(),
+    (async () => userCanAccessTask(userId, taskId))(),
+  ]);
+}
+
 export async function setMyTasksSnooze(args: {
   userId: number;
   assignmentId?: number;
@@ -50,52 +61,64 @@ export async function setMyTasksSnooze(args: {
   }
 
   try {
-    const assignment = await prisma.assignees.findFirst({
-      where: {
-        ...(byAssignment ? { id: args.assignmentId } : { taskId: args.taskId }),
-        userId: args.userId,
-        agentId: null,
-      },
-      select: { id: true, taskId: true },
-    });
-
+    const earlyTaskReads = byAssignment
+      ? null
+      : readTaskAndAccess(args.userId, args.taskId!);
+    const [assignmentResult] = await Promise.allSettled([
+      (async () =>
+        prisma.assignees.findFirst({
+          where: {
+            ...(byAssignment ? { id: args.assignmentId } : { taskId: args.taskId }),
+            userId: args.userId,
+            agentId: null,
+          },
+          select: { id: true, taskId: true },
+        }))(),
+      earlyTaskReads,
+    ]);
+    if (assignmentResult.status === "rejected") throw assignmentResult.reason;
+    const assignment = assignmentResult.value;
     if (!assignment) {
       return { ok: false, status: 404, error: "Assignment not found" };
     }
 
-    const [task, canAccess] = await Promise.all([
-      prisma.task.findFirst({
-        where: { id: assignment.taskId, deletedAt: null, status: "Normal" },
-        select: { id: true, projectId: true },
-      }),
-      userCanAccessTask(args.userId, assignment.taskId),
-    ]);
+    const [taskResult, accessResult] = await (earlyTaskReads ??
+      readTaskAndAccess(args.userId, assignment.taskId));
+    if (taskResult.status === "rejected") throw taskResult.reason;
+    const task = taskResult.value;
     if (!task) {
       return { ok: false, status: 404, error: "Task not found" };
     }
 
-    if (!canAccess) {
+    if (accessResult.status === "rejected") throw accessResult.reason;
+    if (!accessResult.value) {
       return { ok: false, status: 403, error: "Forbidden" };
     }
 
     const snoozeUntil = parsed.snoozeUntil;
     const saved = await withTaskInboxWriteLock(assignment.taskId as TaskId, async (tx) => {
-      const updated = await tx.assignees.updateMany({
-        where: {
-          id: assignment.id,
-          userId: args.userId,
-          agentId: null,
-        },
-        data: { snoozeUntil },
-      });
-      if (updated.count !== 1) {
+      const [updatedResult, existingResult] = await Promise.allSettled([
+        (async () =>
+          tx.assignees.updateMany({
+            where: {
+              id: assignment.id,
+              userId: args.userId,
+              agentId: null,
+            },
+            data: { snoozeUntil },
+          }))(),
+        (async () =>
+          tx.reminder.findMany({
+            where: { userId: args.userId, taskId: assignment.taskId },
+            orderBy: { id: "asc" },
+          }))(),
+      ]);
+      if (updatedResult.status === "rejected") throw updatedResult.reason;
+      if (updatedResult.value.count !== 1) {
         return { conflict: true as const };
       }
-
-      const existing = await tx.reminder.findMany({
-        where: { userId: args.userId, taskId: assignment.taskId },
-        orderBy: { id: "asc" },
-      });
+      if (existingResult.status === "rejected") throw existingResult.reason;
+      const existing = existingResult.value;
       const active = existing.filter((item) => item.status === "Normal");
 
       if (snoozeUntil === null) {
