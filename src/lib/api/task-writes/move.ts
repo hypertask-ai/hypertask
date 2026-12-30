@@ -51,18 +51,18 @@ export const PUT = taskWriteRoute({
       if (!taskToMove || taskToMove.projectId !== projectId || !targetSection) {
         return NextResponse.json({ message: "Invalid task or section" }, { status: 400 });
       }
-      const agent = agentId ? await prisma.agent.findUnique({
-        where: { id: agentId, revokedAt: null },
-        select: { id: true, userId: true, displayName: true, photoURL: true },
-      }) : null;
-      let ranking_ = ranking;
-      if (!ranking_) {
-        const task = await prisma.task.findFirst({
+      const [agent, topTask] = await Promise.all([
+        agentId ? prisma.agent.findUnique({
+          where: { id: agentId, revokedAt: null },
+          select: { id: true, userId: true, displayName: true, photoURL: true },
+        }) : null,
+        ranking ? null : prisma.task.findFirst({
           where: { sectionId, status: "Normal" },
           orderBy: { ranking: "desc" },
-        });
-        ranking_ = generateRank(task?.ranking, undefined);
-      }
+          select: { ranking: true },
+        }),
+      ]);
+      const ranking_ = ranking || generateRank(topTask?.ranking, undefined);
       const response: any = await updateTaskSingle({
         id: taskId,
         sectionId,
