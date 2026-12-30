@@ -122,6 +122,22 @@ export async function GET(
     const participantPromise = startQuery(
       (async () => (before ? null : ensureChatParticipant(session.id, userId)))(),
     );
+    const participantsPromise = startQuery(
+      participantPromise.then(() =>
+        before || !access.sharedConversationEnabled
+          ? null
+          : prisma.chatSessionParticipant.findMany({
+              where: { sessionId: session.id },
+              orderBy: { joinedAt: "asc" },
+              relationLoadStrategy: "join",
+              select: {
+                userId: true,
+                joinedAt: true,
+                user: { select: { displayName: true, email: true } },
+              },
+            }),
+      ),
+    );
     await turnPromise;
     const [pageRows, activity, participant, unreadCount, participants, subscription] = await Promise.all([
       prisma.chatMessage.findMany({
@@ -143,20 +159,7 @@ export async function GET(
       participantPromise.then((row) =>
         row ? unreadSince(session.id, userId, row.lastReadAt ?? row.joinedAt) : null,
       ),
-      participantPromise.then(() =>
-        before || !access.sharedConversationEnabled
-          ? null
-          : prisma.chatSessionParticipant.findMany({
-              where: { sessionId: session.id },
-              orderBy: { joinedAt: "asc" },
-              relationLoadStrategy: "join",
-              select: {
-                userId: true,
-                joinedAt: true,
-                user: { select: { displayName: true, email: true } },
-              },
-            }),
-      ),
+      participantsPromise,
       subscriptionPromise,
     ]);
     const hasMore = pageRows.length > limit;

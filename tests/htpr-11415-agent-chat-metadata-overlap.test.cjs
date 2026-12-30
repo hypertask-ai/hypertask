@@ -65,12 +65,12 @@ test("participant setup overlaps the turn while history waits for its timeout ma
   assert.deepEqual(events, ["subscription", "turn", "participant"]);
   participant.resolve({ draft: "Draft", lastReadAt: readAt, joinedAt });
   await flush();
-  assert.equal(events.length, 3);
+  assert.deepEqual(events, ["subscription", "turn", "participant", "participants"]);
   turn.resolve();
   const response = await pending;
   assert.equal(response.status, 200);
-  assert.equal(events[3], "turn-finished");
-  assert.deepEqual(events.slice(4).sort(), ["activity", "messages", "participants", "unread"]);
+  assert.equal(events[4], "turn-finished");
+  assert.deepEqual(events.slice(5).sort(), ["activity", "messages", "unread"]);
   assert.deepEqual(counts[0].where.createdAt, { gt: readAt });
   assert.deepEqual(await response.json(), {
     success: true,

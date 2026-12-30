@@ -92,17 +92,31 @@ export async function POST(request: NextRequest) {
       where: { id: taskId, project: getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope) },
       select: { projectId: true },
     })
-    if (!task || (await validateProjectAccess(task.projectId as ProjectId, ctx.user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope)).error) {
+    if (!task) {
       return NextResponse.json(
         buildFieldError('not_found', 'task_id', 'Task not found'),
         { status: 404 }
       )
     }
 
-    const snapshot = await prisma.docVersion.findFirst({
-      where: { id: versionId, entityType: 'task_description', entityId: taskId },
-      select: { contentHtml: true, version: true },
-    })
+    const [accessResult, snapshotResult] = await Promise.allSettled([
+      (async () =>
+        validateProjectAccess(task.projectId as ProjectId, ctx.user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope))(),
+      (async () =>
+        prisma.docVersion.findFirst({
+          where: { id: versionId, entityType: 'task_description', entityId: taskId },
+          select: { contentHtml: true, version: true },
+        }))(),
+    ])
+    if (accessResult.status === 'rejected') throw accessResult.reason
+    if (accessResult.value.error) {
+      return NextResponse.json(
+        buildFieldError('not_found', 'task_id', 'Task not found'),
+        { status: 404 }
+      )
+    }
+    if (snapshotResult.status === 'rejected') throw snapshotResult.reason
+    const snapshot = snapshotResult.value
     if (!snapshot) {
       return NextResponse.json(
         buildFieldError('not_found', 'version_id', 'Version not found for this task'),
