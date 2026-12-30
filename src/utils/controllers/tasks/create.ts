@@ -202,22 +202,21 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                 boardWebhookDeliveryIds = created.boardWebhookDeliveryIds
             }
             const [autoAssigned] = await Promise.all([
-                autoAssignForSection({
-                    taskId: task.id,
-                    projectId,
-                    sectionId,
-                    currentUserId: currentUser.id,
-                    agentAssignerId: agentId,
-                }),
-                recordTeamTaskCreated(task.project.teamId),
-                logPersonal(userId, "create task", { projectId, sectionId, taskId: task.id, outcome: "created" }, body),
-                publishBoardWebhookDeliveries(boardWebhookDeliveryIds),
                 upsertTaskDescription({
                     content: "",
                     taskId: task.id,
                     creatorId: userId,
                     actingUserId: currentUser.id,
-                }),
+                }).then(() => autoAssignForSection({
+                    taskId: task.id,
+                    projectId,
+                    sectionId,
+                    currentUserId: currentUser.id,
+                    agentAssignerId: agentId,
+                })),
+                recordTeamTaskCreated(task.project.teamId),
+                logPersonal(userId, "create task", { projectId, sectionId, taskId: task.id, outcome: "created" }, body),
+                publishBoardWebhookDeliveries(boardWebhookDeliveryIds),
                 prisma.drafts.create({data:{taskId:task.id,userId:userId, type:"Description", projectId:projectId, saved:false, content:"" }}),
                 prisma.drafts.create({data:{taskId:task.id,userId:userId, type:"Comment", projectId:projectId, saved:false }})
             ])

@@ -104,6 +104,7 @@ function createHarness() {
   const events = [];
   const descriptionGate = deferred();
   const autoAssignGate = deferred();
+  const webhookGate = deferred();
   const tx = {
     $executeRaw: async () => undefined,
     project: { findUnique: async () => ({ uniqueIdentifier: "TEST", firstTaskPointerTaskId: null }) },
@@ -161,7 +162,13 @@ function createHarness() {
         return { result: outcome.result, boardWebhookDeliveryIds: [] };
       },
     },
-    "@/lib/mcp/webhooks/outbox": { publishBoardWebhookDeliveries: async () => undefined },
+    "@/lib/mcp/webhooks/outbox": {
+      publishBoardWebhookDeliveries: async () => {
+        events.push("boardWebhooks:start");
+        await webhookGate.promise;
+        events.push("boardWebhooks:end");
+      },
+    },
     "@/lib/agentWebhooks/outbox": {
       persistAgentTaskCreatedPending: async () => undefined,
       markAgentTaskCreatedReady: async () => {
@@ -173,10 +180,10 @@ function createHarness() {
     },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertTaskToTurbopuffer: async () => undefined },
   }).default;
-  return { create, events, descriptionGate, autoAssignGate };
+  return { create, events, descriptionGate, autoAssignGate, webhookGate };
 }
 
-test("task create overlaps auto-assign with the description and holds the created webhook for both", async () => {
+test("task create initializes the description before auto-assign, overlaps auto-assign with board webhooks, and holds the created webhook", async () => {
   const h = createHarness();
   const work = h.create({
     title: "Task",
@@ -190,13 +197,19 @@ test("task create overlaps auto-assign with the description and holds the create
     currentUser: { id: 7 },
   });
   await waitUntilStarted(
-    () => h.events.includes("description:start") && h.events.includes("autoAssign:start"),
-    "the description and auto-assign wave",
+    () => h.events.includes("description:start") && h.events.includes("boardWebhooks:start"),
+    "the description and board webhook wave",
   );
-  assert.deepEqual([...h.events].sort(), ["autoAssign:start", "description:start"]);
+  for (let turn = 0; turn < 10; turn += 1) await flush();
+  assert.equal(h.events.includes("autoAssign:start"), false);
 
   h.descriptionGate.resolve();
-  await waitUntilStarted(() => h.events.includes("description:end"), "description completion");
+  await waitUntilStarted(() => h.events.includes("autoAssign:start"), "auto-assign after description");
+  assert.equal(h.events.indexOf("description:end") < h.events.indexOf("autoAssign:start"), true);
+  assert.equal(h.events.includes("boardWebhooks:end"), false);
+
+  h.webhookGate.resolve();
+  await waitUntilStarted(() => h.events.includes("boardWebhooks:end"), "board webhook completion");
   for (let turn = 0; turn < 10; turn += 1) await flush();
   assert.equal(h.events.includes("markReady"), false);
   assert.equal(h.events.includes("emitCreated"), false);
