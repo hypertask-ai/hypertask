@@ -153,6 +153,7 @@ export async function createCommentService(params: CreateCommentParams) {
         },
       },
     },
+    omit: { description: true, descriptionJson: true },
     relationLoadStrategy: "join",
   });
 
@@ -160,10 +161,15 @@ export async function createCommentService(params: CreateCommentParams) {
     throw new Error("Task not found or access denied");
   }
 
-  const checkRunReply = Boolean(agentId && agentRunActivity) && await peopleCommentWholeCheckEnabled(creatorId as UserId)
-  if (agentId && !agentRunSelection && !agentRunReplayComment && (!agentRunActivity || checkRunReply) && await agentWritingPolicyEnabled(creatorId)) {
-    if (!params.kind && !checkRunReply) throw new AgentWritingError("kind", "Untyped agent notes must use the agent log");
-    await enforceAgentWriting(creatorId, agentId, { text });
+  if (agentId && !agentRunSelection && !agentRunReplayComment) {
+    const [checkRunReply, writingPolicyEnabled] = await Promise.all([
+      agentRunActivity ? peopleCommentWholeCheckEnabled(creatorId as UserId) : false,
+      agentWritingPolicyEnabled(creatorId),
+    ]);
+    if ((!agentRunActivity || checkRunReply) && writingPolicyEnabled) {
+      if (!params.kind && !checkRunReply) throw new AgentWritingError("kind", "Untyped agent notes must use the agent log");
+      await enforceAgentWriting(creatorId, agentId, { text });
+    }
   }
 
   const existingInboundReceipt = inboundEmailId
