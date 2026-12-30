@@ -2957,6 +2957,24 @@ jobs:
           node-version: ^24.22.1
           check-latest: true
 
+      - name: Verify pinned CLI binary is the latest GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RELEASE_URL="https://api.github.com/repos/hypertask-ai/cli/releases/latest"
+          if ! RELEASE_TAG=$(curl --fail --location --silent --show-error --retry 4 --retry-delay 2 --retry-all-errors \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$RELEASE_URL" | jq -er .tag_name); then
+            echo "::error::Could not read the latest hypertask-ai/cli release from $RELEASE_URL. Rerun this job."
+            exit 1
+          fi
+          if [ "${RELEASE_TAG#v}" != "$TRUSTED_CLI_BINARY_VERSION" ]; then
+            echo "::error::hypertask-ai/cli latest release is $RELEASE_TAG but the pinned binary is v$TRUSTED_CLI_BINARY_VERSION. Bump latestCliRelease.version in config/parity/contract.json and the binary version and SHA-256 pins in ci-tests.yml and parity-contract-trusted.yml. See config/parity/README.md."
+            exit 1
+          fi
+
       - name: Verify production CLI parity inventory
         run: |
           CONTRACT_PACKAGE=$(node -p "require('./config/parity/contract.json').cliPackage.name")
@@ -2969,8 +2987,7 @@ jobs:
             echo "Parity contract selected untrusted version $CONTRACT_VERSION"
             exit 1
           fi
-          LATEST_VERSION=$(npm view "$TRUSTED_CLI_PACKAGE" version)
-          [ "$GITHUB_EVENT_NAME" = "push" ] || LATEST_VERSION="$TRUSTED_CLI_VERSION"
+          LATEST_VERSION=$(npm view "$TRUSTED_CLI_PACKAGE" version --fetch-retries=3) || { echo "::error::Could not read the latest $TRUSTED_CLI_PACKAGE version from npm. Rerun this job."; exit 1; }
           if ! node scripts/parity-cli-version.mjs "$TRUSTED_CLI_VERSION" "$LATEST_VERSION"; then
             echo "Parity contract pins $CONTRACT_VERSION but production is $LATEST_VERSION"
             exit 1

@@ -9,13 +9,12 @@ A native release that keeps the same command list moves in one merge: `latestCli
 Two checks must be green before any pull request merges:
 
 - `parity-contract-trusted` runs the binary, contract and verifier from the protected base. `pstack-verifier` waits for it.
-- `production-cli-parity` runs the binary the pull request pins. `ci-tests` waits for it, and `pstack-verifier` waits for `ci-tests`. It also runs on every production push, where it compares npm latest with the pin.
+- `production-cli-parity` runs the binary the pull request pins. `ci-tests` waits for it, and `pstack-verifier` waits for `ci-tests`. On pull requests and production pushes it also compares the pins with live npm latest and with the latest `hypertask-ai/cli` GitHub release, so a new native release fails every pull request until the pins move.
 
-A native release that adds commands takes three merges, because the base binary does not know the new commands yet:
+A native release that adds commands takes two merges, because the base binary does not know the new commands yet:
 
-1. Register the new commands as `planned` CLI entries with one exact pattern each, and regenerate the report. The pins do not move.
-2. Move `latestCliRelease.version` and every pin. Leave `planned`, the inventory and the report unchanged. `production-cli-parity` passes `--allow-pending-cli-transition`, which leaves registered planned commands out of the comparison, so it fails only on a command nobody registered.
-3. Remove `planned` and regenerate the inventory and report straight after merge 2. Until this lands, `parity-contract-trusted` is red on every other pull request it runs on, and that blocks their merge.
+1. Register the new commands as `planned` CLI entries with one exact pattern each, regenerate the report, and move `latestCliRelease.version` and every pin in the same pull request. Leave the inventory unchanged. `production-cli-parity` passes `--allow-pending-cli-transition`, which leaves registered planned commands out of the comparison, so it fails only on a command nobody registered.
+2. Remove `planned` and regenerate the inventory and report straight after merge 1. Until this lands, `parity-contract-trusted` is red on every other pull request it runs on, and that blocks their merge.
 
 A release that removes commands cannot pass `parity-contract-trusted`, which rejects removed entries. A runner lock change cannot pass it either, because the lock must match the protected base. Both need an administrator merge after review.
 

@@ -573,7 +573,9 @@ test("trusted parity workflows pin the current native CLI and carry no transitio
         .filter((line) => line && !line.startsWith("#")),
     ])
     .filter(([, commands]) =>
-      commands.includes('LATEST_VERSION=$(npm view "$TRUSTED_CLI_PACKAGE" version)'),
+      commands.some((line) =>
+        line.startsWith('LATEST_VERSION=$(npm view "$TRUSTED_CLI_PACKAGE" version'),
+      ),
     );
   assert.equal(productionSteps.length, 1);
   const productionCommands = productionSteps[0][1];
@@ -701,19 +703,79 @@ test("the candidate CLI parity check runs before merge as well as after it", () 
   const commands = job.steps
     .flatMap((step) => (step.run ?? "").replace(/\\\n\s*/g, "").split("\n"))
     .map((line) => line.trim());
-  const published = commands.indexOf(
-    'LATEST_VERSION=$(npm view "$TRUSTED_CLI_PACKAGE" version)',
+  const latestAssignments = commands.filter((line) =>
+    /\bLATEST_VERSION=/.test(line),
   );
   assert.equal(
-    commands[published + 1],
-    '[ "$GITHUB_EVENT_NAME" = "push" ] || LATEST_VERSION="$TRUSTED_CLI_VERSION"',
-    "a new npm release must not fail unrelated pull requests",
+    latestAssignments.length,
+    1,
+    "pull requests must compare the pin with live npm, never with itself",
   );
+  assert.match(
+    latestAssignments[0],
+    /^LATEST_VERSION=\$\(npm view "\$TRUSTED_CLI_PACKAGE" version --fetch-retries=3\) \|\| \{ echo "::error::.*"; exit 1; \}$/,
+  );
+  assert.equal(
+    commands[commands.indexOf(latestAssignments[0]) + 1],
+    'if ! node scripts/parity-cli-version.mjs "$TRUSTED_CLI_VERSION" "$LATEST_VERSION"; then',
+  );
+  assert.doesNotMatch(commands.join("\n"), /GITHUB_EVENT_NAME/);
   assert.ok(
     commands.includes(
       'node scripts/parity-contract.mjs --check --allow-pending-cli-transition --cli-capabilities "$PARITY_TMP/capabilities.json" --typescript "$PARITY_TMP/node_modules/typescript/lib/typescript.js"',
     ),
   );
+});
+
+test("the pinned CLI binary must be the latest GitHub release", (t) => {
+  const root = path.resolve(__dirname, "..");
+  const job = yaml.load(
+    fs.readFileSync(path.join(root, ".github/workflows/ci-tests.yml"), "utf8"),
+  ).jobs["production-cli-parity"];
+  const releaseSteps = job.steps.filter((step) =>
+    step.run?.includes(
+      "https://api.github.com/repos/hypertask-ai/cli/releases/latest",
+    ),
+  );
+  assert.equal(releaseSteps.length, 1);
+  const [step] = releaseSteps;
+  assert.equal(step.if, undefined);
+  assert.equal(step.shell, "bash");
+  assert.deepEqual(
+    [job, ...job.steps].filter((scope) => scope.env?.GH_TOKEN),
+    [step],
+  );
+
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "parity-release-"));
+  t.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
+  fs.writeFileSync(
+    path.join(temporary, "curl"),
+    '#!/bin/sh\n[ -n "$FAKE_RELEASE" ] || exit 22\nprintf "%s" "$FAKE_RELEASE"\n',
+    { mode: 0o755 },
+  );
+  const run = (release) =>
+    spawnSync("bash", ["-eo", "pipefail", "-c", step.run], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${temporary}${path.delimiter}${process.env.PATH}`,
+        GH_TOKEN: "placeholder",
+        TRUSTED_CLI_BINARY_VERSION: job.env.TRUSTED_CLI_BINARY_VERSION,
+        FAKE_RELEASE: release,
+      },
+    });
+  const current = run(
+    JSON.stringify({ tag_name: `v${job.env.TRUSTED_CLI_BINARY_VERSION}` }),
+  );
+  assert.equal(current.status, 0, current.stderr);
+  const drifted = run(JSON.stringify({ tag_name: "v999.0.0" }));
+  assert.equal(drifted.status, 1);
+  assert.match(drifted.stdout, /v999\.0\.0.*Bump latestCliRelease\.version/);
+  for (const unreadable of ["", "{}"]) {
+    const result = run(unreadable);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /Could not read the latest hypertask-ai\/cli release/);
+  }
 });
 
 test("the verifier holds a merge until the trusted parity check is green", async () => {
