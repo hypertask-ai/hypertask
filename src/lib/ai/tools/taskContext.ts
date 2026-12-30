@@ -61,6 +61,7 @@ export function createTaskContextTool(context: ToolContext) {
                 status: { not: "Deleted" },
               },
               include: taskMcpGetInclude(user.id),
+              omit: { descriptionJson: true },
             }),
             prisma.comment.count({ where: commentWhere }),
             prisma.comment.findMany({
@@ -139,35 +140,37 @@ export function createTaskContextTool(context: ToolContext) {
             createdAt: comment.createdAt.toISOString(),
           };
         });
-        const relatedTasks = await Promise.all(relations.map(async (relation) => {
-          const outgoing = relation.sourceTaskId === resolvedTask.id;
-          const relatedTask = outgoing
-            ? relation.targetTask
-            : relation.sourceTask;
-          const related = await mapRelatedTaskContext(relatedTask, user.id as UserId, relatedTaskAccess);
-          return {
-            ...related,
-            agentActivities: related.agentActivities.map((activity) => ({
-              ...activity,
-              text: stripInlineDataUris(activity.text),
-            })),
-            relationType: relation.relationType,
-            direction: outgoing ? "outgoing" : "incoming",
-          };
-        }));
+        const [relatedTasks, agentActivities] = await Promise.all([
+          Promise.all(relations.map(async (relation) => {
+            const outgoing = relation.sourceTaskId === resolvedTask.id;
+            const relatedTask = outgoing
+              ? relation.targetTask
+              : relation.sourceTask;
+            const related = await mapRelatedTaskContext(relatedTask, user.id as UserId, relatedTaskAccess);
+            return {
+              ...related,
+              agentActivities: related.agentActivities.map((activity) => ({
+                ...activity,
+                text: stripInlineDataUris(activity.text),
+              })),
+              relationType: relation.relationType,
+              direction: outgoing ? "outgoing" : "incoming",
+            };
+          })),
+          loadTaskAgentActivities(
+            { id: resolvedTask.id, projectId: input.project_id as ProjectId },
+            user.id as UserId,
+            relatedTaskAccess,
+            true,
+          ).then((activities) => activities.map((activity) => ({
+            ...activity,
+            text: stripInlineDataUris(activity.text),
+          }))),
+        ]);
         const linkedPRs = extractPrLinks(
           mappedTask.description,
           ...prComments.flatMap((comment) => [comment.text, comment.commentText])
         );
-        const agentActivities = (await loadTaskAgentActivities(
-          { id: resolvedTask.id, projectId: input.project_id as ProjectId },
-          user.id as UserId,
-          relatedTaskAccess,
-          true,
-        )).map((activity) => ({
-          ...activity,
-          text: stripInlineDataUris(activity.text),
-        }));
 
         return sanitizeForJson({
           success: true,

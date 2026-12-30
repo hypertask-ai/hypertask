@@ -160,6 +160,7 @@ export async function GET(request: NextRequest) {
               select: { id: true, type: true },
             },
           },
+          omit: { descriptionJson: true },
           relationLoadStrategy: 'join',
         }),
         prisma.comment.count({
