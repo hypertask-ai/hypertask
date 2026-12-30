@@ -159,42 +159,58 @@ export async function POST(
       const mode = agentChatDeliveryMode({ heartbeatAt: agent.heartbeatAt, subscription });
       const pollingChatEnabled = mode === "polling";
 
-      await tx.chatSession.update({ where: { id: session.id }, data: { updatedAt: new Date() } });
-      const message = await tx.chatMessage.create({
-        data: {
-          sessionId: session.id,
-          content: text,
-          ...(messageContext ? { context: messageContext } : {}),
-          role: "human",
-          isDelivered: true,
-          authorUserId: userId,
-        },
-      });
-      await tx.chatSessionParticipant.updateMany({
-        where: { sessionId: session.id, userId },
-        data: { draft: null, lastReadAt: message.createdAt },
-      });
+      const [sessionUpdateResult, messageResult] = await Promise.allSettled([
+        (async () => {
+          return tx.chatSession.update({ where: { id: session.id }, data: { updatedAt: new Date() } });
+        })(),
+        (async () => {
+          return tx.chatMessage.create({
+            data: {
+              sessionId: session.id,
+              content: text,
+              ...(messageContext ? { context: messageContext } : {}),
+              role: "human",
+              isDelivered: true,
+              authorUserId: userId,
+            },
+          });
+        })(),
+      ]);
+      settledValue(sessionUpdateResult);
+      const message = settledValue(messageResult);
 
-      const deliveryIds = await persistAgentRunTriggerWebhooks(tx, {
-        event: "chat.message",
-        agentId,
-        projectId: null,
-        taskId: null,
-        ticketNumber: null,
-        taskTitle: null,
-        actor: {
-          userId: userId,
-          displayName: senderName,
-        },
-        chat: {
-          sessionId: session.id,
-          messageId: message.id,
-          ...(messageContext ? agentChatContextPayload(text, messageContext) : { text }),
-          userName: sender?.displayName ?? null,
-          replyGuidance: AGENT_CHAT_ADHD_REPLY_GUIDANCE,
-        },
-        ...(agentBrief ? { agentBrief } : {}),
-      });
+      const [participantResult, deliveryResult] = await Promise.allSettled([
+        (async () => {
+          return tx.chatSessionParticipant.updateMany({
+            where: { sessionId: session.id, userId },
+            data: { draft: null, lastReadAt: message.createdAt },
+          });
+        })(),
+        (async () => {
+          return persistAgentRunTriggerWebhooks(tx, {
+            event: "chat.message",
+            agentId,
+            projectId: null,
+            taskId: null,
+            ticketNumber: null,
+            taskTitle: null,
+            actor: {
+              userId: userId,
+              displayName: senderName,
+            },
+            chat: {
+              sessionId: session.id,
+              messageId: message.id,
+              ...(messageContext ? agentChatContextPayload(text, messageContext) : { text }),
+              userName: sender?.displayName ?? null,
+              replyGuidance: AGENT_CHAT_ADHD_REPLY_GUIDANCE,
+            },
+            ...(agentBrief ? { agentBrief } : {}),
+          });
+        })(),
+      ]);
+      settledValue(participantResult);
+      const deliveryIds = settledValue(deliveryResult);
 
       if (retainUndeliveredAgentChat({
         webhookDeliveryCount: deliveryIds.length,

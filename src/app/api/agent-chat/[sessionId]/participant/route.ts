@@ -73,14 +73,14 @@ export async function PATCH(
 
     await ensureChatParticipant(access.session.id, userId);
     const where = { sessionId_userId: { sessionId: access.session.id, userId } };
-    if (hasDraft) {
-      await prisma.chatSessionParticipant.update({
-        where,
-        data: { draft: nextDraft },
-        select: { id: true },
-      });
-    }
     const participantSelect = { draft: true, lastReadAt: true } as const;
+    const updatedDraft = hasDraft
+      ? (await prisma.chatSessionParticipant.update({
+          where,
+          data: { draft: nextDraft },
+          select: participantSelect,
+        })) ?? null
+      : null;
     if (markRead) {
       const now = new Date();
       const updated = await prisma.chatSessionParticipant.updateManyAndReturn({
@@ -96,7 +96,7 @@ export async function PATCH(
         return NextResponse.json({ success: true, participant: updated[0] });
       }
     }
-    const participant = await prisma.chatSessionParticipant.findUnique({
+    const participant = updatedDraft ?? await prisma.chatSessionParticipant.findUnique({
       where,
       select: participantSelect,
     });
