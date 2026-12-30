@@ -172,8 +172,18 @@ export async function updateSection(input: UpdateSectionInput): Promise<UpdateSe
     const titleChanged =
       section_title != null && section_title !== existing.section_title
 
-    const hasAccess = await canAccessProject(existing.projectId, userId, agentId, teamScope)
-    if (!hasAccess) {
+    const [accessResult, sectionsResult] = await Promise.allSettled([
+      (async () => canAccessProject(existing.projectId, userId, agentId, teamScope))(),
+      (async () => ranking == null && moveAfterSectionId != null
+        ? prisma.section.findMany({
+            where: { projectId: existing.projectId, deleted: false },
+            select: { id: true, ranking: true },
+            orderBy: { ranking: 'asc' }
+          })
+        : null)()
+    ])
+    if (accessResult.status === 'rejected') throw accessResult.reason
+    if (!accessResult.value) {
       return { status: 403, json: { message: 'User does not have permission to update this section' } }
     }
 
@@ -181,13 +191,10 @@ export async function updateSection(input: UpdateSectionInput): Promise<UpdateSe
       return { status: 403, json: { message: 'Column work limits are not enabled' } }
     }
 
+    if (sectionsResult.status === 'rejected') throw sectionsResult.reason
+    const sections = sectionsResult.value
     let resolvedRanking = ranking
-    if (resolvedRanking == null && moveAfterSectionId != null) {
-      const sections = await prisma.section.findMany({
-        where: { projectId: existing.projectId, deleted: false },
-        select: { id: true, ranking: true },
-        orderBy: { ranking: 'asc' }
-      })
+    if (sections) {
       const idx = sections.findIndex((s) => s.id === moveAfterSectionId)
       if (idx === -1) {
         return { status: 404, json: { message: `Section with ID ${moveAfterSectionId} not found in project` } }
@@ -199,7 +206,7 @@ export async function updateSection(input: UpdateSectionInput): Promise<UpdateSe
 
     const finalRanking = resolvedRanking ?? ranking
     const { toUpdate, analyticsKey } = await prisma.$transaction(async (tx) => {
-      const updated = await tx.section.update({
+      const saveSection = async () => tx.section.update({
         where: { id: sectionId },
         data: {
           ...(section_title != null && { section_title }),
@@ -214,29 +221,38 @@ export async function updateSection(input: UpdateSectionInput): Promise<UpdateSe
       })
 
       if (titleChanged) {
-        const tasks = await tx.task.updateManyAndReturn({
-          where: { sectionId },
-          data: { section: section_title },
-          select: { id: true }
-        })
-        if (tasks.length > 0) {
-          const timestamp = new Date()
-          await tx.taskSectionEvent.createMany({
-            data: tasks.map(({ id }) => ({
-              taskId: id,
-              from: existing.section_title,
-              to: section_title,
-              userId,
-              timestamp
-            }))
-          })
-        }
+        const [sectionResult, tasksResult, analyticsResult] = await Promise.allSettled([
+          saveSection(),
+          (async () => {
+            const tasks = await tx.task.updateManyAndReturn({
+              where: { sectionId },
+              data: { section: section_title },
+              select: { id: true }
+            })
+            if (tasks.length > 0) {
+              const timestamp = new Date()
+              await tx.taskSectionEvent.createMany({
+                data: tasks.map(({ id }) => ({
+                  taskId: id,
+                  from: existing.section_title,
+                  to: section_title,
+                  userId,
+                  timestamp
+                }))
+              })
+            }
+          })(),
+          !(deleted ?? existing.deleted)
+            ? (async () => enqueueColumnRenamed(tx, sectionId, { userId, agentId } as SavedWorkActor))()
+            : Promise.resolve(null)
+        ])
+        if (sectionResult.status === 'rejected') throw sectionResult.reason
+        if (tasksResult.status === 'rejected') throw tasksResult.reason
+        if (analyticsResult.status === 'rejected') throw analyticsResult.reason
+        return { toUpdate: sectionResult.value, analyticsKey: analyticsResult.value }
       }
 
-      const analyticsKey = titleChanged && !updated.deleted
-        ? await enqueueColumnRenamed(tx, sectionId, { userId, agentId } as SavedWorkActor)
-        : null
-      return { toUpdate: updated, analyticsKey }
+      return { toUpdate: await saveSection(), analyticsKey: null }
     })
 
     if (analyticsKey) processAnalyticsIntentSoon(analyticsKey)
