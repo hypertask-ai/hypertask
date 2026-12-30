@@ -55,7 +55,7 @@ import {
 } from '@/lib/mcp/comments/reactionResponse'
 import { loadVisibleReactionAgents } from '@/lib/mcp/comments/visibleReactionAgents'
 import { overlayDurableAgentDisplayName } from '@/lib/agents/publicAgent'
-import { ACTIVITY_KIND, COMMENT_POST_KINDS, parseCommentPostKind, routeComment, type CommentPostKind } from './agentChatterRouting'
+import { ACTIVITY_KIND, COMMENT_POST_KINDS, canPostKind, parseCommentPostKind, routeComment, type CommentPostKind } from './agentChatterRouting'
 import type { AddCommentRequest, AddCommentResponse, McpMentionInput } from './addCommentContract'
 import { refuseCommentFields, refuseReplyTarget } from './addCommentValidation'
 import { errorReply, refuseField, refuseListQuery, refuseNonMembers } from './fieldRefusal'
@@ -452,7 +452,7 @@ export async function POST(request: NextRequest) {
     } catch {
       return refuseField(false, 400, ['invalid_field', 'kind', `kind must be one of: ${COMMENT_POST_KINDS.join(', ')}`, COMMENT_POST_KINDS])
     }
-    if (kind === ACTIVITY_KIND && !ctx.agentId) return refuseField(false, 400, ['invalid_field', 'kind', ACTIVITY_NEEDS_AGENT])
+    if (!canPostKind(kind, ctx.agentId)) return refuseField(false, 400, ['invalid_field', 'kind', ACTIVITY_NEEDS_AGENT])
     const { dry_run: _dryRun, ...idempotencyBody } = body
 
     const replyRefusal = refuseReplyTarget(body, ctx.agentId)

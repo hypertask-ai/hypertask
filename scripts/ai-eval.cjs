@@ -87,6 +87,7 @@ function mcpTools() {
   const scope = {
     ...load(path.join(root, 'src/lib/mcp-server/config/mcp-standards.ts')),
     ...load(path.join(root, 'src/lib/mcp/decisionsGuidance.ts')),
+    ...load(path.join(root, 'src/lib/mcp/commentGuidance.ts')),
   };
   const metadata = {};
   const visit = (node) => {

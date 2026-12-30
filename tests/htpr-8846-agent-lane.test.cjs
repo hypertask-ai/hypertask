@@ -162,9 +162,12 @@ test("the saved note names Chief Of Staff", async () => {
   assert.equal(Object.hasOwn(note, "displayName"), false);
 });
 
-test("a person's ordinary comment is not routed into the agent log", () => {
+test("only kind activity goes to the agent log, and only an agent can use it", () => {
   const routing = loadModule("src/lib/mcp/operations/comments/agentChatterRouting.ts");
-  assert.equal(routing.routeComment({ agentId: null }), "comments");
-  assert.equal(routing.routeComment({ agentId: "chief-of-staff", kind: "question" }), "comments");
-  assert.equal(routing.routeComment({ agentId: "chief-of-staff" }), "log");
+  assert.equal(routing.routeComment(undefined), "comments");
+  assert.equal(routing.routeComment("question"), "comments");
+  assert.equal(routing.routeComment("activity"), "log");
+  assert.equal(routing.canPostKind("activity", "chief-of-staff"), true);
+  assert.equal(routing.canPostKind("activity", null), false);
+  assert.equal(routing.canPostKind(undefined, null), true);
 });
