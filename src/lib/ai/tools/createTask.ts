@@ -28,6 +28,11 @@ import { isAgentOnBoard } from "@/utils/controllers/agents/boardMembers";
 
 import type { ToolContext } from "./context";
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 export function createCreateTaskTool(context: ToolContext) {
   const { sendStatus, send, user, confirmationSessionId, bulkPreviewsIssued, actingAgentId, body } = context;
   const { abortSignal } = context;
@@ -116,41 +121,47 @@ export function createCreateTaskTool(context: ToolContext) {
           let description: string | undefined;
           let estimateIndex = 0;
           let labels = input.labels || [];
-          const projectCheck = await validateProjectAccess(input.project_id as ProjectId, user.id as UserId);
+          const projectId = input.project_id as ProjectId;
+          const userId = user.id as UserId;
+          const [projectRead, sectionRead, parentRead, membersRead, agentRead, agentBoardRead] = await Promise.allSettled([
+            (async () => validateProjectAccess(projectId, userId))(),
+            (async () => {
+              if (input.section === undefined) {
+                return { missingSection: false as const, sectionCheck: await getSectionForTask(projectId, undefined, userId) };
+              }
+              const found = await prisma.section.findFirst({
+                where: typeof input.section === "number"
+                  ? { id: input.section, projectId: input.project_id, deleted: false }
+                  : { projectId: input.project_id, section_title: input.section, deleted: false },
+                select: { id: true },
+              });
+              if (!found) return { missingSection: true as const };
+              return { missingSection: false as const, sectionCheck: await getSectionForTask(projectId, found.id as SectionId, userId) };
+            })(),
+            (async () => validateParentTask(projectId, input.parent_task_id ?? undefined))(),
+            (async () => input.assignee_ids?.length ? getMemberAndOwner(input.project_id) : null)(),
+            (async () => actingAgentId
+              ? prisma.agent.findFirst({
+                where: { id: actingAgentId, userId: user.id, revokedAt: null },
+                select: { id: true },
+              })
+              : null)(),
+            (async () => actingAgentId ? isAgentOnBoard(input.project_id, actingAgentId) : null)(),
+          ]);
+
+          const projectCheck = settledValue(projectRead);
           if (projectCheck.error) {
             return { success: false, error: projectCheck.error.message };
           }
-
-          let sectionId: SectionId | undefined;
-          if (input.section !== undefined) {
-            const sectionWhere =
-              typeof input.section === "number"
-                ? { id: input.section, projectId: input.project_id, deleted: false }
-                : {
-                  projectId: input.project_id,
-                  section_title: input.section,
-                  deleted: false,
-                };
-            const found = await prisma.section.findFirst({
-              where: sectionWhere,
-              select: { id: true },
-            });
-            if (!found) {
-              return {
-                success: false,
-                error: `Section "${input.section}" not found in this project`,
-              };
-            }
-            sectionId = found.id as SectionId;
+          const sectionOutcome = settledValue(sectionRead);
+          if (sectionOutcome.missingSection) {
+            return { success: false, error: `Section "${input.section}" not found in this project` };
           }
-          const sectionCheck = await getSectionForTask(input.project_id as ProjectId, sectionId, user.id as UserId);
+          const sectionCheck = sectionOutcome.sectionCheck;
           if (sectionCheck.error) {
             return { success: false, error: sectionCheck.error.message };
           }
-          const parentCheck = await validateParentTask(
-            input.project_id as ProjectId,
-            input.parent_task_id ?? undefined
-          );
+          const parentCheck = settledValue(parentRead);
           if (parentCheck.error) {
             return { success: false, error: parentCheck.error.message };
           }
@@ -162,7 +173,7 @@ export function createCreateTaskTool(context: ToolContext) {
           }
 
           if (input.assignee_ids?.length) {
-            const allowedMemberIds = await getMemberAndOwner(input.project_id);
+            const allowedMemberIds = settledValue(membersRead);
             if (typeof allowedMemberIds === "string") {
               return { success: false, error: "Could not resolve project members" };
             }
@@ -206,14 +217,8 @@ export function createCreateTaskTool(context: ToolContext) {
             agentId: actingAgentId as AgentId | null | undefined,
           });
           try {
-            if (actingAgentId) {
-              const agent = await prisma.agent.findFirst({
-                where: { id: actingAgentId, userId: user.id, revokedAt: null },
-                select: { id: true },
-              });
-              if (!agent || !(await isAgentOnBoard(input.project_id, actingAgentId))) {
-                return { success: false, error: "This agent is not an active owned member of this board." };
-              }
+            if (actingAgentId && (!settledValue(agentRead) || !settledValue(agentBoardRead))) {
+              return { success: false, error: "This agent is not an active owned member of this board." };
             }
             abortSignal?.throwIfAborted();
             const publishTicket = async () => {
