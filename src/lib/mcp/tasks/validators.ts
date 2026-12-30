@@ -4,7 +4,8 @@ import { buildFieldError } from '@/lib/mcp/fieldError';
 import { normalizeBlockHtml } from '@/lib/mcp/normalizeBlockHtml';
 import { formatRichTextInput } from '@/utils/helperFunctions/markdownToHtml';
 import { taskTitleFromBrief } from '@/lib/ai/taskWriterDuplicateGuard';
-import { priorityIndexFromName, tasksCreateOperation } from '@/lib/mcp/registry/tasks-create';
+import { readTaskWriteBody } from '@/lib/mcp/registry/task-write-body';
+import { priorityIndexFromName, tasksCreateAcceptedFields, tasksCreateFieldAliases, tasksCreateOperation } from '@/lib/mcp/registry/tasks-create';
 import { CreateTaskBody } from './types';
 
 export const PRIORITY_ALLOWED_VALUES = PriorityConstants.map(
@@ -42,10 +43,18 @@ export function parsePriorityIndex(value: unknown): { ok: true; value: number } 
 }
 
 export function validateCreateTaskBody(
-    body: any,
+    sentBody: any,
     correlationId: string | null,
     dryRun = false
 ): { valid: true; data: CreateTaskBody } | { valid: false; response: NextResponse } {
+    const read = readTaskWriteBody(sentBody, tasksCreateAcceptedFields, tasksCreateFieldAliases);
+    if (!read.ok) {
+        return {
+            valid: false,
+            response: NextResponse.json({ ...read.refused, ...(correlationId && { correlationId }) }, { status: 400 })
+        };
+    }
+    const { body } = read;
     if (body.inline_images !== undefined && typeof body.inline_images !== "boolean") {
         return { valid: false, response: NextResponse.json(buildFieldError("invalid_field", "inline_images", "inline_images must be a boolean"), { status: 400 }) };
     }

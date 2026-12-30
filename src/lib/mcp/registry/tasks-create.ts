@@ -46,7 +46,7 @@ const restAssigneesSchema = (field: 'assignee' | 'assignee_ids') =>
     .array(databaseIdSchema(`${field} must contain only positive integers`), `${field} must be an array of positive user IDs (e.g. [1, 2, 3])`)
     .nullish();
 
-export const tasksCreateRestRequestSchema = z
+const tasksCreateRestBodySchema = z
   .looseObject({
     ...tasksCreateRequestSchema.shape,
     project_id: databaseIdSchema('project_id must be a positive integer'),
@@ -64,7 +64,16 @@ export const tasksCreateRestRequestSchema = z
     assignee_ids: restAssigneesSchema('assignee_ids'),
     images: z.array(z.string()).optional(),
     dry_run: z.boolean().optional(),
-  })
+  });
+
+export const tasksCreateFieldAliases: Readonly<Record<string, string>> = { sectionId: 'section_id' };
+
+export const tasksCreateAcceptedFields: readonly string[] = [
+  ...Object.keys(tasksCreateRestBodySchema.shape),
+  ...Object.keys(tasksCreateFieldAliases),
+];
+
+export const tasksCreateRestRequestSchema = tasksCreateRestBodySchema
   .transform(({ assignee, assignee_ids, ...request }) => ({
     ...request,
     assignee_ids: [...new Set([...(assignee ?? []), ...(assignee_ids ?? [])])],

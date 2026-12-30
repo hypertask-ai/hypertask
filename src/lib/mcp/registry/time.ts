@@ -44,7 +44,6 @@ const RUNNING_VALUES = new Map([['true', true], ['1', true], ['false', false], [
 
 const refusableParam = <T>(parse: (value: string) => { value: T } | { message: string }) =>
   z.string().trim().transform((value, ctx): T | undefined => {
-    if (!value) return undefined;
     const parsed = parse(value);
     if ('value' in parsed) return parsed.value;
     ctx.addIssue({ code: 'custom', message: parsed.message });
@@ -63,6 +62,10 @@ const dateParam = (name: string) => refusableParam((value) =>
 
 const textParam = z.string().trim().transform((value) => value || undefined).optional();
 
+const teamIdSchema = z.guid();
+const teamParam = refusableParam((value) =>
+  teamIdSchema.safeParse(value).success ? { value } : { message: 'team must be a team ID (UUID)' });
+
 const timeReportRestRequestSchema = z.object({
   board: refusableParam((value) => parseId('board', value)),
   task: textParam,
@@ -73,8 +76,12 @@ const timeReportRestRequestSchema = z.object({
     const running = RUNNING_VALUES.get(value.toLowerCase());
     return running === undefined ? { message: 'running must be true or false' } : { value: running };
   }),
-  team: textParam,
-} satisfies Record<Exclude<TimeField, 'action' | keyof typeof timeLogRestRequestSchema.shape> | 'task' | 'team', z.ZodType>);
+  team: teamParam,
+} satisfies Record<Exclude<TimeField, 'action' | keyof typeof timeLogRestRequestSchema.shape> | 'task' | 'team', z.ZodType>)
+  .refine(({ from, to }) => !(from instanceof Date && to instanceof Date) || from <= to, {
+    path: ['from'],
+    message: 'from must be on or before to',
+  });
 
 const timeReportQueryAliases: Readonly<Record<string, string>> = {
   project_id: 'board',

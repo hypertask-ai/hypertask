@@ -8,6 +8,8 @@
 - Unknown filters: `GET /api/mcp/tasks?ticket=HTPR-1` and `GET /api/mcp/time/report?project_id=15` return 400 with `code: unknown_query_parameter` and name the right parameter. Every other `GET` route does the same, for example `GET /api/mcp/projects?zzbogus=1`.
 - Search filters: `GET /api/mcp/tasks/search` returns only tasks in the given `section_id`, and its `total` does not depend on `limit`.
 - Inbox: `GET /api/mcp/inbox/list` filters by `project_id`, `task_id`, `user_id` and `state`, and its rows match `InboxItemSummary` in `/openapi.json`.
+- Unknown body fields: `POST /api/mcp/tasks/create` and `POST /api/mcp/tasks/update` return 400 for a field they do not know, name it and suggest the closest one, on dry runs too. Both accept `section_id` and `sectionId`.
+- Time report filters: `GET /api/mcp/time/report` returns 400 for a blank filter, a `team` that is not a UUID, or a `from` after `to`, and 403 for an active `board` the caller cannot open.
 - Wrong method: `DELETE /api/mcp/tasks/move` returns 405 `application/problem+json` with `Allow` and `code: method_not_allowed`.
 
 ## How to get to it (user POV)

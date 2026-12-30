@@ -408,7 +408,8 @@ test('MCP timer running/report and team presence forward the authenticated agent
     const body = await (await route(request(`/api/mcp/time/${type}`))).json();
     assert.deepEqual((body.entries ?? body.timers).map(row => row.task.projectId), [15, 4060]);
     if (type === 'report') {
-      assert.deepEqual((await (await route(request('/api/mcp/time/report?board=2128'))).json()).entries, []);
+      assert.equal((await route(request('/api/mcp/time/report?board=2128'))).status, 403);
+      assert.deepEqual((await (await route(request('/api/mcp/time/report?board=15'))).json()).entries.map(row => row.task.projectId), [15]);
     }
   }
   const presence = f.load('src/lib/mcp/operations/agents/presence/operation.ts').GET;

@@ -76,9 +76,22 @@ function scopeFor(request: NextRequest): RouteScope | undefined {
   return scope?.request === request ? scope : undefined
 }
 
-function withBearerChallenge<T>(result: T): T {
-  if (result instanceof Response && result.status === 401 && !result.headers.has('WWW-Authenticate')) {
-    result.headers.set('WWW-Authenticate', 'Bearer realm="hypertask-mcp", error="invalid_token"')
+const REJECTED_TOKEN = 'error="invalid_token"'
+
+function missingTokenChallenge(request: NextRequest): string {
+  const origin = URL.canParse(request.url) ? request.url : 'https://app.hypertask.ai'
+  const metadata = new URL('/.well-known/oauth-protected-resource', origin).href
+  return `Bearer realm="Hypertask API", resource_metadata="${metadata}"`
+}
+
+function withBearerChallenge<T>(result: T, request: NextRequest): T {
+  if (!(result instanceof Response) || result.status !== 401) return result
+  const challenge = result.headers.get('WWW-Authenticate')
+  if (challenge && !challenge.includes(REJECTED_TOKEN)) return result
+  if (!request.headers?.get?.('Authorization')) {
+    result.headers.set('WWW-Authenticate', missingTokenChallenge(request))
+  } else if (!challenge) {
+    result.headers.set('WWW-Authenticate', `Bearer realm="hypertask-mcp", ${REJECTED_TOKEN}`)
   }
   return result
 }
@@ -110,7 +123,7 @@ export function wrapMcpRoute<Args extends unknown[], Result>(
     const execute = async (input: NextRequest) => {
       try {
         if (operationContext) await prepareAgentScope(operationContext.auth.user.id, operationContext.auth.agentId)
-        const result = withBearerChallenge(withRateLimitHeaders(await withProblemContentType(await legacy(input, ...args), request), input, request))
+        const result = withBearerChallenge(withRateLimitHeaders(await withProblemContentType(await legacy(input, ...args), request), input, request), request)
         if (result instanceof Response && result.status >= 500 && !reportedServerFaults.has(input)) {
           try {
             queueRestFailure(request, result.status)
@@ -124,7 +137,7 @@ export function wrapMcpRoute<Args extends unknown[], Result>(
         const refusal = refusalOf(error)
         if (refusal) {
           console.warn('[MCP] caller refusal', refusal)
-          return withBearerChallenge(withRateLimitHeaders(refusalResponse(refusal, request), input, request))
+          return withBearerChallenge(withRateLimitHeaders(refusalResponse(refusal, request), input, request), request)
         }
         reportServerFault(input, error)
         if (operationContext) throw error
