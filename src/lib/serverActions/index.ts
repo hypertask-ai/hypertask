@@ -121,18 +121,20 @@ export const checkIfUserIsNew = async (userId: UserId | number) => {
   const viewer = await actionUserIdOrNull(userId)
   if (viewer === null) return null
   userId = viewer
-  const teamsOwned = await prisma.team.count({
-    where: {
-      googleAccount: {
+  const [teamsOwned, membersInTeam] = await Promise.all([
+    prisma.team.count({
+      where: {
+        googleAccount: {
+          userId
+        }
+      }
+    }),
+    prisma.member_Team.count({
+      where: {
         userId
       }
-    }
-  })
-  const membersInTeam = await prisma.member_Team.count({
-    where: {
-      userId
-    }
-  })
+    }),
+  ])
 
   return teamsOwned === 0 && membersInTeam === 0
 }

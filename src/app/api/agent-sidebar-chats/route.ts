@@ -79,22 +79,20 @@ export async function GET(request: NextRequest) {
   ]);
   const defaultSessionByKey = new Map(defaultSessions.map((session) => [`${session.userId}:${session.agentId}`, session]));
   const working = new Set(runs.map((run) => run.agentId));
+  const loadAccess = (sessionId: string) => loadUserAgentChatSession({
+    sessionId, userId: viewer.userId as UserId, sidebarProjectId: projectId,
+    actingAgentId: viewer.agentId, select: {},
+  });
   const authorized = (await Promise.all(agents.map(async (agent) => {
     if (agent.runtimeType === "NATIVE" && agent.userId !== viewer.userId) return null;
     const session = defaultSessionByKey.get(`${agent.userId}:${agent.id}`) ?? null;
-    if (session) {
-      const access = await loadUserAgentChatSession({
-        sessionId: session.id, userId: viewer.userId as UserId, sidebarProjectId: projectId,
-        actingAgentId: viewer.agentId, select: {},
-      });
-      if (!access.ok) return null;
-    } else if (agent.userId !== viewer.userId &&
+    if (!session && agent.userId !== viewer.userId &&
       !teamIds.includes(agentTeamIds.get(agent.id) ?? "")) return null;
-    if (before) {
-      const access = await loadUserAgentChatSession({ sessionId: before, userId: viewer.userId as UserId,
-        sidebarProjectId: projectId, actingAgentId: viewer.agentId, select: {} });
-      if (!access.ok || access.agentId !== agent.id) return null;
-    }
+    const sessionLookup = session ? loadAccess(session.id) : null;
+    const beforeLookup = before && before !== session?.id ? loadAccess(before) : sessionLookup;
+    const [sessionAccess, beforeAccess] = await Promise.all([sessionLookup, beforeLookup]);
+    if (sessionAccess && !sessionAccess.ok) return null;
+    if (before && (!beforeAccess?.ok || beforeAccess.agentId !== agent.id)) return null;
     return { agent, session };
   }))).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   type SessionRow = { id: string; title: string | null; updatedAt: Date; createdAt: Date };
