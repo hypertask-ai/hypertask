@@ -1,4 +1,5 @@
 import type { ProjectId, SectionId, UserId, AgentId } from "@/lib/ids";
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
@@ -26,6 +27,22 @@ const bodySchema = z.object({ action: z.enum(["confirm", "dismiss"]) }).strict()
 function settledValue<T>(result: PromiseSettledResult<T>): T {
   if (result.status === "rejected") throw result.reason;
   return result.value;
+}
+
+async function updateProposalAndRead(
+  where: Prisma.ChatTicketProposalWhereInput,
+  data: Prisma.ChatTicketProposalUncheckedUpdateManyInput
+) {
+  if (typeof prisma.chatTicketProposal.updateManyAndReturn === "function") {
+    const rows = await prisma.chatTicketProposal.updateManyAndReturn({
+      where,
+      data,
+      select: chatTicketProposalSelect,
+    });
+    return { count: rows.length, row: rows[0] ?? null };
+  }
+  const result = await prisma.chatTicketProposal.updateMany({ where, data });
+  return { count: result.count, row: null };
 }
 
 async function confirmProposal(
@@ -75,12 +92,16 @@ async function confirmProposal(
       );
     }
     const agentId = access.agentId;
-    await prepareAgentScope(userId, agentId);
-
-    const proposal = await prisma.chatTicketProposal.findFirst({
-      where: { id: proposalId, message: { sessionId: session.id } },
-      select: chatTicketProposalSelect,
-    });
+    const [scopeResult, proposalResult] = await Promise.allSettled([
+      (async () => prepareAgentScope(userId, agentId))(),
+      (async () =>
+        prisma.chatTicketProposal.findFirst({
+          where: { id: proposalId, message: { sessionId: session.id } },
+          select: chatTicketProposalSelect,
+        }))(),
+    ]);
+    settledValue(scopeResult);
+    const proposal = settledValue(proposalResult);
     if (!proposal) {
       return NextResponse.json(
         { success: false, error: "Proposal not found" },
@@ -99,14 +120,14 @@ async function confirmProposal(
         select: chatTicketProposalSelect,
       });
     if (action === "dismiss") {
-      await prisma.chatTicketProposal.updateMany({
-        where: { id: proposal.id, status: { in: ["PENDING", "FAILED"] } },
-        data: { status: "DISMISSED", dismissedAt: new Date() },
-      });
+      const dismissed = await updateProposalAndRead(
+        { id: proposal.id, status: { in: ["PENDING", "FAILED"] } },
+        { status: "DISMISSED", dismissedAt: new Date() }
+      );
       notifyOtherTabs();
       return NextResponse.json({
         success: true,
-        proposal: serializeChatTicketProposal(await reread() as ChatTicketProposalRow | null),
+        proposal: serializeChatTicketProposal((dismissed.row ?? await reread()) as ChatTicketProposalRow | null),
       });
     }
 
@@ -155,26 +176,26 @@ async function confirmProposal(
     }
 
     const fail = async (message: string, status: number, refusal?: ReturnType<typeof planLimitResponse>["body"]) => {
-      await prisma.chatTicketProposal.updateMany({
-        where: {
+      const failed = await updateProposalAndRead(
+        {
           id: proposal.id,
           status: "CONFIRMED",
           taskId: null,
           confirmedAt: claimedAt,
         },
-        data: {
+        {
           status: "FAILED",
           failureMessage: message.slice(0, 255),
           failedAt: new Date(),
-        },
-      });
+        }
+      );
       notifyOtherTabs();
       return NextResponse.json(
         {
           success: false,
           error: message,
           ...refusal,
-          proposal: serializeChatTicketProposal(await reread() as ChatTicketProposalRow | null),
+          proposal: serializeChatTicketProposal((failed.row ?? await reread()) as ChatTicketProposalRow | null),
         },
         { status }
       );
@@ -231,15 +252,15 @@ async function confirmProposal(
       return fail(error?.message || "Could not create the ticket", 500);
     }
 
-    const attached = await prisma.chatTicketProposal.updateMany({
-      where: {
+    const attached = await updateProposalAndRead(
+      {
         id: proposal.id,
         status: "CONFIRMED",
         taskId: null,
         confirmedAt: claimedAt,
       },
-      data: { taskId: task.id },
-    });
+      { taskId: task.id }
+    );
     if (attached.count === 0) {
       await prisma.task.update({
         where: { id: task.id, project: getProjectWhere(userId, agentId, sessionUser?.teamScope) },
@@ -259,7 +280,7 @@ async function confirmProposal(
     notifyOtherTabs();
     return NextResponse.json({
       success: true,
-      proposal: serializeChatTicketProposal(await reread() as ChatTicketProposalRow | null),
+      proposal: serializeChatTicketProposal((attached.row ?? await reread()) as ChatTicketProposalRow | null),
     });
   } catch (error: any) {
     console.error("🚀 ~ POST ~ Error confirming chat ticket proposal", error);
