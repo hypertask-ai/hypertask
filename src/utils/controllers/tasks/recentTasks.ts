@@ -144,6 +144,7 @@ async function getRecentTasks(
           updatedAt: { not: null },
           dueDate: { not: null },
         },
+        omit: { descriptionJson: true },
         include: {
           project: { select: { id: true, title: true } },
           savedContent: { where: { userId, commentId: null } },
@@ -205,6 +206,7 @@ async function getRecentTasks(
                 { assignees: { none: {} }, userId },
               ],
             },
+            omit: { descriptionJson: true },
             include: personalDueDateTaskInclude(userId),
             orderBy: { dueDate: "desc" },
             relationLoadStrategy: "join",
@@ -230,6 +232,7 @@ async function getRecentTasks(
                   : { not: null },
               ...(mode !== "All" ? { dueDate: { not: null } } : {}),
             },
+            omit: { descriptionJson: true },
             include,
             orderBy:
               mode === "DueDate" ? { dueDate: "desc" } : { updatedAt: "desc" },

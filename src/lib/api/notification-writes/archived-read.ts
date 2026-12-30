@@ -255,6 +255,7 @@ const getRoute = taskWriteRoute({
     }
 
     const notificationsToReturn = await prisma.notification.findMany({
+      relationLoadStrategy: "join",
       take: ARCHIVED_INBOX_PAGE_SIZE,
       ...(parsedCursor ? { cursor: { id: parsedCursor }, skip: 1 } : {}),
       distinct: ["type", "taskId"],
