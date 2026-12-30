@@ -1,4 +1,5 @@
-import type { AgentId, TaskId, TeamId, UserId } from '@/lib/ids';
+import type { AgentId, ProjectId, TaskId, TeamId, UserId } from '@/lib/ids';
+import { buildFieldError } from '@/lib/mcp/fieldError';
 import { refuseField } from '@/lib/mcp/routeQuery';
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 
@@ -6,6 +7,7 @@ import { readQueryParams } from "@/lib/mcp/registry/list-fields";
 import { timeOperations } from "@/lib/mcp/registry/time";
 import { rejectUnknownQueryParams } from "@/lib/mcp/registry/unknown-query-params";
 import { findTaskByStringIdentifier, taskIdentifierErrorResponse } from "@/lib/mcp/tasks/resolveTask";
+import { validateProjectAccess } from "@/lib/mcp/tasks/services";
 import { listReport } from "@/lib/timeTracking";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -33,6 +35,13 @@ export async function GET(request: NextRequest) {
   }
   const query = parsedQuery.data;
   const filterUserId = query.user === "me" ? ctx.user.id : query.user;
+
+  if (query.board !== undefined) {
+    const { error } = await validateProjectAccess(query.board as ProjectId, ctx.user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope);
+    if (error?.status === 403) {
+      return NextResponse.json(buildFieldError("forbidden", "board", "Project not found or access denied"), { status: 403 });
+    }
+  }
 
   let taskId: TaskId | undefined;
   if (query.task) {

@@ -7,6 +7,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { checkMcpRateLimit, validateMcpAuth } from '@/lib/mcp/auth'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { readJsonBody } from '@/lib/mcp/readJsonBody'
+import { readTaskWriteBody } from '@/lib/mcp/registry/task-write-body'
+import { tasksUpdateAcceptedFields, tasksUpdateFieldAliases } from '@/lib/mcp/registry/tasks-update'
 import {
   IdempotencyInProgressError,
   normalizeIdempotencyKey,
@@ -45,7 +47,9 @@ export async function POST(request: NextRequest) {
 
   const parsedBody = await readJsonBody<UpdateTaskBody>(request)
   if (!parsedBody.ok) return parsedBody.response
-  const requestBody = parsedBody.body
+  const read = readTaskWriteBody(parsedBody.body, tasksUpdateAcceptedFields, tasksUpdateFieldAliases)
+  if (!read.ok) return NextResponse.json(read.refused, { status: 400 })
+  const requestBody = read.body
   const taskIds = requestBody.task_id
   await logPersonal(ctx.user.id, '[MCP Update Task] request', { actorId: ctx.user.id, taskId: Array.isArray(taskIds) ? taskIds : taskIds ?? null, outcome: 'received', }, requestBody)
 

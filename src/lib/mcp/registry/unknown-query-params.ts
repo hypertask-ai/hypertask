@@ -13,7 +13,7 @@ function editDistance(left: string, right: string): number {
   return row[right.length];
 }
 
-function nearestKey(unknownKey: string, allowedKeys: readonly string[]): string | undefined {
+export function nearestKey(unknownKey: string, allowedKeys: readonly string[]): string | undefined {
   const canonical = unknownKey.slice(0, 64).toLowerCase();
   const [nearest] = allowedKeys
     .map((key) => ({ key, distance: editDistance(canonical, key.toLowerCase()) }))

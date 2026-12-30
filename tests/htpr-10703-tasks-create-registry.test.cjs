@@ -66,8 +66,8 @@ test("a real create assigns the union of assignee and assignee_ids", async () =>
   assert.deepEqual(writes[0].assigneeIds, [5, 6, 7]);
 });
 
-test("legacy assignee, priority names, null fields and unknown fields still work", async () => {
-  const { status, body } = await post({ dry_run: true, assignee: [6], assignee_ids: null, priority: " High ", due_date: null, client_version: "old" });
+test("legacy assignee, priority names and null fields still work", async () => {
+  const { status, body } = await post({ dry_run: true, assignee: [6], assignee_ids: null, priority: " High ", due_date: null });
   assert.equal(status, 200, JSON.stringify(body));
   assert.deepEqual(body.would.assignee_ids, [6]);
   assert.equal(body.would.priority, 2);

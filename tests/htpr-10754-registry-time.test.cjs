@@ -79,10 +79,10 @@ test("invalid time bodies keep their status and message", async () => {
   }
 });
 
-test("report queries apply valid filters, skip blank ones and reject ids past the database range", async () => {
+test("report queries apply valid filters and reject blank ones and ids past the database range", async () => {
   for (const [query, expected] of [
-    ["?board=15&user=me&running=TRUE&team=%20team-1%20&task=HTPR-1", { boardId: 15, filterUserId: 6, runningOnly: true, teamId: "team-1", taskId: 42 }],
-    ["?board=&user=&running=&team=&from=&to=", {}],
+    ["?board=15&user=me&running=TRUE&team=%200b7e6a52-3c1d-4f7a-9a51-6f0f3f1c2d4e%20&task=HTPR-1", { boardId: 15, filterUserId: 6, runningOnly: true, teamId: "0b7e6a52-3c1d-4f7a-9a51-6f0f3f1c2d4e", taskId: 42 }],
+    ["", {}],
     ["?from=2026-12-01", { from: new Date("2026-12-01") }],
   ]) {
     const report = timeRoute("report", "GET");
@@ -93,7 +93,7 @@ test("report queries apply valid filters, skip blank ones and reject ids past th
     assert.equal(Boolean(filters.runningOnly), Boolean(expected.runningOnly), query);
     assert.deepEqual(timeOperations.report.response.parse(body), body);
   }
-  for (const query of ["?board=99999999999", "?user=99999999999"]) {
+  for (const query of ["?board=99999999999", "?user=99999999999", "?board=", "?user=", "?running=", "?team=", "?from=", "?to="]) {
     assert.equal((await timeRoute("report", "GET").call(query)).status, 400, query);
   }
 });

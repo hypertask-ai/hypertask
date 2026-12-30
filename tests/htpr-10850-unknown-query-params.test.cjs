@@ -60,7 +60,7 @@ test("valid queries still reach the data on both routes", async () => {
     assert.ok(body.tasks.some((task) => task.id === 150), query);
     assert.ok(reads.length > 0, query);
   }
-  const report = await call("/api/mcp/time/report", "board=15&user=me&from=2026-12-01&to=2026-12-02&running=1&team=team-1");
+  const report = await call("/api/mcp/time/report", "board=15&user=me&from=2026-12-01&to=2026-12-02&running=1&team=0b7e6a52-3c1d-4f7a-9a51-6f0f3f1c2d4e");
   assert.equal(report.response.status, 200);
   assert.equal(report.reads.length, 1);
   assert.equal(report.reads[0].boardId, 15);
