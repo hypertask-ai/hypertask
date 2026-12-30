@@ -34,7 +34,7 @@ logic; only a hosted run proves scheduling.
    `shard-proof files=<N> sizes=… union=full duplicates=0`; the gate publishes
    `ci-tests` only after that.
 5. On a docs-only PR, `ci-prepare` succeeds and `ci-checks`, the test matrix and
-   `ci-fixtures` skip explicitly.
+   `ci-fixtures` skip explicitly. `production-cli-parity` still runs.
 6. For timing, download `-n test-durations` from a production push run; it holds
    one folder per shard, each with its own `test-durations.json`. PR runs do not
    upload it.
@@ -50,6 +50,9 @@ is no standalone summary shell file.
 - A cache hit skips installation, not checks.
 - Pull requests publish untrusted cache contents.
 - A shard omits or repeats a planned test file.
+- `production-cli-parity` runs on non-draft PRs and on pushes, and `ci-tests` needs
+  it on PRs only. It checks the CLI binary the PR pins; `parity-contract-trusted`
+  checks the binary production pins, and `pstack-verifier` waits for that one directly.
 - Queue or cache differences masquerade as speedups.
 - A new `ci-checks` lane (for example `flag-stubs`, HTPR-10106) must also join the
   `lanes` list in `tests/ci-parallel-checks.test.cjs`, or the summary test fails.

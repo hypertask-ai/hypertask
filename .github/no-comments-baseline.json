@@ -37,7 +37,7 @@
   ".github/workflows/app-smoke.yml": 4,
   ".github/workflows/ci-failure-log.yml": 6,
   ".github/workflows/ci-images.yml": 2,
-  ".github/workflows/ci-tests.yml": 311,
+  ".github/workflows/ci-tests.yml": 309,
   ".github/workflows/coverage-nightly.yml": 23,
   ".github/workflows/dependabot-lane.yml": 38,
   ".github/workflows/e2e-ai-pilot.yml": 6,

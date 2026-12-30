@@ -1125,7 +1125,7 @@ jobs:
 
   ci-tests:
     name: ci-tests
-    needs: [ci-prepare, ci-checks, ci-test, ci-fixtures, production-build]
+    needs: [ci-prepare, ci-checks, ci-test, ci-fixtures, production-build, production-cli-parity]
     if: always() && (github.event_name == 'push' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -1221,6 +1221,7 @@ jobs:
           esac
           if [ "${{ github.event_name }}" = 'pull_request' ]; then
             test "${{ needs.production-build.result }}" = 'success'
+            test "${{ needs.production-cli-parity.result }}" = 'success'
           fi
 
 
@@ -2936,9 +2937,7 @@ jobs:
 
   production-cli-parity:
     name: production-cli-parity
-    # Candidate PRs are verified by parity-contract-trusted using the protected
-    # base verifier. This job verifies the merged inventory against production.
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -2971,6 +2970,7 @@ jobs:
             exit 1
           fi
           LATEST_VERSION=$(npm view "$TRUSTED_CLI_PACKAGE" version)
+          [ "$GITHUB_EVENT_NAME" = "push" ] || LATEST_VERSION="$TRUSTED_CLI_VERSION"
           if ! node scripts/parity-cli-version.mjs "$TRUSTED_CLI_VERSION" "$LATEST_VERSION"; then
             echo "Parity contract pins $CONTRACT_VERSION but production is $LATEST_VERSION"
             exit 1
@@ -2989,5 +2989,6 @@ jobs:
           env -u GITHUB_TOKEN -u GH_TOKEN "$CLI_BINARY" capabilities --json > "$PARITY_TMP/capabilities.json"
           node scripts/parity-contract.mjs \
             --check \
+            --allow-pending-cli-transition \
             --cli-capabilities "$PARITY_TMP/capabilities.json" \
             --typescript "$PARITY_TMP/node_modules/typescript/lib/typescript.js"
