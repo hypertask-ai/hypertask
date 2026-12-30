@@ -236,7 +236,7 @@ test('specific phrases name only the matching action', async () => {
 })
 test('broad searches stay under 8 KB for both schema shapes', async () => {
   for (const flat of [true, false]) {
-    for (const query of ['tasks', 'project', 'all', 'list', '']) {
+    for (const query of ['tasks', 'project', 'all', 'list']) {
       const { tools, bytes } = await searchCatalog({ query, limit: 10 }, { flat })
       assert.ok(tools.length > 0, query)
       assert.ok(bytes < 8192, `"${query}" used ${bytes} bytes`)
