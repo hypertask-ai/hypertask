@@ -16,6 +16,7 @@ import {
   isKeyboardShortcutTutorialPath,
   removeKeyboardShortcutTutorialQuery,
 } from '@/lib/tutorial/keyboardShortcutTutorial';
+import { cliUpgradeNotice, identifyMcpCli } from '@/lib/mcp/cliVersion';
 import { findMcpRoute } from '@/lib/mcp/routeTable';
 import { attachRequestId } from '@/lib/api/requestId';
 import { allowedWebMethods, withAutomaticMethods } from '@/lib/api/webRouteMethods';
@@ -191,6 +192,9 @@ async function authMiddleware(request: NextRequest, session: Awaited<ReturnType<
     const authHeader = request.headers.get('Authorization');
     const response = NextResponse.next();
     response.headers.set('x-cli-latest-version', CLI_LATEST_VERSION);
+    const cliIdentity = identifyMcpCli(request.headers.get('user-agent'), request.headers.get('x-cli-version'));
+    const upgradeNotice = cliIdentity && cliUpgradeNotice(cliIdentity, CLI_LATEST_VERSION);
+    if (upgradeNotice) response.headers.set('x-cli-upgrade-notice', upgradeNotice);
     if (authHeader && authHeader.startsWith('Bearer ')) {
       console.log('[Middleware] MCP API route with Authorization header - allowing through');
       return response;

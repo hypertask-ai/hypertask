@@ -1,26 +1,14 @@
 import { createHash } from 'crypto'
-import type { AgentId } from "@/lib/ids"
+import type { AgentId, UserId } from "@/lib/ids"
+import { recordMcpCliVersion } from '@/lib/telemetry/mcpCliAnalytics'
+import { identifyMcpCli } from './cliVersion'
 
-export type McpCliIdentity = {
-  client: 'hypertask-cli' | 'htz'
-  version: string
-}
+export { cliRuntimeFor, cliUpgradeNotice, identifyMcpCli, isCliOutdated } from './cliVersion'
+export type { McpCliClient, McpCliIdentity, McpCliRuntime } from './cliVersion'
 
 type McpCliAuthContext = {
   user: { id: number }
   agentId: AgentId | null
-}
-
-const CLI_USER_AGENT = /^(hypertask-cli|htz)\/(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)$/
-
-export function identifyMcpCli(userAgent: string | null): McpCliIdentity | null {
-  const match = userAgent?.match(CLI_USER_AGENT)
-  if (!match) return null
-
-  return {
-    client: match[1] as McpCliIdentity['client'],
-    version: match[2],
-  }
 }
 
 export function logMcpCliUsage(
@@ -29,16 +17,18 @@ export function logMcpCliUsage(
   context: McpCliAuthContext,
   log: typeof console.info = console.info,
 ): void {
-  const identity = identifyMcpCli(request.headers.get('User-Agent'))
+  const identity = identifyMcpCli(request.headers.get('User-Agent'), request.headers.get('X-CLI-Version'))
   if (!identity) return
 
+  const tokenFingerprint = createHash('sha256').update(token).digest('hex')
   log('[MCP CLI Usage]', {
     event: 'mcp_cli_usage',
     ...identity,
-    tokenFingerprint: createHash('sha256').update(token).digest('hex'),
+    tokenFingerprint,
     userId: context.user.id,
     agentId: context.agentId,
     method: request.method,
     path: new URL(request.url).pathname,
   })
+  recordMcpCliVersion(identity, tokenFingerprint, context.user.id as UserId, context.agentId)
 }

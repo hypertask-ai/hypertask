@@ -59,7 +59,10 @@ function harness({ legacy = false, count = 1, revoked = false, agent = false, us
     '@/lib/mcp/oauthTokenContract': oauth, '@/lib/flags': flags,
     '@/lib/mcp/managementKeyTeamScope': {},
   }, 'module.exports.__maps = { boundedJwtLogThrottle, boundedConnectionLogThrottle, mcpConnectionLogThrottle };', { JWT_SECRET: secret })
-  const telemetry = load('src/lib/mcp/clientTelemetry.ts', { crypto })
+  const telemetry = load('src/lib/mcp/clientTelemetry.ts', {
+    crypto, './cliVersion': loadModule('src/lib/mcp/cliVersion.ts'),
+    '@/lib/telemetry/mcpCliAnalytics': { recordMcpCliVersion: () => {} },
+  })
   const session = load('src/lib/mcp/auth/session.ts', {
     '@/lib/telemetry/analyticsIntents': { enqueueAnalyticsIntent: async () => "intent-key", processAnalyticsIntentSoon: () => {}, enqueueOutsideSaveAndProcessSoon: async (enqueue) => { await enqueue() } },
     '@/lib/telemetry/activationOccurrences': { enqueueAuthenticatedConnection: async () => null },
