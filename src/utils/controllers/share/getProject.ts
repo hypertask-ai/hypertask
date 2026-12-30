@@ -51,6 +51,7 @@ export default async function getProject(shareId: string) {
             },
             include: {
                 tasks: {
+                    omit: { descriptionJson: true },
                     include: {
                         assignees: {
                             select: {
@@ -83,6 +84,7 @@ export default async function getProject(shareId: string) {
                             }
                         },
                         subTasks: {
+                            omit: { descriptionJson: true },
                             where: {
                                 status: {
                                     not: "Deleted"
@@ -93,8 +95,12 @@ export default async function getProject(shareId: string) {
                             }
                         },
                         parentTask: {
+                            omit: { descriptionJson: true },
                             include: {
-                                subTasks: { where: { status: { not: "Deleted" } } },
+                                subTasks: {
+                                    omit: { descriptionJson: true },
+                                    where: { status: { not: "Deleted" } },
+                                },
                             }
                         },
 
