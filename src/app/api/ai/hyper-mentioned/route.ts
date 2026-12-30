@@ -166,16 +166,31 @@ async function hyperMention(request: NextRequest) {
       );
     }
     const body = parsedBody.data;
-    const writableTask = await prisma.task.findFirst({
-      where: {
-        id: body.taskId,
-        projectId: body.projectId,
-        deletedAt: null,
-        project: taskWriteAccessWhere(requestUser.id),
-        AND: [{ project: taskWriteAccessWhere(requestUser.id, actingAgentId) }],
-      },
-      select: { id: true, userId: true },
-    });
+    const [writableTaskResult, sourceCommentResult] = await Promise.allSettled([
+      (async () => prisma.task.findFirst({
+        where: {
+          id: body.taskId,
+          projectId: body.projectId,
+          deletedAt: null,
+          project: taskWriteAccessWhere(requestUser.id),
+          AND: [{ project: taskWriteAccessWhere(requestUser.id, actingAgentId) }],
+        },
+        select: { id: true, userId: true },
+      }))(),
+      (async () => body.sourceType === "Comment"
+        ? prisma.comment.findFirst({
+            where: {
+              id: body.sourceCommentId,
+              taskId: body.taskId,
+              creatorId: requestUser.id,
+              agentId: null,
+              task: { project: taskWriteAccessWhere(requestUser.id, actingAgentId) },
+            },
+            select: { id: true, text: true, createdAt: true, agentId: true },
+          })
+        : null)(),
+    ]);
+    const writableTask = settledValue(writableTaskResult);
     if (!writableTask) {
       return NextResponse.json(
         { error: "Task not found in this project" },
@@ -189,47 +204,45 @@ async function hyperMention(request: NextRequest) {
         { status: 400 },
       );
     }
+    const sourceComment = settledValue(sourceCommentResult);
+    if (body.sourceType === "Comment" && !sourceComment) {
+      return NextResponse.json(
+        { error: "Source comment not found or access denied" },
+        { status: 403 },
+      );
+    }
     let sourceMessageId = `description:${body.taskId}`;
     let sourceMessageText = body.text;
     let sourceMessageCreatedAt: Date | null = null;
-    let sourceMessageImmutable = false;
-    if (body.sourceType === "Comment") {
-      const sourceComment = await prisma.comment.findFirst({
-        where: {
-          id: body.sourceCommentId,
-          taskId: body.taskId,
-          creatorId: requestUser.id,
-          agentId: null,
-          task: { project: taskWriteAccessWhere(requestUser.id, actingAgentId) },
-        },
-        select: { id: true, text: true, createdAt: true, agentId: true },
-      });
-      if (!sourceComment) {
-        return NextResponse.json(
-          { error: "Source comment not found or access denied" },
-          { status: 403 },
-        );
-      }
-      sourceMessageImmutable = await isUneditedHyperAiComment({
-        commentId: sourceComment.id as CommentId,
-        userId: requestUser.id as UserId,
-        taskId: body.taskId as TaskId,
-        agentId: sourceComment.agentId as AgentId | null,
-        text: sourceComment.text,
-        createdAt: sourceComment.createdAt,
-      });
+    if (sourceComment) {
       sourceMessageId = `comment:${sourceComment.id}`;
       sourceMessageText = sourceComment.text;
       sourceMessageCreatedAt = sourceComment.createdAt;
     }
-    const [usageTaskResult, teamContextResult] = await Promise.allSettled([
-      resolveAiUsageTaskId({
+    const [immutableResult, usageTaskResult, teamContextResult, skillResult, haikuResult] = await Promise.allSettled([
+      (async () => sourceComment
+        ? await isUneditedHyperAiComment({
+            commentId: sourceComment.id as CommentId,
+            userId: requestUser.id as UserId,
+            taskId: body.taskId as TaskId,
+            agentId: sourceComment.agentId as AgentId | null,
+            text: sourceComment.text,
+            createdAt: sourceComment.createdAt,
+          })
+        : false)(),
+      (async () => resolveAiUsageTaskId({
         taskId: body.taskId,
         projectId: body.projectId,
         userId: requestUser.id,
-      }),
-      getProjectTeamProviderContext(body.projectId as ProjectId, requestUser.id as UserId),
+      }))(),
+      (async () => getProjectTeamProviderContext(body.projectId as ProjectId, requestUser.id as UserId))(),
+      (async () => resolveSkills(sourceMessageText, {
+        userId: requestUser.id as UserId,
+        projectId: body.projectId as ProjectId,
+      }))(),
+      (async () => haiku55ModelEnabled(requestUser.id))(),
     ]);
+    const sourceMessageImmutable = settledValue(immutableResult);
     const usageTaskId = settledValue(usageTaskResult);
     if (usageTaskId === null) {
       return NextResponse.json(
@@ -250,13 +263,6 @@ async function hyperMention(request: NextRequest) {
         { status: 403 },
       );
     }
-    const [skillResult, haikuResult] = await Promise.allSettled([
-      resolveSkills(sourceMessageText, {
-        userId: requestUser.id as UserId,
-        projectId: body.projectId as ProjectId,
-      }),
-      haiku55ModelEnabled(requestUser.id),
-    ]);
     const skillResolution = settledValue(skillResult);
     const haikuEnabled = settledValue(haikuResult);
     const promptText = skillResolution.cleanedText || sourceMessageText;

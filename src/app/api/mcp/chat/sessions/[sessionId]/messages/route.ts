@@ -135,6 +135,11 @@ export async function GET(
   })(request)
 }
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === 'rejected') throw result.reason
+  return result.value
+}
+
 const chatMessageBodySchema = z.object({
   text: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH),
   replyToMessageId: z.string().trim().optional().catch(undefined),
@@ -258,24 +263,30 @@ export async function POST(
       targetSectionTitle: string
     } | null = null
     if (parsedProposal.proposal) {
-      const scopeError = await requireRole(ctx, 'write')
+      const requestedProposal = parsedProposal.proposal
+      const [roleResult, projectResult, sectionResult] = await Promise.allSettled([
+        (async () => requireRole(ctx, 'write'))(),
+        (async () => validateProjectAccess(
+          requestedProposal.targetProjectId as ProjectId,
+          session.userId as UserId,
+          ctx.agentId as AgentId | null, ctx.teamScope
+        ))(),
+        (async () => getSectionForTask(
+          requestedProposal.targetProjectId as ProjectId,
+          requestedProposal.targetSectionId as SectionId,
+          session.userId as UserId
+        ))(),
+      ])
+      const scopeError = settledValue(roleResult)
       if (scopeError) return scopeError
-      const projectCheck = await validateProjectAccess(
-        parsedProposal.proposal.targetProjectId as ProjectId,
-        session.userId as UserId,
-        ctx.agentId as AgentId | null, ctx.teamScope
-      )
+      const projectCheck = settledValue(projectResult)
       if (projectCheck.error) {
         return NextResponse.json(
           { success: false, error: projectCheck.error.message },
           { status: projectCheck.error.status }
         )
       }
-      const sectionCheck = await getSectionForTask(
-        parsedProposal.proposal.targetProjectId as ProjectId,
-        parsedProposal.proposal.targetSectionId as SectionId,
-        session.userId as UserId
-      )
+      const sectionCheck = settledValue(sectionResult)
       if (sectionCheck.error) {
         return NextResponse.json(
           { success: false, error: sectionCheck.error.message },
@@ -307,7 +318,7 @@ export async function POST(
           }
         }
         await tx.chatSession.update({ where: { id: session.id }, data: { updatedAt: new Date() } })
-        if (await tx.chatMessage.findUnique({ where: { replyToMessageId } })) throw Object.assign(new Error('Concurrent reply'), { code: 'P2002' })
+        if (await tx.chatMessage.findUnique({ where: { replyToMessageId }, select: { id: true } })) throw Object.assign(new Error('Concurrent reply'), { code: 'P2002' })
         const created = await tx.chatMessage.create({
           data: {
             sessionId: session.id,

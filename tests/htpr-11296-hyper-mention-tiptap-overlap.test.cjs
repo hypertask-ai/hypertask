@@ -105,17 +105,13 @@ function tiptapHarness() {
   return { started, gates, send };
 }
 
-test("hyper-mentioned overlaps both lookup pairs before selecting a model", async () => {
+test("hyper-mentioned overlaps all setup lookups before selecting a model", async () => {
   const { started, gates, mentionFlags, send } = hyperHarness();
   const pending = send();
   await settle();
-  assert.deepEqual([...started].sort(), ["team", "usage"]);
+  assert.deepEqual([...started].sort(), ["haiku", "skills", "team", "usage"]);
   gates.usage.resolve(42);
-  await settle();
-  assert.equal(started.length, 2);
   gates.team.resolve(activeTeam);
-  await settle();
-  assert.deepEqual(started.slice(2).sort(), ["haiku", "skills"]);
   gates.skills.resolve({ cleanedText: "Summarize this" });
   await settle();
   assert.equal(started.includes("model"), false);
@@ -138,8 +134,10 @@ for (const { name, usage, team, status } of [
     gates.usage.resolve(usage);
     if (team instanceof Error) gates.team.reject(team);
     else gates.team.resolve(team);
+    gates.skills.resolve({ cleanedText: "Summarize this" });
+    gates.haiku.resolve(true);
     assert.equal((await pending).status, status);
-    assert.deepEqual([...started].sort(), ["team", "usage"]);
+    assert.equal(started.includes("model"), false);
   });
 }
 
