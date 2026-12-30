@@ -181,7 +181,7 @@ Bounds: two messages in one chat, a second chat that holds none, one send at a t
 
 Two mutations of a copy prove the other properties can fail: chaining every call regardless of `maxCalls` breaks `CallsWithinCap` on the third `Dispatch`; a lookup that also finds hidden and foreign tools breaks `CallerScopeOnly` by `Submit`, `Dispatch`.
 
-Bounds: one read and one write caller tool, two Code Mode tools, one hidden and one foreign tool, `maxCalls` 2 and 3 submissions, one call in flight at a time in execute and up to four in query. The script may submit, throw or finish at any step while `active`. Not covered: the Redis-down fallback, where the cap counts per server, QuickJS isolation itself, memory, stack and JSON size limits, result delivery back into the context, flag or permission changes after the catalog snapshot, and rollback of in-flight writes.
+Bounds: one read and one write caller tool, two Code Mode tools, one hidden and one foreign tool, `maxCalls` 2 and 3 submissions, one call in flight at a time in execute and up to four in query. The script may submit, throw or finish at any step while `active`. Not covered: the Redis-down fallback, where the cap counts per server, QuickJS isolation itself, memory, stack and JSON size limits, result delivery back into the context, flag or permission changes after the catalog snapshot, rollback of in-flight writes, and the wording of a failed run, where only `hypertask_code_execute` warns about finished writes.
 
 ## When a covered file changes
 

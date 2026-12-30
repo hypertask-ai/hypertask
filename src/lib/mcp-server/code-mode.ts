@@ -162,14 +162,14 @@ function createCallJournal() {
   }
 }
 
-function failedRun(error: unknown, calls: JournalEntry[], logs: string[]): Error {
+function failedRun(error: unknown, calls: JournalEntry[], logs: string[], mode: ScriptMode = 'execute'): Error {
   const message = redactModelFacingMessage(error instanceof Error ? error.message : '') || 'Code Mode script failed'
   const summary = calls.map(({ index, tool, action, ok, inFlight, receipt }) =>
     `#${index} ${tool}${action ? ` ${action}` : ''} ${inFlight ? 'in flight' : ok ? 'ok' : receipt === undefined ? 'failed' : 'partly saved, see receipt'}`)
   const text = [
     message,
     ...(calls.length ? [`Calls started: ${summary.join('; ')}.`] : []),
-    ...(calls.length && !message.includes(CHECK_WRITES) ? [`Finished writes are not rolled back; ${CHECK_WRITES}.`] : []),
+    ...(mode === 'execute' && calls.length && !message.includes(CHECK_WRITES) ? [`Finished writes are not rolled back; ${CHECK_WRITES}.`] : []),
   ].join('\n')
   const structuredContent = { error: message, calls, ...(logs.length ? { logs } : {}) }
   return Object.assign(new Error(text), {
@@ -236,7 +236,7 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
         if (response.structuredContent) return response.structuredContent
         if (text?.type !== 'text') return null
         try { return JSON.parse(text.text) } catch { return text.text }
-      }), (text) => logs.push(text), SCRIPT_CALLS_IN_FLIGHT[mode]).catch((error: unknown) => { throw failedRun(error, journal.snapshot(), logs) }))
+      }), (text) => logs.push(text), SCRIPT_CALLS_IN_FLIGHT[mode]).catch((error: unknown) => { throw failedRun(error, journal.snapshot(), logs, mode) }))
       const calls = journal.snapshot()
       const warning = calls.some((call) => call.ok === false) ? { warning: 'Some calls failed; check calls' } : {}
       return JSON.stringify({ result, calls, ...warning, ...(logs.length ? { logs } : {}) })

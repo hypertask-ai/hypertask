@@ -25,6 +25,9 @@ const BAD_INPUTS = {
   "/api/mcp/tasks": ["limit=abc", "limit=0", "limit=101", "sort_order=invalid", "unknown_param=1"],
   "/api/mcp/projects": ["sort_order=invalid", "unknown_param=1"],
 };
+const BAD_FILTERS = ["/api/mcp/time/report?from=last+week", "/api/mcp/tasks/search?q=test&section_id=zz"];
+const SEARCH_ROUTE = "/api/mcp/tasks/search?q=test";
+const FILTER_BOARD = 15;
 const UNTIMED_TOKEN = /^(htk_|htmk_|httk_)/;
 const RATE_HEADERS = /^((x-)?ratelimit.*|retry-after)$/i;
 const RATE_FIELDS = ["limit", "remaining", "reset"];
@@ -223,6 +226,36 @@ async function refuseBadInputs(base, t) {
   }
 }
 
+async function sectionIdsOf(base, taskIds) {
+  if (taskIds.length === 0) return [];
+  const r = await call(base, "GET", `/api/mcp/tasks?task_id=${taskIds.join(",")}`);
+  return (r.json?.tasks ?? []).map((task) => task.sectionId ?? null);
+}
+
+async function checkFilters(base, t) {
+  for (const route of BAD_FILTERS) {
+    const r = await call(base, "GET", route);
+    t(`bad filter 400 ${route}`, r.status === 400, r, { code: r.json?.code ?? null });
+  }
+  const pages = await Promise.all([1, 2].map((limit) => call(base, "GET", `${SEARCH_ROUTE}&limit=${limit}`)));
+  const totals = pages.map((r) => r.json?.total ?? null);
+  t("search total ignores limit", pages.every((r) => r.status === 200) && Number.isInteger(totals[0]) && totals[0] === totals[1], pages[1], { totals });
+
+  const boardRoute = `${SEARCH_ROUTE}&project_id=${FILTER_BOARD}`;
+  const listed = await call(base, "GET", `${boardRoute}&limit=50`);
+  const rows = listed.json?.tasks ?? [];
+  const literal = rows.filter((row) => /test/i.test(row.title));
+  const otherSections = literal.filter((row) => row.section !== rows[0].section);
+  const seeds = (otherSections.length ? otherSections : literal).slice(0, 10);
+  const sectionId = (await sectionIdsOf(base, seeds.map((row) => row.id))).find(Boolean);
+  if (!sectionId) return t("search section filter", listed.status === 200 && Array.isArray(listed.json?.tasks) && seeds.length === 0, listed, { exercised: false, rows: rows.length });
+  const filtered = await call(base, "GET", `${boardRoute}&section_id=${sectionId}&limit=10`);
+  const taskIds = (filtered.json?.tasks ?? []).map((task) => task.id);
+  const found = await sectionIdsOf(base, taskIds);
+  const matches = taskIds.length > 0 && found.length === taskIds.length && found.every((id) => id === sectionId);
+  t("search section filter", filtered.status === 200 && matches, filtered, { exercised: true, sectionId, taskIds, found });
+}
+
 async function checkPagination(base, t) {
   const route = "/api/mcp/tasks?limit=5&sort_by=id&sort_order=desc";
   const first = await call(base, "GET", route);
@@ -294,6 +327,7 @@ const drives = {
     const unauth = await call(base, "GET", "/api/mcp/tasks?limit=5", { auth: false });
     t("unauthenticated 401", unauth.status === 401, unauth);
     await refuseBadInputs(base, t);
+    await checkFilters(base, t);
     const timing = serverTiming(tasks);
     const untimed = UNTIMED_TOKEN.test(token);
     t("server-timing on tasks list", untimed || timing.total !== undefined, tasks, {
