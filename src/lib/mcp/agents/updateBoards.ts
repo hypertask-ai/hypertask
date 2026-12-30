@@ -188,29 +188,31 @@ export async function updateOwnedAgentBoards(
           }
         },
         async (tx) => {
-          const enabled = await crossTeamAgentsEnabled(userId)
-          const selfJoinExpanded = await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, userId)
           const { agent: agentStore, member } = tx
-          const agent = await agentStore.findFirst({
-            where: { ...scopeWhere, id: input.agentId, userId },
-            select: {
-              id: true,
-              userId: true,
-              revokedAt: true,
-              archivedAt: true,
-              credentialTeamId: true,
-              credentialTeamAccessBinding: true,
-              devicePairingId: true,
-              issuedDevicePairing: { select: { id: true } },
-              boardHomeTeamId: true,
-              crossTeamHomeTeamId: true,
-              crossTeamAccessGranted: true,
-              members: {
-                orderBy: { id: 'asc' },
-                select: { projectId: true, project: { select: { teamId: true } } },
+          const [enabled, selfJoinExpanded, agent] = await Promise.all([
+            crossTeamAgentsEnabled(userId),
+            isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, userId),
+            agentStore.findFirst({
+              where: { ...scopeWhere, id: input.agentId, userId },
+              select: {
+                id: true,
+                userId: true,
+                revokedAt: true,
+                archivedAt: true,
+                credentialTeamId: true,
+                credentialTeamAccessBinding: true,
+                devicePairingId: true,
+                issuedDevicePairing: { select: { id: true } },
+                boardHomeTeamId: true,
+                crossTeamHomeTeamId: true,
+                crossTeamAccessGranted: true,
+                members: {
+                  orderBy: { id: 'asc' },
+                  select: { projectId: true, project: { select: { teamId: true } } },
+                },
               },
-            },
-          })
+            }),
+          ])
           if (!agent) {
             throw new AgentBoardUpdateError(
               'Agent not found or you do not own this agent',

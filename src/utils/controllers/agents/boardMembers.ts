@@ -160,11 +160,13 @@ async function addAgentToBoardTransaction(
   actingAgentId?: string | null,
   selfJoin = false,
 ): Promise<AddAgentToBoardResult> {
-  const enabled = await crossTeamAgentsEnabled(requestingUserId);
-  const project = await database.project.findFirst({
-    where: { id: projectId, status: "Normal" },
-    select: { id: true, ownerId: true, teamId: true },
-  });
+  const [enabled, project] = await Promise.all([
+    crossTeamAgentsEnabled(requestingUserId),
+    database.project.findFirst({
+      where: { id: projectId, status: "Normal" },
+      select: { id: true, ownerId: true, teamId: true },
+    }),
+  ]);
   if (!project) {
     return { ok: false, status: 404, message: "Project not found" };
   }

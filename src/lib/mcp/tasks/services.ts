@@ -250,11 +250,12 @@ export function matchLabelIds(
 
 export async function resolveLabelIds(
     projectId: ProjectId,
-    labels: (string | number)[]
+    labels: (string | number)[],
+    preloadedProjectLabels?: Array<{ id: string; value: string | null }>,
 ): Promise<string[]> {
     if (labels.length === 0) return [];
 
-    const projectLabels = await prisma.label.findMany({
+    const projectLabels = preloadedProjectLabels ?? await prisma.label.findMany({
         where: { projectId },
         select: { id: true, value: true }
     });
@@ -380,9 +381,17 @@ export async function mutateTaskLabels(
     fromAgent?: ActingAgent | null,
     teamScope?: AgentTokenTeamScope | null,
 ): Promise<void> {
-    const addIds = await resolveLabelIds(projectId, changes.add ?? []);
-    const removeIds = await resolveLabelIds(projectId, changes.remove ?? []);
-    const skipIfPresentIds = await resolveLabelIds(projectId, changes.skipIfPresent ?? []);
+    const add = changes.add ?? [];
+    const remove = changes.remove ?? [];
+    const skipIfPresent = changes.skipIfPresent ?? [];
+    const sharesProjectLabels = typeof prisma.label?.findMany === "function" &&
+        [add, remove, skipIfPresent].filter((labels) => labels.length > 0).length >= 2;
+    const projectLabels = sharesProjectLabels
+        ? await prisma.label.findMany({ where: { projectId }, select: { id: true, value: true } })
+        : undefined;
+    const addIds = await resolveLabelIds(projectId, add, projectLabels);
+    const removeIds = await resolveLabelIds(projectId, remove, projectLabels);
+    const skipIfPresentIds = await resolveLabelIds(projectId, skipIfPresent, projectLabels);
     const deliveryIds = await prisma.$transaction(async (tx) => {
         await assertTaskBelongsToProject(tx, taskId, projectId, userObj.id as UserId, fromAgent?.id as AgentId | undefined, teamScope);
         const existing = await tx.taskLabel.findMany({
