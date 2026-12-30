@@ -1,7 +1,7 @@
 import type { TeamId } from "@/lib/ids";
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
-import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, mcpRouteUnauthorizedResponse as mcpUnauthorizedResponse } from '@/lib/mcp/routeWrapper'
+import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { parseSortOrderParam } from '@/lib/mcp/listParams'
@@ -57,7 +57,13 @@ export async function GET(request: NextRequest) {
     if (rateLimited) return rateLimited
     const ctx = await validateMcpAuth(request)
     if (!ctx) {
-      return await mcpUnauthorizedResponse(request)
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Unauthorized. Invalid or missing authentication token.'
+        },
+        { status: 401 }
+      )
     }
     const user = ctx.user;
     const searchParams = request.nextUrl.searchParams
