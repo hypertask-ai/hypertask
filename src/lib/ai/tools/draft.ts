@@ -106,6 +106,7 @@ export function createDraftTool(context: ToolContext) {
               type: draftTypeEnum,
               userId: user.id,
             },
+            select: { id: true },
           });
 
           const draft = existing
@@ -145,7 +146,7 @@ export function createDraftTool(context: ToolContext) {
           return { success: false, error: "draft_id is required for this draft action" };
         }
 
-        const draft = await findDraftWithAccess(input.draft_id);
+        const draft = await findDraftWithAccess(input.draft_id, user.id as UserId);
         if (!draft) {
           return { success: false, error: "Draft not found" };
         }

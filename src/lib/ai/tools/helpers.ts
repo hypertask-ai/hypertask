@@ -479,17 +479,23 @@ export function userHasProjectAccess(
   );
 }
 
-export async function findDraftWithAccess(draftId: number) {
+export async function findDraftWithAccess(draftId: number, userId?: UserId) {
   return prisma.drafts.findUnique({
     where: { id: draftId },
     relationLoadStrategy: "join",
     include: {
       task: {
-        include: {
+        select: {
+          id: true,
+          projectId: true,
+          ticketNumber: true,
           project: {
             select: {
               ownerId: true,
-              members: { select: { userId: true } },
+              members: {
+                ...(userId !== undefined ? { where: { userId }, take: 1 } : {}),
+                select: { userId: true },
+              },
             },
           },
         },
