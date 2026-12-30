@@ -291,7 +291,25 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const targetAccess = await validateProjectAccess(target_project_id as ProjectId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope, { refuseArchivedBoard: true });
+    const [targetAccessRead, sectionRead, userRead] = await Promise.allSettled([
+      (async () => validateProjectAccess(target_project_id as ProjectId, user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope, { refuseArchivedBoard: true }))(),
+      (async () => getSectionForTask(
+        target_project_id as ProjectId,
+        target_section_id as SectionId | undefined,
+        user.id as UserId
+      ))(),
+      (async () => prisma.user.findUnique({
+        where: { id: user.id },
+        select: {
+          id: true,
+          email: true,
+          displayName: true,
+          photoURL: true,
+        },
+      }))(),
+    ]);
+
+    const targetAccess = settledValue(targetAccessRead);
     if (targetAccess.error) {
       return NextResponse.json(
         {
@@ -302,11 +320,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const sectionResult = await getSectionForTask(
-      target_project_id as ProjectId,
-      target_section_id as SectionId | undefined,
-      user.id as UserId
-    );
+    const sectionResult = settledValue(sectionRead);
     if (sectionResult.error) {
       return NextResponse.json(
         {
@@ -319,15 +333,7 @@ export async function POST(request: NextRequest) {
 
     const targetSectionId = sectionResult.section!.id;
 
-    const userObj = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        photoURL: true,
-      },
-    });
+    const userObj = settledValue(userRead);
 
     if (!userObj) {
       return NextResponse.json(
@@ -430,4 +436,9 @@ export async function POST(request: NextRequest) {
   }
 
   })(request)
+}
+
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
 }
