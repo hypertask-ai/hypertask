@@ -107,6 +107,10 @@ function harness({ legacy = false, count = 1, revoked = false, agent = false, us
 }
 
 const legacyWire = (result, reference = result) => {
+  if (reference.thrown && result.status === 500) {
+    const parsed = JSON.parse(result.body)
+    return { thrown: parsed.code === 'internal_error' ? reference.thrown : result.body, events: result.events }
+  }
   if (!(result.status >= 400)) return result
   const { type, title, status, detail, instance, ...reply } = JSON.parse(result.body)
   const legacyKeys = Object.keys(JSON.parse(reference.body))

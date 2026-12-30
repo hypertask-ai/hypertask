@@ -86,9 +86,9 @@ test("AI writing routes describe a bad request in one sentence", () => {
   const { requestErrorMessage } = loadModule("src/lib/mcp/requestErrorMessage.ts");
   const { requestSchema } = loadModule("src/app/api/mcp/ai/improve/schema.ts");
   const describe = (input) => requestErrorMessage(requestSchema.safeParse(input).error);
-  assert.match(describe({ project_id: 15 }), /^text: [^{[]+$/);
-  assert.match(describe({ project_id: 15, text: "x", extra: 1 }), /^Unrecognized key/);
-  assert.equal(requestErrorMessage(new SyntaxError("Unexpected token")), "Request body is not valid JSON");
+  assert.match(describe({ project_id: 15 }), /^Invalid request: text: [^{[]+$/);
+  assert.match(describe({ project_id: 15, text: "x", extra: 1 }), /^Invalid request: Unrecognized key/);
+  assert.equal(requestErrorMessage(new SyntaxError("Unexpected token")), "Invalid request: Request body is not valid JSON");
 });
 
 test("listing tasks never logs the caller's email", async (t) => {

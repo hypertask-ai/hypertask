@@ -239,7 +239,12 @@ export async function GET(request: NextRequest) {
     const user = ctx.user;
     const searchParams = request.nextUrl.searchParams
     const parsedTaskId = strictIdParam('task_id').optional().safeParse(searchParams.get('task_id')?.trim() || undefined)
-    if (!parsedTaskId.success) return refuseField(false, 400, ['invalid_field', 'task_id', parsedTaskId.error.issues[0].message])
+    if (!parsedTaskId.success) {
+      return NextResponse.json(
+        { success: false, code: 'invalid_field', field: 'task_id', error: 'Validation error', message: parsedTaskId.error.issues[0].message },
+        { status: 400 }
+      )
+    }
     const taskId = parsedTaskId.data ?? null
     const ticketNumber = searchParams.get('ticket_number') || undefined
     const uniqueIndexParam = searchParams.get('unique_index')

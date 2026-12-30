@@ -6,7 +6,6 @@ import { z } from "zod";
 import type { AgentId, UserId } from "@/lib/ids";
 
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
-import { requestErrorMessage } from '@/lib/mcp/requestErrorMessage'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { errorMessage } from "@/app/api/ai/_lib/editorAi";
 import {
@@ -40,6 +39,13 @@ const requestSchema = z
   })
   .strict();
 
+function formatTaskWriterRequestError(error: unknown): string {
+  if (!(error instanceof z.ZodError)) return "Invalid request: Request body is not valid JSON";
+  const [issue] = error.issues;
+  const detail = issue.path.length > 0 ? `${issue.path.join(".")}: ${issue.message}` : issue.message;
+  return `Invalid request: ${detail}`;
+}
+
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const rateLimited = await checkMcpRateLimit(request);
@@ -54,7 +60,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof AccountSkillAccessError) return NextResponse.json({ success: false, error: error.message }, { status: 403 });
     return NextResponse.json(
-      { success: false, error: requestErrorMessage(error) },
+      { success: false, error: formatTaskWriterRequestError(error) },
       { status: 400 }
     );
   }

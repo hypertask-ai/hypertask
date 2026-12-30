@@ -48,7 +48,7 @@ import { readQueryParams } from '@/lib/mcp/registry/list-fields'
 import { tasksListOperation, type ListTasksResponse } from '@/lib/mcp/registry/tasks-list'
 import { rejectUnknownQueryParams } from '@/lib/mcp/registry/unknown-query-params'
 import { parsePriorityFilter } from '@/lib/mcp/priorityFilter'
-import { findIdParamOutOfRange, idOutOfRangeMessage, parseSectionFilter, parseSortOrderParam } from '@/lib/mcp/listParams'
+import { findIdParamOutOfRange, findParamWithNulByte, idOutOfRangeMessage, parseSectionFilter, parseSortOrderParam } from '@/lib/mcp/listParams'
 import { parsePositiveInt32 } from '@/lib/mcp/parseInt32Id'
 import { isDoneColumn } from '@/lib/doneColumns'
 import { columnRole } from '@/lib/mcp/boards/columnRole'
@@ -137,6 +137,8 @@ export async function GET(request: NextRequest) {
     const user = ctx.user;
     const searchParams = request.nextUrl.searchParams
     const query = Object.fromEntries(searchParams)
+    const paramWithNulByte = findParamWithNulByte(searchParams)
+    if (paramWithNulByte !== null) return validationError(`${paramWithNulByte} must not contain a NUL character`)
     const unknownParam = rejectUnknownQueryParams(searchParams, tasksListOperation.queryKeys, request, tasksListOperation.queryAliases)
     if (unknownParam) return unknownParam
 
