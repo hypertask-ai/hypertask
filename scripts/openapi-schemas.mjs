@@ -149,7 +149,26 @@ export const operationKey = (method, route) => `${method} ${route.replace(/\[[^\
 const DATABASE_INT_MAX = 2_147_483_647;
 const DATABASE_INT_MIN = -2_147_483_648;
 const PAGE_NUMBERS = { limit: { type: "integer", maximum: 100 }, offset: { type: "integer", maximum: DATABASE_INT_MAX } };
-const ENTRY_PAGE_NUMBERS = { "GET /api/mcp/ai/sessions": { offset: { type: "integer", maximum: 10_000 } } };
+const DATABASE_ID = { type: "integer", minimum: 1, maximum: DATABASE_INT_MAX };
+const ISO_MOMENT = { anyOf: [{ type: "string", format: "date" }, { type: "string", format: "date-time" }] };
+const ENTRY_QUERY_FIELDS = {
+  "GET /api/mcp/ai/sessions": { offset: { type: "integer", maximum: 10_000 } },
+  "GET /api/mcp/inbox/list": {
+    project: { ...DATABASE_ID, description: "Alias of project_id" },
+    projectId: { ...DATABASE_ID, description: "Alias of project_id" },
+    user_id: DATABASE_ID,
+    state: { type: "string", enum: ["all", "unread", "read", "waiting", "answered", "no-question"], description: "Match items in this state. Without waiting_on: all, unread, read or waiting. With waiting_on: waiting, answered or no-question" },
+  },
+  "GET /api/mcp/time/report": {
+    board: DATABASE_ID,
+    from: { ...ISO_MOMENT, description: "Start of the date range, inclusive, as an ISO 8601 date or datetime" },
+    to: { ...ISO_MOMENT, description: "End of the date range, inclusive, as an ISO 8601 date or datetime" },
+    running: { type: "boolean" },
+    user: { anyOf: [DATABASE_ID, { type: "string", const: "me" }] },
+  },
+};
+const DRY_RUN = { dry_run: { default: false, description: "Check the request and preview the result without saving anything", type: "boolean" } };
+const EXTRA_BODY_FIELDS = { "POST /api/mcp/comments": DRY_RUN, "POST /api/mcp/tasks/create": DRY_RUN, "POST /api/mcp/tasks/update": DRY_RUN };
 const SCHEMA_KEYWORD = new Set(["items", "anyOf", "oneOf", "allOf"]);
 
 function capIntegerBounds(node) {
@@ -390,12 +409,20 @@ export function createSchemaReader(root) {
     if (names.size === 0) return [];
     const { id: _alias, ...taskId } = validatorSchema(TASK_ID).properties;
     const own = QUERY_VALIDATORS[entry] ? validatorSchema(QUERY_VALIDATORS[entry]).properties : {};
-    const sources = [own, validatorSchema(LIST_QUERY).properties, taskId, ENTRY_PAGE_NUMBERS[entry] ?? {}, PAGE_NUMBERS, parsed];
+    const sources = [ENTRY_QUERY_FIELDS[entry] ?? {}, own, validatorSchema(LIST_QUERY).properties, taskId, PAGE_NUMBERS, parsed];
     return [...names].sort().map((name) => {
       const { default: _default, description, ...schema } = sources.find((properties) => properties[name])?.[name] ?? { type: "string" };
       const shape = schema.type === "object" ? { content: { "application/json": { schema } } } : { schema };
       return { name, in: "query", description: description ?? describeQueryParameter(name), ...shape };
     });
+  }
+
+  function documentedBody(entry, parts) {
+    const schema = requestSchema(entry, parts);
+    const extra = EXTRA_BODY_FIELDS[entry];
+    if (!extra) return schema;
+    assertHandlerReads(entry, "EXTRA_BODY_FIELDS", Object.keys(extra), parts);
+    return { ...schema, properties: { ...schema.properties, ...extra } };
   }
 
   const registry = readRegistry();
@@ -405,7 +432,7 @@ export function createSchemaReader(root) {
     readOperation(file, method, entry) {
       const parts = [...closure(file, method, true).values()].filter(({ text }) => text);
       return {
-        requestSchema: requestSchema(entry, parts),
+        requestSchema: documentedBody(entry, parts),
         queryParameters: QUERY_METHODS.has(method) ? queryParameters(entry, parts) : [],
         acceptsIdempotencyKey: !QUERY_METHODS.has(method) && parts.some(({ text }) => IDEMPOTENCY_READ.test(text)),
       };

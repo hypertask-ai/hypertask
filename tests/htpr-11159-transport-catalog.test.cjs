@@ -4,7 +4,7 @@ const { z } = require('zod')
 const { loader } = require('./htpr-6927-fixtures.cjs')
 const { stubFlags } = require('./helpers/flags.cjs')
 
-const HINT = 'Remove unsupported fields projectId from input; use only fields documented for this action. Use project_id instead of projectId. Did you mean project_id?'
+const HINT = 'Remove unsupported fields projectId from input; use only fields documented for this action. Use project_id instead of projectId. Did you mean project_id? Accepted fields: project_id, query.'
 const RELAY_GLOBALS = ['Relay', 'RelayLive', 'Publisher', 'PublisherLive', 'RelayDown', 'Bus'].map((name) => `__hypertaskLegacySse${name}`)
 
 function transports(sent) {

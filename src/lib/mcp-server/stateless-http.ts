@@ -302,7 +302,7 @@ function respond(
 function refuseUnsupportedProtocol(request: Request): Response | undefined {
   const requested = request.headers.get('mcp-protocol-version')
   if (!requested || ACCEPTED_PROTOCOL_HEADERS.has(requested)) return undefined
-  const supported = [...ACCEPTED_PROTOCOL_HEADERS]
+  const supported = [...STATELESS_PROTOCOL_VERSIONS]
   const message = `Unsupported MCP-Protocol-Version. Supported versions: ${supported.join(', ')}`
   return respond(
     request,

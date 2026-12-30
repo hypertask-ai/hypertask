@@ -25,7 +25,7 @@ const BAD_INPUTS = {
   "/api/mcp/tasks": ["limit=abc", "limit=0", "limit=101", "sort_order=invalid", "unknown_param=1"],
   "/api/mcp/projects": ["sort_order=invalid", "unknown_param=1"],
 };
-const BAD_FILTERS = ["/api/mcp/time/report?from=last+week", "/api/mcp/tasks/search?q=test&section_id=zz"];
+const BAD_FILTERS = ["/api/mcp/time/report?from=last+week", "/api/mcp/tasks/search?q=test&section_id=zz", "/api/mcp/inbox/list?state=zzz"];
 const SEARCH_ROUTE = "/api/mcp/tasks/search?q=test";
 const FILTER_BOARD = 15;
 const UNTIMED_TOKEN = /^(htk_|htmk_|httk_)/;
@@ -256,6 +256,32 @@ async function checkFilters(base, t) {
   t("search section filter", filtered.status === 200 && matches, filtered, { exercised: true, sectionId, taskIds, found });
 }
 
+function typeOf(value) {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  return Number.isInteger(value) ? "integer" : typeof value;
+}
+
+function schemaProblems(schema, value, at) {
+  if (schema.anyOf) return schema.anyOf.some((variant) => schemaProblems(variant, value, at).length === 0) ? [] : [`${at} is ${typeOf(value)}, which no documented type allows`];
+  const actual = typeOf(value);
+  const allowed = [schema.type ?? actual].flat();
+  if (!allowed.includes(actual) && !(actual === "integer" && allowed.includes("number"))) return [`${at} is ${actual}, documented as ${allowed.join(" or ")}`];
+  if (actual !== "object") return [];
+  return Object.entries(schema.properties ?? {}).flatMap(([name, property]) => (name in value ? schemaProblems(property, value[name], name) : []));
+}
+
+async function checkInboxSchema(base, t) {
+  const spec = await call(base, "GET", "/openapi.json", { auth: false });
+  const schema = spec.json?.components?.schemas?.InboxItemSummary;
+  const inbox = await call(base, "GET", "/api/mcp/inbox/list");
+  const rows = [inbox.json?.user_notifications, inbox.json?.agent_notifications].flatMap((list) => list ?? []);
+  const problems = schema ? [...new Set(rows.flatMap((row) => schemaProblems(schema, row, "row")))] : ["InboxItemSummary is missing from /openapi.json"];
+  t("inbox rows match openapi", inbox.status === 200 && Array.isArray(inbox.json?.user_notifications) && problems.length === 0, inbox, {
+    rows: rows.length, blockedRows: rows.filter((row) => row.waitingOnSynthetic).length, problems,
+  });
+}
+
 async function checkPagination(base, t) {
   const route = "/api/mcp/tasks?limit=5&sort_by=id&sort_order=desc";
   const first = await call(base, "GET", route);
@@ -328,6 +354,7 @@ const drives = {
     t("unauthenticated 401", unauth.status === 401, unauth);
     await refuseBadInputs(base, t);
     await checkFilters(base, t);
+    await checkInboxSchema(base, t);
     const timing = serverTiming(tasks);
     const untimed = UNTIMED_TOKEN.test(token);
     t("server-timing on tasks list", untimed || timing.total !== undefined, tasks, {

@@ -49,7 +49,7 @@ const ENTITIES = {
   HelloStepArguments: "action:str input:HelloStepInput",
   HelloStepInput: "project_id:int title:str",
   HelloUrlFormats: "ticket:str comment:str board:str boardView:str inboxSplit:str page:str rules:str",
-  InboxItemSummary: "id:int type:str status:str seen:bool userId:int agentId:str|null fromUserId:int|null fromAgentId:str|null projectId:int|null taskId:int|null commentId:int|null message:str|null createdAt:date archivedAt:date|null project:obj|null task:obj|null comment:obj|null fromUser:obj|null fromAgent:obj|null",
+  InboxItemSummary: "id:int|str type:str status:str seen:bool waitingOnSynthetic?:bool userId:int agentId:str|null fromUserId:int|null fromAgentId:str|null projectId:int|null taskId:int|null commentId:int|null message:str|null createdAt:date archivedAt:date|null project:obj|null task:obj|null comment:obj|null fromUser:obj|null fromAgent:obj|null",
   InstructionAttachment: "id:int createdAt:date fileType:str fileSource:str fileName:str fileSize:str|null descriptionId:str|null commentId:int|null chatMessageId:str|null AI_Custom_Instructions_id:int|null taskId:int|null",
   LabelDuplicateGroup: "canonical:LabelReference labels:LabelReference[]",
   LabelReference: "id:str name:str",
@@ -96,6 +96,14 @@ const ENTITIES = {
   TaskWriterSkill: "slug:str name:str",
   UserReference: "id:int email:str displayName:str|null",
   ViewSummary: "id:str title:str|null slug:str|null url:str|null visibility:str projectId:int project:NamedReference owner:UserReference is_default:bool is_applied:bool board_sorting_mode:str board_sorting_order:str board_subtask_setting:str board_empty_sections:str createdAt:date lastUsedAt:date|null",
+};
+
+const FIELD_NOTES = {
+  InboxItemSummary: {
+    id: "Notification ID. A Blocked by you row has a string ID: a minus sign and the task ID",
+    waitingOnSynthetic: "True on Blocked by you rows, which come from a waiting task instead of a stored notification",
+  },
+  "GET /api/mcp/tasks/search": { partial: "True when more tasks matched than the search examined, so results and total may be incomplete" },
 };
 
 const RUN = "success:bool run:AgentRun";
@@ -278,11 +286,11 @@ function typeSchema(text) {
   return text === "null" ? { type: "null" } : SCALARS[text] ?? reference(text);
 }
 
-function objectSchema(fields) {
+function objectSchema(fields, notes = {}) {
   const parsed = fields.split(" ").map((field) => /^(\w+)(\??):(.+)$/.exec(field).slice(1));
   return {
     type: "object",
-    properties: Object.fromEntries(parsed.map(([name, , type]) => [name, typeSchema(type)])),
+    properties: Object.fromEntries(parsed.map(([name, , type]) => [name, { ...typeSchema(type), ...(notes[name] ? { description: notes[name] } : {}) }])),
     required: parsed.filter(([, optional]) => !optional).map(([name]) => name),
   };
 }
@@ -292,13 +300,13 @@ export function declaredResponse(entry) {
   if (!declared) return {};
   if (declared === FILE) return { content: { "*/*": {} } };
   const [, statuses, fields] = /^(?:([\d,]+) )?(.+)$/.exec(declared);
-  return { statuses: statuses?.split(","), schema: fields.includes(":") ? objectSchema(fields) : reference(fields) };
+  return { statuses: statuses?.split(","), schema: fields.includes(":") ? objectSchema(fields, FIELD_NOTES[entry]) : reference(fields) };
 }
 
 export function createEntityComponents() {
   const schemas = { SuccessResponse: objectSchema("success:bool message?:str") };
   for (const [name, fields] of Object.entries(ENTITIES)) {
-    schemas[name] = { type: "object", properties: objectSchema(fields).properties };
+    schemas[name] = { type: "object", properties: objectSchema(fields, FIELD_NOTES[name]).properties };
   }
 
   function linkEntities(schema, field) {

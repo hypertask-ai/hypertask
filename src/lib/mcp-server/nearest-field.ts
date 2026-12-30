@@ -7,6 +7,7 @@ const aliases = new Map([
   ['title_text', 'title'],
   ['name', 'title'],
   ['heading', 'title'],
+  ['ticket', 'ticket_number'],
 ])
 
 export function nearestFieldName(unknownKey: string, accepted: readonly string[]): string | undefined {

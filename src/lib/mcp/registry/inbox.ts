@@ -8,11 +8,16 @@ import { strictIdParam } from './list-params';
 const MAX_NOTIFICATION_IDS = 100;
 const MAX_REMINDER_DELAY_MS = 366 * 24 * 60 * 60 * 1000;
 
+export const INBOX_ITEM_STATES = ['all', 'unread', 'read', 'waiting'] as const;
+export const BLOCKER_STATES = ['waiting', 'answered', 'no-question'] as const;
+
 const inboxListRequestFieldsSchema = z
   .object({
     user_id: z.number().int().positive().max(DATABASE_INT_MAX).optional(),
     composition: z.boolean().optional(),
-    project_id: z.number().int().positive().max(DATABASE_INT_MAX).optional().describe('Required when composition is true.'),
+    project_id: z.number().int().positive().max(DATABASE_INT_MAX).optional().describe('Only items on this board. Required when composition is true.'),
+    task_id: z.number().int().positive().max(DATABASE_INT_MAX).optional(),
+    state: z.enum(['all', 'unread', 'read', 'waiting', 'answered', 'no-question']).optional().describe('answered and no-question need waiting_on.'),
     waiting_on: z.union([z.literal('me'), z.number().int().positive().max(DATABASE_INT_MAX)]).optional().describe('me or a user id: tickets waiting on that user.'),
   })
   .strict();
@@ -30,6 +35,9 @@ export const inboxListOperation = {
   }).refine((data) => data.waiting_on === undefined || (data.composition !== true && data.user_id === undefined), {
     message: 'waiting_on cannot be combined with composition or user_id',
     path: ['waiting_on'],
+  }).refine((data) => data.composition !== true || (data.task_id === undefined && data.state === undefined), {
+    message: 'composition cannot be combined with task_id or state',
+    path: ['composition'],
   }),
   response: z.union([
     z.object({
@@ -56,6 +64,9 @@ export const inboxListIdsSchema = z.object({
   user_id: strictIdParam('user_id').optional(),
   project_id: strictIdParam('project_id').optional(),
   task_id: strictIdParam('task_id').optional(),
+  project: strictIdParam('project').optional(),
+  projectId: strictIdParam('projectId').optional(),
+  state: z.enum(INBOX_ITEM_STATES, `state must be one of ${INBOX_ITEM_STATES.join(', ')}; answered and no-question need waiting_on`).optional(),
 });
 const nullableId = z.number().nullable();
 

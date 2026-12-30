@@ -59,7 +59,7 @@ function workerInput(code: string) {
   }
 }
 
-export async function executeCodeWorker(code: string, call: (name: string, args: unknown, index: number) => Promise<unknown>, onLog?: (text: string) => void, maxInFlight = 1): Promise<unknown> {
+export async function executeCodeWorker(code: string, call: (name: string, args: unknown, index: number) => Promise<unknown>, onLog?: (text: string) => void, maxInFlight = 1, mayWrite = true): Promise<unknown> {
   if (code.length > CODE_MODE_LIMITS.maxCodeLength) throw new Error('Code Mode script is too long')
   if (running >= CODE_MODE_LIMITS.maxConcurrent) throw new Error('Code Mode is busy; retry shortly')
   const runInCallerContext = AsyncLocalStorage.snapshot()
@@ -116,7 +116,7 @@ export async function executeCodeWorker(code: string, call: (name: string, args:
         else if (message.type === 'error') reject(new Error(message.message))
         else resolve(JSON.parse(message.text))
       })
-      const stop = (reason: string) => reject(new Error(`Code Mode ${reason}; check any in-flight writes before retrying`))
+      const stop = (reason: string) => reject(new Error(`Code Mode ${reason}${mayWrite ? '; check any in-flight writes before retrying' : ''}`))
       watch = setInterval(() => {
         const cpuMs = started ? guest.performance.eventLoopUtilization(started).active : 0
         if (cpuMs > CODE_MODE_LIMITS.guestCpuMs) stop(`script used more than ${CODE_MODE_LIMITS.guestCpuMs} ms of CPU`)

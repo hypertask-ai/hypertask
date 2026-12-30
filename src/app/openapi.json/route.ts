@@ -16,6 +16,12 @@ export async function GET() {
   })
 }
 
-const refuseMethod = (request: Request) => methodNotAllowedProblem(request, 'GET, HEAD, OPTIONS')
+const ALLOWED_METHODS = 'GET, HEAD, OPTIONS'
+
+export function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: { Allow: ALLOWED_METHODS, 'Access-Control-Allow-Methods': ALLOWED_METHODS } })
+}
+
+const refuseMethod = (request: Request) => methodNotAllowedProblem(request, ALLOWED_METHODS)
 
 export { refuseMethod as POST, refuseMethod as PUT, refuseMethod as PATCH, refuseMethod as DELETE }
