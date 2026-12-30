@@ -158,18 +158,15 @@ export async function addExistingUserToProject(
             );
 
             assertHeld();
-            const acceptedTeamMember = await tx.member_Team.findUnique({
-              where: { userId_teamId: { userId, teamId } },
-              select: { status: true },
-            });
+            const [acceptedTeamMemberResult, alreadyMemberResult] = await readJoinState(tx, { projectId, userId, teamId });
+            if (acceptedTeamMemberResult.status === "rejected") throw acceptedTeamMemberResult.reason;
+            const acceptedTeamMember = acceptedTeamMemberResult.value;
             if (acceptedTeamMember?.status !== "Accepted") {
               throw new Error("team_membership_not_accepted");
             }
 
-            const alreadyMember = await tx.member.findFirst({
-              where: { projectId, userId, agentId: null },
-              select: { id: true },
-            });
+            if (alreadyMemberResult.status === "rejected") throw alreadyMemberResult.reason;
+            const alreadyMember = alreadyMemberResult.value;
             if (alreadyMember) {
               return {
                 memberId: alreadyMember.id,
@@ -184,12 +181,19 @@ export async function addExistingUserToProject(
               select: { id: true },
             });
 
-            if (created) {
-              assertHeld();
-              const updatedTeam = await tx.team.update({
-                where: { id: teamId },
-                data: { totalSeats: { increment: 1 } },
-              });
+            if (created) assertHeld();
+            const [teamUpdateResult, analyticsResult] = await Promise.allSettled([
+              created
+                ? (async () => tx.team.update({
+                    where: { id: teamId },
+                    data: { totalSeats: { increment: 1 } },
+                  }))()
+                : Promise.resolve(null),
+              (async () => enqueueMemberJoined(tx, member.id, userId as UserId, projectId as ProjectId, null, inviterUserId))(),
+            ]);
+            if (teamUpdateResult.status === "rejected") throw teamUpdateResult.reason;
+            const updatedTeam = teamUpdateResult.value;
+            if (created && updatedTeam) {
               createLog({
                 log: `${memberTeam?.user.displayName} joined Team "${team.title}"`,
                 type: LogType.Team,
@@ -204,9 +208,9 @@ export async function addExistingUserToProject(
               });
             }
 
-            const analyticsKey = await enqueueMemberJoined(tx, member.id, userId as UserId, projectId as ProjectId, null, inviterUserId);
+            if (analyticsResult.status === "rejected") throw analyticsResult.reason;
             return {
-              analyticsKey,
+              analyticsKey: analyticsResult.value,
               memberId: member.id,
               outcome: "added" as const,
               created,
@@ -347,6 +351,22 @@ export async function addExistingUserToProject(
   };
 }
 
+async function readJoinState(
+  db: Prisma.TransactionClient,
+  { projectId, userId, teamId }: { projectId: number; userId: number; teamId: string },
+) {
+  return Promise.allSettled([
+    (async () => db.member_Team.findUnique({
+      where: { userId_teamId: { userId, teamId } },
+      select: { status: true },
+    }))(),
+    (async () => db.member.findFirst({
+      where: { projectId, userId, agentId: null },
+      select: { id: true },
+    }))(),
+  ]);
+}
+
 async function ensureProjectMemberRow(db: Prisma.TransactionClient, input: {
   assertHeld: () => void;
   projectId: number;
@@ -356,10 +376,9 @@ async function ensureProjectMemberRow(db: Prisma.TransactionClient, input: {
 }): Promise<JoinMutationResult> {
   const { assertHeld, projectId, userId, ownsTheTeam, teamId } = input;
   assertHeld();
-  const acceptedTeamMember = await db.member_Team.findUnique({
-    where: { userId_teamId: { userId, teamId } },
-    select: { status: true },
-  });
+  const [acceptedTeamMemberResult, alreadyMemberResult] = await readJoinState(db, { projectId, userId, teamId });
+  if (acceptedTeamMemberResult.status === "rejected") throw acceptedTeamMemberResult.reason;
+  const acceptedTeamMember = acceptedTeamMemberResult.value;
   assertHeld();
   if (acceptedTeamMember?.status !== "Accepted" && !ownsTheTeam) {
     return {
@@ -370,13 +389,8 @@ async function ensureProjectMemberRow(db: Prisma.TransactionClient, input: {
     };
   }
 
-  const alreadyMember = await db.member.findFirst({
-    where: {
-      projectId,
-      userId,
-      agentId: null,
-    },
-  });
+  if (alreadyMemberResult.status === "rejected") throw alreadyMemberResult.reason;
+  const alreadyMember = alreadyMemberResult.value;
   if (alreadyMember) {
     return { memberId: alreadyMember.id, outcome: "already_member" };
   }
