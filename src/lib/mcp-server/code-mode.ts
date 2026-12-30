@@ -34,7 +34,7 @@ function unknownActionMessage(name: string, action: string | null): string | und
 }
 
 const searchParameters = z.object({
-  query: z.string().max(200).default(''),
+  query: z.string('query is required').trim().min(1, 'query is required').max(200),
   category: z.string().max(80).optional().describe('Resource name, such as tasks'),
   limit: z.number().int().min(1).max(10).default(5),
 }).strict()
@@ -236,7 +236,7 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
         if (response.structuredContent) return response.structuredContent
         if (text?.type !== 'text') return null
         try { return JSON.parse(text.text) } catch { return text.text }
-      }), (text) => logs.push(text), SCRIPT_CALLS_IN_FLIGHT[mode]).catch((error: unknown) => { throw failedRun(error, journal.snapshot(), logs, mode) }))
+      }), (text) => logs.push(text), SCRIPT_CALLS_IN_FLIGHT[mode], mode === 'execute').catch((error: unknown) => { throw failedRun(error, journal.snapshot(), logs, mode) }))
       const calls = journal.snapshot()
       const warning = calls.some((call) => call.ok === false) ? { warning: 'Some calls failed; check calls' } : {}
       return JSON.stringify({ result, calls, ...warning, ...(logs.length ? { logs } : {}) })

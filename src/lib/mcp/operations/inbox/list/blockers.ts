@@ -2,6 +2,8 @@ import { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { isQuestionComment, toLines } from '@/lib/inboxDecisions'
 import type { McpAuthContext } from '@/lib/mcp/auth'
+import { buildFieldError } from '@/lib/mcp/fieldError'
+import { BLOCKER_STATES } from '@/lib/mcp/registry/inbox'
 import prisma from '@/lib/prisma'
 import { getProjectListingWhere } from '@/utils/controllers/projects/getAllIncludes'
 
@@ -19,16 +21,22 @@ export async function getBlockers(request: NextRequest, ctx: McpAuthContext) {
   const params = request.nextUrl.searchParams
   const users = params.getAll('waiting_on')
   const states = params.getAll('state')
-  const rawProjects = [...params.getAll('projectId'), ...params.getAll('project')]
+  if (states.length > 1 || (states.length && !BLOCKER_STATES.some((state) => state === states[0]))) {
+    return NextResponse.json(buildFieldError('invalid_field', 'state', `state must be one of ${BLOCKER_STATES.join(', ')}`, BLOCKER_STATES), { status: 400 })
+  }
+  if (params.has('user_id')) {
+    return NextResponse.json(buildFieldError('invalid_field', 'user_id', 'waiting_on cannot be combined with user_id'), { status: 400 })
+  }
+  const rawProjects = [...params.getAll('project_id'), ...params.getAll('projectId'), ...params.getAll('project')]
+  const taskIds = params.getAll('task_id').map(positiveId)
   const projects = rawProjects.map(positiveId)
   const mine = users.length === 0 || users[0] === 'me'
   const agentUuid = !mine && users.length === 1 && AGENT_UUID.test(users[0]) ? users[0] : null
   const agentList = Boolean(ctx.agentId)
   const target = mine ? ctx.user.id : agentUuid ? null : positiveId(users[0])
-  if (users.length > 1 || (target === null && !agentUuid) || states.length > 1 ||
-      (states.length && !['waiting', 'answered', 'no-question'].includes(states[0])) ||
-      projects.some((id) => id === null)) {
-    return NextResponse.json({ success: false, error: 'Invalid waiting_on, projectId, project, or state.' }, { status: 400 })
+  if (users.length > 1 || (target === null && !agentUuid) || taskIds.length > 1 ||
+      [...projects, ...taskIds].some((id) => id === null)) {
+    return NextResponse.json({ success: false, error: 'Invalid waiting_on, project_id, projectId, project, or task_id.' }, { status: 400 })
   }
   const personId = target ?? ctx.user.id
   const answerAgentId = agentUuid ?? (mine && agentList ? ctx.agentId : null)
@@ -44,6 +52,7 @@ export async function getBlockers(request: NextRequest, ctx: McpAuthContext) {
           : { waitingOnUserId: target }),
       project: getProjectListingWhere(ctx.user.id, ctx.agentId, ctx.teamScope),
       ...(projectIds.length ? { projectId: { in: projectIds } } : {}),
+      ...(taskIds[0] ? { id: taskIds[0] } : {}),
     },
     select: {
       id: true, uniqueIndex: true, ticketNumber: true, title: true, section: true,

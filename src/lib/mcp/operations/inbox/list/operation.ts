@@ -11,8 +11,10 @@ import { getProjectListingWhere } from '@/utils/controllers/projects/getAllInclu
 import { generalConfig } from '@/lib/configs/general.config'
 import { getBlockers } from '@/lib/mcp/operations/inbox/list/blockers'
 import { buildFieldError } from '@/lib/mcp/fieldError'
-import { inboxAgentInvocationsOperation, inboxListIdsSchema } from '@/lib/mcp/registry/inbox'
+import { filterInboxRows, isFiltered, type InboxFilter } from '@/lib/mcp/operations/inbox/list/filters'
+import { INBOX_ITEM_STATES, inboxAgentInvocationsOperation, inboxListIdsSchema } from '@/lib/mcp/registry/inbox'
 import { readQueryParams } from '@/lib/mcp/registry/list-fields'
+import { getInboxTabs } from '@/utils/helperFunctions/inboxHelpers'
 
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -89,8 +91,15 @@ export async function GET(request: NextRequest) {
         const listIds = inboxListIdsSchema.safeParse(readQueryParams(inboxListIdsSchema, request.nextUrl.searchParams))
         if (!listIds.success) {
             const [issue] = listIds.error.issues
-            return NextResponse.json(buildFieldError('invalid_field', String(issue.path[0]), issue.message), { status: 400 })
+            const field = String(issue.path[0])
+            return NextResponse.json(buildFieldError('invalid_field', field, issue.message, field === 'state' ? INBOX_ITEM_STATES : undefined), { status: 400 })
         }
+        const { project: _project, projectId: _projectId, ...rowFilter } = listIds.data
+        const filter: InboxFilter = {
+            ...rowFilter,
+            projectIds: ['project_id', 'projectId', 'project'].flatMap((name) => request.nextUrl.searchParams.getAll(name)).map(Number),
+        }
+        const filtered = isFiltered(filter)
 
         if (ctx.agentId) {
             const [userInboxResult, agentInbox] = await Promise.all([
@@ -123,15 +132,19 @@ export async function GET(request: NextRequest) {
                 )
             }
 
-            for (const notification of [...json.notifications, ...agentInbox.notifications]) recordAgentBoardScopeMiss(notification.projectId, "read");
+            const splitsNoImportant = 'splitsNoImportant' in json ? json.splitsNoImportant : []
+            const showImportantSplit = 'showImportantSplit' in json ? json.showImportantSplit : false
+            const userRows = filterInboxRows(json.notifications, filter)
+            const agentRows = filterInboxRows(agentInbox.notifications, filter)
+            for (const notification of [...userRows, ...agentRows]) recordAgentBoardScopeMiss(notification.projectId, "read");
             return NextResponse.json({
                 success: true,
-                user_structured_data: json.structuredData,
-                user_notifications: json.notifications,
-                agent_structured_data: agentInbox.structuredData,
-                agent_notifications: agentInbox.notifications,
-                user_splits_no_important: 'splitsNoImportant' in json ? json.splitsNoImportant : [],
-                user_show_important_split: 'showImportantSplit' in json ? json.showImportantSplit : false,
+                user_structured_data: filtered ? getInboxTabs(userRows, splitsNoImportant, showImportantSplit) : json.structuredData,
+                user_notifications: userRows,
+                agent_structured_data: filtered ? getInboxTabs(agentRows) : agentInbox.structuredData,
+                agent_notifications: agentRows,
+                user_splits_no_important: splitsNoImportant,
+                user_show_important_split: showImportantSplit,
             })
         }
 
@@ -144,14 +157,16 @@ export async function GET(request: NextRequest) {
             )
         }
 
-        const { structuredData, notifications } = json
+        const rows = filterInboxRows(json.notifications, filter)
+        const splitsNoImportant = 'splitsNoImportant' in json ? json.splitsNoImportant : []
+        const showImportantSplit = 'showImportantSplit' in json ? json.showImportantSplit : false
 
         return NextResponse.json({
             success: true,
-            structuredData,
-            user_notifications: notifications,
-            splitsNoImportant: 'splitsNoImportant' in json ? json.splitsNoImportant : [],
-            showImportantSplit: 'showImportantSplit' in json ? json.showImportantSplit : false,
+            structuredData: filtered ? getInboxTabs(rows, splitsNoImportant, showImportantSplit) : json.structuredData,
+            user_notifications: rows,
+            splitsNoImportant,
+            showImportantSplit,
         })
     } catch (error) {
         reportMcpOperationCrash(request, error)

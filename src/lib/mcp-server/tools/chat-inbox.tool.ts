@@ -12,6 +12,11 @@ export const chatInboxTool: PortableTool = {
   description: TOOL_METADATA.CHAT_INBOX.description,
   parameters: z.object({}).strict(),
   annotations: resolveToolAnnotations(TOOL_METADATA.CHAT_INBOX.name),
+  outputSchema: {
+    type: 'object',
+    properties: { success: { type: 'boolean' }, messages: { type: 'array', items: { type: 'object' } } },
+    required: ['messages'],
+  },
   execute: async (_args, token) => executeWithService(token, AgentService, (service) => service.chatInbox(), undefined),
 }
 

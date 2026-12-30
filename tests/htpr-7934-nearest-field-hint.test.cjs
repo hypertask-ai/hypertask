@@ -30,13 +30,13 @@ for (const key of ['contnet', 'comment']) {
     const message = await refusal(true, { task_id: 42, [key]: 'Comment' })
     const original = `Remove unsupported fields ${key} from input; use only fields documented for this action.`
     assert.ok(message.startsWith(original))
-    assert.equal(message, `${original} Did you mean text?`)
+    assert.match(message.slice(original.length), /^ Did you mean text\? Accepted fields: .*\btext\b/)
   })
 }
 
 test('an unlike comment field keeps the old refusal without a suggestion', async () => {
   const message = await refusal(true, { task_id: 42, flibbertigibbet: 'Comment' })
-  assert.equal(message, 'Remove unsupported fields flibbertigibbet from input; use only fields documented for this action.')
+  assert.match(message, /^Remove unsupported fields flibbertigibbet from input; use only fields documented for this action\. Accepted fields: .*\btext\b/)
   assert.doesNotMatch(message, /Did you mean/)
 })
 
@@ -47,6 +47,7 @@ test('nearestFieldName handles comment aliases, typos and unrelated keys', () =>
   assert.equal(nearestFieldName('content', ['text']), 'text')
   assert.equal(nearestFieldName('text', ['text']), undefined)
   assert.equal(nearestFieldName('titel', ['title']), 'title')
+  assert.equal(nearestFieldName('ticket', ['task_id', 'ticket_number']), 'ticket_number')
 })
 
 test('nearestFieldName normalizes keys and recognizes real fields before aliases', () => {
@@ -91,7 +92,7 @@ test('the real unrecognized_keys issue keeps its message and adds ordered field 
       return true
     })
   }
-  assert.equal(await refusal(true, input), 'Remove unsupported fields contnet, task_if from input; use only fields documented for this action. Did you mean text or task_id?')
+  assert.match(await refusal(true, input), /^Remove unsupported fields contnet, task_if from input; use only fields documented for this action\. Did you mean text or task_id\? Accepted fields: (?!.*\baction\b)/)
 })
 
 test('the renderer appends field hints after board guidance only when enabled and non-empty', () => {

@@ -83,6 +83,6 @@ export const LISTED_FIELD_TEXT: Record<string, string> = {
   'hypertask_decisions.decision_request_id': 'For get, answer, cancel.',
   'hypertask_drafts.draft_id': 'For update, publish, delete.',
   'hypertask_time.task_identifier': 'Id or key; for start, stop, status, log.',
-  'hypertask_inbox.project_id': 'Required with composition.',
+  'hypertask_inbox.project_id': 'Board id. Required with composition.',
   'hypertask_skills.project_id': 'Required when scope is project.',
 }

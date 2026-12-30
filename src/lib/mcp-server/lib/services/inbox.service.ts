@@ -99,22 +99,17 @@ export class InboxService {
         );
       }
 
-      if (validatedInput.waiting_on !== undefined) {
-        const queryParams = new URLSearchParams({
-          waiting_on: String(validatedInput.waiting_on),
-          ...(validatedInput.project_id === undefined ? {} : { projectId: String(validatedInput.project_id) }),
-        });
-        return await this.apiClient.makeRequest<InboxListResponse>(
-          `/mcp/inbox/list?${queryParams.toString()}`,
-          { method: 'GET' },
-          correlationId
-        );
-      }
-
-      const listPath =
-        validatedInput.user_id != null
-          ? `/mcp/inbox/list?user_id=${validatedInput.user_id}`
-          : '/mcp/inbox/list';
+      const { waiting_on: waitingOn, project_id: projectId, task_id: taskId, user_id: userId, state } = validatedInput;
+      const queryParams = new URLSearchParams(
+        Object.entries({
+          waiting_on: waitingOn,
+          user_id: userId,
+          [waitingOn === undefined ? 'project_id' : 'projectId']: projectId,
+          task_id: taskId,
+          state,
+        }).flatMap(([name, value]) => (value === undefined ? [] : [[name, String(value)]]))
+      );
+      const listPath = queryParams.size > 0 ? `/mcp/inbox/list?${queryParams.toString()}` : '/mcp/inbox/list';
 
       logger.debug('Listing inbox', {
         correlationId,

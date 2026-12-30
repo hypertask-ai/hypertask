@@ -30,7 +30,13 @@ const SAFE_AUTHORIZATION_PATTERNS = [
   /^Ask a member of the board to run: hypertask project invite <board> --user \S+$/,
 ]
 
-export type ErrorHints = { ticketNumberShape?: boolean; renamedField?: boolean; nearestField?: boolean; fields?: readonly string[] }
+export type ErrorHints = { ticketNumberShape?: boolean; renamedField?: boolean; nearestField?: boolean; fields?: readonly string[]; toolFields?: readonly string[]; inputFields?: readonly string[] }
+
+function acceptedFields(path: readonly PropertyKey[], hints: ErrorHints): string {
+  const isInput = path.length === 1 && path[0] === 'input'
+  const names = isInput ? hints.inputFields?.filter((name) => name !== 'action') : path.length === 0 ? hints.toolFields : undefined
+  return names?.length ? ` Accepted fields: ${names.join(', ')}.` : ''
+}
 
 const GENERIC_REFUSAL = /^(?:validation error|invalid request|invalid parameters|bad request|request is invalid)$/i
 
@@ -55,7 +61,7 @@ export function actionableToolError(error: unknown, hints: ErrorHints = {}): str
               .map(({ key, snake }) => ` Use ${snake} instead of ${key}.`)
           : []
         const fieldHint = hints.nearestField && 'fieldHint' in issue ? issue.fieldHint : undefined
-        return `Remove unsupported fields ${issue.keys.join(', ')} from ${field}; use only fields documented for this action.${boardHint}${renamed.join('')}${typeof fieldHint === 'string' && fieldHint.trim() ? ` ${fieldHint}` : ''}`
+        return `Remove unsupported fields ${issue.keys.join(', ')} from ${field}; use only fields documented for this action.${boardHint}${renamed.join('')}${typeof fieldHint === 'string' && fieldHint.trim() ? ` ${fieldHint}` : ''}${acceptedFields(issue.path, hints)}`
       }
       if (field === 'input.user_id.user_ids.agent_id.assign_self') {
         return issue.message.replace(/\.$/, '')
@@ -157,7 +163,8 @@ export async function executeToolResult(
     const toolResult = (error as { toolResult?: CallToolResult } | null)?.toolResult
     if (toolResult) return toolResult
     const documentedFields = (error as { documentedFields?: string[] } | null)?.documentedFields
-    return toolErrorResult(error, { ...tool.errorHints, fields: documentedFields ?? tool.documentedFields ?? Object.keys(tool.parameters.shape) })
+    const toolFields = Object.keys(tool.parameters.shape)
+    return toolErrorResult(error, { ...tool.errorHints, fields: documentedFields ?? tool.documentedFields ?? toolFields, toolFields, inputFields: documentedFields })
   }
 }
 

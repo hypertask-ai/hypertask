@@ -49,8 +49,8 @@ test("project view listing can return one complete native cache snapshot", () =>
 test("inbox listing exposes canonical compact split membership", () => {
   const inboxRoute = read("src/lib/mcp/operations/inbox/list/operation.ts");
 
-  assert.match(inboxRoute, /user_structured_data: json\.structuredData/);
-  assert.match(inboxRoute, /agent_structured_data: agentInbox\.structuredData/);
+  assert.match(inboxRoute, /user_structured_data: filtered \? getInboxTabs\(userRows, [^)]+\) : json\.structuredData,/);
+  assert.match(inboxRoute, /agent_structured_data: filtered \? getInboxTabs\(agentRows\) : agentInbox\.structuredData,/);
   assert.match(inboxRoute, /structuredData,/);
   assert.doesNotMatch(inboxRoute, /\/\/ structuredData/);
 });

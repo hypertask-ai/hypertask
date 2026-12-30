@@ -16,5 +16,10 @@ export const chatReplyTool: PortableTool = {
   description: TOOL_METADATA.CHAT_REPLY.description,
   parameters: replyParameters,
   annotations: resolveToolAnnotations(TOOL_METADATA.CHAT_REPLY.name),
+  outputSchema: {
+    type: 'object',
+    properties: { success: { type: 'boolean' }, message: { type: 'object' } },
+    required: ['message'],
+  },
   execute: async (args, token) => executeWithService(token, AgentService, (service, input) => service.chatReply(input), replyParameters.parse(args)),
 }

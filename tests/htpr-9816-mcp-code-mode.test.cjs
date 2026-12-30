@@ -86,14 +86,14 @@ test('access-risk rollout fails closed and stale tools refuse after flag off', a
     assert.equal(f.tools.some((tool) => [SEARCH, EXECUTE].includes(tool.name)), false)
   }
   const f = await fixture(); f.state.enabled = false
-  for (const name of [SEARCH, EXECUTE]) assert.equal((await f.invoke(name, name === EXECUTE ? { code: 'return 1' } : {})).isError, true)
+  for (const name of [SEARCH, EXECUTE]) assert.equal((await f.invoke(name, name === EXECUTE ? { code: 'return 1' } : { query: 'label' })).isError, true)
   assert.equal(f.state.calls.length, 0)
 })
 test('authorized search and multi-step execution retain schemas, caller context and distinct write identities', async () => {
   const f = await fixture()
   const specs = (await f.invoke(SEARCH, { query: 'label', category: 'labels', limit: 1 })).structuredContent.tools
   assert.equal(specs[0].name, 'hypertask_labels'); assert.equal(specs[0].inputSchema.type, 'object')
-  assert.deepEqual((await f.invoke(SEARCH, { category: 'tasks' })).structuredContent.tools, [])
+  assert.deepEqual((await f.invoke(SEARCH, { query: 'label', category: 'tasks' })).structuredContent.tools, [])
   for (const tool of f.base) assert.equal(f.tools.find(({ name }) => name === tool.name), tool)
   assert.deepEqual(result(await f.run(`const before = await ${list()}; for (const name of ['One', 'Two']) await hypertask.call('hypertask_labels', { action: 'create', input: { project_id: 15, name } }); return [before.data.labels.length, (await ${list()}).data.labels.length];`)), [0, 2])
   assert.deepEqual(f.state.calls.map(([, token, invocation]) => [token, invocation.requestId]), [1, 2, 3, 4].map((index) => ['caller-token', `9816:code:${index}`]))
@@ -106,11 +106,11 @@ test('scope refusals preserve still-allowed search and execution', async () => {
     assert.deepEqual(f.state.touched, []); assert.deepEqual(result(await f.run(`return (await ${list()}).data.labels`)), [])
   }
   const f = await fixture({ role: 'read' })
-  assert.doesNotMatch(JSON.stringify((await f.invoke(SEARCH)).structuredContent), /"create"/)
+  assert.doesNotMatch(JSON.stringify((await f.invoke(SEARCH, { query: 'label' })).structuredContent), /"create"/)
   assert.deepEqual(result(await f.run(`return (await ${list()}).data.labels`)), [])
   assert.equal((await f.run(`return hypertask.call('hypertask_labels', { action: 'create', input: { project_id: 15, name: 'Denied' } })`)).isError, true)
   const managed = await fixture({ managementPermissions: { management: ['read'] } })
-  assert.deepEqual((await managed.invoke(SEARCH)).structuredContent.tools, []); assert.equal((await managed.run(`return ${list()}`)).isError, true)
+  assert.deepEqual((await managed.invoke(SEARCH, { query: 'label' })).structuredContent.tools, []); assert.equal((await managed.run(`return ${list()}`)).isError, true)
 })
 for (const code of [
   'return process.env', 'return globalThis.process.env', 'return env', "return require('node:fs').readFileSync('/etc/passwd')",
@@ -236,7 +236,7 @@ test('specific phrases name only the matching action', async () => {
 })
 test('broad searches stay under 8 KB for both schema shapes', async () => {
   for (const flat of [true, false]) {
-    for (const query of ['tasks', 'project', 'all', 'list', '']) {
+    for (const query of ['tasks', 'project', 'all', 'list']) {
       const { tools, bytes } = await searchCatalog({ query, limit: 10 }, { flat })
       assert.ok(tools.length > 0, query)
       assert.ok(bytes < 8192, `"${query}" used ${bytes} bytes`)

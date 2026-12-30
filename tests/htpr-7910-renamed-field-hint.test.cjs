@@ -30,13 +30,13 @@ for (const enabled of [true, false]) {
   test(`a camelCase field gets the documented replacement only with flag ${enabled}`, async () => {
     const text = await errorText(search(enabled), { action: "tasks", input: { projectId: 15, query: "ship" } });
     assert.equal(text, "Remove unsupported fields projectId from input; use only fields documented for this action."
-      + (enabled ? " Use project_id instead of projectId." : ""));
+      + (enabled ? " Use project_id instead of projectId." : "") + " Accepted fields: project_id, query.");
   });
 }
 
 test("a field with no documented snake_case twin gets no wrong suggestion", async () => {
   const text = await errorText(search(true), { action: "tasks", input: { includeDescription: true } });
-  assert.equal(text, "Remove unsupported fields includeDescription from input; use only fields documented for this action.");
+  assert.equal(text, "Remove unsupported fields includeDescription from input; use only fields documented for this action. Accepted fields: project_id, query.");
 });
 
 test("a documented field still works through the same path", async () => {
@@ -79,7 +79,7 @@ test("the handler names the documented field for the retired flag either way", a
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.result.isError, true);
-    assert.equal(body.result.content[0].text, "Remove unsupported fields projectId from input; use only fields documented for this action. Use project_id instead of projectId. Did you mean project_id?");
+    assert.equal(body.result.content[0].text, "Remove unsupported fields projectId from input; use only fields documented for this action. Use project_id instead of projectId. Did you mean project_id? Accepted fields: project_id, query.");
   }
 });
 
@@ -109,7 +109,7 @@ test("without the action's field list nothing is guessed", async () => {
 
 test("standalone tools use their own documented fields", async () => {
   const text = await errorText(searchTool({ renamedField: true }), { projectId: 15 });
-  assert.equal(text, "Remove unsupported fields projectId from input; use only fields documented for this action. Use project_id instead of projectId.");
+  assert.equal(text, "Remove unsupported fields projectId from input; use only fields documented for this action. Use project_id instead of projectId. Accepted fields: project_id, query.");
 });
 
 test("the hint names the public field even when its legacy implementation uses camelCase", async () => {
@@ -121,7 +121,7 @@ test("the hint names the public field even when its legacy implementation uses c
   }]);
   const view = tools.find(({ name }) => name === "hypertask_views");
   const text = await errorText(view, { action: "get", input: { viewId: 1, viewID: 1 } });
-  assert.equal(text, "Remove unsupported fields viewID from input; use only fields documented for this action. Use view_id instead of viewID.");
+  assert.equal(text, "Remove unsupported fields viewID from input; use only fields documented for this action. Use view_id instead of viewID. Accepted fields: view_id.");
 });
 
 test("a nested unknown field is not confused with an action's top-level field", async () => {
@@ -143,5 +143,5 @@ test("a camelCase field next to action, outside input, still names the documente
   }]);
   const sections = tools.find(({ name }) => name === "hypertask_sections");
   const text = await errorText(sections, { action: "list", projectId: 15 });
-  assert.equal(text, "Remove unsupported fields projectId from input; use only fields documented for this action. Use project_id instead of projectId.");
+  assert.equal(text, "Remove unsupported fields projectId from input; use only fields documented for this action. Use project_id instead of projectId. Accepted fields: action, input, response_format, limit, offset.");
 });
