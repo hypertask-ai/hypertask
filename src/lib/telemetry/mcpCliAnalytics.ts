@@ -12,8 +12,7 @@ function claimSighting(key: string): boolean {
   const now = Date.now()
   const seenAt = seenVersions.get(key)
   if (seenAt !== undefined && now - seenAt < SEEN_TTL_MS) return false
-  seenVersions.delete(key)
-  if (seenVersions.size >= MAX_SEEN) seenVersions.delete(seenVersions.keys().next().value!)
+  if (seenVersions.size >= MAX_SEEN) seenVersions.clear()
   seenVersions.set(key, now)
   return true
 }
