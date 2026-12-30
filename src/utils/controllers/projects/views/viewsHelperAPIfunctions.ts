@@ -81,24 +81,20 @@ export const getUniqueSlug = async (
   ): Promise<string | null> => {
     const baseSlug = slugify(viewTitle);
     if(baseSlug === null) return null
-    let suffix = 1;
-    let candidateSlug = baseSlug;
-  
-    while (true) {
-      const existing = await prisma.view.findFirst({
-        where: {
-          project_view_id: projectViewId,
-          slug: candidateSlug,
-        },
-      });
-  
-      if (!existing) {
-        return candidateSlug;
-      }
-  
-      suffix++;
-      candidateSlug = `${baseSlug}-${suffix}`;
-    }
+    const existingViews = await prisma.view.findMany({
+      where: {
+        project_view_id: projectViewId,
+        OR: [{ slug: baseSlug }, { slug: { startsWith: `${baseSlug}-` } }],
+      },
+      select: { slug: true },
+    });
+    const usedSlugs = new Set(
+      existingViews.map((view) => view.slug).filter((slug): slug is string => typeof slug === "string"),
+    );
+    if (!usedSlugs.has(baseSlug)) return baseSlug;
+    let suffix = 2;
+    while (usedSlugs.has(`${baseSlug}-${suffix}`)) suffix++;
+    return `${baseSlug}-${suffix}`;
   };
 
 function slugify(str: string | null) {
