@@ -39,9 +39,17 @@ test('questions reach a read action and waiting reaches the waiting action', () 
     ['set high priority on a ticket', 'tasks', 'update'],
     ['mark as blocked waiting on Sam', 'tasks', 'waiting_on'],
     ['this ticket is blocked on Sam', 'tasks', 'waiting_on'],
+    ['show me how to archive tickets', 'tasks', 'archive'],
+    ['show me how to configure webhooks', 'webhooks', 'configure'],
     ['guide for getting started', 'search', 'help'],
     ['find docs about onboarding', 'pages', 'search'],
   ]) assertRoute(person, query, tool, action)
+})
+
+test('a request that only names a field still finds the tool that takes it', () => {
+  for (const query of ['change sorting', 'change visibility']) {
+    assert.ok(searchCodeCatalog(person, query, 5).tools.some(({ name }) => name === 'hypertask_views'), query)
+  }
 })
 
 test('an API token request reaches the token tool or is refused, never a webhook', () => {

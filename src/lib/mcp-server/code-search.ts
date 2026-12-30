@@ -137,7 +137,7 @@ const ASKING = String.raw`^\s*(?:(?:please|how\s+(?:do|can)\s+(?:i|we)|(?:can|co
 const NOT_ABOUT_A_RECORD = String.raw`(?!.*\b(?:ticket|(?<!credit\s)card|task|issue|board|project|page|doc|document|comment|label|tag|column|section|webhook|event|view|report|decision|draft|chat|skill|file|attachment|template|token|reminder|notification)s?\b)`
 const VENDOR = String.raw`(?:slack|jira|linear|gitlab|notion|asana|trello|zapier|discord|microsoft\s+teams)`
 const API_TOKEN_REQUEST = /^(?!.*\b(?:webhook|hook|ticket|card|task|issue|comment|page|doc|document|report|agent|bot)s?\b).*\b(?:(?:api|personal|access|auth|bearer|mcp)\s+(?:access\s+)?(?:token|key)s?|(?:my|a|new)\s+(?:token|pat)s?)\b/i
-const READ_REQUEST = new RegExp(String.raw`${ASKING}(?:show|list|find|view|fetch|display|which|what|get(?!\s+(?:notified|pinged|alerted|sign\w*|approv\w*|rid|back|me\s+(?:off|out))\b))\b(?!.*\b(?:set|make|change|update|mark|edit|move|add|create|delete|remove|rename|assign|share|public|save|send|publish|invite)\b)`, 'i')
+const READ_REQUEST = new RegExp(String.raw`${ASKING}(?:show|list|find|view|fetch|display|which|what|get(?!\s+(?:notified|pinged|alerted|sign\w*|approv\w*|rid|back|me\s+(?:off|out))\b))\b(?!.*\b(?:how|set|make|change|update|mark|edit|move|add|create|delete|remove|rename|assign|share|public|save|send|publish|invite|archive|restore|configure|cancel|revoke|follow|link|pin|start|stop|log)\b)`, 'i')
 type ActionRef = readonly [tool: string, action: string]
 const UNSUPPORTED_REQUESTS: ReadonlyArray<readonly [asks: RegExp, reason: string, unlessOffered?: ActionRef]> = [
   [RESTORE_DELETED_TICKET, RESTORE_DELETED_TICKET_GUIDANCE],
@@ -194,7 +194,7 @@ const STOP_WORDS = new Set(
   'a an the to for of in on onto over my me i we you us our they them and or with from by at as about into against until when whenever while once is are was were be been has have had it its one this that these those how do did does can could should will need want would like so just something please all any every everything manage hypertask'.split(' ')
 )
 
-const GENERIC_WORDS = new Set(['create', 'update', 'delete', 'list', 'get', 'tell', 'send', 'call', 'today'])
+const GENERIC_WORDS = new Set(['create', 'update', 'delete', 'list', 'get', 'tell', 'send', 'call', 'order', 'today'])
 
 const SYNONYMS: Record<string, string> = {
   task: 'ticket issue card todo',
@@ -343,9 +343,13 @@ function namesToken({ name, actions, whole }: ToolIndex, token: string): boolean
   return name.has(token) || [...actions.values(), ...(whole ? [whole] : [])].some((action) => action.name.has(token) || action.keywords.has(token))
 }
 
+function takesField({ actions, whole }: ToolIndex, token: string): boolean {
+  return [...actions.values(), ...(whole ? [whole] : [])].some(({ parameters }) => parameters.has(token))
+}
+
 function isOffTopic(tokens: readonly string[], indexes: readonly ToolIndex[]): boolean {
   const subjects = tokens.filter((token) => !GENERIC_WORDS.has(token))
-  return subjects.length > 0 && !subjects.some((token) => Object.hasOwn(SYNONYMS, token) || indexes.some((index) => namesToken(index, token)))
+  return subjects.length > 0 && !subjects.some((token) => Object.hasOwn(SYNONYMS, token) || indexes.some((index) => namesToken(index, token) || takesField(index, token)))
 }
 
 type Rarity = { action: Map<string, number>; text: Map<string, number> }
