@@ -62,12 +62,15 @@ async function setReaction(
     }
     return { changed: wasActive !== active, reaction, reactions };
   });
-  await publishAgentWebhookDeliveries(deliveryIds).catch((error) => {
-    console.error('[comment-reaction] agent webhook publish failed', error);
-  });
-  return mapReactionWriteResult(result, (agentIds) =>
-    loadVisibleReactionAgents(agentIds, userId, target.projectId)
-  );
+  const [, mappedResult] = await Promise.all([
+    publishAgentWebhookDeliveries(deliveryIds).catch((error) => {
+      console.error('[comment-reaction] agent webhook publish failed', error);
+    }),
+    mapReactionWriteResult(result, (agentIds) =>
+      loadVisibleReactionAgents(agentIds, userId, target.projectId)
+    ),
+  ]);
+  return mappedResult;
 }
 
 async function notifyReaction(
@@ -83,26 +86,29 @@ async function notifyReaction(
   ];
   if (result.changed && active && target.creatorId && target.creatorId !== userId) {
     sideEffects.push((async () => {
-      await checkReminderAndCreateNotification(
-        target.creatorId!,
-        target.projectId,
-        target.taskId,
-        {
-          commentId: target.commentId,
-          taskId: target.taskId,
-          reactionId: result.reaction?.id,
-          userId: target.creatorId!,
-          type: 'Reacted',
-          projectId: target.projectId,
-          fromUserId: userId,
-          ...(agentId ? { fromAgentId: agentId } : {}),
-        }
-      );
-      const devices = await prisma.subscribedDevices.findMany({
-        relationLoadStrategy: "join",
-        where: { userId: target.creatorId! },
-        include: { user: true },
-      });
+      const [, devices] = await Promise.all([
+        checkReminderAndCreateNotification(
+          target.creatorId!,
+          target.projectId,
+          target.taskId,
+          {
+            commentId: target.commentId,
+            taskId: target.taskId,
+            reactionId: result.reaction?.id,
+            userId: target.creatorId!,
+            type: 'Reacted',
+            projectId: target.projectId,
+            fromUserId: userId,
+            ...(agentId ? { fromAgentId: agentId } : {}),
+          }
+        ),
+        prisma.subscribedDevices.findMany({
+          relationLoadStrategy: "join",
+          where: { userId: target.creatorId! },
+          include: { user: true },
+        }),
+      ]);
+      if (devices.length === 0) return;
       await sendDataNewCommentFCM({
         type: 'newComment',
         notificationTitle: `Reacted ${emoji} on your comment`,

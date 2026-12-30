@@ -155,8 +155,12 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ com
     }
 
     const comment = await prisma.comment.findUnique({
+      relationLoadStrategy: 'join',
       where: { id: commentId, task: { project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope) } },
-      include: {
+      select: {
+        id: true,
+        creatorId: true,
+        text: true,
         task: {
           select: {
             id: true,
@@ -164,7 +168,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ com
             project: {
               select: {
                 ownerId: true,
-                members: { select: { userId: true } }
+                members: { where: { userId: user.id }, select: { userId: true }, take: 1 }
               }
             }
           }
@@ -344,16 +348,8 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ com
       agentId: ctx.agentId, teamScope: ctx.teamScope,
     })
 
-    await persistUrlsForComment(
-      sanitizedText,
-      comment.task.id,
-      commentId,
-      'PUT',
-      [],
-      { userId: user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }
-    )
-
-    const commentWithAgent = await prisma.comment.findUnique({
+    const commentWithAgentPromise = prisma.comment.findUnique({
+      relationLoadStrategy: 'join',
       where: { id: commentId, task: { project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope) } },
       select: {
         agentDisplayName: true,
@@ -362,17 +358,28 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ com
         },
       },
     })
+    const [, commentWithAgent, editorAgents] = await Promise.all([
+      persistUrlsForComment(
+        sanitizedText,
+        comment.task.id,
+        commentId,
+        'PUT',
+        [],
+        { userId: user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }
+      ),
+      commentWithAgentPromise,
+      loadVisibleReactionAgents(
+        updatedComment.editedByAgentId ? [updatedComment.editedByAgentId] : [],
+        user.id,
+        comment.task.projectId
+      ),
+    ])
     const agent = mapVisibleMcpAgent(
       commentWithAgent?.agent,
       user.id,
       comment.task.projectId
     )
 
-    const editorAgents = await loadVisibleReactionAgents(
-      updatedComment.editedByAgentId ? [updatedComment.editedByAgentId] : [],
-      user.id,
-      comment.task.projectId
-    )
     const response: UpdateCommentResponse = {
       success: true,
       comment: {
@@ -443,8 +450,11 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ co
     }
 
     const comment = await prisma.comment.findUnique({
+      relationLoadStrategy: 'join',
       where: { id: commentId, task: { project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope) } },
-      include: {
+      select: {
+        id: true,
+        creatorId: true,
         task: {
           select: {
             id: true,
@@ -452,7 +462,7 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ co
             project: {
               select: {
                 ownerId: true,
-                members: { select: { userId: true } }
+                members: { where: { userId: user.id }, select: { userId: true }, take: 1 }
               }
             }
           }
