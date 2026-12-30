@@ -4,7 +4,7 @@ import type { persistComment } from './persistComment';
 
 export type CommentFanoutContext = CreateCommentParams & {
   dependencies: CommentDependencies;
-  task: Prisma.TaskGetPayload<{ include: { project: { include: { team: true; owner: { include: { devices: true } } } } } }>;
+  task: Prisma.TaskGetPayload<{ omit: { description: true; descriptionJson: true }; include: { project: { include: { team: true; owner: { include: { devices: true } } } } } }>;
   creatorIdNum: number;
   hyperAiId: number;
   transactionResult: Awaited<ReturnType<typeof persistComment>>;
