@@ -53,7 +53,7 @@ function harness({ fallback = false } = {}) {
           fromUser: { displayName: "Alice" }, fromAgent: null, comment: { text: body.commentText },
         }];
       },
-      count: async () => 0,
+      findFirst: async () => null,
     },
   };
   const mocks = {

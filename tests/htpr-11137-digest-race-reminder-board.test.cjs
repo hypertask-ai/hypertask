@@ -60,7 +60,7 @@ function digestHarness(t, { flag = true } = {}) {
         await once("afterRead");
         return found;
       },
-      count: async ({ where }) => rows.filter((row) => row.createdAt > where.createdAt.gt).length,
+      findFirst: async ({ where }) => rows.find((row) => row.createdAt > where.createdAt.gt) ?? null,
     },
   };
   const stubs = {

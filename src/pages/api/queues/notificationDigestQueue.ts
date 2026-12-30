@@ -59,27 +59,33 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         .json({ ok: true, sent: false, reason: "access revoked" });
     }
 
-    if (await isTaskProjectMuted(userId, taskId)) {
+    const [muted, blocked, watermark] = await Promise.all([
+      isTaskProjectMuted(userId, taskId),
+      accountNotificationsBlocked(userId as UserId),
+      getLastDigestedAt(userId, taskId),
+    ]);
+
+    if (muted) {
       if (!releaseFirst) await clearDigestWindow(userId, taskId);
       return res
         .status(200)
         .json({ ok: true, sent: false, reason: "board muted" });
     }
 
-    if (await accountNotificationsBlocked(userId as UserId)) {
+    if (blocked) {
       if (!releaseFirst) await clearDigestWindow(userId, taskId);
       return res
         .status(200)
         .json({ ok: true, sent: false, reason: "unverified account" });
     }
 
-    const watermark = await getLastDigestedAt(userId, taskId);
     const jobSince = new Date(since);
     const effectiveSince =
       watermark && watermark > jobSince ? watermark : jobSince;
 
     const [recipient, task, notifications] = await Promise.all([
       prisma.user.findUnique({
+        relationLoadStrategy: "join",
         where: { id: userId },
         select: {
           email: true,
@@ -98,6 +104,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         select: { title: true, projectId: true, uniqueIndex: true },
       }),
       prisma.notification.findMany({
+        relationLoadStrategy: "join",
         where: {
           userId,
           taskId,
@@ -118,11 +125,12 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     ]);
 
     if (notifications.length === 0) {
-      const everExisted = await prisma.notification.count({
+      const everExisted = Boolean(await prisma.notification.findFirst({
         where: { userId, taskId, createdAt: { gt: releaseFirst ? jobSince : effectiveSince } },
-      });
+        select: { id: true },
+      }));
 
-      if (everExisted > 0) {
+      if (everExisted) {
         if (!releaseFirst) await clearDigestWindow(userId, taskId);
         return res
           .status(200)
