@@ -127,6 +127,13 @@ function receiptRow(proposal: SettingProposal, operation: TeamOperation) {
   return { id: operation.id, userId: proposal.userId, proposalId: proposal.id, action: operation.action };
 }
 
+function recordTeamOperation(tx: Prisma.TransactionClient, proposal: SettingProposal, teamId: TeamId, operation: TeamOperation, from: SettingValue, to: SettingValue) {
+  return Promise.all([
+    tx.aiSettingOperation.create({ data: receiptRow(proposal, operation) }),
+    tx.logs.create({ data: auditRow(proposal, teamId, operation, from, to) }),
+  ]);
+}
+
 export async function applyTeamSettingChange(proposal: SettingProposal & { change: TeamSettingChange }, scope: SettingsScope, undo: boolean, operation: TeamOperation) {
   const team = await openTeam(proposal.userId as UserId, scope, proposal.change);
   const grant = proposal.teamGrant;
@@ -138,7 +145,7 @@ export async function applyTeamSettingChange(proposal: SettingProposal & { chang
   const change = proposal.change;
   if (change.kind === "team-member") {
     if (undo) throw new Error("A removed member cannot be restored here. Invite them again from Settings, Members.");
-    const result = await leaveTeam(team.id, change.targetUserId, proposal.userId, async (tx) => [await tx.aiSettingOperation.create({ data: receiptRow(proposal, operation) }), await tx.logs.create({ data: auditRow(proposal, team.id as TeamId, operation, from, to) })]);
+    const result = await leaveTeam(team.id, change.targetUserId, proposal.userId, async (tx) => recordTeamOperation(tx, proposal, team.id as TeamId, operation, from, to));
     if (result.status !== 200) throw new Error((result.json as { message?: string }).message ?? "Could not remove the team member.");
     return;
   }
@@ -150,10 +157,20 @@ export async function applyTeamSettingChange(proposal: SettingProposal & { chang
   }
   const projectId = await prisma.$transaction(async (tx) => {
     const labelWhere = { id: change.labelId, projectId: scope.projectId, value: String(from), project: { teamId: team.id, ...boardAccessWhere(proposal.userId as UserId) } };
-    const label = from === NO_LABEL ? null : await tx.label.findFirst({ where: labelWhere, select: { id: true, projectId: true } });
-    if (from !== NO_LABEL && !label) throw new Error("This label changed since the preview. Ask for a fresh proposal.");
-    const boardId = label?.projectId ?? (await teamBoard(proposal.userId as UserId, team.id as TeamId, scope.projectId as ProjectId | undefined)).id;
-    if (to !== NO_LABEL && await tx.label.findFirst({ where: { projectId: boardId, value: String(to) }, select: { id: true } })) {
+    const readBoardId = async () => (await teamBoard(proposal.userId as UserId, team.id as TeamId, scope.projectId as ProjectId | undefined)).id;
+    const readTarget = async () => {
+      if (from === NO_LABEL) return { label: null, boardId: await readBoardId() };
+      const label = await tx.label.findFirst({ where: labelWhere, select: { id: true, projectId: true } });
+      if (!label) throw new Error("This label changed since the preview. Ask for a fresh proposal.");
+      return { label, boardId: label.projectId ?? await readBoardId() };
+    };
+    const readDuplicate = async (projectId: typeof scope.projectId) => to !== NO_LABEL && projectId
+      ? tx.label.findFirst({ where: { projectId, value: String(to) }, select: { id: true } })
+      : null;
+    const [targetResult, duplicateResult] = await Promise.allSettled([readTarget(), readDuplicate(scope.projectId)]);
+    const { label, boardId } = settledValue(targetResult);
+    const duplicate = scope.projectId === boardId ? settledValue(duplicateResult) : await readDuplicate(boardId);
+    if (duplicate) {
       throw new Error("A label with that name already exists on this board.");
     }
     if (!label) {
@@ -164,8 +181,7 @@ export async function applyTeamSettingChange(proposal: SettingProposal & { chang
     } else {
       await tx.label.update({ where: { id: label.id }, data: { value: String(to) } });
     }
-    await tx.aiSettingOperation.create({ data: receiptRow(proposal, operation) });
-    await tx.logs.create({ data: auditRow(proposal, team.id as TeamId, operation, from, to) });
+    await recordTeamOperation(tx, proposal, team.id as TeamId, operation, from, to);
     return boardId;
   });
   void broadcastBoardChange(projectId as ProjectId, { originUserId: proposal.userId as UserId });
