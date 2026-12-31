@@ -35,9 +35,7 @@ type SummaryRedis = Pick<
   "set" | "get" | "eval"
 >;
 
-type SummaryTask = { id: number; projectId: number; userId: number };
-
-type TeamThread = { matchedTaskIds: number[]; install: { teamId: string } };
+type SummaryTask = Awaited<ReturnType<typeof loadTeamTaskRows>>[number];
 
 export async function GET(request: NextRequest) {
   if (
@@ -118,7 +116,17 @@ export async function GET(request: NextRequest) {
       const { teamId, installedByUserId } = thread.install;
       let teamTasks = tasksByTeam.get(teamId);
       if (!teamTasks) {
-        teamTasks = await loadTeamTasks(teamId, threads);
+        const teamTaskIds = [
+          ...new Set(
+            threads
+              .filter((candidate) => candidate.install.teamId === teamId)
+              .flatMap((candidate) => candidate.matchedTaskIds),
+          ),
+        ];
+        const teamRows = teamTaskIds.length > 0
+          ? await loadTeamTaskRows(teamId as TeamId, teamTaskIds)
+          : [];
+        teamTasks = new Map(teamRows.map((task) => [task.id, task]));
         tasksByTeam.set(teamId, teamTasks);
       }
       const tasks = tasksForThread(thread.matchedTaskIds, teamTasks);
@@ -206,27 +214,15 @@ export async function GET(request: NextRequest) {
   });
 }
 
-async function loadTeamTasks(
-  teamId: string,
-  threads: TeamThread[],
-): Promise<Map<number, SummaryTask>> {
-  const teamTaskIds = [
-    ...new Set(
-      threads
-        .filter((thread) => thread.install.teamId === teamId)
-        .flatMap((thread) => thread.matchedTaskIds),
-    ),
-  ];
-  if (teamTaskIds.length === 0) return new Map();
-  const tasks = await prisma.task.findMany({
+async function loadTeamTaskRows(team: TeamId, ids: number[]) {
+  return prisma.task.findMany({
     where: {
-      id: { in: teamTaskIds },
+      id: { in: ids },
       status: { not: "Deleted" },
-      project: { teamId },
+      project: { teamId: team },
     },
     select: { id: true, projectId: true, userId: true },
   });
-  return new Map(tasks.map((task) => [task.id, task]));
 }
 
 function tasksForThread(
