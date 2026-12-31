@@ -10,6 +10,7 @@ import prisma from "@/lib/prisma";
 import {
   DisplayAvatar,
   MentionPreference,
+  Prisma,
   ScrollSetting,
 } from "@prisma/client";
 import {
@@ -37,7 +38,6 @@ import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-900
 import { isAiThinkingEffort } from "@/lib/aiThinkingPreference";
 import { isAllTasksDateRange } from "@/lib/configs/allTasks.config";
 import type { ISnippet } from "@/lib/snippets";
-import type { Prisma } from "@prisma/client";
 import {
   applyCalendarViewsOperation,
   DEFAULT_CALENDAR_VIEWS,
@@ -51,6 +51,31 @@ export const runtime = "nodejs";
 const MAX_CALENDAR_VIEW_WRITE_ATTEMPTS = 3;
 
 class InvalidCalendarViewsOperationError extends Error {}
+
+const AI_CHAT_UNSET_FILLS: Record<AiChatAutoOpenKey, (value: boolean) => Prisma.Sql> = {
+  aiChatOpenNewTickets: (value) =>
+    Prisma.sql`"aiChatOpenNewTickets" = COALESCE("aiChatOpenNewTickets", ${value}::boolean)`,
+  aiChatOpenTickets: (value) =>
+    Prisma.sql`"aiChatOpenTickets" = COALESCE("aiChatOpenTickets", ${value}::boolean)`,
+  aiChatOpenBoards: (value) =>
+    Prisma.sql`"aiChatOpenBoards" = COALESCE("aiChatOpenBoards", ${value}::boolean)`,
+};
+
+function unsetPreferenceAssignments(
+  boardSortMode: BoardSortMode | undefined,
+  aiChatOpen: Partial<Record<AiChatAutoOpenKey, boolean>>,
+): Prisma.Sql[] | null {
+  const aiChatKeys = AI_CHAT_AUTO_OPEN_KEYS.filter((key) => aiChatOpen[key] !== undefined);
+  if (aiChatKeys.length + (boardSortMode ? 1 : 0) < 2) return null;
+  if (!aiChatKeys.every((key) => Object.hasOwn(AI_CHAT_UNSET_FILLS, key))) return null;
+  const assignments = aiChatKeys.flatMap((key) => {
+    const value = aiChatOpen[key];
+    return value === undefined ? [] : [AI_CHAT_UNSET_FILLS[key](value)];
+  });
+  return boardSortMode
+    ? [Prisma.sql`"boardSortMode" = COALESCE("boardSortMode", ${boardSortMode}::text)`, ...assignments]
+    : assignments;
+}
 
 function settledValue<T>(result: PromiseSettledResult<T>): T {
   if (result.status === "rejected") throw result.reason;
@@ -628,18 +653,27 @@ export async function POST(request: NextRequest) {
       }
       throw new Error("Unable to save calendar views");
     };
-    if (boardSortModeIfUnset) {
-      await prisma.userSetting.updateMany({
-        where: { userId: user.id, boardSortMode: null },
-        data: { boardSortMode: boardSortModeIfUnset },
-      });
-    }
-    for (const key of AI_CHAT_AUTO_OPEN_KEYS) {
-      const value = aiChatOpenIfUnset[key];
-      if (value === undefined) continue;
-      const stillUnset = { userId: user.id, [key]: null } as Prisma.UserSettingWhereInput;
-      const fill = { [key]: value } as Prisma.UserSettingUpdateManyMutationInput;
-      await prisma.userSetting.updateMany({ where: stillUnset, data: fill });
+    const unsetAssignments = typeof prisma.$executeRaw === "function"
+      ? unsetPreferenceAssignments(boardSortModeIfUnset, aiChatOpenIfUnset)
+      : null;
+    if (unsetAssignments) {
+      await prisma.$executeRaw(
+        Prisma.sql`UPDATE "UserSetting" SET ${Prisma.join(unsetAssignments, ", ")} WHERE "userId" = ${user.id}`,
+      );
+    } else {
+      if (boardSortModeIfUnset) {
+        await prisma.userSetting.updateMany({
+          where: { userId: user.id, boardSortMode: null },
+          data: { boardSortMode: boardSortModeIfUnset },
+        });
+      }
+      for (const key of AI_CHAT_AUTO_OPEN_KEYS) {
+        const value = aiChatOpenIfUnset[key];
+        if (value === undefined) continue;
+        const stillUnset = { userId: user.id, [key]: null } as Prisma.UserSettingWhereInput;
+        const fill = { [key]: value } as Prisma.UserSettingUpdateManyMutationInput;
+        await prisma.userSetting.updateMany({ where: stillUnset, data: fill });
+      }
     }
     const result = calendarViewsOperation
       ? await updateWithCalendarOperation()
