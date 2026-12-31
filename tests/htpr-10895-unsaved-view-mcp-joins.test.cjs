@@ -91,6 +91,7 @@ test("assignee persistence joins its relations and still clears the follower", a
 
 function unsavedViewHarness(options) {
   const h = fixture({ owner: true, ...options });
+  h.board.project_view = null;
   const overlap = gate(3);
   const started = new Set();
   const enter = async (name) => {

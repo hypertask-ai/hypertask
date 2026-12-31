@@ -23,6 +23,7 @@ const setup = (flagOn, draftExplicit = true) => {
     defaultView: { board_subtask_setting: "None", board_columns_view: body.board_columns_view },
     draft: { board_subtask_explicit: draftExplicit, board_subtask_setting: "None" },
   });
+  h.board.project_view = null;
   h.uv.appliedView = null;
   h.uv.appliedViewId = null;
   h.mocks["@/lib/savedViews/boardDefaultSubtasks"] = { boardDefaultShowsSubtasks: async () => flagOn };

@@ -92,7 +92,18 @@ const route = taskWriteRoute({
           },
         ],
       },
-      include: { section: true },
+      include: {
+        section: true,
+        project_view: {
+          include: {
+            default_view: true,
+            user_project_views: {
+              where: { userId },
+              include: { appliedView: true, unsavedView: true },
+            },
+          },
+        },
+      },
     });
     if (!project) {
       return viewWriteJson({ message: "Board access required" }, 403);
@@ -116,7 +127,8 @@ const route = taskWriteRoute({
       board_layout: null,
     };
     try {
-      const loadedProjectView = await prisma.project_View.upsert({
+      const joinedUserProjectViews = project.project_view?.user_project_views;
+      const loadedProjectView = project.project_view ?? await prisma.project_View.upsert({
         relationLoadStrategy: "join",
         create: {
           projectId,
@@ -136,7 +148,7 @@ const route = taskWriteRoute({
       );
 
       const [loadedUserProjectView, boardDefaultOn, fetchedBaseView] = await Promise.all([
-        prisma.user_Project_View.findUnique({
+        Array.isArray(joinedUserProjectViews) ? joinedUserProjectViews[0] ?? null : prisma.user_Project_View.findUnique({
           relationLoadStrategy: "join",
           where: {
             user_project: {
