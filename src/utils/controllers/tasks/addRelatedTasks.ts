@@ -48,7 +48,17 @@ export const addRelatedTasks = async (relations: any, userId: number, agentId?: 
     const accessibleProjectIds = accessibleProjects.map(({ id }) => id);
     const accessibleProjectIdSet = new Set(accessibleProjectIds);
 
-    const currentTask = await prisma.task.findFirst({
+    const targetPairs: { projectId: number; uniqueIndex: number }[] =
+      relatedTasks && relatedTasks.length > 0
+        ? relatedTasks
+            .map((related: any) => ({
+              projectId: parseInt(related.projectId),
+              uniqueIndex: parseInt(related.uniqueIndex),
+            }))
+            .filter(({ projectId }: { projectId: number }) => accessibleProjectIdSet.has(projectId))
+        : [];
+
+    const currentTaskPromise = prisma.task.findFirst({
       where: {
         id: parseInt(relations.currentTaskId),
         projectId: { in: accessibleProjectIds },
@@ -66,22 +76,8 @@ export const addRelatedTasks = async (relations: any, userId: number, agentId?: 
       relationLoadStrategy: "join",
     });
 
-    if (!currentTask)
-      return {
-        status: 403,
-        json: { message: "Forbidden" },
-      };
-    const relationAdded = [];
-    if (relatedTasks && relatedTasks.length > 0) {
-      const targetPairs: { projectId: number; uniqueIndex: number }[] = relatedTasks
-        .map((related: any) => ({
-          projectId: parseInt(related.projectId),
-          uniqueIndex: parseInt(related.uniqueIndex),
-        }))
-        .filter(({ projectId }: { projectId: number }) => accessibleProjectIdSet.has(projectId));
-      const targetTasksByKey = new Map<string, { id: number; title: string }>();
-      if (targetPairs.length > 0) {
-        const targetTasks = await prisma.task.findMany({
+    const targetTasksPromise = targetPairs.length > 0
+      ? prisma.task.findMany({
           where: {
             OR: targetPairs,
             ...(teamScope == null ? {} : { project: getProjectWhere(userId, agentId, teamScope) }),
@@ -92,10 +88,26 @@ export const addRelatedTasks = async (relations: any, userId: number, agentId?: 
             projectId: true,
             uniqueIndex: true,
           },
-        });
-        for (const { id, title, projectId, uniqueIndex } of targetTasks) {
-          targetTasksByKey.set(`${projectId}:${uniqueIndex}`, { id, title });
-        }
+        })
+      : Promise.resolve([]);
+
+    const [currentTaskResult, targetTasksResult] = await Promise.allSettled([
+      currentTaskPromise,
+      targetTasksPromise,
+    ]);
+    if (currentTaskResult.status === "rejected") throw currentTaskResult.reason;
+    const currentTask = currentTaskResult.value;
+    if (!currentTask)
+      return {
+        status: 403,
+        json: { message: "Forbidden" },
+      };
+    if (targetTasksResult.status === "rejected") throw targetTasksResult.reason;
+    const relationAdded = [];
+    if (relatedTasks && relatedTasks.length > 0) {
+      const targetTasksByKey = new Map<string, { id: number; title: string }>();
+      for (const { id, title, projectId, uniqueIndex } of targetTasksResult.value) {
+        targetTasksByKey.set(`${projectId}:${uniqueIndex}`, { id, title });
       }
       const excludedIds = new Set<number>([
         currentTask.id,
