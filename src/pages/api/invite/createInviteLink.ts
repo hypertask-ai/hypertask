@@ -75,6 +75,7 @@ export const addMemberController = async (
   if ((await unverifiedEmailAccount(userId as UserId)) !== "allowed") return { status: 403, json: { message: "Please confirm your email before inviting people." } };
   try {
     const currentProject = await prisma.project.findFirst({
+      relationLoadStrategy: "join",
       where: {
         id: projectId,
         status: "Normal",
@@ -145,6 +146,7 @@ async function sendInviteToNonMember(
 ) {
   console.log("User isn't in the team, sending invite to join team");
   const createInvite = (database: Pick<Prisma.TransactionClient, "invite">) => database.invite.create({
+    relationLoadStrategy: "join",
     data: {
       userId,
       projectId,
@@ -247,19 +249,21 @@ export const createNotification = async (
   await logPersonal(invitedUser?.id ?? null, "createNotification invitedUser", { userId: invitedUser?.id ?? null, email: invitedUser?.email ?? null, }, invitedUser);
   if (!invitedUser) return false;
 
-  const notification = await prisma.notification.create({
-    data: {
-      type: "Invited",
-      fromUserId: fromUserId,
-      userId: invitedUser.id,
-      projectId,
-      taskId: null,
-    },
-  });
+  const inviterRow = createUserNotificationInvite(fromUserId);
+  const [notification, userIdBy, userIdTo] = await Promise.all([
+    prisma.notification.create({
+      data: {
+        type: "Invited",
+        fromUserId: fromUserId,
+        userId: invitedUser.id,
+        projectId,
+        taskId: null,
+      },
+    }),
+    inviterRow,
+    invitedUser.id === fromUserId ? inviterRow : createUserNotificationInvite(invitedUser.id),
+  ]);
   console.log("🚀 ~ createNotification ~ notification:", notification);
-
-  const userIdBy = await createUserNotificationInvite(fromUserId);
-  const userIdTo = await createUserNotificationInvite(invitedUser.id);
 
   const notification_invite = await prisma.notification_Invite.create({
     data: {
@@ -285,7 +289,7 @@ export const createNotification = async (
 const createUserNotificationInvite = async (userId: number) => {
   const check = await prisma.user_Notification_Invites.findFirst({
     where: { userId: userId },
-    include: { notificationInviteBy: true, notificationInviteTo: true },
+    select: { id: true },
   });
   if (check) return check.id;
   const user_notification_invites =
@@ -293,6 +297,7 @@ const createUserNotificationInvite = async (userId: number) => {
       data: {
         userId,
       },
+      select: { id: true },
     });
   console.log(
     "🚀 ~ createUserNotificationInvite ~ user_notification_invites:",
@@ -307,11 +312,12 @@ const sendInviteToAlreadyExistingMember = async (
   inviterUserId: number,
   actingAgentId?: string | null,
 ) => {
-  const user = await prisma.user.findFirst({ where: { email } });
+  const user = await prisma.user.findFirst({ where: { email }, select: { id: true } });
   if (user) {
     const { member, analyticsKey } = await prisma.$transaction(async (tx) => {
       await assertAgentBoardInviteScope(tx.member, projectId as ProjectId, inviterUserId as UserId, actingAgentId as AgentId | null | undefined);
       const member = await tx.member.create({
+        relationLoadStrategy: "join",
         data: {
           userId: user.id,
           projectId: projectId,
@@ -330,6 +336,7 @@ const sendInviteToAlreadyExistingMember = async (
 
 const checkTeamMemberEmails = async (teamId: string) => {
   const team = await prisma.team.findFirst({
+    relationLoadStrategy: "join",
     where: {
       id: teamId,
     },
@@ -340,9 +347,7 @@ const checkTeamMemberEmails = async (teamId: string) => {
         },
       },
       members: {
-        include: {
-          user: true,
-        },
+        select: { user: { select: { email: true } } },
       },
     },
   });
@@ -375,15 +380,18 @@ const invitedAndExistingEmails = async ({
   emails,
   currentProject,
 }: IInvitedAndExistingEmails) => {
-  const invitesForCurrentProj = await prisma.invite.findMany({
-    where: {
-      projectId: projectId,
-      expired: false,
-    },
-    select: {
-      emails: true,
-    },
-  });
+  const [invitesForCurrentProj, teamMemberEmails] = await Promise.all([
+    prisma.invite.findMany({
+      where: {
+        projectId: projectId,
+        expired: false,
+      },
+      select: {
+        emails: true,
+      },
+    }),
+    checkTeamMemberEmails(currentProject.teamId!),
+  ]);
   console.log(
     "🚀 ~ file: createInviteLink.ts:42 ~ consthandler:NextApiHandler= ~ invitesForCurrentProj:",
     invitesForCurrentProj,
@@ -399,7 +407,6 @@ const invitedAndExistingEmails = async ({
   const emailExists = currentProject?.members.some((member: IMember) =>
     emails.includes(member?.user.email!),
   );
-  const teamMemberEmails = await checkTeamMemberEmails(currentProject.teamId!);
   console.log("---- Current Team has the following emails: ", teamMemberEmails);
   return {
     teamMemberEmails,
