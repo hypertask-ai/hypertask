@@ -50,12 +50,18 @@ else if (method==="PUT"){
       }) 
     }
 
-    const existingUrls = await db.url.findMany({
-      where: {
-        TaskId: taskId,
-        commentId:null
-      },
-    });
+    const [existingUrls, description] = await Promise.all([
+      db.url.findMany({
+        where: {
+          TaskId: taskId,
+          commentId:null
+        },
+      }),
+      db.description.findFirst({
+        where: { taskId },
+        select: { id: true },
+      }),
+    ]);
 
     for (const existingUrl of existingUrls) {
       const matchedUrlData = urlsToAdd.find(
@@ -99,12 +105,6 @@ else if (method==="PUT"){
         TaskId: taskId,
       }));
 
-    const description = await db.description.findFirst({
-      where:{
-        taskId:taskId
-      }
-    })
-
     const existingAttachments = description
       ? await db.attachment.findMany({
           where: { descriptionId: description.id },
@@ -129,36 +129,30 @@ else if (method==="PUT"){
         where: { id: { in: replaceableAttachmentIds } },
       });
     }
-    for (const url of urlsToAdd){
-
-    if (url.Attachment&&description&&!preservedSources.has(url.urlString)){
-      const attachment_ = await db.attachment.create({
-        data: {
-          fileType: url.attachmentType??"",
-          fileSource: url.urlString,
-          fileName: url.title ?? "",
-          fileSize: measuredSizeString(measuredSizes.get(url.urlString) ?? url.fileSize),
-          descriptionId: description.id,
-          taskId:taskId,
-        }
-
-      });
-      console.log("🚀 ~ file: addIntoTaskDesc.ts:134 ~ addIntoTaskDesc ~ attachment_:", attachment_)
-
+    const attachmentsToCreate = description
+      ? urlsToAdd
+          .filter((url) => url.Attachment && !preservedSources.has(url.urlString))
+          .map((url) => ({
+            fileType: url.attachmentType ?? "",
+            fileSource: url.urlString,
+            fileName: url.title ?? "",
+            fileSize: measuredSizeString(measuredSizes.get(url.urlString) ?? url.fileSize),
+            descriptionId: description.id,
+            taskId,
+          }))
+      : [];
+    if (attachmentsToCreate.length > 0) {
+      await db.attachment.createMany({ data: attachmentsToCreate });
     }
-    }
-    for (const newUrl of newUrlsToAdd){
-      
-
-      const urlRecords = await db.url.create({
-        data: {
-          urlString:newUrl.urlString??"",
+    if (newUrlsToAdd.length > 0) {
+      await db.url.createMany({
+        data: newUrlsToAdd.map((newUrl) => ({
+          urlString: newUrl.urlString ?? "",
           TaskId: taskId,
-          title:newUrl.title,
-          Attachment:newUrl.Attachment?true:false
-        }
+          title: newUrl.title,
+          Attachment: Boolean(newUrl.Attachment),
+        })),
       });
-      console.log("🚀 ~ file: addIntoTaskDesc.ts:145 ~ addIntoTaskDesc ~ urlRecords:", urlRecords)
     }
 
     return({
