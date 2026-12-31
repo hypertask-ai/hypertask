@@ -490,7 +490,7 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
           }
           const [, reopenSection] = await Promise.all([
             writeComment(),
-            reopened && tx.task?.update ? resolveReopenSection(tx, ticket.projectId ?? PROJECT_ID) : Promise.resolve(null),
+            reopened && typeof tx.task?.update === 'function' ? resolveReopenSection(tx, ticket.projectId ?? PROJECT_ID) : Promise.resolve(null),
           ])
           if (reopenSection) {
             await tx.task.update({
