@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { setTimeout: delay } = require("node:timers/promises");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const OWNER = 6;
 const receipt = { id: "op-1", userId: OWNER, proposalId: "p-1", action: "apply" };
@@ -35,7 +36,7 @@ function harness({ row = section, view = {}, viewCount = 1, sectionCount = 1, ke
   const { applyTeamArea } = loadModule("src/lib/ai/settings/teamAreas.ts", {
     "@prisma/client": { LogType: { Team: "Team" }, Status: { Normal: "Normal" }, Prisma: {} },
     "@/lib/prisma": { default: { ...tx, $transaction: (write) => write(tx) } },
-    "@/lib/flags": { isFeatureEnabled: async () => true },
+    "@/lib/flags": stubFlags({ "htpr-9282-team-settings-chat": true }),
     "@/lib/aiProviders": {
       AI_PROVIDERS: [], getAiProviderByByokKey: () => ({ key: "openai" }), isAiProviderKey: () => true, isByokProviderKey: () => true,
       isGdprSafeModeEnabled: () => false, resolveTeamProviderEnabled: (settings, key) => settings[key] !== false,
