@@ -49,6 +49,7 @@ function setFigmaOperation(
     where: { userId },
     create: { userId, operationId, pendingUntil },
     update: { operationId, pendingUntil },
+    select: { userId: true },
   });
 }
 
@@ -123,6 +124,7 @@ export async function connectFigmaUser(
         await tx.figmaConnectionOperation.update({
           where: { userId },
           data: { pendingUntil: null },
+          select: { userId: true },
         });
         return connection;
       }),
@@ -284,6 +286,7 @@ export async function getFigmaAccessToken(
           await tx.figmaConnectionOperation.update({
             where: { userId },
             data: { pendingUntil: null },
+            select: { userId: true },
           });
           return true;
         }),
@@ -335,10 +338,15 @@ export async function getFigmaAccessToken(
             : null;
         }
 
-        await tx.figmaConnection.update({ where: { userId }, data });
+        await tx.figmaConnection.update({
+          where: { userId },
+          data,
+          select: { userId: true },
+        });
         await tx.figmaConnectionOperation.update({
           where: { userId },
           data: { pendingUntil: null },
+          select: { userId: true },
         });
         return refreshed.accessToken;
       }),
