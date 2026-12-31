@@ -39,7 +39,8 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
             (async () => prisma.user.findUnique({
                 where: {
                     id: userId
-                }
+                },
+                select: { email: true }
             }))(),
             (async () => prisma.project.findFirst({
                 relationLoadStrategy: "join",
@@ -134,7 +135,8 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                             userId:userId,
                             teamId:project.team?.id,
                             status:"Accepted",
-                        }
+                        },
+                        select: { id: true }
                     }))(),
                     ownsTheTeamLookup,
                     (async () => isFeatureEnabled(HTPR_10125_ATOMIC_BOARD_JOIN_FLAG, (await ownsTheTeamLookup)?.googleAccount?.userId ?? project.ownerId))(),
@@ -236,6 +238,7 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                             });
 
                             const createdMember = await tx.member.create({
+                                relationLoadStrategy: "join",
                                 data: { userId, projectId },
                                 include: {
                                     user: true,
@@ -369,7 +372,8 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                             projectId,
                             userId,
                             agentId: null
-                        }
+                        },
+                        select: { id: true }
                     }))(),
                     (async () => prisma.project.findMany({
                         where:{
@@ -381,7 +385,8 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                                     ownerId:userId
                                 }
                             ]
-                        }
+                        },
+                        select: { id: true }
                     }))(),
                     ])
                     const alreadyMember = settledValue(alreadyMemberResult);
@@ -406,28 +411,22 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                             
                           });
                         assertHeld();
-                        await prisma.notification.updateMany({
-                            where:{
-                                notification_invite:{
-                                    inviteId:fetchedInvite?.id
-                                },
-                            
-                            },
-                            data:{seen:true}
-                        })
-
-                        const doubleCheck = await prisma.member.findFirst({
-                            where:{
-                                projectId,
-                                userId,
-                                agentId: null
-                            }
-                            })
+                        const [, doubleCheck] = await Promise.all([
+                            prisma.notification.updateMany({
+                                where: { notification_invite: { inviteId: fetchedInvite?.id } },
+                                data: { seen: true }
+                            }),
+                            prisma.member.findFirst({
+                                where: { projectId, userId, agentId: null },
+                                select: { id: true }
+                            }),
+                        ])
                         if (!doubleCheck){
                             assertHeld();
                             const joined = await prisma.$transaction(async (tx) => {
                                 assertHeld();
                                 const member = await tx.member.create({
+                                    relationLoadStrategy: "join",
                                     data: {
                                         userId: userId,
                                         projectId: projectId
