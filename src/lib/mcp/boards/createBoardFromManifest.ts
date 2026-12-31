@@ -79,15 +79,24 @@ export interface CreateBoardFromManifestResult {
   tasks: CreateBoardTaskResult[]
 }
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === 'rejected') throw result.reason
+  return result.value
+}
+
 async function compensateFailedBoard(projectId: ProjectId): Promise<void> {
-  await prisma.task.updateMany({
-    where: { projectId },
-    data: { status: 'Deleted' }
-  })
-  await prisma.project.update({
-    where: { id: projectId },
-    data: { status: Status.Deleted }
-  })
+  const [tasksResult, projectResult] = await Promise.allSettled([
+    (async () => prisma.task.updateMany({
+      where: { projectId },
+      data: { status: 'Deleted' }
+    }))(),
+    (async () => prisma.project.update({
+      where: { id: projectId },
+      data: { status: Status.Deleted }
+    }))()
+  ])
+  settledValue(tasksResult)
+  settledValue(projectResult)
 }
 
 export async function createBoardFromManifest(
@@ -171,23 +180,15 @@ export async function createBoardFromManifest(
       return sec.id as SectionId
     })
 
-    const labelsOut: CreateBoardLabelResult[] = []
     const nameToLabelId = new Map<string, string>()
-
-    for (const lb of manifest.labels) {
-      const created = await prisma.label.create({
-        data: {
-          value: lb.name,
-          projectId
-        }
-      })
+    const labelResults = await Promise.allSettled(manifest.labels.map((lb) =>
+      (async () => prisma.label.create({ data: { value: lb.name, projectId } }))()
+    ))
+    const labelsOut: CreateBoardLabelResult[] = manifest.labels.map((lb, index) => {
+      const created = settledValue(labelResults[index])
       nameToLabelId.set(lb.name, created.id)
-      labelsOut.push({
-        id: created.id,
-        name: lb.name,
-        color: lb.color
-      })
-    }
+      return { id: created.id, name: lb.name, color: lb.color }
+    })
 
     const tasksOut: CreateBoardTaskResult[] = []
 
@@ -326,15 +327,21 @@ async function createManifestBoardAtomically(
       ...(creation.agentId ? { members: { create: { userId, agentId: creation.agentId, status: 'Accepted' } } } : {}),
     }, context, tx)
     const projectId = project.id as ProjectId
-    const identifier = await updateUniqueIdentifier(teamId, manifest.title, projectId, tx)
-    const sectionRows = await tx.section.findMany({ where: { projectId }, orderBy: { ranking: 'asc' } })
-    const labels: CreateBoardLabelResult[] = []
+    const [identifierResult, sectionsResult, ...labelResults] = await Promise.allSettled([
+      (async () => updateUniqueIdentifier(teamId, manifest.title, projectId, tx))(),
+      (async () => tx.section.findMany({ where: { projectId }, orderBy: { ranking: 'asc' } }))(),
+      ...manifest.labels.map((label) =>
+        (async () => tx.label.create({ data: { projectId, value: label.name } }))()
+      ),
+    ])
+    const identifier = settledValue(identifierResult)
+    const sectionRows = settledValue(sectionsResult)
     const nameToLabelId = new Map<string, string>()
-    for (const label of manifest.labels) {
-      const created = await tx.label.create({ data: { projectId, value: label.name } })
+    const labels: CreateBoardLabelResult[] = manifest.labels.map((label, index) => {
+      const created = settledValue(labelResults[index])
       nameToLabelId.set(label.name, created.id)
-      labels.push({ id: created.id, name: label.name, color: label.color })
-    }
+      return { id: created.id, name: label.name, color: label.color }
+    })
     const tasks: CreateBoardTaskResult[] = []
     const createdTasks: (TaskCreatedGlobally & { priority: Priority | null; estimate: Estimate | null })[] = []
     const analyticsKeys: string[] = []
@@ -375,15 +382,20 @@ async function createManifestBoardAtomically(
         relationLoadStrategy: "join",
         include: { priority: true, estimate: true, project: true, parentTask: true, description_: true },
       })
-      await persistAgentTaskCreatedPending(tx, created.id as TaskId)
+      const [pendingResult, webhookResult, analyticsResult] = await Promise.allSettled([
+        (async () => persistAgentTaskCreatedPending(tx, created.id as TaskId))(),
+        (async () => persistTaskCreatedWebhook(tx, {
+          id: created.id, ticketNumber: created.ticketNumber, projectId,
+          title: created.title, status: 'Normal', dueDate: created.dueDate,
+          startDate: created.startDate, sectionId: section.id as SectionId, section: section.section_title,
+          priority: created.priority,
+        }, userId, creation.agentId ?? null))(),
+        (async () => enqueueTaskCreated(tx, created.id as TaskId, actor, creation.channel))(),
+      ])
+      settledValue(pendingResult)
       createdTasks.push(created as typeof created & { id: TaskId })
-      deliveryIds.push(...await persistTaskCreatedWebhook(tx, {
-        id: created.id, ticketNumber: created.ticketNumber, projectId,
-        title: created.title, status: 'Normal', dueDate: created.dueDate,
-        startDate: created.startDate, sectionId: section.id as SectionId, section: section.section_title,
-        priority: created.priority,
-      }, userId, creation.agentId ?? null))
-      analyticsKeys.push(await enqueueTaskCreated(tx, created.id as TaskId, actor, creation.channel))
+      deliveryIds.push(...settledValue(webhookResult))
+      analyticsKeys.push(settledValue(analyticsResult))
       tasks.push({
         id: created.id, ticketNumber: created.ticketNumber ?? undefined,
         uniqueIndex: index + 1, projectId, title: created.title, sectionId: section.id as SectionId,
@@ -394,17 +406,20 @@ async function createManifestBoardAtomically(
     if (creation.firstTaskPointerIndex != null && !pointer) {
       throw new ServerError('First task pointer is missing from manifest')
     }
-    if (tasks.length > 0 || pointer) {
-      await tx.project.update({
+    const [projectResult, viewResult, boardAnalyticsResult] = await Promise.allSettled([
+      tasks.length > 0 || pointer ? tx.project.update({
         where: { id: projectId },
         data: {
           ...(tasks.length > 0 ? { issuedUniqueIndex: tasks.length } : {}),
           ...(pointer ? { firstTaskPointerTaskId: pointer.id, firstTaskPointerSectionId: pointer.sectionId } : {}),
         },
-      })
-    }
-    await createProjectViewAndCreateDefault({ projectId, userId }, tx)
-    analyticsKeys.push(await enqueueBoardCreated(tx, projectId, creation.method, actor, project.createdAt))
+      }) : undefined,
+      (async () => createProjectViewAndCreateDefault({ projectId, userId }, tx))(),
+      (async () => enqueueBoardCreated(tx, projectId, creation.method, actor, project.createdAt))(),
+    ])
+    settledValue(projectResult)
+    settledValue(viewResult)
+    analyticsKeys.push(settledValue(boardAnalyticsResult))
     const result: CreateBoardFromManifestResult = {
       board: { id: projectId, title: project.title ?? '', name: project.name, status: 'Normal', team_id: teamId, link: { url: buildMcpBoardUrl(projectId), format: 'project' } },
       sections: sectionRows.map((section, index) => ({
