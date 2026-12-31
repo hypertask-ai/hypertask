@@ -173,23 +173,28 @@ async function createTask(
     return errorBlock(error.message);
   }
 
+  const createdTask = result.task;
   const labels = optionalStringArray(params.labels);
-  if (labels.length) await setTaskLabels(result.task.id as TaskId, project.id as ProjectId, labels, actor.user);
-
   const assigneeRef = optionalString(params.assignee);
-  if (assigneeRef) {
-    const assignee = await resolveProjectUser(actor, project.id as ProjectId, assigneeRef);
-    if (!assignee) {
-      return errorBlock(
-        `Task ${result.task.ticketNumber} was created, but assignee "${assigneeRef}" was not found in the project.`,
-      );
-    }
-    await assigneesAssign(activityUser, userIdSchema.parse(assignee.id), result.task.id, undefined, undefined, { intent: "assign" });
+  const [labelsResult, assigneeLookupResult] = await Promise.allSettled([
+    (async () => labels.length ? setTaskLabels(createdTask.id as TaskId, project.id as ProjectId, labels, actor.user) : null)(),
+    (async () => assigneeRef ? resolveProjectUser(actor, project.id as ProjectId, assigneeRef) : null)(),
+  ]);
+  if (labelsResult.status === "rejected") throw labelsResult.reason;
+  if (assigneeLookupResult.status === "rejected") throw assigneeLookupResult.reason;
+  const assignee = assigneeLookupResult.value;
+  if (assigneeRef && !assignee) {
+    return errorBlock(
+      `Task ${createdTask.ticketNumber} was created, but assignee "${assigneeRef}" was not found in the project.`,
+    );
   }
 
-  if (dueDate) {
-    await scheduleDueDateJob({ taskId: result.task.id, projectId: project.id }, dueDate);
-  }
+  const [assignResult, dueDateResult] = await Promise.allSettled([
+    (async () => assignee ? assigneesAssign(activityUser, userIdSchema.parse(assignee.id), createdTask.id, undefined, undefined, { intent: "assign" }) : null)(),
+    (async () => dueDate ? scheduleDueDateJob({ taskId: createdTask.id, projectId: project.id }, dueDate) : null)(),
+  ]);
+  if (assignResult.status === "rejected") throw assignResult.reason;
+  if (dueDateResult.status === "rejected") throw dueDateResult.reason;
   void upsertTaskToTurbopuffer(result.task.id);
   void scheduleTaskSummaryGeneration({ taskId: result.task.id, ownerUserId: actor.user.id });
   void broadcastBoardChange(project.id as ProjectId, { originUserId: actor.user.id as UserId });
@@ -255,10 +260,9 @@ async function searchTasks(
   query: string,
   projectRef?: string,
 ): Promise<SlackBlock[]> {
-  const projects = await listAccessibleProjectIds(actor);
   const project = projectRef ? await resolveProject(actor, projectRef) : null;
   if (projectRef && !project) return errorBlock(`Project "${projectRef}" not found.`);
-  const projectIds = project ? [project.id] : projects;
+  const projectIds = project ? [project.id] : await listAccessibleProjectIds(actor);
   if (!projectIds.length) return [headerBlock(`*Search: "${query}"* (0 found)`), ...taskList([])];
 
   const ids = await turbopufferSearchTaskIds({
@@ -453,11 +457,17 @@ async function updateTask(
     if (response.status !== 200) throw new Error("Task update failed");
   }
 
-  if (priority !== undefined) {
-    await setPriority(task.id, task.projectId, task.sectionId, priority, activityUser);
-  }
+  const archiving = status === "Archive" && status !== task.status;
+  const [priorityResult, dueDateJobResult] = await Promise.allSettled([
+    (async () => priority !== undefined ? setPriority(task.id, task.projectId, task.sectionId, priority, activityUser) : null)(),
+    (async () => {
+      if (archiving || dueDateProvided) await cancelDueDateJob(task.id, task.projectId);
+      if (dueDate) await scheduleDueDateJob({ taskId: task.id, projectId: task.projectId }, dueDate);
+    })(),
+  ]);
+  if (priorityResult.status === "rejected") throw priorityResult.reason;
+  if (dueDateJobResult.status === "rejected") throw dueDateJobResult.reason;
   if (status && status !== task.status) {
-    if (status === "Archive") await cancelDueDateJob(task.id, task.projectId);
     await createArchiveActivity({
       taskId: task.id,
       fromUserId: actor.user.id,
@@ -469,8 +479,6 @@ async function updateTask(
     void sendNotificationForTask(actor.user.id, "TaskArchived", task.id, task.projectId);
   }
   if (dueDateProvided) {
-    await cancelDueDateJob(task.id, task.projectId);
-    if (dueDate) await scheduleDueDateJob({ taskId: task.id, projectId: task.projectId }, dueDate);
     await createTaskDueDateActivity({
       userObj: activityUser,
       taskId: task.id,
