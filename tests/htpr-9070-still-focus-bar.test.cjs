@@ -72,18 +72,22 @@ for (const mobile of [false, true]) {
     assert.ok(still.card.includes("border-l-0"));
   });
 
-  test(`${mobile ? "phone" : "desktop"} the focused card still shows a thin bar drawn over its edge`, () => {
+  test(`${mobile ? "phone" : "desktop"} the focused card shows a wide, high-contrast bar drawn over its edge, blocked or not`, () => {
     const focused = parts(mobile, { active: true }).card;
-    for (const name of [
-      "before:pointer-events-none", "before:absolute", "before:inset-0", "before:rounded-[inherit]",
-      "before:border-l-2", "before:border-selected-item-border",
-    ]) {
-      assert.ok(focused.includes(name), `focused card needs ${name}`);
+    for (const blocked of [false, true]) {
+      const { card } = parts(mobile, { active: true, blocked });
+      for (const name of [
+        "before:pointer-events-none", "before:absolute", "before:inset-0", "before:rounded-[inherit]",
+        "before:border-l-4", "before:border-white-black",
+      ]) {
+        assert.ok(card.includes(name), `focused card needs ${name} when blocked is ${blocked}`);
+      }
+      assert.ok(!card.includes("before:border-[hsl(0_62.8%_30.6%)]"), "focus wins the bar over the blocked color");
     }
     assert.ok(focused.includes("border-white-black"), "the rounded theme still finds the focused card");
     assert.ok(!parts(mobile, { active: false }).card.some(name => name.startsWith("before:")), "idle cards draw no bar");
-    for (const active of [false, true]) {
-      const blocked = parts(mobile, { active, blocked: true }).card;
+    for (const state of [{ active: false }, { active: false, selected: true }, { active: true, selected: true }]) {
+      const blocked = parts(mobile, { ...state, blocked: true }).card;
       assert.ok(blocked.includes("before:border-l-4"));
       assert.ok(blocked.includes("before:border-[hsl(0_62.8%_30.6%)]"));
       assert.ok(blocked.includes("before:absolute"));
@@ -107,8 +111,8 @@ test("the focus bar compiles to a click-through overlay on the card's ::before",
   });
   assert.equal(declarations.get("position"), "absolute");
   assert.equal(declarations.get("pointer-events"), "none");
-  assert.equal(declarations.get("border-left-width"), "2px");
+  assert.equal(declarations.get("border-left-width"), "4px");
   assert.equal(declarations.get("border-radius"), "inherit");
-  assert.match(declarations.get("border-color"), /border-active|selected-item-border/);
+  assert.match(declarations.get("border-color"), /white-black/);
   assert.ok(!declarations.has("transition-property"), "the bar never animates");
 });
