@@ -193,6 +193,7 @@ export function activationHarness() {
     "@/lib/auth/session": { verifySession: () => ({ id: 50 }) },
     "@/lib/auth/sessionRevocation": { isSessionTokenRevoked: async () => false },
     "@/lib/subscription": {},
+    "@/../config/parity/contract.json": { default: { latestCliRelease: { version: "0.2.86" } } },
     "@/lib/configs/general.config": { generalConfig: { hyperAiId: 77 } },
     "@/lib/stripeCustomerName": {},
     "@/lib/onboarding/installCommands": { CLI_INSTALL_COMMAND: "mock-install-command", CLI_LOGIN_COMMAND: "hypertask login", CLI_WINDOWS_NOTE: "mock-windows-note" },
@@ -229,7 +230,7 @@ export function activationHarness() {
       if (key.startsWith("@/")) {
         if (key === "@/utils/controllers/tasks/singleTaskHelpers") return load("src/utils/controllers/tasks/singleTaskHelpers.ts");
         if (key === "@/utils/controllers/tasks/singleTaskFieldHelpers") return load("src/utils/controllers/tasks/singleTaskFieldHelpers.ts");
-        const allowed = ["@/lib/identity", "@/lib/ids", "@/lib/api/refusal", "@/lib/api/problemDetails", "@/lib/mcp/fieldError", "@/lib/api/contracts/sectionWrites", "@/lib/flags/approvalWords", "@/lib/auth/crossTeamContext", "@/lib/mcp/agents/delegatedAccess", "@/lib/mcp/agents/scopes", "@/lib/flags/definitions/", "@/lib/funnelProbe/", "@/lib/analytics/", "@/lib/telemetry/", "@/lib/demo/guest", "@/lib/mcp/clientTelemetry", "@/lib/mcp/oauthTokenContract", "@/lib/mcp/boards/columnRole", "@/lib/mcp/tasks/humanMutationOverride", "@/lib/logging/", "@/lib/text/safeHtmlText"];
+        const allowed = ["@/lib/identity", "@/lib/ids", "@/lib/api/refusal", "@/lib/api/problemDetails", "@/lib/mcp/fieldError", "@/lib/api/contracts/sectionWrites", "@/lib/flags/approvalWords", "@/lib/auth/crossTeamContext", "@/lib/mcp/agents/delegatedAccess", "@/lib/mcp/agents/scopes", "@/lib/flags/definitions/", "@/lib/funnelProbe/", "@/lib/analytics/", "@/lib/telemetry/", "@/lib/demo/guest", "@/lib/mcp/clientTelemetry", "@/lib/mcp/cliVersion", "@/lib/mcp/oauthTokenContract", "@/lib/mcp/boards/columnRole", "@/lib/mcp/tasks/humanMutationOverride", "@/lib/logging/", "@/lib/text/safeHtmlText"];
         if (!allowed.some((prefix) => key.startsWith(prefix))) throw Error(`Unmocked dependency ${key}`);
         const relative = key.slice(2);
         return load(/\.(?:mjs|cjs|json)$/.test(relative) ? `src/${relative}` : `src/${relative}.ts`);

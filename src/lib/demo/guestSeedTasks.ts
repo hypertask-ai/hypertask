@@ -13,12 +13,11 @@ export const GUEST_SEED_TASKS = [
   },
 ] as const;
 
-export const getGuestSeedTasksInProgress = (cliInstallCommandEnabled: boolean) => [
+export const getGuestSeedTasksInProgress = (_cliInstallCommandEnabled = true) => [
   {
     title: "Hypertask CLI",
-    description: cliInstallCommandEnabled
-      ? `<p>Your <strong>coding agents</strong> and terminal can work this board directly with the Hypertask CLI.</p><pre><code>${CLI_INSTALL_COMMAND}</code></pre><p>Then sign in:</p><pre><code>${CLI_LOGIN_COMMAND}</code></pre><p>${CLI_WINDOWS_NOTE}</p><p>Use it to <strong>create and move tasks</strong>, comment, search, and manage boards from scripts and CI.</p><p>See the <a href="https://docs.hypertask.ai/cli/reference/">CLI reference</a> and <a href="https://docs.hypertask.ai">help center</a>.</p>`
-      : '<p>Your <strong>coding agents</strong> and terminal can work this board directly with the Hypertask CLI.</p><pre><code>npm install -g @hypertask/hypertask_cli</code></pre><p>Use it to <strong>create and move tasks</strong>, comment, search, and manage boards from scripts and CI.</p><p>See the <a href="https://docs.hypertask.ai/cli/reference/">CLI reference</a> and <a href="https://docs.hypertask.ai">help center</a>.</p>',
+    description:
+      `<p>Your <strong>coding agents</strong> and terminal can work this board directly with the Hypertask CLI.</p><pre><code>${CLI_INSTALL_COMMAND}</code></pre><p>Then sign in:</p><pre><code>${CLI_LOGIN_COMMAND}</code></pre><p>${CLI_WINDOWS_NOTE}</p><p>Use it to <strong>create and move tasks</strong>, comment, search, and manage boards from scripts and CI.</p><p>See the <a href="https://docs.hypertask.ai/cli/reference/">CLI reference</a> and <a href="https://docs.hypertask.ai">help center</a>.</p>`,
   },
   {
     title: "Hypertask MCP",
@@ -27,7 +26,7 @@ export const getGuestSeedTasksInProgress = (cliInstallCommandEnabled: boolean) =
   },
 ] as const;
 
-export const GUEST_SEED_TASKS_IN_PROGRESS = getGuestSeedTasksInProgress(false);
+export const GUEST_SEED_TASKS_IN_PROGRESS = getGuestSeedTasksInProgress(true);
 
 export const GUEST_SEED_TASK_TITLES: readonly string[] = [
   ...GUEST_SEED_TASKS,
