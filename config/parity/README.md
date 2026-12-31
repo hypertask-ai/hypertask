@@ -23,11 +23,11 @@ An npm package upgrade uses two small merges so an untrusted pull request cannot
 1. Keep the current runner and contract unchanged. Review and pin the next npm version in both workflows. `scripts/parity-cli-version.mjs` lets npm latest equal only the pinned version or its exact next patch, so a patch release does not fail production while this review is open.
 2. Update the runner lock, contract, generated inventory, and report together. Promote the next version to current in the same merge.
 
-No transition is active now: native CLI 2.0.10 (parity binary v0.2.86) is the current version in the runner lock, the contract and both workflows, and npm latest must equal 2.0.10 or its exact next patch.
+No transition is active now: native CLI 2.0.10 (parity binary v0.2.87) is the current version in the runner lock, the contract and both workflows, and npm latest must equal 2.0.10 or its exact next patch.
 
-The browser smoke contract, MCP client eval, and `latestCliRelease.version` pin the newest native release directly: v0.2.86.
+The browser smoke contract, MCP client eval, and `latestCliRelease.version` pin the newest native release directly: v0.2.87.
 
-Both parity jobs execute v0.2.86. Its two new commands, `task follow` and `completion powershell`, are in the live inventory and report.
+Both parity jobs execute v0.2.87. Its two new commands, `task follow` and `completion powershell`, are in the live inventory and report.
 
 `labels update`, `project label update` and the `hypertask_update_label` tool are not shipped yet. They expire on 2027-01-04. The trusted check accepts a later date, at most 30 days ahead, from seven days before expiry, and only when nothing else in the transition changes.
 
