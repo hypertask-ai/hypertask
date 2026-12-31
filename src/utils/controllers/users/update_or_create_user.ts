@@ -96,29 +96,32 @@ const update_or_create_user = async (
         where: {
           userId: exist_user.id,
         },
+        select: { id: true },
       });
-      await prisma.user.update({
-        where: {
-          id: exist_user.id,
-        },
-        data: {
-          accountId: googleAc?.id,
-          displayName: user.displayName,
-        },
-      });
-
-      await updateUserProfilePicture(exist_user.id, user.photoURL, user.displayName);
-
-      if (shouldSkipInteractive && exist_user.UserSetting) {
-        await prisma.userSetting.update({
+      await Promise.all([
+        prisma.user.update({
           where: {
-            id: exist_user.UserSetting.id,
+            id: exist_user.id,
           },
           data: {
-            onboardingTutorialStatus: true,
+            accountId: googleAc?.id,
+            displayName: user.displayName,
           },
-        });
-      }
+          select: { id: true },
+        }),
+        updateUserProfilePicture(exist_user.id, user.photoURL, user.displayName),
+        shouldSkipInteractive && exist_user.UserSetting
+          ? prisma.userSetting.update({
+              where: {
+                id: exist_user.UserSetting.id,
+              },
+              data: {
+                onboardingTutorialStatus: true,
+              },
+              select: { id: true },
+            })
+          : undefined,
+      ]);
 
       const updatedUser = await prisma.user.findFirst({
         relationLoadStrategy: "join",
