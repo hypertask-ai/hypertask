@@ -1,6 +1,6 @@
 import { getMcpSkillContext } from '@/lib/mcp/skills/context'
 import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
-import { agentWritingPolicyEnabled, enforceAgentWriting } from '@/lib/agents/writingEnforcement'
+import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import { isPlanLimitReachedError, planLimitResponse } from '@/lib/planLimits';
 import { IdempotencyAccessError ,
   IdempotencyInProgressError,
@@ -55,11 +55,11 @@ import {
 } from '@/lib/mcp/comments/reactionResponse'
 import { loadVisibleReactionAgents } from '@/lib/mcp/comments/visibleReactionAgents'
 import { overlayDurableAgentDisplayName } from '@/lib/agents/publicAgent'
-import { COMMENT_KINDS, parseCommentKind, routeComment, type CommentKind } from './agentChatterRouting'
+import { ACTIVITY_KIND, COMMENT_POST_KINDS, canPostKind, parseCommentPostKind, routeComment, type CommentPostKind } from './agentChatterRouting'
 import type { AddCommentRequest, AddCommentResponse, McpMentionInput } from './addCommentContract'
 import { refuseCommentFields, refuseReplyTarget } from './addCommentValidation'
 import { errorReply, refuseField, refuseListQuery, refuseNonMembers } from './fieldRefusal'
-import { AGENT_LOG_NOTE, AGENT_LOG_NO_FILES, prepareAgentLogEntry, writeAgentLogEntry, type AgentLogPrincipal } from './agentLog'
+import { ACTIVITY_NEEDS_AGENT, ACTIVITY_NO_FILES, AGENT_LOG_NOTE, AGENT_LOG_NO_TEXT, prepareAgentLogEntry, withActivityLane, writeAgentLogEntry, type AgentLogPrincipal } from './agentLog'
 import {
   assertKnownProjectionFields,
   ListQueryParseError,
@@ -446,12 +446,13 @@ export async function POST(request: NextRequest) {
       return refuseField(false, 400, ['invalid_field', 'has_attachments', 'has_attachments must be a boolean'])
     }
     const dryRun = dry_run ?? false
-    let kind: CommentKind | undefined
+    let kind: CommentPostKind | undefined
     try {
-      kind = parseCommentKind(body.kind)
-    } catch (error) {
-      return refuseField(false, 400, ['invalid_field', 'kind', error instanceof Error ? error.message : 'Invalid kind', COMMENT_KINDS])
+      kind = parseCommentPostKind(body.kind)
+    } catch {
+      return refuseField(false, 400, ['invalid_field', 'kind', `kind must be one of: ${COMMENT_POST_KINDS.join(', ')}`, COMMENT_POST_KINDS])
     }
+    if (!canPostKind(kind, ctx.agentId)) return refuseField(false, 400, ['invalid_field', 'kind', ACTIVITY_NEEDS_AGENT])
     const { dry_run: _dryRun, ...idempotencyBody } = body
 
     const replyRefusal = refuseReplyTarget(body, ctx.agentId)
@@ -571,8 +572,8 @@ export async function POST(request: NextRequest) {
       if (refusal) return refusal
     }
 
-    const writingPolicy = await agentWritingPolicyEnabled(user.id)
-    if (kind && writingPolicy) await enforceAgentWriting(user.id, ctx.agentId, { text: sanitizedText })
+    const routedTo = routeComment(kind)
+    if (routedTo === 'comments') await enforceAgentWriting(user.id, ctx.agentId, { text: sanitizedText })
     const agentLogPrincipal = ctx.agentId
       ? {
           userId: user.id,
@@ -583,29 +584,11 @@ export async function POST(request: NextRequest) {
         }
       : null
     const suppliedAttachment = Boolean(has_attachments) || Boolean(images?.length) || (Array.isArray(body.attachments) && body.attachments.length > 0)
-    if (writingPolicy && ctx.agentId && kind === undefined && suppliedAttachment) {
-      return NextResponse.json(buildFieldError('missing_field', 'kind', AGENT_LOG_NO_FILES), { status: 400 })
-    }
-    const legacyRouting = writingPolicy ? undefined : {
-      flagEnabled: true,
-      replyToCommentId: reply_to_comment_id,
-      replyToInvocationId: reply_to_invocation_id,
-      mentionsPerson: textMentionIds.length > 0 ||
-        (mentions ?? []).some((mention) => typeof mention.user_id === 'number'),
-      hasImages: (images?.length ?? 0) > 0 || /<img\b/i.test(sanitizedText) || hasImageAttachments || has_attachments === true,
-    }
-    const agentLogEntry: AgentLogEntry | null = routeComment({
-      agentId: ctx.agentId,
-      kind,
-      legacy: legacyRouting,
-    }) === 'log' && agentLogPrincipal
+    if (routedTo === 'log' && suppliedAttachment) return refuseField(dryRun, 400, ['invalid_field', 'kind', ACTIVITY_NO_FILES])
+    const agentLogEntry: AgentLogEntry | null = routedTo === 'log' && agentLogPrincipal
       ? await prepareAgentLogEntry(agentLogPrincipal, sanitizedText)
       : null
-    if (writingPolicy && ctx.agentId && kind === undefined && !agentLogEntry) {
-      return refuseField(dryRun, 400, ['missing_field', 'kind', 'Nothing was saved: this post has no text the agent log can hold. Add text, or choose kind (question|qa|done) to post for people.'])
-    }
-    const routedTo = agentLogEntry ? 'log' as const : 'comments' as const
-    const logStatusFlagOn = routedTo === 'log'
+    if (routedTo === 'log' && !agentLogEntry) return refuseField(dryRun, 400, ['missing_field', 'text', AGENT_LOG_NO_TEXT])
     const skillContext = await getMcpSkillContext(ctx, task.projectId, [text])
 
     if (dryRun) {
@@ -656,7 +639,7 @@ export async function POST(request: NextRequest) {
               activity: write.activity,
             }
           }
-          if (writingPolicy) {
+          if (ctx.agentId) {
             const boardMember = await prisma.member.findFirst({
               where: { projectId: taskWithOwner.projectId, agentId: ctx.agentId, status: 'Accepted' },
               select: { id: true },
@@ -671,7 +654,7 @@ export async function POST(request: NextRequest) {
         }
 
         const comment = await createCommentService({
-          kind,
+          kind: kind === ACTIVITY_KIND ? undefined : kind,
           text: sanitizedText,
           creatorId: user.id,
           taskId: task.id,
@@ -759,7 +742,7 @@ export async function POST(request: NextRequest) {
       ctx.teamScope
     )
 
-    const createdStatus = mcpResponse.routedTo === 'log' && logStatusFlagOn ? 202 : 201
+    const createdStatus = mcpResponse.routedTo === 'log' ? 202 : 201
 
     return NextResponse.json({ ...mcpResponse, skill_context: skillContext }, { status: createdStatus })
   } catch (error) {
@@ -767,7 +750,7 @@ export async function POST(request: NextRequest) {
     if (error instanceof AgentLogBoardMemberError) {
       return NextResponse.json({ success: false, error: error.message, code: 'forbidden' }, { status: 403 })
     }
-    if (error instanceof AgentWritingError) return NextResponse.json({ success: false, error: error.message, code: error.code, field: error.field, details: agentWritingDetails(error) }, { status: 400 })
+    if (error instanceof AgentWritingError) return NextResponse.json({ success: false, error: withActivityLane(error.message, error.rule), code: error.code, field: error.field, details: agentWritingDetails(error) }, { status: 400 })
     if (isPlanLimitReachedError(error)) {
       const response = planLimitResponse(error);
       return NextResponse.json(response.body, { status: response.status });

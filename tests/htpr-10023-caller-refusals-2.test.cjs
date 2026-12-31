@@ -27,8 +27,9 @@ test('comment kinds remain optional and reject invalid values with the same mess
     assertInvalid(() => routing.parseCommentKind(kind), refusal.RefusalError,
       'kind must be one of: question, qa, done', 'kind')
   }
-  assert.equal(routing.routeComment({ agentId: 'agent' }), 'log')
-  assert.equal(routing.routeComment({ agentId: 'agent', kind: 'qa' }), 'comments')
+  assert.equal(routing.routeComment(undefined), 'comments')
+  assert.equal(routing.routeComment('qa'), 'comments')
+  assert.equal(routing.routeComment('activity'), 'log')
 })
 
 test('reaction visibility failures preserve the saved reaction without exposing the agent', async () => {

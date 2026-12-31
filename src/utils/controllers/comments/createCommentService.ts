@@ -1,6 +1,5 @@
 import type { Comment } from '@prisma/client'
 import type { AgentId, UserId } from "@/lib/ids";
-import { AgentWritingError } from '@/lib/agents/writing'
 import { agentWritingPolicyEnabled, enforceAgentWriting, peopleCommentWholeCheckEnabled } from '@/lib/agents/writingEnforcement'
 import prisma from "@/lib/prisma";
 import idsToSendNotificationsTo from "@/utils/controllers/notifications/IdsToSendNotificationsTo";
@@ -167,7 +166,6 @@ export async function createCommentService(params: CreateCommentParams) {
       agentWritingPolicyEnabled(creatorId),
     ]);
     if ((!agentRunActivity || checkRunReply) && writingPolicyEnabled) {
-      if (!params.kind && !checkRunReply) throw new AgentWritingError("kind", "Untyped agent notes must use the agent log");
       await enforceAgentWriting(creatorId, agentId, { text });
     }
   }

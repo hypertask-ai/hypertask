@@ -5,6 +5,8 @@ import { MAX_CHECK_TEXT_LENGTH, dropBlockquotes, stripTags } from '@/lib/text/sa
 
 const ROBOT_STATUS = /(^|[\s.])(Next|Helpers|Branch\/PR|Branch|PR|Outputs|Claimed|Claim|Released|Resume|Session|tmux|Worktree|Ledger)\s*:/i
 const BARE_GATE_LABEL = /^\s*(Gate|Gates)\s*:/i
+const RUNNER_CHATTER = /^\s*(?:Claimed\s+(?:[A-Z]{2,6}\d*-\d+\b|(?:again\s+)?(?:by|on)\b.*?\b(?:branch|runner|session|worktree)\b)|(?:Commit(?: SHA)?|Resume (?:command|with)|Hand-?off(?: notes?)?|Session id)\s*:)/i
+const BRANCH_NAME = /\bbranch\s+(?!and\/or\b)[\w.-]+\/[\w./-]+|(?:^|\s)(?:(?:feat|fix|chore|hotfix)\/\w[\w.]*-[\w.-]+|[a-z][a-z-]*\/(?:htpr|yper\d+|hyci|htfe|hefe|inne)-\d+)/i
 const FEEDBACK_TALLY_LINE = /^(?:AI feedback tally|Fingerprint): ai-fb-[0-9a-f]{12}$/
 const BUILD_ID = 'a build or commit id'
 const TECHNICAL_KINDS: Array<[RegExp, string]> = [
@@ -105,7 +107,7 @@ function isStrictSwitchQuestion(line: string): boolean {
   return strictSwitchRequest(line, true) !== null
 }
 
-function lineHit(id: string, line: string, fieldFlagRecord = false): Hit | null {
+function lineHit(id: string, line: string, fieldFlagRecord = false, forPeople = false): Hit | null {
   const flagRecord = fieldFlagRecord || isFlagSwitchChatRecord(line)
   const flagQuestion = isStrictSwitchQuestion(line)
   if (id === 'dashed-code-name' && (flagRecord || flagQuestion)) return null
@@ -113,7 +115,7 @@ function lineHit(id: string, line: string, fieldFlagRecord = false): Hit | null 
   if (id === 'sentence-length' && flagRecord) return null
   const plain = line.replace(/https?:\/\/\S+/g, 'LINK')
   if (id === 'robot-status') {
-    const status = plain.match(ROBOT_STATUS) ?? plain.match(BARE_GATE_LABEL)
+    const status = plain.match(ROBOT_STATUS) ?? plain.match(BARE_GATE_LABEL) ?? (forPeople ? plain.match(RUNNER_CHATTER) ?? plain.match(BRANCH_NAME) : null)
     return status ? { legacy: true, reason: 'Robot status belongs in the agent log', offender: status[0] } : null
   }
   if (id === 'technical-detail') {
@@ -235,7 +237,7 @@ export function assertAgentWriting(
     for (const line of fresh) {
       for (const rule of lineRules) {
         if (!context.houseRules && HOUSE_RULES.has(rule.id)) continue
-        const hit = lineHit(rule.id, line, fieldFlagRecord)
+        const hit = lineHit(rule.id, line, fieldFlagRecord, field === 'text')
         if (hit) fail(field, rule.id, hit)
       }
     }

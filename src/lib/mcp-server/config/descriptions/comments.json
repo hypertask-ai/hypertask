@@ -1,9 +1,9 @@
 {
   "name": "hypertask_comments",
-  "does": "List, add, edit, delete, pin or star ticket comments. An agent comment with no kind is saved to the agent log, not the ticket thread. Files require kind. Use question for decisions, qa for verdicts, or done for summaries. People comments use short plain sentences.",
+  "does": "List, add, edit, delete, pin or star ticket comments, or save private agent activity. A comment is visible to people. kind is optional: question for decisions, qa for verdicts, done for summaries. Agents save claims, branches, progress and handoffs with add and kind activity, which people do not see. People comments use short plain sentences.",
   "use_when": "Discussing a ticket or reading its conversation.",
   "do_not_use_when": "Ticket descriptions or drafts; use hypertask_tasks or hypertask_drafts.",
-  "parameters_and_caveats": "text is HTML unless content_type=markdown. comment_id is required to edit, delete, pin or star. A star is private. A log post answers 202.",
+  "parameters_and_caveats": "text is HTML unless content_type=markdown. comment_id is required to edit, delete, pin or star. A star is private. kind activity takes no files and answers 202.",
   "actions": {
     "list": {
       "tool": "hypertask_get_comments_for_task",

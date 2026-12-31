@@ -66,7 +66,7 @@ test("HTPR-10700: bodies carry the real task, comment and route validator fields
 
   const comment = bodyOf("post", "/api/mcp/comments");
   assert.deepEqual(comment.required, ["text"]);
-  assert.deepEqual(comment.properties.kind.enum, ["question", "qa", "done"]);
+  assert.deepEqual(comment.properties.kind.enum, ["question", "qa", "done", "activity"]);
   assert.equal(bodyOf("patch", "/api/mcp/comments/{comment_id}").properties.comment_id, undefined);
 
   assert.deepEqual(bodyOf("post", "/api/mcp/skills/import").required, ["url", "scope"]);
@@ -104,7 +104,7 @@ test("HTPR-10700: --check fails when a validator changes without regenerating", 
     assert.equal(run("--root", copy, "--check", committed).status, 0);
     const validator = path.join(copy, "src/lib/mcp/registry/comments-create.ts");
     const source = fs.readFileSync(validator, "utf8");
-    const changed = source.replace("z.enum(['question', 'qa', 'done'])", "z.enum(['question', 'qa'])");
+    const changed = source.replace("z.enum(['question', 'qa', 'done', 'activity'])", "z.enum(['question', 'qa'])");
     assert.notEqual(changed, source);
     fs.writeFileSync(validator, changed);
     const after = run("--root", copy, "--check", committed);

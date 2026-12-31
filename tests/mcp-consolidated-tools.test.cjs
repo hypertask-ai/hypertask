@@ -604,7 +604,7 @@ test('legacy and consolidated comment catalogs explain hidden logs and human-fac
     const name = consolidated ? 'hypertask_comments' : 'hypertask_add_comment_to_task'
     let tool = toolNamed(catalog, name)
     if (!consolidated) {
-      assert.match(tool.description, /agent log receipt when an agent omits kind/)
+      assert.match(tool.description, /agent log receipt for kind activity/)
       const described = await rpc(selected, 'tools/call', { name: 'hypertask_describe_tool', arguments: { name } })
       tool = JSON.parse(described.result.content[0].text)
     }
@@ -613,12 +613,12 @@ test('legacy and consolidated comment catalogs explain hidden logs and human-fac
       ? tool.inputSchema.oneOf.find((variant) => variant.properties.action.const === 'add').properties.input
       : tool.inputSchema
     for (const text of [tool.description, schema.properties.kind.description]) {
-      assert.match(text, /An agent comment with no kind is saved to the agent log/)
-      assert.match(text, /(?:not the ticket thread|including replies and mentions)/)
+      assert.match(text, /A comment is visible to people/)
+      assert.match(text, /kind activity/)
       assert.match(text, /question for (?:a decision by a person|decisions)/)
       assert.match(text, /qa for (?:a QA verdict|verdicts)/)
       assert.match(text, /done for (?:the closing summary|summaries)/)
-      assert.match(text, /(?:Attachments require an explicit kind|Files require kind|attachments require an explicit kind)/i)
+      assert.match(text, /(?:takes text only|takes no files)/)
       assert.match(text, /(?:People comments use short plain sentences|technical details and status belong in the agent log)/)
     }
   }

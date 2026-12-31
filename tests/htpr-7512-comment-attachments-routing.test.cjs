@@ -19,14 +19,9 @@ test('typed agent post with attachment intent has an uploadable id', async () =>
 })
 
 for (const body of [{}, { has_attachments: false }]) {
-  test(`untyped agent chatter still goes to the log: ${JSON.stringify(body)}`, async () => {
+  test(`an agent comment with no kind reaches people: ${JSON.stringify(body)}`, async () => {
     const { post, calls } = setup()
-    const response = await post(body)
-    assert.equal(response.status, 202)
-    assert.equal(response.body.routedTo, 'log')
-    assert.equal(response.body.activity.id, 'activity-1')
-    assert.equal(response.body.comment, undefined)
-    assert.equal(calls.comments.length, 0)
+    assertComment(await post(body), calls)
   })
 }
 
@@ -55,9 +50,9 @@ for (const body of [{}, { has_attachments: true }, { has_attachments: false }]) 
   }
 }
 
-test('dry run requires an explicit attachment kind without persisting', async () => {
+test('dry run refuses files with kind activity without persisting', async () => {
   const { post, calls } = setup()
-  assert.equal((await post({ has_attachments: true, dry_run: true })).status, 400)
+  assert.equal((await post({ has_attachments: true, kind: 'activity', dry_run: true })).status, 400)
   const response = await post({ has_attachments: true, kind: 'qa', dry_run: true })
   assert.equal(response.status, 200)
   assert.equal(response.body.would.routedTo, 'comments')

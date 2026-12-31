@@ -3,7 +3,7 @@ import { summaryForToolName } from './config/tool-summaries'
 import { firstSentence, jsonSchemaFor } from './deferred-tools'
 import { CONSOLIDATED_TOOL_DESCRIPTIONS } from './config/consolidated-descriptions'
 import { CODE_OUTPUTS } from './code-output-keys'
-import { WAITING_ON_ME, WAITING_ON_ME_INTENT } from './search-phrases'
+import { AGENT_ACTIVITY, AGENT_ACTIVITY_INTENT, WAITING_ON_ME, WAITING_ON_ME_INTENT } from './search-phrases'
 
 export const CODE_SEARCH_MAX_BYTES = 7600
 
@@ -69,6 +69,7 @@ const RESTORE_DELETED_TICKET = /\b(?:restor(?:e|ing)|recover(?:ing)?|retriev(?:e
 const PHRASE_INTENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bto-do/gi, 'todo'],
   [WAITING_ON_ME, WAITING_ON_ME_INTENT],
+  [AGENT_ACTIVITY, AGENT_ACTIVITY_INTENT],
   [/^\s*(?:please\s+)?(?:mark|flag|put|set(?!\s+up)|this|it|blocked)\b(?!.*\b(?:no\s+longer|not|isn['’]?t|remove|clear|unlink|chats?|columns?|sections?|lanes?)\b).*\b(?:waiting|blocked)\s+(?:on|for)\b.*$/i, 'update ticket waiting'],
   [/\bblocked\s+on\b/gi, 'waiting'],
   [/\b(?:my|a|new)\s+pats?\b/gi, 'api token'],
@@ -132,6 +133,7 @@ const OMISSION_GUIDANCE = 'Shortened to fit. Search a tool name plus an action, 
 
 export const NO_MATCH_GUIDANCE = 'No tools matched query. No Hypertask tool matches that request. Describe the action in plain English, for example "list tasks" or "add a comment".'
 const WAITING_ON_ME_GUIDANCE = 'Pass input { waiting_on: "me" }; the tickets come back in data.blockers[].'
+const AGENT_ACTIVITY_GUIDANCE = 'Pass input { text, kind: "activity" } with the ticket to save it to the private agent log. Without kind activity, people see the comment.'
 const RESTORE_DELETED_TICKET_GUIDANCE = 'No tool restores a deleted ticket. A person can restore it from Trash in the app within 30 days. hypertask_tasks restore only brings back an earlier description version.'
 const DECISIVE_SCORE_RATIO = 2
 
@@ -539,6 +541,7 @@ export function searchCodeCatalog(tools: readonly PortableTool[], query: string,
   const ranked = rankTools(tools, query, limit)
   if (!ranked.length) return { tools: [], guidance: NO_MATCH_GUIDANCE }
   const hint = WAITING_ON_ME.test(query) && ranked[0].tool.name === 'hypertask_inbox' ? [WAITING_ON_ME_GUIDANCE] : []
+  if (AGENT_ACTIVITY.test(query) && ranked[0].tool.name === 'hypertask_comments') hint.push(AGENT_ACTIVITY_GUIDANCE)
   const shortened = [...hint, OMISSION_GUIDANCE].join(' ')
   const fits = (entries: CodeSearchTool[]) => wireBytes({ tools: entries, guidance: shortened }) <= CODE_SEARCH_MAX_BYTES
   let entries = ranked.map(toolOutline)

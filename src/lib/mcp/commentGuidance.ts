@@ -1,0 +1,2 @@
+export const COMMENT_LANES =
+  'A comment is visible to people on the ticket; use it for replies, questions, QA verdicts and summaries. kind is optional: omit it for a normal reply, or pass question for a decision by a person, qa for a QA verdict, or done for the closing summary. Agents save claims, branches, commits, progress and handoffs with kind activity instead: it goes to the private agent log, people do not see it, and it takes text only. People comments use short plain sentences, without technical details or status lines.'

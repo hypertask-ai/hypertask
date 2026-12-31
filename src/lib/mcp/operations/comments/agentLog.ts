@@ -15,6 +15,21 @@ export const AGENT_LOG_NO_TEXT =
 export const AGENT_LOG_NO_FILES =
   'Choose kind (question|qa|done) before attaching files to a people comment.'
 
+export const ACTIVITY_NO_FILES =
+  'The agent log takes text only. Remove the files, or drop kind activity to post them to people.'
+
+export const ACTIVITY_NEEDS_AGENT =
+  'kind activity is only for agent logins. Drop kind to post a comment.'
+
+export const ACTIVITY_LANE =
+  'Ticket comments are read by people. Save claims, branches, commits, progress and handoffs to the private agent log instead: POST /api/mcp/comments with kind "activity", the MCP tool hypertask_comments add with kind "activity", or the CLI command hypertask activity add (update the CLI first if this same refusal comes back). Read the log with GET /api/mcp/tasks/{taskId}/agent-activity.'
+
+const ACTIVITY_RULES = new Set(['robot-status', 'technical-detail', 'dashed-code-name'])
+
+export function withActivityLane(message: string, rule: string | undefined) {
+  return rule && ACTIVITY_RULES.has(rule) ? `${message} ${ACTIVITY_LANE}` : message
+}
+
 export type AgentLogPrincipal = {
   userId: User['id']
   agentId: Agent['id']

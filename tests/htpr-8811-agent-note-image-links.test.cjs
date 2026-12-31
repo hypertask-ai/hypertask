@@ -7,7 +7,7 @@ const embedded = `<p>Evidence</p><img src="${shot}" alt="shot">`
 
 test('a plain agent note with an image link is stored, and the source stays in the log', async () => {
   const h = setup({ formattedText: embedded })
-  const response = await h.post({ text: `Evidence\n\n![shot](${shot})` })
+  const response = await h.post({ kind: 'activity', text: `Evidence\n\n![shot](${shot})` })
   assert.equal(response.status, 202)
   assert.equal(response.body.routedTo, 'log')
   assert.equal(response.body.visibleToPeople, false)
@@ -20,11 +20,11 @@ test('a plain agent note with an image link is stored, and the source stays in t
 test('markdown image links with no attachment flags follow the same note path', async () => {
   const text = `See the shot\n\n![shot](${shot})`
   const h = setup({ realMarkdown: true, inlineImages: true })
-  const preview = await h.post({ content_type: 'markdown', text, dry_run: true })
+  const preview = await h.post({ kind: 'activity', content_type: 'markdown', text, dry_run: true })
   assert.equal(preview.status, 200)
   assert.match(preview.body.would.text, /<img\b[^>]*src="https:\/\/example\.com\/proof\.png"/)
   assert.equal(preview.body.would.routedTo, 'log')
-  const response = await h.post({ content_type: 'markdown', text })
+  const response = await h.post({ kind: 'activity', content_type: 'markdown', text })
   assert.equal(response.status, 202)
   assert.equal(response.body.routedTo, 'log')
   assert.equal(response.body.visibleToPeople, false)
@@ -34,7 +34,7 @@ test('markdown image links with no attachment flags follow the same note path', 
 
 test('a bare image URL turned into an inline image is still an agent note', async () => {
   const h = setup({ inlineImages: true })
-  const response = await h.post({ text: `<p>Compare ${shot}.</p>` })
+  const response = await h.post({ kind: 'activity', text: `<p>Compare ${shot}.</p>` })
   assert.equal(response.status, 202)
   assert.equal(response.body.routedTo, 'log')
   assert.equal(response.body.visibleToPeople, false)
@@ -48,12 +48,12 @@ for (const body of [
   { images: [shot] },
   { attachments: [{ filename: 'shot.png', content_type: 'image/png', url: shot }] },
 ]) {
-  test(`supplied attachment flags still require kind when the note also has an image link: ${JSON.stringify(body)}`, async () => {
+  test(`kind activity refuses supplied files when the note also has an image link: ${JSON.stringify(body)}`, async () => {
     const h = setup({ formattedText: embedded })
-    const response = await h.post(body)
+    const response = await h.post({ ...body, kind: 'activity' })
     assert.equal(response.status, 400)
     assert.equal(response.body.field, 'kind')
-    assert.equal(response.body.error, 'Choose kind (question|qa|done) before attaching files to a people comment.')
+    assert.equal(response.body.error, 'The agent log takes text only. Remove the files, or drop kind activity to post them to people.')
     assert.equal(h.calls.comments.length + h.calls.activities.length, 0)
     const posted = await h.post({ ...body, kind: 'qa', text: 'Proof attached.' })
     assert.equal(posted.status, 201)

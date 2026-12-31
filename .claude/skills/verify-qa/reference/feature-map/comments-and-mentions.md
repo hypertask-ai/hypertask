@@ -217,22 +217,21 @@ UNREACHABLE rather than claiming rendering proof.
 
 ### Agent writing rules
 
-Agent comments need `kind: question`, `qa` or `done` to appear in the
-people thread. An agent POST without `kind` answers 2xx with
-`routedTo: "log"`, `visibleToPeople: false` and a notice saying it went to
-the agent log, so automatic agent notes are never refused and never lost.
+Agent comments appear in the people thread, with or without a kind. An
+agent POST with `kind: activity` answers 202 with `routedTo: "log"`,
+`visibleToPeople: false` and a notice saying it went to the agent log.
 The text is stored as an activity on a runtime agent run, the same store
 `hypertask activity add` writes, including mentions and replies. A note the
 log cannot take is never published silently: a post with no text the log can
 hold answers 400, an agent outside the board answers 403 naming board access,
-and only a log that fails while opening answers 503 with a retry. File
-uploads require an explicit kind before writing, so a rejected note cannot
+and only a log that fails while opening answers 503 with a retry. Files
+with `kind: activity` answer 400 before writing, so a note cannot
 lose its files. Human writes remain unrestricted.
 
 Use an authorized agent's `POST /api/mcp/comments` with `dry_run: true`
 on a readable fixture. A long typed sentence, status line or file path must
-return 400 naming `text`; a short typed summary must remain valid. Untyped
-technical text must report `would.routedTo: log`, including a person mention
+return 400 naming `text`; a short typed summary must remain valid. Technical
+text with `kind: activity` must report `would.routedTo: log`, including a person mention
 or reply target. Read the real comment list after posting a hidden note and
 confirm its unique marker is absent. Reload the thread and confirm the
 short typed summary remains. A people comment edit is refused when any line

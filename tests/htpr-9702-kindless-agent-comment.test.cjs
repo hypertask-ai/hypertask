@@ -17,9 +17,9 @@ function agentRunsStubs(calls, { reachable = true } = {}) {
   }
 }
 
-test('an agent comment with no kind is saved to the agent log and says where it went', async () => {
+test('an agent comment with kind activity is saved to the agent log and says where it went', async () => {
   const { post, calls } = setup()
-  const response = await post()
+  const response = await post({ kind: 'activity' })
   assert.equal(response.status, 202)
   assert.equal(response.body.success, true)
   assert.equal(response.body.routedTo, 'log')
@@ -34,9 +34,9 @@ test('an agent comment with no kind is saved to the agent log and says where it 
   assert.equal(calls.broadcasts.length, 0)
 })
 
-test('a dry run points an agent comment with no kind at the agent log', async () => {
+test('a dry run points kind activity at the agent log', async () => {
   const { post, calls } = setup()
-  const response = await post({ dry_run: true })
+  const response = await post({ kind: 'activity', dry_run: true })
   assert.equal(response.status, 200)
   assert.equal(response.body.would.routedTo, 'log')
   assert.equal(calls.comments.length + calls.activities.length + calls.runs.length, 0)
@@ -47,23 +47,21 @@ for (const [label, options, body] of [
   ['a mention by id', {}, { text: '<p>@Ann Lee status for the team</p>', mentions: [{ user_id: 5, display_name: 'Ann Lee' }] }],
   ['a mention in the text', { textMentions: ['5'] }, { text: '<p><span data-type="mention" data-id="5">Ann Lee</span> status for the team</p>' }],
 ]) {
-  test(`an agent comment with no kind and ${label} is saved to the agent log`, async () => {
+  test(`an agent comment with no kind and ${label} reaches people`, async () => {
     const { post, calls } = setup(options)
     const response = await post(body)
-    assert.equal(response.status, 202)
-    assert.equal(response.body.routedTo, 'log')
-    assert.equal(response.body.visibleToPeople, false)
-    assert.equal(response.body.notice, AGENT_LOG_NOTE)
-    assert.match(response.body.activity.text, /Ann Lee status for the team/)
-    assert.equal(calls.activities.length, 1)
-    assert.equal(calls.comments.length + calls.broadcasts.length, 0)
+    assert.equal(response.status, 201)
+    assert.equal(response.body.routedTo, 'comments')
+    assert.equal(response.body.visibleToPeople, true)
+    assert.equal(calls.comments.length, 1)
+    assert.equal(calls.activities.length, 0)
   })
 
-  test(`a dry run points an agent comment with no kind and ${label} at the agent log`, async () => {
+  test(`a dry run points an agent comment with no kind and ${label} at people`, async () => {
     const { post, calls } = setup(options)
     const response = await post({ ...body, dry_run: true })
     assert.equal(response.status, 200)
-    assert.equal(response.body.would.routedTo, 'log')
+    assert.equal(response.body.would.routedTo, 'comments')
     assert.equal(calls.comments.length + calls.activities.length + calls.runs.length, 0)
   })
 }
@@ -385,12 +383,12 @@ test('a stale htpr-9063 row can never turn the kind refusal back on', async () =
   assert.equal(await flags.isFeatureEnabled('htpr-9063-comment-audience', 6, staleRow), false)
 })
 
-test('agent-facing tool text says an untyped agent comment goes to the agent log', () => {
+test('agent-facing tool text separates people comments from the agent log', () => {
   const hello = load('src/lib/mcp/hello/getHelloPayload.ts', {
     '@/lib/flags': { isFeatureEnabled: async () => false },
     '@/lib/mcp/hello/boards': { loadHelloBoards: async () => [] },
   })
-  assert.match(hello.HELLO_CAPABILITIES.comments, /saved to the agent log/)
+  assert.match(hello.HELLO_CAPABILITIES.comments, /kind activity instead: it goes to the private agent log/)
   assert.doesNotMatch(hello.HELLO_CAPABILITIES.comments, /is refused and nothing is saved/)
 })
 

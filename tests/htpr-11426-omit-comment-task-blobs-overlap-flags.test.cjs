@@ -89,14 +89,11 @@ test("a run reply starts both writing checks before either resolves", async () =
   assert.equal(calls.enforce.length, 1);
 });
 
-test("an untyped note without a run activity is refused without the whole check", async () => {
+test("an untyped comment without a run activity is enforced without the whole check", async () => {
   const { calls, createCommentService } = harness({ wholeCheck: on, policy: on });
-  await assert.rejects(
-    createCommentService({ ...input, agentId }),
-    (error) => error instanceof AgentWritingError && error.field === "kind",
-  );
-  assert.deepEqual([calls.wholeCheck, calls.policy, calls.enforce], [[], [6], []]);
-  assert.equal(calls.fanout.length, 0);
+  assert.deepEqual(await createCommentService({ ...input, agentId }), { id: 8 });
+  assert.deepEqual([calls.wholeCheck, calls.policy, calls.enforce], [[], [6], [[6, agentId, { text: "Saved." }]]]);
+  assert.equal(calls.fanout.length, 1);
 });
 
 test("a run reply skips enforcement when the whole check is off", async () => {

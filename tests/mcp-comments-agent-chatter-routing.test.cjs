@@ -17,9 +17,9 @@ function assertComment(response, calls, kind) {
   assert.equal(calls.broadcasts.length, 1)
 }
 
-test('chatter is refused as a comment and written as a parsed thought without comment notifications', async () => {
+test('kind activity is written as a parsed thought without comment notifications', async () => {
   const { post, calls } = setup()
-  const response = await post()
+  const response = await post({ kind: 'activity' })
   assert.equal(response.status, 202)
   assert.equal(response.body.routedTo, 'log')
   assert.equal(response.body.visibleToPeople, false)
@@ -72,10 +72,30 @@ test('explicit agent post with a mentions list stays a comment', async () => {
   assert.equal(calls.runs.length, 0)
 })
 
-test('untyped agent notes always reach the log', async () => {
-  const { post, calls } = setup()
-  assert.equal((await post()).body.routedTo, 'log')
-  assert.equal(calls.comments.length, 0)
+for (const text of ['@Mohsin Rohani Approved to go live.', 'Yes and/or no both work.', 'We can fix/replace it today.', 'The Berlin branch is open.']) {
+  test(`an agent reply with no kind is posted for people: ${text}`, async () => {
+    const { post, calls } = setup()
+    assertComment(await post({ text }), calls)
+  })
+}
+
+for (const text of ['PR: #123', 'Claimed on branch feat/foo', 'Claimed by CEO RUNNER 4', 'Commit SHA abc1234', 'Resume command: claude --resume 12', 'Handoff notes: tests are green', 'Claimed YPER4-910', 'Pushed mcp-cli-api/htpr-11451, opening the PR next']) {
+  test(`runner chatter is refused with the way to the agent log: ${text}`, async () => {
+    const { post, calls } = setup()
+    const response = await post({ text })
+    assert.equal(response.status, 400)
+    for (const lane of ['POST /api/mcp/comments with kind "activity"', 'hypertask_comments add', 'hypertask activity add', '/api/mcp/tasks/{taskId}/agent-activity']) assert.ok(response.body.error.includes(lane), lane)
+    assert.equal(calls.comments.length + calls.activities.length, 0)
+    assert.equal((await post({ text, kind: 'activity' })).status, 202)
+  })
+}
+
+test('a long reply is not sent to the hidden log and a person cannot write there', async () => {
+  const long = await setup().post({ text: 'One two three four five six seven eight nine ten eleven twelve thirteen.' })
+  assert.equal(long.status, 400)
+  assert.doesNotMatch(long.body.error, /kind "activity"/)
+  const human = await setup({ human: true }).post({ kind: 'activity' })
+  assert.deepEqual([human.status, human.body.field], [400, 'kind'])
 })
 
 for (const kind of ['chatter', null, '', 1]) {
@@ -85,7 +105,7 @@ for (const kind of ['chatter', null, '', 1]) {
     assert.equal(response.status, 400)
     assert.equal(response.body.field, 'kind')
     assert.equal(response.body.code, 'invalid_field')
-    assert.deepEqual(response.body.allowed_values, ['question', 'qa', 'done'])
+    assert.deepEqual(response.body.allowed_values, ['question', 'qa', 'done', 'activity'])
     assert.equal(calls.comments.length + calls.activities.length + calls.runs.length, 0)
   })
 }
@@ -93,23 +113,23 @@ for (const kind of ['chatter', null, '', 1]) {
 for (const options of [{ noRun: true }, { noActivity: true }]) {
   test(`unavailable log refuses publication: ${JSON.stringify(options)}`, async () => {
     const { post, calls } = setup(options)
-    const response = await post()
+    const response = await post({ kind: 'activity' })
     assert.equal(response.status, 503)
     assert.equal(response.body.success, false)
     assert.equal(calls.comments.length, 0)
   })
 }
 
-test('without kind, agent progress stays in the log', async () => {
+test('with kind activity, agent progress stays in the log', async () => {
   const { post, calls } = setup()
-  const response = await post()
+  const response = await post({ kind: 'activity' })
   assert.equal(response.status, 202)
   assert.equal(response.body.routedTo, 'log')
   assert.equal(calls.comments.length, 0)
 })
 
 test('dry run reports routing without run, activity or comment writes', async () => {
-  for (const [options, body, routedTo] of [[{}, {}, 'log'], [{}, { kind: 'question' }, 'comments']]) {
+  for (const [options, body, routedTo] of [[{}, { kind: 'activity' }, 'log'], [{}, {}, 'comments'], [{}, { kind: 'question' }, 'comments']]) {
     const { post, calls } = setup(options)
     const response = await post({ ...body, dry_run: true })
     assert.equal(response.status, 200)
@@ -127,15 +147,15 @@ test('agent progress post with images stays a comment so the images are kept', a
 
 test('logged text keeps link destinations', async () => {
   const { post, calls } = setup()
-  const response = await post({ text: '<p>PR <a href="https://example.com/pull/1650">#1650</a> opened, see <a href="https://example.com/x">https://example.com/x</a></p>' })
+  const response = await post({ kind: 'activity', text: '<p>PR <a href="https://example.com/pull/1650">#1650</a> opened, see <a href="https://example.com/x">https://example.com/x</a></p>' })
   assert.equal(response.body.routedTo, 'log')
   assert.equal(calls.activities[0][2].text, 'PR #1650 (https://example.com/pull/1650) opened, see https://example.com/x')
 })
 
 test('idempotent retry writes the thought once and passes the client key through', async () => {
   const { post, calls } = setup()
-  const first = await post({}, 'request-1')
-  const retry = await post({}, 'request-1')
+  const first = await post({ kind: 'activity' }, 'request-1')
+  const retry = await post({ kind: 'activity' }, 'request-1')
   assert.equal(first.body.routedTo, 'log')
   assert.equal(retry.body.routedTo, 'log')
   assert.equal(retry.body.visibleToPeople, false)
@@ -150,7 +170,7 @@ test('idempotent retry writes the thought once and passes the client key through
 test('plain activity text is truncated at the real parser limit without splitting a surrogate pair', async () => {
   const { AGENT_RUN_ACTIVITY_TEXT_MAX_LENGTH: max } = load('src/lib/agentRuns/model.ts', {})
   const { post, calls } = setup({ formattedText: `<p>${'x'.repeat(max - 1)}😀end</p>` })
-  const response = await post()
+  const response = await post({ kind: 'activity' })
   assert.equal(response.body.routedTo, 'log')
   assert.equal(calls.activities[0][2].text, 'x'.repeat(max - 1))
 })
@@ -161,11 +181,11 @@ test('task access denial happens before logging', async () => {
   assert.equal(calls.comments.length + calls.runs.length + calls.activities.length, 0)
 })
 
-test('all six real IGSH-266 texts replay to the log, never comments', async () => {
+test('all six real IGSH-266 texts are kept in the log with kind activity', async () => {
   const { post, calls } = setup()
   let logCount = 0
   for (const { text } of fixture.comments) {
-    const response = await post({ text })
+    const response = await post({ text, kind: 'activity' })
     assert.equal(response.status, 202)
     assert.equal(response.body.routedTo, 'log')
     logCount += response.body.routedTo === 'log' ? 1 : 0
@@ -175,16 +195,13 @@ test('all six real IGSH-266 texts replay to the log, never comments', async () =
   assert.equal(calls.comments.length, 0)
 })
 
-test('pure routing requires a declared kind for people comments', () => {
-  assert.equal(routing.parseCommentKind(undefined), undefined)
-  assert.throws(() => routing.parseCommentKind('chatter'), /question, qa, done/)
-  assert.equal(routing.routeComment({ agentId: 'agent', legacy: { flagEnabled: true, mentionsPerson: false, hasImages: false } }), 'log')
-  assert.equal(routing.routeComment({ agentId: 'agent', kind: 'qa', legacy: { flagEnabled: true, mentionsPerson: false, hasImages: false } }), 'comments')
-  assert.equal(routing.routeComment({ agentId: 'agent', legacy: { flagEnabled: true, mentionsPerson: true, hasImages: false } }), 'comments')
-  assert.equal(routing.routeComment({ agentId: 'agent', legacy: { flagEnabled: false, mentionsPerson: false, hasImages: false } }), 'comments')
-  assert.equal(routing.routeComment({ agentId: 'agent', kind: 'qa' }), 'comments')
-  assert.equal(routing.routeComment({ agentId: 'agent' }), 'log')
-  assert.equal(routing.routeComment({ agentId: null }), 'comments')
+test('only kind activity routes to the log', () => {
+  assert.equal(routing.parseCommentPostKind(undefined), undefined)
+  assert.equal(routing.parseCommentPostKind('activity'), 'activity')
+  assert.throws(() => routing.parseCommentKind('activity'), /question, qa, done/)
+  assert.throws(() => routing.parseCommentPostKind('chatter'), /question, qa, done/)
+  assert.equal(routing.routeComment('activity'), 'log')
+  for (const kind of [undefined, ...routing.COMMENT_KINDS]) assert.equal(routing.routeComment(kind), 'comments')
 })
 
 test('kind is stored on the real comment persistence create payload', async () => {
@@ -213,6 +230,7 @@ test('real MCP schemas accept kind for add and reject invalid or non-add kinds',
     assert.equal(schemas.validateAndSanitizeAddCommentInput({ task_id: 99, text: 'Summary', kind }).kind, kind)
     assert.equal(schemas.validateAndSanitizeAddCommentCrudInput({ action: 'add', task_id: 99, text: 'Summary', kind }).kind, kind)
   }
+  assert.equal(schemas.validateAndSanitizeAddCommentInput({ task_id: 99, text: 'Summary', kind: 'activity' }).kind, 'activity')
   assert.throws(() => schemas.validateAndSanitizeAddCommentInput({ task_id: 99, text: 'Summary', kind: 'chatter' }))
   assert.throws(() => schemas.validateAndSanitizeAddCommentCrudInput({ action: 'update', comment_id: 42, text: 'Summary', kind: 'done' }))
 })
@@ -230,13 +248,13 @@ test('real add-comment MCP tool forwards kind to its service', async () => {
 for (const enabled of [false, true]) {
   test(`image routing ignores forged booleans and uses same-call attachments, flag ${enabled}`, async () => {
     const forged = setup({ inlineImages: enabled });
-    assert.equal((await forged.post({ has_image_attachments: true })).body.routedTo, "log");
+    assert.equal((await forged.post({ has_image_attachments: true })).body.routedTo, "comments");
     const image = setup({ inlineImages: enabled });
-    const response = await image.post({ attachments: [{ filename: "image.png", content_type: "image/png", url: "https://files.hypertask.app/image.png" }] });
+    const response = await image.post({ kind: 'activity', attachments: [{ filename: "image.png", content_type: "image/png", url: "https://files.hypertask.app/image.png" }] });
     assert.equal(response.status, 400);
     assert.equal(response.body.field, "kind");
     const document = setup({ inlineImages: enabled });
-    assert.equal((await document.post({ attachments: [{ filename: "report.pdf", content_type: "application/pdf", url: "https://files.hypertask.app/report.pdf" }] })).status, 400);
+    assert.equal((await document.post({ kind: 'activity', attachments: [{ filename: "report.pdf", content_type: "application/pdf", url: "https://files.hypertask.app/report.pdf" }] })).status, 400);
     const invalid = setup({ inlineImages: enabled });
     assert.equal((await invalid.post({ attachments: [{ filename: "image.png", content_type: "image/png" }] })).status, 400);
   });
