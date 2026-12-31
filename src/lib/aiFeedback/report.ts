@@ -350,6 +350,7 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
         }
         const [project, user] = await Promise.all([
           prisma.project.findFirst({
+            relationLoadStrategy: 'join',
             where: { id: PROJECT_ID, status: 'Normal' },
             select: { uniqueIdentifier: true, section: {
               where: { deleted: false, visibility: true, id: SECTION_ID },
@@ -477,7 +478,7 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
           const ticket = existing
           const writeComment = async () => {
             if (comment) {
-              await tx.comment.update({ where: { id: comment.id }, data: { text, summary: null, ...(activity ? { activity } : {}) } })
+              await tx.comment.update({ where: { id: comment.id }, data: { text, summary: null, ...(activity ? { activity } : {}) }, select: { id: true } })
               return
             }
             const created = await createCommentService({
@@ -485,7 +486,7 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
               currentUser: { id: actorId }, processTaskReferences: false, trustedCaller: true,
             })
             if (activity && created?.id) {
-              await tx.comment.update({ where: { id: created.id }, data: { text, summary: null, activity } })
+              await tx.comment.update({ where: { id: created.id }, data: { text, summary: null, activity }, select: { id: true } })
             }
           }
           const [, reopenSection] = await Promise.all([
@@ -501,6 +502,7 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
                 sectionChangedAt: new Date(),
                 updatedAt: new Date(),
               },
+              select: { id: true },
             })
           }
           changedTaskId = existing.id
@@ -529,7 +531,7 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
           currentUser: { id: actorId }, processTaskReferences: false, trustedCaller: true,
         })
         if (house && created?.id) {
-          await tx.comment.update({ where: { id: created.id }, data: { text, summary: null, activity: feedbackLogActivity(text) } })
+          await tx.comment.update({ where: { id: created.id }, data: { text, summary: null, activity: feedbackLogActivity(text) }, select: { id: true } })
         }
         return receipt(task, false, count, project.uniqueIdentifier)
       }, { timeout: 30000, maxWait: Math.max(1, deadline - Date.now()) })
