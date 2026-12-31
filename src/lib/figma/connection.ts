@@ -114,16 +114,18 @@ export async function connectFigmaUser(
         });
         if (operation?.operationId !== operationId) return null;
 
-        const connection = await tx.figmaConnection.upsert({
-          where: { userId },
-          create: { userId, ...data },
-          update: data,
-          select: { figmaUserId: true, figmaUserName: true, updatedAt: true },
-        });
-        await tx.figmaConnectionOperation.update({
-          where: { userId },
-          data: { pendingUntil: null },
-        });
+        const [connection] = await Promise.all([
+          tx.figmaConnection.upsert({
+            where: { userId },
+            create: { userId, ...data },
+            update: data,
+            select: { figmaUserId: true, figmaUserName: true, updatedAt: true },
+          }),
+          tx.figmaConnectionOperation.update({
+            where: { userId },
+            data: { pendingUntil: null },
+          }),
+        ]);
         return connection;
       }),
     );
@@ -204,14 +206,20 @@ export async function getFigmaAccessToken(
   if (!config) throw new Error("Figma OAuth is not configured");
   const operationId = newOperationId();
   const refresh = await withFigmaConnectionLock(userId, async (tx) => {
-    const connection = await tx.figmaConnection.findUnique({
-      where: { userId },
-      select: {
-        encryptedAccessToken: true,
-        encryptedRefreshToken: true,
-        expiresAt: true,
-      },
-    });
+    const [connection, operation] = await Promise.all([
+      tx.figmaConnection.findUnique({
+        where: { userId },
+        select: {
+          encryptedAccessToken: true,
+          encryptedRefreshToken: true,
+          expiresAt: true,
+        },
+      }),
+      tx.figmaConnectionOperation.findUnique({
+        where: { userId },
+        select: { pendingUntil: true },
+      }),
+    ]);
     if (!connection) return { status: "missing" } as const;
     if (connection.expiresAt.getTime() > nowMs + REFRESH_SKEW_MS) {
       return {
@@ -220,10 +228,6 @@ export async function getFigmaAccessToken(
       } as const;
     }
 
-    const operation = await tx.figmaConnectionOperation.findUnique({
-      where: { userId },
-      select: { pendingUntil: true },
-    });
     if (operation?.pendingUntil && operation.pendingUntil.getTime() > nowMs) {
       return { status: "pending" } as const;
     }
@@ -306,20 +310,21 @@ export async function getFigmaAccessToken(
     };
     const accessToken = await retryFigmaPersistence(() =>
       withFigmaConnectionLock(userId, async (tx) => {
-        const operation = await tx.figmaConnectionOperation.findUnique({
-          where: { userId },
-          select: { operationId: true },
-        });
+        const [operation, connection] = await Promise.all([
+          tx.figmaConnectionOperation.findUnique({
+            where: { userId },
+            select: { operationId: true },
+          }),
+          tx.figmaConnection.findUnique({
+            where: { userId },
+            select: {
+              encryptedAccessToken: true,
+              encryptedRefreshToken: true,
+              expiresAt: true,
+            },
+          }),
+        ]);
         if (operation?.operationId !== operationId) return null;
-
-        const connection = await tx.figmaConnection.findUnique({
-          where: { userId },
-          select: {
-            encryptedAccessToken: true,
-            encryptedRefreshToken: true,
-            expiresAt: true,
-          },
-        });
         if (!connection) return null;
         if (
           connection.encryptedAccessToken === data.encryptedAccessToken &&
@@ -335,11 +340,13 @@ export async function getFigmaAccessToken(
             : null;
         }
 
-        await tx.figmaConnection.update({ where: { userId }, data });
-        await tx.figmaConnectionOperation.update({
-          where: { userId },
-          data: { pendingUntil: null },
-        });
+        await Promise.all([
+          tx.figmaConnection.update({ where: { userId }, data }),
+          tx.figmaConnectionOperation.update({
+            where: { userId },
+            data: { pendingUntil: null },
+          }),
+        ]);
         return refreshed.accessToken;
       }),
     );
