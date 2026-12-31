@@ -136,8 +136,9 @@ test("focused and selected containers do not introduce vertical borders or paddi
         const card = dom.window.document.body.firstElementChild;
         const stroked = blocked || (state.active && !state.selected);
         assert.ok(card.classList.contains("border-l-0"), "the bar paints on the card edge, not as layout padding");
-        assert.equal(card.className.includes("before:border-l-4"), blocked);
-        assert.equal(card.className.includes("before:border-l-2"), Boolean(stroked) && !blocked);
+        assert.equal(card.className.includes("before:border-l-4"), Boolean(stroked));
+        assert.equal(card.className.includes("before:border-white-black"), Boolean(state.active) && !state.selected,
+          "the focused card wins the bar color, blocked or not");
         assert.doesNotMatch(card.className, /(?:^|\s)(?:border(?:-[tyb])?(?:-\d+|-\[\d[^\]]*\])?|p[tyb]?-\S+)(?:\s|$)/);
         assert.equal(
           card.querySelector("a").className,

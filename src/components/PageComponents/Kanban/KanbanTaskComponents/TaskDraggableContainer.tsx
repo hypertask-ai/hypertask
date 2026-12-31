@@ -50,21 +50,13 @@ const TaskDraggableContainer: React.FC<ITaskDraggableContainer> = ({
       : blocked
         ? "blocked"
         : "plain";
-  const selectedKeepsLayout = Boolean(onSelectToggle) && active && !blocked;
-  const stroke = {
-    "selected-blocked": "border-l-4 border-[hsl(0_62.8%_30.6%)]",
-    selected: selectedKeepsLayout ? "border-l-4 border-transparent" : "border-l-0",
-    "active-blocked": "border-l-4 border-[hsl(0_62.8%_30.6%)]",
-    active: "border-l-4 border-white-black",
-    blocked: "border-l-4 border-[hsl(0_62.8%_30.6%)]",
-    plain: "border-l-0",
-  }[cardState];
   const blockedBar = "before:border-l-4 before:border-[hsl(0_62.8%_30.6%)]";
+  const activeBar = "before:border-l-4 before:border-white-black";
   const overlayBar = {
     "selected-blocked": blockedBar,
     selected: "",
-    "active-blocked": blockedBar,
-    active: "before:border-l-2 before:border-selected-item-border",
+    "active-blocked": activeBar,
+    active: activeBar,
     blocked: blockedBar,
     plain: "",
   }[cardState];
