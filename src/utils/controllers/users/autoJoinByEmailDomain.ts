@@ -17,6 +17,7 @@ const autoJoinByEmailDomain = async (userId: number, email: string) => {
   }
 
   const matchingTeams = await prisma.team.findMany({
+    relationLoadStrategy: "join",
     where: {
       allowedEmailDomains: { has: emailDomain },
     },
@@ -32,14 +33,21 @@ const autoJoinByEmailDomain = async (userId: number, email: string) => {
     },
   });
 
+  const candidateTeamIds = matchingTeams
+    .filter((team) => team.googleAccount.userId !== userId)
+    .map((team) => team.id);
+  const acceptedMemberships = candidateTeamIds.length > 0
+    ? await prisma.member_Team.findMany({
+        where: { userId, teamId: { in: candidateTeamIds }, status: "Accepted" },
+        select: { teamId: true },
+      })
+    : [];
+  const acceptedTeamIds = new Set(acceptedMemberships.map((membership) => membership.teamId));
+
   for (const team of matchingTeams) {
     if (!team.stripe_customer_id) continue;
     if (team.googleAccount.userId === userId) continue;
-
-    const existingMembership = await prisma.member_Team.findFirst({
-      where: { userId, teamId: team.id, status: "Accepted" },
-    });
-    if (existingMembership) continue;
+    if (acceptedTeamIds.has(team.id)) continue;
 
     let payment: "Awaiting" | "FREE" | "OK" = "Awaiting";
 
@@ -99,18 +107,22 @@ const autoJoinByEmailDomain = async (userId: number, email: string) => {
       });
       assertHeld();
       if (acceptedTeamMember?.status !== "Accepted") return;
+      if (team.projects.length === 0) return;
 
-      for (const project of team.projects) {
-        const alreadyMember = await prisma.member.findFirst({
-          where: { userId, projectId: project.id, agentId: null },
+      const projectIds = [...new Set(team.projects.map((project) => project.id))];
+      const existingMembers = await prisma.member.findMany({
+        where: { userId, projectId: { in: projectIds }, agentId: null },
+        select: { projectId: true },
+      });
+      const existingProjectIds = new Set(existingMembers.map((member) => member.projectId));
+      const missingProjectIds = projectIds.filter((projectId) => !existingProjectIds.has(projectId));
+      if (missingProjectIds.length > 0) {
+        assertHeld();
+        await prisma.member.createMany({
+          data: missingProjectIds.map((projectId) => ({ userId, projectId })),
+          skipDuplicates: true,
         });
-        if (!alreadyMember) {
-          assertHeld();
-          await prisma.member.create({
-            data: { userId, projectId: project.id },
-          });
-          assertHeld();
-        }
+        assertHeld();
       }
     });
   }
