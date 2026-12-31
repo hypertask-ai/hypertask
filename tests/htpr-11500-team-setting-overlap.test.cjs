@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const OWNER = 10;
 const NO_LABEL = "No label";
@@ -39,7 +40,7 @@ async function apply({ change, before, after, results = {}, failing = [], undo =
   const { applyTeamSettingChange } = loadModule("src/lib/ai/settings/team.ts", {
     "@prisma/client": { InviteStatus: { Accepted: "Accepted" }, LogType: { Team: "Team" }, Status: { Normal: "Normal" } },
     "@/lib/prisma": { default: prisma },
-    "@/lib/flags": { isFeatureEnabled: async () => true },
+    "@/lib/flags": stubFlags({ "htpr-7769-ai-team-settings": true }),
     "@/lib/realtime/server": { broadcastBoardChange: async () => {} },
     "@/lib/mcp/managementKeyTeamScope": { getManagementKeyTeam: async () => ({ id: "t1", title: "One", isOwner: true, accessBinding: "grant" }) },
     "@/utils/controllers/projects/setMemberRole": { default: async () => ({ status: 200, json: {} }) },
