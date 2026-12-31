@@ -11,13 +11,14 @@ function setup({ wait = async () => {}, batched = true } = {}) {
   const calls = [];
   const model = (name, rows) => ({
     findFirst: async ({ where }) => {
-      assert.equal(batched, false, `${name}.findFirst must not run when findMany exists`);
-      calls.push({ name, where });
+      calls.push({ name, op: "findFirst", where });
+      await wait();
+      if (where.publicId !== undefined) return rows.find((row) => row.publicId === where.publicId) ?? null;
       return rows.find((row) => row.id === where.id && (where.projectId === undefined || row.projectId === where.projectId)) ?? null;
     },
     ...(batched ? {
       findMany: async ({ where }) => {
-        calls.push({ name, where });
+        calls.push({ name, op: "findMany", where });
         await wait();
         const field = where.publicId ? "publicId" : "id";
         return rows.filter((row) => where[field].in.includes(row[field]));
@@ -47,10 +48,10 @@ test("tasks sharing a board are checked with one task query and one board query 
   const { calls, replay } = setup({ wait: () => gate });
   const pending = replay(sharedBoard);
   await new Promise(setImmediate);
-  const inFlight = calls.map(({ name, where }) => [name, where.id.in]);
+  const inFlight = calls.map(({ name, op, where }) => [name, op, where.id.in ?? [where.id]]);
   release();
   await pending;
-  assert.deepEqual(inFlight, [["task", [1, 2]], ["project", [15]]]);
+  assert.deepEqual(inFlight, [["task", "findMany", [1, 2]], ["project", "findFirst", [15]]]);
   assert.equal(calls.length, 2);
   const project = { AND: [{ teamId: "team" }] };
   assert.deepEqual(calls.map(({ where: { id, ...access } }) => access), [{ project }, project]);

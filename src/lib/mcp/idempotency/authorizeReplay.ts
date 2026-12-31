@@ -95,7 +95,7 @@ export async function authorizeIdempotencyReplay(result: object, principal: Boar
     const pageAccess = { project, OR: [{ taskId: null }, { task: { project } }] };
     await Promise.all([
       requireEvery(new Set(taskProjects.keys()), async (ids) => {
-        if (typeof prisma.task.findMany === "function") {
+        if (ids.length > 1 && typeof prisma.task.findMany === "function") {
           const rows = await prisma.task.findMany({ where: { id: { in: ids }, project }, select: { id: true, projectId: true } });
           return rows.filter((row) => [...(taskProjects.get(row.id) ?? [])].every((projectId) => projectId === row.projectId)).map((row) => row.id);
         }
@@ -106,31 +106,31 @@ export async function authorizeIdempotencyReplay(result: object, principal: Boar
           return found.every(Boolean);
         });
       }),
-      requireEvery(projectIds, async (ids) => typeof prisma.project.findMany === "function"
+      requireEvery(projectIds, async (ids) => ids.length > 1 && typeof prisma.project.findMany === "function"
         ? (await prisma.project.findMany({ where: { id: { in: ids }, ...project }, select: { id: true } })).map((row) => row.id)
         : keepFound(ids, (id) => prisma.project.findFirst({ where: { id, ...project }, select: { id: true } }))),
-      requireEvery(reportIds, async (ids) => typeof prisma.report.findMany === "function"
+      requireEvery(reportIds, async (ids) => ids.length > 1 && typeof prisma.report.findMany === "function"
         ? (await prisma.report.findMany({ where: { id: { in: ids }, project }, select: { id: true } })).map((row) => row.id)
         : keepFound(ids, (id) => prisma.report.findFirst({ where: { id, project }, select: { id: true } }))),
-      requireEvery(commentIds, async (ids) => typeof prisma.comment.findMany === "function"
+      requireEvery(commentIds, async (ids) => ids.length > 1 && typeof prisma.comment.findMany === "function"
         ? (await prisma.comment.findMany({ where: { id: { in: ids }, task: { project } }, select: { id: true } })).map((row) => row.id)
         : keepFound(ids, (id) => prisma.comment.findFirst({ where: { id, task: { project } }, select: { id: true } }))),
-      requireEvery(pageIds, async (ids) => typeof prisma.page.findMany === "function"
+      requireEvery(pageIds, async (ids) => ids.length > 1 && typeof prisma.page.findMany === "function"
         ? (await prisma.page.findMany({ where: { id: { in: ids }, ...pageAccess }, select: { id: true } })).map((row) => row.id)
         : keepFound(ids, (id) => prisma.page.findFirst({ where: { id, ...pageAccess }, select: { id: true } }))),
-      requireEvery(pagePublicIds, async (ids) => typeof prisma.page.findMany === "function"
+      requireEvery(pagePublicIds, async (ids) => ids.length > 1 && typeof prisma.page.findMany === "function"
         ? (await prisma.page.findMany({ where: { publicId: { in: ids }, ...pageAccess }, select: { publicId: true } })).map((row) => row.publicId)
         : keepFound(ids, (publicId) => prisma.page.findFirst({ where: { publicId, ...pageAccess }, select: { id: true } }))),
       requireEvery(viewIds, async (ids) => {
         const project_view = { project: savedViewBoardAccessWhere(principal.userId, principal.agentId, principal.teamScope) };
-        return typeof prisma.view.findMany === "function"
+        return ids.length > 1 && typeof prisma.view.findMany === "function"
           ? (await prisma.view.findMany({ where: { id: { in: ids }, project_view }, select: { id: true } })).map((row) => row.id)
           : keepFound(ids, (id) => prisma.view.findFirst({ where: { id, project_view }, select: { id: true } }));
       }),
       requireEvery(activityIds, async (ids) => {
         if (!agentId) throw new IdempotencyAccessError();
         const run = { agentId, task: { project } };
-        return typeof prisma.agentRunActivity.findMany === "function"
+        return ids.length > 1 && typeof prisma.agentRunActivity.findMany === "function"
           ? (await prisma.agentRunActivity.findMany({ where: { id: { in: ids }, run }, select: { id: true } })).map((row) => row.id)
           : keepFound(ids, (id) => prisma.agentRunActivity.findFirst({ where: { id, run }, select: { id: true } }));
       }),
