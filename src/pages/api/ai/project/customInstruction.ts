@@ -118,12 +118,17 @@ export default async function handler(
             })
             if (!project) return res.status(404).json({ message: "Project not found" })
 
-            const defaultContext = haiku55Enabled ? await getAiDefaultModelContext({ projectId: Number(projectId) as ProjectId, userId: session.userId as UserId }, true) : undefined;
             const hasModelSelection =
                 typeof modelOptionId === "string" || typeof modelSelected === "string";
-            const selectedModelOption = hasModelSelection
+            const explicitModelOption = hasModelSelection
                 ? getAiModelOptionById(modelOptionId, haiku55Enabled) ??
-                  getAiModelOptionById(modelSelected, haiku55Enabled) ??
+                  getAiModelOptionById(modelSelected, haiku55Enabled)
+                : undefined;
+            const defaultContext = hasModelSelection && !explicitModelOption && haiku55Enabled
+                ? await getAiDefaultModelContext({ projectId: Number(projectId) as ProjectId, userId: session.userId as UserId }, true)
+                : undefined;
+            const selectedModelOption = hasModelSelection
+                ? explicitModelOption ??
                   (haiku55Enabled ? getDefaultAiModelOptionForPlan(defaultContext?.plan, defaultContext?.hasByok, true, defaultContext?.haikuDefaultEnabled, defaultContext) : defaultAiModelOption)
                 : undefined;
 
@@ -132,10 +137,12 @@ export default async function handler(
                 where: {
                     projectId,
                     project: getProjectWhere(session.userId),
-                }
+                },
+                select: { id: true },
             })
             if (!customInstructions) {
                 customInstructions = await prisma.aI_Custom_Instructions.create({
+                    relationLoadStrategy: "join",
                     data: {
                         projectId,
                         customInstruction,
@@ -149,6 +156,7 @@ export default async function handler(
             else {
                 const currentTime = new Date()
                 customInstructions = await prisma.aI_Custom_Instructions.update({
+                    relationLoadStrategy: "join",
                     where: {
                         id: customInstructions.id,
                     },
