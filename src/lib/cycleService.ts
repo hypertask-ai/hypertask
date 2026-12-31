@@ -133,39 +133,58 @@ export const setProjectCyclesEnabled = async (
   const today = utcDate(now);
   return prisma.$transaction(async (tx) => {
     await lockProjectCycles(tx, projectId);
-    const project = await tx.project.findUnique({
-      where: { id: projectId },
-      select: { id: true },
-    });
-    if (!project) throw new Error("Board not found");
+    const findProject = async () =>
+      tx.project.findUnique({ where: { id: projectId }, select: { id: true } });
 
     if (!enabled) {
-      await tx.project.update({ where: { id: projectId }, data: { cyclesEnabled: false } });
-      return cycleOverview(false, await findWindowCycles(tx, projectId, today), today);
+      if (!(await findProject())) throw new Error("Board not found");
+      const [updateResult, windowCyclesResult] = await Promise.allSettled([
+        (async () =>
+          tx.project.update({ where: { id: projectId }, data: { cyclesEnabled: false } }))(),
+        (async () => findWindowCycles(tx, projectId, today))(),
+      ]);
+      if (updateResult.status === "rejected") throw updateResult.reason;
+      if (windowCyclesResult.status === "rejected") throw windowCyclesResult.reason;
+      return cycleOverview(false, windowCyclesResult.value, today);
     }
 
-    let current = await tx.cycle.findFirst({
-      where: {
-        projectId,
-        startDate: { lte: today },
-        endDate: { gt: today },
-      },
-      orderBy: { startDate: "desc" },
-    });
+    const [projectResult, currentResult] = await Promise.allSettled([
+      findProject(),
+      (async () =>
+        tx.cycle.findFirst({
+          where: {
+            projectId,
+            startDate: { lte: today },
+            endDate: { gt: today },
+          },
+          orderBy: { startDate: "desc" },
+        }))(),
+    ]);
+    if (projectResult.status === "rejected") throw projectResult.reason;
+    if (!projectResult.value) throw new Error("Board not found");
+    if (currentResult.status === "rejected") throw currentResult.reason;
+    let current = currentResult.value;
     if (!current) {
       current = await findOrCreateCycle(tx, projectId, startOfUtcWeek(today));
     }
 
     const next = await findOrCreateCycle(tx, projectId, utcDate(current.endDate));
-    await tx.cycle.updateMany({
-      where: {
-        projectId,
-        endDate: { lte: current.startDate },
-        rolledOverAt: null,
-      },
-      data: { rolledOverAt: now },
-    });
-    await tx.project.update({ where: { id: projectId }, data: { cyclesEnabled: true } });
+    const currentStart = current.startDate;
+    const [cycleUpdateResult, projectUpdateResult] = await Promise.allSettled([
+      (async () =>
+        tx.cycle.updateMany({
+          where: {
+            projectId,
+            endDate: { lte: currentStart },
+            rolledOverAt: null,
+          },
+          data: { rolledOverAt: now },
+        }))(),
+      (async () =>
+        tx.project.update({ where: { id: projectId }, data: { cyclesEnabled: true } }))(),
+    ]);
+    if (cycleUpdateResult.status === "rejected") throw cycleUpdateResult.reason;
+    if (projectUpdateResult.status === "rejected") throw projectUpdateResult.reason;
     return cycleOverview(true, [current, next], today);
   });
 };
@@ -176,20 +195,26 @@ const rolloverOneProjectCycle = async (
 ): Promise<{ moved: number; rolled: boolean }> =>
   prisma.$transaction(async (tx) => {
     await lockProjectCycles(tx, projectId);
-    const project = await tx.project.findUnique({
-      where: { id: projectId },
-      select: { cyclesEnabled: true },
-    });
-    if (!project?.cyclesEnabled) return { moved: 0, rolled: false };
-
-    const source = await tx.cycle.findFirst({
-      where: {
-        projectId,
-        endDate: { lte: utcDate(now) },
-        rolledOverAt: null,
-      },
-      orderBy: { endDate: "asc" },
-    });
+    const [projectResult, sourceResult] = await Promise.allSettled([
+      (async () =>
+        tx.project.findUnique({
+          where: { id: projectId },
+          select: { cyclesEnabled: true },
+        }))(),
+      (async () =>
+        tx.cycle.findFirst({
+          where: {
+            projectId,
+            endDate: { lte: utcDate(now) },
+            rolledOverAt: null,
+          },
+          orderBy: { endDate: "asc" },
+        }))(),
+    ]);
+    if (projectResult.status === "rejected") throw projectResult.reason;
+    if (!projectResult.value?.cyclesEnabled) return { moved: 0, rolled: false };
+    if (sourceResult.status === "rejected") throw sourceResult.reason;
+    const source = sourceResult.value;
     if (!source) return { moved: 0, rolled: false };
 
     const claimed = await tx.cycle.updateMany({
@@ -198,13 +223,22 @@ const rolloverOneProjectCycle = async (
     });
     if (claimed.count === 0) return { moved: 0, rolled: false };
 
-    const destination = await findOrCreateCycle(tx, projectId, utcDate(source.endDate));
-    await findOrCreateCycle(tx, projectId, utcDate(destination.endDate));
-
-    const sections = await tx.section.findMany({
-      where: { projectId, deleted: false },
-      select: { id: true, section_title: true, isDone: true },
-    });
+    const [destinationResult, sectionsResult] = await Promise.allSettled([
+      (async () => {
+        const destination = await findOrCreateCycle(tx, projectId, utcDate(source.endDate));
+        await findOrCreateCycle(tx, projectId, utcDate(destination.endDate));
+        return destination;
+      })(),
+      (async () =>
+        tx.section.findMany({
+          where: { projectId, deleted: false },
+          select: { id: true, section_title: true, isDone: true },
+        }))(),
+    ]);
+    if (destinationResult.status === "rejected") throw destinationResult.reason;
+    if (sectionsResult.status === "rejected") throw sectionsResult.reason;
+    const destination = destinationResult.value;
+    const sections = sectionsResult.value;
     const doneTitles = doneColumnTitles(sections);
     const doneSections = sections.filter((section) =>
       doneTitles.has(section.section_title.trim().toLowerCase()),
