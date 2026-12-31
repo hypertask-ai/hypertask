@@ -2,7 +2,7 @@ import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { NextApiHandler, NextApiRequest, NextApiResponse } from "next"
-import { PrismaClient } from "@prisma/client"
+import type { Prisma, PrismaClient } from "@prisma/client"
 import upsertTaskDescription from "../description/common-description-create";
 import prisma from "@/lib/prisma";
 import { logPersonal } from "@/utils/controllers/logs/quietPersonalLog";
@@ -143,12 +143,23 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                 userId: currentUser.id,
                 agentId: agentId ?? null,
             } as { userId: UserId; agentId: AgentId | null }
+            const lockAndAllocateTicket = async (tx: Prisma.TransactionClient) => {
+                await tx.$executeRaw`SELECT pg_advisory_xact_lock(${TASK_UNIQUE_INDEX_ADVISORY_LOCK_CLASS}::int, ${projectId}::int)`;
+                const [projectResult, indexResult] = await Promise.allSettled([
+                    (async () => await tx.project.findUnique({ where: { id: projectId }, select: { uniqueIdentifier: true, firstTaskPointerTaskId: true } }))(),
+                    (async () => {
+                        const nextUniqueIndex = await getNextUniqueTaskIndex(projectId, tx);
+                        return nextUniqueIndex;
+                    })(),
+                ]);
+                if (projectResult.status === "rejected") throw projectResult.reason;
+                if (indexResult.status === "rejected") throw indexResult.reason;
+                return { getProject: projectResult.value, nextUniqueIndex: indexResult.value };
+            }
             if (index==0 && count!==0){
 
                 const created = await createTaskWithBoardWebhookOutbox(prisma, taskCreatedActor, async (tx) => {
-                  await tx.$executeRaw`SELECT pg_advisory_xact_lock(${TASK_UNIQUE_INDEX_ADVISORY_LOCK_CLASS}::int, ${projectId}::int)`;
-                  const getProject = await tx.project.findUnique({ where: { id: projectId }, select: { uniqueIdentifier: true, firstTaskPointerTaskId: true } });
-                  const nextUniqueIndex = await getNextUniqueTaskIndex(projectId, tx);
+                  const { getProject, nextUniqueIndex } = await lockAndAllocateTicket(tx);
                   const row = await tx.task.create({
                     data: {
                         ...body,
@@ -179,9 +190,7 @@ const create = async ({title, description, section, userId, ranking, projectId,s
             }
             else{
                 const created = await createTaskWithBoardWebhookOutbox(prisma, taskCreatedActor, async (tx) => {
-                  await tx.$executeRaw`SELECT pg_advisory_xact_lock(${TASK_UNIQUE_INDEX_ADVISORY_LOCK_CLASS}::int, ${projectId}::int)`;
-                  const getProject = await tx.project.findUnique({ where: { id: projectId }, select: { uniqueIdentifier: true, firstTaskPointerTaskId: true } });
-                  const nextUniqueIndex = await getNextUniqueTaskIndex(projectId, tx);
+                  const { getProject, nextUniqueIndex } = await lockAndAllocateTicket(tx);
                   const row = await tx.task.create({
                     data: {
                         ...body,
