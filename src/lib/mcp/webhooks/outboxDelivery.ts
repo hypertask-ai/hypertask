@@ -37,6 +37,20 @@ type DeliveryClaim = {
   processingAt: Date
 }
 
+async function recordAttemptAndHealth(
+  tx: Prisma.TransactionClient,
+  subscriptionId: string,
+  attempt: Prisma.BoardWebhookAttemptUncheckedCreateInput,
+  health: { lastDeliveryAt: Date; lastDeliveryOk: boolean }
+): Promise<void> {
+  const [attemptResult, subscriptionResult] = await Promise.allSettled([
+    (async () => tx.boardWebhookAttempt.create({ data: attempt }))(),
+    (async () => tx.webhookSubscription.update({ where: { id: subscriptionId }, data: health }))(),
+  ])
+  if (attemptResult.status === 'rejected') throw attemptResult.reason
+  if (subscriptionResult.status === 'rejected') throw subscriptionResult.reason
+}
+
 async function recordDelivered(
   tx: Prisma.TransactionClient,
   claim: DeliveryClaim,
@@ -44,6 +58,7 @@ async function recordDelivered(
 ): Promise<void> {
   const deliveredAt = new Date()
   const attemptCount = claim.attemptCount + 1
+  const health = { lastDeliveryAt: deliveredAt, lastDeliveryOk: true }
   const owned = await tx.boardWebhookDelivery.updateMany({
     where: { id: claim.id, processingAt: claim.processingAt },
     data: {
@@ -69,20 +84,15 @@ async function recordDelivered(
       },
     })
     if (kept.count === 0) return
-  } else {
-    await tx.boardWebhookAttempt.create({
-      data: {
-        deliveryId: claim.id,
-        attemptNumber: attemptCount,
-        statusCode: result.statusCode,
-        durationMs: result.durationMs,
-      },
-    })
+    await tx.webhookSubscription.update({ where: { id: claim.subscriptionId }, data: health })
+    return
   }
-  await tx.webhookSubscription.update({
-    where: { id: claim.subscriptionId },
-    data: { lastDeliveryAt: deliveredAt, lastDeliveryOk: true },
-  })
+  await recordAttemptAndHealth(tx, claim.subscriptionId, {
+    deliveryId: claim.id,
+    attemptNumber: attemptCount,
+    statusCode: result.statusCode,
+    durationMs: result.durationMs,
+  }, health)
 }
 
 export async function deliverBoardWebhook(
@@ -126,18 +136,29 @@ export async function deliverBoardWebhook(
         select: { id: true },
       })
     )
-    const payload = delivery.payload as { data?: { task?: { id?: number } } }
-    const taskId = payload?.data?.task?.id
-    if (authorized && taskId != null) {
-      authorized = Boolean(await prisma.task.findFirst({
-        where: { id: taskId, projectId: subscription.projectId },
-        select: { id: true },
-      }))
-    }
   }
 
   if (authorized) {
-    authorized = await webhookCredentialAllows(subscription.agentId, delivery.payloadBody ?? delivery.payload, subscription)
+    const payload = delivery.payload as { data?: { task?: { id?: number } } }
+    const projectId = subscription.projectId
+    const taskId = payload?.data?.task?.id
+    const checkCredential = async () =>
+      webhookCredentialAllows(subscription.agentId, delivery.payloadBody ?? delivery.payload, subscription)
+    if (projectId != null && taskId != null) {
+      const [taskResult, credentialResult] = await Promise.allSettled([
+        (async () => prisma.task.findFirst({ where: { id: taskId, projectId }, select: { id: true } }))(),
+        checkCredential(),
+      ])
+      if (taskResult.status === 'rejected') throw taskResult.reason
+      if (!taskResult.value) {
+        authorized = false
+      } else {
+        if (credentialResult.status === 'rejected') throw credentialResult.reason
+        authorized = credentialResult.value
+      }
+    } else {
+      authorized = await checkCredential()
+    }
   }
 
   if (!authorized) {
@@ -186,19 +207,13 @@ export async function deliverBoardWebhook(
       },
     })
     if (fenced.count === 0) return false
-    await tx.boardWebhookAttempt.create({
-      data: {
-        deliveryId: delivery.id,
-        attemptNumber: attemptCount,
-        statusCode: result.statusCode,
-        durationMs: result.durationMs,
-        error: result.error,
-      },
-    })
-    await tx.webhookSubscription.update({
-      where: { id: delivery.subscriptionId },
-      data: { lastDeliveryAt: failedAt, lastDeliveryOk: false },
-    })
+    await recordAttemptAndHealth(tx, delivery.subscriptionId, {
+      deliveryId: delivery.id,
+      attemptNumber: attemptCount,
+      statusCode: result.statusCode,
+      durationMs: result.durationMs,
+      error: result.error,
+    }, { lastDeliveryAt: failedAt, lastDeliveryOk: false })
     return true
   })
 
