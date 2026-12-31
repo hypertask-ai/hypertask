@@ -218,7 +218,8 @@ async function createAssigneeActivityAndNotification(
   assign: Awaited<ReturnType<typeof persistAssignee>>,
   agentAssignerId?: string | null,
 ) {
-  let commentId: CommentId | undefined = undefined;
+  let activityWrite: Promise<CommentId> | undefined;
+  let notificationWrite: Promise<unknown> | undefined;
   const agentId = assign.agentId ?? undefined;
 
   if (assign.assigner && assign.assignerId) {
@@ -242,11 +243,11 @@ async function createAssigneeActivityAndNotification(
       },
     };
 
-    commentId = await createCommentActivity(taskId, activityBody);
+    activityWrite = createCommentActivity(taskId, activityBody);
   }
 
   if (agentId && assign.agentId && assign.agent && !assign.agent.revokedAt) {
-    await prisma.notification.create({
+    notificationWrite = prisma.notification.create({
       data: {
         assignId: assign.id,
         agentId: assign.agentId,
@@ -259,10 +260,9 @@ async function createAssigneeActivityAndNotification(
       },
     });
   } else if (!agentId && assign.userId !== currentUser.id) {
-    const { default: checkReminderAndCreateNotification } = await import(
+    notificationWrite = import(
       "@/utils/controllers/notifications/creation-service/check-reminder_create-notification"
-    );
-    await checkReminderAndCreateNotification(
+    ).then(({ default: checkReminderAndCreateNotification }) => checkReminderAndCreateNotification(
       assign.userId,
       projectId,
       taskId,
@@ -275,9 +275,10 @@ async function createAssigneeActivityAndNotification(
         fromUserId: currentUser.id,
         ...(agentAssignerId ? { fromAgentId: agentAssignerId } : {}),
       }
-    );
+    ));
   }
 
+  const [commentId] = await Promise.all([activityWrite, notificationWrite]);
   return commentId;
 }
 
@@ -353,6 +354,7 @@ async function createCommentActivity(taskId: TaskId, activityBody: any) {
         taskId: taskId,
         activity: activityBody,
       },
+      select: { id: true },
     }),
     prisma.task.findUnique({
       where: { id: taskId },
@@ -387,21 +389,23 @@ async function createNewTaskFromComment(
     const taskLink = `<a target="_blank" rel="noopener noreferrer nofollow" href="/detail/project-${newTask?.projectId}/${newTask?.uniqueIndex}">${newTask?.ticketNumber} | ${newTask.title}</a>`;
     const commentText = `Created ${taskLink} from ${commentLink}`;
 
-    const comment = await prisma.comment.create({
-      data: {
-        text: `<p>${commentText}</p>`,
-        creatorId,
-        taskId: createTaskFromComment.task.id,
-      },
-    });
-
-    await prisma.taskRelations.create({
-      data: {
-        sourceTaskId: createTaskFromComment.task.id,
-        targetTaskId: newTask.id,
-        relationType: "RelatedTo",
-      },
-    });
+    const [comment] = await Promise.all([
+      prisma.comment.create({
+        data: {
+          text: `<p>${commentText}</p>`,
+          creatorId,
+          taskId: createTaskFromComment.task.id,
+        },
+        select: { id: true },
+      }),
+      prisma.taskRelations.create({
+        data: {
+          sourceTaskId: createTaskFromComment.task.id,
+          targetTaskId: newTask.id,
+          relationType: "RelatedTo",
+        },
+      }),
+    ]);
 
     await Promise.allSettled([
       import("@/utils/controllers/turbopuffer/turbopufferHelper").then(
