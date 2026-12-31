@@ -63,6 +63,22 @@ type GeneratedLabel = {
 
 type GuestBoardKind = "skeleton" | "generated" | "learn";
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
+function reserveSlugs(slugs: (string | null)[]): (string | null)[] {
+  const reserved = new Set<string>();
+  return slugs.map((base) => {
+    if (base === null) return null;
+    let slug = base;
+    for (let suffix = 2; reserved.has(slug); suffix += 1) slug = `${base}-${suffix}`;
+    reserved.add(slug);
+    return slug;
+  });
+}
+
 const sectionRanking = (index: number) => `A${String((index + 1) * 100).padStart(4, "0")}`;
 const taskRanking = (index: number) => `A${String((index + 1) * 100).padStart(4, "0")}`;
 
@@ -201,10 +217,10 @@ async function createGeneratedViews({
     throw new Error("Guest board default view was not created");
   }
 
-  const createdViewIds: string[] = [];
+  const eligibleViews: { title: string; filters: unknown }[] = [];
   const usedTaskCounts = new Set<number>();
   for (const spec of generatedViewSpecs(board)) {
-    if (createdViewIds.length >= 3) break;
+    if (eligibleViews.length >= 3) break;
     const generatedFilter = buildGeneratedViewFilter({ ...spec, labels, tasks });
     if (
       !generatedFilter ||
@@ -215,17 +231,24 @@ async function createGeneratedViews({
       continue;
     }
 
-    const title = spec.title.trim();
-    const slug = await getUniqueSlug(projectView.id, title);
+    eligibleViews.push({ title: spec.title.trim(), filters: generatedFilter.filters });
+    usedTaskCounts.add(generatedFilter.matchCount);
+  }
+
+  const slugResults = await Promise.allSettled(
+    eligibleViews.map(async ({ title }) => getUniqueSlug(projectView.id, title)),
+  );
+  const slugs = reserveSlugs(slugResults.map(settledValue));
+  const viewResults = await Promise.allSettled(eligibleViews.map(async ({ title, filters }, index) => {
     const view = await prisma.view.create({
       data: {
         title,
-        slug,
+        slug: slugs[index],
         project_view_id: projectView.id,
         userId,
         board_sorting_mode: "Manual",
         board_filters: sanitizeBoardFilters(
-          generatedFilter.filters
+          filters
         ) as unknown as Prisma.InputJsonValue,
         board_columns_view: projectView.project.section as unknown as Prisma.InputJsonValue,
         visibility: "Public",
@@ -235,11 +258,10 @@ async function createGeneratedViews({
     await prisma.view_Last_Used.create({
       data: { userId, viewId: view.id, lastUsedAt: new Date() },
     });
-    createdViewIds.push(view.id);
-    usedTaskCounts.add(generatedFilter.matchCount);
-  }
+    return view.id;
+  }));
 
-  const viewOrder = [projectView.default_view.id, ...createdViewIds];
+  const viewOrder = [projectView.default_view.id, ...viewResults.map(settledValue)];
   await prisma.$transaction([
     prisma.project_View.update({
       where: { id: projectView.id },
@@ -276,7 +298,7 @@ async function provisionGeneratedBoard(
     uniqueIdentifier,
     seeded: true,
   });
-  await prisma.member.create({
+  const createMember = async () => prisma.member.create({
     data: {
       userId: owner.userId,
       projectId: project.id,
@@ -287,7 +309,35 @@ async function provisionGeneratedBoard(
     },
   });
 
-  const labels = new Map<string, GeneratedLabel>();
+  const labelValues = new Map<string, string>();
+  for (const { label } of board.columns.flatMap(({ tasks }) => tasks)) {
+    const value = label?.trim();
+    const key = value?.toLocaleLowerCase();
+    if (value && key && !labelValues.has(key)) labelValues.set(key, value);
+  }
+  const createSectionsInOrder = async () => {
+    const created = [];
+    for (const [columnIndex, column] of board.columns.entries()) {
+      created.push(await prisma.section.create({
+        data: {
+          projectId: project.id,
+          section_title: column.title,
+          ranking: sectionRanking(columnIndex),
+        },
+      }));
+    }
+    return created;
+  };
+  const [[memberResult, sectionsResult], labelResults] = await Promise.all([
+    Promise.allSettled([createMember(), createSectionsInOrder()]),
+    Promise.allSettled([...labelValues].map(async ([key, value]) => {
+      const label = await prisma.label.create({ data: { projectId: project.id, value } });
+      return [key, label as GeneratedLabel] as const;
+    })),
+  ]);
+  settledValue(memberResult);
+  const sections = settledValue(sectionsResult);
+  const labels = new Map<string, GeneratedLabel>(labelResults.map(settledValue));
   const tasks: GeneratedTaskRecord[] = [];
   const createdTaskIds: number[] = [];
   const dueDateBase = new Date();
@@ -298,13 +348,7 @@ async function provisionGeneratedBoard(
     : [];
   let taskCount = 0;
   for (const [columnIndex, column] of board.columns.entries()) {
-    const section = await prisma.section.create({
-      data: {
-        projectId: project.id,
-        section_title: column.title,
-        ranking: sectionRanking(columnIndex),
-      },
-    });
+    const section = sections[columnIndex];
 
     for (const [taskIndex, task] of column.tasks.entries()) {
       const dueDate =
@@ -330,10 +374,11 @@ async function provisionGeneratedBoard(
       taskCount += 1;
       createdTaskIds.push(created.task.id);
 
-      if (
+      const assignOwner =
         boardKind === "skeleton" ||
-        (boardKind === "generated" && taskIndex % 2 === 0)
-      ) {
+        (boardKind === "generated" && taskIndex % 2 === 0);
+      const linkAssignee = async () => {
+        if (!assignOwner) return;
         await prisma.assignees.create({
           data: {
             assignerId: owner.userId,
@@ -341,22 +386,22 @@ async function provisionGeneratedBoard(
             userId: owner.userId,
           },
         });
-      }
+      };
 
-      const labelValue = task.label?.trim();
-      const labelKey = labelValue?.toLocaleLowerCase() ?? null;
-      if (labelValue) {
-        let label = labels.get(labelKey!);
-        if (!label) {
-          label = await prisma.label.create({
-            data: { projectId: project.id, value: labelValue },
-          }) as GeneratedLabel;
-          labels.set(labelKey!, label);
-        }
+      const labelKey = task.label?.trim().toLocaleLowerCase() ?? null;
+      const linkLabel = async () => {
+        const label = labelKey ? labels.get(labelKey) : undefined;
+        if (!label) return;
         await prisma.taskLabel.create({
           data: { taskId: created.task.id, labelId: label.id },
         });
-      }
+      };
+      const [assigneeResult, taskLabelResult] = await Promise.allSettled([
+        linkAssignee(),
+        linkLabel(),
+      ]);
+      settledValue(assigneeResult);
+      settledValue(taskLabelResult);
 
       tasks.push({
         dueDate,
@@ -366,7 +411,8 @@ async function provisionGeneratedBoard(
     }
   }
 
-  if (seedGuestInbox) {
+  const seedInbox = async () => {
+    if (!seedGuestInbox) return;
     await prisma.$transaction(async (tx) => {
       const agent = await tx.agent.create({
         data: {
@@ -388,23 +434,29 @@ async function provisionGeneratedBoard(
         })),
       });
     });
-  }
-
-  await prisma.team_Activity.update({
+  };
+  const updateTeamActivity = async () => prisma.team_Activity.update({
     where: { teamId: owner.teamId },
     data: { total_tasks: { increment: taskCount }, lastActiviyAt: new Date() },
   });
-  await createProjectViewAndCreateDefault({
-    projectId: project.id,
-    userId: owner.userId,
-  });
-  await createGeneratedViews({
-    board,
-    labels,
-    projectId: project.id as ProjectId,
-    tasks,
-    userId: owner.userId,
-  });
+  const createViews = async () => {
+    await createProjectViewAndCreateDefault({ projectId: project.id, userId: owner.userId });
+    await createGeneratedViews({
+      board,
+      labels,
+      projectId: project.id as ProjectId,
+      tasks,
+      userId: owner.userId,
+    });
+  };
+  const [inboxResult, activityResult, viewsResult] = await Promise.allSettled([
+    seedInbox(),
+    updateTeamActivity(),
+    createViews(),
+  ]);
+  settledValue(inboxResult);
+  settledValue(activityResult);
+  settledValue(viewsResult);
 
   return {
     userId: owner.userId,
@@ -533,7 +585,7 @@ export async function provisionGuest(purpose: string): Promise<ProvisionedGuest>
         stripe_customer_id: null,
       },
     });
-    const userSetting = await tx.userSetting.create({
+    const createSetting = async () => tx.userSetting.create({
       data: {
         userId: user.id,
         onboardingTourStatus: true,
@@ -545,14 +597,18 @@ export async function provisionGuest(purpose: string): Promise<ProvisionedGuest>
           : {}),
       },
     });
-    await Promise.all([
-      tx.userPicture.create({
+    const [settingResult, pictureResult, userActivityResult] = await Promise.allSettled([
+      createSetting(),
+      (async () => tx.userPicture.create({
         data: { userId: user.id, displayName: "Guest", basePhotoURL: null },
-      }),
-      tx.user_Activity.create({
+      }))(),
+      (async () => tx.user_Activity.create({
         data: { userId: user.id, totalTeamsOwned: 1, lastActiveAt: new Date() },
-      }),
+      }))(),
     ]);
+    const userSetting = settledValue(settingResult);
+    settledValue(pictureResult);
+    settledValue(userActivityResult);
     const googleAccount = await tx.googleAccount.create({
       data: { userId: user.id, stripe_customer_id: "" },
     });
