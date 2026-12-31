@@ -18,8 +18,8 @@ jobs:
     env:
       TRUSTED_CLI_PACKAGE: "@hypertask/hypertask_cli"
       TRUSTED_CLI_VERSION: "2.0.10"
-      TRUSTED_CLI_BINARY_VERSION: "0.2.86"
-      TRUSTED_CLI_BINARY_SHA256: "799c51e9af721927c632a5f93141c78b2465ed5c0a47ad603e1b2155628c22f3"
+      TRUSTED_CLI_BINARY_VERSION: "0.2.87"
+      TRUSTED_CLI_BINARY_SHA256: "56cbbb8dbb205e15e5a42bfbb957be503f184834f16c222945c4d02c1feee17d"
       TRUSTED_CLI_NPM_INTEGRITY: "sha512-hRin0KHV/QWCQGAX4oJOZSLt0Y5UKHdw2HnAZZHddzWggD7WExUrOZohTKbFuQq32lIgSQLFWKFaCJ+KtXN+Aw=="
     steps:
       - name: Check out trusted verifier from the base branch
