@@ -78,21 +78,18 @@ function scopeFor(request: NextRequest): RouteScope | undefined {
 
 const REJECTED_TOKEN = 'error="invalid_token"'
 
-function missingTokenChallenge(request: NextRequest): string {
+function bearerChallenge(request: NextRequest): string {
   const origin = URL.canParse(request.url) ? request.url : 'https://app.hypertask.ai'
   const metadata = new URL('/.well-known/oauth-protected-resource', origin).href
-  return `Bearer realm="Hypertask API", resource_metadata="${metadata}"`
+  const rejected = request.headers?.get?.('Authorization') ? ` ${REJECTED_TOKEN},` : ''
+  return `Bearer realm="Hypertask API",${rejected} resource_metadata="${metadata}"`
 }
 
 function withBearerChallenge<T>(result: T, request: NextRequest): T {
   if (!(result instanceof Response) || result.status !== 401) return result
   const challenge = result.headers.get('WWW-Authenticate')
   if (challenge && !challenge.includes(REJECTED_TOKEN)) return result
-  if (!request.headers?.get?.('Authorization')) {
-    result.headers.set('WWW-Authenticate', missingTokenChallenge(request))
-  } else if (!challenge) {
-    result.headers.set('WWW-Authenticate', `Bearer realm="hypertask-mcp", ${REJECTED_TOKEN}`)
-  }
+  result.headers.set('WWW-Authenticate', bearerChallenge(request))
   return result
 }
 

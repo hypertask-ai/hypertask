@@ -19,7 +19,20 @@ function columnLine(context: TaskUpdateFieldContext, projectId: ProjectId): Prom
     return line;
 }
 
+export async function assertTaskSection(context: TaskUpdateFieldContext, task: TaskUpdateTarget): Promise<void> {
+    const { requestBody, sectionInfo } = context;
+    if (!requestBody.sectionId || sectionInfo?.projectId === task.projectId) return;
+    const message = sectionInfo
+        ? "sectionId must be a column on the task's own board. Use hypertask_move_task_between_boards to move a task to another board."
+        : "sectionId does not match a column. Pass a column id from the task's own board.";
+    throw new RefusalError({
+        status: 400, reason: 'invalid_field', field: 'sectionId',
+        message: `${message}${await columnLine(context, projectIdSchema.parse(task.projectId))}`,
+    });
+}
+
 export async function updateTaskSection(context: TaskUpdateFieldContext, task: TaskUpdateTarget) {
+    await assertTaskSection(context, task);
     const { requestBody, sectionInfo, baseUrl, ctx, authCookieHeader } = context;
     const fetchOpts = {
         headers: {
@@ -27,7 +40,7 @@ export async function updateTaskSection(context: TaskUpdateFieldContext, task: T
             'Cookie': authCookieHeader
         }
     }
-    if (requestBody.sectionId && sectionInfo && sectionInfo.projectId === task.projectId) {
+    if (requestBody.sectionId && sectionInfo) {
         const moveTaskUrl = `${baseUrl}/api/tasks/moveTask`
         const moveResponse = await fetch(moveTaskUrl, {
             method: 'PUT',
@@ -71,16 +84,6 @@ export async function updateTaskSection(context: TaskUpdateFieldContext, task: T
         await moveResponse.json().catch((error: unknown) => {
             console.warn('[mcp move task] unreadable success response', { errorName: error instanceof Error ? error.name : 'UnknownError' })
             return null
-        })
-    } else if (requestBody.sectionId && sectionInfo && sectionInfo.projectId !== task.projectId) {
-        throw new RefusalError({
-            status: 400, reason: 'invalid_field', field: 'sectionId',
-            message: `sectionId must be a column on the task's own board. Use hypertask_move_task_between_boards to move a task to another board.${await columnLine(context, projectIdSchema.parse(task.projectId))}`,
-        })
-    } else if (requestBody.sectionId && !sectionInfo) {
-        throw new RefusalError({
-            status: 400, reason: 'invalid_field', field: 'sectionId',
-            message: `sectionId does not match a column. Pass a column id from the task's own board.${await columnLine(context, projectIdSchema.parse(task.projectId))}`,
         })
     }
 }

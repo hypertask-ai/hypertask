@@ -78,7 +78,7 @@ test('an unknown caller gets a 401 with WWW-Authenticate before the rate limit o
   const h = harness(t, { ctx: null })
   const response = await h.decisions('?task_id=150')
   assert.equal(response.status, 401)
-  assert.equal(response.headers.get('WWW-Authenticate'), 'Bearer realm="hypertask-mcp", error="invalid_token"')
+  assert.equal(response.headers.get('WWW-Authenticate'), 'Bearer realm="Hypertask API", error="invalid_token", resource_metadata="https://mcp.test/.well-known/oauth-protected-resource"')
   assert.equal(response.headers.get('Content-Type'), 'application/problem+json')
   const body = await response.json()
   assert.equal(body.success, false)

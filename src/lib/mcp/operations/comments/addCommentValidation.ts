@@ -1,8 +1,13 @@
+import { NextResponse } from 'next/server'
 import type { AgentId } from '@/lib/ids'
+import { commentsCreateOperation } from '@/lib/mcp/registry/comments-create'
+import { readTaskWriteBody } from '@/lib/mcp/registry/task-write-body'
 import { validateTaskIdentifier } from '@/lib/mcp/tasks/resolveTask'
 import { CONTENT_TYPE_ALLOWED_VALUES } from '@/lib/mcp/tasks/validators'
 import type { AddCommentRequest } from './addCommentContract'
 import { refuseField } from './fieldRefusal'
+
+const acceptedFields = [...Object.keys(commentsCreateOperation.restRequest.shape), 'attachments']
 
 export function refuseReplyTarget(body: AddCommentRequest, agentId: AgentId | null | undefined) {
   for (const field of ['reply_to_comment_id', 'reply_to_invocation_id'] as const) {
@@ -16,6 +21,8 @@ export function refuseReplyTarget(body: AddCommentRequest, agentId: AgentId | nu
 }
 
 export function refuseCommentFields(body: AddCommentRequest, dryRun: boolean) {
+  const read = readTaskWriteBody(body, acceptedFields, {})
+  if (!read.ok) return NextResponse.json(read.refused, { status: 400 })
   const { task_id, ticket_number, unique_index, project_id, text, content_type, images, mentions } = body
   if (!text || typeof text !== 'string' || text.trim().length === 0) {
     return refuseField(dryRun, 400, ['missing_field', 'text', 'Comment text is required'])

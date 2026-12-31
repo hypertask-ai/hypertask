@@ -71,7 +71,7 @@ test("every 401 carries a bearer challenge and a specific one is kept", async ()
   assert.equal(bare.response.headers.get("www-authenticate"), `Bearer realm="Hypertask API", resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource"`);
   const headers = { Authorization: "Bearer rejected" };
   const rejected = await send("/api/mcp/token", { headers }, async () => Response.json({ error: "Unauthorized" }, { status: 401 }));
-  assert.equal(rejected.response.headers.get("www-authenticate"), 'Bearer realm="hypertask-mcp", error="invalid_token"');
+  assert.equal(rejected.response.headers.get("www-authenticate"), `Bearer realm="Hypertask API", error="invalid_token", resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource"`);
   const specific = await send("/api/mcp/token", {}, async () => Response.json({}, { status: 401, headers: { "WWW-Authenticate": "Bearer custom" } }));
   assert.equal(specific.response.headers.get("www-authenticate"), "Bearer custom");
 });

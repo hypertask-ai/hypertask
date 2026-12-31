@@ -257,10 +257,11 @@ test('dry-run receipts retain normalization, validation and missing-target outco
   for (const extra of [{}, { tasks: [] }, { missingUser: true }]) {
     const body = { task_id: 101, title: 'After', sectionId: 20, dry_run: true }
     const after = await execute(executor, body, extra)
-    assert.equal(after.status, extra.missingUser ? 404 : 200)
+    const refused = Boolean(extra.tasks || extra.missingUser)
+    assert.equal(after.status, refused ? 404 : 200)
     const result = JSON.parse(after.text)
-    assert.equal(result.valid, !extra.missingUser)
-    if (!extra.missingUser) assert.equal(result.dry_run, true)
+    assert.equal(result.valid, !refused)
+    if (!refused) assert.equal(result.dry_run, true)
     assert.deepEqual(after.events, [])
   }
 })

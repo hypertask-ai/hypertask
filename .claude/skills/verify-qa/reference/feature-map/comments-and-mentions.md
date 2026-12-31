@@ -230,8 +230,10 @@ uploads require an explicit kind before writing, so a rejected note cannot
 lose its files. Human writes remain unrestricted.
 
 Use an authorized agent's `POST /api/mcp/comments` with `dry_run: true`
-on a readable fixture. A long typed sentence, status line or file path must
-return 400 naming `text`; a short typed summary must remain valid. Untyped
+on a readable fixture. An unknown field such as `contnt_type` must return 400
+naming it and suggesting `content_type`, with or without the dry run
+(`tests/htpr-11481-update-dry-run-and-comments.test.cjs`).
+A long typed sentence, status line or file path must return 400 naming `text`; a short typed summary must remain valid. Untyped
 technical text must report `would.routedTo: log`, including a person mention
 or reply target. Read the real comment list after posting a hidden note and
 confirm its unique marker is absent. Reload the thread and confirm the

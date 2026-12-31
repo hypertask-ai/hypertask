@@ -41,21 +41,18 @@ type UpdatePlan = Exclude<Awaited<ReturnType<typeof validate>>, NextResponse>
 async function preflight(options: ExecuteTaskUpdateOptions, plan: UpdatePlan) {
   const { ctx, requestBody, dryRun = false } = options
   const tasks = await findTasksByIdentifier(ctx.user, plan.identifiers, ctx.agentId as AgentId | null, ctx.teamScope)
-  const would = { task_ids: tasks.map((task) => task.id), request: plan.identifiers.normalizedRequestBody }
   if (!tasks.length) {
     return {
-      response: dryRun
-        ? NextResponse.json({ success: true, dry_run: true, valid: true, would }, { status: 200 })
-        : NextResponse.json({ success: false, tasks: [], error: 'Task not found or access denied' }, { status: 404 }),
+      response: NextResponse.json({ success: false, tasks: [], error: 'Task not found or access denied', ...(dryRun && { valid: false }) }, { status: 404 }),
       outcome: 'not_found' as const,
     }
   }
   if (hasActiveTaskOnlyMutation(requestBody)) {
     if (tasks.some((task) => task.status === 'Archive')) {
-      return { response: NextResponse.json({ success: false, error: 'Archived tasks cannot move sections or change assignees. Unarchive them first.' }, { status: 409 }), outcome: 'error' as const }
+      return { response: NextResponse.json({ success: false, error: 'Archived tasks cannot move sections or change assignees. Unarchive them first.', ...(dryRun && { valid: false }) }, { status: 409 }), outcome: 'error' as const }
     }
     if (tasks.some((task) => !isActiveTaskMutationTarget(task.status))) {
-      return { response: NextResponse.json({ success: false, error: 'Task not found or access denied' }, { status: 404 }), outcome: 'not_found' as const }
+      return { response: NextResponse.json({ success: false, error: 'Task not found or access denied', ...(dryRun && { valid: false }) }, { status: 404 }), outcome: 'not_found' as const }
     }
   }
 
@@ -76,9 +73,6 @@ async function preflight(options: ExecuteTaskUpdateOptions, plan: UpdatePlan) {
   const sessionToken = signSession({ id: userObj.id, email: userObj.email, ...(ctx.agentId ? { agentId: ctx.agentId } : {}), teamScope: ctx.teamScope, agentTokenGeneration: ctx.agentTokenGeneration })
   if (sectionResult.status === 'rejected') throw sectionResult.reason
   const sectionInfo = sectionResult.value as TaskUpdateFieldContext['sectionInfo'] | null ?? undefined
-  if (dryRun) {
-    return { response: NextResponse.json({ success: true, dry_run: true, valid: true, would }, { status: 200 }), outcome: 'success' as const }
-  }
   return {
     tasks,
     context: {
@@ -106,12 +100,17 @@ export async function executeTaskUpdate(options: ExecuteTaskUpdateOptions): Prom
   if (plan instanceof NextResponse) return receipt(plan)
   const ready = await preflight(options, plan)
   if ('response' in ready) return ready as TaskUpdateExecutionResult
-  const persist = () => persistTaskUpdates(ready.context, ready.tasks as (Awaited<ReturnType<typeof findTasksByIdentifier>>[number] & TaskUpdateTarget)[])
+  const tasks = ready.tasks as (Awaited<ReturnType<typeof findTasksByIdentifier>>[number] & TaskUpdateTarget)[]
+  const persist = () => persistTaskUpdates(ready.context, tasks)
   try {
+    if (options.dryRun) {
+      const { previewTaskUpdates } = await import('./fields/preview')
+      return receipt(NextResponse.json(await previewTaskUpdates(ready.context, tasks, plan.identifiers.normalizedRequestBody), { status: 200 }))
+    }
     const result = options.persist ? await options.persist(persist) : await persist()
     return receipt(NextResponse.json(result, { status: 200 }))
   } catch (error) {
-    if (error instanceof UpdateTaskPersistenceError) return receipt(NextResponse.json(error.response, { status: error.status }))
+    if (error instanceof UpdateTaskPersistenceError) return receipt(NextResponse.json({ ...error.response, ...(options.dryRun && { valid: false }) }, { status: error.status }))
     throw error
   }
 }

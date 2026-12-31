@@ -347,6 +347,7 @@ function commentsRouteFixture(editorId, refetch = true) {
   const route = load('src/lib/mcp/operations/comments/operation.ts', {
     '@/utils/controllers/projects/getAllIncludes': require('./helpers/agent-board-scope.cjs').access,
     '@/lib/mcp/registry/comments-create': loadModule('src/lib/mcp/registry/comments-create.ts', {}),
+    '@/lib/mcp/registry/task-write-body': loadModule('src/lib/mcp/registry/task-write-body.ts', {}),
     '@/lib/mcp/registry/list-params': loadModule('src/lib/mcp/registry/list-params.ts', {}),
     '@/lib/mcp/listParams': loadModule('src/lib/mcp/listParams.ts', {}),
     'next/server': { NextResponse: { json } },
