@@ -87,7 +87,7 @@ test("label verdict overlaps the task and label reads and joins every relation r
   h.gates.labels.resolve(activeLabels);
   assert.equal(await pending, undefined);
   assert.deepEqual([...h.labels], ["billing"]);
-  assert.deepEqual(h.queries.map(({ name }) => name), ["task", "lockedTask", "taskLabels", "taskLabels", "upsert", "taskLabels"]);
+  assert.deepEqual(h.queries.map(({ name }) => name), ["task", "lockedTask", "taskLabels", "upsert", "taskLabels"]);
   assert.deepEqual(h.queries.filter(({ strategy }) => strategy !== "join"), []);
 });
 
