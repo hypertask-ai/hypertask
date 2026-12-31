@@ -51,6 +51,21 @@ async function remember(
   await tx.managerLeaseOperation.create({ data: input });
 }
 
+async function writeGrantWithReceipt(
+  tx: Prisma.TransactionClient,
+  input: { agentId: AgentId | string; operationId?: string; action: ManagerLeaseAction; grantHash: string; expiresAt: Date | null },
+  writeGrant: () => Promise<unknown>,
+): Promise<{ expiresAt: Date | null }> {
+  const { agentId, operationId, action, grantHash, expiresAt } = input;
+  const [grantResult, rememberResult] = await Promise.allSettled([
+    (async () => writeGrant())(),
+    (async () => (operationId ? remember(tx, { agentId, operationId, action, grantHash, expiresAt }) : null))(),
+  ]);
+  if (grantResult.status === "rejected") throw grantResult.reason;
+  if (rememberResult.status === "rejected") throw rememberResult.reason;
+  return { expiresAt };
+}
+
 export async function readManagerLeaseOperation(
   tx: Prisma.TransactionClient,
   input: { agentId: AgentId | string; operationId: string },
@@ -114,28 +129,32 @@ export async function applyManagerLeaseAction(
   }
 
   if (input.action === "take") {
-    const same = await tx.managerLeaseGrant.findUnique({ where: { tokenHash: grantHash } });
+    const [sameResult, holderResult] = await Promise.allSettled([
+      (async () => tx.managerLeaseGrant.findUnique({ where: { tokenHash: grantHash } }))(),
+      (async () => tx.managerLeaseGrant.findFirst({
+        where: { releasedAt: null, replacedAt: null, expiresAt: { gt: now } },
+        select: { session: true },
+      }))(),
+    ]);
+    if (sameResult.status === "rejected") throw sameResult.reason;
+    const same = sameResult.value;
     if (same) {
       if (same.agentId !== input.agentId || !live(same, now)) throw denied();
       if (same.session !== input.session || same.ttlMinutes !== ttl) throw new ManagerLeaseError("take does not match the current lease", 409);
       if (input.operationId) await remember(tx, { agentId: input.agentId, operationId: input.operationId, action: input.action, grantHash, expiresAt: same.expiresAt });
       return { expiresAt: same.expiresAt };
     }
-    const holder = await tx.managerLeaseGrant.findFirst({
-      where: { releasedAt: null, replacedAt: null, expiresAt: { gt: now } },
-      select: { session: true },
-    });
+    if (holderResult.status === "rejected") throw holderResult.reason;
+    const holder = holderResult.value;
     if (holder) throw new ManagerLeaseError(`manager lease held by ${holder.session}`, 409);
     await tx.managerLeaseGrant.updateMany({
       where: { releasedAt: null, replacedAt: null },
       data: { replacedAt: now },
     });
     const expiresAt = new Date(now.getTime() + (ttl as number) * 60_000);
-    await tx.managerLeaseGrant.create({
+    return writeGrantWithReceipt(tx, { ...input, grantHash, expiresAt }, () => tx.managerLeaseGrant.create({
       data: { agentId: input.agentId, session: input.session as string, tokenHash: grantHash, ttlMinutes: ttl as number, expiresAt },
-    });
-    if (input.operationId) await remember(tx, { agentId: input.agentId, operationId: input.operationId, action: input.action, grantHash, expiresAt });
-    return { expiresAt };
+    }));
   }
 
   await tx.$queryRaw`SELECT id FROM "ManagerLeaseGrant" WHERE "tokenHash" = ${grantHash} FOR UPDATE`;
@@ -153,11 +172,9 @@ export async function applyManagerLeaseAction(
   if (row.expiresAt.getTime() <= decidedAt.getTime()) throw denied();
   if (input.action === "renew") {
     const expiresAt = new Date(decidedAt.getTime() + row.ttlMinutes * 60_000);
-    await tx.managerLeaseGrant.update({ where: { tokenHash: grantHash }, data: { expiresAt, renewedAt: decidedAt } });
-    if (input.operationId) await remember(tx, { agentId: input.agentId, operationId: input.operationId, action: input.action, grantHash, expiresAt });
-    return { expiresAt };
+    return writeGrantWithReceipt(tx, { ...input, grantHash, expiresAt }, () =>
+      tx.managerLeaseGrant.update({ where: { tokenHash: grantHash }, data: { expiresAt, renewedAt: decidedAt } }));
   }
-  await tx.managerLeaseGrant.update({ where: { tokenHash: grantHash }, data: { releasedAt: decidedAt, endedReason: input.action } });
-  if (input.operationId) await remember(tx, { agentId: input.agentId, operationId: input.operationId, action: input.action, grantHash, expiresAt: null });
-  return { expiresAt: null };
+  return writeGrantWithReceipt(tx, { ...input, grantHash, expiresAt: null }, () =>
+    tx.managerLeaseGrant.update({ where: { tokenHash: grantHash }, data: { releasedAt: decidedAt, endedReason: input.action } }));
 }
