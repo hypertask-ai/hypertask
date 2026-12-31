@@ -98,6 +98,12 @@ async function findRoomTask(
   });
 }
 
+function throwFirstRejection(results: readonly PromiseSettledResult<unknown>[]) {
+  for (const result of results) {
+    if (result.status === "rejected") throw result.reason;
+  }
+}
+
 export async function listAgentRoom(roomId: string, now = new Date(), principal?: BoardKnowledgePrincipal) {
   const scopedProject = principal?.teamScope != null ? projectContentAccessWhere(principal.userId, principal.agentId, principal.teamScope) : null;
   if (scopedProject && !await prisma.agentRoom.findFirst({ where: { id: roomId, project: scopedProject }, select: { id: true } })) throw new AgentRoomError("Room not found", 404);
@@ -191,18 +197,14 @@ export async function createHumanAgentRoomMessage(input: {
     if (!room) throw new AgentRoomError("Room not found", 404);
 
     const { start, end } = roomBudgetWindow(now);
-    const turnsUsed = await tx.agentRoomMessage.count({
+    const turnsUsedRead = (async () => tx.agentRoomMessage.count({
       where: {
         roomId: room.id,
         authorAgentId: { not: null },
         createdAt: { gte: start, lt: end },
       },
-    });
-    if (turnsUsed >= room.dailyTurnBudget) {
-      throw new AgentRoomError("Daily room turn budget reached", 429);
-    }
-
-    const productBot = await tx.member.findFirst({
+    }))();
+    const productBotRead = (async () => tx.member.findFirst({
       where: {
         projectId: room.projectId,
         status: "Accepted",
@@ -213,16 +215,26 @@ export async function createHumanAgentRoomMessage(input: {
         },
       },
       select: { agentId: true },
-    });
-    if (!productBot?.agentId) {
-      throw new AgentRoomError("Product Bot is not on this board", 409);
-    }
-
-    const task = await findRoomTask(
+    }))();
+    const taskRead = (async () => findRoomTask(
       tx,
       room.projectId,
       input.ticketNumber?.trim() || extractTicketNumber(text),
-    );
+    ))();
+    const [turnsUsedResult, productBotResult, taskResult] =
+      await Promise.allSettled([turnsUsedRead, productBotRead, taskRead]);
+    if (turnsUsedResult.status === "rejected") throw turnsUsedResult.reason;
+    if (turnsUsedResult.value >= room.dailyTurnBudget) {
+      throw new AgentRoomError("Daily room turn budget reached", 429);
+    }
+    if (productBotResult.status === "rejected") throw productBotResult.reason;
+    const productBotId = productBotResult.value?.agentId;
+    if (!productBotId) {
+      throw new AgentRoomError("Product Bot is not on this board", 409);
+    }
+    if (taskResult.status === "rejected") throw taskResult.reason;
+    const task = taskResult.value;
+
     const message = await tx.agentRoomMessage.create({
       data: {
         roomId: room.id,
@@ -236,13 +248,14 @@ export async function createHumanAgentRoomMessage(input: {
       include: roomMessageInclude,
       relationLoadStrategy: "join",
     });
-    await tx.agentRoomDelivery.create({
-      data: { messageId: message.id, agentId: productBot.agentId },
-    });
-    await tx.agentRoom.update({
+    const deliveryWrite = (async () => tx.agentRoomDelivery.create({
+      data: { messageId: message.id, agentId: productBotId },
+    }))();
+    const roomWrite = (async () => tx.agentRoom.update({
       where: { id: room.id },
       data: { updatedAt: message.createdAt },
-    });
+    }))();
+    throwFirstRejection(await Promise.allSettled([deliveryWrite, roomWrite]));
     return serializeAgentRoomMessage(message);
   });
 }
@@ -319,29 +332,22 @@ export async function createAgentRoomReply(input: {
     if (botTurnDepth === null) {
       throw new AgentRoomError("Bot turn limit reached", 409);
     }
-    const exchangeTurns = await tx.agentRoomMessage.count({
+    const exchangeTurnsRead = (async () => tx.agentRoomMessage.count({
       where: {
         roomId: room.id,
         exchangeId: delivery.message.exchangeId,
         authorAgentId: { not: null },
       },
-    });
-    if (exchangeTurns >= AGENT_ROOM_BOT_TURN_LIMIT) {
-      throw new AgentRoomError("Bot turn limit reached", 409);
-    }
+    }))();
     const { start, end } = roomBudgetWindow(now);
-    const turnsUsed = await tx.agentRoomMessage.count({
+    const turnsUsedRead = (async () => tx.agentRoomMessage.count({
       where: {
         roomId: room.id,
         authorAgentId: { not: null },
         createdAt: { gte: start, lt: end },
       },
-    });
-    if (turnsUsed >= room.dailyTurnBudget) {
-      throw new AgentRoomError("Daily room turn budget reached", 429);
-    }
-
-    const task =
+    }))();
+    const taskRead = (async () =>
       (input.ticketNumber?.trim()
         ? await findRoomTask(tx, room.projectId, input.ticketNumber.trim())
         : null) ??
@@ -354,7 +360,21 @@ export async function createAgentRoomReply(input: {
             },
             select: { id: true, ticketNumber: true, title: true },
           })
-        : await findRoomTask(tx, room.projectId, extractTicketNumber(text)));
+        : await findRoomTask(tx, room.projectId, extractTicketNumber(text))))();
+    const [exchangeTurnsResult, turnsUsedResult, taskResult] =
+      await Promise.allSettled([exchangeTurnsRead, turnsUsedRead, taskRead]);
+    if (exchangeTurnsResult.status === "rejected") throw exchangeTurnsResult.reason;
+    const exchangeTurns = exchangeTurnsResult.value;
+    if (exchangeTurns >= AGENT_ROOM_BOT_TURN_LIMIT) {
+      throw new AgentRoomError("Bot turn limit reached", 409);
+    }
+    if (turnsUsedResult.status === "rejected") throw turnsUsedResult.reason;
+    const turnsUsed = turnsUsedResult.value;
+    if (turnsUsed >= room.dailyTurnBudget) {
+      throw new AgentRoomError("Daily room turn budget reached", 429);
+    }
+    if (taskResult.status === "rejected") throw taskResult.reason;
+    const task = taskResult.value;
 
     const message = await tx.agentRoomMessage.create({
       data: {
@@ -371,12 +391,16 @@ export async function createAgentRoomReply(input: {
       include: roomMessageInclude,
       relationLoadStrategy: "join",
     });
-    await tx.agentRoomDelivery.update({
+    const turnLimitReached =
+      exchangeTurns + 1 >= AGENT_ROOM_BOT_TURN_LIMIT;
+    const dailyBudgetReached = turnsUsed + 1 >= room.dailyTurnBudget;
+
+    const deliveryWrite = (async () => tx.agentRoomDelivery.update({
       where: { id: delivery.id },
       data: { handledAt: now },
-    });
-
-    if (task) {
+    }))();
+    const runWrite = (async () => {
+      if (!task) return;
       await tx.agentRun.create({
         data: {
           agentId: input.agentId,
@@ -396,10 +420,10 @@ export async function createAgentRoomReply(input: {
           },
         },
       });
-    }
-
-    const boardAgents = (
-      await tx.member.findMany({
+    })();
+    const boardAgentsRead = (async () => {
+      if (turnLimitReached || dailyBudgetReached) return null;
+      return tx.member.findMany({
         where: {
           projectId: room.projectId,
           status: "Accepted",
@@ -408,22 +432,28 @@ export async function createAgentRoomReply(input: {
         },
         select: { agent: { select: { id: true, displayName: true } } },
         relationLoadStrategy: "join",
-      })
-    ).flatMap(({ agent }) => (agent ? [agent] : []));
-    const addressed = mentionedRoomAgents(text, boardAgents, input.agentId);
-    const turnLimitReached =
-      exchangeTurns + 1 >= AGENT_ROOM_BOT_TURN_LIMIT;
-    const dailyBudgetReached = turnsUsed + 1 >= room.dailyTurnBudget;
-    const routedTo = turnLimitReached || dailyBudgetReached ? [] : addressed;
+      });
+    })();
+    const [deliveryResult, runResult, boardAgentsResult] =
+      await Promise.allSettled([deliveryWrite, runWrite, boardAgentsRead]);
+    throwFirstRejection([deliveryResult, runResult]);
+    if (boardAgentsResult.status === "rejected") throw boardAgentsResult.reason;
+    const boardAgents = (boardAgentsResult.value ?? [])
+      .flatMap(({ agent }) => (agent ? [agent] : []));
+    const routedTo = mentionedRoomAgents(text, boardAgents, input.agentId);
+    const touchRoom = async () => tx.agentRoom.update({
+      where: { id: room.id },
+      data: { updatedAt: now },
+    });
     if (turnLimitReached || dailyBudgetReached) {
-      await tx.agentRoomDelivery.updateMany({
+      const pendingWrite = (async () => tx.agentRoomDelivery.updateMany({
         where: {
           handledAt: null,
           message: { roomId: room.id, exchangeId: delivery.message.exchangeId },
         },
         data: { handledAt: now },
-      });
-      await tx.agentRoomMessage.create({
+      }))();
+      const limitWrite = (async () => tx.agentRoomMessage.create({
         data: {
           roomId: room.id,
           content: turnLimitReached
@@ -435,17 +465,17 @@ export async function createAgentRoomReply(input: {
           taskId: task?.id,
           createdAt: new Date(now.getTime() + 1),
         },
-      });
+      }))();
+      throwFirstRejection(await Promise.allSettled([pendingWrite, limitWrite, touchRoom()]));
     } else if (routedTo.length > 0) {
-      await tx.agentRoomDelivery.createMany({
+      const routedWrite = (async () => tx.agentRoomDelivery.createMany({
         data: routedTo.map((agentId) => ({ messageId: message.id, agentId })),
         skipDuplicates: true,
-      });
+      }))();
+      throwFirstRejection(await Promise.allSettled([routedWrite, touchRoom()]));
+    } else {
+      await touchRoom();
     }
-    await tx.agentRoom.update({
-      where: { id: room.id },
-      data: { updatedAt: now },
-    });
     return {
       message: serializeAgentRoomMessage(message),
       duplicate: false,
@@ -502,7 +532,7 @@ export async function stopAgentRoomTurn(input: {
       data: { stoppedAt: now },
     });
     if (stopped.count === 0) return false;
-    await tx.agentRoomMessage.create({
+    const stoppedWrite = (async () => tx.agentRoomMessage.create({
       data: {
         roomId: room.id,
         content: AGENT_ROOM_STOPPED_MESSAGE,
@@ -510,11 +540,12 @@ export async function stopAgentRoomTurn(input: {
         exchangeId: target.exchangeId,
         createdAt: now,
       },
-    });
-    await tx.agentRoom.update({
+    }))();
+    const roomWrite = (async () => tx.agentRoom.update({
       where: { id: room.id },
       data: { updatedAt: now },
-    });
+    }))();
+    throwFirstRejection(await Promise.allSettled([stoppedWrite, roomWrite]));
     return true;
   });
 }
