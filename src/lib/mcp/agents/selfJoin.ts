@@ -25,6 +25,7 @@ export type SelfJoinReads = {
     findFirst(args: {
       where: Prisma.AgentWhereInput
       select: typeof SELF_JOIN_AGENT_SELECT
+      relationLoadStrategy?: 'join'
     }): Promise<{
       boardHomeTeamId: string | null
       credentialTeamId: string | null
@@ -34,7 +35,33 @@ export type SelfJoinReads = {
       members: Array<{ project: { teamId: TeamId | null } }>
     } | null>
   }
-  project: Pick<Prisma.TransactionClient['project'], 'findFirst'>
+  project: {
+    findFirst: Prisma.TransactionClient['project']['findFirst']
+    findMany?: Prisma.TransactionClient['project']['findMany']
+  }
+}
+
+async function findMissingAdminBoard(
+  tx: GuardClient<SelfJoinReads>,
+  projectIds: ProjectId[],
+  boardWhere: Prisma.ProjectWhereInput,
+): Promise<ProjectId | null> {
+  if (projectIds.length > 1 && typeof tx.project.findMany === 'function') {
+    const rows = await tx.project.findMany({
+      where: { ...boardWhere, id: { in: [...new Set(projectIds)] } },
+      select: { id: true },
+    })
+    const allowed = new Set<number>(rows.map((row) => row.id))
+    return projectIds.find((projectId) => !allowed.has(projectId)) ?? null
+  }
+  for (const projectId of projectIds) {
+    const adminBoard = await tx.project.findFirst({
+      where: { ...boardWhere, id: projectId },
+      select: { id: true },
+    })
+    if (!adminBoard) return projectId
+  }
+  return null
 }
 
 export async function allowAgentSelfJoin(
@@ -45,14 +72,16 @@ export async function allowAgentSelfJoin(
 ): Promise<AgentSelfJoinDecision> {
   const refused = (projectId: ProjectId): AgentSelfJoinDecision => ({ ok: false, projectId })
   if (projectIds.length === 0) return refused(0 as ProjectId)
-  const expanded = await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, userId)
-  if (!expanded && !(await isFeatureEnabled(HTPR_9625_AGENTS_JOIN_BOARDS_FLAG, userId))) {
-    return refused(projectIds[0])
-  }
+  const [expanded, joinEnabled] = await Promise.all([
+    isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, userId),
+    isFeatureEnabled(HTPR_9625_AGENTS_JOIN_BOARDS_FLAG, userId),
+  ])
+  if (!expanded && !joinEnabled) return refused(projectIds[0])
 
   const agent = await tx.agent.findFirst({
     where: { id: agentId, userId, revokedAt: null, archivedAt: null },
     select: SELF_JOIN_AGENT_SELECT,
+    relationLoadStrategy: 'join',
   })
   if (!agent) return refused(projectIds[0])
   let unpinnedDeviceAgent = false
@@ -61,23 +90,16 @@ export async function allowAgentSelfJoin(
 
   if (expanded) {
     const pinnedTeamId = unpinnedDeviceAgent ? null : agent.credentialTeamId
-    for (const projectId of projectIds) {
-      const adminBoard = await tx.project.findFirst({
-        where: {
-          id: projectId,
-          status: 'Normal',
-          teamId: pinnedTeamId ?? { not: null },
-          team: ownerTeamWhere(userId as UserId),
-          OR: [
-            { ownerId: userId },
-            { members: { some: { userId, status: 'Accepted', agentId: null, role: 'Admin' } } },
-          ],
-        },
-        select: { id: true },
-      })
-      if (!adminBoard) return refused(projectId)
-    }
-    return { ok: true }
+    const missing = await findMissingAdminBoard(tx, projectIds, {
+      status: 'Normal',
+      teamId: pinnedTeamId ?? { not: null },
+      team: ownerTeamWhere(userId as UserId),
+      OR: [
+        { ownerId: userId },
+        { members: { some: { userId, status: 'Accepted', agentId: null, role: 'Admin' } } },
+      ],
+    })
+    return missing === null ? { ok: true } : refused(missing)
   }
 
   const homeTeamId = agent.boardHomeTeamId
@@ -87,21 +109,13 @@ export async function allowAgentSelfJoin(
   if (!homeTeamId) return refused(projectIds[0])
   if (agent.credentialTeamId && agent.credentialTeamId !== homeTeamId) return refused(projectIds[0])
 
-  for (const projectId of projectIds) {
-    const adminBoard = await tx.project.findFirst({
-      where: {
-        id: projectId,
-        status: 'Normal',
-        teamId: homeTeamId,
-        OR: [
-          { ownerId: userId },
-          { members: { some: { userId, status: 'Accepted', agentId: null, role: 'Admin' } } },
-        ],
-      },
-      select: { id: true },
-    })
-    if (!adminBoard) return refused(projectId)
-  }
-
-  return { ok: true }
+  const missing = await findMissingAdminBoard(tx, projectIds, {
+    status: 'Normal',
+    teamId: homeTeamId,
+    OR: [
+      { ownerId: userId },
+      { members: { some: { userId, status: 'Accepted', agentId: null, role: 'Admin' } } },
+    ],
+  })
+  return missing === null ? { ok: true } : refused(missing)
 }
