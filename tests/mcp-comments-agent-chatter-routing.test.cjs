@@ -230,7 +230,8 @@ test('real add-comment MCP tool forwards kind to its service', async () => {
 for (const enabled of [false, true]) {
   test(`image routing ignores forged booleans and uses same-call attachments, flag ${enabled}`, async () => {
     const forged = setup({ inlineImages: enabled });
-    assert.equal((await forged.post({ has_image_attachments: true })).body.routedTo, "log");
+    const refused = await forged.post({ has_image_attachments: true });
+    assert.deepEqual([refused.status, refused.body.field], [400, "has_image_attachments"]);
     const image = setup({ inlineImages: enabled });
     const response = await image.post({ attachments: [{ filename: "image.png", content_type: "image/png", url: "https://files.hypertask.app/image.png" }] });
     assert.equal(response.status, 400);

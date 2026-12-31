@@ -1,5 +1,4 @@
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
-import { refusalOf } from '@/lib/api/refusal';
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes';
 import { getMcpSessionAgentSummary } from "@/lib/mcp/agents";
 import prisma from "@/lib/prisma";
@@ -7,10 +6,10 @@ import { mapTaskToDetail, taskDetailInclude } from "@/lib/mcp/tasks/mappers";
 import { broadcastTaskUpdates } from "@/lib/mcp/tasks/broadcastTaskUpdates";
 import type { AgentId, TaskId, UserId } from "@/lib/ids";
 import { assertAgentAssignmentChangeAllowed } from "@/lib/mcp/tasks/agentMutationFence";
-import { toErrorMessage } from "@/lib/api/errorMessage";
 import { actingAgentSelect } from "@/lib/agents/activityAttribution";
-import { PullRequestLinkError } from "@/lib/pullRequests/taskPullRequests";
 import { UpdateTaskPersistenceError, type TaskUpdateActingAgent, type TaskUpdateFieldContext, type TaskUpdateTarget, type TaskUpdateResult, type UpdateTaskResponse } from './types';
+import { everyTaskFailed, failedTaskUpdate } from './failures';
+import { assertTaskParent } from './parent';
 import { updateTaskSection } from './section';
 import { updateTaskStatus } from './status';
 import { updateTaskText } from './text';
@@ -46,6 +45,7 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
                 )
             }
 
+            await assertTaskParent(requestBody.parent_task_id, task);
             if (context.removeAgentRefs) {
                 const { resolveRemovalAgentIds, removeTaskAgents } = await import('./removeAgents');
                 const agentIds = await resolveRemovalAgentIds(context, task);
@@ -68,30 +68,7 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
 
             return { success: true, taskId: task.id }
         } catch (error) {
-            if (isPlanLimitReachedError(error)) {
-                const refusal = planLimitResponse(error);
-                return { ...refusal.body, taskId: task.id, status: refusal.status };
-            }
-            const refusal = refusalOf(error)
-            const codedError = error instanceof PullRequestLinkError ? error : refusal
-                ? {
-                    status: refusal.status,
-                    code: error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : refusal.reason,
-                    ...('field' in refusal ? { field: refusal.field } : {}),
-                }
-                : null
-            const refusalField = (codedError as { field?: unknown } | null)?.field
-            const callerMistake = codedError !== null && codedError.status < 500
-            const log = callerMistake ? console.warn : console.error
-            log(`[MCP Update Task] ${callerMistake ? 'Refused update of' : 'Error updating'} task ${task.id}:`, error)
-            return {
-                success: false,
-                taskId: task.id,
-                error: toErrorMessage(error, 'Unknown error'),
-                ...(codedError
-                    ? { status: codedError.status, code: codedError.code, ...(typeof refusalField === 'string' ? { field: refusalField } : {}) }
-                    : {}),
-            }
+            return failedTaskUpdate(error, task)
         }
     })
 
@@ -106,26 +83,7 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
         console.warn(`[MCP Update Task] ${unexpectedFailures.length} task(s) failed to update:`, unexpectedFailures)
     }
 
-    if (updatedTaskIds.length === 0) {
-        const errorMessages = failedTasks.map(ft => ft.error).filter(Boolean)
-        const isCoded = (failure: (typeof failedTasks)[number]) => failure.status !== undefined && failure.code !== undefined
-        const linkFailure = failedTasks.every(isCoded) ? failedTasks[0] : undefined
-        const planFailure = failedTasks.find(isPlanLimitReachedError)
-        if (isPlanLimitReachedError(planFailure)) {
-            const refusal = planLimitResponse(planFailure)
-            throw new UpdateTaskPersistenceError({ ...refusal.body, tasks: [] }, refusal.status)
-        }
-        throw new UpdateTaskPersistenceError(
-            {
-                success: false,
-                tasks: [],
-                error: `Failed to update ${failedTasks.length} task(s). ${errorMessages.length > 0 ? errorMessages[0] : 'Unknown error'}`,
-                ...(linkFailure?.code ? { code: linkFailure.code } : {}),
-                ...(linkFailure?.field ? { field: linkFailure.field } : {}),
-            },
-            linkFailure?.status ?? 500,
-        )
-    }
+    if (updatedTaskIds.length === 0) throw everyTaskFailed(failedTasks)
 
     const updatedTasks = await prisma.task.findMany({
         relationLoadStrategy: "join",
