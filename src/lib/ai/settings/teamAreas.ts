@@ -27,12 +27,16 @@ async function viewContext(store: ColumnStore, userId: UserId, projectId: Projec
 async function applicableView(store: ColumnStore, userId: UserId, projectId: ProjectId): Promise<{ id: string; board_columns_view: Prisma.JsonValue | null } | null> { const context = await viewContext(store, userId, projectId); return context?.personal?.unsavedView ?? context?.personal?.appliedView ?? context?.defaultView ?? null; }
 async function boardColumnEntries(store: ColumnStore, projectId: ProjectId): Promise<ViewColumnEntry[]> { const sections = await store.section.findMany({ where: { projectId, deleted: false }, ...sectionSelect, orderBy: [{ ranking: "asc" }, { id: "asc" }] }); return sections.map((section) => ({ id: section.id, section_title: section.section_title, title: section.section_title, ranking: section.ranking, visibility: section.visibility })); }
 async function writeSectionVisibility(tx: Tx, sectionId: SectionId, projectId: ProjectId, visible: boolean) { if ((await tx.section.updateMany({ where: { id: sectionId, projectId, deleted: false }, data: { visibility: visible } })).count !== 1) throw new Error(stale); }
+async function writeViewColumns(tx: Tx, viewId: string, columns: Prisma.InputJsonValue) { if ((await tx.view.updateMany({ where: { id: viewId }, data: { board_columns_view: columns } })).count !== 1) throw new Error(stale); }
 async function applyColumnChange(userId: UserId, projectId: ProjectId, sectionId: SectionId, expected: boolean, next: boolean, operation?: Receipt, restore?: ColumnVisibilitySnapshot): Promise<ColumnVisibilitySnapshot | undefined> {
   return commit(async (tx) => {
     await tx.$queryRaw`SELECT "id" FROM "Project" WHERE "id" = ${projectId} FOR UPDATE`;
-    const section = await tx.section.findFirst({ where: { id: sectionId, projectId, deleted: false }, ...sectionSelect });
+    const [section, context] = await Promise.all([
+      tx.section.findFirst({ where: { id: sectionId, projectId, deleted: false }, ...sectionSelect }),
+      viewContext(tx, userId, projectId),
+    ]);
     if (!section) throw new Error("Column not found.");
-    const context = await viewContext(tx, userId, projectId), view = context?.personal?.unsavedView ?? context?.personal?.appliedView ?? context?.defaultView ?? null;
+    const view = context?.personal?.unsavedView ?? context?.personal?.appliedView ?? context?.defaultView ?? null;
     if (columnVisibleIn(view?.board_columns_view, section.id as SectionId, section.visibility) !== expected) throw new Error(stale);
     if (restore) {
       const currentView = restore.viewId ? await tx.view.findFirst({ where: { id: restore.viewId } }) : null;
@@ -40,21 +44,29 @@ async function applyColumnChange(userId: UserId, projectId: ProjectId, sectionId
       const priorColumns = viewColumnEntries(restore.boardColumnsView), priorEntry = priorColumns.find((column) => (column.id ?? column.sectionId) === sectionId);
       const currentColumns = viewColumnEntries(currentView?.board_columns_view);
       const restored = priorEntry ? (currentColumns.some((column) => (column.id ?? column.sectionId) === sectionId) ? currentColumns.map((column) => (column.id ?? column.sectionId) === sectionId ? priorEntry : column) : [...currentColumns, priorEntry]) : currentColumns.filter((column) => (column.id ?? column.sectionId) !== sectionId);
-      if (currentView && (await tx.view.updateMany({ where: { id: currentView.id }, data: { board_columns_view: restored as unknown as Prisma.InputJsonValue } })).count !== 1) throw new Error(stale);
-      await writeSectionVisibility(tx, sectionId, projectId, restore.sectionVisibility); return undefined;
+      if (currentView) await Promise.all([writeViewColumns(tx, currentView.id, restored as unknown as Prisma.InputJsonValue), writeSectionVisibility(tx, sectionId, projectId, restore.sectionVisibility)]);
+      else await writeSectionVisibility(tx, sectionId, projectId, restore.sectionVisibility);
+      return undefined;
     }
     const personal = context?.personal ?? null, existing = personal?.unsavedView ?? null, source = personal?.appliedView ?? context?.defaultView ?? null;
     const priorColumns = viewColumnEntries(existing ? existing.board_columns_view : source?.board_columns_view);
     const baseColumns = priorColumns.length ? priorColumns : await boardColumnEntries(tx, projectId);
     const nextColumns = applyColumnVisibility(baseColumns, section, next) as unknown as Prisma.InputJsonValue;
     let viewId = existing?.id ?? null;
-    if (existing) { if ((await tx.view.updateMany({ where: { id: existing.id }, data: { board_columns_view: nextColumns } })).count !== 1) throw new Error(stale); } else if (context) {
+    if (existing) {
+      await Promise.all([writeViewColumns(tx, existing.id, nextColumns), writeSectionVisibility(tx, sectionId, projectId, next)]);
+    } else if (context) {
       const created = await tx.view.create({ data: { ...(source ?? {}), id: undefined, createdAt: undefined, userId, project_view_id: context.projectViewId, title: null, slug: null, lastUsedAt: null, visibility: "Private", board_columns_view: nextColumns } as unknown as Prisma.ViewUncheckedCreateInput });
       viewId = created.id;
-      if (personal) await tx.user_Project_View.updateMany({ where: { id: personal.id }, data: { unsavedViewId: created.id, appliedViewId: personal.appliedView?.id ?? null } });
-      else await tx.user_Project_View.create({ data: { userId, project_view_id: context.projectViewId, appliedViewId: null, unsavedViewId: created.id } });
+      await Promise.all([
+        personal
+          ? tx.user_Project_View.updateMany({ where: { id: personal.id }, data: { unsavedViewId: created.id, appliedViewId: personal.appliedView?.id ?? null } })
+          : tx.user_Project_View.create({ data: { userId, project_view_id: context.projectViewId, appliedViewId: null, unsavedViewId: created.id } }),
+        writeSectionVisibility(tx, sectionId, projectId, next),
+      ]);
+    } else {
+      await writeSectionVisibility(tx, sectionId, projectId, next);
     }
-    await writeSectionVisibility(tx, sectionId, projectId, next);
     return { viewId, boardColumnsView: existing ? priorColumns : baseColumns, sectionVisibility: section.visibility };
   }, operation);
 }
@@ -69,7 +81,10 @@ function refuseUnavailable(): never { throw new Error(unavailable); }
 function numericId(target: string) { const id = /^[1-9]\d*$/.test(target) ? Number(target) : NaN; if (!Number.isSafeInteger(id)) throw new Error("Choose a listed item."); return id; }
 function providerSettings(settings: unknown, provider: string, enabled: boolean) { const current = isRecord(settings) ? { ...settings } : {}, bag = current.providers; return isRecord(bag) ? { ...current, providers: { ...bag, [provider]: enabled } } : { ...current, [provider]: enabled }; }
 function teamAuditRow(receipt: Receipt, teamId: TeamId, label: string, change: TeamChange, from: boolean, to: boolean) { return { type: LogType.Team, status: Status.Normal, LoggedById: receipt.userId, log: JSON.stringify({ event: "ai_team_setting", action: receipt.action, who: receipt.userId, what: label, kind: change.kind, from, to, teamId, proposalId: receipt.proposalId }) }; }
-async function record(tx: Tx, operation: Receipt, audit?: (receipt: Receipt) => ReturnType<typeof teamAuditRow>) { await tx.aiSettingOperation.create({ data: operation }); if (audit) await tx.logs.create({ data: audit(operation) }); }
+async function record(tx: Tx, operation: Receipt, audit?: (receipt: Receipt) => ReturnType<typeof teamAuditRow>) {
+  if (!audit) { await tx.aiSettingOperation.create({ data: operation }); return; }
+  await Promise.all([tx.aiSettingOperation.create({ data: operation }), tx.logs.create({ data: audit(operation) })]);
+}
 async function commit<T>(write: (tx: Tx) => Promise<T>, operation?: Receipt, audit?: Parameters<typeof record>[2]) { return prisma.$transaction(async (tx) => { const result = await write(tx); if (operation) await record(tx, operation, audit); return result; }); }
 async function one(write: (tx: Tx) => Promise<{ count: number }>, operation?: Receipt, audit?: Parameters<typeof record>[2]) { await commit(async (tx) => { if ((await write(tx)).count !== 1) throw new Error(stale); return true; }, operation, audit); }
 export async function readTeamAreaPage(userId: UserId, scope: SettingsScope) {
@@ -156,8 +171,10 @@ export async function applyTeamArea(userId: UserId, scope: SettingsScope, change
       if (resolveTeamProviderEnabled(current, provider) !== expected) throw new Error(stale);
       const stored = providerSettings(current, provider, next);
       if (resolveTeamProviderEnabled(stored, provider) !== next) throw new Error("Turn off GDPR safe mode before enabling this provider.");
-      await tx.team.update({ where: { id: teamId }, data: { aiProviderSettings: stored as Prisma.InputJsonValue } });
-      if (operation) await record(tx, operation, audit);
+      await Promise.all([
+        tx.team.update({ where: { id: teamId }, data: { aiProviderSettings: stored as Prisma.InputJsonValue } }),
+        operation && record(tx, operation, audit),
+      ]);
     }); return undefined;
   }
   if (change.area === "ai-key") {
@@ -175,8 +192,10 @@ export async function applyTeamArea(userId: UserId, scope: SettingsScope, change
       const updated = await tx.teamByokApiKey.updateManyAndReturn({ where: { teamId, provider, enabled: expected }, data: { enabled: next, ...(next ? {} : { alwaysUse: false }) }, select: { enabled: true, ciphertext: true } });
       if (updated.length !== 1) throw new Error(stale);
       const aiProvider = getAiProviderByByokKey(provider), key = updated[0];
-      if (aiProvider && key.enabled && key.ciphertext?.trim()) await tx.team.update({ where: { id: teamId }, data: { aiProviderSettings: providerSettings(current, aiProvider.key, true) as Prisma.InputJsonValue } });
-      if (operation) await record(tx, operation, audit);
+      await Promise.all([
+        aiProvider && key.enabled && key.ciphertext?.trim() && tx.team.update({ where: { id: teamId }, data: { aiProviderSettings: providerSettings(current, aiProvider.key, true) as Prisma.InputJsonValue } }),
+        operation && record(tx, operation, audit),
+      ]);
     });
     return undefined;
   }
