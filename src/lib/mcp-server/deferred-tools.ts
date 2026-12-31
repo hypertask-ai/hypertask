@@ -251,6 +251,13 @@ export function createMetaTools(getCatalog: () => readonly CatalogTool[]): Catal
   return [searchTools, describeTool]
 }
 
+export function withMetaToolsOver(tools: readonly CatalogTool[]): CatalogTool[] {
+  const served: CatalogTool[] = []
+  const meta = new Map(createMetaTools(() => served).map(({ name, execute }) => [name, execute]))
+  served.push(...tools.map((tool) => ({ ...tool, execute: meta.get(tool.name) ?? tool.execute })))
+  return served
+}
+
 export function toolsForConnect(
   tools: readonly CatalogTool[],
   deferred: boolean

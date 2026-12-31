@@ -2,7 +2,7 @@ import { TimeService } from '../lib/services/time.service';
 import { executeWithService } from '../utils/executeWithService';
 import type { McpInvocationIdentity } from '../utils/invocation-idempotency';
 import { TOOL_METADATA } from '../config/tool-metadata';
-import { getTimeBaseSchema, type TimeInput } from '../validations/time.validation';
+import { getTimeBaseSchema, TIME_ACTION_SCHEMAS, TimeActionInputSchema, type TimeInput } from '../validations/time.validation';
 
 const TimeBaseSchema = getTimeBaseSchema();
 
@@ -10,16 +10,9 @@ export const timeTool = {
   name: TOOL_METADATA.TIME.name,
   description: TOOL_METADATA.TIME.description,
   parameters: TimeBaseSchema,
+  actionParameters: TIME_ACTION_SCHEMAS,
   execute: async (args: unknown, context: any, invocation?: McpInvocationIdentity) => {
-    const input = TimeBaseSchema.parse(args);
-    const taskActions = ['start', 'stop', 'status', 'log'];
-
-    if (taskActions.includes(input.action) && !input.task) {
-      return `Error: task is required for action=${input.action}`;
-    }
-    if (input.action === 'log' && input.minutes === undefined) {
-      return 'Error: minutes is required for action=log';
-    }
+    const input = TimeActionInputSchema.parse(args);
 
     switch (input.action) {
       case 'start':
@@ -68,6 +61,7 @@ export const timeTool = {
           board: input.board,
           task: input.task,
           user: input.user,
+          team: input.team,
           from: input.from,
           to: input.to,
           running: input.running,

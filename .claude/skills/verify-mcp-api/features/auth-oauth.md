@@ -2,7 +2,7 @@
 
 ## Sub-features
 - Protected resource metadata: `GET /.well-known/oauth-protected-resource` returns `resource`, `authorization_servers`, `scopes_supported` and `bearer_methods_supported`.
-- Challenge: `/mcp` without a valid bearer returns 401 with `WWW-Authenticate: Bearer realm="hypertask-mcp", error="invalid_token", resource_metadata="..."`.
+- Challenge: `/mcp` without a bearer returns 401 with `WWW-Authenticate: Bearer realm="hypertask-mcp", resource_metadata="..."`. A rejected token also gets `error="invalid_token"`.
 - REST challenge: an `/api/mcp/*` call without an `Authorization` header returns 401 with `resource_metadata` and no `error`. A rejected token gets `error="invalid_token"`.
 
 ## How to get to it (user POV)

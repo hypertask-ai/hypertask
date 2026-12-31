@@ -85,6 +85,7 @@ export type PortableTool = {
   name: string
   description: string
   parameters: z.ZodObject<z.ZodRawShape>
+  actionParameters?: Readonly<Record<string, z.ZodObject<z.ZodRawShape>>>
   annotations?: ToolAnnotations
   inputSchema?: Record<string, unknown>
   normalizeArguments?: (args: unknown) => unknown
@@ -127,6 +128,7 @@ const CORS_HEADERS: Record<string, string> = {
 export async function mcpUnauthorizedResponse(request: Request): Promise<Response> {
   const origin = await getMcpRequestOrigin(request)
   const resourceUrl = new URL(RESOURCE_METADATA_PATH, origin ?? request.url).href
+  const refusedToken = /^Bearer\s+\S/i.test(request.headers.get('Authorization') ?? '')
   return new Response(
     JSON.stringify({
       jsonrpc: '2.0',
@@ -141,7 +143,7 @@ export async function mcpUnauthorizedResponse(request: Request): Promise<Respons
       headers: {
         ...CORS_HEADERS,
         'Content-Type': 'application/json',
-        'WWW-Authenticate': `Bearer realm="hypertask-mcp", error="invalid_token", resource_metadata="${resourceUrl}"`,
+        'WWW-Authenticate': `Bearer realm="hypertask-mcp", ${refusedToken ? 'error="invalid_token", ' : ''}resource_metadata="${resourceUrl}"`,
       },
     }
   )

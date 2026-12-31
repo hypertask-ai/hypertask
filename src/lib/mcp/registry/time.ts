@@ -22,8 +22,31 @@ export const timeRequestSchema = z
     from: z.string().optional(),
     to: z.string().optional(),
     running: z.boolean().optional(),
+    team: z.string().optional().describe('team id (UUID)'),
   })
   .strict();
+
+const namedTaskSchema = z
+  .string({ error: ({ input }) => (input === undefined ? 'task_identifier is required' : 'task_identifier must be a string such as HTPR-1234') })
+  .trim()
+  .min(1, 'task_identifier is required');
+
+const namedBoardSchema = z.union([z.string(), z.number()]).superRefine((value, ctx) => {
+  const parsed = parsePositiveInt32(String(value), 'project_id');
+  if (!parsed.ok) ctx.addIssue({ code: 'custom', message: parsed.message });
+});
+
+export const timeActionRequestSchemas = {
+  start: z.strictObject({ action: z.literal('start'), task: namedTaskSchema }),
+  stop: z.strictObject({ action: z.literal('stop'), task: namedTaskSchema }),
+  status: z.strictObject({ action: z.literal('status'), task: namedTaskSchema }),
+  running: z.strictObject({ action: z.literal('running') }),
+  report: z.strictObject({ action: z.literal('report'), board: namedBoardSchema.optional(), task: namedTaskSchema.optional(), user: z.string().optional(), team: z.string().optional(), from: z.string().optional(), to: z.string().optional(), running: z.boolean().optional() }),
+  log: z.strictObject({ action: z.literal('log'), task: namedTaskSchema, minutes: minutesSchema, note: z.string('note must be a string or null').nullable().optional(), date: z.string('date must be a YYYY-MM-DD string').optional(), timezone_offset_minutes: z.number().int().min(-840).max(840).optional() }),
+};
+
+const { start, stop, status, running, report, log } = timeActionRequestSchemas;
+export const timeActionRequestSchema = z.discriminatedUnion('action', [start, stop, status, running, report, log]);
 
 type TimeField = keyof typeof timeRequestSchema.shape;
 

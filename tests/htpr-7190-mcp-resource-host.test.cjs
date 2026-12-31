@@ -101,7 +101,7 @@ test('stale flag rows and unavailable storage cannot change metadata or its chal
     })
     assert.equal((await metadata(f, `https://app.hypertask.ai${metadataPath}`)).resource, 'https://app.hypertask.ai/mcp')
     const response = await f.load('src/lib/mcp-server/stateless-http.ts').mcpUnauthorizedResponse(request)
-    assert.equal(response.headers.get('WWW-Authenticate'), `Bearer realm="hypertask-mcp", error="invalid_token", resource_metadata="https://mcp.hypertask.ai${metadataPath}"`)
+    assert.equal(response.headers.get('WWW-Authenticate'), `Bearer realm="hypertask-mcp", resource_metadata="https://mcp.hypertask.ai${metadataPath}"`)
   }
 })
 

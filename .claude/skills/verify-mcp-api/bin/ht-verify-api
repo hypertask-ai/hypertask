@@ -28,6 +28,7 @@ const BAD_INPUTS = {
 const BAD_FILTERS = ["/api/mcp/time/report?from=last+week", "/api/mcp/tasks/search?q=test&section_id=zz", "/api/mcp/inbox/list?state=zzz"];
 const SEARCH_ROUTE = "/api/mcp/tasks/search?q=test";
 const FILTER_BOARD = 15;
+const MISSING_TASK_ID = 2_147_483_647;
 const UNTIMED_TOKEN = /^(htk_|htmk_|httk_)/;
 const RATE_HEADERS = /^((x-)?ratelimit.*|retry-after)$/i;
 const RATE_FIELDS = ["limit", "remaining", "reset"];
@@ -271,15 +272,39 @@ function schemaProblems(schema, value, at) {
   return Object.entries(schema.properties ?? {}).flatMap(([name, property]) => (name in value ? schemaProblems(property, value[name], name) : []));
 }
 
+function rowProblems(schemas, name, rows) {
+  const schema = schemas?.[name];
+  if (!schema) return [`${name} is missing from /openapi.json`];
+  const missing = (row) => (schema.required ?? []).filter((field) => !(field in row)).map((field) => `${field} is missing`);
+  return [...new Set(rows.flatMap((row) => [...missing(row), ...schemaProblems(schema, row, "row")]))];
+}
+
 async function checkInboxSchema(base, t) {
   const spec = await call(base, "GET", "/openapi.json", { auth: false });
-  const schema = spec.json?.components?.schemas?.InboxItemSummary;
+  const schemas = spec.json?.components?.schemas;
   const inbox = await call(base, "GET", "/api/mcp/inbox/list");
   const rows = [inbox.json?.user_notifications, inbox.json?.agent_notifications].flatMap((list) => list ?? []);
-  const problems = schema ? [...new Set(rows.flatMap((row) => schemaProblems(schema, row, "row")))] : ["InboxItemSummary is missing from /openapi.json"];
+  const problems = rowProblems(schemas, "InboxItemSummary", rows);
   t("inbox rows match openapi", inbox.status === 200 && Array.isArray(inbox.json?.user_notifications) && problems.length === 0, inbox, {
     rows: rows.length, blockedRows: rows.filter((row) => row.waitingOnSynthetic).length, problems,
   });
+  const waiting = await call(base, "GET", "/api/mcp/inbox/list?waiting_on=me");
+  const blockers = waiting.json?.blockers;
+  const blockerProblems = rowProblems(schemas, "BlockerItemSummary", Array.isArray(blockers) ? blockers : []);
+  t("blockers match openapi", waiting.status === 200 && Array.isArray(blockers) && waiting.json.total === blockers.length && blockerProblems.length === 0, waiting, {
+    rows: blockers?.length ?? null, problems: blockerProblems,
+  });
+}
+
+async function refuseMissingDryRun(base, t) {
+  const r = await call(base, "POST", "/api/mcp/tasks/update", { body: { task_id: MISSING_TASK_ID, title: "Dry run", dry_run: true } });
+  t("dry run on a missing ticket 404", r.status === 404, r, { code: r.json?.code ?? null });
+}
+
+async function refuseReportDate(base, t) {
+  const r = await rpc(base, "tools/call", { name: "hypertask_time", arguments: { action: "report", input: { date: "2026-12-29" } } });
+  const text = r.json?.result?.content?.find((item) => item.type === "text")?.text ?? "";
+  t("time report refuses date", r.status === 200 && r.json?.result?.isError === true && /\bdate\b.*\bfrom\b.*\bto\b/.test(text), r);
 }
 
 async function checkPagination(base, t) {
@@ -355,6 +380,7 @@ const drives = {
     await refuseBadInputs(base, t);
     await checkFilters(base, t);
     await checkInboxSchema(base, t);
+    await refuseMissingDryRun(base, t);
     const timing = serverTiming(tasks);
     const untimed = UNTIMED_TOKEN.test(token);
     t("server-timing on tasks list", untimed || timing.total !== undefined, tasks, {
@@ -368,6 +394,7 @@ const drives = {
     await initialize(base, t);
     for (const requested of PROBED_PROTOCOLS) await negotiateProtocol(base, t, requested);
     await measureToolLists(base, t);
+    await refuseReportDate(base, t);
     const list = await rpc(base, "tools/list", {});
     const tools = list.json?.result?.tools ?? [];
     const badSchemas = tools.filter((tool) => tool?.inputSchema?.type !== "object").map((tool) => tool?.name);
@@ -381,7 +408,7 @@ const drives = {
     t("protected resource metadata", meta.status === 200 && typeof meta.json?.resource === "string" && Array.isArray(servers) && servers.length > 0, meta, { resource: meta.json?.resource, authorization_servers: servers });
     const unauth = await rpc(base, "initialize", INIT, false);
     const challenge = unauth.headers["www-authenticate"] ?? "";
-    t("mcp 401 bearer challenge", unauth.status === 401 && challenge.startsWith("Bearer ") && challenge.includes("resource_metadata="), unauth);
+    t("mcp 401 bearer challenge", unauth.status === 401 && challenge.startsWith("Bearer ") && challenge.includes("resource_metadata=") && !challenge.includes("error="), unauth);
   },
   async "code-mode"(base, t) {
     requireToken();
