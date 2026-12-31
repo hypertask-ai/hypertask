@@ -35,6 +35,8 @@ type SummaryRedis = Pick<
   "set" | "get" | "eval"
 >;
 
+type SummaryTask = Awaited<ReturnType<typeof loadTeamTaskRows>>[number];
+
 export async function GET(request: NextRequest) {
   if (
     !hasValidCronAuthorization(
@@ -74,9 +76,10 @@ export async function GET(request: NextRequest) {
     where: { id: generalConfig.hyperAiId },
     select: { id: true, email: true, displayName: true, photoURL: true },
   });
-  const [candidates, botUser] = await Promise.all([
+  const [candidates, botUser, redis] = await Promise.all([
     candidatesPromise,
     botUserPromise,
+    loadSummaryRedis(),
   ]);
   const threads = candidates.filter((thread) =>
     needsSlackThreadSummary(thread, nowMs),
@@ -92,7 +95,8 @@ export async function GET(request: NextRequest) {
   const userNameCache = new Map<string, Promise<string>>();
   let summarized = 0;
   const batchEntries: SlackBatchEntry[] = [];
-  const redis = await loadSummaryRedis();
+  const tasksByTeam = new Map<string, Map<number, SummaryTask>>();
+  const batchEnabledByInstaller = new Map<number, Promise<boolean>>();
   const heldLeases: Array<{ threadId: string; token: string }> = [];
 
   for (const thread of threads) {
@@ -109,14 +113,23 @@ export async function GET(request: NextRequest) {
     }
     let leaseTransferred = false;
     try {
-      const tasks = await prisma.task.findMany({
-        where: {
-          id: { in: thread.matchedTaskIds },
-          status: { not: "Deleted" },
-          project: { teamId: thread.install.teamId },
-        },
-        select: { id: true, projectId: true, userId: true },
-      });
+      const { teamId, installedByUserId } = thread.install;
+      let teamTasks = tasksByTeam.get(teamId);
+      if (!teamTasks) {
+        const teamTaskIds = [
+          ...new Set(
+            threads
+              .filter((candidate) => candidate.install.teamId === teamId)
+              .flatMap((candidate) => candidate.matchedTaskIds),
+          ),
+        ];
+        const teamRows = teamTaskIds.length > 0
+          ? await loadTeamTaskRows(teamId as TeamId, teamTaskIds)
+          : [];
+        teamTasks = new Map(teamRows.map((task) => [task.id, task]));
+        tasksByTeam.set(teamId, teamTasks);
+      }
+      const tasks = tasksForThread(thread.matchedTaskIds, teamTasks);
       if (tasks.length === 0) {
         await markThreadSummarized(thread.id, thread.lastMessageTs);
         continue;
@@ -135,7 +148,10 @@ export async function GET(request: NextRequest) {
         userNameCache,
       };
       let source: SlackThreadSource | undefined;
-      if (await batchBackgroundAiEnabled(thread.install.installedByUserId)) {
+      const batchEnabled = batchEnabledByInstaller.get(installedByUserId)
+        ?? batchBackgroundAiEnabled(thread.install.installedByUserId);
+      batchEnabledByInstaller.set(installedByUserId, batchEnabled);
+      if (await batchEnabled) {
         const prepared = await prepareSlackSummaryForBatch(summaryContext, thread, tasks.map((task) => task.id as TaskId));
         if (prepared.type === "empty") {
           await markThreadSummarized(thread.id, thread.lastMessageTs);
@@ -198,6 +214,27 @@ export async function GET(request: NextRequest) {
   });
 }
 
+async function loadTeamTaskRows(team: TeamId, ids: number[]) {
+  return prisma.task.findMany({
+    where: {
+      id: { in: ids },
+      status: { not: "Deleted" },
+      project: { teamId: team },
+    },
+    select: { id: true, projectId: true, userId: true },
+  });
+}
+
+function tasksForThread(
+  matchedTaskIds: number[],
+  teamTasks: Map<number, SummaryTask>,
+): SummaryTask[] {
+  return [...new Set(matchedTaskIds)].flatMap((id) => {
+    const task = teamTasks.get(id);
+    return task ? [task] : [];
+  });
+}
+
 async function loadSummaryRedis(): Promise<SummaryRedis | null> {
   try {
     return await getRedis();
@@ -228,5 +265,6 @@ async function markThreadSummarized(id: string, lastMessageTs: string) {
   await prisma.slackWatchedThread.update({
     where: { id },
     data: { lastSummarizedTs: lastMessageTs },
+    select: { id: true },
   });
 }
