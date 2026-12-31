@@ -42,13 +42,15 @@ export async function evaluateAlerts(
       await tx.$executeRaw`INSERT INTO "AiChatAlertSample" ("environment", "happenedAt", "latencyMs", "statusCode")
         VALUES (${environment}, ${now}, ${sample.latencyMs}, ${sample.statusCode})`;
     }
-    const [metrics] = await tx.$queryRaw<AlertMetrics[]>`SELECT count(*)::int AS "requestCount",
+    const [[metrics], incidents] = await Promise.all([
+      tx.$queryRaw<AlertMetrics[]>`SELECT count(*)::int AS "requestCount",
       count(*) FILTER (WHERE "statusCode" >= 500)::int AS "errorCount",
       COALESCE(percentile_disc(0.95) WITHIN GROUP (ORDER BY "latencyMs"), 0)::int AS "p95Ms"
-      FROM "AiChatAlertSample" WHERE "environment" = ${environment} AND "happenedAt" > ${cutoff}`;
-    const incidents = await tx.$queryRaw<AlertIncident[]>`SELECT "id", "kind", "healthySince"
-      FROM "AiChatAlertIncident" WHERE "environment" = ${environment} AND "closedAt" IS NULL FOR UPDATE`;
-    for (const kind of ["error_rate", "latency"] as const) {
+      FROM "AiChatAlertSample" WHERE "environment" = ${environment} AND "happenedAt" > ${cutoff}`,
+      tx.$queryRaw<AlertIncident[]>`SELECT "id", "kind", "healthySince"
+      FROM "AiChatAlertIncident" WHERE "environment" = ${environment} AND "closedAt" IS NULL FOR UPDATE`,
+    ]);
+    await Promise.all((["error_rate", "latency"] as const).map(async (kind) => {
       const incident = incidents.find((entry) => entry.kind === kind);
       const transition = incidentTransition(kind, metrics, incident, now);
       if (transition === "open") {
@@ -64,7 +66,7 @@ export async function evaluateAlerts(
       } else if (incident && transition === "healthy" && !incident.healthySince) {
         await tx.$executeRaw`UPDATE "AiChatAlertIncident" SET "healthySince" = ${now} WHERE "id" = ${incident.id}`;
       }
-    }
+    }));
     const retention = new Date(now.getTime() - 7 * 24 * 60 * 60_000);
     await tx.$executeRaw`DELETE FROM "AiChatAlertIncident" WHERE "environment" = ${environment} AND "closedAt" < ${retention}`;
   }, { timeout: 10_000 });
