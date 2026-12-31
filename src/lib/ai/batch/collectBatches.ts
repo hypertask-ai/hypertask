@@ -88,19 +88,22 @@ async function planBatch(batch: BatchRow, itemIds: string[], stale: boolean): Pr
 }
 
 async function collectOne(batch: BatchRow, nowMs: number): Promise<"waiting" | "completed" | "cancelled"> {
-  await prisma.aiBatch.update({ where: { id: batch.id }, data: { lastCheckedAt: new Date() } });
   const items = (batch.items ?? {}) as Record<string, unknown>;
   const itemIds = Object.keys(items);
   const stale = isBatchStale(batch.createdAt, nowMs);
 
-  let plan: Plan;
-  try {
-    plan = await planBatch(batch, itemIds, stale);
-  } catch (error) {
-    if (!stale) throw error;
-    console.error(`AI batch ${batch.id} is stale and errored; cancelling`, error);
-    plan = { outcomes: outcomesForItems(itemIds, []), finalStatus: "cancelled" };
-  }
+  const [, plan] = await Promise.all([
+    prisma.aiBatch.update({ where: { id: batch.id }, data: { lastCheckedAt: new Date() }, select: { id: true } }),
+    (async (): Promise<Plan> => {
+      try {
+        return await planBatch(batch, itemIds, stale);
+      } catch (error) {
+        if (!stale) throw error;
+        console.error(`AI batch ${batch.id} is stale and errored; cancelling`, error);
+        return { outcomes: outcomesForItems(itemIds, []), finalStatus: "cancelled" };
+      }
+    })(),
+  ]);
   if (plan === "waiting") return "waiting";
 
   const claimTime = new Date();
@@ -256,7 +259,7 @@ async function applySlackBatch(batch: BatchRow, items: Record<string, unknown>, 
           });
           delivered.add(task.id);
           item.deliveredTaskIds = [...delivered];
-          await prisma.aiBatch.update({ where: { id: batch.id }, data: { items: items as object } });
+          await prisma.aiBatch.update({ where: { id: batch.id }, data: { items: items as object }, select: { id: true } });
         }
       }
       await prisma.slackWatchedThread.update({
@@ -265,6 +268,7 @@ async function applySlackBatch(batch: BatchRow, items: Record<string, unknown>, 
           lastSummarizedTs: nextSummarizedTs(marked.lastSummarizedTs, item.lastMessageTsAtSubmit),
           summaryBatchId: null,
         },
+        select: { id: true },
       });
     } catch (error) {
       console.error(`Slack batch result failed for thread ${item.threadId}`, error);
