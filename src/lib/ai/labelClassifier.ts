@@ -248,11 +248,13 @@ export async function applyAiLabelVerdict({
       }
     }
 
-    const existing = await tx.taskLabel.findMany({
+    const labelsBefore = await tx.taskLabel.findMany({
       relationLoadStrategy: "join",
-      where: { taskId, labelId: { in: aiLabelIds } },
+      where: { taskId },
       include: { label: true },
     });
+    const aiLabelIdSet = new Set(aiLabelIds);
+    const existing = labelsBefore.filter(({ labelId }) => aiLabelIdSet.has(labelId));
     if (classificationSnapshot) {
       const definition = activeDefinitions[0];
       if (activeDefinitions.length !== 1 || !definition ||
@@ -267,11 +269,6 @@ export async function applyAiLabelVerdict({
       `;
       if (lockedLabels[0]?.ai_prompt?.trim() !== definition.prompt) return { changed: false, deliveryIds: [] as string[] };
     }
-    const labelsBefore = await tx.taskLabel.findMany({
-      relationLoadStrategy: "join",
-      where: { taskId },
-      include: { label: true },
-    });
     const existingIds = new Set(existing.map(({ labelId }) => labelId));
     const toRemove = existing.filter(({ labelId }) => !matchingIds.has(labelId));
     const removedIds = new Set(toRemove.map(({ labelId }) => labelId));
@@ -371,26 +368,32 @@ export async function classifyLabelItemInstantly(
   projectId: ProjectId,
   definitions: AiLabelDefinition[],
 ) {
-  const task = await prisma.task.findFirst({
-    relationLoadStrategy: "join",
-    where: { id: taskId, projectId, status: "Normal" },
-    select: {
-      id: true,
-      title: true,
-      description: true,
-      userId: true,
-      agentId: true,
-      projectId: true,
-      updatedAt: true,
-      description_: { select: { content: true } },
-      project: { select: { teamId: true } },
-    },
-  }) as ClassifiableTask | null;
+  const [taskResult, actorResult] = await Promise.allSettled([
+    (async () => await prisma.task.findFirst({
+      relationLoadStrategy: "join",
+      where: { id: taskId, projectId, status: "Normal" },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        userId: true,
+        agentId: true,
+        projectId: true,
+        updatedAt: true,
+        description_: { select: { content: true } },
+        project: { select: { teamId: true } },
+      },
+    }) as ClassifiableTask | null)(),
+    (async () => getAiActor())(),
+  ]);
+  if (taskResult.status === "rejected") throw taskResult.reason;
+  const task = taskResult.value;
   if (!task?.updatedAt) return;
+  if (actorResult.status === "rejected") throw actorResult.reason;
   await classifyTaskWithDefinitions({
     task,
     definitions,
-    actor: await getAiActor(),
+    actor: actorResult.value,
     snapshotAt: task.updatedAt,
   });
 }
@@ -481,7 +484,7 @@ export async function classifyTaskAiLabels(
     .filter(({ labelId, prompt }) => prompt.length > 0 && !labelIdsLeftToCreator.has(labelId));
   if (definitions.length === 0) return;
 
-  const task = await prisma.task.findFirst({
+  const findTask = async () => await prisma.task.findFirst({
     relationLoadStrategy: "join",
     where: { id: taskId, projectId, status: "Normal" },
     select: {
@@ -496,13 +499,27 @@ export async function classifyTaskAiLabels(
       project: { select: { teamId: true } },
     },
   }) as ClassifiableTask | null;
-  if (!task?.updatedAt) return;
-  if (trigger?.skipAgentCreated && task.agentId) return;
-
+  let task: ClassifiableTask | null;
+  let actor: IUser;
+  if (trigger?.skipAgentCreated) {
+    task = await findTask();
+    if (!task?.updatedAt || task.agentId) return;
+    actor = await getAiActor();
+  } else {
+    const [taskResult, actorResult] = await Promise.allSettled([
+      findTask(),
+      (async () => getAiActor())(),
+    ]);
+    if (taskResult.status === "rejected") throw taskResult.reason;
+    task = taskResult.value;
+    if (!task?.updatedAt) return;
+    if (actorResult.status === "rejected") throw actorResult.reason;
+    actor = actorResult.value;
+  }
   await classifyTaskWithDefinitions({
     task,
     definitions,
-    actor: await getAiActor(),
+    actor,
     snapshotAt: task.updatedAt,
   });
 }
@@ -518,12 +535,17 @@ async function trySmartLabelBatch(
     if (!teamId) return false;
     const gatewayKey = await getTeamGatewayApiKey({ trustedTeamId: teamId });
     if (!gatewayKey) return false;
-    const holdsOn = typeof remainingSpendPathEnabled === "function" && await remainingSpendPathEnabled(teamId).catch((error: unknown) => {
-      console.warn("[labelClassifier] Remaining spend path check failed", error instanceof Error ? error.name : "unknown");
-      return false;
-    });
+    const [holdsResult, allowanceResult] = await Promise.allSettled([
+      (async () => typeof remainingSpendPathEnabled === "function" && await remainingSpendPathEnabled(teamId).catch((error: unknown) => {
+        console.warn("[labelClassifier] Remaining spend path check failed", error instanceof Error ? error.name : "unknown");
+        return false;
+      }))(),
+      (async () => teamPlanAllowanceEnabled(teamId))(),
+    ]);
+    if (holdsResult.status === "rejected") throw holdsResult.reason;
     const gatewayFundingSource = gatewayFundingSourceForApiKey(gatewayKey);
-    if (!batchEligibleFunding(gatewayFundingSource, await teamPlanAllowanceEnabled(teamId), holdsOn)) return false;
+    if (allowanceResult.status === "rejected") throw allowanceResult.reason;
+    if (!batchEligibleFunding(gatewayFundingSource, allowanceResult.value, holdsResult.value)) return false;
     if (!(await fundedBatchAllowed({ gatewayApiKey: gatewayKey, fundingSource: gatewayFundingSource, teamId, userId }))) return false;
     const model = gatewayCatalogModelSlug("anthropic/claude-haiku-5.5");
     if (!batchEligibleModel(model)) return false;
