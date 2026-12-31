@@ -189,12 +189,12 @@ async function createTask(
     );
   }
 
-  const [assignResult, dueDateResult] = await Promise.allSettled([
-    (async () => assignee ? assigneesAssign(activityUser, userIdSchema.parse(assignee.id), createdTask.id, undefined, undefined, { intent: "assign" }) : null)(),
-    (async () => dueDate ? scheduleDueDateJob({ taskId: createdTask.id, projectId: project.id }, dueDate) : null)(),
-  ]);
-  if (assignResult.status === "rejected") throw assignResult.reason;
-  if (dueDateResult.status === "rejected") throw dueDateResult.reason;
+  if (assignee) {
+    await assigneesAssign(activityUser, userIdSchema.parse(assignee.id), createdTask.id, undefined, undefined, { intent: "assign" });
+  }
+  if (dueDate) {
+    await scheduleDueDateJob({ taskId: createdTask.id, projectId: project.id }, dueDate);
+  }
   void upsertTaskToTurbopuffer(result.task.id);
   void scheduleTaskSummaryGeneration({ taskId: result.task.id, ownerUserId: actor.user.id });
   void broadcastBoardChange(project.id as ProjectId, { originUserId: actor.user.id as UserId });

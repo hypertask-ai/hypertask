@@ -79,13 +79,13 @@ test("searching without a board covers every accessible board", async () => {
   assert.deepEqual(searches[0].projectIds, [15, 16]);
 });
 
-test("creating a task overlaps labels with assignee lookup, then assignment with scheduling", async () => {
+test("creating a task overlaps labels with assignee lookup and finishes assignment before scheduling", async () => {
   const { run, events } = fixture();
   const blocks = await run("create_task", { title: "Ticket", project: "Web", labels: ["bug"], assignee: "Member", dueDate });
   assert.match(JSON.stringify(blocks), /Task created!/);
   assertOverlap(events, "labels", "members");
-  assertOverlap(events, "assign", "schedule");
   assertBefore(events, "labels:end", "assign:start");
+  assertBefore(events, "assign:end", "schedule:start");
 });
 
 test("a missing assignee is reported before assignment or scheduling", async () => {
@@ -101,7 +101,9 @@ test("the earlier follow-up failure wins", async () => {
   const early = fixture({ failing: ["labels", "members"] });
   await assert.rejects(early.run("create_task", params), /labels failed/);
   assert.ok(!early.events.includes("assign:start") && !early.events.includes("schedule:start"));
-  await assert.rejects(fixture({ failing: ["assign", "schedule"] }).run("create_task", params), /assign failed/);
+  const assignFailure = fixture({ failing: ["assign", "schedule"] });
+  await assert.rejects(assignFailure.run("create_task", params), /assign failed/);
+  assert.ok(!assignFailure.events.includes("schedule:start"));
 });
 
 test("updating priority overlaps the due date job while cancel still precedes schedule", async () => {
