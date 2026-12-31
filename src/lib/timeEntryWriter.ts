@@ -72,6 +72,25 @@ async function runSerializableTimeWrite<T>(
   throw new Error("Unable to complete time entry write");
 }
 
+async function overlapTimerReads<Task, Entry>(
+  readTask: () => Promise<Task>,
+  readEntry: () => Promise<Entry>
+): Promise<{ task: Task; entryOrThrow: () => Entry }> {
+  const [taskResult, entryResult] = await Promise.allSettled([
+    readTask(),
+    readEntry(),
+  ]);
+  if (taskResult.status === "rejected") throw taskResult.reason;
+
+  return {
+    task: taskResult.value,
+    entryOrThrow: () => {
+      if (entryResult.status === "rejected") throw entryResult.reason;
+      return entryResult.value;
+    },
+  };
+}
+
 export async function createTimeEntryOnActiveBoard(
   client: TimeWriteClient,
   data: CheckedTimeEntryData,
@@ -234,7 +253,7 @@ export async function startTimerInTransaction(
   projectWhere: Prisma.ProjectWhereInput,
   now = new Date()
 ) {
-  const task = await tx.task.findFirst({
+  const readTask = async () => tx.task.findFirst({
     relationLoadStrategy: "join",
     where: { id: taskId, project: projectWhere },
     select: {
@@ -242,12 +261,17 @@ export async function startTimerInTransaction(
       project: { select: { status: true, timeTrackingEnabled: true } },
     },
   });
-  assertTimeWriteAllowed(task);
-
-  const runningEntry = await tx.timeEntry.findFirst({
+  const readEntry = async () => tx.timeEntry.findFirst({
     where: { userId, taskId, endedAt: null },
     orderBy: { id: "asc" },
   });
+  const { task, entryOrThrow } = await overlapTimerReads(
+    readTask,
+    readEntry
+  );
+  assertTimeWriteAllowed(task);
+
+  const runningEntry = entryOrThrow();
 
   if (runningEntry?.pausedAt) {
     const startedAt = resumedStartedAt(
@@ -306,16 +330,14 @@ export async function resumeTimerOnActiveBoard(
   now = new Date()
 ) {
   return runSerializableTimeWrite(client, async (tx) => {
-    const task = await tx.task.findFirst({
+    const readTask = async () => tx.task.findFirst({
       relationLoadStrategy: "join",
       where: { id: taskId, project: projectWhere },
       select: {
         project: { select: { status: true, timeTrackingEnabled: true } },
       },
     });
-    assertTimeWriteAllowed(task);
-
-    const pausedEntry = await tx.timeEntry.findFirst({
+    const readEntry = async () => tx.timeEntry.findFirst({
       where: {
         userId,
         taskId,
@@ -324,6 +346,13 @@ export async function resumeTimerOnActiveBoard(
       },
       orderBy: { id: "asc" },
     });
+    const { task, entryOrThrow } = await overlapTimerReads(
+      readTask,
+      readEntry
+    );
+    assertTimeWriteAllowed(task);
+
+    const pausedEntry = entryOrThrow();
     if (!pausedEntry?.pausedAt) return null;
 
     const startedAt = resumedStartedAt(
@@ -360,7 +389,7 @@ export async function stopTimerOnAccessibleBoard(
   now = new Date()
 ) {
   return runSerializableTimeWrite(client, async (tx) => {
-    const task = await tx.task.findFirst({
+    const readTask = async () => tx.task.findFirst({
       where: {
         id: taskId,
         project: {
@@ -370,12 +399,17 @@ export async function stopTimerOnAccessibleBoard(
       },
       select: { id: true },
     });
-    if (!task) throw new TimeTrackingDisabledError();
-
-    const runningEntry = await tx.timeEntry.findFirst({
+    const readEntry = async () => tx.timeEntry.findFirst({
       where: { userId, taskId, endedAt: null },
       orderBy: { id: "asc" },
     });
+    const { task, entryOrThrow } = await overlapTimerReads(
+      readTask,
+      readEntry
+    );
+    if (!task) throw new TimeTrackingDisabledError();
+
+    const runningEntry = entryOrThrow();
     if (!runningEntry) return null;
 
     const endedAt = stoppedAt(runningEntry.pausedAt, now);
@@ -407,19 +441,24 @@ export async function pauseTimerOnActiveBoard(
   now = new Date()
 ) {
   return runSerializableTimeWrite(client, async (tx) => {
-    const task = await tx.task.findFirst({
+    const readTask = async () => tx.task.findFirst({
       where: {
         id: taskId,
         project: { ...projectWhere, status: "Normal" },
       },
       select: { id: true },
     });
-    if (!task) throw new TimeTrackingDisabledError();
-
-    const runningEntry = await tx.timeEntry.findFirst({
+    const readEntry = async () => tx.timeEntry.findFirst({
       where: { userId, taskId, endedAt: null, pausedAt: null },
       orderBy: { id: "asc" },
     });
+    const { task, entryOrThrow } = await overlapTimerReads(
+      readTask,
+      readEntry
+    );
+    if (!task) throw new TimeTrackingDisabledError();
+
+    const runningEntry = entryOrThrow();
     if (!runningEntry) return null;
 
     const result = await tx.timeEntry.updateMany({
