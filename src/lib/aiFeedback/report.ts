@@ -310,7 +310,10 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
     house = true
   }
   joinPullRequestRepeat = true
-  const internalAgent = reporter.origin === 'agent' && await agentNoteAllowed(userId)
+  const [internalAgent, doneSections] = await Promise.all([
+    reporter.origin === 'agent' ? agentNoteAllowed(userId) : Promise.resolve(false),
+    prisma.section.findMany({ where: { projectId: PROJECT_ID, OR: [{ isDone: true }, { section_title: { equals: 'Done', mode: 'insensitive' } }] }, select: { id: true, section_title: true } }),
+  ])
   const noteAllowed = internalAgent && (input.kind !== undefined || input.note !== undefined)
   const stored: StoredNote | undefined = noteAllowed
     ? { kind: input.kind, note: scrubFeedbackNote(input.note ?? '') || undefined }
@@ -320,7 +323,6 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
     : undefined
   const fingerprint = feedbackFingerprint(input, stored)
   const marker = `<p>Fingerprint: ai-fb-${fingerprint.slice(0, 12)}</p>`
-  const doneSections = await prisma.section.findMany({ where: { projectId: PROJECT_ID, OR: [{ isDone: true }, { section_title: { equals: 'Done', mode: 'insensitive' } }] }, select: { id: true, section_title: true } })
   const openWhere = {
     projectId: PROJECT_ID, status: 'Normal' as const,
     AND: [
@@ -472,38 +474,41 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
           const previous = comment?.activity
           const hadLog = Boolean(previous && typeof previous === 'object' && !Array.isArray(previous) && previous.type === 'AiFeedbackLog')
           const activity = house || hadLog ? feedbackLogActivity(text) : undefined
-          if (comment) {
-            await tx.comment.update({ where: { id: comment.id }, data: { text, summary: null, ...(activity ? { activity } : {}) } })
-          } else {
+          const ticket = existing
+          const writeComment = async () => {
+            if (comment) {
+              await tx.comment.update({ where: { id: comment.id }, data: { text, summary: null, ...(activity ? { activity } : {}) } })
+              return
+            }
             const created = await createCommentService({
-              taskId: existing.id, text, creatorId: actorId, ownerId: existing.userId,
+              taskId: ticket.id, text, creatorId: actorId, ownerId: ticket.userId,
               currentUser: { id: actorId }, processTaskReferences: false, trustedCaller: true,
             })
             if (activity && created?.id) {
               await tx.comment.update({ where: { id: created.id }, data: { text, summary: null, activity } })
             }
           }
-          if (reopened && tx.task?.update) {
-            const reopenSection = await resolveReopenSection(tx, existing.projectId ?? PROJECT_ID)
-            if (reopenSection) {
-              await tx.task.update({
-                where: { id: existing.id },
-                data: {
-                  sectionId: reopenSection.id,
-                  section: reopenSection.section_title,
-                  sectionChangedAt: new Date(),
-                  updatedAt: new Date(),
-                },
-              })
-            }
+          const [, reopenSection] = await Promise.all([
+            writeComment(),
+            reopened && tx.task?.update ? resolveReopenSection(tx, ticket.projectId ?? PROJECT_ID) : Promise.resolve(null),
+          ])
+          if (reopenSection) {
+            await tx.task.update({
+              where: { id: ticket.id },
+              data: {
+                sectionId: reopenSection.id,
+                section: reopenSection.section_title,
+                sectionChangedAt: new Date(),
+                updatedAt: new Date(),
+              },
+            })
           }
           changedTaskId = existing.id
           return receipt(existing, true, count, project.uniqueIdentifier)
         }
-        const labelIds = [await ensureLabel('ai-feedback')]
-        if (stored?.kind && FRICTION_KINDS.has(stored.kind)) {
-          labelIds.push(await ensureLabel(FRICTION_LABEL))
-        }
+        const labelIds = stored?.kind && FRICTION_KINDS.has(stored.kind)
+          ? await Promise.all([ensureLabel('ai-feedback'), ensureLabel(FRICTION_LABEL)])
+          : [await ensureLabel('ai-feedback')]
         const count = 1
         const readable = plain || stored?.kind ? plainFeedback(input, fingerprint, {
           agentName: scrubFeedbackText(reporter?.agentName ?? '').slice(0, 60) || undefined,
