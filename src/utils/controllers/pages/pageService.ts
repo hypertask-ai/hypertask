@@ -115,6 +115,21 @@ function createPageSnapshot(
   })
 }
 
+async function writePageWithSnapshot(
+  tx: Prisma.TransactionClient,
+  current: PageSnapshot,
+  snapshot: Parameters<typeof createPageSnapshot>[2],
+  data: Prisma.PageUpdateInput
+) {
+  const [snapshotResult, updateResult] = await Promise.allSettled([
+    (async () => createPageSnapshot(tx, current, snapshot))(),
+    (async () => tx.page.update({ where: { id: current.id }, data }))(),
+  ])
+  if (snapshotResult.status === 'rejected') throw snapshotResult.reason
+  if (updateResult.status === 'rejected') throw updateResult.reason
+  return updateResult.value
+}
+
 function queuePageUpsert(pageId: number) {
   void upsertPageToTurbopuffer(pageId).catch((error) => {
     console.error('turbopuffer page indexing failed:', error)
@@ -625,21 +640,16 @@ export async function restorePageVersion({
       throw new Error(`Page version with ID ${versionId} not found for page ${pageId}`)
     }
 
-    await createPageSnapshot(tx, current, {
+    return writePageWithSnapshot(tx, current, {
       userId,
       agentId,
       note: `Restored from page version ${version.version}`,
-    })
-
-    return tx.page.update({
-      where: { id: pageId },
-      data: {
-        title: version.title ?? current.title,
-        contentHtml: version.contentHtml,
-        contentText: version.contentText,
-        version: { increment: 1 },
-        updatedAt: new Date(),
-      },
+    }, {
+      title: version.title ?? current.title,
+      contentHtml: version.contentHtml,
+      contentText: version.contentText,
+      version: { increment: 1 },
+      updatedAt: new Date(),
     })
   })
 
@@ -664,19 +674,14 @@ export async function archivePage({
     if (!current) throw new Error(`Page with ID ${id} not found`)
     if (current.archived) return current
 
-    await createPageSnapshot(tx, current, {
+    return writePageWithSnapshot(tx, current, {
       userId,
       agentId,
       note: 'Archived page',
-    })
-
-    return tx.page.update({
-      where: { id },
-      data: {
-        archived: true,
-        version: { increment: 1 },
-        updatedAt: new Date(),
-      },
+    }, {
+      archived: true,
+      version: { increment: 1 },
+      updatedAt: new Date(),
     })
   })
 
