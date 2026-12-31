@@ -46,7 +46,21 @@ function createHarness() {
       update: async ({ where, data }) => Object.assign(state.prs.find((p) => p.id === where.id), data),
     },
     taskPullRequestCheckSuite: { findUnique: async ({ where }) => findSuite(where), upsert: async ({ where, create, update }) => { const r = findSuite(where); return r ? Object.assign(r, update) : (state.suites.push({ ...create }), create); }, findMany: async ({ where }) => state.suites.filter((s) => s.pullRequestId === where.pullRequestId && s.headSha === where.headSha) },
-    $executeRaw: async () => 0, $queryRaw: async () => [], $transaction: async (fn) => fn(prisma),
+    $executeRaw: async (strings, ...values) => {
+      const sql = Array.isArray(strings) ? strings.join("?") : "";
+      if (!sql.includes('UPDATE "TaskPullRequest"')) return 0;
+      const [owner, repo, , , repositoryId] = values;
+      let count = 0;
+      for (const p of state.prs) {
+        if (p.githubRepositoryId === repositoryId && (p.repositoryOwner !== owner || p.repositoryName !== repo)) {
+          p.repositoryOwner = owner;
+          p.repositoryName = repo;
+          p.url = `https://github.com/${owner}/${repo}/pull/${p.number}`;
+          count++;
+        }
+      }
+      return count;
+    }, $queryRaw: async () => [], $transaction: async (fn) => fn(prisma),
   };
   const route = loadModule("src/app/api/webhooks/github/route.ts", {
     "@/lib/prisma": { default: prisma }, "@/utils/generateRank": { default: () => "rank" },
