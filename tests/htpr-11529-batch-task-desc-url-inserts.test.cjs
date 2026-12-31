@@ -18,14 +18,14 @@ function harness({ existingUrls = [], existingAttachments = [], description = { 
     url: {
       findMany: record("url.findMany", () => reads?.urls ?? existingUrls),
       update: record("url.update", {}),
-      delete: record("url.delete", {}),
+      delete: record("url.remove", {}),
       create: record("url.create", {}),
       createMany: record("url.createMany", count),
     },
     description: { findFirst: record("description.findFirst", () => reads?.description ?? description) },
     attachment: {
       findMany: record("attachment.findMany", existingAttachments),
-      deleteMany: record("attachment.deleteMany", { count: 0 }),
+      deleteMany: record("attachment.removeMany", { count: 0 }),
       create: record("attachment.create", {}),
       createMany: record("attachment.createMany", count),
     },
