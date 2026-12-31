@@ -11,6 +11,7 @@ import { generalConfig } from "@/lib/configs/general.config";
 import type { IUser } from "@/models/model";
 
 export const AUTO_ARCHIVE_BATCH = 50;
+const AUTO_ARCHIVE_CONCURRENCY = 5;
 
 type CandidateRow = {
   id: number;
@@ -18,6 +19,51 @@ type CandidateRow = {
   cutoff?: Date | string;
   autoArchiveAfterDays?: number;
 };
+
+async function archiveCandidate(task: CandidateRow, actor: IUser, now: Date): Promise<boolean> {
+  try {
+    const cutoff = task.cutoff !== undefined
+      ? new Date(task.cutoff)
+      : new Date(now.getTime() - (task.autoArchiveAfterDays ?? 0) * 24 * 60 * 60 * 1000);
+    const { count } = await prisma.task.updateMany({
+      where: {
+        id: task.id,
+        status: "Normal",
+        parentTaskId: null,
+        createdAt: { lte: cutoff },
+        AND: [
+          { OR: [{ updatedAt: null }, { updatedAt: { lte: cutoff } }] },
+          { OR: [{ lastCommentAt: null }, { lastCommentAt: { lte: cutoff } }] },
+          { OR: [{ dueDate: null }, { dueDate: { lte: now } }] },
+        ],
+      },
+      data: {
+        status: "Archive",
+        archivedAt: now,
+        deletedAt: null,
+        updatedAt: now,
+      },
+    });
+    if (count === 0) return false;
+
+    await Promise.all([
+      cancelDueDateJob(task.id, task.projectId),
+      createArchiveActivity({
+        taskId: task.id,
+        fromUserId: actor.id,
+        fromUserDisplayName: actor.displayName ?? "HyperAI",
+        fromUser: actor,
+        newStatus: "Archive",
+      }),
+    ]);
+    sendNotificationForTask(actor.id, "TaskArchived", task.id, task.projectId, null);
+    void broadcastTaskChange(task.id as TaskId, { originUserId: actor.id as UserId });
+    return true;
+  } catch (error) {
+    console.log("🚀 ~ sweepAutoArchives ~ row error:", error);
+    return false;
+  }
+}
 
 export async function sweepAutoArchives(): Promise<number> {
   const candidates = await prisma.$queryRaw<CandidateRow[]>`
@@ -44,6 +90,7 @@ export async function sweepAutoArchives(): Promise<number> {
 
   const hyperAi = await prisma.user.findUnique({
     where: { id: generalConfig.hyperAiId },
+    select: { id: true, displayName: true, email: true, photoURL: true },
   });
   const actor = (hyperAi ?? {
     id: generalConfig.hyperAiId,
@@ -54,47 +101,14 @@ export async function sweepAutoArchives(): Promise<number> {
   const touchedProjects = new Set<number>();
   const now = new Date();
 
-  for (const task of candidates) {
-    try {
-      const cutoff = task.cutoff !== undefined
-        ? new Date(task.cutoff)
-        : new Date(now.getTime() - (task.autoArchiveAfterDays ?? 0) * 24 * 60 * 60 * 1000);
-      const { count } = await prisma.task.updateMany({
-        where: {
-          id: task.id,
-          status: "Normal",
-          parentTaskId: null,
-          createdAt: { lte: cutoff },
-          AND: [
-            { OR: [{ updatedAt: null }, { updatedAt: { lte: cutoff } }] },
-            { OR: [{ lastCommentAt: null }, { lastCommentAt: { lte: cutoff } }] },
-            { OR: [{ dueDate: null }, { dueDate: { lte: now } }] },
-          ],
-        },
-        data: {
-          status: "Archive",
-          archivedAt: now,
-          deletedAt: null,
-          updatedAt: now,
-        },
-      });
-      if (count === 0) continue;
-
-      await cancelDueDateJob(task.id, task.projectId);
-      await createArchiveActivity({
-        taskId: task.id,
-        fromUserId: actor.id,
-        fromUserDisplayName: actor.displayName ?? "HyperAI",
-        fromUser: actor,
-        newStatus: "Archive",
-      });
-      sendNotificationForTask(actor.id, "TaskArchived", task.id, task.projectId, null);
-      void broadcastTaskChange(task.id as TaskId, { originUserId: actor.id as UserId });
+  for (let start = 0; start < candidates.length; start += AUTO_ARCHIVE_CONCURRENCY) {
+    const chunk = candidates.slice(start, start + AUTO_ARCHIVE_CONCURRENCY);
+    const results = await Promise.all(chunk.map((task) => archiveCandidate(task, actor, now)));
+    chunk.forEach((task, index) => {
+      if (!results[index]) return;
       touchedProjects.add(task.projectId);
       archived += 1;
-    } catch (error) {
-      console.log("🚀 ~ sweepAutoArchives ~ row error:", error);
-    }
+    });
   }
 
   for (const projectId of touchedProjects) {
