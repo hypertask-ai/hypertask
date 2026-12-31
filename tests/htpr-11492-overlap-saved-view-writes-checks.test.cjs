@@ -101,7 +101,7 @@ test("applyView overlaps its writes and cleans up only after all settle", async 
 
 test("createView overlaps the insert and slug lookup, with insert failures first", async () => {
   const { h } = await launchCreate();
-  assert.deepEqual(h.started.slice(-2), ["create", "slug"]);
+  assert.deepEqual(h.started, ["slug", "lock", "labels", "create"]);
   assert.equal(h.started.includes("view-write"), false);
   await assertPrecedence(launchCreate, ["create", "slug"]);
 });

@@ -300,9 +300,12 @@ export async function createView(input: CreateViewInput) {
             update: {},
             where: { projectId },
         });
+        const slugLookup = Promise.allSettled([
+            (async () => getUniqueSlug(project_view.id, title))(),
+        ]);
         await acquireBoardFilterWriteLock(tx, projectId);
         await validateBoardFilterLabelReferences(tx, projectId, board_filters);
-        const viewWrite = (async () => tx.view.create({
+        const view = await tx.view.create({
             data: {
                 title,
                 project_view_id: project_view.id,
@@ -317,12 +320,9 @@ export async function createView(input: CreateViewInput) {
                 board_columns_view: boardColumns as unknown as Prisma.InputJsonValue | undefined,
                 lastUsedAt: new Date(),
             },
-        }))();
-        const slugLookup = (async () => getUniqueSlug(project_view.id, title))();
-        const [viewResult, slugResult] = await Promise.allSettled([viewWrite, slugLookup]);
-        if (viewResult.status === 'rejected') throw viewResult.reason;
+        });
+        const [slugResult] = await slugLookup;
         if (slugResult.status === 'rejected') throw slugResult.reason;
-        const view = viewResult.value;
         const slug = slugResult.value;
         await Promise.all([
             slug ? tx.view.update({ where: { id: view.id }, data: { slug } }) : undefined,
