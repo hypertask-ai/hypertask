@@ -53,7 +53,7 @@ async function remember(
 
 async function writeGrantWithReceipt(
   tx: Prisma.TransactionClient,
-  input: { agentId: AgentId | string; operationId?: string; action: ManagerLeaseAction; grantHash: string; expiresAt: Date | null },
+  input: Omit<Parameters<typeof remember>[1], "operationId"> & { operationId?: string },
   writeGrant: () => Promise<unknown>,
 ): Promise<{ expiresAt: Date | null }> {
   const { agentId, operationId, action, grantHash, expiresAt } = input;
