@@ -82,13 +82,14 @@ function harness() {
       },
     },
     betterAuthSession: {
-      findFirst: async ({ where }) => {
+      findMany: async ({ where }) => {
         if (state.sessionLookupThrows) throw new Error("session db down");
-        state.ops.push(opOf("betterAuthSession", "findFirst"));
+        state.ops.push(opOf("betterAuthSession", "findMany"));
         const cutoff = where?.expiresAt?.gt;
-        const row = state.sessionRows.find((item) => item.token === where?.token && item.userId === where?.userId);
-        if (!row || !(cutoff instanceof Date) || !(row.expiresAt > cutoff)) return null;
-        return { userId: row.userId };
+        if (!(cutoff instanceof Date)) return [];
+        return state.sessionRows
+          .filter((item) => where.token.in.includes(item.token) && item.expiresAt > cutoff)
+          .map(({ token, userId }) => ({ token, userId }));
       },
     },
   };

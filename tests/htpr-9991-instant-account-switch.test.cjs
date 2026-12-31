@@ -21,7 +21,7 @@ function harness({ open = [3], sessions = [3, 2], verified = { 2: "t2", 3: "t3" 
       setActiveSession: async ({ body }) => { state.activated.push(body.sessionToken); return new Response(null, { headers: { "set-cookie": `session=${body.sessionToken}` } }); },
     } } },
     "@/lib/prisma": { default: {
-      betterAuthSession: { findFirst: async ({ where }) => (verified[where.userId] === where.token ? { userId: where.userId } : null) },
+      betterAuthSession: { findMany: async ({ where }) => Object.entries(verified).filter(([, token]) => where.token.in.includes(token)).map(([id, token]) => ({ token, userId: Number(id) })) },
       project: { findFirst: async ({ where }) => (open.includes(where.viewer) ? { id: where.id } : null) },
       task: { findFirst: async ({ where }) => (where.viewer === undefined || open.includes(where.viewer) ? { id: 7 } : null) },
       taskNumberAlias: { findUnique: async () => null },

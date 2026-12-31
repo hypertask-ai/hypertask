@@ -40,17 +40,18 @@ async function readNumberedTicket(
     }),
     prisma.taskNumberAlias.findUnique({
       where: { projectId_uniqueIndex: slug },
+      relationLoadStrategy: "join",
       select: { task: { select: { id: true, projectId: true, uniqueIndex: true } } },
     }),
   ]);
+  if (visible) return { id: visible.id as TaskId };
   const follow = !live && alias?.task ? alias.task : null;
+  if (!follow) return null;
   const destination = await prisma.task.findFirst({
-    where: taskWhere(follow ?? slug, userId),
+    where: taskWhere(follow, userId),
     select: { id: true },
   });
-  if (visible) return { id: visible.id as TaskId };
-  if (!follow || !destination) return null;
-  return { id: destination.id as TaskId };
+  return destination ? { id: destination.id as TaskId } : null;
 }
 
 export async function openTicketForAccount(
@@ -74,21 +75,21 @@ export async function siblingSessions(
   accounts: DeviceAccount[],
   now = new Date(),
 ): Promise<DeviceAccount[]> {
+  const candidates = accounts.filter((account) =>
+    Number.isInteger(account.userId) && account.userId > 0
+    && typeof account.sessionToken === "string" && account.sessionToken.length > 0);
+  if (candidates.length === 0) return [];
+  const uniqueTokens = [...new Set(candidates.map((account) => account.sessionToken))];
+  const rows = await prisma.betterAuthSession.findMany({
+    where: { token: { in: uniqueTokens }, expiresAt: { gt: now } },
+    select: { token: true, userId: true },
+  });
+  const ownerByToken = new Map(rows.map((row) => [row.token, row.userId]));
   const verified: DeviceAccount[] = [];
   const seen = new Set<number>();
-  for (const account of accounts) {
-    if (!Number.isInteger(account.userId) || account.userId <= 0) continue;
-    if (typeof account.sessionToken !== "string" || account.sessionToken.length === 0) continue;
+  for (const account of candidates) {
     if (seen.has(account.userId)) continue;
-    const row = await prisma.betterAuthSession.findFirst({
-      where: {
-        token: account.sessionToken,
-        userId: account.userId,
-        expiresAt: { gt: now },
-      },
-      select: { userId: true },
-    });
-    if (!row || row.userId !== account.userId) continue;
+    if (ownerByToken.get(account.sessionToken) !== account.userId) continue;
     seen.add(account.userId);
     verified.push({ userId: account.userId, sessionToken: account.sessionToken });
   }
@@ -126,10 +127,9 @@ export async function resolveBoardAccountSwitch(
     select: { id: true },
   }));
   if (await canOpen(currentUserId)) return { action: "stay" };
-  const openers: DeviceAccount[] = [];
-  for (const account of accounts) {
-    if (account.userId !== currentUserId && await canOpen(account.userId)) openers.push(account);
-  }
+  const siblings = accounts.filter((account) => account.userId !== currentUserId);
+  const access = await Promise.all(siblings.map((account) => canOpen(account.userId)));
+  const openers = siblings.filter((_, index) => access[index]);
   return decideTicketAccountSwitch(currentUserId, openers, () => true);
 }
 
@@ -144,18 +144,16 @@ export async function resolveTicketAccountSwitch(input: {
   if (await openTicketForAccount(input.currentUserId, input.projectSlug, input.uniqueIndex)) {
     return { action: "stay" };
   }
-  const open = new Map<number, boolean>();
-  for (const account of input.accounts) {
-    if (!Number.isInteger(account.userId) || open.has(account.userId) || account.userId === input.currentUserId) continue;
-    open.set(
-      account.userId,
-      Boolean(await openTicketForAccount(account.userId, input.projectSlug, input.uniqueIndex)),
-    );
-  }
+  const siblingIds = [...new Set(input.accounts.map((account) => account.userId))]
+    .filter((userId) => Number.isInteger(userId) && userId !== input.currentUserId);
+  const tickets = await Promise.all(
+    siblingIds.map((userId) => openTicketForAccount(userId, input.projectSlug, input.uniqueIndex)),
+  );
+  const openIds = new Set(siblingIds.filter((_, index) => tickets[index]));
   return decideTicketAccountSwitch(
     input.currentUserId,
     input.accounts,
-    (userId) => open.get(userId) === true,
+    (userId) => openIds.has(userId),
   );
 }
 

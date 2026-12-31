@@ -19,7 +19,7 @@ function harness() {
         if (where.id !== 42 || !state.exists || (where.status && where.status !== state.status) || !accessible) return null;
         return { id: 42, title: "Private board", teamId: "team", team: null, project_view: { allViews: [] } };
       } },
-      betterAuthSession: { findFirst: async ({ where }) => state.token === where.token && where.userId === 2 && state.expiresAt > where.expiresAt.gt ? { userId: 2 } : null },
+      betterAuthSession: { findMany: async ({ where }) => where.token.in.includes(state.token) && state.expiresAt > where.expiresAt.gt ? [{ token: state.token, userId: 2 }] : [] },
     } },
     "@prisma/client": { Status: { Normal: "Normal", Deleted: "Deleted" }, Prisma: {}, ViewVisibility: { Public: "Public", Private: "Private" } },
     "@/lib/auth/crossTeamContext": { crossTeamRequestFence: () => null },
