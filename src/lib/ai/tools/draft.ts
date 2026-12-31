@@ -80,34 +80,49 @@ export function createDraftTool(context: ToolContext) {
           if (!input.draft_type) {
             return { success: false, error: "draft_type is required to create a draft" };
           }
-          let text = input.text?.trim() ? await inlineAgentImagesForUser(toStoredHtml(input.text), user.id, { instructions: body?.message, inlineImages: input.inline_images, attachments: [...(input.image_urls?.map((url: string) => ({ url })) ?? []), ...[...(body?.images64 ?? []), ...(body?.attachments ?? [])].flatMap((file) => file.url && (input.image_urls?.includes(file.url) || input.text?.includes(file.url)) ? [{ url: file.url, fileName: file.fileName, mimeType: file.mimeType }] : [])] }) : undefined;
-          if (!text) {
+          const inputText = input.text;
+          if (!inputText?.trim()) {
             return { success: false, error: "text is required to create a draft" };
           }
 
           const draftTypeEnum =
             input.draft_type === "comment" ? "Comment" : "Description";
-          if (draftTypeEnum === "Comment") {
-            text = await linkifyTicketRefs(text, user.id, actingAgentId);
-            const mentionUserIds = extractTipTapContent(text).mentions
+          const prepareText = async () => {
+            const inlinedText = await inlineAgentImagesForUser(toStoredHtml(inputText), user.id, { instructions: body?.message, inlineImages: input.inline_images, attachments: [...(input.image_urls?.map((url: string) => ({ url })) ?? []), ...[...(body?.images64 ?? []), ...(body?.attachments ?? [])].flatMap((file) => file.url && (input.image_urls?.includes(file.url) || input.text?.includes(file.url)) ? [{ url: file.url, fileName: file.fileName, mimeType: file.mimeType }] : [])] });
+            if (!inlinedText || draftTypeEnum !== "Comment") {
+              return { text: inlinedText, mentionError: null };
+            }
+            const linkedText = await linkifyTicketRefs(inlinedText, user.id, actingAgentId);
+            const mentionUserIds = extractTipTapContent(linkedText).mentions
               .map((id) => parseInt(id, 10))
               .filter(Number.isInteger);
             const mentionError = await validateMentionUserIds(
               task.projectId as ProjectId,
               mentionUserIds
             );
-            if (mentionError) {
-              return { success: false, error: mentionError };
-            }
+            return { text: linkedText, mentionError };
+          };
+          const [preparedResult, existingResult] = await Promise.allSettled([
+            prepareText(),
+            prisma.drafts.findFirst({
+              where: {
+                taskId: task.id,
+                type: draftTypeEnum,
+                userId: user.id,
+              },
+              select: { id: true },
+            }),
+          ]);
+          if (preparedResult.status === "rejected") throw preparedResult.reason;
+          const { text, mentionError } = preparedResult.value;
+          if (!text) {
+            return { success: false, error: "text is required to create a draft" };
           }
-          const existing = await prisma.drafts.findFirst({
-            where: {
-              taskId: task.id,
-              type: draftTypeEnum,
-              userId: user.id,
-            },
-            select: { id: true },
-          });
+          if (mentionError) {
+            return { success: false, error: mentionError };
+          }
+          if (existingResult.status === "rejected") throw existingResult.reason;
+          const existing = existingResult.value;
 
           const draft = existing
             ? await prisma.drafts.update({
@@ -220,22 +235,27 @@ export function createDraftTool(context: ToolContext) {
           });
         }
 
-        if (draft.type === "Comment") await enforceAgentWriting(user.id, actingAgentId, { text: draft.content });
-        draft.content = await inlineAgentImagesForUser(draft.content ?? "", user.id, { instructions: body?.message, inlineImages: input.inline_images, attachments: [...(input.image_urls?.map((url: string) => ({ url })) ?? []), ...[...(body?.images64 ?? []), ...(body?.attachments ?? [])].flatMap((file) => file.url && (input.image_urls?.includes(file.url) || draft.content?.includes(file.url)) ? [{ url: file.url, fileName: file.fileName, mimeType: file.mimeType }] : [])] });
+        const inlineDraftImages = () => inlineAgentImagesForUser(draft.content ?? "", user.id, { instructions: body?.message, inlineImages: input.inline_images, attachments: [...(input.image_urls?.map((url: string) => ({ url })) ?? []), ...[...(body?.images64 ?? []), ...(body?.attachments ?? [])].flatMap((file) => file.url && (input.image_urls?.includes(file.url) || draft.content?.includes(file.url)) ? [{ url: file.url, fileName: file.fileName, mimeType: file.mimeType }] : [])] });
         const taskId = draft.taskId;
         const taskTicketNumber = draft.task.ticketNumber || `Task #${taskId}`;
 
         if (draft.type === "Comment") {
-          const commentText = await linkifyTicketRefs(
-            draft.content || "",
-            user.id,
-            actingAgentId
-          );
-          const mentionUserIds = extractTipTapContent(commentText).mentions
-            .map((id) => parseInt(id, 10))
-            .filter(Number.isInteger);
-          const [mentionError, taskWithOwner, userObj] = await Promise.all([
-            validateMentionUserIds(draft.task.projectId as ProjectId, mentionUserIds),
+          const projectId = draft.task.projectId as ProjectId;
+          const prepareCommentPublish = async () => {
+            await enforceAgentWriting(user.id, actingAgentId, { text: draft.content });
+            const commentText = await linkifyTicketRefs(
+              await inlineDraftImages(),
+              user.id,
+              actingAgentId
+            );
+            const mentionUserIds = extractTipTapContent(commentText).mentions
+              .map((id) => parseInt(id, 10))
+              .filter(Number.isInteger);
+            const mentionError = await validateMentionUserIds(projectId, mentionUserIds);
+            return { commentText, mentionError };
+          };
+          const [preparedResult, taskOwnerResult, userResult] = await Promise.allSettled([
+            prepareCommentPublish(),
             prisma.task.findUnique({
               where: { id: taskId },
               select: { userId: true },
@@ -245,9 +265,15 @@ export function createDraftTool(context: ToolContext) {
               select: { id: true, email: true, displayName: true, photoURL: true },
             }),
           ]);
+          if (preparedResult.status === "rejected") throw preparedResult.reason;
+          const { commentText, mentionError } = preparedResult.value;
           if (mentionError) {
             return { success: false, error: mentionError };
           }
+          if (taskOwnerResult.status === "rejected") throw taskOwnerResult.reason;
+          if (userResult.status === "rejected") throw userResult.reason;
+          const taskWithOwner = taskOwnerResult.value;
+          const userObj = userResult.value;
           if (!taskWithOwner) {
             return { success: false, error: "Task not found" };
           }
@@ -273,6 +299,8 @@ export function createDraftTool(context: ToolContext) {
             message: `Draft published — comment added to ${taskTicketNumber}`,
           });
         }
+
+        draft.content = await inlineDraftImages();
 
         if (draft.type === "Description") {
           const userObj = await prisma.user.findUnique({
