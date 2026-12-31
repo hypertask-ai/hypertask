@@ -150,6 +150,7 @@ export async function classifyTaskAgainstLabels(
 export async function getAiActor(): Promise<IUser> {
   const hyperAi = await prisma.user.findUnique({
     where: { id: generalConfig.hyperAiId },
+    select: { id: true, email: true, displayName: true, photoURL: true },
   });
   return (hyperAi ?? {
     id: generalConfig.hyperAiId,
@@ -322,6 +323,7 @@ export async function applyAiLabelVerdict({
           where: { taskId_labelId: { taskId, labelId: definition.labelId } },
           create: { taskId, labelId: definition.labelId, inputHash: classificationSnapshot.inputHash, matches },
           update: { inputHash: classificationSnapshot.inputHash, matches },
+          select: { taskId: true },
         });
       }
     }
@@ -444,15 +446,21 @@ async function classifyTaskWithDefinitions({
 }
 
 export async function classifyNewTaskAiLabels(taskId: TaskId, projectId: ProjectId) {
-  const labelsPickedByCreator = await prisma.taskLabel.findMany({
-    where: { taskId },
-    select: { labelId: true },
-  });
+  const [labelsPickedByCreator, preloadedLabels] = await Promise.all([
+    prisma.taskLabel.findMany({
+      where: { taskId },
+      select: { labelId: true },
+    }),
+    prisma.label.findMany({
+      where: { projectId, ai_prompt: { not: null } },
+      select: { id: true, ai_prompt: true },
+    }),
+  ]);
   await classifyTaskAiLabels(
     taskId,
     projectId,
     new Set(labelsPickedByCreator.map(({ labelId }) => labelId)),
-    { skipAgentCreated: true },
+    { skipAgentCreated: true, preloadedLabels },
   );
 }
 
@@ -472,10 +480,14 @@ export async function classifyTaskAiLabels(
   taskId: TaskId,
   projectId: ProjectId,
   labelIdsLeftToCreator: ReadonlySet<string> = new Set(),
-  trigger?: { agentId?: AgentId | null; skipAgentCreated?: boolean },
+  trigger?: {
+    agentId?: AgentId | null;
+    skipAgentCreated?: boolean;
+    preloadedLabels?: Array<{ id: string; ai_prompt: string | null }>;
+  },
 ) {
   if (trigger?.agentId) return;
-  const labels = await prisma.label.findMany({
+  const labels = trigger?.preloadedLabels ?? await prisma.label.findMany({
     where: { projectId, ai_prompt: { not: null } },
     select: { id: true, ai_prompt: true },
   });
@@ -605,7 +617,10 @@ export async function backfillAiLabel(labelId: string, userId?: UserId) {
   if (candidates.length) {
     const taskIds = candidates.map(({ id }) => id);
     const [records, assignments] = await Promise.all([
-      prisma.aiLabelClassification.findMany({ where: { labelId, taskId: { in: taskIds } } }),
+      prisma.aiLabelClassification.findMany({
+        where: { labelId, taskId: { in: taskIds } },
+        select: { taskId: true, inputHash: true, matches: true },
+      }),
       prisma.taskLabel.findMany({ where: { labelId, taskId: { in: taskIds } }, select: { taskId: true } }),
     ]);
     const previous = new Map(records.map((record) => [record.taskId, record]));
