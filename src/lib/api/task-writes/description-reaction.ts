@@ -8,6 +8,16 @@ import checkReminderAndCreateNotification from "@/utils/controllers/notification
 import { getReactionsByDescriptionId } from "@/utils/controllers/tasks/getTask";
 import { userCanAccessTaskContent } from "@/utils/controllers/tasks/assertTaskAccess";
 
+const createdReactionSelect = {
+  id: true,
+  userId: true,
+  taskId: true,
+  emoji: true,
+  user: { select: { displayName: true } },
+  description: { select: { creatorId: true, content: true } },
+  task: { select: { projectId: true, uniqueIndex: true, userId: true, title: true } },
+} as const;
+
 const route = taskWriteRoute({
   schema: z.custom<Record<string, any>>(() => true),
   validationMessage: "Invalid request",
@@ -26,18 +36,17 @@ const route = taskWriteRoute({
     if (!(await userCanAccessTaskContent(userId, parsedTaskId))) {
         return NextResponse.json({ message: "Forbidden" }, { status: 403 });
     }
-    const description = await prisma.description.findFirst({
-        where: { id: String(descriptionId), taskId: parsedTaskId },
-        select: { id: true },
-    });
+    const [description, findReaction] = await Promise.all([
+        prisma.description.findFirst({
+            where: { id: String(descriptionId), taskId: parsedTaskId },
+            select: { id: true },
+        }),
+        prisma.reaction.findMany({
+            where: { unified, descriptionId, userId },
+            select: { id: true },
+        }),
+    ]);
     if (!description) return NextResponse.json({ message: "Description not found" }, { status: 404 });
-    const findReaction = await prisma.reaction.findMany({
-        where:{
-            unified:unified,
-            descriptionId:descriptionId,
-            userId:userId,
-        },
-    })
     console.log("🚀 ~ consthandler:NextApiHandler= ~ findReaction:", findReaction)
     if (findReaction.length===0 ){
         const reaction = await prisma.reaction.create({
@@ -50,21 +59,16 @@ const route = taskWriteRoute({
                 names:names,
                 emoji:emoji
             },
-            include:{
-            user:true,
-            description:{include:{creator:true}},
-            task:true
-            }
+            select: createdReactionSelect
         })
         const afterAppDomain=`detail/project-${reaction.task.projectId}/${reaction.task.uniqueIndex}`
 
         if (reaction.userId!==reaction.description?.creatorId){
-            await sendNotification(
-                reaction,
-                afterAppDomain,
-                userId as UserId
-
-             )
+            const [reactionsToReturn] = await Promise.all([
+                getReactionsByDescriptionId(descriptionId),
+                sendNotification(reaction, afterAppDomain, userId as UserId),
+            ]);
+            return NextResponse.json(reactionsToReturn, { status: 200 });
         }
         const reactionsToReturn = await getReactionsByDescriptionId(descriptionId)
         return NextResponse.json(reactionsToReturn, { status: 200 });
@@ -91,21 +95,15 @@ const route = taskWriteRoute({
                    names:names,
                    emoji:emoji
                },
-               include:{
-                user:true,
-                description:{include:{creator:true}},
-                task:true
-               }
+               select: createdReactionSelect
            })
            const afterAppDomain=`detail/project-${reaction.task.projectId}/${reaction.task.uniqueIndex}`
            if (reaction.userId!==reaction.description?.creatorId){
-
-               await sendNotification(
-                reaction,
-                afterAppDomain,
-                userId as UserId
-
-                )
+               const [reactionsToReturn] = await Promise.all([
+                   getReactionsByDescriptionId(descriptionId),
+                   sendNotification(reaction, afterAppDomain, userId as UserId),
+               ]);
+               return NextResponse.json(reactionsToReturn, { status: 200 });
            }
 
         }

@@ -44,7 +44,7 @@ test("a description reaction joins its reads and overlaps the device lookup with
   const h = reactionHarness();
   const pending = h.react();
   await settle();
-  assert.deepEqual(h.started, ["description", "existing", "create", "devices", "notification"]);
+  assert.deepEqual(h.started, ["description", "existing", "create", "reactions", "devices", "notification"]);
   assert.deepEqual(h.pushes, []);
   h.gates.notification.resolve({ id: 1 });
   h.gates.devices.resolve([{ id: "phone" }]);
@@ -72,10 +72,10 @@ test("reacting to your own description skips the notification", async () => {
   assert.deepEqual(h.started, ["description", "existing", "create", "reactions"]);
 });
 
-test("a missing description answers 404 before any reaction work", async () => {
+test("a missing description answers 404 before any reaction write", async () => {
   const h = reactionHarness({ descriptionFound: false });
   assert.equal((await h.react()).status, 404);
-  assert.deepEqual(h.started, ["description"]);
+  assert.deepEqual(h.started, ["description", "existing"]);
 });
 
 const toolStubs = {
