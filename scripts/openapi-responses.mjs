@@ -261,7 +261,7 @@ const LISTED_ENTITIES = {
   task: "TaskDetail", tasks: "TaskSummary", view: "ViewSummary", views: "ViewSummary",
 };
 const REGISTRY_ENTITIES = {
-  agent_invocations: "AgentInvocation", decision_request: "DecisionSummary", decision_requests: "DecisionSummary",
+  agent_invocations: "AgentInvocation", blockers: "BlockerItemSummary", decision_request: "DecisionSummary", decision_requests: "DecisionSummary",
   entry: "TimeEntrySummary", subscription: "WebhookSummary", subscriptions: "WebhookSummary",
 };
 

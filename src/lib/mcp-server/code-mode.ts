@@ -133,6 +133,8 @@ function requestedAction(input: unknown): string | null {
   return typeof action === 'string' ? action : null
 }
 
+class CallNotStartedError extends Error {}
+
 function createCallJournal() {
   const entries: (JournalEntry & { startedAt: number })[] = []
   return {
@@ -146,6 +148,7 @@ function createCallJournal() {
         entry.ok = true
         return value
       } catch (error) {
+        if (error instanceof CallNotStartedError) entries.splice(entries.indexOf(entry), 1)
         entry.ok = false
         entry.receipt = (error as { receipt?: unknown } | null)?.receipt
         throw error
@@ -228,7 +231,7 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
         const unknownAction = unknownActionMessage(name, action)
         if (unknownAction) throw new Error(unknownAction)
         if (mode === 'query' && !READ_ACTIONS.has(`${name} ${action}`)) {
-          throw new Error(`${CODE_QUERY_NAME} only runs reads, so ${name.slice(0, 80)} ${action?.slice(0, 80) ?? 'without an action'} was not started; use ${CODE_EXECUTE_NAME} for writes`)
+          throw new CallNotStartedError(`${CODE_QUERY_NAME} only runs reads, so ${name.slice(0, 80)} ${action?.slice(0, 80) ?? 'without an action'} was not started; use ${CODE_EXECUTE_NAME} for writes`)
         }
         const response = await executeToolResult(tool, input, token, invocation ? { ...invocation, requestId: `${invocation.requestId}:code:${index}` } : undefined)
         const text = response.content.find((item) => item.type === 'text')

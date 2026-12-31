@@ -22,6 +22,23 @@ const inboxListRequestFieldsSchema = z
   })
   .strict();
 
+const databaseIdSchema = z.int().positive().max(DATABASE_INT_MAX);
+const blockerSchema = z.object({
+  id: databaseIdSchema.describe('Task ID'),
+  ticketNumber: z.string().nullable().describe('Ticket number, such as HTPR-1234'),
+  url: z.url().describe('Link to the ticket in the app'),
+  title: z.string().describe('Ticket title'),
+  projectId: databaseIdSchema.describe('Board ID'),
+  boardTitle: z.string().describe('Board title'),
+  section: z.string().describe('Title of the column the ticket is in'),
+  priority: z.string().nullable().describe('Priority name, or null when none is set'),
+  waitingSince: z.iso.datetime().nullable().describe('When the ticket was marked as waiting'),
+  blockerCommentId: databaseIdSchema.nullable().describe('ID of the comment that holds the question'),
+  question: z.string().nullable().describe('Question to answer, read from that comment'),
+  recommendation: z.string().nullable().describe('Recommended answer, read from that comment'),
+  state: z.enum(BLOCKER_STATES).describe('Whether the question still needs an answer'),
+});
+
 const notificationsSchema = z.array(responseObject());
 const structuredDataSchema = responseObject<InboxStructuredDataCompact>();
 
@@ -56,6 +73,11 @@ export const inboxListOperation = {
       splitsNoImportant: z.array(z.unknown()),
       showImportantSplit: z.boolean(),
     }),
+    z.object({
+      success: z.literal(true),
+      blockers: z.array(blockerSchema).describe('Tickets waiting on the person or agent named by waiting_on'),
+      total: z.int().nonnegative().max(DATABASE_INT_MAX).describe('Number of blockers returned'),
+    }).describe('Returned when waiting_on is set'),
   ]),
 } as const;
 

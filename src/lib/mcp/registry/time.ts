@@ -22,8 +22,34 @@ export const timeRequestSchema = z
     from: z.string().optional(),
     to: z.string().optional(),
     running: z.boolean().optional(),
+    team: z.string().optional().describe('team id (UUID)'),
   })
   .strict();
+
+const namedTaskSchema = z
+  .string({ error: ({ input }) => (input === undefined ? 'task_identifier is required' : 'task_identifier must be a string such as HTPR-1234') })
+  .trim()
+  .min(1, 'task_identifier is required')
+  .describe('task id, unique index, or ticket id');
+
+const namedBoardSchema = z.union([z.string(), z.number()]).superRefine((value, ctx) => {
+  const parsed = parsePositiveInt32(String(value), 'project_id');
+  if (!parsed.ok) ctx.addIssue({ code: 'custom', message: parsed.message });
+});
+
+export const timeActionRequestSchemas = {
+  start: z.strictObject({ action: z.literal('start'), task: namedTaskSchema }),
+  stop: z.strictObject({ action: z.literal('stop'), task: namedTaskSchema }),
+  status: z.strictObject({ action: z.literal('status'), task: namedTaskSchema }),
+  running: z.strictObject({ action: z.literal('running') }),
+  report: timeRequestSchema.pick({ user: true, team: true, from: true, to: true, running: true })
+    .extend({ action: z.literal('report'), board: namedBoardSchema.optional(), task: namedTaskSchema.optional() }),
+  log: timeRequestSchema.pick({ note: true, date: true, timezone_offset_minutes: true })
+    .extend({ action: z.literal('log'), task: namedTaskSchema, minutes: minutesSchema.describe('minutes to log, 1–1440') }),
+};
+
+const { start, stop, status, running, report, log } = timeActionRequestSchemas;
+export const timeActionRequestSchema = z.discriminatedUnion('action', [start, stop, status, running, report, log]);
 
 type TimeField = keyof typeof timeRequestSchema.shape;
 

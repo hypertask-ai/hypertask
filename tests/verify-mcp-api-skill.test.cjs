@@ -33,8 +33,12 @@ test("the search battery holds 30 distinct phrases with expected tools and actio
 });
 
 const LEAN = ["hypertask_code_search", "hypertask_code_execute", "hypertask_code_query"];
-const HEALTHY = { discover: true, search: "ranked", codeMode: true, repeatPage: false, toolPadding: 0, cpuError: "Code Mode script used more than 250 ms of CPU", rate: () => ({}), badInputs: {}, ignoreSection: false, readBackFails: false, totalFollowsLimit: false, blockedId: "-126845" };
-const { InboxItemSummary } = require("../src/generated/openapi.json").components.schemas;
+const HEALTHY = { discover: true, search: "ranked", codeMode: true, repeatPage: false, toolPadding: 0, cpuError: "Code Mode script used more than 250 ms of CPU", rate: () => ({}), badInputs: {}, ignoreSection: false, readBackFails: false, totalFollowsLimit: false, blockedId: "-126845", blocker: {}, reportDate: "refused", dryRunStatus: 404 };
+const { InboxItemSummary, BlockerItemSummary } = require("../src/generated/openapi.json").components.schemas;
+const BLOCKER = {
+  id: 5, ticketNumber: null, url: "https://app.hypertask.ai/detail/project-1/5", title: TOKEN, projectId: 1, boardTitle: TOKEN, section: "Doing",
+  priority: null, waitingSince: null, blockerCommentId: null, question: null, recommendation: null, state: "no-question",
+};
 const BAD_INPUTS = { limit: ["abc", "0", "101"], sort_order: ["invalid"], unknown_param: ["1"], from: ["last week"], section_id: ["zz"], state: ["zzz"] };
 const FIXTURE_TASKS = [9, 8, 7, 6, 5, 4, 3].map((id) => ({ id, title: `${TOKEN} test`, sectionId: 4389 + (id % 2), section: `Column ${id % 2}` }));
 
@@ -76,8 +80,8 @@ function fixture(behavior) {
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://fixture");
     if (url.pathname === "/.well-known/oauth-protected-resource") return json(res, 200, { resource: "http://fixture/mcp", authorization_servers: ["https://app.hypertask.ai"] });
-    if (url.pathname === "/openapi.json") return json(res, 200, { components: { schemas: { InboxItemSummary } } });
-    if (req.headers.authorization !== `Bearer ${TOKEN}`) return json(res, 401, { jsonrpc: "2.0", error: { code: -32001, message: "Authentication required." }, id: null }, { "www-authenticate": 'Bearer realm="hypertask-mcp", error="invalid_token", resource_metadata="http://fixture/.well-known/oauth-protected-resource"' });
+    if (url.pathname === "/openapi.json") return json(res, 200, { components: { schemas: { InboxItemSummary, BlockerItemSummary } } });
+    if (req.headers.authorization !== `Bearer ${TOKEN}`) return json(res, 401, { jsonrpc: "2.0", error: { code: -32001, message: "Authentication required." }, id: null }, { "www-authenticate": `Bearer realm="hypertask-mcp", ${req.headers.authorization ? 'error="invalid_token", ' : ""}resource_metadata="http://fixture/.well-known/oauth-protected-resource"` });
     const bad = [...url.searchParams].find(([name, value]) => BAD_INPUTS[name]?.includes(value));
     if (bad) {
       const status = behavior.badInputs[`${url.pathname}?${bad.join("=")}`] ?? 400;
@@ -91,6 +95,8 @@ function fixture(behavior) {
     if (taskIds) return json(res, 200, { success: true, tasks: FIXTURE_TASKS.filter(({ id }) => taskIds.includes(id)) }, timing);
     if (url.pathname === "/api/mcp/tasks") return json(res, 200, { success: true, ...taskPage(url.searchParams.get("cursor"), behavior.repeatPage) }, timing);
     if (url.pathname === "/api/mcp/tasks/mine") return json(res, 200, { success: true, total: 0, overdue_total: 0, board_count: 0, returned: 0, truncated: false, boards: [] }, timing);
+    if (url.pathname === "/api/mcp/tasks/update") return json(res, behavior.dryRunStatus, { success: behavior.dryRunStatus === 200 }, timing);
+    if (url.searchParams.has("waiting_on")) return json(res, 200, { success: true, blockers: [{ ...BLOCKER, ...behavior.blocker }], total: 1 }, timing);
     if (url.pathname === "/api/mcp/inbox/list") return json(res, 200, { success: true, user_notifications: [{ id: 7, projectId: null }, { id: behavior.blockedId, waitingOnSynthetic: true }] }, timing);
     let raw = "";
     for await (const chunk of req) raw += chunk;
@@ -100,6 +106,7 @@ function fixture(behavior) {
     const result = method === "initialize" ? { protocolVersion: params.protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: { name: "hyperTask", version: "1.0.0" } }
       : method === "tools/list" ? { tools: (lean ? LEAN : ["hypertask_tasks", ...(behavior.codeMode ? LEAN : [])]).map((name) => ({ name, description: lean ? TOKEN : TOKEN + "x".repeat(behavior.toolPadding), inputSchema: { type: "object" } })) }
       : method === "server/discover" ? { supportedVersions: ["2026-07-28"] }
+      : params.name === "hypertask_time" ? { isError: behavior.reportDate === "refused", content: [{ type: "text", text: 'Remove unsupported fields date from input. Use "from" and "to" for a date range.' }] }
       : params.arguments.code?.includes("throw new Error") ? { isError: true, content: [{ type: "text", text: params.arguments.code }] }
       : params.arguments.code?.includes("while(true)") ? { isError: true, content: [{ type: "text", text: behavior.cpuError }] }
       : { structuredContent: runTool(params, behavior.search), content: [{ type: "text", text: "{}" }] };
@@ -156,6 +163,10 @@ for (const [area, overrides, expected] of [
   ["rest-tasks-boards", { badInputs: { "/api/mcp/tasks/search?section_id=zz": 200 } }, "bad filter 400 /api/mcp/tasks/search?q=test&section_id=zz"],
   ["rest-tasks-boards", { badInputs: { "/api/mcp/inbox/list?state=zzz": 200 } }, "bad filter 400 /api/mcp/inbox/list?state=zzz"],
   ["rest-tasks-boards", { blockedId: true }, "inbox rows match openapi"],
+  ["rest-tasks-boards", { blocker: { waitingSince: 5 } }, "blockers match openapi"],
+  ["rest-tasks-boards", { blocker: { question: undefined } }, "blockers match openapi"],
+  ["rest-tasks-boards", { dryRunStatus: 200 }, "dry run on a missing ticket 404"],
+  ["mcp-tools", { reportDate: "ignored" }, "time report refuses date"],
   ["rest-tasks-boards", { ignoreSection: true }, "search section filter"],
   ["rest-tasks-boards", { readBackFails: true }, "search section filter"],
   ["rest-tasks-boards", { totalFollowsLimit: true }, "search total ignores limit"],

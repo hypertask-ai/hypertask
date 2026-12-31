@@ -168,7 +168,7 @@ const ENTRY_QUERY_FIELDS = {
   },
 };
 const DRY_RUN = { dry_run: { default: false, description: "Check the request and preview the result without saving anything", type: "boolean" } };
-const EXTRA_BODY_FIELDS = { "POST /api/mcp/comments": DRY_RUN, "POST /api/mcp/tasks/create": DRY_RUN, "POST /api/mcp/tasks/update": DRY_RUN };
+const EXTRA_BODY_FIELDS = { "POST /api/mcp/comments": DRY_RUN, "POST /api/mcp/tasks/create": DRY_RUN, "POST /api/mcp/tasks/update": { ...DRY_RUN, section_id: { ...DATABASE_ID, description: "Alias of sectionId" } } };
 const SCHEMA_KEYWORD = new Set(["items", "anyOf", "oneOf", "allOf"]);
 
 function capIntegerBounds(node) {

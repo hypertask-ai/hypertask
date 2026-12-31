@@ -4,6 +4,8 @@
 - `initialize` echoes a supported `protocolVersion` (`2026-07-28`, `2025-11-25` or `2025-03-26`; the default is `2025-03-26`).
 - `tools/list` returns the tools the caller is allowed to use, each with an object `inputSchema`.
 - `tools/call` runs one tool. A tool error comes back as `result.isError`, not as an HTTP error.
+- `hypertask_time` takes only the fields of its action. `report` refuses `date`, `minutes`, `note` and `timezone_offset_minutes`, and points `date` at `from` and `to`.
+- `?tools=meta` search and describe cover `hypertask_chat_inbox` and `hypertask_chat_reply` for an agent token.
 
 ## How to get to it (user POV)
 A client such as Claude, Cursor or Codex adds `https://mcp.hypertask.ai/mcp` (the same route also answers on `app.hypertask.ai/mcp`) as a remote MCP server and signs in with OAuth or an agent token.

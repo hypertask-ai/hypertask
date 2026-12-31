@@ -33,7 +33,8 @@
       "tool": "hypertask_time",
       "legacy_action": "report",
       "read_only": true,
-      "permission": "data"
+      "permission": "data",
+      "field_hints": { "date": "Use \"from\" and \"to\" (YYYY-MM-DD) for a date range." }
     },
     "log": {
       "tool": "hypertask_time",

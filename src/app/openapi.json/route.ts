@@ -7,9 +7,12 @@ const publicPaths = Object.fromEntries(
     .filter(([, item]) => !Object.values(item).some((operation) => 'x-internal' in operation)),
 )
 
+const ANY_ORIGIN = { 'Access-Control-Allow-Origin': '*' }
+
 export async function GET() {
   return NextResponse.json({ ...openapiSpec, paths: publicPaths }, {
     headers: {
+      ...ANY_ORIGIN,
       'Content-Type': 'application/openapi+json; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
     },
@@ -19,7 +22,7 @@ export async function GET() {
 const ALLOWED_METHODS = 'GET, HEAD, OPTIONS'
 
 export function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: { Allow: ALLOWED_METHODS, 'Access-Control-Allow-Methods': ALLOWED_METHODS } })
+  return new NextResponse(null, { status: 204, headers: { ...ANY_ORIGIN, Allow: ALLOWED_METHODS, 'Access-Control-Allow-Methods': ALLOWED_METHODS } })
 }
 
 const refuseMethod = (request: Request) => methodNotAllowedProblem(request, ALLOWED_METHODS)

@@ -9,6 +9,11 @@ export const sectionTool = {
   name: TOOL_METADATA.SECTION_CRUD.name,
   description: TOOL_METADATA.SECTION_CRUD.description,
   parameters: getSectionCrudBaseSchema(),
+  actionParameters: {
+    list: getSectionCrudBaseSchema().omit({
+      section_id: true, title: true, after_section_id: true, move_after_section_id: true, is_done: true, auto_assign: true, include_tasks: true,
+    }),
+  },
   execute: async (args: unknown, context: unknown, invocation?: McpInvocationIdentity) => {
     const validatedInput = args;
     const userId = typeof context === 'string' ? getMcpExecutionContext(context)?.user.id : undefined;

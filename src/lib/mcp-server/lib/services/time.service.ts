@@ -75,6 +75,7 @@ export interface TimeReportInput {
   board?: string | number;
   task?: string;
   user?: string;
+  team?: string;
   from?: string;
   to?: string;
   running?: boolean;
@@ -254,6 +255,7 @@ export class TimeService {
       if (input.board !== undefined) queryParams.append('board', String(input.board));
       if (input.task !== undefined) queryParams.append('task', input.task);
       if (input.user !== undefined) queryParams.append('user', input.user);
+      if (input.team !== undefined) queryParams.append('team', input.team);
       if (input.from !== undefined) queryParams.append('from', input.from);
       if (input.to !== undefined) queryParams.append('to', input.to);
       if (input.running) queryParams.append('running', '1');

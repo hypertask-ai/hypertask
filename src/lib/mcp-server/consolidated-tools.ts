@@ -39,7 +39,7 @@ export const CALLER_CATALOG_OPTIONS: Readonly<Required<CatalogOptions>> = {
   renamedFieldHint: true,
   nearestFieldHint: true,
 }
-type Action = { tool: string; legacy_action?: string; read_only: boolean; permission: string; as_agent?: 'board' | 'owner'; description?: string }
+type Action = { tool: string; legacy_action?: string; read_only: boolean; permission: string; as_agent?: 'board' | 'owner'; description?: string; field_hints?: Record<string, string> }
 type Description = { name: string; does: string; use_when: string; do_not_use_when: string; parameters_and_caveats: string; actions: Record<string, Action>; input_examples: unknown[] }
 
 const AsAgentSchema = z.string().uuid('as_agent must be an agent UUID')
@@ -48,6 +48,18 @@ const RENAMED_PARAMETERS: Record<string, string> = {
   viewId: 'view_id', displayName: 'display_name', photoURL: 'photo_url',
   user: 'user_id', userToAdd: 'member_identifier', sectionId: 'section_id',
   assignee: 'assignee_ids', task: 'task_identifier', board: 'project_id',
+}
+
+function parametersFor(tool: PortableTool, action: Action): PortableTool['parameters'] {
+  return (action.legacy_action && tool.actionParameters?.[action.legacy_action]) || tool.parameters
+}
+
+function fieldHint(keys: readonly string[], accepted: readonly string[], action: Action): string {
+  const nearest = keys.filter((key) => !action.field_hints?.[key]).map((key) => nearestFieldName(key, accepted)).filter((field): field is string => field !== undefined)
+  return [
+    ...keys.flatMap((key) => action.field_hints?.[key] ?? []),
+    ...(nearest.length ? [`Did you mean ${nearest.join(' or ')}?`] : []),
+  ].join(' ')
 }
 
 function canCall(action: Action, caller: ToolCaller): boolean {
@@ -69,12 +81,12 @@ function canCall(action: Action, caller: ToolCaller): boolean {
 
 function inputSchema(tool: PortableTool, action: Action, boardAlias = false, actAsAgent = false): Record<string, unknown> {
   const asAgent = actAsAgent && Boolean(action.as_agent)
-  const schema = frozenJsonSchema(tool.parameters, `input:${Boolean(action.legacy_action)}:${boardAlias}:${asAgent}`, () => buildInputSchema(tool, action, boardAlias, asAgent))
+  const schema = frozenJsonSchema(parametersFor(tool, action), `input:${Boolean(action.legacy_action)}:${boardAlias}:${asAgent}`, () => buildInputSchema(tool, action, boardAlias, asAgent))
   return action.description ? { ...schema, description: action.description } : schema
 }
 
 function buildInputSchema(tool: PortableTool, action: Action, boardAlias: boolean, asAgent: boolean): Record<string, unknown> {
-  const schema = z.toJSONSchema(tool.parameters, { target: 'draft-7', unrepresentable: 'any', io: 'input' }) as Record<string, unknown>
+  const schema = z.toJSONSchema(parametersFor(tool, action), { target: 'draft-7', unrepresentable: 'any', io: 'input' }) as Record<string, unknown>
   delete schema.$schema
   const properties = schema.properties as Record<string, unknown>
   schema.properties = Object.fromEntries(Object.entries(properties).filter(([key]) => key !== 'action' || !action.legacy_action).map(([key, value]) => [RENAMED_PARAMETERS[key] ?? key, value]))
@@ -139,12 +151,13 @@ function normalizeInputPlacement(
   const requested = (raw as Record<string, unknown>).action
   const action = typeof requested === 'string' ? actions[requested] : undefined
   const tool = action ? byName.get(action.tool) : undefined
-  if (!tool) return raw
+  if (!action || !tool) return raw
+  const { shape } = parametersFor(tool, action)
   const rawFields = raw as Record<string, unknown>
   const nested = rawFields.input
   if (nested !== undefined && (typeof nested !== 'object' || nested === null || Array.isArray(nested))) return raw
   const input = { ...(nested as Record<string, unknown> | undefined) }
-  const documented = new Set(Object.keys(tool.parameters.shape).map((field) => RENAMED_PARAMETERS[field] ?? field))
+  const documented = new Set(Object.keys(shape).map((field) => RENAMED_PARAMETERS[field] ?? field))
   const placed = { ...rawFields }
   if (options.topLevelInputFields) {
     for (const [key, value] of Object.entries(rawFields)) {
@@ -164,7 +177,7 @@ function normalizeInputPlacement(
   }
   if (options.taskIdTicketReference && documented.has('task_id') && documented.has('ticket_number') && input.task_id !== undefined) {
     let reference = ticketReferenceFromTaskId(input.task_id)
-    if (Array.isArray(reference) && !z.safeParse(tool.parameters.shape.ticket_number, reference).success) {
+    if (Array.isArray(reference) && !z.safeParse(shape.ticket_number, reference).success) {
       reference = reference.length === 1 ? reference[0] : undefined
     }
     if (reference !== undefined) {
@@ -184,7 +197,7 @@ function ticketIdentity(value: unknown): { prefix: string; number: string } {
 }
 
 function legacyArguments(input: Record<string, unknown>, action: Action, tool: PortableTool, taskNumberAlias = false): Record<string, unknown> {
-  const shape = tool.parameters.shape
+  const { shape } = parametersFor(tool, action)
   const args = Object.fromEntries(Object.entries(input).map(([key, value]) => {
     const original = Object.keys(shape).find((field) => RENAMED_PARAMETERS[field] === key) ?? key
     return [original, value]
@@ -320,21 +333,22 @@ export function selectMcpTools(
           throw new ValidationError(`as_agent is not supported on ${definition.name} ${args.action}; send the call without as_agent.`, { code: 'invalid_value', field: 'input.as_agent' })
         }
         const input = { ...oldInput, ...legacyArguments(actionInput, action, tool, taskNumberAlias) }
-        const supportsOffset = 'offset' in tool.parameters.shape
-        const supportsLimit = 'limit' in tool.parameters.shape
-        const supportsCursor = 'cursor' in tool.parameters.shape
+        const actionParameters = parametersFor(tool, action)
+        const { shape } = actionParameters
+        const documentedFields = Object.keys(shape).map((field) => RENAMED_PARAMETERS[field] ?? field)
+        const supportsOffset = 'offset' in shape
+        const supportsLimit = 'limit' in shape
+        const supportsCursor = 'cursor' in shape
         const inputIssues = (error: z.ZodError) => Object.assign(
           new z.ZodError(error.issues.map((issue) => {
-            const suggestions = nearestFieldHint && issue.code === 'unrecognized_keys'
-              ? issue.keys.map((key) => nearestFieldName(key, Object.keys(tool.parameters.shape).map((field) => RENAMED_PARAMETERS[field] ?? field))).filter((field): field is string => field !== undefined)
-              : []
+            const hint = nearestFieldHint && issue.code === 'unrecognized_keys' ? fieldHint(issue.keys, documentedFields, action) : ''
             return {
               ...issue,
               path: ['input', ...issue.path.map((field) => RENAMED_PARAMETERS[String(field)] ?? field)],
-              ...(suggestions.length ? { fieldHint: `Did you mean ${suggestions.join(' or ')}?` } : {}),
+              ...(hint ? { fieldHint: hint } : {}),
             }
           })),
-          { documentedFields: Object.keys(tool.parameters.shape).map((field) => RENAMED_PARAMETERS[field] ?? field) },
+          { documentedFields },
         )
         const requestedPage = pageAlias && typeof args.page === 'number' ? args.page : undefined
         if (requestedPage !== undefined && input.cursor !== undefined) {
@@ -353,8 +367,8 @@ export function selectMcpTools(
             delete input.board_id
           }
           if (action.read_only && supportsLimit) {
-            const requestedLimit = input.limit === undefined ? readLimit : Number(z.object({ limit: tool.parameters.shape.limit }).parse({ limit: input.limit }).limit)
-            const limitSchema = frozenJsonSchema(tool.parameters.shape.limit, 'limit', () => z.toJSONSchema(tool.parameters.shape.limit, { unrepresentable: 'any', io: 'input' }) as { maximum?: number })
+            const requestedLimit = input.limit === undefined ? readLimit : Number(z.object({ limit: shape.limit }).parse({ limit: input.limit }).limit)
+            const limitSchema = frozenJsonSchema(shape.limit, 'limit', () => z.toJSONSchema(shape.limit, { unrepresentable: 'any', io: 'input' }) as { maximum?: number })
             maximum = limitSchema.maximum ?? 50
             readLimit = Math.min(requestedLimit, args.limit ?? MAX_READ_LIMIT, maximum)
           }
@@ -378,7 +392,7 @@ export function selectMcpTools(
             if (lookahead) endpointCap = maximum
           }
           if (action.read_only && supportsOffset) input.offset = offset
-          const validated = tool.parameters.parse(input)
+          const validated = actionParameters.parse(input)
           const run = () => dispatch(action, validated, token, invocation)
           const text = requestedAgent === undefined ? await run() : await runAsAgent(token, {
             agentId: AsAgentSchema.parse(requestedAgent) as AgentId,

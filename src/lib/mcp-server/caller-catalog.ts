@@ -7,6 +7,7 @@ import type { ManagementPermissions } from '@/lib/mcp/managementPermissions'
 import { boardAccessCatalog } from './board-access-catalog'
 import { appendCodeModeTools } from './code-mode'
 import { CALLER_CATALOG_OPTIONS, selectMcpTools } from './consolidated-tools'
+import { withMetaToolsOver } from './deferred-tools'
 import type { PortableTool } from './stateless-http'
 import { getAgentPresenceTool } from './tools/agent-presence.tool'
 import { appendAgentChatTools } from './tools/chat-inbox.tool'
@@ -31,6 +32,6 @@ export async function buildCallerCatalog(
     ...(ctx?.agentId ? { agentRole: await getAgentRole(ctx) } : {}),
     ...(ctx && actAsAgentAvailable(ctx) ? { actAsAgent: true } : {}),
   }, CALLER_CATALOG_OPTIONS)
-  const withChat = await appendAgentChatTools(selected, ctx)
+  const withChat = withMetaToolsOver(await appendAgentChatTools(selected, ctx))
   return appendCodeModeTools(observeFeedbackTools(withChat, userId as UserId), userId as UserId, { ...options, agentId: ctx?.agentId as AgentId | null | undefined })
 }

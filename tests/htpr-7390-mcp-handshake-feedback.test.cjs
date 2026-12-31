@@ -41,9 +41,9 @@ function request(token) {
   })
 }
 
-async function assertUnauthorized(response) {
+async function assertUnauthorized(response, reason = '') {
   assert.equal(response.status, 401)
-  assert.equal(response.headers.get('WWW-Authenticate'), 'Bearer realm="hypertask-mcp", error="invalid_token", resource_metadata="https://app.hypertask.ai/.well-known/oauth-protected-resource"')
+  assert.equal(response.headers.get('WWW-Authenticate'), `Bearer realm="hypertask-mcp", ${reason}resource_metadata="https://app.hypertask.ai/.well-known/oauth-protected-resource"`)
   assert.equal(await response.text(), JSON.stringify({
     jsonrpc: '2.0',
     error: { code: -32001, message: 'Authentication required. Send a bearer token on every request.' },
@@ -59,7 +59,7 @@ test('keyless initialize preserves the OAuth 401 challenge without queuing feedb
 
 test('rejected bearer still queues exactly one unauthorized report', async () => {
   const { mcpHandler, feedback } = setup()
-  await assertUnauthorized(await mcpHandler(request('rejected-token')))
+  await assertUnauthorized(await mcpHandler(request('rejected-token')), 'error="invalid_token", ')
   assert.deepEqual(feedback, [unauthorized])
 })
 

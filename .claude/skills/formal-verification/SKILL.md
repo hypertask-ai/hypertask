@@ -171,7 +171,7 @@ Bounds: two messages in one chat, a second chat that holds none, one send at a t
 |---|---|
 | `Submit` | the `call` bridge in `code-sandbox-worker.ts`: `++calls > maxCalls`, then the message the host adds to `waiting`; a message after the deadline is added and then dropped |
 | `Drop` | `dispatch` in `code-sandbox-host.ts` returning on `!active \|\| Date.now() >= deadline` |
-| `Refuse` | the `call` callback in `code-mode.ts` throwing on a Code Mode name, a name missing from `catalog`, an action the tool does not have, or a non-read in query mode; the code also lists refused calls in `calls`, which the model leaves out |
+| `Refuse` | the `call` callback in `code-mode.ts` throwing on a Code Mode name, a name missing from `catalog`, an action the tool does not have, or a non-read in query mode; a non-read refused in query mode leaves no entry in `calls`, as in the model, and the other refusals are listed there, which the model leaves out |
 | `Dispatch`, `Complete` | `executeToolResult` starting the tool, then its result returning; the guard, the lookup and the start run in one synchronous turn |
 | `DeadlinePasses`, `TearDown` | `Date.now()` reaching `deadline`; the outer `finally` setting `active = false` and terminating the worker on any exit, the CPU budget included |
 | `Admit`, `Release` | `withScriptSlot`: the atomic Redis claim in `claimSharedSlot`, then `releaseSharedSlot` in `finally` |
