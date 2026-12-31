@@ -25,21 +25,23 @@ type AtomicJoinOutcome =
     };
 
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+    if (result.status === "rejected") throw result.reason;
+    return result.value;
+}
+
 const membersInvite = async (userId:number, projectId:number, inviteKey?:string) => {
         try {
             if (!userId || !projectId) {
                 return({status:400,  json:{message:"Missing required information"}})
             }
-            const user = await prisma.user.findUnique({
+            const [userResult, projectResult, memberResult, inviteResult] = await Promise.allSettled([
+            (async () => prisma.user.findUnique({
                 where: {
                     id: userId
                 }
-            })
-            if (!user) {
-                return({status:400, json:{message:"User not found"}})
-            }
-
-            const project = await prisma.project.findFirst({
+            }))(),
+            (async () => prisma.project.findFirst({
                 relationLoadStrategy: "join",
                 where: {
                     id: projectId,
@@ -58,14 +60,8 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                         }
                     }
                 }
-            })
-
-            if (!project)  return({status:400, json:{ message:"Project not valid"}})
-            
-
-            if(project.ownerId === userId ) return({status:400, json:{ message:"Cannot invite project owner"}})
-            let trialStatus: boolean = false;
-            let member = await prisma.member.findFirst({
+            }))(),
+            (async () => prisma.member.findFirst({
                 relationLoadStrategy: "join",
                 where: {
                     userId: userId,
@@ -75,29 +71,40 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                 include:{
                     user:true
                 }
-            })
+            }))(),
+            (async () => inviteKey ? prisma.invite.findFirst({
+                relationLoadStrategy: "join",
+                where:{
+                    id:inviteKey,
+                    expired:false
+                },
+                include:{
+                    project:{
+                        include:{
+                            team:true
+                        }
+                    },
+                    invitedBy: true
+                },
+            }) : null)(),
+            ])
+            const user = settledValue(userResult);
+            if (!user) {
+                return({status:400, json:{message:"User not found"}})
+            }
+            const project = settledValue(projectResult);
+            if (!project)  return({status:400, json:{ message:"Project not valid"}})
+            
+
+            if(project.ownerId === userId ) return({status:400, json:{ message:"Cannot invite project owner"}})
+            let trialStatus: boolean = false;
+            let member = settledValue(memberResult);
             if (member) return({status:101, json:[]})
 
 
             console.log("🚀 ~ membersInvite ~ inviteKey:", inviteKey)
             if (inviteKey){
-                const fetchedInvite = await prisma.invite.findFirst({
-                    relationLoadStrategy: "join",
-                    where:{
-                        id:inviteKey,
-                        expired:false
-                    },
-                    include:{
-                        project:{
-                            include:{
-
-                                team:true
-                            }
-                        },
-                        invitedBy: true
-                    },
-
-                })
+                const fetchedInvite = settledValue(inviteResult);
                 console.log("🚀 ~ file: invite.ts:62 ~ membersInvite ~ fetchedInvite:", fetchedInvite)
                 
                 if (!fetchedInvite||fetchedInvite?.expired===true){
@@ -112,14 +119,7 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                 }
 
 
-                const member_teamCheck = await prisma.member_Team.findFirst({
-                    where:{
-                        userId:userId,
-                        teamId:project.team?.id,
-                        status:"Accepted",
-                    }
-                })
-                const ownsTheTeam = await prisma.team.findUnique({
+                const ownsTheTeamLookup = (async () => project.team?.googleAccount ? project.team : prisma.team.findUnique({
                     relationLoadStrategy: "join",
                     where:{
                         id:project.team?.id,
@@ -127,11 +127,24 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                     include:{
                         googleAccount:true
                     }
-                })
+                }))();
+                const [member_teamResult, ownsTheTeamResult, atomicJoinResult] = await Promise.allSettled([
+                    (async () => prisma.member_Team.findFirst({
+                        where:{
+                            userId:userId,
+                            teamId:project.team?.id,
+                            status:"Accepted",
+                        }
+                    }))(),
+                    ownsTheTeamLookup,
+                    (async () => isFeatureEnabled(HTPR_10125_ATOMIC_BOARD_JOIN_FLAG, (await ownsTheTeamLookup)?.googleAccount?.userId ?? project.ownerId))(),
+                ]);
+                const member_teamCheck = settledValue(member_teamResult);
+                const ownsTheTeam = settledValue(ownsTheTeamResult);
                 console.log("🚀 ~ membersInvite ~ ownsTheTeam:", ownsTheTeam)
                 console.log("🚀 ~ file: invite.ts:100 ~ membersInvite ~ member_teamCheck:", member_teamCheck)
 
-                const atomicJoin = await isFeatureEnabled(HTPR_10125_ATOMIC_BOARD_JOIN_FLAG, ownsTheTeam?.googleAccount?.userId ?? project.ownerId);
+                const atomicJoin = settledValue(atomicJoinResult);
 
                 if (atomicJoin && project.teamId && project.team) {
                     const teamId = project.teamId;
@@ -140,16 +153,21 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                         assertHeld();
                         return prisma.$transaction<SeatBillingMutation<AtomicJoinOutcome>>(async (tx) => {
                             assertHeld();
-                            const alreadyMember = await tx.member.findFirst({
-                                where: { projectId, userId, agentId: null }
-                            });
+                            const [alreadyMemberResult, currentInviteResult] = await Promise.allSettled([
+                                (async () => tx.member.findFirst({
+                                    where: { projectId, userId, agentId: null },
+                                    select: { id: true }
+                                }))(),
+                                (async () => tx.invite.findFirst({
+                                    where: { id: fetchedInvite.id, projectId: Number(projectId) }
+                                }))(),
+                            ]);
+                            const alreadyMember = settledValue(alreadyMemberResult);
                             if (alreadyMember || project.ownerId === userId) {
                                 return { value: { kind: "already" as const }, sync: false };
                             }
 
-                            const currentInvite = await tx.invite.findFirst({
-                                where: { id: fetchedInvite.id, projectId: Number(projectId) }
-                            });
+                            const currentInvite = settledValue(currentInviteResult);
                             if (!currentInvite || currentInvite.expired || currentInvite.uses === 0) {
                                 return { value: { kind: "expired" as const }, sync: false };
                             }
@@ -345,14 +363,15 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                     if (acceptedTeamMember?.status !== "Accepted") return;
                     
                     
-                    const alreadyMember = await prisma.member.findFirst({
+                    const [alreadyMemberResult, ownerResult] = await Promise.allSettled([
+                    (async () => prisma.member.findFirst({
                         where:{
                             projectId,
                             userId,
                             agentId: null
                         }
-                    })
-                    const owner = await prisma.project.findMany({
+                    }))(),
+                    (async () => prisma.project.findMany({
                         where:{
                             AND:[
                                 {
@@ -363,7 +382,10 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                                 }
                             ]
                         }
-                    })
+                    }))(),
+                    ])
+                    const alreadyMember = settledValue(alreadyMemberResult);
+                    const owner = settledValue(ownerResult);
                     console.log("🚀 ~ membersInvite ~ owner:", owner)
                     if (!alreadyMember && owner.length===0){
                         assertHeld();
