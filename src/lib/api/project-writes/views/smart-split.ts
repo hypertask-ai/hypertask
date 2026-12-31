@@ -41,6 +41,15 @@ const validateFields = (body: Record<string, any>) => {
   return { name, prompt };
 };
 
+const isRetryableTransactionError = (error: unknown) => {
+  const { code, meta } = (error ?? {}) as {
+    code?: unknown;
+    meta?: { driverAdapterError?: { cause?: { kind?: unknown } } };
+  };
+  return code === "P2034" || code === "P2002" ||
+    (code === "P2010" && meta?.driverAdapterError?.cause?.kind === "TransactionWriteConflict");
+};
+
 const runSerializableTransaction = async <T>(
   operation: (tx: Prisma.TransactionClient) => Promise<T>
 ): Promise<T> => {
@@ -48,8 +57,7 @@ const runSerializableTransaction = async <T>(
     try {
       return await prisma.$transaction(operation, { isolationLevel: "Serializable" });
     } catch (error) {
-      const code = (error as { code?: unknown })?.code;
-      if (code !== "P2034" && code !== "P2002") throw error;
+      if (!isRetryableTransactionError(error)) throw error;
       if (attempt === SERIALIZABLE_TRANSACTION_ATTEMPTS - 1) {
         throw new SmartSplitError(
           "Another smart split changed at the same time. Try again.",
@@ -242,6 +250,17 @@ const updateLabelPayloads = async (
       },
     }];
   });
+  if (updates.length > 1 && typeof tx.$executeRaw === "function") {
+    const ids = updates.map((update) => update.where.id);
+    const filters = updates.map((update) => JSON.stringify(update.data.board_filters));
+    await tx.$executeRaw`
+      UPDATE "View" AS v
+      SET "board_filters" = u."board_filters"
+      FROM unnest(${ids}::text[], ${filters}::jsonb[]) AS u("id", "board_filters")
+      WHERE v."id" = u."id"
+    `;
+    return;
+  }
   await Promise.all(updates.map((update) => tx.view.update(update)));
 };
 
@@ -437,12 +456,24 @@ const deleteSmartSplit = async (
       where: { project_view_id: view.project_view_id },
       select: { id: true, view_order: true },
     });
-    for (const row of userOrders) {
-      if (!Array.isArray(row.view_order) || !row.view_order.includes(view.id)) continue;
-      await tx.user_Project_View.update({
-        where: { id: row.id },
-        data: { view_order: row.view_order.filter((id) => id !== view.id) },
-      });
+    const orderUpdates = userOrders.flatMap((row) =>
+      Array.isArray(row.view_order) && row.view_order.includes(view.id)
+        ? [{ id: row.id, view_order: row.view_order.filter((id) => id !== view.id) }]
+        : []
+    );
+    if (orderUpdates.length > 1 && typeof tx.$executeRaw === "function") {
+      const ids = orderUpdates.map((update) => update.id);
+      const orders = orderUpdates.map((update) => JSON.stringify(update.view_order));
+      await tx.$executeRaw`
+        UPDATE "User_Project_View" AS upv
+        SET "view_order" = u."view_order"
+        FROM unnest(${ids}::text[], ${orders}::jsonb[]) AS u("id", "view_order")
+        WHERE upv."id" = u."id"
+      `;
+    } else {
+      for (const { id, view_order } of orderUpdates) {
+        await tx.user_Project_View.update({ where: { id }, data: { view_order } });
+      }
     }
     if (
       Array.isArray(view.project_view.default_view_order) &&
