@@ -83,6 +83,46 @@ export async function shareTaskWithLink({
   };
 }
 
+async function findTaskShare(taskId: TaskId, userId: UserId) {
+  if (typeof prisma.taskSharing.findMany === "function") {
+    const now = new Date();
+    const candidates = await prisma.taskSharing.findMany({
+      where: {
+        taskId,
+        OR: [
+          { userId },
+          { expired: false, OR: [{ expiredAt: null }, { expiredAt: { gt: now } }] },
+        ],
+      },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, shareType: true, userId: true, expired: true, expiredAt: true },
+    });
+    const isLive = (row: { expired: boolean; expiredAt: Date | null }) =>
+      !row.expired && (row.expiredAt == null || row.expiredAt > now);
+    const ownLive = candidates.find((row) => row.userId === userId && isLive(row)) ?? null;
+    const live = ownLive ?? candidates.find(isLive) ?? null;
+    const share = live ?? candidates.find((row) => row.userId === userId) ?? null;
+    return { live, share };
+  }
+
+  const ownLive = await prisma.taskSharing.findFirst({
+    where: liveShareWhere(taskId, userId),
+    orderBy: { createdAt: "desc" },
+    select: { id: true, shareType: true },
+  });
+  const live = ownLive ?? await prisma.taskSharing.findFirst({
+    where: liveShareWhere(taskId),
+    orderBy: { createdAt: "desc" },
+    select: { id: true, shareType: true },
+  });
+  const share = live ?? await prisma.taskSharing.findFirst({
+    where: { taskId, userId },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, shareType: true },
+  });
+  return { live, share };
+}
+
 export async function readTaskShare({
   taskId,
   currentUser,
@@ -99,21 +139,7 @@ export async function readTaskShare({
     return { status: 404, body: { message: "Task not found, or you cannot read its sharing" } };
   }
 
-  const ownLive = await prisma.taskSharing.findFirst({
-    where: liveShareWhere(task.id as TaskId, currentUser.id as UserId),
-    orderBy: { createdAt: "desc" },
-    select: { id: true, shareType: true },
-  });
-  const live = ownLive ?? await prisma.taskSharing.findFirst({
-    where: liveShareWhere(task.id as TaskId),
-    orderBy: { createdAt: "desc" },
-    select: { id: true, shareType: true },
-  });
-  const share = live ?? await prisma.taskSharing.findFirst({
-    where: { taskId: task.id, userId: currentUser.id },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, shareType: true },
-  });
+  const { live, share } = await findTaskShare(task.id as TaskId, currentUser.id as UserId);
   const isPublic = Boolean(live && task.status !== "Deleted");
 
   return {
