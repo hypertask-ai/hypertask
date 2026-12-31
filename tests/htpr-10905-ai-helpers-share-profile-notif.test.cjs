@@ -24,7 +24,7 @@ function shareHarness({ project = { id: 15 }, shared = { id: "share-1", task: { 
       project: { findFirst: async (args) => { queries.project = args; return project; } },
       task: { findFirst: async (args) => { queries.task = args; return { id: 7 }; } },
       taskSharing: {
-        findMany: async () => [{ id: "share-1", shareType: "Private" }],
+        findMany: async (args) => { queries.links = args; return [{ id: "share-1", shareType: "Private" }]; },
         findFirst: async (args) => { queries.shared = args; return shared; },
       },
     } },
@@ -109,7 +109,7 @@ test("creating a share link on an unreachable project answers 404", async () => 
   const h = shareHarness({ project: null });
   const res = await h.send({ method: "POST", body: { taskId: 7, projectId: 15 } });
   assert.equal(res.statusCode, 404);
-  assert.equal(h.queries.task, undefined);
+  assert.equal(h.queries.links, undefined);
 });
 
 function loadHelpers(prisma) {

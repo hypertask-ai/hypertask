@@ -31,26 +31,25 @@ const handler: NextApiHandler = async (
           .json({ message: "Missing required information" });
       }
 
-      const currentProject = await prisma.project.findFirst({
-        where: {
-          id: parsedProjectId,
-          status: "Normal",
-          ...taskWriteAccessWhere(session.userId),
-        },
-        select: { id: true },
-      });
-      if (!currentProject)
-        return res.status(404).json({ message: "Task not found or access denied" });
-
-      const task = await prisma.task.findFirst({
-        where: {
-          id: parsedTaskId,
-          projectId: parsedProjectId,
-          project: taskWriteAccessWhere(session.userId),
-        },
-        select: { id: true },
-      });
-      if (!task)
+      const [currentProject, task] = await Promise.all([
+        prisma.project.findFirst({
+          where: {
+            id: parsedProjectId,
+            status: "Normal",
+            ...taskWriteAccessWhere(session.userId),
+          },
+          select: { id: true },
+        }),
+        prisma.task.findFirst({
+          where: {
+            id: parsedTaskId,
+            projectId: parsedProjectId,
+            project: taskWriteAccessWhere(session.userId),
+          },
+          select: { id: true },
+        }),
+      ]);
+      if (!currentProject || !task)
         return res.status(404).json({ message: "Task not found or access denied" });
 
       const userId = session.userId;
@@ -60,6 +59,8 @@ const handler: NextApiHandler = async (
           taskId: parsedTaskId,
           projectId: parsedProjectId,
         },
+        select: { id: true, shareType: true },
+        take: 1,
       });
 
       let linkObj: { type: TaskShareType; link: string; id: string };
@@ -82,6 +83,7 @@ const handler: NextApiHandler = async (
             userId,
             projectId: parsedProjectId,
           },
+          select: { id: true, shareType: true },
         });
 
         linkObj = {
@@ -118,6 +120,7 @@ const handler: NextApiHandler = async (
           id: shareId,
           task: { project: taskWriteAccessWhere(session.userId) },
         },
+        select: { id: true },
       });
 
       if (taskShareFound) {
