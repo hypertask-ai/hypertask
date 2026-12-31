@@ -58,18 +58,29 @@ export async function captureAnalyticsOccurrence(
     const row = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(7034::int, ${userId}::int)`;
       if (scope === "business") await tx.$executeRaw`SELECT pg_advisory_xact_lock(7268::int, hashtext(${marker}))`;
-      if (await tx.logs.findFirst({ where: { ...(scope === "user" ? { LoggedById: userId } : {}), log: marker } })) return;
-      if (await tx.analyticsOutbox.findUnique({ where: { key } })) return;
+      const [logResult, outboxResult] = await Promise.allSettled([
+        (async () => tx.logs.findFirst({ where: { ...(scope === "user" ? { LoggedById: userId } : {}), log: marker }, select: { id: true } }))(),
+        (async () => tx.analyticsOutbox.findUnique({ where: { key }, select: { id: true } }))(),
+      ]);
+      if (logResult.status === "rejected") throw logResult.reason;
+      if (logResult.value) return;
+      if (outboxResult.status === "rejected") throw outboxResult.reason;
+      if (outboxResult.value) return;
       const capturedProperties = await properties(tx);
-      await tx.logs.create({ data: {
-        log: marker, LoggedById: userId, type: LogType.Signup, status: Status.Normal,
-        ...(createdAt ? { createdAt } : {}),
-      } });
-      return tx.analyticsOutbox.create({ data: {
-        key, userId, event, uuid: occurrenceUuid(scope === "business" ? "business" : userId, marker),
-        properties: capturedProperties as Prisma.InputJsonObject,
-        occurredAt: occurrenceTime(capturedProperties, occurredAt, createdAt),
-      } });
+      const [logCreateResult, outboxCreateResult] = await Promise.allSettled([
+        (async () => tx.logs.create({ data: {
+          log: marker, LoggedById: userId, type: LogType.Signup, status: Status.Normal,
+          ...(createdAt ? { createdAt } : {}),
+        } }))(),
+        (async () => tx.analyticsOutbox.create({ data: {
+          key, userId, event, uuid: occurrenceUuid(scope === "business" ? "business" : userId, marker),
+          properties: capturedProperties as Prisma.InputJsonObject,
+          occurredAt: occurrenceTime(capturedProperties, occurredAt, createdAt),
+        } }))(),
+      ]);
+      if (logCreateResult.status === "rejected") throw logCreateResult.reason;
+      if (outboxCreateResult.status === "rejected") throw outboxCreateResult.reason;
+      return outboxCreateResult.value;
     }, { timeout: 20000, maxWait: 1500 });
     if (row) await deliverAnalyticsOutbox(row);
     return;
@@ -77,7 +88,7 @@ export async function captureAnalyticsOccurrence(
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(7034::int, ${userId}::int)`;
     if (scope === "business") await tx.$executeRaw`SELECT pg_advisory_xact_lock(7268::int, hashtext(${marker}))`;
-    if (await tx.logs.findFirst({ where: { ...(scope === "user" ? { LoggedById: userId } : {}), log: marker } })) return;
+    if (await tx.logs.findFirst({ where: { ...(scope === "user" ? { LoggedById: userId } : {}), log: marker }, select: { id: true } })) return;
     const capturedProperties = await properties(tx);
     await client.captureImmediate({
       distinctId: String(userId), event, uuid: occurrenceUuid(scope === "business" ? "business" : userId, marker),
