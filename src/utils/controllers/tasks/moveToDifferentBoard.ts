@@ -351,10 +351,29 @@ export async function duplicateTags(taskId: number, newProjectId: number, userId
     const resolved = await prisma.$transaction(async (tx) => {
       const labelIds = new Map<string, string>();
       for (const value of values) {
-        const labelId = labelIdByValue.get(value)
-          ?? (await tx.label.findFirst({ where: { projectId: newProjectId, value }, select: { id: true } }))?.id
-          ?? (await tx.label.create({ data: { value, projectId: newProjectId }, select: { id: true } })).id;
-        labelIds.set(value, labelId);
+        const cachedId = labelIdByValue.get(value);
+        if (cachedId !== undefined) labelIds.set(value, cachedId);
+      }
+      const uncachedValues = values.filter((value) => !labelIds.has(value));
+      if (uncachedValues.length > 0) {
+        const existingLabels = await tx.label.findMany({
+          where: { projectId: newProjectId, value: { in: uncachedValues } },
+          select: { id: true, value: true },
+        });
+        for (const row of existingLabels) {
+          if (row.value == null || labelIds.has(row.value)) continue;
+          labelIds.set(row.value, row.id);
+        }
+        const missingValues = uncachedValues.filter((value) => !labelIds.has(value));
+        if (missingValues.length > 0) {
+          const createdLabels = await tx.label.createManyAndReturn({
+            data: missingValues.map((value) => ({ value, projectId: newProjectId })),
+            select: { id: true, value: true },
+          });
+          for (const row of createdLabels) {
+            if (row.value != null) labelIds.set(row.value, row.id);
+          }
+        }
       }
       const replacementIds = [...labelIds.values()];
       await tx.taskLabel.createMany({

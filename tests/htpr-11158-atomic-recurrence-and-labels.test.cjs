@@ -35,7 +35,7 @@ function database(seed) {
     section: { findMany: async () => [{ id: 9, section_title: "Todo", isDone: false }] },
     assignees: { createMany: noop },
     label: {
-      findMany: async () => [],
+      findMany: async ({ where }) => state.labels.filter((row) => matches(row, where)),
       findFirst: async ({ where }) => state.labels.find((row) => matches(row, where)) ?? null,
       create: async ({ data }) => {
         step("label.create");
@@ -43,6 +43,12 @@ function database(seed) {
         state.labels.push(row);
         if (data.task) state.links.push({ id: 900 + state.links.length, taskId: data.task.create.taskId, labelId: row.id });
         return row;
+      },
+      createManyAndReturn: async ({ data }) => {
+        step("label.create");
+        const rows = data.map(({ value, projectId }) => ({ id: `new-${value}`, value, projectId }));
+        state.labels.push(...rows);
+        return rows;
       },
     },
     taskLabel: {
