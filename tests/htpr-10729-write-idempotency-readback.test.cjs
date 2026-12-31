@@ -127,5 +127,5 @@ test("unarchiving a snoozed inbox row also ends its reminder and My Tasks snooze
   assert.deepEqual(await response.json(), { success: true, unarchived_count: 1 });
   assert.equal(f.state.notifications[0].status, "Normal");
   assert.deepEqual(f.state.reminders.map(({ status }) => status), ["Archive", "Normal", "Normal"]);
-  assert.deepEqual(synced, [{ userId: 6, taskId: 11, snoozeUntil: null }]);
+  assert.deepEqual(synced, [{ userId: 6, taskIds: [11], snoozeUntil: null }]);
 });
