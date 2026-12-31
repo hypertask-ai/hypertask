@@ -128,6 +128,7 @@ export async function replayAgentWebhookDelivery(input: {
       event: source.event,
       payload: payload as Prisma.InputJsonValue,
     },
+    select: { id: true },
   });
   await queueAgentWebhookDelivery(deliveryId).catch((error) => {
     console.warn("[agent-webhook] replay queue publish failed; sweep will retry", error);
@@ -157,6 +158,7 @@ export async function createAgentWebhookTestDelivery(input: {
       event: "webhook.test",
       payload: payload as Prisma.InputJsonValue,
     },
+    select: { id: true },
   });
   await queueAgentWebhookDelivery(deliveryId).catch((error) => {
     console.warn("[agent-webhook] test queue publish failed; sweep will retry", error);
@@ -181,6 +183,7 @@ export async function persistAgentTaskCreatedPending(
       agentTaskCreatedReadyAt: null,
       agentTaskCreatedEmittedAt: null,
     },
+    select: { id: true },
   });
 }
 
@@ -322,6 +325,7 @@ async function createAgentWebhookDelivery(
       event: input.event,
       payload: payload as unknown as Prisma.InputJsonValue,
     },
+    select: { id: true },
   });
   return deliveryId;
 }
@@ -694,6 +698,7 @@ export async function persistAgentTaskCreatedWebhook(
       agentTaskCreatedReadyAt: null,
       agentTaskCreatedEmittedAt: new Date(),
     },
+    select: { id: true },
   });
   return deliveryIds;
 }
