@@ -203,48 +203,60 @@ export async function saveBoardGithubRepositories(
   }
   try {
     await db.$transaction(async (tx) => {
-      const authorized = await requireBoardAdmin(userId, projectId, tx, deps.allowedTeamId);
+      const [authorizedResult, latestResult] = await Promise.allSettled([
+        requireBoardAdmin(userId, projectId, tx, deps.allowedTeamId),
+        tx.boardGithubRepository.findMany({ where: { projectId } }),
+      ]);
+      if (authorizedResult.status === "rejected") throw authorizedResult.reason;
+      const authorized = authorizedResult.value;
       if (authorized.teamId !== admin.teamId) throw new BoardGithubSettingsError(403, "board_access_denied");
-      const latest = await tx.boardGithubRepository.findMany({ where: { projectId } });
-      if (repositoryVersion(latest) !== selection.version) throw new BoardGithubSettingsError(409, "stale");
+      if (latestResult.status === "rejected") throw latestResult.reason;
+      if (repositoryVersion(latestResult.value) !== selection.version) throw new BoardGithubSettingsError(409, "stale");
       if (additions.length > 0) {
-        const installations = await tx.githubInstallation.findMany({
-          where: { teamId: authorized.teamId, revokedAt: null, installedByUserId: userId },
-        });
+        const [installations, reservations] = await Promise.all([
+          tx.githubInstallation.findMany({
+            where: { teamId: authorized.teamId, revokedAt: null, installedByUserId: userId },
+          }),
+          tx.boardGithubRepository.findMany({
+            where: {
+              revokedAt: null,
+              projectId: { not: projectId },
+              OR: [
+                { repositoryId: { in: addedIds } },
+                { fullName: { in: additions.map((repository) => repository.fullName) } },
+              ],
+            },
+          }),
+        ]);
         if (installations.length === 0) throw new BoardGithubSettingsError(403, "not_installer");
         const missing = additions.filter((repository) => !installations.some((installation) =>
           installation.id === repository.installationId,
         )).map((repository) => repository.id);
         if (missing.length > 0) throw new BoardGithubSettingsError(403, "repo_not_installed", missing);
-        const reservations = await tx.boardGithubRepository.findMany({
-          where: {
-            revokedAt: null,
-            projectId: { not: projectId },
-            OR: [
-              { repositoryId: { in: addedIds } },
-              { fullName: { in: additions.map((repository) => repository.fullName) } },
-            ],
-          },
-        });
         const conflicts = additions.filter((repository) => reservations.some((row) =>
           row.repositoryId === repository.id || row.fullName === repository.fullName,
         )).map((repository) => repository.id);
         if (conflicts.length > 0) throw new BoardGithubSettingsError(409, "repo_on_other_board", conflicts);
       }
-      await tx.boardGithubRepository.updateMany({
+      const revokeUnselected = () => tx.boardGithubRepository.updateMany({
         where: { projectId, provenance: "installed", revokedAt: null, repositoryId: { notIn: selection.repositoryIds } },
         data: { revokedAt: new Date() },
       });
-      for (const repository of additions) {
-        await tx.boardGithubRepository.create({
-          data: {
-            projectId,
-            repositoryId: repository.id,
-            fullName: repository.fullName,
-            installationId: repository.installationId,
-            provenance: "installed",
-          },
-        });
+      const createAdditions = () => additions.map((repository) => tx.boardGithubRepository.create({
+        data: {
+          projectId,
+          repositoryId: repository.id,
+          fullName: repository.fullName,
+          installationId: repository.installationId,
+          provenance: "installed",
+        },
+      }));
+      const reusesCurrentName = additions.some((repository) => current.some((row) => row.fullName === repository.fullName));
+      if (reusesCurrentName) {
+        await revokeUnselected();
+        await Promise.all(createAdditions());
+      } else {
+        await Promise.all([revokeUnselected(), ...createAdditions()]);
       }
     }, { isolationLevel: "Serializable" });
   } catch (error) {
