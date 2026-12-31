@@ -302,7 +302,7 @@ export async function createView(input: CreateViewInput) {
         });
         await acquireBoardFilterWriteLock(tx, projectId);
         await validateBoardFilterLabelReferences(tx, projectId, board_filters);
-        const view = await tx.view.create({
+        const viewWrite = (async () => tx.view.create({
             data: {
                 title,
                 project_view_id: project_view.id,
@@ -317,8 +317,13 @@ export async function createView(input: CreateViewInput) {
                 board_columns_view: boardColumns as unknown as Prisma.InputJsonValue | undefined,
                 lastUsedAt: new Date(),
             },
-        });
-        const slug = await getUniqueSlug(project_view.id, title);
+        }))();
+        const slugLookup = (async () => getUniqueSlug(project_view.id, title))();
+        const [viewResult, slugResult] = await Promise.allSettled([viewWrite, slugLookup]);
+        if (viewResult.status === 'rejected') throw viewResult.reason;
+        if (slugResult.status === 'rejected') throw slugResult.reason;
+        const view = viewResult.value;
+        const slug = slugResult.value;
         await Promise.all([
             slug ? tx.view.update({ where: { id: view.id }, data: { slug } }) : undefined,
             input.setAsDefault
@@ -486,14 +491,14 @@ export async function updateView(input: UpdateViewInput) {
             if (!await tx.project.findFirst({ where: { id: projectId, ...savedViewBoardAccessWhere(userId, input.agentId, input.teamScope) }, select: { id: true } })) throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'Project not found or access denied', forwarded: true });
         }
         await acquireBoardFilterWriteLock(tx, projectId);
-        await assertViewIsNotManagedSmartSplit(tx, projectId, viewId);
-        if (data.board_filters !== undefined) {
-            await validateBoardFilterLabelReferences(
-                tx,
-                projectId,
-                data.board_filters
-            );
-        }
+        const [smartSplitResult, labelRefResult] = await Promise.allSettled([
+            (async () => assertViewIsNotManagedSmartSplit(tx, projectId, viewId))(),
+            (async () => data.board_filters !== undefined
+                ? validateBoardFilterLabelReferences(tx, projectId, data.board_filters)
+                : null)(),
+        ]);
+        if (smartSplitResult.status === 'rejected') throw smartSplitResult.reason;
+        if (labelRefResult.status === 'rejected') throw labelRefResult.reason;
         const [result] = await Promise.all([
             tx.view.update(updateArgs),
             input.setAsDefault
@@ -559,7 +564,8 @@ export async function applyView(input: { viewId: string; userId: UserId; agentId
             await db.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId} FOR UPDATE`;
             if (!await db.project.findFirst({ where: { id: projectId, ...savedViewBoardAccessWhere(userId, agentId, input.teamScope) }, select: { id: true } })) throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'Project not found or access denied', forwarded: true });
         }
-        const userProjectView = await db.user_Project_View.upsert({
+        const now = new Date();
+        const userProjectViewWrite = (async () => db.user_Project_View.upsert({
             create: {
                 userId,
                 project_view_id: view.project_view.id,
@@ -569,15 +575,22 @@ export async function applyView(input: { viewId: string; userId: UserId; agentId
             where: {
                 user_project: { userId, project_view_id: view.project_view.id },
             },
-        });
-
-        const now = new Date();
-        await db.view.update({ where: { id: viewId }, data: { lastUsedAt: now } });
-        await db.view_Last_Used.upsert({
+        }))();
+        const viewUpdate = (async () => db.view.update({ where: { id: viewId }, data: { lastUsedAt: now } }))();
+        const viewLastUsedWrite = (async () => db.view_Last_Used.upsert({
             create: { userId, viewId, lastUsedAt: now },
             update: { lastUsedAt: now },
             where: { user_view_last_used: { userId, viewId } },
-        });
+        }))();
+        const [userProjectViewResult, viewUpdateResult, viewLastUsedResult] = await Promise.allSettled([
+            userProjectViewWrite,
+            viewUpdate,
+            viewLastUsedWrite,
+        ]);
+        if (userProjectViewResult.status === 'rejected') throw userProjectViewResult.reason;
+        if (viewUpdateResult.status === 'rejected') throw viewUpdateResult.reason;
+        if (viewLastUsedResult.status === 'rejected') throw viewLastUsedResult.reason;
+        const userProjectView = userProjectViewResult.value;
 
         if (userProjectView.unsavedViewId && userProjectView.unsavedViewId !== viewId) {
             await db.view
