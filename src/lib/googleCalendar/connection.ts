@@ -210,6 +210,13 @@ export async function connectGoogleCalendarUser(
   const result = await withGoogleCalendarUserLock(userId, async (lease) => {
     const existing = await prisma.googleCalendarConnection.findUnique({
       where: { userId },
+      select: {
+        calendarId: true,
+        calendarSummary: true,
+        encryptedRefreshToken: true,
+        googleSubject: true,
+        updatedAt: true,
+      },
     });
     lease.assertOwned();
     if (existing && existing.googleSubject !== authorization.subject) {
@@ -279,6 +286,7 @@ export async function connectGoogleCalendarUser(
               ...connectionData,
               userId,
             },
+            select: { userId: true },
           });
         }
         return {
@@ -340,6 +348,7 @@ export async function requestGoogleCalendarDisconnect(
       await tx.user.update({
         where: { id: userId },
         data: { googleCalendarGeneration: { increment: 1 } },
+        select: { id: true },
       });
       return tx.googleCalendarConnection.updateMany({
         where: { userId },

@@ -52,8 +52,10 @@ export async function POST(request: NextRequest) {
     const result = await prisma.$transaction(async (tx) => {
       const rows = await tx.notification.findMany({ where: restorable, select: { taskId: true } })
       const taskIds = [...new Set(rows.flatMap(({ taskId }) => taskId === null ? [] : [taskId]))].sort((a, b) => a - b)
-      for (const taskId of taskIds) {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${TASK_INBOX_REMINDER_LOCK_CLASS}::int, ${taskId}::int)`
+      if (taskIds.length === 1) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${TASK_INBOX_REMINDER_LOCK_CLASS}::int, ${taskIds[0]}::int)`
+      } else if (taskIds.length > 1) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${TASK_INBOX_REMINDER_LOCK_CLASS}::int, task_id) FROM unnest(${taskIds}::int[]) AS task_id`
       }
       const restored = await tx.notification.updateMany({
         where: restorable,
@@ -63,6 +65,7 @@ export async function POST(request: NextRequest) {
 
       const reminders = await tx.reminder.findMany({
         where: { userId: user.id, taskId: { in: taskIds }, status: 'Normal' },
+        select: { id: true, taskId: true, createdAt: true, updatedAt: true, remindAt: true },
       })
       if (reminders.length === 0) return restored
       await tx.reminder.updateMany({
@@ -70,9 +73,12 @@ export async function POST(request: NextRequest) {
         data: { status: 'Archive', updatedAt: nextReminderRevision(reminders) },
       })
       const { syncMyTasksSnoozeFromReminder } = await import('@/utils/controllers/tasks/myTasksSnooze')
-      for (const taskId of new Set(reminders.map((reminder) => reminder.taskId))) {
-        await syncMyTasksSnoozeFromReminder({ userId: user.id, taskId, snoozeUntil: null, client: tx })
-      }
+      await syncMyTasksSnoozeFromReminder({
+        userId: user.id,
+        taskIds: [...new Set(reminders.map((reminder) => reminder.taskId))],
+        snoozeUntil: null,
+        client: tx,
+      })
       return restored
     })
 

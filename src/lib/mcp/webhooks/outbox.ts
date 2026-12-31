@@ -9,7 +9,10 @@ import { queueBoardWebhookDelivery } from './queue'
 
 type BoardWebhookDb = Pick<Prisma.TransactionClient, "agent" | "project" | "task" | "comment" | "chatSession" | "agentRun"> & {
   webhookSubscription: { findMany: (args: any) => Promise<any> }
-  boardWebhookDelivery: { create: (args: any) => Promise<any> }
+  boardWebhookDelivery: {
+    create: (args: any) => Promise<any>
+    createMany?: (args: any) => Promise<any>
+  }
 }
 
 
@@ -98,7 +101,14 @@ export async function persistBoardWebhookEvent(
   if (subscriptions.length === 0) return []
 
   const occurredAt = new Date().toISOString()
-  const deliveryIds: string[] = []
+  const rowsToInsert: Array<{
+    id: string
+    subscriptionId: string
+    event: string
+    payload: ReturnType<typeof persistedDelivery>['envelope']
+    payloadBody: string
+    payloadHash: string
+  }> = []
   for (const subscription of subscriptions) {
     if (!await webhookCredentialAllows(subscription.agentId, delivery, subscription, tx)) continue
     const deliveryId = crypto.randomUUID()
@@ -110,19 +120,23 @@ export async function persistBoardWebhookEvent(
       deliveryId,
       occurredAt,
     })
-    await tx.boardWebhookDelivery.create({
-      data: {
-        id: deliveryId,
-        subscriptionId: subscription.id,
-        event: stored.envelope.event,
-        payload: stored.envelope,
-        payloadBody: stored.payloadBody,
-        payloadHash: stored.payloadHash,
-      },
+    rowsToInsert.push({
+      id: deliveryId,
+      subscriptionId: subscription.id,
+      event: stored.envelope.event,
+      payload: stored.envelope,
+      payloadBody: stored.payloadBody,
+      payloadHash: stored.payloadHash,
     })
-    deliveryIds.push(deliveryId)
   }
-  return deliveryIds
+  if (rowsToInsert.length > 1 && typeof tx.boardWebhookDelivery.createMany === 'function') {
+    await tx.boardWebhookDelivery.createMany({ data: rowsToInsert })
+  } else {
+    for (const row of rowsToInsert) {
+      await tx.boardWebhookDelivery.create({ data: row, select: { id: true } })
+    }
+  }
+  return rowsToInsert.map((row) => row.id)
 }
 
 export async function persistBoardWebhookEvents(
@@ -180,6 +194,7 @@ export async function createBoardWebhookTestDelivery(input: {
       payloadBody: stored.payloadBody,
       payloadHash: stored.payloadHash,
     },
+    select: { id: true },
   })
   await publishBoardWebhookDeliveries([deliveryId])
   return deliveryId
@@ -203,7 +218,14 @@ export async function retryBoardWebhookDelivery(input: {
     prisma.boardWebhookDelivery.findFirst({
       relationLoadStrategy: "join",
       where: { id: input.deliveryId, subscriptionId: input.subscriptionId },
-      select: { event: true, payload: true, payloadHash: true, subscription: true },
+      select: {
+        event: true,
+        payload: true,
+        payloadHash: true,
+        subscription: {
+          select: { agentId: true, createdByAgentId: true, projectId: true, teamId: true },
+        },
+      },
     }),
   ])
   if (!source || !await webhookCredentialAllows(source.subscription.agentId, source.payload, source.subscription)) return null
@@ -229,6 +251,7 @@ export async function retryBoardWebhookDelivery(input: {
         sourceDeliveryId: input.deliveryId,
         manualRetryKey: input.idempotencyKey,
       },
+      select: { id: true },
     })
   } catch (error) {
     if (
