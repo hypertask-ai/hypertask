@@ -78,7 +78,7 @@ test("rank reset refuses the whole batch when any task is foreign", () => {
   const source = read("src/lib/api/section-writes/reset-ranks.ts");
   assert.ok(source.includes("project: taskWriteAccessWhere(currentUser.id, agentId)"));
   assert.ok(source.includes("projectIds.length !== uniqueTaskIds.length"));
-  assertBefore(source, "projectIds.length !== uniqueTaskIds.length", "for (const task of taskIds)", "rank writes must follow the batch gate");
+  assertBefore(source, "projectIds.length !== uniqueTaskIds.length", "await prisma.$executeRaw`", "rank writes must follow the batch gate");
   assert.match(source, /Task not found or access denied[\s\S]*status: 404/);
 });
 

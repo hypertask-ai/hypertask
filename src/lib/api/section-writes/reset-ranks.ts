@@ -20,7 +20,6 @@ export const POST = taskWriteRoute({
       return NextResponse.json({ message: "Missing TaskId" }, { status: 400 });
     }
     try {
-      let currentRank = 100;
       const uniqueTaskIds = Array.from(new Set(taskIds)) as number[];
       const projectIds = await prisma.task.findMany({
         where: {
@@ -32,16 +31,21 @@ export const POST = taskWriteRoute({
       if (projectIds.length !== uniqueTaskIds.length) {
         return NextResponse.json({ message: "Task not found or access denied" }, { status: 404 });
       }
+      const rankById = new Map<number, string>();
+      let currentRank = 100;
       for (const task of taskIds) {
-        try {
-          await prisma.task.update({
-            where: { id: task },
-            data: { ranking: `A${currentRank.toString().padStart(4, "0")}` },
-          });
-        } catch (error) {
-          if ((error as { code?: string })?.code !== "P2025") throw error;
-        }
+        rankById.set(task, `A${currentRank.toString().padStart(4, "0")}`);
         currentRank += 30;
+      }
+      if (rankById.size > 0) {
+        const orderedIds = Array.from(rankById.keys());
+        const orderedRanks = Array.from(rankById.values());
+        await prisma.$executeRaw`
+          UPDATE "Task" AS t
+          SET "ranking" = v."ranking"
+          FROM unnest(${orderedIds}::int[], ${orderedRanks}::text[]) AS v("id", "ranking")
+          WHERE t."id" = v."id"
+        `;
       }
       Array.from(new Set(projectIds.map((task) => task.projectId))).forEach((projectId) =>
         void broadcastBoardChange(projectId as ProjectId)

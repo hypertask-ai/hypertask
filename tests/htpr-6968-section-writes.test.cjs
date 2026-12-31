@@ -57,12 +57,10 @@ function fixture(name, scenario = {}, controllerFactory) {
     } },
     "@/lib/prisma": { default: { task: {
       findMany: record("scope", scenario.denied ? [] : [...new Set(body?.taskIds ?? [])].map((id, index) => ({ projectId: scenario.multipleBoards && index % 2 ? 16 : 15 }))),
-      update: async args => {
-        effects.push(["rank", structuredClone(args)]);
-        if (scenario.operationThrows || args.where.id === scenario.missingTask) {
-          const error = new Error("Rank unavailable"); error.code = scenario.operationThrows ? "P2000" : "P2025"; throw error;
-        }
-      },
+    }, $executeRaw: async (_sql, ids, ranks) => {
+      effects.push(["rank", structuredClone({ ids, ranks })]);
+      if (scenario.operationThrows) throw new Error("Rank unavailable");
+      return ids.length;
     } } },
     "@/utils/controllers/projects/views/viewsHelperAPIfunctions": { default: record("view", view, scenario.viewThrows) },
   };
@@ -177,9 +175,9 @@ for (const name of Object.keys(endpoints)) {
 }
 
 for (const scenario of [
-  {}, { multipleBoards: true }, { missingTask: 43 }, { denied: true }, { operationThrows: true },
+  {}, { multipleBoards: true }, { denied: true }, { operationThrows: true },
   { body: { taskIds: [42, 42, 43], agentId: "owned-agent" } }, { body: { taskIds: [] } },
-]) test(`resetRanks: batch authorization, duplicates, A0100 +30, concurrent deletion and fan-out ${JSON.stringify(scenario)}`, async () => {
+]) test(`resetRanks: batch authorization, duplicates, A0100 +30 and fan-out ${JSON.stringify(scenario)}`, async () => {
   const { fx: old, expected } = await run(`resetRanks batch ${JSON.stringify(scenario)}`, "resetRanks", scenario);
   const ranks = old.effects.filter(([label]) => label === "rank").map(([, args]) => args);
   if (scenario.denied) {
@@ -187,7 +185,8 @@ for (const scenario of [
   } else if (!scenario.operationThrows) {
     assert.equal(expected.status, 200);
     const ids = scenario.body?.taskIds ?? [42, 43, 44];
-    assert.deepEqual(ranks, ids.map((id, index) => ({ where: { id }, data: { ranking: `A${String(100 + 30 * index).padStart(4, "0")}` } })));
+    const rankById = new Map(ids.map((id, index) => [id, `A${String(100 + 30 * index).padStart(4, "0")}`]));
+    assert.deepEqual(ranks, ids.length ? [{ ids: [...rankById.keys()], ranks: [...rankById.values()] }] : []);
     assert.deepEqual(old.effects.filter(([label]) => label === "broadcast"), ids.length ? (scenario.multipleBoards ? [["broadcast", 15], ["broadcast", 16]] : [["broadcast", 15]]) : []);
   } else { assert.equal(expected.status, 500); assert.equal(ranks.length, 1); }
   const scope = old.effects.find(([label]) => label === "scope");

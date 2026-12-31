@@ -25,7 +25,7 @@ const response = () => {
 };
 
 test("resetRanks skips a task deleted concurrently instead of 500ing (HTPR-5310)", async () => {
-  const updated = [];
+  const stored = new Map([[1, "A0900"], [3, "A0800"]]);
   const prisma = {
     user: { findUnique: async ({ where }) => ({ id: where.id }) },
     task: {
@@ -34,15 +34,11 @@ test("resetRanks skips a task deleted concurrently instead of 500ing (HTPR-5310)
         { projectId: 15 },
         { projectId: 15 },
       ],
-      update: async ({ where, data }) => {
-        if (where.id === "missing") {
-          const err = new Error("An operation failed because it depends on one or more records that were required but not found.");
-          err.code = "P2025";
-          throw err;
-        }
-        updated.push(where.id);
-        return { id: where.id, ...data };
-      },
+    },
+    $executeRaw: async (_sql, ids, ranks) => {
+      const matched = ids.filter((id) => stored.has(id));
+      ids.forEach((id, index) => stored.has(id) && stored.set(id, ranks[index]));
+      return matched.length;
     },
   };
 
@@ -58,7 +54,7 @@ test("resetRanks skips a task deleted concurrently instead of 500ing (HTPR-5310)
 
   const req = {
     method: "POST",
-    body: { taskIds: ["a", "missing", "b"] },
+    body: { taskIds: [1, 2, 3] },
     headers: {},
   };
   const res = response();
@@ -66,5 +62,5 @@ test("resetRanks skips a task deleted concurrently instead of 500ing (HTPR-5310)
   await handler(req, res);
 
   assert.equal(res.result.statusCode, 200);
-  assert.deepEqual(updated, ["a", "b"]);
+  assert.deepEqual([...stored], [[1, "A0100"], [3, "A0160"]]);
 });
