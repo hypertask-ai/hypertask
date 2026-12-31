@@ -212,13 +212,22 @@ export async function setMyTasksSnooze(args: {
   }
 }
 
-export async function syncMyTasksSnoozeFromReminder(args: {
+type SyncMyTasksSnoozeArgs = {
   userId: number;
-  taskId: number;
   snoozeUntil: Date | string | null;
   client?: Prisma.TransactionClient | typeof prisma;
   snoozeUntilAtOrBefore?: Date | string | null;
-}): Promise<void> {
+} & (
+  | { taskId: number; taskIds?: undefined }
+  | { taskIds: readonly number[]; taskId?: undefined }
+);
+
+export async function syncMyTasksSnoozeFromReminder(
+  args: SyncMyTasksSnoozeArgs,
+): Promise<void> {
+  const uniqueTaskIds =
+    args.taskIds === undefined ? [args.taskId] : [...new Set(args.taskIds)];
+  if (uniqueTaskIds.length === 0) return;
   const client = args.client ?? prisma;
   const parsed = parseMyTasksSnoozeUntil(args.snoozeUntil);
   if (!parsed.ok) return;
@@ -229,7 +238,7 @@ export async function syncMyTasksSnoozeFromReminder(args: {
   await client.assignees.updateMany({
     where: {
       userId: args.userId,
-      taskId: args.taskId,
+      taskId: uniqueTaskIds.length === 1 ? uniqueTaskIds[0] : { in: uniqueTaskIds },
       agentId: null,
       ...(parsed.snoozeUntil === null && validCutoff
         ? { snoozeUntil: { lte: validCutoff } }

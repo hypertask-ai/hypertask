@@ -366,6 +366,9 @@ const baseline = {
             },
             "data": {
               "updatedAt": "2026-10-06T08:00:00.000Z"
+            },
+            "select": {
+              "id": true
             }
           }
         ]
@@ -394,7 +397,8 @@ const baseline = {
             },
             "include": {
               "attachments": true
-            }
+            },
+            "relationLoadStrategy": "join"
           }
         ]
       ],

@@ -112,6 +112,7 @@ function createPageSnapshot(
       agentId: agentId ?? null,
       note: note ?? null,
     },
+    select: { id: true },
   })
 }
 
@@ -631,6 +632,7 @@ export async function restorePageVersion({
           entityType: 'page',
           entityId: pageId,
         },
+        select: { version: true, title: true, contentHtml: true, contentText: true },
       }),
     ])
 

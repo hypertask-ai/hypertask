@@ -209,6 +209,7 @@ export async function POST(request: NextRequest) {
         data: {
           updatedAt: new Date(),
         },
+        select: { id: true },
       });
       const createdAt = await resolveQueuedMessageCreatedAt(
         messageData.role,
@@ -244,6 +245,7 @@ export async function POST(request: NextRequest) {
         include: {
           attachments: true,
         },
+        relationLoadStrategy: "join",
       });
     }, { isolationLevel: "ReadCommitted" });
 
