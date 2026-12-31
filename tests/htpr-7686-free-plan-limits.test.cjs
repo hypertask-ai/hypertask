@@ -929,6 +929,7 @@ function uiAttachmentFixture(options = {}) {
   h.db.url = {
     findMany: async () => [],
     create: async ({ data }) => { saved.push({ kind: "url", ...plain(data) }); return data; },
+    createMany: async ({ data }) => { saved.push(...data.map(row => ({ kind: "url", ...plain(row) }))); return { count: data.length }; },
   };
   const tx = { ...h.db };
   h.db.$transaction = async callback => {
