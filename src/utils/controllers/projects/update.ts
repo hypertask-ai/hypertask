@@ -45,12 +45,14 @@ export async function changeProjectPrefix(
           where: { projectId_prefix: { projectId, prefix: previousPrefix } },
           create: { projectId, prefix: previousPrefix },
           update: {},
+          select: { id: true },
         });
       })(),
       (async () => {
         await tx.project.update({
           where: { id: projectId, status: { not: "Deleted" }, AND: accessWhere },
           data: { ...settings, uniqueIdentifier: prefix },
+          select: { id: true },
         });
       })(),
       (async () => {
