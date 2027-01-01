@@ -21,6 +21,48 @@ test("getAllTeamsSidebarOptimized joins team relations and filters teams without
   assert.deepEqual(result.json, [{ id: 1, title: "Visible", projects: [{ id: 11 }] }]);
 });
 
+const connectionTimeout = () => new Error("Connection terminated due to connection timeout", {
+  cause: new Error("Connection terminated unexpectedly"),
+});
+
+function loadSidebarRead(t, outcomes) {
+  const findMany = t.mock.fn(async () => {
+    const outcome = outcomes[findMany.mock.callCount()];
+    if (outcome instanceof Error) throw outcome;
+    return outcome;
+  });
+  const logged = t.mock.method(console, "error", () => {});
+  const loaded = loadModule("src/utils/controllers/teams/getAllSidebarOptimized.ts", {
+    "@/lib/prisma": { default: { team: { findMany } } },
+  });
+  return { read: loaded.default, findMany, logged };
+}
+
+test("getAllTeamsSidebarOptimized recovers from one dropped connection without logging an error", async (t) => {
+  const teams = [{ id: 1, title: "Visible", projects: [{ id: 11 }] }];
+  const { read, findMany, logged } = loadSidebarRead(t, [connectionTimeout(), teams]);
+
+  assert.deepEqual(await read(7), { status: 200, json: teams });
+  assert.equal(findMany.mock.callCount(), 2);
+  assert.equal(logged.mock.callCount(), 0);
+});
+
+test("getAllTeamsSidebarOptimized answers 503 when the connection drops twice", async (t) => {
+  const { read, findMany, logged } = loadSidebarRead(t, [connectionTimeout(), connectionTimeout()]);
+
+  assert.deepEqual(await read(7), { status: 503, json: [] });
+  assert.equal(findMany.mock.callCount(), 2);
+  assert.equal(logged.mock.callCount(), 1);
+});
+
+test("getAllTeamsSidebarOptimized does not retry other errors", async (t) => {
+  const { read, findMany, logged } = loadSidebarRead(t, [new Error("boom")]);
+
+  assert.deepEqual(await read(7), { status: 400, json: [] });
+  assert.equal(findMany.mock.callCount(), 1);
+  assert.equal(logged.mock.callCount(), 1);
+});
+
 test("getUserAnnouncements reads missing and stored announcements concurrently and joins user announcements", async () => {
   const calls = [];
   let started = 0;

@@ -1,5 +1,33 @@
 import prisma from "@/lib/prisma";
 
+const TRANSIENT_CONNECTION_CODES = new Set<unknown>(["P1001", "P1017", "P2024", "ECONNRESET", "ETIMEDOUT", "EPIPE"]);
+const TRANSIENT_CONNECTION_MESSAGE = /connection terminated|timeout exceeded when trying to connect|server closed the connection unexpectedly|econnreset|etimedout|epipe/i;
+
+const isTransientConnectionError = (error: unknown): boolean => {
+    const seen = new Set<unknown>();
+    let current = error;
+    while (typeof current === "object" && current !== null && !seen.has(current)) {
+        seen.add(current);
+        if ("code" in current && TRANSIENT_CONNECTION_CODES.has(current.code)) return true;
+        if (
+            "meta" in current && typeof current.meta === "object" && current.meta !== null &&
+            "code" in current.meta && TRANSIENT_CONNECTION_CODES.has(current.meta.code)
+        ) return true;
+        if ("message" in current && typeof current.message === "string" && TRANSIENT_CONNECTION_MESSAGE.test(current.message)) return true;
+        current = "cause" in current ? current.cause : undefined;
+    }
+    return false;
+};
+
+const runWithConnectionRetry = async <T>(read: () => Promise<T>): Promise<T> => {
+    try {
+        return await read();
+    } catch (error) {
+        if (!isTransientConnectionError(error)) throw error;
+        return read();
+    }
+};
+
 const getAllTeamsSidebarOptimized = async (userId: number) => {
     try {
         if (!userId) {
@@ -9,7 +37,7 @@ const getAllTeamsSidebarOptimized = async (userId: number) => {
             };
         }
 
-        const teams = await prisma.team.findMany({
+        const teams = await runWithConnectionRetry(() => prisma.team.findMany({
             relationLoadStrategy: "join",
             where: {
                 OR: [
@@ -102,7 +130,7 @@ const getAllTeamsSidebarOptimized = async (userId: number) => {
                     }
                 }
             }
-        });
+        }));
 
         const filteredTeams = teams.filter(team => team.projects.length > 0);
 
@@ -114,7 +142,7 @@ const getAllTeamsSidebarOptimized = async (userId: number) => {
     } catch (error) {
         console.error("❌ getAllTeamsSidebarOptimized error:", error);
         return {
-            status: 400,
+            status: isTransientConnectionError(error) ? 503 : 400,
             json: []
         };
     }
