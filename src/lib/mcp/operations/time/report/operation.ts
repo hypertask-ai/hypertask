@@ -8,7 +8,9 @@ import { timeOperations } from "@/lib/mcp/registry/time";
 import { rejectUnknownQueryParams } from "@/lib/mcp/registry/unknown-query-params";
 import { findTaskByStringIdentifier, taskIdentifierErrorResponse } from "@/lib/mcp/tasks/resolveTask";
 import { validateProjectAccess } from "@/lib/mcp/tasks/services";
+import prisma from "@/lib/prisma";
 import { listReport } from "@/lib/timeTracking";
+import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
@@ -38,7 +40,13 @@ export async function GET(request: NextRequest) {
 
   if (query.board !== undefined) {
     const { error } = await validateProjectAccess(query.board as ProjectId, ctx.user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope);
-    if (error?.status === 403) {
+    const archivedBoard = error?.status === 404
+      ? await prisma.project.findFirst({
+          where: { AND: [{ id: query.board, status: "Archive" }, getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope)] },
+          select: { id: true },
+        })
+      : null;
+    if (error && !archivedBoard) {
       return NextResponse.json(buildFieldError("forbidden", "board", "Project not found or access denied"), { status: 403 });
     }
   }
