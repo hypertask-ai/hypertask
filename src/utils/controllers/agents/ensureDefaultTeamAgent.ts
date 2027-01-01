@@ -129,6 +129,7 @@ export async function ensureDefaultTeamAgent(
             userId,
             agentId: agent.id,
           },
+          select: { id: true },
         });
         return { id: agent.id, created: true };
       });
@@ -156,6 +157,7 @@ export async function ensureDefaultTeamAgent(
         userId,
         agentId: agent.id,
       },
+      select: { id: true },
     });
     return { id: agent.id, created: true };
   });
