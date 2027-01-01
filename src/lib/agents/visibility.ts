@@ -200,6 +200,7 @@ export async function upsertOwnedAgentProviderKeyInTransaction(
       enabled: input.enabled,
     },
     update: { ciphertext: input.ciphertext, enabled: input.enabled },
+    select: { id: true },
   });
 
   let visibility = agent.visibility;
@@ -216,6 +217,7 @@ export async function upsertOwnedAgentProviderKeyInTransaction(
       await tx.agent.update({
         where: { id: input.agentId },
         data: { visibility },
+        select: { id: true },
       });
     }
   }
@@ -267,6 +269,7 @@ export async function deleteOwnedAgentProviderKeyInTransaction(
       await tx.agent.update({
         where: { id: input.agentId },
         data: { visibility },
+        select: { id: true },
       });
     }
   }
