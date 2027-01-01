@@ -134,6 +134,7 @@ export async function shadowAutoModelTurn(turn: AutoModelShadowTurn): Promise<vo
         longThread: signals.longThread, resent: signals.resent, codeFence: signals.codeFence,
         comparison: jevTier === null ? null : compareAutoModelTiers(jevTier, autoTier), error: guess ? null : text === null ? "no-answer" : text.trim() ? "no-level" : "empty-answer",
       },
+      select: { id: true },
     });
   } catch (error) {
     console.warn("[ai/auto] jev shadow skipped", error);
