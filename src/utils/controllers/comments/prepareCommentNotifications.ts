@@ -46,6 +46,7 @@ export async function prepareCommentNotifications(context: CommentFanoutContext)
             ? { updatedByUserIds: { push: creatorIdNum } }
             : {}),
         },
+        select: { id: true },
       });
     }
     if (clearsWaitingOn) {
