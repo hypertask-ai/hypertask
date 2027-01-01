@@ -149,6 +149,7 @@ test("personal empty-column visibility writes only the authenticated user's view
     where: {
       user_view_last_used: { userId: 6, viewId: "speed" },
     },
+    select: { id: true },
   });
   assert.equal("lastUsedAt" in calls.upsert[0].create, false);
 
