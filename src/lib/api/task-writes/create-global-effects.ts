@@ -109,6 +109,7 @@ function schedulePostCreateWork({
       ? prisma.team_Activity.update({
           where: { teamId: task.project.teamId },
           data: { total_tasks: { increment: 1 } },
+          select: { id: true },
         })
       : Promise.resolve(),
     prisma.drafts.createMany({
@@ -258,6 +259,7 @@ async function createAssigneeActivityAndNotification(
         fromUserId: currentUser.id,
         ...(agentAssignerId ? { fromAgentId: agentAssignerId } : {}),
       },
+      select: { id: true },
     });
   } else if (!agentId && assign.userId !== currentUser.id) {
     notificationWrite = import(
@@ -372,6 +374,7 @@ async function createCommentActivity(taskId: TaskId, activityBody: any) {
           push: fromUserId,
         },
       },
+      select: { id: true },
     });
   }
 
@@ -404,6 +407,7 @@ async function createNewTaskFromComment(
           targetTaskId: newTask.id,
           relationType: "RelatedTo",
         },
+        select: { id: true },
       }),
     ]);
 

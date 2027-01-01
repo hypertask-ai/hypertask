@@ -55,7 +55,7 @@ function effectsHarness(updatedByUserIds) {
 }
 
 for (const [name, updatedByUserIds, expectedUpdates] of [
-  ["records a new updater", [], [{ where: { id: 41 }, data: { updatedByUserIds: { push: 6 } } }]],
+  ["records a new updater", [], [{ where: { id: 41 }, data: { updatedByUserIds: { push: 6 } }, select: { id: true } }]],
   ["keeps an updater already recorded", [6], []],
 ]) {
   test(`estimate activity joins its agent, overlaps the comment write and task read, and ${name}`, async () => {
