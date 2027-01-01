@@ -250,10 +250,12 @@ export async function createHumanAgentRoomMessage(input: {
     });
     const deliveryWrite = (async () => tx.agentRoomDelivery.create({
       data: { messageId: message.id, agentId: productBotId },
+      select: { id: true },
     }))();
     const roomWrite = (async () => tx.agentRoom.update({
       where: { id: room.id },
       data: { updatedAt: message.createdAt },
+      select: { id: true },
     }))();
     throwFirstRejection(await Promise.allSettled([deliveryWrite, roomWrite]));
     return serializeAgentRoomMessage(message);
@@ -398,6 +400,7 @@ export async function createAgentRoomReply(input: {
     const deliveryWrite = (async () => tx.agentRoomDelivery.update({
       where: { id: delivery.id },
       data: { handledAt: now },
+      select: { id: true },
     }))();
     const runWrite = (async () => {
       if (!task) return;
@@ -419,6 +422,7 @@ export async function createAgentRoomReply(input: {
             },
           },
         },
+        select: { id: true },
       });
     })();
     const boardAgentsRead = (async () => {
@@ -444,6 +448,7 @@ export async function createAgentRoomReply(input: {
     const touchRoom = async () => tx.agentRoom.update({
       where: { id: room.id },
       data: { updatedAt: now },
+      select: { id: true },
     });
     if (turnLimitReached || dailyBudgetReached) {
       const pendingWrite = (async () => tx.agentRoomDelivery.updateMany({
@@ -465,6 +470,7 @@ export async function createAgentRoomReply(input: {
           taskId: task?.id,
           createdAt: new Date(now.getTime() + 1),
         },
+        select: { id: true },
       }))();
       throwFirstRejection(await Promise.allSettled([pendingWrite, limitWrite, touchRoom()]));
     } else if (routedTo.length > 0) {
@@ -540,10 +546,12 @@ export async function stopAgentRoomTurn(input: {
         exchangeId: target.exchangeId,
         createdAt: now,
       },
+      select: { id: true },
     }))();
     const roomWrite = (async () => tx.agentRoom.update({
       where: { id: room.id },
       data: { updatedAt: now },
+      select: { id: true },
     }))();
     throwFirstRejection(await Promise.allSettled([stoppedWrite, roomWrite]));
     return true;
