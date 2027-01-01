@@ -120,6 +120,7 @@ export const saveUserViewOrder = async (
       view_order: viewOrder,
     },
     update: { view_order: viewOrder },
+    select: { id: true },
   });
 
   return viewOrder;
@@ -167,6 +168,7 @@ export const saveDefaultViewOrder = async (
   await prisma.project_View.update({
     where: { id: projectView.id },
     data: { default_view_order: defaultViewOrder },
+    select: { id: true },
   });
   return defaultViewOrder;
 };
