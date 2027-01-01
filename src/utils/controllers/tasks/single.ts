@@ -407,6 +407,7 @@ export async function updateTaskSingle(
               ticketNumber: aliasTicketNumber,
               taskId: currentState.id,
             },
+            select: { id: true },
           });
         }
         let updatedTask = await tx.task.update({
@@ -429,6 +430,7 @@ export async function updateTaskSingle(
               to: updatedTask.section ?? "",
               userId: currentUser.id,
             },
+            select: { id: true },
           });
         }
         let moveActivity = null;
