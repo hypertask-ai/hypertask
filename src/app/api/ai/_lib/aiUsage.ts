@@ -47,7 +47,7 @@ export function describeUsagePersistenceError(error: unknown): Record<string, st
 
 export async function logAiUsage(row: AiUsageRecord): Promise<void> {
   try {
-    await prisma.aiUsage.create({ data: row });
+    await prisma.aiUsage.create({ data: row, select: { id: true } });
   } catch (error) {
     await reportError({
       message: "AI usage persistence failed",
