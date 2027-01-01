@@ -16,6 +16,14 @@ import type { AgentId, TaskId, UserId } from "@/lib/ids";
 
 export type TaskTrackingAction = "follow" | "unfollow" | "star" | "unstar" | "remind" | "read";
 
+const reminderJobSelect = {
+  id: true,
+  userId: true,
+  taskId: true,
+  updatedAt: true,
+  remindAt: true,
+} as const;
+
 type TrackingContext = {
   currentUser: { id: number };
   agentId?: AgentId | null;
@@ -124,6 +132,7 @@ export async function setTaskTracking({
       if (action === "star" && !existing) {
         await tx.savedContent.create({
           data: { ...where, projectId: task.projectId },
+          select: { id: true },
         });
       }
       if (action === "unstar" && existing) {
@@ -143,6 +152,7 @@ export async function setTaskTracking({
       const existing = await tx.reminder.findMany({
         where: { userId, taskId },
         orderBy: { id: "asc" },
+        select: { ...reminderJobSelect, createdAt: true, status: true },
       });
       const writeRevision = nextReminderRevision(existing);
       const active = existing.filter((item) => item.status === "Normal");
@@ -163,6 +173,7 @@ export async function setTaskTracking({
                 updatedAt: writeRevision,
                 invokeCondition: "DurationComplete",
               },
+              select: reminderJobSelect,
             })
           : tx.reminder.create({
               data: {
@@ -173,6 +184,7 @@ export async function setTaskTracking({
                 updatedAt: writeRevision,
                 invokeCondition: "DurationComplete",
               },
+              select: reminderJobSelect,
             }))(),
         (async () => tx.notification.updateMany({
           where: { userId, taskId, status: "Normal", agentId: null },
