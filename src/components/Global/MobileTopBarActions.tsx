@@ -20,10 +20,12 @@ const MobileTopBarActions = ({
   currentUser,
   onCalendar,
   hideAccount = false,
+  hideCommands = false,
 }: {
   currentUser: IUser | null;
   onCalendar: boolean;
   hideAccount?: boolean;
+  hideCommands?: boolean;
 }) => {
   const setCalendarBoardsOpen = useSetRecoilState(
     calendarBoardsSidebarOpenAtom,
@@ -60,13 +62,13 @@ const MobileTopBarActions = ({
         </button>
       )}
 
-      <CommandDoorButton
+      {!hideCommands && <CommandDoorButton
         variant="bar"
         label="Commands"
         ariaLabel="Commands"
         className={`${MOBILE_TARGET} ${PRESS_FEEDBACK} gap-1 px-1 text-white-black`}
         onClick={() => toggleShowCommands()}
-      />
+      />}
 
       {!hideAccount && <button
         type="button"

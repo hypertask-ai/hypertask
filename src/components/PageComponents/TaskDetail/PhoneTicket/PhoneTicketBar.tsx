@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { phoneTicketBackAtom, phoneTicketBarSlotAtom } from "@/store";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_10923_THUMB_BUTTONS_FLAG } from "@/lib/flags/definitions/htpr-10923-thumb-buttons";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 
 const TOP_BAR_HEIGHT = 48;
@@ -22,6 +24,7 @@ export default function PhoneTicketBar({ children }: { children: ReactNode }) {
   const slot = useRecoilValue(phoneTicketBarSlotAtom);
   const setBack = useSetRecoilState(phoneTicketBackAtom);
   const { currentTask, onGoback } = useTaskContext();
+  const titleBesideBack = useFlag(HTPR_10923_THUMB_BUTTONS_FLAG);
   const titleAway = useTitleScrolledAway();
   const goBack = useRef(onGoback);
   goBack.current = onGoback;
@@ -34,9 +37,10 @@ export default function PhoneTicketBar({ children }: { children: ReactNode }) {
   if (!slot.title || !slot.actions) return null;
   return (
     <>
-      {createPortal(
+      {(titleAway || !titleBesideBack) && createPortal(
         <button
           type="button"
+          data-title-away={titleAway || undefined}
           aria-label="Scroll to top"
           onClick={() => window.scrollTo({ top: 0, behavior: "instant" })}
           className="h-11 min-w-0 truncate text-left text-dense font-semibold text-white-black"
@@ -45,7 +49,7 @@ export default function PhoneTicketBar({ children }: { children: ReactNode }) {
         </button>,
         slot.title,
       )}
-      {createPortal(children, slot.actions)}
+      {!titleBesideBack && createPortal(children, slot.actions)}
     </>
   );
 }

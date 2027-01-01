@@ -59,7 +59,7 @@ test("the phone's first picture keeps room for the inbox buttons only when it wa
 });
 
 test("the phone's first picture keeps the same room for Ask AI and New task however it was opened", () => {
-  const room = (query) => drawFirstPicture({ task, onPhone: true, query, thumbButtons: true }).querySelectorAll('[class~="h-[126px]"]').length;
+  const room = (query) => drawFirstPicture({ task, onPhone: true, query, thumbButtons: true }).querySelectorAll('[class~="h-[122px]"]').length;
   assert.deepEqual([room("inboxFlow=true"), room("")], [1, 1]);
 });
 

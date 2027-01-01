@@ -186,7 +186,7 @@ test("Ask AI and New task get the same room with or without an inbox item", asyn
     await show(React.createElement(commentField(phoneTask(inboxItems), undefined, true), { key: inboxItems }));
     return document.querySelector('#bottom + [aria-hidden="true"]').style.height;
   };
-  assert.deepEqual([await roomFor(0), await roomFor(1)], ["126px", "126px"]);
+  assert.deepEqual([await roomFor(0), await roomFor(1)], ["122px", "122px"]);
 });
 
 test("the phone comment field moves behind the AI chat while the chat is open", async (t) => {
