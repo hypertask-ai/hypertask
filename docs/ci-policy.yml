@@ -50,7 +50,7 @@ pr_job_budget:
   # count is measured per push with scripts/ci-jobs-per-push.sh.
   # HTPR-9450 moves the UI-driving jobs to nightly production runs, so the six
   # browser jobs skip on a pull request. HTPR-9848 then gives a pull request the
-  # same eight test lanes a production push runs (six pool plus two serial), and
+  # same eight test lanes a production push runs (seven pool plus one serial), and
   # HTPR-9845 adds the pull-request production build, so CI Tests lists 23 jobs
   # on a pull request and starts 13 of them (measured on PR 4055 with
   # scripts/ci-jobs-per-push.sh): the eight test lanes, prepare, checks,
@@ -756,12 +756,12 @@ ci_tests:
     required_summary: ci-tests
     additional_required_context: false
   test_lanes:
-    pool_lanes: 6
-    serial_lanes: 2
+    pool_lanes: 7
+    serial_lanes: 1
     lane_count: 8
     pull_request_lanes:
-      pool_lanes: 6
-      serial_lanes: 2
+      pool_lanes: 7
+      serial_lanes: 1
       lane_count: 8
       note: HTPR-9848. A pull request runs the selector's pick in the same eight lanes as a production push.
     shard_constant: CI_TEST_SHARDS

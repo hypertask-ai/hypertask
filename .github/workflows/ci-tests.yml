@@ -52,19 +52,14 @@ concurrency:
 # non-draft PR at 19 jobs of the 20-job pool; the added queue cost is measured
 # after this ships, and the required check stays ci-tests.
 #
-# HYCI-45 splits the serial lane, which HYCI-42 turned into the slowest leg: on
-# production push 41254186616 the serial lane's Test step ran 364s while the
-# slowest pool lane ran 331s, against a 346s target. A serial lane costs the sum
-# of its files, and the 163 serial files total 280s of measured work, so its
-# count, not its balance, sets that lane's wall. CI_SERIAL_SHARDS gives them two
-# lanes that plan 140s each; the pool lanes keep their 225s plan and every lane
-# still opens with its longest file. Eight test jobs put a non-draft PR at
-# 20 jobs of the 20-job pool, which is the queue cost the ticket accepts; the
-# slowest leg on a real run is recorded on the ticket, and the required check
-# stays ci-tests.
+# HYCI-45 split the serial lane in two when it was the slowest leg (280s of
+# serial work). HTPR-11583 returns to one: serial work is now about 196s, and on
+# five green production runs the two serial lanes averaged 136s while the pool
+# lanes averaged 224s. Seven pool lanes plus one serial lane keep the same eight
+# test jobs, and the required check stays ci-tests.
 env:
-  CI_TEST_SHARDS: 6
-  CI_SERIAL_SHARDS: 2
+  CI_TEST_SHARDS: 7
+  CI_SERIAL_SHARDS: 1
 
 jobs:
   ci-prepare:

@@ -54,7 +54,7 @@ which this change does not introduce.
 
 Counted workflow jobs for a ready internal app PR.
 Assumptions include eight test lanes on both a pull request and a production
-push (six pool plus two serial) and no reruns.
+push (seven pool plus one serial) and no reruns.
 Fixtures stay off, and one verifier journey runs.
 Repository jobs fall from 39 to 31.
 Including CodeQL's three analysis jobs, 42 becomes 34.
