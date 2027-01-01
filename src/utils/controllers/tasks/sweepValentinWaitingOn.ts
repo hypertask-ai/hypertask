@@ -10,6 +10,7 @@ const WAITING_COLUMNS = ["Valentin Review", "UX Sign-off", "Flags"];
 export async function sweepValentinWaitingOn(): Promise<number> {
   const changed = await prisma.$transaction(async (tx) => {
     const tasks = await tx.task.findMany({
+      relationLoadStrategy: "join",
       where: {
         projectId: { in: [15, 4060] },
         OR: [
@@ -104,6 +105,7 @@ export async function sweepValentinWaitingOn(): Promise<number> {
         data: shouldWait
           ? { waitingOnUserId: VALENTIN_USER_ID, waitingOnSetById: null, waitingOnSetAt: new Date() }
           : { waitingOnUserId: null, waitingOnSetById: null, waitingOnSetAt: null },
+        select: { id: true },
       });
       updated.push({ id: task.id, projectId: task.projectId });
     }
