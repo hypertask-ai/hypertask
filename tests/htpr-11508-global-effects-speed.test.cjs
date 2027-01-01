@@ -73,7 +73,7 @@ for (const [name, assign, expected] of [
     assert.equal(await pending, expected.includes("comment") ? 77 : undefined);
     if (calls.comment) assert.deepEqual(calls.comment[0].select, { id: true });
     const payload = { assignId: 3, taskId: 41, projectId: 15, type: "Assigned", fromUserId: 6, fromAgentId: "assigner-agent" };
-    if (calls["agent-notification"]) assert.deepEqual(calls["agent-notification"], [{ data: { ...payload, agentId: "agent", userId: 9 } }]);
+    if (calls["agent-notification"]) assert.deepEqual(calls["agent-notification"], [{ data: { ...payload, agentId: "agent", userId: 9 }, select: { id: true } }]);
     if (calls["human-notification"]) assert.deepEqual(calls["human-notification"], [8, 15, 41, { ...payload, userId: 8 }]);
   });
 }
@@ -95,5 +95,5 @@ test("a task made from a comment overlaps its backlink and relation before index
   assert.deepEqual(started.filter((name) => name !== "summary-42").slice(2).sort(), ["index-77", "summary-41"]);
   assert.deepEqual(calls.comment[0].select, { id: true });
   assert.equal(calls.comment[0].data.taskId, 41);
-  assert.deepEqual(calls.relation, [{ data: { sourceTaskId: 41, targetTaskId: 42, relationType: "RelatedTo" } }]);
+  assert.deepEqual(calls.relation, [{ data: { sourceTaskId: 41, targetTaskId: 42, relationType: "RelatedTo" }, select: { id: true } }]);
 });
