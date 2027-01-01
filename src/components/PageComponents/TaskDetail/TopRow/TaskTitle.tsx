@@ -38,7 +38,7 @@ const TaskTitle = () => {
   const titleStyle: React.CSSProperties = {
     resize: "none",
     background: "transparent",
-    fontSize: !_mbl ? 24 : 16,
+    fontSize: !_mbl ? 24 : "var(--ticket-title-size, 16px)",
     width: "100%",
     outline: "none",
   };

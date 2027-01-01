@@ -92,3 +92,18 @@ test("without the flag the phone bar keeps the ticket code and its buttons", (t)
   const { slot } = bar(t, false);
   assert.deepEqual([slot.title.textContent, slot.actions.textContent], ["ABC-1", "Share"]);
 });
+
+test("the bigger text applies to the whole phone ticket page, and nowhere else", () => {
+  const marked = (flagOn, belowPhoneBar) => {
+    const Page = loadModule("src/components/PageComponents/TaskDetail/TaskDetailMainContainer.tsx", {
+      react: React,
+      "@/hooks/useFlag": { useFlag: () => flagOn },
+      "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(true) },
+    }).default;
+    const page = new JSDOM(renderToString(React.createElement(Page, { belowPhoneBar }, "Ticket"))).window.document;
+    return page.querySelector("[data-phone-ticket-text]")?.textContent ?? null;
+  };
+  assert.equal(marked(true, true), "Ticket");
+  assert.equal(marked(false, true), null);
+  assert.equal(marked(true, false), null);
+});

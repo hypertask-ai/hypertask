@@ -284,7 +284,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
   return (
     <div className={railShown ? "md:pl-[var(--app-shell-rail-w,48px)]" : undefined}>
       {railShown && (menu ? <div inert dangerouslySetInnerHTML={{ __html: menu }} /> : <div className="fixed left-0 top-0 h-[100svh] w-[var(--app-shell-rail-w,48px)] border-r-[1.3px] border-light-black-border-1 bg-containerBackground max-md:hidden" />)}
-      <div data-task-detail-path={`/detail/project-${task.projectId}/${task.uniqueIndex}`} data-instant-ticket-shell data-ticket-page className="contents">
+      <div data-task-detail-path={`/detail/project-${task.projectId}/${task.uniqueIndex}`} data-instant-ticket-shell data-ticket-page data-phone-ticket-text={phonePage && thumbButtonsOn ? "" : undefined} className="contents">
         <div className={cn("@container flex w-full min-w-0 flex-col items-center bg-taskDetailPage", phonePage ? BELOW_PHONE_BAR_HEIGHT : "min-h-screen")}>
           <div className={isMbl
             ? cn("flex w-full flex-col bg-taskDetal-container", phonePage ? BELOW_PHONE_BAR_HEIGHT : "min-h-screen")
@@ -300,7 +300,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
                   readOnly
                   value={task.title ?? ""}
                   className="font-bold"
-                  style={{ ...TITLE_STYLE, fontSize: isMbl ? 16 : 24, minHeight: 37 }}
+                  style={{ ...TITLE_STYLE, fontSize: isMbl ? "var(--ticket-title-size, 16px)" : 24, minHeight: 37 }}
                 />
                 {!phonePage && <div className={cn("shrink-0", isMbl ? "h-8 w-[72px]" : inInbox ? "h-[26px] w-[295px]" : "h-[26px] w-[262px]")} />}
               </div>
