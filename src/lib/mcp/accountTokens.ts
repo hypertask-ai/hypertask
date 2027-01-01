@@ -64,6 +64,7 @@ export async function revokeAccountMcpToken(
     await prisma.user.update({
       where: { id: userId },
       data: { mcpTokensRevokedAt: new Date() },
+      select: { id: true },
     });
     return { success: true as const, revoked_all: true as const };
   }

@@ -44,7 +44,8 @@ export class VerificationCodeService {
           email: normalizedEmail,
           expiresAt,
           used: false
-        }
+        },
+        select: { id: true }
       })
       
       lastRequestTime.set(normalizedEmail, now)
