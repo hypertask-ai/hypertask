@@ -5,7 +5,6 @@ const { load } = require("./task-route-loader.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
 const { stubFlags } = require("./helpers/flags.cjs");
 const spec = require("../src/generated/openapi.json");
-
 const ORIGIN = "https://app.hypertask.ai";
 const ctx = { user: { id: 6, email: "fixture@example.invalid" }, agentId: null, teamScope: null };
 const RANGES = ["1d", "7d", "14d", "30d", "3m", "6m", "12m"];
@@ -152,7 +151,6 @@ test("velocity reports refuse an unknown range over REST and MCP", async () => {
   assert.deepEqual([status, body.code, body.field, body.allowed_values, calls], [400, "invalid_field", "range", RANGES, []]);
   for (const query of ["range=7d", "range=", ""]) assert.equal((await get(`project_id=15&${query}`)).status, 200, query);
   assert.deepEqual(calls.map(({ rangeKey }) => rangeKey), ["7d", null, null]);
-
   const { reportsRequestSchema } = loadModule("src/lib/mcp/registry/reports.ts");
   const accepts = (range) => reportsRequestSchema.safeParse({ action: "velocity", project_id: 15, range }).success;
   assert.deepEqual([accepts("bogus"), accepts(undefined), ...RANGES.map(accepts)], [false, true, ...RANGES.map(() => true)]);
