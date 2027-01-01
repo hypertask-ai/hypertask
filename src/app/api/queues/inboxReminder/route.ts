@@ -75,6 +75,15 @@ export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = appTaskWriteHand
         const existing = await tx.reminder.findMany({
           where: { userId, taskId },
           orderBy: { id: "asc" },
+          select: {
+            id: true,
+            userId: true,
+            taskId: true,
+            status: true,
+            remindAt: true,
+            createdAt: true,
+            updatedAt: true,
+          },
         })
         const writeRevision = nextReminderRevision(existing)
         const active = existing.filter((item) => item.status === "Normal")
@@ -119,6 +128,7 @@ export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = appTaskWriteHand
               status: "Archive",
               fromUserId: userId,
             },
+            select: { id: true },
           })
         }
         await syncMyTasksSnoozeFromReminder({
