@@ -59,15 +59,20 @@ export async function sendFirstAgentConnectedEmail(userId: UserId, logId: number
     if (!first || first.id !== logId) return;
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
     if (!user?.email) return;
-    const client = await connectionClient(userId, first);
-    const board = await prisma.project.findFirst({
-      where: { ownerId: userId, status: Status.Normal },
-      orderBy: { id: "asc" },
-      select: { id: true },
-    });
+    const [client, board] = await Promise.all([
+      connectionClient(userId, first),
+      prisma.project.findFirst({
+        where: { ownerId: userId, status: Status.Normal },
+        orderBy: { id: "asc" },
+        select: { id: true },
+      }),
+    ]);
     const email = renderAgentConnectedEmail(client, board?.id);
     try {
-      await prisma.webhookEvent.create({ data: { userId, eventType: "agent_connected_email" } });
+      await prisma.webhookEvent.create({
+        data: { userId, eventType: "agent_connected_email" },
+        select: { id: true },
+      });
     } catch (error) {
       if ((error as { code?: string }).code === "P2002") return;
       throw error;
@@ -80,6 +85,7 @@ export async function sendFirstAgentConnectedEmail(userId: UserId, logId: number
     await prisma.webhookEvent.update({
       where: { userId_eventType: { userId, eventType: "agent_connected_email" } },
       data: { success: true },
+      select: { id: true },
     });
     void trackActivation(userId, "lifecycle_email_sent", { type: "agent_connected" });
   } catch {
@@ -106,5 +112,6 @@ export async function getAgentConnectCardState(userId: UserId) {
 export async function dismissAgentConnectCard(userId: UserId): Promise<void> {
   await prisma.logs.create({
     data: { LoggedById: userId, log: "agent_connect_dismissed", type: LogType.Signup, status: Status.Normal },
+    select: { id: true },
   });
 }
