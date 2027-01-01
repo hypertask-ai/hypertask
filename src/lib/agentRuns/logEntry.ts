@@ -53,7 +53,7 @@ export async function recordAgentLogThought(
     if (liveRun) {
       await tx.agentRun.updateMany({ where: { id: liveRun.id, status: { in: NONTERMINAL_AGENT_RUN_STATUSES } }, data: { status: "ACTIVE", ...(liveRun.lastActivityAt <= now ? { lastActivityAt: now } : {}) } });
     } else {
-      await tx.agentRun.create({ data: { id: runId, agentId, taskId: task.id, chatSessionId: null, trigger: "RUNTIME", title: null, status: "DONE", createdAt: now, lastActivityAt: now } });
+      await tx.agentRun.create({ data: { id: runId, agentId, taskId: task.id, chatSessionId: null, trigger: "RUNTIME", title: null, status: "DONE", createdAt: now, lastActivityAt: now }, select: { id: true } });
     }
     const stored = await tx.agentRunActivity.create({
       data: { id: crypto.randomUUID(), runId, type: input.type, text: input.text, link: input.link, idempotencyKey, createdAt: now, ...(input.options ? { options: input.options as unknown as Prisma.InputJsonValue } : {}) },

@@ -98,7 +98,7 @@ async function reconcileAgentChatTurn(
         }),
       });
     }
-    await tx.chatSession.update({ where: { id: sessionId }, data: { updatedAt: now } });
+    await tx.chatSession.update({ where: { id: sessionId }, data: { updatedAt: now }, select: { id: true } });
     return { awaiting: false, changed: true, deliveryId };
   });
 
