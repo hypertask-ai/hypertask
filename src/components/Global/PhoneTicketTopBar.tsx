@@ -28,6 +28,7 @@ export default function PhoneTicketTopBar({ children }: { children: ReactNode })
   return (
     <header
       data-testid="mobile-top-bar"
+      data-phone-ticket-text={titleBesideBack ? "" : undefined}
       className={cn(
         "fixed inset-x-0 top-0 z-floating flex items-center gap-1 px-[6px] md:hidden",
         titleBesideBack

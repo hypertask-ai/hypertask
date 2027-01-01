@@ -1,0 +1,45 @@
+[data-phone-ticket-text] {
+  --ticket-body-size: 16px;
+  --ticket-code-size: 14px;
+  --ticket-h2-size: 20px;
+  --ticket-h3-size: 18px;
+  --ticket-micro-size: 12px;
+  --ticket-meta-size: 14px;
+  --ticket-dense-size: 15px;
+}
+
+[data-phone-ticket-text] [data-phone-ticket-fields] {
+  --ticket-meta-size: 13px;
+}
+
+[data-phone-ticket-text] .text-micro {
+  font-size: var(--ticket-micro-size);
+}
+
+[data-phone-ticket-text] .text-meta {
+  font-size: var(--ticket-meta-size);
+}
+
+[data-phone-ticket-text] .text-dense {
+  font-size: var(--ticket-dense-size);
+}
+
+[data-phone-ticket-text] .text-content {
+  font-size: var(--ticket-body-size);
+}
+
+[data-phone-ticket-text] .ProseMirror[class] :is(p, ul, ol) {
+  font-size: var(--ticket-body-size);
+}
+
+[data-phone-ticket-text] .ProseMirror[class] code {
+  font-size: var(--ticket-code-size);
+}
+
+[data-phone-ticket-text] .ProseMirror[class] h2 {
+  font-size: var(--ticket-h2-size);
+}
+
+[data-phone-ticket-text] .ProseMirror[class] h3 {
+  font-size: var(--ticket-h3-size);
+}

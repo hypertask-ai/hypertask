@@ -1,4 +1,6 @@
 import { MobileViewContext } from '@/lib/contexts/mobileContext';
+import { useFlag } from '@/hooks/useFlag';
+import { HTPR_10923_THUMB_BUTTONS_FLAG } from '@/lib/flags/definitions/htpr-10923-thumb-buttons';
 import React, { ReactNode, useContext, useRef } from 'react'
 export const BELOW_PHONE_BAR_HEIGHT = "min-h-[calc(100svh-var(--mobile-top-bar-h))]";
 
@@ -12,9 +14,11 @@ const TaskDetailMainContainer: React.FC<IPageContainer> = ({ children, bodyClass
   const phoneHeight = belowPhoneBar ? BELOW_PHONE_BAR_HEIGHT : "min-h-screen";
   const scrollContainer = useRef<HTMLDivElement | null>(null);
   const _mbl = useContext(MobileViewContext);
+  const biggerText = useFlag(HTPR_10923_THUMB_BUTTONS_FLAG) && belowPhoneBar;
   return (
     <div
       ref={scrollContainer}
+      data-phone-ticket-text={biggerText ? "" : undefined}
       className={`
         ${_mbl  
           ? `@container bg-taskDetailPage flex flex-col w-full ${phoneHeight} items-center`
