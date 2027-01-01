@@ -53,6 +53,11 @@ async function main() {
     }
   }
 
+  const medianSamples = work.size > 0 ? median([...work.values()].map((values) => values.length)) : 0;
+  if (medianSamples < 2) {
+    throw new Error(`need a median of at least 2 samples per test file, found ${medianSamples}; pass test-durations.json reports from at least 2 independent CI runs, not disjoint shards of a single run`);
+  }
+
   const files = {};
   for (const [file, values] of work) {
     files[file] = Math.max(1, Math.round(median(values)));

@@ -73,6 +73,24 @@ test("duration regeneration carries forward unseen weights and prunes only when 
   }
 });
 
+test("duration regeneration rejects disjoint shards from a single CI run", (t) => {
+  const directory = mkdtempSync(path.join(tmpdir(), "test-weights-single-run-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  for (const shard of ["0", "1", "2"]) {
+    mkdirSync(path.join(directory, `reports/${shard}`), { recursive: true });
+    writeFileSync(path.join(directory, `reports/${shard}/test-durations.json`), JSON.stringify({
+      files: [{ file: `tests/own-${shard}.test.cjs`, durationMs: 4000, concurrency: 2 }],
+      sharedFiles: [{ file: `tests/shared-${shard}.test.cjs`, testMs: 1000 }],
+    }));
+  }
+  const result = spawnSync(process.execPath, [
+    path.join(root, "scripts/test-duration-weights.mjs"), "--input", "reports", "--out", "weights.json",
+  ], { cwd: directory, encoding: "utf8", timeout: 20000 });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /at least 2 independent CI runs, not disjoint shards of a single run/);
+  assert.equal(existsSync(path.join(directory, "weights.json")), false);
+});
+
 test("duration regeneration clamps measured and fallback weights to positive integers", (t) => {
   const directory = mkdtempSync(path.join(tmpdir(), "test-weights-clamp-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
