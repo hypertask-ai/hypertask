@@ -126,6 +126,7 @@ export async function resolveSlackActor(
       if (slackResult?.user?.is_bot || slackResult?.user?.deleted) return null;
       try {
         const link = await prisma.slackUserLink.create({
+          relationLoadStrategy: "join",
           data: {
             installId: install.id,
             slackUserId,
