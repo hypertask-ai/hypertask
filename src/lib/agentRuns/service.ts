@@ -436,7 +436,10 @@ async function replayCreatedActivity(
     );
   }
   if (input.type === "RESPONSE" && run.chatSession && input.replyToMessageId) {
-    const reply = await prisma.chatMessage.findUnique({ where: { replyToMessageId: input.replyToMessageId } });
+    const reply = await prisma.chatMessage.findUnique({
+      where: { replyToMessageId: input.replyToMessageId },
+      select: { sessionId: true, content: true, isDelivered: true, createdAt: true },
+    });
     if (reply?.sessionId !== run.chatSession.id || reply.content !== input.text || !reply.isDelivered || reply.createdAt.getTime() !== activity.createdAt.getTime()) throw new AgentRunActivityConflictError("Idempotency-Key was already used for another chat turn");
   }
   if (input.type === "RESPONSE" && run.task && activity.responseCommentId) {
@@ -591,11 +594,13 @@ export async function createAgentRunActivity(
             ...(replyToMessageId ? { replyToMessageId } : {}),
             createdAt: now,
           },
+          select: { id: true },
         });
         const stored = await persistAgentRunActivity(tx, persistenceInput);
         await tx.chatSession.update({
           where: { id: run.chatSession!.id },
           data: { updatedAt: now },
+          select: { id: true },
         });
         return stored;
       });
@@ -731,12 +736,14 @@ export async function selectAgentRunActivity(
           isDelivered: true,
           authorUserId: principal.userId,
         },
+        select: { id: true },
       });
       const rebound = await tx.agentRun.updateMany({ where: { id: run.id, status: { in: NONTERMINAL_AGENT_RUN_STATUSES } }, data: { chatPromptMessageId: message.id } });
       if (rebound.count === 0) throw new AgentRunNotActiveError("Run is no longer active");
       await tx.chatSession.update({
         where: { id: run.chatSession!.id },
         data: { updatedAt: now },
+        select: { id: true },
       });
       const deliveryId = await persistAgentWebhookEvent(tx, {
         event: "run.prompted",
