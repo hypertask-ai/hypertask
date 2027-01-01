@@ -13,6 +13,8 @@ import useCopyURL from "@/hooks/General/useCopyURL";
 import Tooltip from "@/components/Common/Tooltip";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { useFlag } from "@/hooks/useFlag";
+import { HTPR_10923_THUMB_BUTTONS_FLAG } from "@/lib/flags/definitions/htpr-10923-thumb-buttons";
+import { taskDetailClasses } from "@/lib/configs/taskDetail.config";
 import { HTPR_10911_PHONE_TICKET_PAGE_FLAG } from "@/lib/flags/definitions/htpr-10911-phone-ticket-page";
 
 interface TaskDetailTitleContainerProps {
@@ -24,6 +26,7 @@ interface TaskDetailTitleContainerProps {
 const TaskDetailTitleContainer = ({ containerRef, toggleDueDate, clearDesktopNavigation = false }: TaskDetailTitleContainerProps) => {
   const { currentTask, parsedTask, cachedLayout, embedded } = useTaskContext();
   const phoneTicketPageOn = useFlag(HTPR_10911_PHONE_TICKET_PAGE_FLAG);
+  const titleBesideBack = useFlag(HTPR_10923_THUMB_BUTTONS_FLAG);
   const _mbl = useContext(MobileViewContext);
   const [isScrolled, setIsScrolled] = useState(false);
   const { copyTicketNumber } = useCopyURL();
@@ -60,6 +63,7 @@ const TaskDetailTitleContainer = ({ containerRef, toggleDueDate, clearDesktopNav
         dataAttribute="task-detail"
         containerRef={containerRef}
         scrollsAway
+        containerClassName={titleBesideBack ? taskDetailClasses.titleBesideBack : undefined}
         titleRowContent={
           <>
             <TaskTitle />

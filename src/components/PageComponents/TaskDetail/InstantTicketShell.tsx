@@ -289,7 +289,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
           <div className={isMbl
             ? cn("flex w-full flex-col bg-taskDetal-container", phonePage ? BELOW_PHONE_BAR_HEIGHT : "min-h-screen")
             : "mx-auto flex min-h-screen w-full min-w-0 max-w-[71rem] flex-col items-start space-y-4 bg-taskDetal-container"}>
-            <div data-title-container="stand-in" className={cn("w-full bg-inherit text-white-black", !phonePage && "sticky z-sticky", phonePage ? cn("leading-5", taskDetailClasses.titleGutter) : isMbl
+            <div data-title-container="stand-in" className={cn("w-full bg-inherit text-white-black", !phonePage && "sticky z-sticky", phonePage ? cn("leading-5", taskDetailClasses.titleGutter, thumbButtonsOn && taskDetailClasses.titleBesideBack) : isMbl
               ? cn("top-[env(safe-area-inset-top)] border-b border-border-light-gray-thin pt-2", taskDetailClasses.titleGutter)
               : "top-0 pb-[8px] pt-9 @xs:pl-[5.125rem] @xs:pr-[18px] @sm:pr-16", startsBelowTop && !isMbl && "shadow-[0_1px_0_0_var(--border-light-gray-thin)]")}>
               <div className={cn("flex w-full items-center gap-2", !phonePage && "xs:pb-2")}>
@@ -347,11 +347,12 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
             </div>
             {isMbl && (
               <>
-                <div className={cn("shrink-0", thumbButtonsOn ? "h-[126px]" : inboxButtons ? "h-[106px]" : "h-[74px]")} />
+                <div className={cn("shrink-0", thumbButtonsOn ? "h-[122px]" : inboxButtons ? "h-[106px]" : "h-[74px]")} />
                 <div className="fixed bottom-0 left-0 z-floating w-full rounded-[4px] bg-cardBackground px-[12px] pb-[calc(6px+env(safe-area-inset-bottom))] shadow-md">
                   <div className="flex h-4 items-center justify-center"><span className="h-1 w-9 rounded-full bg-text-light-gray" /></div>
-                  {thumbButtonsOn ? <div className="h-[52px]" /> : inboxButtons && <div className="h-8" />}
+                  {!thumbButtonsOn && inboxButtons && <div className="h-8" />}
                   <div className="flex h-[52px] items-center rounded-[4px] bg-newcomment-well px-[12px] text-content text-[color:var(--color-comment-hint)]">Add a comment…</div>
+                  {thumbButtonsOn && <div className="h-12" />}
                 </div>
               </>
             )}

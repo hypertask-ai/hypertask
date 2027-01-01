@@ -252,6 +252,7 @@ export const taskDetailSpacing = {
 
 export const taskDetailClasses = {
   titleGutter: "task-detail-horizontal-title-container",
+  titleBesideBack: "-mt-[var(--mobile-top-bar-h)] !pl-[54px] pt-[calc(14px+env(safe-area-inset-top))]",
   gutter: "task-detail-horizontal-padding",
   descriptionCard: "description-container",
   editorFrame: "description-edit-container",
