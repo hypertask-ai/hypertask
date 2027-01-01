@@ -32,7 +32,7 @@ export async function boardAccessAudit(db: Database, actor: Actor, operation: st
       requestId: row?.id ?? null, agentId: row?.agentIdAtRequest ?? actor.agentId ?? null,
       ownerId: row?.ownerUserIdAtRequest ?? actor.userId, projectId: row?.projectIdAtRequest ?? projectId ?? null,
       actorUserId: actor.userId, credential: actor.credential }),
-  } });
+  }, select: { id: true } });
 }
 
 export async function boardAccessTransaction<T>(run: (db: Database) => Promise<T>) {
@@ -73,7 +73,7 @@ async function requireFlag(db: Database, userId: UserId) {
 
 async function liveAgent(db: Database, ctx: McpAuthContext, write: boolean) {
   if (!ctx.agentId || ctx.management) throw new BoardAccessError(403, "agent_bearer_required");
-  const agent = await db.agent.findUnique({ where: { id: ctx.agentId }, include: { members: { select: { project: { select: { teamId: true } } } } } });
+  const agent = await db.agent.findUnique({ relationLoadStrategy: "join", where: { id: ctx.agentId }, include: { members: { select: { project: { select: { teamId: true } } } } } });
   if (!agent || agent.userId !== ctx.user.id || agent.revokedAt ||
       ctx.agentTokenGeneration !== agent.mcpTokenJti || ctx.agentRuntimeGeneration !== agent.runtimeGeneration ||
       (ctx.teamScope?.teamId ?? null) !== agent.credentialTeamId || (ctx.teamScope?.accessBinding ?? null) !== agent.credentialTeamAccessBinding) {
@@ -89,7 +89,7 @@ async function liveAgent(db: Database, ctx: McpAuthContext, write: boolean) {
 }
 
 async function currentState(db: Database, row: AgentBoardAccessRequest) {
-  const agent = row.agentId ? await db.agent.findUnique({ where: { id: row.agentId }, include: { members: { select: { project: { select: { teamId: true } } } } } }) : null;
+  const agent = row.agentId ? await db.agent.findUnique({ relationLoadStrategy: "join", where: { id: row.agentId }, include: { members: { select: { project: { select: { teamId: true } } } } } }) : null;
   if (!agent || agent.userId !== row.ownerUserIdAtRequest || agent.revokedAt || agent.runtimeGeneration !== row.runtimeGeneration ||
       agent.mcpTokenJti !== row.tokenGeneration || agent.credentialTeamId !== row.credentialTeamId || agent.credentialTeamAccessBinding !== row.credentialTeamAccessBinding) {
     return { invalid: "agent_changed" as const };
