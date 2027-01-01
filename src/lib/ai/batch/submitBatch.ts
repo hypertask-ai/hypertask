@@ -60,6 +60,7 @@ export async function submitBatch(args: {
         model: args.model,
         items: Object.fromEntries(entries) as object,
       },
+      select: { id: true },
     });
     return id;
     });
