@@ -18,6 +18,7 @@ export async function updateTaskContract(context: TaskUpdateFieldContext, task: 
                 await tx.task.update({
                     where: { id: task.id },
                     data: { ...contractFieldUpdates, updatedAt: new Date() },
+                    select: { id: true },
                 });
             });
         } catch (contractFieldError) {
