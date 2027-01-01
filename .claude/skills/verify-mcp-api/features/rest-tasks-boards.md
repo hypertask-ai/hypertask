@@ -10,6 +10,7 @@
 - Inbox: `GET /api/mcp/inbox/list` filters by `project_id`, `task_id`, `user_id` and `state`, and its rows match `InboxItemSummary` in `/openapi.json`.
 - Blockers: `GET /api/mcp/inbox/list?waiting_on=me` returns `{ success, blockers, total }`, and its rows match `BlockerItemSummary` in `/openapi.json`.
 - Dry run: `POST /api/mcp/tasks/update` with `dry_run: true` returns 404 for a ticket that does not exist.
+- Quoted IDs: `POST /api/mcp/tasks/move` with `task_id: "999999999"` returns 400 `invalid_field`, because IDs are numbers.
 - Unknown body fields: `POST /api/mcp/tasks/create` and `POST /api/mcp/tasks/update` return 400 for a field they do not know, name it and suggest the closest one, on dry runs too. Both accept `section_id` and `sectionId`.
 - Time report filters: `GET /api/mcp/time/report` returns 400 for a blank filter, a `team` that is not a UUID, or a `from` after `to`, and 403 for an active `board` the caller cannot open.
 - Wrong method: `DELETE /api/mcp/tasks/move` returns 405 `application/problem+json` with `Allow` and `code: method_not_allowed`.

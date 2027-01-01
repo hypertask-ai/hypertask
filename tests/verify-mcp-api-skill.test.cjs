@@ -33,7 +33,7 @@ test("the search battery holds 30 distinct phrases with expected tools and actio
 });
 
 const LEAN = ["hypertask_code_search", "hypertask_code_execute", "hypertask_code_query"];
-const HEALTHY = { discover: true, search: "ranked", codeMode: true, repeatPage: false, toolPadding: 0, cpuError: "Code Mode script used more than 250 ms of CPU", rate: () => ({}), badInputs: {}, ignoreSection: false, readBackFails: false, totalFollowsLimit: false, blockedId: "-126845", blocker: {}, reportDate: "refused", dryRunStatus: 404 };
+const HEALTHY = { discover: true, search: "ranked", codeMode: true, repeatPage: false, toolPadding: 0, cpuError: "Code Mode script used more than 250 ms of CPU", rate: () => ({}), badInputs: {}, ignoreSection: false, readBackFails: false, totalFollowsLimit: false, blockedId: "-126845", blocker: {}, reportDate: "refused", dryRunStatus: 404, quotedIdStatus: 400 };
 const { InboxItemSummary, BlockerItemSummary } = require("../src/generated/openapi.json").components.schemas;
 const BLOCKER = {
   id: 5, ticketNumber: null, url: "https://app.hypertask.ai/detail/project-1/5", title: TOKEN, projectId: 1, boardTitle: TOKEN, section: "Doing",
@@ -96,6 +96,7 @@ function fixture(behavior) {
     if (url.pathname === "/api/mcp/tasks") return json(res, 200, { success: true, ...taskPage(url.searchParams.get("cursor"), behavior.repeatPage) }, timing);
     if (url.pathname === "/api/mcp/tasks/mine") return json(res, 200, { success: true, total: 0, overdue_total: 0, board_count: 0, returned: 0, truncated: false, boards: [] }, timing);
     if (url.pathname === "/api/mcp/tasks/update") return json(res, behavior.dryRunStatus, { success: behavior.dryRunStatus === 200 }, timing);
+    if (url.pathname === "/api/mcp/tasks/move") return json(res, behavior.quotedIdStatus, { success: false }, timing);
     if (url.searchParams.has("waiting_on")) return json(res, 200, { success: true, blockers: [{ ...BLOCKER, ...behavior.blocker }], total: 1 }, timing);
     if (url.pathname === "/api/mcp/inbox/list") return json(res, 200, { success: true, user_notifications: [{ id: 7, projectId: null }, { id: behavior.blockedId, waitingOnSynthetic: true }] }, timing);
     let raw = "";
@@ -166,6 +167,7 @@ for (const [area, overrides, expected] of [
   ["rest-tasks-boards", { blocker: { waitingSince: 5 } }, "blockers match openapi"],
   ["rest-tasks-boards", { blocker: { question: undefined } }, "blockers match openapi"],
   ["rest-tasks-boards", { dryRunStatus: 200 }, "dry run on a missing ticket 404"],
+  ["rest-tasks-boards", { quotedIdStatus: 500 }, "quoted task id on move 400"],
   ["mcp-tools", { reportDate: "ignored" }, "time report refuses date"],
   ["rest-tasks-boards", { ignoreSection: true }, "search section filter"],
   ["rest-tasks-boards", { readBackFails: true }, "search section filter"],

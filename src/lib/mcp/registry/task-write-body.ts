@@ -1,10 +1,35 @@
 import { buildFieldError } from '../fieldError';
+import { findIdParamOutOfRange, idOutOfRangeMessage } from '../listParams';
 import { nearestKey } from './unknown-query-params';
 
 type RefusedField = ReturnType<typeof buildFieldError> & { valid?: false };
 type TaskWriteBody<Body> = { ok: true; body: Body } | { ok: false; refused: RefusedField };
 
 const MAX_NAMED_FIELDS = 10;
+const NUMERIC_ID_FIELDS = ['task_id', 'id', 'unique_index', 'project_id', 'target_project_id', 'target_section_id', 'user_id'];
+const TEXT_ID_FIELDS = ['ticket_number', 'agent_id'];
+
+const isPositiveInteger = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0;
+
+export function refuseMalformedIds(sent: object): RefusedField | null {
+  for (const field of [...NUMERIC_ID_FIELDS, 'user_ids']) {
+    const value: unknown = Reflect.get(sent, field);
+    if (value === undefined) continue;
+    const isList = field === 'user_ids';
+    const ids: unknown[] = isList && Array.isArray(value) ? value : [value];
+    if (isList !== Array.isArray(value) || !ids.every(isPositiveInteger)) {
+      return buildFieldError('invalid_field', field, `${field} must be ${isList ? 'a list of positive integers' : 'a positive integer'}`);
+    }
+    if (findIdParamOutOfRange({ [field]: ids })) return buildFieldError('invalid_field', field, idOutOfRangeMessage(field));
+  }
+  for (const field of TEXT_ID_FIELDS) {
+    const value: unknown = Reflect.get(sent, field);
+    if (value !== undefined && (typeof value !== 'string' || !value.trim())) {
+      return buildFieldError('invalid_field', field, `${field} must be a non-empty string`);
+    }
+  }
+  return null;
+}
 
 function describeUnknownField(field: string, acceptedFields: readonly string[]): string {
   const suggestion = nearestKey(field, acceptedFields);

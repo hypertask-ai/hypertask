@@ -210,6 +210,7 @@ export function parseAssigneeFilter(value: string | number | undefined): Assigne
 
 export function parseUpdatedSince(value?: string | null): Date | null {
   if (!value?.trim()) return null
+  if (!namesRealCalendarDay(value)) return null
   const time = Date.parse(value.trim())
   return Number.isNaN(time) ? null : new Date(time)
 }

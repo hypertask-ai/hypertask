@@ -23,7 +23,7 @@ import {
 import { broadcastBoardChange } from "@/lib/realtime/server";
 import { getAccessibleAgentBoard } from "@/utils/controllers/agents/boardMembers";
 import { buildFieldError } from '@/lib/mcp/fieldError';
-import { readTaskWriteBody } from '@/lib/mcp/registry/task-write-body';
+import { readTaskWriteBody, refuseMalformedIds } from '@/lib/mcp/registry/task-write-body';
 
 
 interface MoveTaskBody {
@@ -141,6 +141,8 @@ export async function POST(request: NextRequest) {
 
     const read = readTaskWriteBody(body, ACCEPTED_FIELDS, {});
     if (!read.ok) return NextResponse.json(read.refused, { status: 400 });
+    const malformedId = refuseMalformedIds(body);
+    if (malformedId) return NextResponse.json(malformedId, { status: 400 });
 
     const {
       task_id,
@@ -157,14 +159,6 @@ export async function POST(request: NextRequest) {
           success: false,
           error: "target_project_id is required and must be a number",
         },
-        { status: 400 }
-      );
-    }
-
-    const outOfRange = findIdParamOutOfRange({ task_id, project_id, unique_index, target_project_id, target_section_id });
-    if (outOfRange) {
-      return NextResponse.json(
-        { success: false, error: idOutOfRangeMessage(outOfRange), code: "invalid_field" },
         { status: 400 }
       );
     }

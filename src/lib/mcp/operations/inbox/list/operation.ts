@@ -15,6 +15,7 @@ import { filterInboxRows, isFiltered, type InboxFilter } from '@/lib/mcp/operati
 import { keepAllowedSplits, normalizeInboxStructuredHasUnseen } from '@/lib/mcp/operations/inbox/list/structuredInbox'
 import { INBOX_ITEM_STATES, inboxAgentInvocationsOperation, inboxListIdsSchema } from '@/lib/mcp/registry/inbox'
 import { readQueryParams } from '@/lib/mcp/registry/list-fields'
+import { strictBooleanParam } from '@/lib/mcp/registry/list-params'
 import { getInboxTabs } from '@/utils/helperFunctions/inboxHelpers'
 
 export async function GET(request: NextRequest) {
@@ -30,9 +31,13 @@ export async function GET(request: NextRequest) {
             )
         }
         const user = ctx.user;
+        const invocationsParam = strictBooleanParam('agent_invocations').safeParse(request.nextUrl.searchParams.get('agent_invocations'))
+        if (!invocationsParam.success) {
+            return NextResponse.json(buildFieldError('invalid_field', 'agent_invocations', invocationsParam.error.issues[0].message, [true, false]), { status: 400 })
+        }
         if (request.nextUrl.searchParams.has('waiting_on')) return await getBlockers(request, ctx)
 
-        if (request.nextUrl.searchParams.get('agent_invocations') === 'true') {
+        if (invocationsParam.data) {
             if (!ctx.agentId) {
                 return NextResponse.json(
                     { success: false, error: 'agent_invocations requires an agent token' },

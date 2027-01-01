@@ -89,7 +89,7 @@ const ENTITIES = {
   TaskSkillContext: "active_skills:TaskSkill[] summary:str instructions:str scope:str",
   TaskSession: "sessionId:str taskId:int resumeCommand:str|null status:str agentId:str|null startedById:int|null createdAt:date lastSeenAt:date",
   TaskShare: "taskId:int ticketNumber:str|null isPublic:bool link:str|null shareType:str|null",
-  TaskSummary: "id:int ticketNumber:str previousTicketNumbers:str[] uniqueIndex:int title:str description:str section:str sectionId:int sectionIsDone:bool boardId:int boardTitle:str projectId:int parent_id:int parent_task:TaskReference sub_tasks:TaskReference[] status:str priority:str dueDate:str score:num assignees:TaskAssignee[] assigneeCount:int labels:LabelSummary[] labelCount:int commentCount:int agent:AgentReference waitingOnUserId:int|null blockerCommentId:int|null createdAt:date updatedAt:date permanentlyDeleteAt:date|null url:str",
+  TaskSummary: "id:int ticketNumber:str previousTicketNumbers:str[] uniqueIndex:int title:str description:str section:str sectionId:int sectionIsDone:bool boardId:int boardTitle:str projectId:int parent_id:int parent_task:TaskReference sub_tasks:TaskReference[] status:str priority:str|TaskPriority|null dueDate:str score:num assignees:TaskAssignee[] assigneeCount:int labels:LabelSummary[] labelCount:int commentCount:int agent:AgentReference waitingOnUserId:int|null blockerCommentId:int|null createdAt:date updatedAt:date permanentlyDeleteAt:date|null url:str",
   TaskTreeNode: "id:int ticketNumber:str title:str uniqueIndex:int children:TaskTreeNode[]",
   TaskWaitingOn: "id:int blockerCommentId:int|null waitingOnUserId:int|null waitingOnAgentId:str|null waitingOnSetById:int|null waitingOnSetAt:date|null",
   TaskWriterFieldValue: "fieldId:str value:str|num",
