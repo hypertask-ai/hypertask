@@ -81,23 +81,25 @@ export async function getAccessibleAttachmentKey(
       if (session) return key;
     }
 
-    const descriptions = await prisma.description.findMany({
+    const descriptionRead = prisma.description.findMany({
       where: {
         task: { project: projectAccess },
         OR: keyFragments.map((fragment) => ({ content: { contains: fragment } })),
       },
       select: { content: true },
     });
-    if (descriptions.some(({ content }) => referencesKey(content, key))) return key;
-
-    const comments = await prisma.comment.findMany({
+    const commentRead = prisma.comment.findMany({
       where: {
         task: { project: projectAccess },
         OR: keyFragments.map((fragment) => ({ text: { contains: fragment } })),
       },
       select: { text: true },
     });
-    if (comments.some(({ text }) => referencesKey(text, key))) return key;
+    const [descriptions, comments] = await Promise.all([descriptionRead, commentRead]);
+    if (
+      descriptions.some(({ content }) => referencesKey(content, key))
+      || comments.some(({ text }) => referencesKey(text, key))
+    ) return key;
   }
 
   const pages = await prisma.page.findMany({
