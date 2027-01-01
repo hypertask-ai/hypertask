@@ -68,7 +68,6 @@ export async function POST(request: NextRequest) {
 
     const unknownField = refuseUnknownFields(body, Object.keys(sessionBodySchema.shape))
     if (unknownField) return unknownField
-
     const taskId = idFor(body.task_id)
     const ticketNumber = ticketFor(body.ticket_number)
     const projectId = idFor(body.project_id)

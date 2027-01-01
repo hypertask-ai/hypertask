@@ -39,7 +39,7 @@ test("inbox routes keep accepting legacy input and match the registry responses"
   const remind_at = new Date(Date.now() + 3_600_000).toISOString();
   for (const [name, operation, input, ids] of [
     ["list", inbox.inboxListOperation, { query: "user_id=6&project_id=15" }],
-    ["archive", inbox.inboxArchiveOperation, { body: { notification_ids: ["7", 7, 8], extra: 1 } }, [7, 8]],
+    ["archive", inbox.inboxArchiveOperation, { body: { notification_ids: ["7", 7, 8] } }, [7, 8]],
     ["archive", inbox.inboxRemindOperation, { body: { notification_ids: [1], remind_at } }],
     ["unarchive", inbox.inboxUnarchiveOperation, { body: { notification_ids: ["7abc", ...many] } }, many],
   ]) {

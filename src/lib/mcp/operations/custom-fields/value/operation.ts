@@ -69,7 +69,6 @@ export async function POST(request: NextRequest) {
 
     const unknownField = refuseUnknownFields(body, Object.keys(customFieldValueSetOperation.requestFields.shape));
     if (unknownField) return unknownField;
-
     const parsed = customFieldValueSetOperation.restRequest.safeParse(body);
     if (!parsed.success) {
       const { message, field, code } = describeCustomFieldIssue(parsed.error, body);

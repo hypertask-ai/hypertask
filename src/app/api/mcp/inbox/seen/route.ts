@@ -62,7 +62,6 @@ export async function POST(request: NextRequest) {
 
     const unknownField = refuseUnknownFields(body, Object.keys(inboxSeenBodySchema.shape))
     if (unknownField) return unknownField
-
     const parsed = inboxSeenBodySchema.safeParse(body)
     if (!parsed.success) {
       return NextResponse.json(

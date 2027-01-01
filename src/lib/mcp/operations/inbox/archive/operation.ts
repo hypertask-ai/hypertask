@@ -50,7 +50,6 @@ export async function POST(request: NextRequest) {
 
     const unknownField = refuseUnknownFields(body, Object.keys(inboxArchiveOperation.restRequest.shape))
     if (unknownField) return unknownField
-
     const parsed = inboxArchiveOperation.restRequest.safeParse({ notification_ids: body.notification_ids, remind_at: body.remind_at })
     if (!parsed.success) {
       return NextResponse.json(

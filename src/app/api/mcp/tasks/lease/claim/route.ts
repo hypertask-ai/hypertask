@@ -81,7 +81,6 @@ export async function POST(request: NextRequest) {
 
   const unknownField = refuseUnknownFields(body, Object.keys(leaseClaimBodySchema.shape));
   if (unknownField) return unknownField;
-
   const parsed = leaseClaimBodySchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(

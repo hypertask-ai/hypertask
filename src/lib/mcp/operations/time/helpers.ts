@@ -61,7 +61,6 @@ export async function resolveMcpTimeTask(
 
   const unknownField = options.acceptedFields ? refuseUnknownFields(body, options.acceptedFields) : null;
   if (unknownField) return { ctx, task: null, body, response: unknownField };
-
   const parsed = timeTaskRestRequestSchema.safeParse(body);
   if (!parsed.success) {
     return {

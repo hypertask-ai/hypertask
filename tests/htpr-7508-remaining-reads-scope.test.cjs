@@ -63,7 +63,7 @@ for (const operation of ["custom-fields/value", "tasks/description-restore"]) {
         },
       });
       const response = await POST(new NextRequest(`https://app.hypertask.ai/api/mcp/${operation}`, {
-        method: "POST", body: JSON.stringify({ task_id: taskId, version_id: 1, field_id: "size", value: 5 }),
+        method: "POST", body: JSON.stringify({ task_id: taskId, ...(operation === "custom-fields/value" ? { field_id: "size", value: 5 } : { version_id: 1 }) }),
       }));
       assert.equal(response.status, status);
       const body = await response.json();

@@ -151,7 +151,7 @@ function fieldHarness(overrides = {}) {
       },
     },
     "@/lib/mcp/registry/custom-fields": {
-      customFieldValueSetOperation: { restRequest: { safeParse: (data) => ({ success: true, data }) } },
+      customFieldValueSetOperation: { requestFields: { shape: { task_id: {}, field_id: {}, field_name: {}, value: {} } }, restRequest: { safeParse: (data) => ({ success: true, data }) } },
       describeCustomFieldIssue: () => ({}),
     },
   });
