@@ -220,6 +220,7 @@ export async function persistComment(
             ? { updatedByUserIds: { push: creatorIdNum } }
             : {}),
         },
+        select: { id: true },
       });
     }
     const resolvedDirectReplyUserId =
@@ -266,6 +267,7 @@ export async function persistComment(
           returnedFromReminders: awakenedReminders.count > 0,
           ...(agentId ? { fromAgentId: agentId } : {}),
         },
+        select: { id: true },
       });
     }
     let actorDisplayName = currentUser.displayName?.trim() || "";
@@ -402,6 +404,7 @@ export async function persistComment(
           ),
           commentBoardWebhookDeliveryIds: boardWebhookDeliveryIds,
         },
+        select: { id: true },
       });
     }
     return {
