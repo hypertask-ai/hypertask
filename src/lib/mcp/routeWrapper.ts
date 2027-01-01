@@ -93,6 +93,16 @@ function withBearerChallenge<T>(result: T, request: NextRequest): T {
   return result
 }
 
+function withPrivateCacheDefault<T>(result: T): T {
+  if (!(result instanceof Response) || result.headers.has('Cache-Control')) return result
+  try {
+    result.headers.set('Cache-Control', 'private, no-store')
+  } catch (error) {
+    console.warn('[mcpRouteWrapper] Could not set the Cache-Control header', error instanceof Error ? error.message : String(error))
+  }
+  return result
+}
+
 const reportedServerFaults = new WeakSet<Request>()
 
 export function reportServerFault(request: Request, error: unknown): void {
@@ -110,7 +120,7 @@ export function reportServerFault(request: Request, error: unknown): void {
 export function wrapMcpRoute<Args extends unknown[], Result>(
   legacy: (request: NextRequest, ...args: Args) => Promise<Result>,
 ): (request: NextRequest, ...args: Args) => Promise<Result | NextResponse> {
-  return async (request, ...args) => attachRequestId(request, await withAgentScopeRequest(request, async () => {
+  return async (request, ...args) => attachRequestId(request, withPrivateCacheDefault(await withAgentScopeRequest(request, async () => {
     const started = performance.now()
     const operationContext = getMcpOperationContext(request)
     const nulInput = rejectNulQuery(request) ?? (mayCarryJsonBody(request) ? await rejectNulBody(request) : null)
@@ -162,7 +172,7 @@ export function wrapMcpRoute<Args extends unknown[], Result>(
       console.warn("[mcpRouteWrapper] Could not set the Server-Timing header", error instanceof Error ? error.message : String(error))
     }
     return result
-  }))
+  })))
 }
 
 export function validateMcpRouteAuth(request: NextRequest, options: ValidateMcpAuthOptions = {}) {

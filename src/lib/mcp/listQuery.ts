@@ -214,6 +214,13 @@ export function parseUpdatedSince(value?: string | null): Date | null {
   return Number.isNaN(time) ? null : new Date(time)
 }
 
+export function namesRealCalendarDay(value: string): boolean {
+  const parts = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?!\d)/.exec(value.trim())
+  if (!parts) return true
+  const [, year, month, day] = parts.map(Number)
+  return month >= 1 && month <= 12 && day >= 1 && day <= new Date(Date.UTC(year, month, 0)).getUTCDate()
+}
+
 export function parseNumericCursor(cursor?: string | null): number | null {
   if (!cursor?.trim()) return null
   const trimmed = cursor.trim()

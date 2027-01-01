@@ -75,10 +75,10 @@ async function releaseOne(row: AbandonedRow, board: BoardSpec, sections: Map<str
       data: { section: decision.toSection, sectionId: destination.id, sectionChangedAt: new Date(nowMs), updatedAt: new Date(nowMs) },
     });
     if (moved.count !== 1) return KEPT;
-    await tx.taskSectionEvent.create({ data: { taskId: fresh.id, from: fresh.section, to: decision.toSection, userId: fresh.userId } });
+    await tx.taskSectionEvent.create({ data: { taskId: fresh.id, from: fresh.section, to: decision.toSection, userId: fresh.userId }, select: { id: true } });
     await tx.assignees.deleteMany({ where: { taskId: fresh.id, agentId: { not: null } } });
     const stopped = await closeTaskAgentRuns(tx, fresh.id, fresh.userId, new Date(nowMs));
-    await tx.comment.create({ data: { taskId: fresh.id, text: noteHtml(decision.toSection, decision.pullRequestUrls), commentText: releaseNote(decision.toSection, decision.pullRequestUrls), agentDisplayName: "Hypertask" } });
+    await tx.comment.create({ data: { taskId: fresh.id, text: noteHtml(decision.toSection, decision.pullRequestUrls), commentText: releaseNote(decision.toSection, decision.pullRequestUrls), agentDisplayName: "Hypertask" }, select: { id: true } });
     return { outcome: "released" as const, deliveryIds: stopped.deliveryIds };
   }, { timeout: 20_000 });
   await publishAgentWebhookDeliveries(deliveryIds);
@@ -86,20 +86,23 @@ async function releaseOne(row: AbandonedRow, board: BoardSpec, sections: Map<str
 }
 export async function sweepAbandonedWork(options: { dryRun?: boolean } = {}) {
   const nowMs = Date.now();
-  const [sectionRows, runnerRows] = await Promise.all([
+  const [sectionRows, runnerRows, snapshots] = await Promise.all([
     prisma.$queryRaw<Array<{ id: SectionId; projectId: ProjectId; title: string }>>`SELECT id, "projectId", "section_title" AS title FROM "Section" WHERE "projectId" IN (15, 4060) AND deleted = false`,
     prisma.$queryRaw<Array<{ n: number }>>`SELECT COUNT(*)::int AS n FROM (
       SELECT a.id FROM "Agent" a WHERE a."revokedAt" IS NULL AND a."archivedAt" IS NULL AND a."heartbeatAt" >= now() - interval '45 minutes'
       UNION SELECT r."agentId" FROM "AgentRun" r WHERE r."agentId" IS NOT NULL AND r."lastActivityAt" >= now() - interval '45 minutes'
       UNION SELECT c."agentId" FROM "Comment" c WHERE c."agentId" IS NOT NULL AND c."createdAt" >= now() - interval '45 minutes'
     ) live`,
+    Promise.all(BOARDS.map(async (board) => ({
+      board,
+      raw: await prisma.$queryRaw<Raw[]>(snapshotSql(Prisma.sql`t."projectId" = ${board.projectId} AND t.status = 'Normal' AND t.section = 'In Progress'`)),
+    }))),
   ]);
   const sections = new Map(sectionRows.map((row) => [`${row.projectId}:${row.title}`, row]));
   const liveRunners = runnerRows[0]?.n ?? 0;
   const boards = [];
   const touched = new Set<TaskId>();
-  for (const board of BOARDS) {
-    const raw = await prisma.$queryRaw<Raw[]>(snapshotSql(Prisma.sql`t."projectId" = ${board.projectId} AND t.status = 'Normal' AND t.section = 'In Progress'`));
+  for (const { board, raw } of snapshots) {
     const rows = raw.map(toRow);
     const plan = planBoard(rows, nowMs, board);
     const result = {
@@ -125,7 +128,7 @@ export async function sweepAbandonedWork(options: { dryRun?: boolean } = {}) {
     const oldest = rows.filter((row) => !releasedIds.has(row.id)).sort((left, right) => Date.parse(left.sectionChangedAt ?? left.createdAt) - Date.parse(right.sectionChangedAt ?? right.createdAt))[0];
     if (!options.dryRun && oldest && shouldPostCapacityWarning(remaining, liveRunners, Number(raw[0]?.recentAlerts ?? 0))) {
       const plain = capacityWarning(board.projectId, remaining, liveRunners);
-      await prisma.comment.create({ data: { taskId: oldest.id, text: "", commentText: plain, agentDisplayName: "Hypertask", activity: { type: "AiFeedbackLog", data: { text: plain } } } });
+      await prisma.comment.create({ data: { taskId: oldest.id, text: "", commentText: plain, agentDisplayName: "Hypertask", activity: { type: "AiFeedbackLog", data: { text: plain } } }, select: { id: true } });
       result.capacityWarning = true;
       touched.add(oldest.id);
     }

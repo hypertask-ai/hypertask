@@ -38,6 +38,7 @@ export async function adoptGithubInstallation(input: {
         await tx.githubInstallation.update({
           where: { id: installation.id },
           data: { ...persistedIdentity, installedByUserId: userId, revokedAt: null },
+          select: { id: true },
         });
         return;
       }
@@ -49,6 +50,7 @@ export async function adoptGithubInstallation(input: {
           accountLogin: "",
           installedByUserId: userId,
         },
+        select: { id: true },
       });
     });
     return "connected";

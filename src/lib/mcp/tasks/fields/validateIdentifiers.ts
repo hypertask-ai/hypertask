@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ESTIMATE_ALLOWED_VALUES, PRIORITY_ALLOWED_VALUES, parsePriorityIndex } from "@/lib/mcp/tasks/validators";
 import { buildFieldError } from "@/lib/mcp/fieldError";
+import { namesRealCalendarDay } from "@/lib/mcp/listQuery";
 import { VALID_STATUSES, type UpdateTaskBody } from './types';
 import type { validateTaskUpdateFields } from './validateFields';
 
@@ -21,7 +22,7 @@ export function validateTaskUpdateIdentifiers(requestBody: UpdateTaskBody, dryRu
             );
         }
         const parsedDate = new Date(requestBody.due_date.trim());
-        if (isNaN(parsedDate.getTime())) {
+        if (isNaN(parsedDate.getTime()) || !namesRealCalendarDay(requestBody.due_date)) {
             return NextResponse.json(
                 {
                     ...buildFieldError(

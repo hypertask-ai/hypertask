@@ -5,6 +5,7 @@ import { buildFieldError } from '@/lib/mcp/fieldError'
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { readJsonBody } from '@/lib/mcp/readJsonBody'
+import { readTaskWriteBody } from '@/lib/mcp/registry/task-write-body'
 import {
   validateMcpRouteAuth,
   checkMcpRouteRateLimit,
@@ -26,6 +27,8 @@ type PutAwayBody = {
   project_id?: unknown
 }
 
+const ACCEPTED_FIELDS: readonly (keyof PutAwayBody)[] = ['task_id', 'id', 'ticket_number', 'unique_index', 'project_id']
+
 const WRITES = {
   archive: archiveTaskAsSession,
   delete: trashTaskAsSession,
@@ -46,7 +49,9 @@ export async function putAwayTask(request: NextRequest, kind: PutAwayKind) {
 
     const parsed = await readJsonBody<PutAwayBody>(request)
     if (!parsed.ok) return parsed.response
-    const body = parsed.body
+    const read = readTaskWriteBody(parsed.body, ACCEPTED_FIELDS, {})
+    if (!read.ok) return NextResponse.json(read.refused, { status: 400 })
+    const { body } = read
 
     const taskId = positiveInteger(body.task_id ?? body.id)
     const uniqueIndex = positiveInteger(body.unique_index)
