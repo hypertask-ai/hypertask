@@ -70,7 +70,7 @@ test("authenticated tours POST updates the user's tours and returns the saved da
     success: true, tours: { shortcuts: otherTour, _hasSeenAnyTour: true, project: tour },
   });
   assert.deepEqual(h.calls.reads, [{ where: { userId: 42 }, select: { productTours: true } }]);
-  assert.deepEqual(h.calls.writes, [{ where: { userId: 42 }, data: { productTours: response.body.tours } }]);
+  assert.deepEqual(h.calls.writes, [{ where: { userId: 42 }, data: { productTours: response.body.tours }, select: { id: true } }]);
   assertLogged(h, 200);
 });
 
