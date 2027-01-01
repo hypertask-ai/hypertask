@@ -37,7 +37,7 @@ export const GET = wrapMcpRoute(async (request: NextRequest) => {
       actingUserId: ctx.user.id,
       actingAgentId: ctx.agentId,
       teamScope: ctx.teamScope,
-      rangeKey: parsed.data.range,
+      rangeKey: parsed.data.range ?? null,
     })
 
     if (!report) {

@@ -69,7 +69,7 @@ test("label and section requests keep working as before", async () => {
   assert.deepEqual(label.writes, [{ value: "x".repeat(100), projectId: 15 }]);
   assert.deepEqual(registry.labelsCreateOperation.response.parse(label.body), label.body);
 
-  for (const [query, visibility] of [["", true], ["include_hidden=1", true], ["include_hidden=true", undefined]]) {
+  for (const [query, visibility] of [["", true], ["include_hidden=false", true], ["include_hidden=true", undefined]]) {
     const sections = await call("sections", "GET", { query });
     assert.equal(sections.status, 200);
     assert.equal(sections.reads[0].visibility, visibility, query);

@@ -3,6 +3,7 @@ import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpR
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
+import { refuseUnknownFields } from '@/lib/mcp/registry/task-write-body';
 import prisma from '@/lib/prisma';
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes';
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask';
@@ -77,6 +78,9 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
+
+  const unknownField = refuseUnknownFields(body, Object.keys(leaseClaimBodySchema.shape));
+  if (unknownField) return unknownField;
 
   const parsed = leaseClaimBodySchema.safeParse(body);
   if (!parsed.success) {

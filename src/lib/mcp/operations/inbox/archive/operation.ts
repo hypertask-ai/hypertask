@@ -5,6 +5,7 @@ import { notificationBoardAccessWhere } from "@/utils/controllers/notifications/
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
+import { refuseUnknownFields } from '@/lib/mcp/registry/task-write-body'
 import prisma from '@/lib/prisma'
 import { broadcastInboxChange } from '@/lib/realtime/server'
 import { withTaskReminderLock } from '@/lib/taskCardActions/writeLocks'
@@ -46,6 +47,9 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       )
     }
+
+    const unknownField = refuseUnknownFields(body, Object.keys(inboxArchiveOperation.restRequest.shape))
+    if (unknownField) return unknownField
 
     const parsed = inboxArchiveOperation.restRequest.safeParse({ notification_ids: body.notification_ids, remind_at: body.remind_at })
     if (!parsed.success) {

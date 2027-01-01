@@ -277,6 +277,7 @@ function respond(
   const headers: Record<string, string> = {
     ...CORS_HEADERS,
     'MCP-Protocol-Version': protocolVersion,
+    'Cache-Control': 'private, no-store',
   }
   if (status === 202) {
     return new Response(null, { status, headers })
@@ -288,7 +289,6 @@ function respond(
       headers: {
         ...headers,
         'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
       },
     })
   }

@@ -12,9 +12,11 @@ import {
 import type { AgentId, UserId } from "@/lib/ids";
 import { findIdParamOutOfRange, idOutOfRangeMessage } from "@/lib/mcp/listParams";
 import { setTaskTracking, type TaskTrackingAction } from "@/lib/tasks/taskTracking";
+import { refuseUnknownFields } from "@/lib/mcp/registry/task-write-body";
 import prisma from "@/lib/prisma";
 
 const ACTIONS = ["follow", "unfollow", "star", "unstar", "remind", "read"] as const;
+const ACCEPTED_FIELDS = ["action", "taskId", "remindAt"];
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -34,6 +36,8 @@ export async function POST(request: NextRequest) {
         const roleRefusal = await requireAgentWriteRole(ctx);
         if (roleRefusal) return roleRefusal;
       }
+      const unknownField = refuseUnknownFields(body, ACCEPTED_FIELDS);
+      if (unknownField) return unknownField;
       if (
         !body ||
         Array.isArray(body) ||

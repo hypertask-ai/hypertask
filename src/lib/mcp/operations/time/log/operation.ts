@@ -8,7 +8,7 @@ import { resolveMcpTimeTask } from "@/lib/mcp/operations/time/helpers";
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
-  const resolved = await resolveMcpTimeTask(request);
+  const resolved = await resolveMcpTimeTask(request, { acceptedFields: Object.keys(timeOperations.log.restRequest.shape) });
   if (resolved.response) return resolved.response;
   const roleRefusal = await requireAgentWriteRole(resolved.ctx);
   if (roleRefusal) return roleRefusal;

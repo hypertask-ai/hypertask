@@ -6,6 +6,7 @@ import { CustomFieldType } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
 
+import { refuseUnknownFields } from "@/lib/mcp/registry/task-write-body";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { validateProjectAccess } from "@/lib/mcp/tasks/services";
@@ -65,6 +66,9 @@ export async function POST(request: NextRequest) {
         "invalid_type"
       );
     }
+
+    const unknownField = refuseUnknownFields(body, Object.keys(customFieldValueSetOperation.requestFields.shape));
+    if (unknownField) return unknownField;
 
     const parsed = customFieldValueSetOperation.restRequest.safeParse(body);
     if (!parsed.success) {

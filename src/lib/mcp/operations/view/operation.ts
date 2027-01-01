@@ -15,6 +15,7 @@ import { getViewUrl } from '@/utils/controllers/projects/views/viewsHelperAPIfun
 import { sanitizeBoardFilters, projectVisibleViewRelations } from '@/utils/helperFunctions/Views/BoardFilterSanitizer'
 import { isViewCallerError, plainViewError, viewInputRefusal, viewListRefusal, viewMutationRefusal } from '@/lib/mcp/views/viewRefusal'
 import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
+import { refuseLooseBooleans } from '@/lib/mcp/readListQuery'
 import { readQueryParams } from '@/lib/mcp/registry/list-fields'
 import { viewsCreateOperation, viewsListOperation, type CreateViewResponse, type CreateViewRestBody, type ListViewsResponse } from '@/lib/mcp/registry/views'
 
@@ -68,6 +69,8 @@ export async function GET(request: NextRequest) {
     const query = viewsListOperation.restRequest.safeParse(readQueryParams(viewsListOperation.restRequest, searchParams))
     if (!query.success) return viewListRefusal(query.error)
     const { projectId, visibility, limit, offset, sort_by: sortBy, sort_order: sortOrder } = query.data
+    const looseBoolean = refuseLooseBooleans(searchParams, ['include_settings'])
+    if (looseBoolean) return looseBoolean
     const includeSettings = searchParams.get('include_settings') === 'true'
 
     const orderBy: any =
