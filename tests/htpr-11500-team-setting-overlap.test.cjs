@@ -71,10 +71,10 @@ test("member removal writes its receipt and audit entry together", async () => {
 test("label create and rename overlap their checks, then their receipt and audit", async () => {
   const created = await apply(create);
   assert.deepEqual([created.error, created.waves], [null, ["board duplicate", "create", "audit receipt"]]);
-  assert.deepEqual(created.calls.find(([name]) => name === "create")[1], { data: { projectId: 1, value: "Bug" } });
+  assert.deepEqual(created.calls.find(([name]) => name === "create")[1], { data: { projectId: 1, value: "Bug" }, select: { id: true } });
   const renamed = await apply(rename);
   assert.deepEqual([renamed.error, renamed.waves], [null, ["duplicate target", "update", "audit receipt"]]);
-  assert.deepEqual(renamed.calls.find(([name]) => name === "update")[1], { where: { id: "l1" }, data: { value: "Defect" } });
+  assert.deepEqual(renamed.calls.find(([name]) => name === "update")[1], { where: { id: "l1" }, data: { value: "Defect" }, select: { id: true } });
 });
 
 test("undoing a new label skips the duplicate check and still refuses a label in use", async () => {
