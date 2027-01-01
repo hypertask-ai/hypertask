@@ -12,7 +12,7 @@ const spec = require("../src/generated/openapi.json");
 
 const OPS = "src/lib/mcp/operations";
 const ORIGIN = "https://app.hypertask.ai";
-const reply = async (response) => ({ status: response.status, body: await response.json() });
+const reply = async (response) => ({ status: response.status, body: typeof response.json === "function" ? await response.json() : response.body });
 
 function writeRoute(path) {
   const touched = [];
