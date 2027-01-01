@@ -57,9 +57,15 @@ export async function getTaskWithNestedSubtasks(taskId: number, visited = new Se
 
 async function getProjectData(projectId: number, currentProjectId: number, sectionId: number) {
   const [newProject, currentProject, section] = await Promise.all([
-    prisma.project.findUnique({ where: { id: projectId } }),
+    prisma.project.findUnique({
+      where: { id: projectId },
+      select: { name: true, title: true, status: true, uniqueIdentifier: true, teamId: true },
+    }),
     prisma.project.findUnique({ where: { id: currentProjectId }, select: { teamId: true } }),
-    prisma.section.findUnique({ where: { id: sectionId } }),
+    prisma.section.findUnique({
+      where: { id: sectionId },
+      select: { projectId: true, section_title: true },
+    }),
   ]);
   return { newProject, currentProject, section };
 }
@@ -523,7 +529,7 @@ export async function moveTaskToDifferentBoard(
   }
 
   const currentProjectId = taskToMove.projectId;
-  const [projectDataResult, canWriteTargetResult] = await Promise.allSettled([
+  const [projectDataResult, canWriteTargetResult, parentAlreadyInTargetResult] = await Promise.allSettled([
     (async () => getProjectData(targetProjectId, currentProjectId, targetSectionId))(),
     (async () => prisma.project.findFirst({
       where: {
@@ -532,6 +538,16 @@ export async function moveTaskToDifferentBoard(
       },
       select: { id: true },
     }))(),
+    (async () => taskToMove.parentTaskId && targetProjectId !== currentProjectId
+      ? prisma.task.findFirst({
+          where: {
+            id: taskToMove.parentTaskId,
+            projectId: targetProjectId,
+            status: { not: "Deleted" as const },
+          },
+          select: { id: true },
+        })
+      : null)(),
   ]);
   if (projectDataResult.status === "rejected") throw projectDataResult.reason;
   const { newProject, currentProject, section } = projectDataResult.value;
@@ -586,16 +602,8 @@ export async function moveTaskToDifferentBoard(
     };
   }
 
-  const parentAlreadyInTarget = taskToMove.parentTaskId
-    ? await prisma.task.findFirst({
-        where: {
-          id: taskToMove.parentTaskId,
-          projectId: targetProjectId,
-          status: { not: "Deleted" as const },
-        },
-        select: { id: true },
-      })
-    : null;
+  if (parentAlreadyInTargetResult.status === "rejected") throw parentAlreadyInTargetResult.reason;
+  const parentAlreadyInTarget = parentAlreadyInTargetResult.value;
 
   const movedTaskIds: number[] = [];
   let updatedTask: any;
