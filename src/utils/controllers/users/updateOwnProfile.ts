@@ -113,6 +113,7 @@ export async function updateOwnProfile(
         nameSet: displayName !== undefined,
         displayName: existingUser.displayName ?? displayName ?? "",
       },
+      select: { id: true },
     });
 
     return tx.user.update({

@@ -129,8 +129,8 @@ function receiptRow(proposal: SettingProposal, operation: TeamOperation) {
 
 function recordTeamOperation(tx: Prisma.TransactionClient, proposal: SettingProposal, teamId: TeamId, operation: TeamOperation, from: SettingValue, to: SettingValue) {
   return Promise.all([
-    tx.aiSettingOperation.create({ data: receiptRow(proposal, operation) }),
-    tx.logs.create({ data: auditRow(proposal, teamId, operation, from, to) }),
+    tx.aiSettingOperation.create({ data: receiptRow(proposal, operation), select: { id: true } }),
+    tx.logs.create({ data: auditRow(proposal, teamId, operation, from, to), select: { id: true } }),
   ]);
 }
 
@@ -174,12 +174,12 @@ export async function applyTeamSettingChange(proposal: SettingProposal & { chang
       throw new Error("A label with that name already exists on this board.");
     }
     if (!label) {
-      await tx.label.create({ data: { projectId: boardId, value: String(to) } });
+      await tx.label.create({ data: { projectId: boardId, value: String(to) }, select: { id: true } });
     } else if (to === NO_LABEL) {
       const removed = await tx.label.deleteMany({ where: { id: label.id, task: { none: {} }, aiClassifications: { none: {} } } });
       if (removed.count !== 1) throw new Error("This label is now on tickets. Remove it manually from the board.");
     } else {
-      await tx.label.update({ where: { id: label.id }, data: { value: String(to) } });
+      await tx.label.update({ where: { id: label.id }, data: { value: String(to) }, select: { id: true } });
     }
     await recordTeamOperation(tx, proposal, team.id as TeamId, operation, from, to);
     return boardId;

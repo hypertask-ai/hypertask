@@ -466,7 +466,6 @@ const route = taskWriteRoute({
               updatedView
             );
             await prisma.user_Project_View.update({
-              relationLoadStrategy: "join",
               where: {
                 id: user_project_view.id,
               },
@@ -476,10 +475,7 @@ const route = taskWriteRoute({
                   ? { appliedViewId: resolvedAppliedViewId }
                   : {}),
               },
-              include: {
-                unsavedView: true,
-                appliedView: true,
-              },
+              select: { id: true },
             });
           }
           else if (shouldDeleteUnsaved && user_project_view.unsavedViewId) {
@@ -494,6 +490,7 @@ const route = taskWriteRoute({
                   unsavedViewId: null,
                   appliedViewId: resolvedAppliedViewId,
                 },
+                select: { id: true },
               });
             }
             const deletedView = await prisma.view.delete({

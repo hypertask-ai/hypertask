@@ -35,6 +35,7 @@ export async function resetUserProjectViewState(
       unsavedViewId: null,
     },
     update: {},
+    select: { id: true },
   });
   const [existing] = await tx.$queryRaw<
     Array<{ unsavedViewId: string | null }>
@@ -49,6 +50,7 @@ export async function resetUserProjectViewState(
       unsavedViewId: null,
       ...(mode === "ResetToDefault" ? { appliedViewId: null } : {}),
     },
+    select: { id: true },
   });
 
   if (existing?.unsavedViewId) {
@@ -91,6 +93,7 @@ export async function runSerializableViewReset(
             where: { projectId },
             create: { projectId },
             update: {},
+            select: { id: true },
           });
           await resetUserProjectViewState(tx, projectView.id, userId, mode);
         },

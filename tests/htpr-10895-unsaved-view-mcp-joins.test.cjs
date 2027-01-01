@@ -127,7 +127,7 @@ function unsavedViewHarness(options) {
   return { h, started, save };
 }
 
-for (const [unsaved, viewWrite] of [[false, "view-create"], [true, "view-update"]]) {
+for (const [unsaved, viewWrite, stateStrategy] of [[false, "view-create", "join"], [true, "view-update", undefined]]) {
   test(`unsaved view overlaps its lookups and joins relations through ${viewWrite}`, async () => {
     const { h, started, save } = unsavedViewHarness({ unsaved });
     const response = await save("view");
@@ -140,7 +140,7 @@ for (const [unsaved, viewWrite] of [[false, "view-create"], [true, "view-update"
     assert.equal(query(h.writes, "container-upsert").relationLoadStrategy, "join");
     assert.ok(query(h.writes, viewWrite));
     const stateUpdate = query(h.writes, "state-update");
-    assert.equal(stateUpdate.relationLoadStrategy, "join");
+    assert.equal(stateUpdate.relationLoadStrategy, stateStrategy);
     assert.equal(stateUpdate.data.appliedViewId, "view");
   });
 }

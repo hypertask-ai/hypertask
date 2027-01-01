@@ -74,6 +74,7 @@ async function changeLink(request: NextRequest, { params }: RouteContext, remove
           await tx.page.update({
             where: { id: page.id },
             data: { taskId: nextLink?.taskId ?? null },
+            select: { id: true },
           })
         }
       } else {
@@ -94,6 +95,7 @@ async function changeLink(request: NextRequest, { params }: RouteContext, remove
           where: { pageId_taskId: { pageId: page.id, taskId } },
           create: { pageId: page.id, taskId, createdById: userId },
           update: { removedAt: null },
+          select: { id: true },
         })
       }
       return null
