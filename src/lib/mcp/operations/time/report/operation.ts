@@ -37,8 +37,14 @@ export async function GET(request: NextRequest) {
   const filterUserId = query.user === "me" ? ctx.user.id : query.user;
 
   if (query.board !== undefined) {
-    const { error } = await validateProjectAccess(query.board as ProjectId, ctx.user.id as UserId, ctx.agentId as AgentId | null, ctx.teamScope);
-    if (error?.status === 403) {
+    const { error } = await validateProjectAccess(
+      query.board as ProjectId,
+      ctx.user.id as UserId,
+      ctx.agentId as AgentId | null,
+      ctx.teamScope,
+      { refuseArchivedBoard: true },
+    );
+    if (error && error.status !== 400) {
       return NextResponse.json(buildFieldError("forbidden", "board", "Project not found or access denied"), { status: 403 });
     }
   }

@@ -12,6 +12,7 @@ import { generalConfig } from '@/lib/configs/general.config'
 import { getBlockers } from '@/lib/mcp/operations/inbox/list/blockers'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { filterInboxRows, isFiltered, type InboxFilter } from '@/lib/mcp/operations/inbox/list/filters'
+import { keepAllowedSplits, normalizeInboxStructuredHasUnseen } from '@/lib/mcp/operations/inbox/list/structuredInbox'
 import { INBOX_ITEM_STATES, inboxAgentInvocationsOperation, inboxListIdsSchema } from '@/lib/mcp/registry/inbox'
 import { readQueryParams } from '@/lib/mcp/registry/list-fields'
 import { getInboxTabs } from '@/utils/helperFunctions/inboxHelpers'
@@ -132,16 +133,18 @@ export async function GET(request: NextRequest) {
                 )
             }
 
-            const splitsNoImportant = 'splitsNoImportant' in json ? json.splitsNoImportant : []
+            const savedSplits = 'splitsNoImportant' in json ? json.splitsNoImportant : []
+            const splitsNoImportant = await keepAllowedSplits(savedSplits, ctx)
+            const hidesSplits = splitsNoImportant.length < savedSplits.length
             const showImportantSplit = 'showImportantSplit' in json ? json.showImportantSplit : false
             const userRows = filterInboxRows(json.notifications, filter)
             const agentRows = filterInboxRows(agentInbox.notifications, filter)
             for (const notification of [...userRows, ...agentRows]) recordAgentBoardScopeMiss(notification.projectId, "read");
             return NextResponse.json({
                 success: true,
-                user_structured_data: filtered ? getInboxTabs(userRows, splitsNoImportant, showImportantSplit) : json.structuredData,
+                user_structured_data: normalizeInboxStructuredHasUnseen(filtered || hidesSplits ? getInboxTabs(userRows, splitsNoImportant, showImportantSplit) : json.structuredData, userRows),
                 user_notifications: userRows,
-                agent_structured_data: filtered ? getInboxTabs(agentRows) : agentInbox.structuredData,
+                agent_structured_data: normalizeInboxStructuredHasUnseen(filtered ? getInboxTabs(agentRows) : agentInbox.structuredData, agentRows),
                 agent_notifications: agentRows,
                 user_splits_no_important: splitsNoImportant,
                 user_show_important_split: showImportantSplit,
@@ -163,7 +166,7 @@ export async function GET(request: NextRequest) {
 
         return NextResponse.json({
             success: true,
-            structuredData: filtered ? getInboxTabs(rows, splitsNoImportant, showImportantSplit) : json.structuredData,
+            structuredData: normalizeInboxStructuredHasUnseen(filtered ? getInboxTabs(rows, splitsNoImportant, showImportantSplit) : json.structuredData, rows),
             user_notifications: rows,
             splitsNoImportant,
             showImportantSplit,

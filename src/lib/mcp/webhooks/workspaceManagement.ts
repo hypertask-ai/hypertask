@@ -464,10 +464,13 @@ export async function createWorkspaceWebhook(input: {
 }
 
 async function ownedSubscription(userId: UserId, teamId: TeamId, id: string) {
-  await assertWorkspaceWebhookOwner(userId, teamId)
-  const subscription = await prisma.webhookSubscription.findFirst({
-    where: { id, ...teamSubscriptionWhere(teamId) },
-  })
+  const [, subscription] = await Promise.all([
+    assertWorkspaceWebhookOwner(userId, teamId),
+    prisma.webhookSubscription.findFirst({
+      where: { id, ...teamSubscriptionWhere(teamId) },
+      select: { id: true, active: true, projectId: true },
+    }),
+  ])
   if (!subscription) {
     throw new WorkspaceWebhookError('Endpoint not found', 404)
   }
@@ -491,6 +494,7 @@ export async function setWorkspaceWebhookActive(input: {
   await prisma.webhookSubscription.update({
     where: { id: subscription.id },
     data: { active: input.active },
+    select: { id: true },
   })
   return { success: true }
 }
@@ -511,6 +515,7 @@ export async function rotateWorkspaceWebhookSecret(input: {
     data: {
       secret: sealWebhookSigningKey(secret),
     },
+    select: { id: true },
   })
   return { success: true, secret, secretHint: secretHint(secret) }
 }

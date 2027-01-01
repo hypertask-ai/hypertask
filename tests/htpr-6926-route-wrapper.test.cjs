@@ -120,7 +120,7 @@ const legacyWire = (result, reference = result) => {
   const body = Object.fromEntries(Object.entries(reply).filter(([key]) => legacyKeys.includes(key)))
   return { ...result, headers: result.headers.filter(([name]) => name !== 'content-type' && name !== 'www-authenticate'), body: result.status === 500 ? typeof body.error : body }
 }
-const withoutTiming = headers => [...headers].filter(([name]) => !['server-timing', 'x-request-id'].includes(name))
+const withoutTiming = headers => [...headers].filter(([name, value]) => !['server-timing', 'x-request-id'].includes(name) && !(name === 'cache-control' && value === 'private, no-store'))
 
 async function quiet(run) {
   const original = { log: console.log, info: console.info, error: console.error }

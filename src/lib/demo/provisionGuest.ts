@@ -254,9 +254,11 @@ async function createGeneratedViews({
         visibility: "Public",
         lastUsedAt: new Date(),
       },
+      select: { id: true },
     });
     await prisma.view_Last_Used.create({
       data: { userId, viewId: view.id, lastUsedAt: new Date() },
+      select: { id: true },
     });
     return view.id;
   }));
@@ -266,6 +268,7 @@ async function createGeneratedViews({
     prisma.project_View.update({
       where: { id: projectView.id },
       data: { default_view_order: viewOrder },
+      select: { id: true },
     }),
     prisma.user_Project_View.upsert({
       where: {
@@ -277,6 +280,7 @@ async function createGeneratedViews({
         view_order: viewOrder,
       },
       update: { view_order: viewOrder },
+      select: { id: true },
     }),
   ]);
 }
@@ -307,6 +311,7 @@ async function provisionGeneratedBoard(
       status: "Accepted",
       acceptedAt: new Date(),
     },
+    select: { id: true },
   });
 
   const labelValues = new Map<string, string>();
@@ -316,15 +321,19 @@ async function provisionGeneratedBoard(
     if (value && key && !labelValues.has(key)) labelValues.set(key, value);
   }
   const createSectionsInOrder = async () => {
+    const data = board.columns.map((column, columnIndex) => ({
+      projectId: project.id,
+      section_title: column.title,
+      ranking: sectionRanking(columnIndex),
+    }));
+    const select = { id: true, section_title: true, ranking: true } as const;
+    if (data.length > 1 && Reflect.has(prisma.section, "createManyAndReturn")) {
+      const sections = await prisma.section.createManyAndReturn({ data, select });
+      return sections.sort((a, b) => a.ranking.localeCompare(b.ranking));
+    }
     const created = [];
-    for (const [columnIndex, column] of board.columns.entries()) {
-      created.push(await prisma.section.create({
-        data: {
-          projectId: project.id,
-          section_title: column.title,
-          ranking: sectionRanking(columnIndex),
-        },
-      }));
+    for (const section of data) {
+      created.push(await prisma.section.create({ data: section, select }));
     }
     return created;
   };
@@ -385,6 +394,7 @@ async function provisionGeneratedBoard(
             taskId: created.task.id,
             userId: owner.userId,
           },
+          select: { id: true },
         });
       };
 
@@ -394,6 +404,7 @@ async function provisionGeneratedBoard(
         if (!label) return;
         await prisma.taskLabel.create({
           data: { taskId: created.task.id, labelId: label.id },
+          select: { id: true },
         });
       };
       const [assigneeResult, taskLabelResult] = await Promise.allSettled([

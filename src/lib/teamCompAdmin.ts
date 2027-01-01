@@ -29,6 +29,7 @@ const teamCompSelect = {
 
 export async function searchTeamsForComp(query: string) {
   return prisma.team.findMany({
+    relationLoadStrategy: "join",
     where: { title: { contains: query, mode: "insensitive" } },
     select: teamCompSelect,
     orderBy: [{ title: "asc" }, { id: "asc" }],
@@ -41,6 +42,7 @@ export type TeamCompTarget = { teamId?: TeamId; email?: string };
 export async function findTeamForComp(target: TeamCompTarget) {
   if (target.teamId) {
     const team = await prisma.team.findUnique({
+      relationLoadStrategy: "join",
       where: { id: target.teamId },
       select: teamCompSelect,
     });
@@ -57,6 +59,7 @@ export async function findTeamForComp(target: TeamCompTarget) {
   if (userIds.length === 0) throw new TeamCompLookupError("User not found", 404);
 
   const teams = await prisma.team.findMany({
+    relationLoadStrategy: "join",
     where: {
       OR: [
         { googleAccount: { userId: { in: userIds } } },
@@ -111,10 +114,12 @@ export async function setTeamComp(
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT "id" FROM "Team" WHERE "id" = ${team.id} FOR UPDATE`;
     const current = await tx.team.findUniqueOrThrow({
+      relationLoadStrategy: "join",
       where: { id: team.id },
       select: teamCompSelect,
     });
     const updated = await tx.team.update({
+      relationLoadStrategy: "join",
       where: { id: team.id },
       data: { compedPlan, compedUntil },
       select: teamCompSelect,
@@ -128,6 +133,7 @@ export async function setTeamComp(
         status: Status.Normal,
         LoggedById: actorUserId,
       },
+      select: { id: true },
     });
     return updated;
   });
