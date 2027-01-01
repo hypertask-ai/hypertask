@@ -96,6 +96,7 @@ export async function POST(request: NextRequest) {
   await prisma.section.update({
     where: { id: section.id },
     data: { autoAssignUserId, autoAssignAgentId },
+    select: { id: true },
   });
 
   return NextResponse.json({
