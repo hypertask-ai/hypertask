@@ -89,6 +89,7 @@ export async function POST(request: NextRequest) {
       where: { projectId_userId: { projectId, userId: session.userId } },
       update: {},
       create: { projectId, userId: session.userId },
+      select: { id: true },
     });
   } else {
     await prisma.projectMute.deleteMany({
