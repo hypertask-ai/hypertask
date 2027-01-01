@@ -445,6 +445,7 @@ test("board moves preserve each previous identity in the task transaction", asyn
     where: { projectId_uniqueIndex: { projectId, uniqueIndex } },
     create: { projectId, uniqueIndex, ticketNumber, taskId: TASK_ID },
     update: { ticketNumber, taskId: TASK_ID },
+    select: { id: true },
   })));
   assert.deepEqual(calls.order, [
     "number-alias", "task-update", "number-alias", "task-update", "number-alias", "task-update",
