@@ -28,18 +28,18 @@
   font-size: var(--ticket-body-size);
 }
 
-[data-phone-ticket-text] .ProseMirror[class] :is(p, ul, ol) {
+[data-phone-ticket-text] :is(.description-container, .comment-separation-card, .ProseMirror)[class] :is(p, ul, ol) {
   font-size: var(--ticket-body-size);
 }
 
-[data-phone-ticket-text] .ProseMirror[class] code {
+[data-phone-ticket-text] :is(.description-container, .comment-separation-card, .ProseMirror)[class] code {
   font-size: var(--ticket-code-size);
 }
 
-[data-phone-ticket-text] .ProseMirror[class] h2 {
+[data-phone-ticket-text] :is(.description-container, .comment-separation-card, .ProseMirror)[class] h2 {
   font-size: var(--ticket-h2-size);
 }
 
-[data-phone-ticket-text] .ProseMirror[class] h3 {
+[data-phone-ticket-text] :is(.description-container, .comment-separation-card, .ProseMirror)[class] h3 {
   font-size: var(--ticket-h3-size);
 }
