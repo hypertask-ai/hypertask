@@ -71,7 +71,7 @@ export async function captureAnalyticsOccurrence(
         (async () => tx.logs.create({ data: {
           log: marker, LoggedById: userId, type: LogType.Signup, status: Status.Normal,
           ...(createdAt ? { createdAt } : {}),
-        } }))(),
+        }, select: { id: true } }))(),
         (async () => tx.analyticsOutbox.create({ data: {
           key, userId, event, uuid: occurrenceUuid(scope === "business" ? "business" : userId, marker),
           properties: capturedProperties as Prisma.InputJsonObject,
@@ -97,7 +97,7 @@ export async function captureAnalyticsOccurrence(
     await tx.logs.create({ data: {
       log: marker, LoggedById: userId, type: LogType.Signup, status: Status.Normal,
       ...(createdAt ? { createdAt } : {}),
-    } });
+    }, select: { id: true } });
   }, { timeout: 20000, maxWait: 1500 });
 }
 

@@ -95,6 +95,7 @@ const route = taskWriteRoute({
               viewId,
             },
           },
+          select: { id: true },
         });
         return viewWriteJson({
           viewId,
@@ -110,6 +111,7 @@ const route = taskWriteRoute({
           return viewWriteJson({ message: "Table settings are unavailable" }, 400);
         }
         const state = await prisma.user_Project_View.findFirst({
+          relationLoadStrategy: "join",
           where: { userId, project_view: { projectId } },
           select: {
             appliedViewId: true,
@@ -161,6 +163,7 @@ const route = taskWriteRoute({
           await tx.view.update({
             where: { id: viewId },
             data: { board_layout: boardLayout, lastUsedAt: new Date() },
+            select: { id: true },
           });
         });
         broadcastBoardChange(projectId, { originUserId: userId as UserId });
@@ -250,6 +253,7 @@ const route = taskWriteRoute({
             viewId: viewId,
           },
         },
+        select: { id: true },
       });
 
       const userProjectViewWrite = prisma.user_Project_View.upsert({
@@ -265,6 +269,7 @@ const route = taskWriteRoute({
             project_view_id: projectView.id,
           },
         },
+        select: { unsavedViewId: true },
       });
       const [, updatedUserProjectView] = await Promise.all([lastUsedWrite, userProjectViewWrite]);
       if (updatedUserProjectView.unsavedViewId)
