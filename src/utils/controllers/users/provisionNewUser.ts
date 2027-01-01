@@ -62,6 +62,7 @@ const provisionUser = async (db: Prisma.TransactionClient, {
       totalTeamsOwned: 0,
       lastActiveAt: new Date(),
     },
+    select: { id: true },
   });
   const signupLog = await db.logs.findFirst({
     where: { LoggedById: userId, type: LogType.Signup, log: `${email} just signed up for HyperTask` },
@@ -86,6 +87,7 @@ const provisionUser = async (db: Prisma.TransactionClient, {
       onboardingTutorialStatus: shouldSkipInteractive,
       isVerified: isVerified,
     },
+    select: { id: true },
   });
 
   await db.userPicture.upsert({
@@ -96,9 +98,10 @@ const provisionUser = async (db: Prisma.TransactionClient, {
       userId,
       displayName,
     },
+    select: { id: true },
   });
 
-  const getAllAnnouncements = await db.announcments.findMany();
+  const getAllAnnouncements = await db.announcments.findMany({ select: { id: true } });
   await db.userAnnouncement.createMany({
     data: getAllAnnouncements.map((item) => ({
       userId,
@@ -114,6 +117,7 @@ const provisionUser = async (db: Prisma.TransactionClient, {
     data: {
       UserSettingId: userSetting.id,
     },
+    select: { id: true },
   });
 
   const googleAccount = await findOrCreateGoogleAccount(db, userId, createGoogleAccount);
@@ -135,6 +139,7 @@ const provisionUser = async (db: Prisma.TransactionClient, {
     include: {
       UserSetting: true,
     },
+    relationLoadStrategy: "join",
   });
 };
 
@@ -146,7 +151,7 @@ const findOrCreateGoogleAccount = async (db: Prisma.TransactionClient, userId: n
   const existing = linked ?? (await db.googleAccount.findFirst({ where: { userId } }));
   if (!existing && !createIfMissing) return null;
   const googleAccount = existing ?? (await db.googleAccount.create({ data: { userId, stripe_customer_id: "" } }));
-  await db.user.update({ where: { id: userId }, data: { accountId: googleAccount.id } });
+  await db.user.update({ where: { id: userId }, data: { accountId: googleAccount.id }, select: { id: true } });
   return googleAccount;
 };
 
