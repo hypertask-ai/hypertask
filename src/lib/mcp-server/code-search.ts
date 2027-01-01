@@ -138,13 +138,16 @@ const DECISIVE_SCORE_RATIO = 2
 const ASKING = String.raw`^\s*(?:(?:please|how\s+(?:do|can)\s+(?:i|we)|(?:can|could|would)\s+(?:i|we|you)|i\s+(?:want|need)\s+to|help\s+me)\s+)*`
 const NOT_ABOUT_A_RECORD = String.raw`(?!.*\b(?:ticket|(?<!credit\s)card|task|issue|board|project|page|doc|document|comment|label|tag|column|section|webhook|event|view|report|decision|draft|chat|skill|file|attachment|template|token|reminder|notification)s?\b)`
 const VENDOR = String.raw`(?:slack|jira|linear|gitlab|notion|asana|trello|zapier|discord|microsoft\s+teams)`
-const API_TOKEN_REQUEST = /^(?!.*\b(?:webhook|hook|ticket|card|task|issue|comment|page|doc|document|report|agent|bot)s?\b).*\b(?:(?:api|personal|access|auth|bearer|mcp)\s+(?:access\s+)?(?:token|key)s?|(?:my|a|new)\s+(?:token|pat)s?)\b/i
+const API_TOKEN_REQUEST = new RegExp([
+  String.raw`^(?!.*\b(?:webhook|hook|ticket|card|task|issue|comment|page|doc|document|report|agent|bot)s?\b).*\b(?:(?:api|personal|access|auth|bearer|mcp)\s+(?:access\s+)?(?:token|key)s?|(?:my|a|new)\s+(?:token|pat)s?)\b`,
+  String.raw`^(?!.*\b(?:webhook|hook|ticket|card|task|issue|comment|page|doc|document|report)s?\b).*\b(?:rotat|regenerat|renew|revok|reset|refresh)(?:e|ing)?\s+(?:(?:a|an|all|the|this|that|my|our|new)\s+)*(?:(?:(?:api|personal|access|auth|bearer|mcp|agent|bot)(?:['’]?s)?\s+)+(?:token|key)|token|pat)s?\b`,
+].join('|'), 'i')
 const READ_REQUEST = new RegExp(String.raw`${ASKING}(?:show|list|find|view|fetch|display|which|what|get(?!\s+(?:notified|pinged|alerted|sign\w*|approv\w*|rid|back|me\s+(?:off|out))\b))\b(?!.*\b(?:how|set|make|change|update|mark|edit|move|add|create|delete|remove|rename|assign|share|public|save|send|publish|invite|archive|restore|configure|cancel|revoke|follow|link|pin|start|stop|log)\b)`, 'i')
 type ActionRef = readonly [tool: string, action: string]
 const UNSUPPORTED_REQUESTS: ReadonlyArray<readonly [asks: RegExp, reason: string, unlessOffered?: ActionRef]> = [
   [RESTORE_DELETED_TICKET, RESTORE_DELETED_TICKET_GUIDANCE],
   [
-    new RegExp(String.raw`${ASKING}(?:(?:change|update|upgrade|downgrade|cancel|manage|switch|edit|view|see|show|check|get|find|list|download|pay|renew|stop|make|add|remove)\s+)?(?:(?:me|my|our|the|a|an|this|that|all|current|next|latest|last|past|monthly|annual|yearly|team|workspace|company|account|hypertask)\s+)*(?:billing|subscriptions?|invoices?|payments?|credit\s+cards?)\b${NOT_ABOUT_A_RECORD}`, 'i'),
+    new RegExp(String.raw`${ASKING}(?:(?:change|update|upgrade|downgrade|cancel|manage|switch|edit|view|see|show|check|get|find|list|download|pay|renew|stop|make|add|remove)\s+)?(?:(?:me|my|our|the|a|an|this|that|all|current|next|latest|last|past|monthly|annual|yearly|team|workspace|company|account|hypertask)\s+)*(?:billing|subscriptions?|invoices?|payments?|credit\s+cards?)\b${NOT_ABOUT_A_RECORD}|^${NOT_ABOUT_A_RECORD}.*\bcredit\s+cards?\b`, 'i'),
     'No tool reads or changes billing, plans, invoices or payments. A person can manage them in the app under Settings, Billing.',
   ],
   [
@@ -152,8 +155,8 @@ const UNSUPPORTED_REQUESTS: ReadonlyArray<readonly [asks: RegExp, reason: string
     'No tool sends email. To write to people on a board, add a comment to the ticket with hypertask_comments add.',
   ],
   [
-    new RegExp(String.raw`${ASKING}(?:export\b.*\b(?:csv|excel|xlsx|spreadsheet)|download\b.*\b(?:as|to|into)\s+(?:an?\s+)?(?:csv|excel|xlsx|spreadsheet)|csv\s+export)\b`, 'i'),
-    'No tool exports to CSV or a spreadsheet. Read the rows with hypertask_tasks list and build the file from them.',
+    new RegExp(String.raw`${ASKING}(?:export\b.*\b(?:csv|excel|xlsx|spreadsheet|pdf)|download\b.*\b(?:as|to|into)\s+(?:an?\s+)?(?:csv|excel|xlsx|spreadsheet|pdf)|(?:csv|pdf)\s+export)\b`, 'i'),
+    'No tool exports to CSV, a spreadsheet or PDF. Read the rows with hypertask_tasks list and build the file from them.',
   ],
   [
     new RegExp(String.raw`${ASKING}(?:delete|close|erase|deactivate|cancel|remove)\s+(?:(?:my|our|this|the|entire|whole|own|user|hypertask)\s+)*accounts?\b${NOT_ABOUT_A_RECORD}`, 'i'),
@@ -197,6 +200,18 @@ const UNSUPPORTED_REQUESTS: ReadonlyArray<readonly [asks: RegExp, reason: string
   [
     new RegExp(String.raw`${ASKING}(?:merge|combine)\s+(?:[\w-]+\s+){0,4}?(?:ticket|card|task|issue)s?\b`, 'i'),
     'No tool merges tickets. Relate them with hypertask_tasks link instead.',
+  ],
+  [
+    new RegExp(String.raw`^${NOT_ABOUT_A_RECORD}.*\b(?:2fa|two[\s-]factor)\b`, 'i'),
+    'No tool changes two-factor sign-in.',
+  ],
+  [
+    new RegExp(String.raw`${ASKING}(?:(?:create|add|make|schedule|book|set\s*up|new|update|edit|move|cancel|delete|show|list|see|view|get)\s+)?(?:(?:a|an|the|my|our|new)\s+)*calendar\s+events?\b(?!.*\b(?:ticket|card|task|issue|webhook)s?\b)`, 'i'),
+    'No tool reads or changes calendar events. Set a due date on a ticket with hypertask_tasks update instead.',
+  ],
+  [
+    new RegExp(String.raw`${ASKING}(?:start|begin|create|add|plan|end|finish|complete|close)\s+(?:(?:a|an|the|this|our|my|new|next|current)\s+)*sprints?\b${NOT_ABOUT_A_RECORD}`, 'i'),
+    'No tool starts or ends a sprint. Group its tickets in a column or under a label instead.',
   ],
 ]
 

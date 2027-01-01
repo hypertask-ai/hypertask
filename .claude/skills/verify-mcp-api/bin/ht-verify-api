@@ -301,6 +301,11 @@ async function refuseMissingDryRun(base, t) {
   t("dry run on a missing ticket 404", r.status === 404, r, { code: r.json?.code ?? null });
 }
 
+async function refuseQuotedId(base, t) {
+  const r = await call(base, "POST", "/api/mcp/tasks/move", { body: { task_id: "999999999", target_project_id: 999999999 } });
+  t("quoted task id on move 400", r.status === 400, r, { code: r.json?.code ?? null });
+}
+
 async function refuseReportDate(base, t) {
   const r = await rpc(base, "tools/call", { name: "hypertask_time", arguments: { action: "report", input: { date: "2026-12-29" } } });
   const text = r.json?.result?.content?.find((item) => item.type === "text")?.text ?? "";
@@ -381,6 +386,7 @@ const drives = {
     await checkFilters(base, t);
     await checkInboxSchema(base, t);
     await refuseMissingDryRun(base, t);
+    await refuseQuotedId(base, t);
     const timing = serverTiming(tasks);
     const untimed = UNTIMED_TOKEN.test(token);
     t("server-timing on tasks list", untimed || timing.total !== undefined, tasks, {

@@ -2,10 +2,9 @@ import { refusalOf, refusalResponse, ServerError } from '@/lib/api/refusal'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { buildFieldError } from '@/lib/mcp/fieldError'
-import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { readJsonBody } from '@/lib/mcp/readJsonBody'
-import { readTaskWriteBody } from '@/lib/mcp/registry/task-write-body'
+import { readTaskWriteBody, refuseMalformedIds } from '@/lib/mcp/registry/task-write-body'
 import {
   validateMcpRouteAuth,
   checkMcpRouteRateLimit,
@@ -52,6 +51,8 @@ export async function putAwayTask(request: NextRequest, kind: PutAwayKind) {
     const read = readTaskWriteBody(parsed.body, ACCEPTED_FIELDS, {})
     if (!read.ok) return NextResponse.json(read.refused, { status: 400 })
     const { body } = read
+    const malformedId = refuseMalformedIds(body)
+    if (malformedId) return NextResponse.json(malformedId, { status: 400 })
 
     const taskId = positiveInteger(body.task_id ?? body.id)
     const uniqueIndex = positiveInteger(body.unique_index)
@@ -63,10 +64,6 @@ export async function putAwayTask(request: NextRequest, kind: PutAwayKind) {
         buildFieldError('invalid_field', 'task_id', 'Provide exactly one of task_id, ticket_number, or (project_id + unique_index)'),
         { status: 400 },
       )
-    }
-    const outOfRange = findIdParamOutOfRange({ task_id: taskId, unique_index: uniqueIndex, project_id: projectId })
-    if (outOfRange) {
-      return NextResponse.json(buildFieldError('invalid_field', outOfRange, idOutOfRangeMessage(outOfRange)), { status: 400 })
     }
 
     const task = await findTaskByIdentifier(

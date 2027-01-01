@@ -1,4 +1,4 @@
-export const WAITING_ON_ME = /^\s*(?:(?:please\s+)?(?:(?:show|list|see|view|find|get|check|what\s+are)\s+(?:me\s+)?)?my\s+blockers|blockers)[\s.?!]*$|^\s*(?:who|what|which\s+(?:people|teammates))(?:['’]?s|\s+(?:is|are))\s+(?:still\s+)?waiting\s+(?:on|for)\s+(?:me|us)\b(?!.*\bchats?\b).*$/i
+export const WAITING_ON_ME = /^\s*(?:(?:please\s+)?(?:(?:show|list|see|view|find|get|check|what\s+are)\s+(?:me\s+)?)?my\s+blockers|blockers)[\s.?!]*$|^\s*(?:who|what|which\s+(?:people|teammates))(?:['’]?s|\s+(?:is|are))\s+(?:still\s+)?(?:waiting\s+(?:on|for)|blocking)\s+(?:me|us)\b(?!.*\bchats?\b).*$/i
 export const WAITING_ON_ME_INTENT = 'show latest inbox notifications'
 const TICKET_NOUN = String.raw`(?:ticket|card|task|issue)`
 export const BARE_PRIORITY = /^\s*(?:please\s+)?(?:(?:(?:this|it)(?:['’]s|\s+is)|(?:make|mark|set|flag)(?:\s+(?:this|it))?(?:\s+(?:as|to))?)\s+)?(?:urgent|critical|p[0-4]|(?:top|high|low)\s+priority)[\s.!]*$/i

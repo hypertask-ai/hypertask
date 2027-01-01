@@ -29096,7 +29096,17 @@
             "type": "string"
           },
           "priority": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/TaskPriority"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "dueDate": {
             "type": "string"

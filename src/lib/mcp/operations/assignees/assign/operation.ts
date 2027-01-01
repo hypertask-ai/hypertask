@@ -3,7 +3,6 @@ import { agentIdSchema, userIdSchema, type UserId } from "@/lib/identity";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { taskIdentifierErrorResponse } from "@/lib/mcp/tasks/resolveTask";
-import { findIdParamOutOfRange, idOutOfRangeMessage } from "@/lib/mcp/listParams";
 import { reportMcpOperationCrash } from "@/lib/mcp/operationCrashReport";
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, withMcpRouteMutationLease as withAdoptedAgentMutationLease } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
@@ -23,7 +22,7 @@ import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server
 import { assigneeLookupStatusFilter } from "@/lib/mcp/tasks/activeTaskMutation";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
 import { isAgentOnBoard } from "@/utils/controllers/agents/boardMembers";
-import { readTaskWriteBody } from "@/lib/mcp/registry/task-write-body";
+import { readTaskWriteBody, refuseMalformedIds } from "@/lib/mcp/registry/task-write-body";
 
 
 export type McpAssigneeResponseItem = McpTaskAssignee & {
@@ -145,16 +144,11 @@ export async function POST(request: NextRequest) {
 
     const read = readTaskWriteBody(body, ACCEPTED_FIELDS, {});
     if (!read.ok) return NextResponse.json(read.refused, { status: 400 });
+    const malformedId = refuseMalformedIds(body);
+    if (malformedId) return NextResponse.json(malformedId, { status: 400 });
 
     const { task_id, ticket_number, project_id, unique_index, user_id, user_ids, mode, intent, assign_self, agent_id } =
       body;
-    const outOfRange = findIdParamOutOfRange({ task_id, project_id, unique_index, user_id, user_ids });
-    if (outOfRange) {
-      return NextResponse.json(
-        { success: false, error: idOutOfRangeMessage(outOfRange), code: "invalid_field" },
-        { status: 400 }
-      );
-    }
 
     const assignIntent = intent ?? "assign";
     if (assignIntent !== "assign" && assignIntent !== "unassign") {
