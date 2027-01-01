@@ -23,6 +23,7 @@ import {
 import { broadcastBoardChange } from "@/lib/realtime/server";
 import { getAccessibleAgentBoard } from "@/utils/controllers/agents/boardMembers";
 import { buildFieldError } from '@/lib/mcp/fieldError';
+import { readTaskWriteBody } from '@/lib/mcp/registry/task-write-body';
 
 
 interface MoveTaskBody {
@@ -33,6 +34,8 @@ interface MoveTaskBody {
   target_project_id: number;
   target_section_id?: number;
 }
+
+const ACCEPTED_FIELDS: readonly (keyof MoveTaskBody)[] = ['task_id', 'ticket_number', 'project_id', 'unique_index', 'target_project_id', 'target_section_id'];
 
 async function findTaskByIdentifier(
   user: { id: number },
@@ -135,6 +138,9 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    const read = readTaskWriteBody(body, ACCEPTED_FIELDS, {});
+    if (!read.ok) return NextResponse.json(read.refused, { status: 400 });
 
     const {
       task_id,

@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 
 import { DATABASE_INT_MAX, type TaskId } from '@/lib/ids'
 import { MAX_PAGE_LIMIT } from '@/lib/mcp-server/validations/common/pagination'
-import { parseUpdatedSince, projectRows } from '@/lib/mcp/listQuery'
+import { namesRealCalendarDay, parseUpdatedSince, projectRows } from '@/lib/mcp/listQuery'
 import { parsePositiveInt32 } from '@/lib/mcp/parseInt32Id'
 import { rejectUnknownFields } from '@/lib/mcp/rejectUnknownFields'
 
@@ -30,7 +30,7 @@ const LABEL_ID_UUID_RE =
 
 function findInvalidDateParam(params: Record<string, string | undefined>): string | null {
   for (const [name, value] of Object.entries(params)) {
-    if (value && !parseUpdatedSince(value)) return name
+    if (value && (!parseUpdatedSince(value) || !namesRealCalendarDay(value))) return name
   }
   return null
 }
