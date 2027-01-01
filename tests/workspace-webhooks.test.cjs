@@ -83,6 +83,7 @@ function loadDeniedWorkspaceService() {
           return null;
         },
       },
+      webhookSubscription: { findFirst: async () => null },
     },
     {
       get(target, property) {
