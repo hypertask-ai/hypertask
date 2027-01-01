@@ -299,6 +299,7 @@ export async function POST(request: NextRequest) {
               type: "TaskMovedToInbox",
               fromUserId: user.id,
             },
+            select: { id: true },
           });
           void broadcastInboxChange(user.id as UserId, { originUserId: user.id as UserId });
         }

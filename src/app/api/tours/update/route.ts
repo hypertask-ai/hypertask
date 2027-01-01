@@ -61,6 +61,7 @@ export async function POST(request: NextRequest) {
     await prisma.userSetting.update({
       where: { userId: userId },
       data: { productTours: updatedTours },
+      select: { id: true },
     });
 
     console.log("✅ Tour status updated", { tourId, completed, skipped });
