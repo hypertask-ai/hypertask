@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { decryptSecret } from "@/lib/crypto/byokCipher";
 import prisma from "@/lib/prisma";
@@ -28,6 +29,15 @@ const CONNECTION_CANDIDATES_PER_SWEEP = 20;
 const MAX_TASKS_PER_CALENDAR = 10_000;
 const OPERATIONS_PER_CONNECTION = 20;
 const RETRYABLE_SYNC_ERROR = "Calendar updates failed. Hypertask will retry.";
+
+const syncConnectionSelect = {
+  calendarId: true,
+  cleanupPending: true,
+  disconnectRequestedAt: true,
+  encryptedRefreshToken: true,
+  syncEnabled: true,
+  userId: true,
+} satisfies Prisma.GoogleCalendarConnectionSelect;
 
 class GoogleCalendarSyncPausedError extends Error {}
 class GoogleCalendarSweepDeadlineError extends Error {}
@@ -312,22 +322,26 @@ async function processConnection(
       };
       try {
         const [connectionResult, userResult] = await Promise.allSettled([
-          prisma.googleCalendarConnection.findUnique({ where: { userId } }),
+          prisma.googleCalendarConnection.findUnique({
+            where: { userId },
+            select: { disconnectRequestedAt: true },
+          }),
           prisma.user.findUnique({ where: { id: userId }, select: { id: true } }),
         ]);
         if (connectionResult.status === "rejected") throw connectionResult.reason;
         lease.assertOwned();
-        let connection = connectionResult.value;
-        if (!connection) return true;
+        const initialConnection = connectionResult.value;
+        if (!initialConnection) return true;
         if (userResult.status === "rejected") throw userResult.reason;
-        if (!userResult.value && !connection.disconnectRequestedAt) {
-          connection = await prisma.googleCalendarConnection.update({
+        if (!userResult.value && !initialConnection.disconnectRequestedAt) {
+          await prisma.googleCalendarConnection.update({
             where: { userId },
             data: {
               cleanupPending: true,
               disconnectRequestedAt: new Date(),
               syncEnabled: false,
             },
+            select: { userId: true },
           });
         }
         const accessToken = await getGoogleCalendarAccessTokenUnlocked(
@@ -338,10 +352,11 @@ async function processConnection(
         const refreshedConnection =
           await prisma.googleCalendarConnection.findUnique({
             where: { userId },
+            select: syncConnectionSelect,
           });
         lease.assertOwned();
         if (!refreshedConnection) return true;
-        connection = refreshedConnection;
+        let connection = refreshedConnection;
         if (!accessToken) {
           const disconnectRequestedAt = connection.disconnectRequestedAt;
           if (disconnectRequestedAt) {
@@ -375,6 +390,7 @@ async function processConnection(
                 lastSyncedAt: new Date(),
                 syncError: null,
               },
+              select: { userId: true },
             });
             return true;
           }
@@ -387,6 +403,7 @@ async function processConnection(
                 calendarId: calendar.id,
                 calendarSummary: calendar.summary,
               },
+              select: syncConnectionSelect,
             });
           } catch (error) {
             await throwAfterGoogleCalendarCleanup(
