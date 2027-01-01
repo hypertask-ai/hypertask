@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { EstimateConstants, PriorityConstants } from '@/lib/constants/constants';
 import { buildFieldError } from '@/lib/mcp/fieldError';
+import { namesRealCalendarDay } from '@/lib/mcp/listQuery';
 import { normalizeBlockHtml } from '@/lib/mcp/normalizeBlockHtml';
 import { formatRichTextInput } from '@/utils/helperFunctions/markdownToHtml';
 import { taskTitleFromBrief } from '@/lib/ai/taskWriterDuplicateGuard';
@@ -260,7 +261,7 @@ export function validateCreateTaskBody(
             };
         }
         const parsedDate = new Date(body.due_date.trim());
-        if (isNaN(parsedDate.getTime())) {
+        if (isNaN(parsedDate.getTime()) || !namesRealCalendarDay(body.due_date)) {
             return {
                 valid: false,
                 response: NextResponse.json(

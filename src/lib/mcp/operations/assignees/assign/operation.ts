@@ -23,6 +23,7 @@ import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server
 import { assigneeLookupStatusFilter } from "@/lib/mcp/tasks/activeTaskMutation";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
 import { isAgentOnBoard } from "@/utils/controllers/agents/boardMembers";
+import { readTaskWriteBody } from "@/lib/mcp/registry/task-write-body";
 
 
 export type McpAssigneeResponseItem = McpTaskAssignee & {
@@ -41,6 +42,10 @@ interface AssignBody {
   agent_id?: string;
   intent?: "assign" | "unassign";
 }
+
+const ACCEPTED_FIELDS: readonly (keyof AssignBody)[] = [
+  "task_id", "ticket_number", "project_id", "unique_index", "user_id", "user_ids", "mode", "assign_self", "agent_id", "intent",
+];
 
 interface AssignmentResult {
   assignStatus: "Assigned" | "Unassigned" | "Conflict";
@@ -137,6 +142,9 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    const read = readTaskWriteBody(body, ACCEPTED_FIELDS, {});
+    if (!read.ok) return NextResponse.json(read.refused, { status: 400 });
 
     const { task_id, ticket_number, project_id, unique_index, user_id, user_ids, mode, intent, assign_self, agent_id } =
       body;

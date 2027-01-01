@@ -3,7 +3,7 @@ import { summaryForToolName } from './config/tool-summaries'
 import { firstSentence, jsonSchemaFor } from './deferred-tools'
 import { CONSOLIDATED_TOOL_DESCRIPTIONS } from './config/consolidated-descriptions'
 import { CODE_OUTPUTS } from './code-output-keys'
-import { WAITING_ON_ME, WAITING_ON_ME_INTENT } from './search-phrases'
+import { BARE_PRIORITY, IMPORT_FROM_VENDOR, MERGE_PULL_REQUEST, RECURRING_TICKET, UNDO_TICKET_DELETE, WAITING_ON_ME, WAITING_ON_ME_INTENT } from './search-phrases'
 
 export const CODE_SEARCH_MAX_BYTES = 7600
 
@@ -77,7 +77,7 @@ const PHRASE_INTENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(?:my|our)\s+(?:display|full|user)\s*name\b/gi, 'my profile name'],
   [/\b(?:my|our)\s+(?:avatar|profile\s+(?:picture|image))\b/gi, 'my profile photo'],
   [/^.*\bon\s+my\s+plate\b.*$/i, 'list tickets'],
-  [/^\s*(?:(?:this|it)(?:['’]s|\s+is)\s+)?(?:urgent|critical|p[0-4]|(?:top|high|low)\s+priority)[\s.!]*$/i, 'update ticket priority'],
+  [BARE_PRIORITY, 'update ticket priority'],
   [/\b(?:split|break)(?:ing)?\b(?=.*\b(?:sub-?tasks?|child\s+(?:ticket|card|task|issue)s?)\b)/gi, 'create'],
   [/^\s*(?:(?:read|open|show|see|search|find|look|check)\b(?!.*\b(?:ticket|card|task|issue)s?\b).*)?\bhelp\s+(?:docs?|documentation|guides?|articles?|cent(?:er|re))\b/i, 'search help'],
   [/\bsign(?:ing)?[\s-]?off\s+on\b/gi, 'approve'],
@@ -175,7 +175,7 @@ const UNSUPPORTED_REQUESTS: ReadonlyArray<readonly [asks: RegExp, reason: string
     'No tool changes a password or sign-in email. A person can manage their own account in the app under Settings.',
   ],
   [
-    new RegExp(String.raw`${ASKING}(?:(?:set\s*up|add|create|connect|enable|configure|install|build|use)\s+)?(?:(?:a|an|the|my|our|new)\s+)*(?:(?:${VENDOR}|github)\s+(?:integration|connector|sync)s?|zapier)\b|${ASKING}(?:connect|integrate|sync)\s+(?:(?:hypertask|my|our|this|the|a|board|project|workspace|it|to|with)\s+)*${VENDOR}\b`, 'i'),
+    new RegExp(String.raw`${ASKING}(?:(?:set\s*up|add|create|connect|enable|configure|install|build|use)\s+)?(?:(?:a|an|the|my|our|new)\s+)*(?:(?:${VENDOR}|github)\s+(?:integration|connector|sync)s?|zapier)\b|${ASKING}(?:connect|integrate|sync)\s+(?:(?:hypertask|my|our|this|the|a|board|project|workspace|it|to|with)\s+)*${VENDOR}\b|${ASKING}${IMPORT_FROM_VENDOR}${VENDOR}\b`, 'i'),
     'No tool sets up third-party integrations such as Slack, Jira, Linear, GitHub or Zapier. A webhook can send board events to a URL you run.',
   ],
   [
@@ -185,6 +185,14 @@ const UNSUPPORTED_REQUESTS: ReadonlyArray<readonly [asks: RegExp, reason: string
   [
     new RegExp(String.raw`${ASKING}translat(?:e|ion)\b`, 'i'),
     'No tool translates text. Read it with hypertask_tasks get, translate it yourself, then save it with hypertask_tasks update.',
+  ],
+  [
+    new RegExp(`${ASKING}${MERGE_PULL_REQUEST}`, 'i'),
+    'No tool merges pull requests. Merge it on GitHub.',
+  ],
+  [
+    new RegExp(`${ASKING}${RECURRING_TICKET}`, 'i'),
+    'No tool makes a ticket repeat. A person can set a ticket to repeat in the app.',
   ],
   [
     new RegExp(String.raw`${ASKING}(?:merge|combine)\s+(?:[\w-]+\s+){0,4}?(?:ticket|card|task|issue)s?\b`, 'i'),
@@ -538,7 +546,8 @@ export function searchCodeCatalog(tools: readonly PortableTool[], query: string,
   if (unsupported) return { tools: [], guidance: unsupported }
   const ranked = rankTools(tools, query, limit)
   if (!ranked.length) return { tools: [], guidance: NO_MATCH_GUIDANCE }
-  const hint = WAITING_ON_ME.test(query) && ranked[0].tool.name === 'hypertask_inbox' ? [WAITING_ON_ME_GUIDANCE] : []
+  const hint = WAITING_ON_ME.test(query) && ranked[0].tool.name === 'hypertask_inbox' ? [WAITING_ON_ME_GUIDANCE]
+    : UNDO_TICKET_DELETE.test(query) ? [RESTORE_DELETED_TICKET_GUIDANCE] : []
   const shortened = [...hint, OMISSION_GUIDANCE].join(' ')
   const fits = (entries: CodeSearchTool[]) => wireBytes({ tools: entries, guidance: shortened }) <= CODE_SEARCH_MAX_BYTES
   let entries = ranked.map(toolOutline)
