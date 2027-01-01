@@ -6,7 +6,7 @@ const originalFetch = global.fetch, originalEnv = Object.fromEntries(["NODE_ENV"
 function installFetch() { global.fetch = async (url) => {
     const value = String(url); if (value.endsWith("/models")) return new Response(JSON.stringify({ data: [{ id: "test/model", pricing: { input: "0", output: "0.00005" } }, { id: "anthropic/claude-sonnet-5.5", pricing: { input: "0.000003", output: "0.000015" } }] }));
     if (!value.includes("/report?")) throw new Error(`Unexpected fetch ${value}`); gatewayState.reportCalls += 1;
-    const query = new URL(value).searchParams, isDay = query.get("start_date") === query.get("end_date"), total = isDay ? gatewayState.daySpendUsd : gatewayState.monthSpendUsd;
+    const query = new URL(value).searchParams, isDay = query.get("start_date") === query.get("end_date") && query.get("start_date") !== aiAllowancePeriod().startDate, total = isDay ? gatewayState.daySpendUsd : gatewayState.monthSpendUsd;
     const results = total === 0 && gatewayState.systemSpendUsd === 0 ? [] : [{ tag: query.get("tags"), total_cost: total }, ...(gatewayState.systemSpendUsd > 0 && !isDay ? [{ tag: "included-with-hypertask", total_cost: gatewayState.systemSpendUsd }] : [])];
     return new Response(JSON.stringify({ results }));
   }; }
