@@ -196,6 +196,7 @@ const route = taskWriteRoute({
             viewId: view.id,
           },
         },
+        select: { id: true },
       });
 
       console.log("🚀 ~ consthandler:NextApiHandler= ~ view:", view);
@@ -216,12 +217,13 @@ const route = taskWriteRoute({
             project_view_id: project_view.id,
           },
         },
+        select: { unsavedViewId: true },
       });
       const [, user_Project_View, updatedProjectView, newSlug] = await Promise.all([
         lastUsedWrite,
         userProjectViewWrite,
         setAsDefault
-          ? prisma.project_View.update({ where: { projectId }, data: { default_view_id: view.id } })
+          ? prisma.project_View.update({ where: { projectId }, data: { default_view_id: view.id }, select: { id: true } })
           : undefined,
         view.slug ? undefined : getUniqueSlug(view.project_view_id, view.title),
       ]);
@@ -243,7 +245,8 @@ const route = taskWriteRoute({
           },
           data:{
             slug: newSlug
-          }
+          },
+          select: { id: true },
         })
       }
 
