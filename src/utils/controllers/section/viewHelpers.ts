@@ -35,14 +35,28 @@ async function updateBoardViewColumns(
     })
     const needsFallback = views.some((view) => !Array.isArray(view.board_columns_view) || view.board_columns_view.length === 0)
     const fallbackColumns = needsFallback ? await boardColumnsForProject(projectId, tx) : []
-    await Promise.all(views.map(async (view) => {
+    const updates = views.map((view) => {
       const stored = Array.isArray(view.board_columns_view) && view.board_columns_view.length > 0
         ? (view.board_columns_view as unknown as ISection[])
         : fallbackColumns
-      const columns = mapColumns(stored)
+      return { id: view.id, columns: mapColumns(stored) }
+    })
+    if (updates.length > 1 && typeof tx.$executeRaw === "function") {
+      const ids = updates.map((entry) => entry.id)
+      const columnsJson = updates.map((entry) => JSON.stringify(entry.columns))
+      await tx.$executeRaw`
+        UPDATE "View" AS v
+        SET "board_columns_view" = u."board_columns_view"
+        FROM unnest(${ids}::text[], ${columnsJson}::jsonb[]) AS u("id", "board_columns_view")
+        WHERE v."id" = u."id"
+      `
+      return
+    }
+    await Promise.all(updates.map(async (entry) => {
       await tx.view.update({
-        where: { id: view.id },
-        data: { board_columns_view: columns as unknown as Prisma.InputJsonValue }
+        where: { id: entry.id },
+        data: { board_columns_view: entry.columns as unknown as Prisma.InputJsonValue },
+        select: { id: true }
       })
     }))
   }, { timeout: 20000, maxWait: 10000 })
