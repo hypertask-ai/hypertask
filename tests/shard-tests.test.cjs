@@ -203,8 +203,8 @@ test("the real suite gives every serial file one lane and no file two lanes", as
   const { discoverSupportedTests, partition, assertPartition } = await import("../.github/scripts/shard-tests.mjs");
   const { isSerialTestFile } = await import("../scripts/test-isolation.mjs");
   const files = await discoverSupportedTests();
-  const serialLanes = Number(process.env.CI_SERIAL_SHARDS || 2);
-  const lanes = partition(files, Number(process.env.CI_TEST_SHARDS || 6) + serialLanes, null, { serialLanes });
+  const serialLanes = Number(process.env.CI_SERIAL_SHARDS || 1);
+  const lanes = partition(files, Number(process.env.CI_TEST_SHARDS || 7) + serialLanes, null, { serialLanes });
   const serial = lanes.slice(-serialLanes);
   assert.ok(serial.flat().length > 0, "the suite has serial files");
   assert.ok(serial.flat().every((file) => isSerialTestFile(file)), serial.flat().join(","));

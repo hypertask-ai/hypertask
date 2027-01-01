@@ -27,7 +27,7 @@ and belongs in a separate run.
 After the guard is merged and its production deployment succeeds, read the production push
 `ci-checks` run for the merge commit: the lane `agent-board-scope` (log group
 `static gate agent-board-scope`) must pass and print `Agent scope: findings=..., new=0`
-(`.github/workflows/ci-tests.yml:465,615`, `.github/scripts/agent-scope/scope_scan.py:86-88`).
+(`.github/workflows/ci-tests.yml:460,610`, `.github/scripts/agent-scope/scope_scan.py:86-88`).
 `ci-tests` is the required summary job that needs `ci-checks`; it carries no guard step of its
 own. That is the positive control.
 

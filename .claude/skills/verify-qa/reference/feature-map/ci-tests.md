@@ -20,7 +20,7 @@ logic; only a hosted run proves scheduling.
 
 1. `RID=$(gh run list --workflow=ci-tests.yml --branch production --limit 1
    --json databaseId --jq '.[0].databaseId')` picks the newest production push.
-   A PR run carries 8 `test-shard` jobs (6 pool + 2 serial), the same on a push.
+   A PR run carries 8 `test-shard` jobs (7 pool + 1 serial), the same on a push.
    Read the count, never assume 2.
 2. `gh api repos/hypertask-ai/hypertask/actions/runs/$RID/jobs --paginate --jq
    '.jobs[]|"\(.name)\t\(.conclusion)\t\(.started_at)"'` shows
@@ -58,7 +58,7 @@ is no standalone summary shell file.
 - A new `ci-checks` lane (for example `flag-stubs`, HTPR-10106) must also join the
   `lanes` list in `tests/ci-parallel-checks.test.cjs`, or the summary test fails.
 - Docs written against an older layout cite "both shards" and a `Typecheck`
-  step that do not exist; the matrix is 8 shards (6 pool + 2 serial) on a PR and
+  step that do not exist; the matrix is 8 shards (7 pool + 1 serial) on a PR and
   on a push, and `Run independent static checks` is a single step.
 
 ### What proof to collect
