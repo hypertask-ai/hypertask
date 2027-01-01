@@ -108,6 +108,7 @@ const create = async (userId: number, title: string, teamId: string, googleAccou
             ],
           },
         },
+        select: { id: true },
       });
       const analyticsKey = await enqueueBoardCreated(tx, created.id, "manual", { userId } as SavedWorkActor);
       return { project: created, analyticsKey };
@@ -294,6 +295,7 @@ export async function updateUniqueIdentifier(teamId: string, title: string, proj
     await tx.project.update({
       where: { id: projectId },
       data: { uniqueIdentifier: candidate },
+      select: { id: true },
     });
     return candidate;
   };
