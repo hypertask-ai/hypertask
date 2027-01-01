@@ -39,6 +39,7 @@ export async function deliverManagerAlert(
     if (existing) return { sessionId: session.id, deliveryIds: [] };
     await tx.chatMessage.create({
       data: { id: messageId, sessionId: session.id, role: "human", content: text, isDelivered: false },
+      select: { id: true },
     });
     onStep?.("webhook-persist");
     const deliveryIds = await persistAgentRunTriggerWebhooks(tx, {
@@ -58,9 +59,9 @@ export async function deliverManagerAlert(
     }
     onStep?.("transaction");
     if (deliveryIds.length) {
-      await tx.chatMessage.update({ where: { id: messageId }, data: { isDelivered: true } });
+      await tx.chatMessage.update({ where: { id: messageId }, data: { isDelivered: true }, select: { id: true } });
     }
-    await tx.chatSession.update({ where: { id: session.id }, data: { updatedAt: new Date() } });
+    await tx.chatSession.update({ where: { id: session.id }, data: { updatedAt: new Date() }, select: { id: true } });
     return { sessionId: session.id, deliveryIds };
   }, { timeout: 10_000 });
   onStep?.("publish");
