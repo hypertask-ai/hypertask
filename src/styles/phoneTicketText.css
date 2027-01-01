@@ -43,3 +43,7 @@
 [data-phone-ticket-text] :is(.description-container, .comment-separation-card, .ProseMirror)[class] h3 {
   font-size: var(--ticket-h3-size);
 }
+
+[data-phone-ticket-text] #title-input {
+  font-size: var(--ticket-title-size) !important;
+}
