@@ -98,7 +98,7 @@ export async function ensureTaskWriteProbeFixture(userId: UserId): Promise<{ id:
       throw new Error(`probe board ${name} is owned by another account`)
     }
     if (project.status === 'Deleted') {
-      await tx.project.update({ where: { id: project.id }, data: { status: 'Archive' } })
+      await tx.project.update({ where: { id: project.id }, data: { status: 'Archive' }, select: { id: true } })
     } else if (project.status !== 'Archive') {
       throw new Error(`board ${name} exists as a live board and is not the reserved fixture`)
     }
@@ -113,6 +113,7 @@ export async function ensureTaskWriteProbeFixture(userId: UserId): Promise<{ id:
         await tx.task.update({
           where: { id: existing.id },
           data: { status: 'Archive', archivedAt: new Date(), deletedAt: null, permanentlyDeleteAt: null },
+          select: { id: true },
         })
       } else if (existing.status !== 'Archive') {
         throw new Error('the probe task exists as a live task and is not the reserved fixture')
@@ -143,7 +144,7 @@ export async function runTaskWriteProbe(
   const verifyRollback =
     deps.verifyRollback ??
     ((probeRowId: string) =>
-      prisma.savedContent.findUnique({ where: { id: probeRowId } }))
+      prisma.savedContent.findUnique({ where: { id: probeRowId }, select: { id: true } }))
 
   const target = await resolveProbeTask(userId, deps.agentId, deps.teamScope)
   if ('status' in target) {
@@ -182,9 +183,10 @@ export async function runTaskWriteProbe(
           commentId: null,
           type: 'Private',
         },
+        select: { id: true },
       })
 
-      const seen = await tx.savedContent.findUnique({ where: { id: probeRowId } })
+      const seen = await tx.savedContent.findUnique({ where: { id: probeRowId }, select: { id: true } })
       if (!seen) {
         throw new Error('probe write did not become visible inside the transaction')
       }
