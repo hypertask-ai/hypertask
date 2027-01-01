@@ -188,6 +188,7 @@ export async function createSlackTaskFromThread(
           ? latestSlackTs(existing.lastMessageTs, source.lastMessageTs)
           : source.lastMessageTs,
       },
+      select: { id: true },
     });
 
     await postSlackThreadReply(
