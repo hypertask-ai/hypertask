@@ -440,7 +440,7 @@ test("offline send retains a message for the next poll without taking over a cha
     assert.equal((await response.json()).delivered, false);
     const retained = !subscription?.events.includes("chat.message");
     assert.deepEqual(route.messageUpdates, retained
-      ? [{ where: { id: "message-1" }, data: { isDelivered: false } }]
+      ? [{ where: { id: "message-1" }, data: { isDelivered: false }, select: { id: true } }]
       : []);
   }
 });

@@ -317,7 +317,7 @@ export async function POST(
             if (!await tx.project.findFirst({ where: { id: proposalData.targetProjectId, ...projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope) }, select: { id: true } })) throw new TaskTeamScopeError()
           }
         }
-        await tx.chatSession.update({ where: { id: session.id }, data: { updatedAt: new Date() } })
+        await tx.chatSession.update({ where: { id: session.id }, data: { updatedAt: new Date() }, select: { id: true } })
         if (await tx.chatMessage.findUnique({ where: { replyToMessageId }, select: { id: true } })) throw Object.assign(new Error('Concurrent reply'), { code: 'P2002' })
         const created = await tx.chatMessage.create({
           data: {
