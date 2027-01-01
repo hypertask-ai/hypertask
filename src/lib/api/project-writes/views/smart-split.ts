@@ -375,6 +375,7 @@ const editSmartSplit = async (
     await tx.label.update({
       where: { id: label.id },
       data: { value: name, ai_prompt: prompt },
+      select: { id: true },
     });
     const updatedView = nameChanged
       ? await tx.view.update({
@@ -472,7 +473,11 @@ const deleteSmartSplit = async (
       `;
     } else {
       for (const { id, view_order } of orderUpdates) {
-        await tx.user_Project_View.update({ where: { id }, data: { view_order } });
+        await tx.user_Project_View.update({
+          where: { id },
+          data: { view_order },
+          select: { id: true },
+        });
       }
     }
     if (
@@ -486,6 +491,7 @@ const deleteSmartSplit = async (
             (id) => id !== view.id
           ),
         },
+        select: { id: true },
       });
     }
 
