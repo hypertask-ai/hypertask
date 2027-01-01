@@ -23,7 +23,7 @@
     "widths": [390],
     "anchors": ["comment-box"],
     "ticket": "https://app.hypertask.ai/detail/project-15/10923",
-    "reason": "HTPR-10923 places the Ask AI and New task buttons in a row above the phone ticket comment composer.",
+    "reason": "HTPR-10923 places the phone ticket buttons in one icon row below the comment composer, as approved in HTPR-11401.",
     "approvedIn": "https://app.hypertask.ai/detail/project-15/10923"
   },
   {
@@ -32,7 +32,7 @@
     "widths": [390],
     "anchors": ["comment-box"],
     "ticket": "https://app.hypertask.ai/detail/project-15/10923",
-    "reason": "HTPR-10923 places the Ask AI and New task buttons in a row above the phone ticket comment composer.",
+    "reason": "HTPR-10923 places the phone ticket buttons in one icon row below the comment composer, as approved in HTPR-11401.",
     "approvedIn": "https://app.hypertask.ai/detail/project-15/10923"
   }
 ]

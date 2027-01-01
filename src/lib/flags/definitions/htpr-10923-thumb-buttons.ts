@@ -7,9 +7,9 @@ export default {
   kind: "improvement",
   shippedOn: "2026-12-26",
   defaultMode: "OWNER_AND_QA",
-  description: "On puts Ask AI and New task in a row above the comment box of a phone ticket. Off keeps them as two floating buttons.",
+  description: "On puts all phone ticket buttons in one icon row below the comment box and the title beside Back, with bigger text and a pen instead of the word ai. Off keeps them in the top bar and as two floating buttons.",
   releaseRisk: {
     risk: "new",
-    reason: "Moves two buttons on one phone page; both do the same as before.",
+    reason: "Moves the buttons and the title on one phone page; each button does the same as before.",
   },
 } as const satisfies FeatureFlagDefinition;

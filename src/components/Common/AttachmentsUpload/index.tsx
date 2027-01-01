@@ -24,6 +24,7 @@ import { AtSign, Image as ImageIcon, Paperclip, PencilSparkles, Plus, Slash, Tra
 import { AudioButton } from "@/components/RTE/Components/AudioButton";
 import { mobileCommentMicWrapperClass } from "./mobileCommentComposer";
 
+import WriteWithAiMark from "@/components/Common/WriteWithAiMark";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { MOBILE_TARGET } from "@/lib/configs/general.config";
 
@@ -101,7 +102,7 @@ const AttachmentsUpload = (props: IProps) => {
                         toggleAiTaskWriter();
                       }}
                     >
-                      ai
+                      <WriteWithAiMark />
                     </button>
                   ) : null}
                 </>

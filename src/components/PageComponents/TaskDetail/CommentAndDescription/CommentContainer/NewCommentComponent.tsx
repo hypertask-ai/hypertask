@@ -47,7 +47,7 @@ import { useFlag } from "@/hooks/useFlag";
 
 const MOBILE_DOCK_FALLBACK_HEIGHT = 64;
 const RESTING_PHONE_COMPOSER_HEIGHT = 74;
-const PHONE_TICKET_ACTIONS_HEIGHT = 52;
+const PHONE_TICKET_ACTIONS_HEIGHT = 48;
 const INBOX_ACTIONS_ROW_HEIGHT = 32;
 
 export function inboxActionsRowClassName(currentId: string | undefined, dropSelectedBoxClass: boolean): string {
@@ -536,9 +536,7 @@ const NewCommentComponent = () => {
                       <span className="h-1 w-9 rounded-full bg-[#4F5766]" />
                     </div>
                     <div className="relative w-full px-[12px] pb-[6px]">
-                      {thumbButtonsOn && fullPhoneTicket
-                        ? showTaskOptions && <PhoneTicketActions inInbox={(currentTask?._count?.notifications ?? 0) > 0} />
-                        : <TaskOptions show={showTaskOptions}/>}
+                      {!(thumbButtonsOn && fullPhoneTicket) && <TaskOptions show={showTaskOptions}/>}
                       <div className="rounded-lg [.ht-square-corners_&]:rounded-[4px] bg-newcomment-well px-[12px] py-[4px]">
                       {shouldRenderCommentEditor ? (
                       <Suspense fallback={<NewCommentPlaceholder isMbl={_mbl} showIdleMic onIdleDictation={handleIdleDictation} />}>
@@ -573,7 +571,9 @@ const NewCommentComponent = () => {
                         />
                       )}
                       </div>
-
+                      {thumbButtonsOn && fullPhoneTicket && showTaskOptions && (
+                        <PhoneTicketActions inInbox={(currentTask?._count?.notifications ?? 0) > 0} />
+                      )}
                     </div>
                   </div>
               )
