@@ -159,7 +159,8 @@ export async function updateSection(input: UpdateSectionInput): Promise<UpdateSe
 
   try {
     const existing = await prisma.section.findUnique({
-      where: { id: sectionId }
+      where: { id: sectionId },
+      select: { projectId: true, section_title: true, wipLimit: true, deleted: true }
     })
     if (!existing) {
       return { status: 400, json: { message: 'Section not found' } }
@@ -217,6 +218,18 @@ export async function updateSection(input: UpdateSectionInput): Promise<UpdateSe
           ...(wipLimit !== undefined && { wipLimit }),
           ...(autoAssignUserId !== undefined && { autoAssignUserId }),
           ...(autoAssignAgentId !== undefined && { autoAssignAgentId })
+        },
+        select: {
+          id: true,
+          section_title: true,
+          projectId: true,
+          visibility: true,
+          deleted: true,
+          ranking: true,
+          isDone: true,
+          wipLimit: true,
+          autoAssignUserId: true,
+          autoAssignAgentId: true
         }
       })
 
@@ -308,11 +321,13 @@ export async function deleteSection(input: DeleteSectionInput): Promise<DeleteSe
 
   const [sectionResult, accessResult, firstSectionResult] = await Promise.allSettled([
     prisma.section.findFirst({
-      where: { id: sectionId, projectId }
+      where: { id: sectionId, projectId },
+      select: { section_title: true }
     }),
     canAccessProject(projectId, userId, agentId, teamScope),
     prisma.section.findFirst({
       where: { projectId, deleted: false, id: { not: sectionId } },
+      select: { id: true, section_title: true },
       orderBy: { ranking: 'asc' }
     })
   ])
