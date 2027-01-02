@@ -37,17 +37,18 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
     const { teamTitle, companySize, companyRole } = parsed.data;
 
-    const user = await prisma.user.findUnique({
-      relationLoadStrategy: "join",
-      where: { id: session.userId },
-      include: { UserSetting: { include: { user: true, favorites: true } } },
-    });
+    const [user, ownedTeam] = await Promise.all([
+      prisma.user.findUnique({
+        relationLoadStrategy: "join",
+        where: { id: session.userId },
+        include: { UserSetting: { include: { user: true, favorites: true } } },
+      }),
+      prisma.team.findFirst({
+        where: { googleAccount: { userId: session.userId } },
+        orderBy: { createdAt: "asc" },
+      }),
+    ]);
     if (!user) return NextResponse.json({ message: "User doesn't exist" }, { status: 404 });
-
-    const ownedTeam = await prisma.team.findFirst({
-      where: { googleAccount: { userId: user.id } },
-      orderBy: { createdAt: "asc" },
-    });
     if (ownedTeam) return NextResponse.json({ response: { Project: null, Team: ownedTeam } });
 
     const response = await provisionFirstWorkspace(

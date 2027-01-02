@@ -295,6 +295,7 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
           ranking: sectionDef.ranking,
           project: { connect: { id: Project.id } },
         },
+        select: { id: true, section_title: true },
       })
     )
   );
@@ -359,6 +360,7 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
         prisma.project.update({
           where: { id: Project.id },
           data: { firstTaskPointerTaskId: task.id, firstTaskPointerSectionId: firstSection.id },
+          select: { id: true },
         }),
         prisma.user.findUnique({
           where: { id: generalConfig.hyperAiId },
