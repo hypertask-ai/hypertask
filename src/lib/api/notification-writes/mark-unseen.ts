@@ -33,7 +33,8 @@ const route = taskWriteRoute({
         },
         orderBy: {
           createdAt: "desc"
-        }
+        },
+        select: { id: true, seen: true },
       })
       if (!notification_) {
         return NextResponse.json({ message: "Notification not found" }, { status: 404 });

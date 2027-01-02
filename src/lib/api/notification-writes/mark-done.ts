@@ -68,6 +68,7 @@ const route = taskWriteRoute({
               type: "TaskReminder", message: BLOCKED_INBOX_DISMISSAL_MESSAGE,
               archivedAt: archived.archivedAt,
             },
+            select: { id: true },
           });
           await tx.notification.updateMany({
             where: {
