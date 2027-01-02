@@ -123,7 +123,7 @@ test('guest adoption rejects revoked and outage cookies before any DB read or mu
       '@/lib/telemetry/savedWork': { enqueueBoardCreated: async () => 'board-key', processAnalyticsIntentSoon: () => h.events.push('telemetry') },
       '@/lib/prisma': { __esModule: true, default: {
         user: { findUnique: async ({ where }) => { h.events.push('read'); return where.id === 7 ? { id: 7, uid: 'guest_fixture' } : { accountId: 10 } } },
-        project: { count: async () => 0, findMany: async () => [{ id: 42 }] }, member: { count: async () => 0 },
+        project: { findFirst: async () => null, findMany: async () => [{ id: 42 }] }, member: { findFirst: async () => null },
         $transaction: async (callback) => { h.events.push('transaction'); return callback({ team: table, project: table, member: table, member_Team: table, assignees: table, user: table }) },
       } },
     })

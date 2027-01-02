@@ -61,7 +61,7 @@ async function applyColumnChange(userId: UserId, projectId: ProjectId, sectionId
       await Promise.all([
         personal
           ? tx.user_Project_View.updateMany({ where: { id: personal.id }, data: { unsavedViewId: created.id, appliedViewId: personal.appliedView?.id ?? null } })
-          : tx.user_Project_View.create({ data: { userId, project_view_id: context.projectViewId, appliedViewId: null, unsavedViewId: created.id } }),
+          : tx.user_Project_View.create({ data: { userId, project_view_id: context.projectViewId, appliedViewId: null, unsavedViewId: created.id }, select: { id: true } }),
         writeSectionVisibility(tx, sectionId, projectId, next),
       ]);
     } else {
@@ -82,8 +82,8 @@ function numericId(target: string) { const id = /^[1-9]\d*$/.test(target) ? Numb
 function providerSettings(settings: unknown, provider: string, enabled: boolean) { const current = isRecord(settings) ? { ...settings } : {}, bag = current.providers; return isRecord(bag) ? { ...current, providers: { ...bag, [provider]: enabled } } : { ...current, [provider]: enabled }; }
 function teamAuditRow(receipt: Receipt, teamId: TeamId, label: string, change: TeamChange, from: boolean, to: boolean) { return { type: LogType.Team, status: Status.Normal, LoggedById: receipt.userId, log: JSON.stringify({ event: "ai_team_setting", action: receipt.action, who: receipt.userId, what: label, kind: change.kind, from, to, teamId, proposalId: receipt.proposalId }) }; }
 async function record(tx: Tx, operation: Receipt, audit?: (receipt: Receipt) => ReturnType<typeof teamAuditRow>) {
-  if (!audit) { await tx.aiSettingOperation.create({ data: operation }); return; }
-  await Promise.all([tx.aiSettingOperation.create({ data: operation }), tx.logs.create({ data: audit(operation) })]);
+  if (!audit) { await tx.aiSettingOperation.create({ data: operation, select: { id: true } }); return; }
+  await Promise.all([tx.aiSettingOperation.create({ data: operation, select: { id: true } }), tx.logs.create({ data: audit(operation), select: { id: true } })]);
 }
 async function commit<T>(write: (tx: Tx) => Promise<T>, operation?: Receipt, audit?: Parameters<typeof record>[2]) { return prisma.$transaction(async (tx) => { const result = await write(tx); if (operation) await record(tx, operation, audit); return result; }); }
 async function one(write: (tx: Tx) => Promise<{ count: number }>, operation?: Receipt, audit?: Parameters<typeof record>[2]) { await commit(async (tx) => { if ((await write(tx)).count !== 1) throw new Error(stale); return true; }, operation, audit); }
@@ -172,7 +172,7 @@ export async function applyTeamArea(userId: UserId, scope: SettingsScope, change
       const stored = providerSettings(current, provider, next);
       if (resolveTeamProviderEnabled(stored, provider) !== next) throw new Error("Turn off GDPR safe mode before enabling this provider.");
       await Promise.all([
-        tx.team.update({ where: { id: teamId }, data: { aiProviderSettings: stored as Prisma.InputJsonValue } }),
+        tx.team.update({ where: { id: teamId }, data: { aiProviderSettings: stored as Prisma.InputJsonValue }, select: { id: true } }),
         operation && record(tx, operation, audit),
       ]);
     }); return undefined;
@@ -193,7 +193,7 @@ export async function applyTeamArea(userId: UserId, scope: SettingsScope, change
       if (updated.length !== 1) throw new Error(stale);
       const aiProvider = getAiProviderByByokKey(provider), key = updated[0];
       await Promise.all([
-        aiProvider && key.enabled && key.ciphertext?.trim() && tx.team.update({ where: { id: teamId }, data: { aiProviderSettings: providerSettings(current, aiProvider.key, true) as Prisma.InputJsonValue } }),
+        aiProvider && key.enabled && key.ciphertext?.trim() && tx.team.update({ where: { id: teamId }, data: { aiProviderSettings: providerSettings(current, aiProvider.key, true) as Prisma.InputJsonValue }, select: { id: true } }),
         operation && record(tx, operation, audit),
       ]);
     });

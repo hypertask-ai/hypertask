@@ -22,19 +22,29 @@ async function resetUserTrialPeriod(
 ) {
     const now = new Date();
 
-    const userTeams = await prisma.team.findMany({
-        relationLoadStrategy: "join",
-        where: {
-            OR: [
-                { googleAccount: { userId } },
-                { members: { some: { userId } } }
-            ]
-        },
-        include: {
-            subscriptionPlan: true,
-            googleAccount: true
-        }
-    });
+    const [userTeams, userExists] = await Promise.all([
+        prisma.team.findMany({
+            relationLoadStrategy: "join",
+            where: {
+                OR: [
+                    { googleAccount: { userId } },
+                    { members: { some: { userId } } }
+                ]
+            },
+            select: {
+                id: true,
+                title: true,
+                activeSubscriptionPlanId: true,
+                subscriptionPlan: {
+                    select: { subscriptionId: true, subscriptionStatus: true }
+                }
+            }
+        }),
+        prisma.user.findUnique({
+            where: { id: userId },
+            select: { id: true }
+        })
+    ]);
 
     const activeSubscriptions: Array<{
         teamId: TeamId | string;
@@ -70,10 +80,6 @@ async function resetUserTrialPeriod(
             suggestion: "Cancel the subscription(s) first, or use force=true to override"
         };
     }
-
-    const userExists = await prisma.user.findUnique({
-        where: { id: userId }
-    });
 
     if (!userExists) {
         return {

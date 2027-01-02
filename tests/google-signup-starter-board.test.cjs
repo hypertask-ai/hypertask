@@ -56,7 +56,7 @@ function makeHarness({ guestBoard = false, ownedBoard = false, memberships = 0, 
         projects.filter((project) => where.id.in.includes(project.id)).forEach((project) => Object.assign(project, data))
       },
     },
-    member: { count: async () => memberships, findFirst: async () => memberships ? { id: 1 } : null, deleteMany: async () => {}, updateMany: async () => {} },
+    member: { count: async () => memberships, findFirst: async () => memberships > 0 ? { id: 1 } : null, deleteMany: async () => {}, updateMany: async () => {} },
     member_Team: { count: async () => teamMemberships, updateMany: async () => {} },
     assignees: { updateMany: async () => {} },
     section: { create: async ({ data }) => ({ id: 201, ...data }) },
