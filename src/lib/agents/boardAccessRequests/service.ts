@@ -32,7 +32,7 @@ export async function boardAccessAudit(db: Database, actor: Actor, operation: st
       requestId: row?.id ?? null, agentId: row?.agentIdAtRequest ?? actor.agentId ?? null,
       ownerId: row?.ownerUserIdAtRequest ?? actor.userId, projectId: row?.projectIdAtRequest ?? projectId ?? null,
       actorUserId: actor.userId, credential: actor.credential }),
-  } });
+  }, select: { id: true } });
 }
 
 export async function boardAccessTransaction<T>(run: (db: Database) => Promise<T>) {
@@ -73,7 +73,7 @@ async function requireFlag(db: Database, userId: UserId) {
 
 async function liveAgent(db: Database, ctx: McpAuthContext, write: boolean) {
   if (!ctx.agentId || ctx.management) throw new BoardAccessError(403, "agent_bearer_required");
-  const agent = await db.agent.findUnique({ where: { id: ctx.agentId }, include: { members: { select: { project: { select: { teamId: true } } } } } });
+  const agent = await db.agent.findUnique({ where: { id: ctx.agentId }, relationLoadStrategy: "join", include: { members: { select: { project: { select: { teamId: true } } } } } });
   if (!agent || agent.userId !== ctx.user.id || agent.revokedAt ||
       ctx.agentTokenGeneration !== agent.mcpTokenJti || ctx.agentRuntimeGeneration !== agent.runtimeGeneration ||
       (ctx.teamScope?.teamId ?? null) !== agent.credentialTeamId || (ctx.teamScope?.accessBinding ?? null) !== agent.credentialTeamAccessBinding) {
@@ -89,7 +89,7 @@ async function liveAgent(db: Database, ctx: McpAuthContext, write: boolean) {
 }
 
 async function currentState(db: Database, row: AgentBoardAccessRequest) {
-  const agent = row.agentId ? await db.agent.findUnique({ where: { id: row.agentId }, include: { members: { select: { project: { select: { teamId: true } } } } } }) : null;
+  const agent = row.agentId ? await db.agent.findUnique({ where: { id: row.agentId }, relationLoadStrategy: "join", include: { members: { select: { project: { select: { teamId: true } } } } } }) : null;
   if (!agent || agent.userId !== row.ownerUserIdAtRequest || agent.revokedAt || agent.runtimeGeneration !== row.runtimeGeneration ||
       agent.mcpTokenJti !== row.tokenGeneration || agent.credentialTeamId !== row.credentialTeamId || agent.credentialTeamAccessBinding !== row.credentialTeamAccessBinding) {
     return { invalid: "agent_changed" as const };
@@ -254,7 +254,7 @@ export async function getOwnerBoardAccessNotifications(principal: Pick<SessionUs
     if (!await boardAccessFeatureEnabled(principal.userId as UserId, db)) return [];
     const rows = await db.notification.findMany({ where: { userId: principal.userId, agentId: null, type: "AgentBoardAccessRequest", status, ...(status === "Normal" ? { archivedAt: null } : {}),
       boardAccessRequest: { ownerUserIdAtRequest: principal.userId, OR: [{ status: "pending" }, { resolvedAt: { gt: new Date(now.getTime() - 30 * DAY) } }] } },
-      include: { boardAccessRequest: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
+      relationLoadStrategy: "join", include: { boardAccessRequest: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
     const visible = [];
     const actor: Actor = { userId: principal.userId as UserId, credential: "human_cookie" };
     for (const notification of rows) {
@@ -295,7 +295,7 @@ export async function mutateBoardAccessNotification(session: SessionUser, id: nu
     if (session.agentId || session.source === "cli-bearer" || taskId != null) throw new BoardAccessError(403, "human_owner_required");
     await ownerLock(db, session.userId);
     await requireFlag(db, session.userId as UserId);
-    const row = await db.notification.findFirst({ where: { id, userId: session.userId, agentId: null, type: "AgentBoardAccessRequest", status: { not: "Deleted" } }, include: { boardAccessRequest: true } });
+    const row = await db.notification.findFirst({ where: { id, userId: session.userId, agentId: null, type: "AgentBoardAccessRequest", status: { not: "Deleted" } }, relationLoadStrategy: "join", include: { boardAccessRequest: true } });
     if (!row?.boardAccessRequest || row.boardAccessRequest.ownerUserIdAtRequest !== session.userId) throw new BoardAccessError(404, "unavailable");
     const current = await refresh(db, row.boardAccessRequest, { userId: session.userId as UserId, credential: "human_cookie" }, new Date());
     if (current.state.invalid || (current.row.resolvedAt && current.row.resolvedAt.getTime() + 30 * DAY <= Date.now())) throw new BoardAccessError(404, "unavailable");
