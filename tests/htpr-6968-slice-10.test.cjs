@@ -201,6 +201,11 @@ async function parity(name, scenario = {}, key = `${name}: ${JSON.stringify(scen
     }
     for (const [label, args] of pinned.effects) if (label === "updateMany") args.data.archivedAt = timestamp;
   }
+  if (name === "markAsUnseen") for (const [label, args] of pinned.effects) {
+    if (label !== "findFirst" || args.where.taskId === undefined) continue;
+    assert.deepEqual(args.select, { id: true, seen: true }, "task toggle reads only the fields it uses");
+    delete args.select;
+  }
   pin(key, pinned);
   assert.equal(old.loads.length, 1, "listed method always loads the shared route");
   const fx = fixture(name, scenario);

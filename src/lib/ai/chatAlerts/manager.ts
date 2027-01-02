@@ -58,10 +58,12 @@ export async function deliverManagerAlert(
       throw new Error("AI Chat alert Manager webhook does not accept chat messages");
     }
     onStep?.("transaction");
-    if (deliveryIds.length) {
-      await tx.chatMessage.update({ where: { id: messageId }, data: { isDelivered: true }, select: { id: true } });
-    }
-    await tx.chatSession.update({ where: { id: session.id }, data: { updatedAt: new Date() }, select: { id: true } });
+    await Promise.all([
+      deliveryIds.length
+        ? tx.chatMessage.update({ where: { id: messageId }, data: { isDelivered: true }, select: { id: true } })
+        : null,
+      tx.chatSession.update({ where: { id: session.id }, data: { updatedAt: new Date() }, select: { id: true } }),
+    ]);
     return { sessionId: session.id, deliveryIds };
   }, { timeout: 10_000 });
   onStep?.("publish");
