@@ -21,7 +21,7 @@ function harness({ enabledKeys }) {
       },
     },
     agentByokApiKey: {
-      count: async () => enabledKeys,
+      findFirst: async () => (enabledKeys > 0 ? { id: "key-a" } : null),
       upsert: async (query) => {
         calls.upserts.push(query);
         return { id: "key-a" };

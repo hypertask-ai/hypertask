@@ -128,10 +128,11 @@ export async function setOwnedAgentVisibilityInTransaction(
 
   let warning: typeof TEAM_VISIBILITY_OWNER_PLAN_WARNING | undefined;
   if (visibility === "TEAM" && agent.runtimeType === "NATIVE") {
-    const enabledKeyCount = await tx.agentByokApiKey.count({
+    const enabledKey = await tx.agentByokApiKey.findFirst({
       where: { agentId, enabled: true, ciphertext: { not: null } },
+      select: { id: true },
     });
-    if (enabledKeyCount === 0) {
+    if (!enabledKey) {
       warning = TEAM_VISIBILITY_OWNER_PLAN_WARNING;
     }
   }
@@ -205,14 +206,15 @@ export async function upsertOwnedAgentProviderKeyInTransaction(
 
   let visibility = agent.visibility;
   if (!input.enabled && visibility === "TEAM") {
-    const enabledKeyCount = await tx.agentByokApiKey.count({
+    const enabledKey = await tx.agentByokApiKey.findFirst({
       where: {
         agentId: input.agentId,
         enabled: true,
         ciphertext: { not: null },
       },
+      select: { id: true },
     });
-    if (enabledKeyCount === 0) {
+    if (!enabledKey) {
       visibility = "PRIVATE";
       await tx.agent.update({
         where: { id: input.agentId },
@@ -257,14 +259,15 @@ export async function deleteOwnedAgentProviderKeyInTransaction(
 
   let visibility = agent.visibility;
   if (visibility === "TEAM") {
-    const enabledKeyCount = await tx.agentByokApiKey.count({
+    const enabledKey = await tx.agentByokApiKey.findFirst({
       where: {
         agentId: input.agentId,
         enabled: true,
         ciphertext: { not: null },
       },
+      select: { id: true },
     });
-    if (enabledKeyCount === 0) {
+    if (!enabledKey) {
       visibility = "PRIVATE";
       await tx.agent.update({
         where: { id: input.agentId },
