@@ -165,6 +165,7 @@ export async function deliverBoardWebhook(
     await prisma.boardWebhookDelivery.update({
       where: { id: delivery.id },
       data: { status: 'cancelled', processingAt: null },
+      select: { id: true },
     })
     return { status: 'skipped' }
   }

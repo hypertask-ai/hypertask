@@ -108,6 +108,7 @@ async function recordOutcome(id: string, ok: boolean): Promise<void> {
     await prisma.webhookSubscription.update({
       where: { id },
       data: { lastDeliveryAt: new Date(), lastDeliveryOk: ok },
+      select: { id: true },
     })
   } catch (error) {
     console.warn('[webhook delivery] outcome not recorded', error)
