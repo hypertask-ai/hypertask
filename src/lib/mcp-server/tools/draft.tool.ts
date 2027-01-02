@@ -16,7 +16,7 @@ export const draftTool = {
   name: TOOL_METADATA.DRAFT_CRUD.name,
   description: TOOL_METADATA.DRAFT_CRUD.description,
   parameters: DraftCrudBaseSchema,
-  checkedActionParameters: draftsActionSchemas,
+  actionParameters: draftsActionSchemas,
   execute: async (args: unknown, context: any, invocation?: McpInvocationIdentity) => {
     const rawArgs = args as Record<string, any>;
     const action = rawArgs?.action ?? 'create';

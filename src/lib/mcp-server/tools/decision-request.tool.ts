@@ -15,7 +15,7 @@ export const decisionRequestTool = {
   name: TOOL_METADATA.DECISION_REQUEST.name,
   description: TOOL_METADATA.DECISION_REQUEST.description,
   parameters: DecisionRequestCrudBaseSchema,
-  checkedActionParameters: decisionsActionSchemas,
+  actionParameters: decisionsActionSchemas,
   execute: async (args: unknown, context: any, invocation?: McpInvocationIdentity) => {
     const rawArgs = args as Record<string, any>
     const action = rawArgs?.action ?? 'create'

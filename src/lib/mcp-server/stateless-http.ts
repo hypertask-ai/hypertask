@@ -86,7 +86,6 @@ export type PortableTool = {
   description: string
   parameters: z.ZodObject<z.ZodRawShape>
   actionParameters?: Readonly<Record<string, z.ZodObject<z.ZodRawShape>>>
-  checkedActionParameters?: Readonly<Record<string, z.ZodObject<z.ZodRawShape>>>
   annotations?: ToolAnnotations
   inputSchema?: Record<string, unknown>
   normalizeArguments?: (args: unknown) => unknown
