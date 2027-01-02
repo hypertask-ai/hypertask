@@ -18,6 +18,7 @@ const isProjectAdmin = async (userId: number, projectId: number): Promise<boolea
         },
       ],
     },
+    select: { id: true },
   });
 
   return Boolean(project);
