@@ -67,6 +67,7 @@ async function findTicket(marker: string) {
 
 async function createTicket(alert: VercelBudgetAlert) {
   const project = await prisma.project.findFirst({
+    relationLoadStrategy: "join",
     where: { id: BOARD_PROJECT_ID, status: "Normal" },
     select: {
       uniqueIdentifier: true,
@@ -107,6 +108,7 @@ async function addComment(taskId: TaskId, alert: VercelBudgetAlert) {
       creatorId: OPS_USER_ID,
       text: `<p>Another Vercel ${escapeHtml(alert.budgetScope)} alert: ${alert.thresholdPercent}%.</p><p>Spent so far: $${alert.currentSpend.toFixed(2)} of $${alert.budgetAmount.toFixed(2)}.</p>`,
     },
+    select: { id: true },
   });
 }
 

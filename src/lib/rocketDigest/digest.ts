@@ -240,6 +240,7 @@ async function fileAlarm(
   lastRunAt: Date | null,
 ): Promise<number | null> {
   const project = await prisma.project.findFirst({
+    relationLoadStrategy: "join",
     where: { id: ALARM_PROJECT_ID, status: "Normal" },
     select: {
       uniqueIdentifier: true,

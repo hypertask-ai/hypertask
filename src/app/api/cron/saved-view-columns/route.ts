@@ -56,6 +56,7 @@ async function fileRepairTicket(repair: EmptyViewColumnRepair, now: Date) {
   if (existing) return { filed: false, taskId: Number(existing.id), ticket: existing.uniqueIndex };
 
   const project = await prisma.project.findFirst({
+    relationLoadStrategy: "join",
     where: { id: BOARD_PROJECT_ID, status: "Normal" },
     select: {
       uniqueIdentifier: true,
