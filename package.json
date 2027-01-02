@@ -136,7 +136,7 @@
     "node-html-parser": "^9.0.14",
     "nookies": "^2.5.2",
     "posthog-js": "^1.457.11",
-    "posthog-node": "^5.57.0",
+    "posthog-node": "^6.8.2",
     "pusher": "^5.3.4",
     "pusher-js": "^8.5.0",
     "quickjs-emscripten-core": "^0.32.0",
