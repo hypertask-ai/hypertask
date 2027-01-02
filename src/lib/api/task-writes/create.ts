@@ -49,12 +49,14 @@ export const POST = taskWriteRoute({
       }
       const loadLastTask = async (columnId: number) => prisma.task.findFirst({
         where: { sectionId: columnId, projectId, status: "Normal" as const }, orderBy: { ranking: "desc" },
+        select: { ranking: true },
       });
       const canLoadLastTaskEarly = !ranking && typeof sectionId === "number" && sectionId > 0;
       const [sectionRead, earlyLastTaskRead] = await Promise.allSettled([
         prisma.section.findFirst({
           where: { projectId, deleted: false, ...(sectionId ? { id: sectionId } : { visibility: true }) },
           orderBy: { ranking: "asc" },
+          select: { id: true, section_title: true },
         }),
         canLoadLastTaskEarly ? loadLastTask(sectionId) : null,
       ]);

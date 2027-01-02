@@ -92,8 +92,10 @@ for (const sectionId of [undefined, null, "", 0]) {
     assert.deepEqual(sectionLookups[0], {
       where: { projectId: 15, visibility: true, deleted: false },
       orderBy: { ranking: "asc" },
+      select: { id: true, section_title: true },
     });
     assert.deepEqual(taskLookups[0].where, { sectionId: 9, projectId: 15, status: "Normal" });
+    assert.deepEqual(taskLookups[0].select, { ranking: true });
   });
 }
 
