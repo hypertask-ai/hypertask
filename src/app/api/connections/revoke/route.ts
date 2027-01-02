@@ -63,6 +63,7 @@ export async function POST(request: NextRequest) {
     await prisma.user.update({
       where: { id: user.id },
       data: { mcpTokensRevokedAt: new Date() },
+      select: { id: true },
     })
 
     let tokenRevoked = false
@@ -83,6 +84,7 @@ export async function POST(request: NextRequest) {
             update: {
               revoked_at: new Date(),
             },
+            select: { jti: true },
           })
           tokenRevoked = true
         }

@@ -718,6 +718,9 @@ const baseline = {
             },
             "data": {
               "mcpTokensRevokedAt": "2026-10-06T08:00:00.000Z"
+            },
+            "select": {
+              "id": true
             }
           }
         ]
@@ -782,6 +785,9 @@ const baseline = {
             },
             "data": {
               "mcpTokensRevokedAt": "2026-10-06T08:00:00.000Z"
+            },
+            "select": {
+              "id": true
             }
           }
         ]
