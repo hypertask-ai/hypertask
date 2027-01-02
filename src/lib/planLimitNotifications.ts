@@ -49,6 +49,7 @@ export async function notifyPlanLimitOwner({
           directReply: true,
           message,
         },
+        select: { id: true },
       });
       return project.ownerId;
     });
