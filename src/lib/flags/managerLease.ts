@@ -48,7 +48,7 @@ async function remember(
   tx: Prisma.TransactionClient,
   input: { agentId: AgentId | string; operationId: string; action: ManagerLeaseAction; grantHash: string; expiresAt: Date | null },
 ): Promise<void> {
-  await tx.managerLeaseOperation.create({ data: input });
+  await tx.managerLeaseOperation.create({ data: input, select: { operationId: true } });
 }
 
 async function writeGrantWithReceipt(
@@ -75,6 +75,7 @@ export async function readManagerLeaseOperation(
   }
   const row = await tx.managerLeaseOperation.findUnique({
     where: { agentId_operationId: { agentId: input.agentId, operationId: input.operationId } },
+    select: { action: true, expiresAt: true },
   });
   if (!row) return null;
   return { action: row.action, expiresAt: row.expiresAt };
