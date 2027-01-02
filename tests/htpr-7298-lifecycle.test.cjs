@@ -106,7 +106,7 @@ function harness({ tasks = [task(20)], pages = [page(10)], links = [link(10, 20)
     },
     findMany: async ({ where, include, select }) => state.pages.filter((row) => matches(row, where)).map((row) => {
       const copy = structuredClone(row);
-      if (include?.parentPage) copy.parentPage = structuredClone(state.pages.find((parent) => parent.id === row.parentPageId) ?? null);
+      if (include?.parentPage || select?.parentPage) copy.parentPage = structuredClone(state.pages.find((parent) => parent.id === row.parentPageId) ?? null);
       if (include?.links || select?.links) {
         const options = select?.links ?? {};
         copy.links = structuredClone(state.links.filter((edge) => edge.pageId === row.id && matches(edge, options.where))
