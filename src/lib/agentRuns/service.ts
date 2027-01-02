@@ -485,6 +485,7 @@ export async function listAgentRunActivities(
 ) {
   const run = await findAccessibleRun(principal, id, prisma, (where) => prisma.agentRun.findFirst({
     where,
+    relationLoadStrategy: "join",
     select: {
       task: { select: { projectId: true } },
       activities: {
@@ -573,12 +574,14 @@ export async function createAgentRunActivity(
         await tx.$queryRaw`SELECT id FROM "ChatSession" WHERE id = ${run.chatSession!.id} FOR UPDATE`;
         let replyToMessageId: string | null = null;
         if (exactChatReply) {
-          const boundRun = await tx.agentRun.findFirst({ where: { id: run.id, status: { in: NONTERMINAL_AGENT_RUN_STATUSES }, chatPromptMessageId: input.replyToMessageId }, select: { id: true } });
-          const target = await tx.chatMessage.findFirst({
-            where: { sessionId: run.chatSession!.id },
-            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-            select: { id: true, role: true },
-          });
+          const [boundRun, target] = await Promise.all([
+            tx.agentRun.findFirst({ where: { id: run.id, status: { in: NONTERMINAL_AGENT_RUN_STATUSES }, chatPromptMessageId: input.replyToMessageId }, select: { id: true } }),
+            tx.chatMessage.findFirst({
+              where: { sessionId: run.chatSession!.id },
+              orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+              select: { id: true, role: true },
+            }),
+          ]);
           if (!boundRun || target?.role !== "human" || (input.replyToMessageId && target.id !== input.replyToMessageId)) {
             throw new AgentRunNotActiveError("Chat response does not target the current turn");
           }
