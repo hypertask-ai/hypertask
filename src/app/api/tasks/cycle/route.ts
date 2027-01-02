@@ -131,19 +131,28 @@ async function setTaskCycle(request: NextRequest) {
     const task = await accessibleTask(taskId as TaskId, session.userId, actingAgentId);
     if (!task) return jsonError("Task not found", 404);
 
+    if (cycleId !== null && !task.project.cyclesEnabled) {
+      return jsonError("Cycles are disabled for this board", 409);
+    }
+
+    const [overviewResult, userResult] = await Promise.allSettled([
+      cycleId !== null
+        ? getProjectCycleOverview(task.projectId as ProjectId)
+        : Promise.resolve(null),
+      prisma.user.findUnique({ where: { id: session.userId } }),
+    ]);
+    if (overviewResult.status === "rejected") throw overviewResult.reason;
     let cycle = null;
     if (cycleId !== null) {
-      if (!task.project.cyclesEnabled) {
-        return jsonError("Cycles are disabled for this board", 409);
-      }
-      const overview = await getProjectCycleOverview(task.projectId as ProjectId);
+      const overview = overviewResult.value;
       if (cycleId !== overview?.current?.id && cycleId !== overview?.next?.id) {
         return jsonError("Only the current or next cycle can be assigned", 400);
       }
       cycle = cycleId === overview.current?.id ? overview.current : overview.next;
     }
 
-    const user = await prisma.user.findUnique({ where: { id: session.userId } });
+    if (userResult.status === "rejected") throw userResult.reason;
+    const user = userResult.value;
     if (!user) return unauthorized();
     const result = await updateTaskSingle(
       { id: task.id, cycleId },
