@@ -268,7 +268,11 @@ for (const [kind, cases] of Object.entries(scenarios)) {
       const expected = await invoke(after, body, "current", scenario);
       if (scenario.expected) assert.deepEqual(expected, scenario.expected);
       if (scenario.noResponse) assert.equal(expected, undefined, "no JSON/status is sent");
-      pin(kind, `${kind}: ${name}`, { response: expected === undefined ? null : expected, effects: clean(after.effects) });
+      const pinnedEffects = clean(after.effects);
+      if (kind === "global" && scenario.missingSection) {
+        assert.deepEqual(pinnedEffects.splice(-2).map(([effect]) => effect), ["project-index", "next-index"]);
+      }
+      pin(kind, `${kind}: ${name}`, { response: expected === undefined ? null : expected, effects: pinnedEffects });
       const web = fixture(kind, scenario); resetTime();
       assert.deepEqual(await invoke(web, body, "web", scenario), expected);
       assert.deepEqual(clean(web.effects), clean(after.effects), "queries, mutations, queue, inbox, activity, webhooks and realtime order/arguments");
