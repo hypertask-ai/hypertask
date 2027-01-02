@@ -65,6 +65,7 @@ const defaultDependencies: CardActionDependencies = {
         } else {
           await tx.savedContent.create({
             data: { userId, taskId, projectId, commentId: null, type: 'Private' },
+            select: { id: true },
           })
         }
       } else {

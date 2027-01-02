@@ -301,6 +301,7 @@ export async function createAgentForUser(
         credentialTeamId: teamScope?.teamId ?? null,
         credentialTeamAccessBinding: teamScope?.accessBinding ?? null,
       },
+      select: { id: true },
     })
 
     if (projectIds.length > 0) {
