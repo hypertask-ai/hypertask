@@ -1552,6 +1552,17 @@ MOCK
 }
 ops_proof_tests
 
+missing_argument_tests() {
+  local cmd out got
+  for cmd in deployed merged proof elsewhere title branch bind duplicate; do
+    out=$(./ship-check "$cmd" 2>&1); got=$?
+    [[ $got == 2 && $out == "usage: ship-check $cmd "* && $out != *unbound* ]] \
+      && ok "$cmd without arguments prints its usage" \
+      || bad "$cmd without arguments: want usage and exit 2, got $got ($out)"
+  done
+}
+missing_argument_tests
+
 if [ "${1:-}" = --premerge-only ]; then
   echo "$passes passed, $fails failed"
   [ "$fails" = 0 ] && echo 'premerge ship-check tests passed'

@@ -1244,6 +1244,17 @@ PY
   exit 0
 }
 
+usage() {
+  grep -E "^#   ship-check $1 " "$0" | sed 's/^#   /usage: /' >&2
+  exit 2
+}
+
+case "${1:-}" in
+  pr|merged|deployed|docs|proof|done|cleaned|elsewhere|ticket|title|ci-tests|fresh|premerge|premerge-status|branch) (( $# >= 2 )) || usage "$1" ;;
+  bind|dropped) (( $# >= 3 )) || usage "$1" ;;
+  duplicate) (( $# >= 4 )) || usage "$1" ;;
+esac
+
 case "${1:-}" in
   pr|merged|deployed|docs|proof|done|cleaned|elsewhere)
     if [ "${SHIP_REPO+x}" != x ] && [ -s "$EVID/${2:-}/repo" ]; then
