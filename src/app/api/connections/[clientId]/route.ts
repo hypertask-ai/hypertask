@@ -120,6 +120,7 @@ export async function DELETE(
                 expires_at: token.accessTokenExpiresAt,
               },
               update: { revoked_at: now },
+              select: { jti: true },
             });
           }
           const legacyRevocationJti = oauthLegacyRevocationJti(session.userId);
@@ -132,6 +133,7 @@ export async function DELETE(
               expires_at: PERMANENT_REVOCATION_EXPIRY,
             },
             update: { revoked_at: now },
+            select: { jti: true },
           });
           await tx.oAuthClient.delete({ where: { client_id: clientId } });
         });
