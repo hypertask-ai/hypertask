@@ -19,6 +19,7 @@ export async function recordPostHogDispatchFallback(
   });
   if (existing) return existing;
   const project = await prisma.project.findFirst({
+    relationLoadStrategy: "join",
     where: { id: projectId, status: "Normal" },
     select: {
       uniqueIdentifier: true,

@@ -38,6 +38,7 @@ export async function GET(request: NextRequest) {
     },
     createTicket: async (ticket) => {
       const project = await prisma.project.findFirst({
+        relationLoadStrategy: "join",
         where: { id: BOARD_PROJECT_ID, status: "Normal" },
         select: {
           uniqueIdentifier: true,
