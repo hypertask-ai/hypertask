@@ -121,22 +121,24 @@ export const checkIfUserIsNew = async (userId: UserId | number) => {
   const viewer = await actionUserIdOrNull(userId)
   if (viewer === null) return null
   userId = viewer
-  const [teamsOwned, membersInTeam] = await Promise.all([
-    prisma.team.count({
+  const [ownedTeam, teamMembership] = await Promise.all([
+    prisma.team.findFirst({
       where: {
         googleAccount: {
           userId
         }
-      }
+      },
+      select: { id: true }
     }),
-    prisma.member_Team.count({
+    prisma.member_Team.findFirst({
       where: {
         userId
-      }
+      },
+      select: { id: true }
     }),
   ])
 
-  return teamsOwned === 0 && membersInTeam === 0
+  return !ownedTeam && !teamMembership
 }
 
 export async function taskWriterFetch(prompt: string) {

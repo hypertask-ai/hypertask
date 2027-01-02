@@ -12,8 +12,8 @@ async function waitFor(items, count) {
   for (let i = 0; i < 20 && items.length < count; i += 1) await settle();
 }
 
-function loadActions({ viewer = 6, teamCount, memberCount }) {
-  const prisma = { team: { count: teamCount }, member_Team: { count: memberCount } };
+function loadActions({ viewer = 6, findTeam, findMembership }) {
+  const prisma = { team: { findFirst: findTeam }, member_Team: { findFirst: findMembership } };
   return loadModule("src/lib/serverActions/index.ts", {
     "next/headers": { cookies: async () => "" },
     "@/lib/constants/APIRouteConstants": { taskWriterRoute: "/api/ai/task-writer" },
@@ -26,38 +26,41 @@ function loadActions({ viewer = 6, teamCount, memberCount }) {
   });
 }
 
-test("checkIfUserIsNew starts both counts before either resolves", async () => {
+test("checkIfUserIsNew starts both lookups before either resolves", async () => {
   const started = [];
   const teams = deferred();
   const members = deferred();
   const { checkIfUserIsNew } = loadActions({
-    teamCount: (args) => { started.push(["team", args]); return teams.promise; },
-    memberCount: (args) => { started.push(["member", args]); return members.promise; },
+    findTeam: (args) => { started.push(["team", args]); return teams.promise; },
+    findMembership: (args) => { started.push(["member", args]); return members.promise; },
   });
   const pending = checkIfUserIsNew(6);
   await waitFor(started, 2);
   assert.deepEqual(started, [
-    ["team", { where: { googleAccount: { userId: 6 } } }],
-    ["member", { where: { userId: 6 } }],
+    ["team", { where: { googleAccount: { userId: 6 } }, select: { id: true } }],
+    ["member", { where: { userId: 6 }, select: { id: true } }],
   ]);
-  teams.resolve(0);
-  members.resolve(0);
+  teams.resolve(null);
+  members.resolve(null);
   assert.equal(await pending, true);
 });
 
-for (const [teams, members, expected] of [[0, 0, true], [1, 0, false], [0, 1, false], [2, 3, false]]) {
-  test(`checkIfUserIsNew returns ${expected} for ${teams} owned teams and ${members} memberships`, async () => {
-    const { checkIfUserIsNew } = loadActions({ teamCount: async () => teams, memberCount: async () => members });
+for (const [ownsTeam, isMember, expected] of [[false, false, true], [true, false, false], [false, true, false], [true, true, false]]) {
+  test(`checkIfUserIsNew returns ${expected} when owned team is ${ownsTeam} and membership is ${isMember}`, async () => {
+    const { checkIfUserIsNew } = loadActions({
+      findTeam: async () => ownsTeam ? { id: "team-1" } : null,
+      findMembership: async () => isMember ? { id: 1 } : null,
+    });
     assert.equal(await checkIfUserIsNew(6), expected);
   });
 }
 
-test("checkIfUserIsNew returns null without counting when the viewer is refused", async () => {
-  let counts = 0;
-  const count = async () => { counts += 1; return 0; };
-  const { checkIfUserIsNew } = loadActions({ viewer: null, teamCount: count, memberCount: count });
+test("checkIfUserIsNew returns null without lookups when the viewer is refused", async () => {
+  let lookups = 0;
+  const find = async () => { lookups += 1; return null; };
+  const { checkIfUserIsNew } = loadActions({ viewer: null, findTeam: find, findMembership: find });
   assert.equal(await checkIfUserIsNew(6), null);
-  assert.equal(counts, 0);
+  assert.equal(lookups, 0);
 });
 
 const allowed = (agentId = "agent-1") => ({ ok: true, agentId });

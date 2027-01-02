@@ -29,11 +29,11 @@ export async function provisionFirstWorkspace(
   }
 
   if (onlyIfEmpty) {
-    const [ownedBoards, memberships] = await Promise.all([
-      prisma.project.count({ where: { ownerId: user.id } }),
-      prisma.member.count({ where: { userId: user.id } }),
+    const [ownedBoard, membership] = await Promise.all([
+      prisma.project.findFirst({ where: { ownerId: user.id }, select: { id: true } }),
+      prisma.member.findFirst({ where: { userId: user.id }, select: { id: true } }),
     ]);
-    if (ownedBoards > 0 || memberships > 0) return null;
+    if (ownedBoard || membership) return null;
   }
 
   return CompleteOnboardingFirstStepProvisioning(user, teamTitle, boardTitle, companySize, companyRole, onboardingOptions);
