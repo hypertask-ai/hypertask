@@ -56,14 +56,8 @@ export const draftsCreateRequestSchema = createTaskIdentificationBaseSchema()
   })
   .strict();
 
-const draftTaskFields = { action: true, id: true, task_id: true, ticket_number: true, unique_index: true, project_id: true } as const;
-
 export const draftsActionSchemas = {
-  create: draftsRequestSchema.pick({ ...draftTaskFields, draft_type: true, text: true }),
-  list: draftsRequestSchema.pick(draftTaskFields),
-  update: draftsRequestSchema.pick({ action: true, draft_id: true, text: true }),
-  publish: draftsRequestSchema.pick({ action: true, draft_id: true }),
-  delete: draftsRequestSchema.pick({ action: true, draft_id: true }),
+  list: draftsRequestSchema.pick({ action: true, id: true, task_id: true, ticket_number: true, unique_index: true, project_id: true }),
 };
 
 type RequestField = keyof typeof draftsRequestSchema.shape;

@@ -35,15 +35,11 @@ export const reportsRequestSchema = z.strictObject({
     .optional(),
 });
 
-const reportFields = { action: true, project_id: true, slug: true, title: true, description: true, body_html: true } as const;
-
 export const reportsActionSchemas = {
   list: reportsRequestSchema.pick({ action: true, project_id: true }),
   get: reportsRequestSchema.pick({ action: true, project_id: true, slug: true }),
   velocity: reportsRequestSchema.pick({ action: true, project_id: true, range: true }),
   status_update: reportsRequestSchema.pick({ action: true, project_id: true, range: true }),
-  create: reportsRequestSchema.pick(reportFields),
-  update: reportsRequestSchema.pick(reportFields),
   delete: reportsRequestSchema.pick({ action: true, project_id: true, slug: true }),
 };
 

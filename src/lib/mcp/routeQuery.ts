@@ -103,12 +103,12 @@ function rejectMalformedIds(searchParams: URLSearchParams, request: Request): Ne
   return null;
 }
 
-function rejectUnsupportedFilters(pathname: string, searchParams: URLSearchParams, request: Request): NextResponse | null {
+function rejectUnsupportedFilters(pathname: string, query: URLSearchParams, request: Request): NextResponse | null {
   const supported = ROUTE_FILTER_KEYS[pathname.replace(/^\/api\/(?:mcp|v1)(?=\/)|\/$/g, '')];
   if (!supported) return null;
-  const filter = parseJson(searchParams.get('filter') || '{}');
+  const filter = parseJson(query.get('filter') || '{}');
   const jsonKeys = typeof filter === 'object' && filter !== null && !Array.isArray(filter) ? Object.keys(filter) : [];
-  const dottedKeys = [...searchParams.keys()].filter((key) => key.startsWith('filter.')).map((key) => key.slice('filter.'.length));
+  const dottedKeys = [...query.keys()].filter((key) => key.startsWith('filter.')).map((key) => key.slice('filter.'.length));
   const unsupported = [...jsonKeys, ...dottedKeys].find((key) => !supported.includes(key));
   return unsupported === undefined ? null : refuseField('filter', unknownFilterKeyMessage(unsupported, supported), request);
 }
