@@ -37,7 +37,7 @@ export const resetUserAccount = async (
         const [userToReset, newOwner] = await Promise.all([
             prisma.user.findUnique({ where: { id: userToResetId } }),
             isTransfer
-                ? prisma.user.findUnique({ where: { id: ownerId } })
+                ? prisma.user.findUnique({ where: { id: ownerId }, select: { id: true } })
                 : Promise.resolve(null)
         ]);
 
@@ -74,7 +74,8 @@ export const resetUserAccount = async (
                 data: {
                     googleCalendarGeneration: { increment: 1 },
                     joinedAt: new Date()
-                }
+                },
+                select: { id: true }
             });
             await tx.googleCalendarConnection.updateMany({
                 where: { userId: userToResetId },
@@ -103,7 +104,8 @@ export const resetUserAccount = async (
             }
 
             const userGoogleAccount = await tx.googleAccount.findFirst({
-                where: { userId: userToResetId }
+                where: { userId: userToResetId },
+                select: { id: true }
             });
 
             let transferredTeams = 0;
@@ -115,13 +117,15 @@ export const resetUserAccount = async (
 
                 if (teams.length > 0) {
                     let newOwnerGoogleAccount = await tx.googleAccount.findFirst({
-                        where: { userId: ownerId! }
+                        where: { userId: ownerId! },
+                        select: { id: true }
                     });
 
                     if (!newOwnerGoogleAccount) {
                         newOwnerGoogleAccount = await tx.googleAccount.update({
                             where: { id: userGoogleAccount.id },
-                            data: { userId: ownerId! }
+                            data: { userId: ownerId! },
+                            select: { id: true }
                         });
                     } else {
                         await tx.team.updateMany({
@@ -168,7 +172,8 @@ export const resetUserAccount = async (
                     trialStatus: false,
                     onboardingTutorialStatus: authConfig.onboarding.shouldSkipInteractive,
                     notification: false
-                }
+                },
+                select: { id: true }
             });
             const deletedMembers = await tx.member.deleteMany({
                 where: { userId: userToResetId }
