@@ -15,7 +15,8 @@ const getAllTeamsSidebar = async (userId: number) => {
         const owner = await prisma.googleAccount.findFirst({
             where: {
                 userId: parseInt(userId.toString())
-            }
+            },
+            select: { id: true }
         })
         console.log("Owner found:", owner);
 
@@ -27,55 +28,55 @@ const getAllTeamsSidebar = async (userId: number) => {
             })
         }
 
-        const owned_teams = await prisma.team.findMany({
-            where: {
-                googleAccount: { userId: parseInt(userId.toString()) },
-            },
-            include: {
-                projects: {
-                    where: {
-                        OR: [
-                            {
-                                ownerId: parseInt(userId.toString())
-                            },
-                            {
-                                members: { some: { userId: userId, agentId: null } }
-                            }
-                        ],
-                        status: "Normal",
-                        googleAccount: { isNot: null },
-                        teamId: { not: null },
-                    },
-                    include: {
-                        members: { select: { user: { select: { photoURL: true } } } },
-                        owner: true,
-                        team: true,
-                    },
-                    orderBy: {
-                        id: 'asc'
-                    }
+        const [owned_teams, member_projects] = await Promise.all([
+            prisma.team.findMany({
+                relationLoadStrategy: "join",
+                where: {
+                    googleAccount: { userId: parseInt(userId.toString()) },
                 },
-                googleAccount: true
-            }
-        })
+                include: {
+                    projects: {
+                        where: {
+                            OR: [
+                                {
+                                    ownerId: parseInt(userId.toString())
+                                },
+                                {
+                                    members: { some: { userId: userId, agentId: null } }
+                                }
+                            ],
+                            status: "Normal",
+                            googleAccount: { isNot: null },
+                            teamId: { not: null },
+                        },
+                        include: {
+                            members: { select: { user: { select: { photoURL: true } } } },
+                            owner: true,
+                            team: true,
+                        },
+                        orderBy: {
+                            id: 'asc'
+                        }
+                    },
+                    googleAccount: true
+                }
+            }),
+            prisma.member.findMany({
+                select: { projectId: true },
+                where: {
+                    userId: parseInt(userId.toString()),
+                    agentId: null,
+                }
+            })
+        ]);
         console.log("Owned teams:", owned_teams);
-
-        const member_projects = await prisma.member.findMany({
-            select: {
-                projectId: true,
-                userId: true
-            },
-            where: {
-                userId: parseInt(userId.toString()),
-                agentId: null,
-            }
-        })
         console.log("Member projects:", member_projects);
 
         const memberProjectIds = member_projects.map((item) => item.projectId);
         console.log("Member project IDs:", memberProjectIds);
 
-        const participating_teams = await prisma.team.findMany({
+        const participating_teams = memberProjectIds.length === 0 ? [] : await prisma.team.findMany({
+            relationLoadStrategy: "join",
             where: {
                 NOT: {
                     googleAccountId: owner.id
