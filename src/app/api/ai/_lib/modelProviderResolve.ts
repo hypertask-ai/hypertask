@@ -106,7 +106,7 @@ function resolveUntracedAiModel(
     typeof byokCredential === "string" ? byokCredential : undefined;
 
   if (provider === "gateway") {
-    if (model === "deepseek/deepseek-v4.1-flash-1017-fast") {
+    if (model === "deepseek/deepseek-v4.1-flash-1214-fast") {
       return resolveUntracedGatewayModel(model, byokApiKey);
     }
     const directApiKey = byokApiKey?.trim();
