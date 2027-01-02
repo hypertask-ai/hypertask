@@ -346,7 +346,7 @@ export async function updatePage({
       }),
     ])
     if (updatedRows.length === 0) {
-      const fresh = await tx.page.findUnique({ where: { id } })
+      const fresh = await tx.page.findUnique({ where: { id }, select: { version: true, contentHtml: true, contentText: true } })
       throw new PageConflictError(fresh?.version ?? current.version, {
         html: fresh?.contentHtml ?? current.contentHtml,
         text: fresh?.contentText ?? current.contentText,
