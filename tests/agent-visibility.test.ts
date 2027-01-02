@@ -179,7 +179,7 @@ async function main() {
         return { count: 1 };
       },
     },
-    agentByokApiKey: { count: async () => 0 },
+    agentByokApiKey: { findFirst: async () => null },
     $executeRawUnsafe: async () => 0,
   } as any;
   assert.deepEqual(
@@ -199,7 +199,7 @@ async function main() {
 
   const nativeWithKeyTx = {
     ...nativeNoKeyTx,
-    agentByokApiKey: { count: async () => 1 },
+    agentByokApiKey: { findFirst: async () => ({ id: "key-a" }) },
   } as any;
   assert.deepEqual(
     await setOwnedAgentVisibilityInTransaction(
@@ -218,7 +218,7 @@ async function main() {
       findFirst: async () => ({ id: "owned-agent", runtimeType: "EXTERNAL" }),
     },
     agentByokApiKey: {
-      count: async () => {
+      findFirst: async () => {
         throw new Error("external agents must not be checked for a provider key");
       },
     },
@@ -278,10 +278,12 @@ async function main() {
       deleteMany: async ({ where }: any) => {
         keyState.delete(where.provider);
       },
-      count: async () =>
-        [...keyState.values()].filter(
-          (key) => key.enabled && key.ciphertext !== null,
-        ).length,
+      findFirst: async () => {
+        const enabledKey = [...keyState].find(
+          ([, key]) => key.enabled && key.ciphertext !== null,
+        );
+        return enabledKey ? { id: enabledKey[0] } : null;
+      },
     },
   } as any;
 
