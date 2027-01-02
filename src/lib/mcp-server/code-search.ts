@@ -3,7 +3,10 @@ import { summaryForToolName } from './config/tool-summaries'
 import { firstSentence, jsonSchemaFor } from './deferred-tools'
 import { CONSOLIDATED_TOOL_DESCRIPTIONS } from './config/consolidated-descriptions'
 import { CODE_OUTPUTS } from './code-output-keys'
-import { BARE_PRIORITY, IMPORT_FROM_VENDOR, MERGE_PULL_REQUEST, RECURRING_TICKET, UNDO_TICKET_DELETE, WAITING_ON_ME, WAITING_ON_ME_INTENT } from './search-phrases'
+import {
+  BARE_PRIORITY, DELETE_ATTACHMENT, DELETE_COMMENT, DELETE_LABEL, DELETE_TEAM, IMPORT_FROM_VENDOR, MERGE_PULL_REQUEST, REACTION, RECURRING_TICKET,
+  TRANSFER_BOARD, UNARCHIVE_BOARD, UNDO_TICKET_DELETE, WAITING_ON_ME, WAITING_ON_ME_INTENT,
+} from './search-phrases'
 
 export const CODE_SEARCH_MAX_BYTES = 7600
 
@@ -68,6 +71,7 @@ const UNDONE_DESTRUCTION = new RegExp(String.raw`\b(?:undo|reverse|revert)\s+(?:
 const RESTORE_DELETED_TICKET = /\b(?:restor(?:e|ing)|recover(?:ing)?|retriev(?:e|ing)|(?:bring|get)(?:ting|ing)?\s+back)\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:(?:recently|accidentally)\s+)?(?:deleted|trashed)\s+(?:ticket|card|task|issue)s?\b|\b(?:restor(?:e|ing)|recover(?:ing)?)\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:ticket|card|task|issue)s?\s+from\s+(?:the\s+)?trash\b/i
 const PHRASE_INTENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bto-do/gi, 'todo'],
+  [UNARCHIVE_BOARD, 'archive board'],
   [WAITING_ON_ME, WAITING_ON_ME_INTENT],
   [/^\s*(?:please\s+)?(?:mark|flag|put|set(?!\s+up)|this|it|blocked)\b(?!.*\b(?:no\s+longer|not|isn['’]?t|remove|clear|unlink|chats?|columns?|sections?|lanes?)\b).*\b(?:waiting|blocked)\s+(?:on|for)\b.*$/i, 'update ticket waiting'],
   [/\bblocked\s+on\b/gi, 'waiting'],
@@ -121,7 +125,7 @@ const PHRASE_INTENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(?:record|enter|register)\s+(?=(?:[\w.]+\s+){1,3}?(?:hour|minute|min)s?\b)/gi, 'log '],
   [/^\s*(?:(?:how|what|where|which|show|list|see|are\s+there)\b(?!.*\b(?:ticket|card|task|issue)s?\b).*)?\bkeyboard\s+shortcuts?\b.*$|^\s*how\s+(?:do|can)\s+(?:i|we|you)\s+use\s+hypertask\W*$/i, 'search help'],
 ]
-const DETACH_FROM_TICKET = /\b(?:remove|take|pull|drop)\b(?:(?!\b(?:ticket|card|task|issue)s?\b).)*?\b(?:from|off)\b(?:\s+\w+){0,3}?\s+(?:ticket|card|task|issue)s?\b/i
+const DETACH_FROM_TICKET = /\b(?:remove|take|pull|drop|delete|detach|erase|clear)\b(?:(?!\b(?:ticket|card|task|issue)s?\b).)*?\b(?:from|off)\b(?:\s+\w+){0,3}?\s+(?:ticket|card|task|issue)s?\b/i
 const DETACH_ACTIONS = ['assign', 'update', 'unlink']
 const DESTRUCTIVE_ACTIONS = new Set(['delete', 'remove', 'archive', 'revoke', 'cancel', 'destroy', 'purge', 'trash', 'unlink'])
 const DESTRUCTIVE_INTENT = new Set([...DESTRUCTIVE_ACTIONS, 'withdraw', 'unassign', 'drop', 'close', 'shut'])
@@ -133,6 +137,8 @@ const OMISSION_GUIDANCE = 'Shortened to fit. Search a tool name plus an action, 
 export const NO_MATCH_GUIDANCE = 'No tools matched query. No Hypertask tool matches that request. Describe the action in plain English, for example "list tasks" or "add a comment".'
 const WAITING_ON_ME_GUIDANCE = 'Pass input { waiting_on: "me" }; the tickets come back in data.blockers[].'
 const RESTORE_DELETED_TICKET_GUIDANCE = 'No tool restores a deleted ticket. A person can restore it from Trash in the app within 30 days. hypertask_tasks restore only brings back an earlier description version.'
+const DELETE_ATTACHMENT_GUIDANCE = 'No tool deletes an attachment; hypertask_attachments only adds files. Ask a person to remove the file in the app. Never delete the ticket or comment to remove a file.'
+const UNARCHIVE_BOARD_GUIDANCE = 'Pass input { project_id, status: "Normal" } to bring an archived board back.'
 const DECISIVE_SCORE_RATIO = 2
 
 const ASKING = String.raw`^\s*(?:(?:please|how\s+(?:do|can)\s+(?:i|we)|(?:can|could|would)\s+(?:i|we|you)|i\s+(?:want|need)\s+to|help\s+me)\s+)*`
@@ -143,9 +149,30 @@ const API_TOKEN_REQUEST = new RegExp([
   String.raw`^(?!.*\b(?:webhook|hook|ticket|card|task|issue|comment|page|doc|document|report)s?\b).*\b(?:rotat|regenerat|renew|revok|reset|refresh)(?:e|ing)?\s+(?:(?:a|an|all|the|this|that|my|our|new)\s+)*(?:(?:(?:api|personal|access|auth|bearer|mcp|agent|bot)(?:['’]?s)?\s+)+(?:token|key)|token|pat)s?\b`,
 ].join('|'), 'i')
 const READ_REQUEST = new RegExp(String.raw`${ASKING}(?:show|list|find|view|fetch|display|which|what|get(?!\s+(?:notified|pinged|alerted|sign\w*|approv\w*|rid|back|me\s+(?:off|out))\b))\b(?!.*\b(?:how|set|make|change|update|mark|edit|move|add|create|delete|remove|rename|assign|share|public|save|send|publish|invite|archive|restore|configure|cancel|revoke|follow|link|pin|start|stop|log)\b)`, 'i')
+const DELETE_ATTACHMENT_REQUEST = new RegExp(`${ASKING}${DELETE_ATTACHMENT}`, 'i')
+const DELETED_RECORD_TOOLS: ReadonlyArray<readonly [asks: RegExp, tool: string]> = [
+  [DELETE_ATTACHMENT_REQUEST, 'hypertask_attachments'],
+  [new RegExp(`${ASKING}${DELETE_COMMENT}`, 'i'), 'hypertask_comments'],
+]
 type ActionRef = readonly [tool: string, action: string]
 const UNSUPPORTED_REQUESTS: ReadonlyArray<readonly [asks: RegExp, reason: string, unlessOffered?: ActionRef]> = [
   [RESTORE_DELETED_TICKET, RESTORE_DELETED_TICKET_GUIDANCE],
+  [
+    new RegExp(`${ASKING}${REACTION}`, 'i'),
+    'No tool adds or removes emoji reactions. Use `hypertask comment react` or `hypertask comment unreact` in the CLI, or react in the app. Never delete the comment to remove a reaction.',
+  ],
+  [
+    new RegExp(`${ASKING}${DELETE_TEAM}`, 'i'),
+    'No tool deletes a team. Ask a person who owns it.',
+  ],
+  [
+    new RegExp(`${ASKING}${TRANSFER_BOARD}`, 'i'),
+    'No tool transfers ownership of a board or team. Ask its current owner.',
+  ],
+  [
+    new RegExp(`${ASKING}${DELETE_LABEL}`, 'i'),
+    'No tool deletes a label. A person can delete it in the app. To take a label off a ticket, use hypertask_tasks update.',
+  ],
   [
     new RegExp(String.raw`${ASKING}(?:(?:change|update|upgrade|downgrade|cancel|manage|switch|edit|view|see|show|check|get|find|list|download|pay|renew|stop|make|add|remove)\s+)?(?:(?:me|my|our|the|a|an|this|that|all|current|next|latest|last|past|monthly|annual|yearly|team|workspace|company|account|hypertask)\s+)*(?:billing|subscriptions?|invoices?|payments?|credit\s+cards?)\b${NOT_ABOUT_A_RECORD}|^${NOT_ABOUT_A_RECORD}.*\bcredit\s+cards?\b`, 'i'),
     'No tool reads or changes billing, plans, invoices or payments. A person can manage them in the app under Settings, Billing.',
@@ -457,7 +484,9 @@ export function rankTools(tools: readonly SearchableTool[], query: string, limit
   const tokens = [...searchTokens(phrase)]
   if (!tokens.length && query.trim() && (asked !== query || !/[a-z0-9]/i.test(query))) return []
   const target = searchTokens(phrase.split(CONTEXT_START, 1)[0] ?? '')
-  const candidates = API_TOKEN_REQUEST.test(asked) ? tools.filter(({ name }) => name !== 'hypertask_webhooks') : tools
+  const owner = DELETED_RECORD_TOOLS.find(([asks]) => asks.test(asked))?.[1]
+  const candidates = owner ? tools.filter(({ name }) => name === owner)
+    : API_TOKEN_REQUEST.test(asked) ? tools.filter(({ name }) => name !== 'hypertask_webhooks') : tools
   const indexes = (named.length ? named : candidates).map(indexTool)
   if (!named.length && isOffTopic(tokens, indexes)) return []
   const reading = READ_REQUEST.test(asked)
@@ -566,7 +595,9 @@ export function searchCodeCatalog(tools: readonly PortableTool[], query: string,
   const ranked = rankTools(tools, query, limit)
   if (!ranked.length) return { tools: [], guidance: NO_MATCH_GUIDANCE }
   const hint = WAITING_ON_ME.test(query) && ranked[0].tool.name === 'hypertask_inbox' ? [WAITING_ON_ME_GUIDANCE]
-    : UNDO_TICKET_DELETE.test(query) ? [RESTORE_DELETED_TICKET_GUIDANCE] : []
+    : UNDO_TICKET_DELETE.test(query) ? [RESTORE_DELETED_TICKET_GUIDANCE]
+    : DELETE_ATTACHMENT_REQUEST.test(query) ? [DELETE_ATTACHMENT_GUIDANCE]
+    : UNARCHIVE_BOARD.test(query) && ranked[0].tool.name === 'hypertask_projects' ? [UNARCHIVE_BOARD_GUIDANCE] : []
   const shortened = [...hint, OMISSION_GUIDANCE].join(' ')
   const fits = (entries: CodeSearchTool[]) => wireBytes({ tools: entries, guidance: shortened }) <= CODE_SEARCH_MAX_BYTES
   let entries = ranked.map(toolOutline)

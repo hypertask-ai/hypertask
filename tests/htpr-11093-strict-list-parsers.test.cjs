@@ -78,10 +78,11 @@ test("tasks refuses a limit outside 1 to 100 instead of clamping it", async () =
   }
 });
 
-test("projects refuses a bad limit and keeps the default and the cap", async () => {
+test("projects refuses a limit outside 1 to 100 and keeps the default", async () => {
   const read = scoped("projects");
   await assertRefused(read, ["abc", "0", "-5", "1.5"].map((value) => [`limit=${value}`, LIMIT]));
-  for (const [query, limit] of [["", 50], ["limit=", 50], ["limit=1", 1], ["limit=1000", 100]]) {
+  await assertRefused(read, ["101", "99999"].map((value) => [`limit=${value}`, "limit must be at most 100"]));
+  for (const [query, limit] of [["", 50], ["limit=", 50], ["limit=1", 1], ["limit=100", 100]]) {
     assert.equal((await read(query)).body.limit, limit, query);
   }
 });

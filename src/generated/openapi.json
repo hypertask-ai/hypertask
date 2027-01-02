@@ -11994,80 +11994,15 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "section": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "section_not": {
-                      "description": "Task list and search only: column titles to leave out.",
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
-                      ]
-                    },
-                    "label": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
-                      ]
-                    },
-                    "assignee": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        {
-                          "type": "integer",
-                          "minimum": -2147483648,
-                          "maximum": 2147483647
-                        }
-                      ]
-                    },
                     "status": {
                       "type": "string",
                       "minLength": 1
-                    },
-                    "has_pr": {
-                      "type": "string",
-                      "enum": [
-                        "red",
-                        "failing",
-                        "checks_red",
-                        "true",
-                        "yes",
-                        "false",
-                        "no",
-                        "none",
-                        "open",
-                        "green",
-                        "passing",
-                        "merged"
-                      ]
                     }
                   },
                   "additionalProperties": false
                 },
                 "example": {
-                  "section": "In progress"
+                  "status": "Normal"
                 }
               }
             }
@@ -25666,7 +25601,7 @@
                     "required": [
                       "agent_id"
                     ],
-                    "additionalProperties": {}
+                    "additionalProperties": false
                   },
                   {
                     "type": "object",
@@ -25691,7 +25626,7 @@
                       "project_id",
                       "url"
                     ],
-                    "additionalProperties": {}
+                    "additionalProperties": false
                   }
                 ]
               },

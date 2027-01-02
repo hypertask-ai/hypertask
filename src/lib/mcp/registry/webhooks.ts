@@ -28,13 +28,24 @@ export const agentWebhookRequestSchema = z
   })
   .strict();
 
+const checkedOnSave = z.unknown().optional();
+
 const agentWebhookRestRequestSchema = z
-  .looseObject({
+  .strictObject({
     agent_id: agentWebhookIdSchema,
     action: agentWebhookActionSchema
       .exclude(['get', 'delete'], 'action must be configure, test, replay, or rotate')
       .nullish(),
-    rotate_secret: z.unknown().optional(),
+    rotate_secret: checkedOnSave,
+    url: checkedOnSave,
+    project_id: checkedOnSave,
+    events: checkedOnSave,
+    active: checkedOnSave,
+    delivery_id: checkedOnSave,
+    auth_header_name: checkedOnSave,
+    auth_header_value: checkedOnSave,
+    bearer_secret: checkedOnSave,
+    clear_auth_header: checkedOnSave,
   })
   .transform(({ agent_id, action, rotate_secret }) => ({
     agent_id,
@@ -47,7 +58,7 @@ const boardWebhookProjectIdSchema = z.coerce
   .positive('project_id is required')
   .refine(...databaseIdRange('project_id'));
 
-const boardWebhookCreateRestRequestSchema = z.looseObject({
+const boardWebhookCreateRestRequestSchema = z.strictObject({
   project_id: boardWebhookProjectIdSchema,
   url: z
     .string('url is required')

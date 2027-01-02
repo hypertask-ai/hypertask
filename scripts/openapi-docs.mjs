@@ -269,6 +269,7 @@ function accepts(schema, value) {
   if (schema.enum && !schema.enum.includes(value)) return false;
   if ("const" in schema && schema.const !== value) return false;
   if (Array.isArray(value)) return value.every((item) => accepts(schema.items ?? {}, item));
+  if (JSON_TYPES.object(value) && schema.additionalProperties === false) return Object.keys(value).every((key) => Object.hasOwn(schema.properties ?? {}, key));
   if (typeof value === "number") return value > (schema.exclusiveMinimum ?? -Infinity) && value >= (schema.minimum ?? -Infinity) && value <= (schema.maximum ?? Infinity);
   if (typeof value !== "string") return true;
   return value.length >= (schema.minLength ?? 0) && value.length <= (schema.maxLength ?? Infinity) && (!schema.pattern || new RegExp(schema.pattern).test(value));

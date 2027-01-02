@@ -57,7 +57,7 @@ function validationError(message: string, field?: string) {
 }
 
 function firstIssueError({ issues: [issue] }: z.ZodError) {
-  return validationError(issue.message, String(issue.path[0]))
+  return validationError(issue.message, String(issue.code === 'unrecognized_keys' ? issue.keys[0] : issue.path[0]))
 }
 
 function maskSecret(secret: string): string {

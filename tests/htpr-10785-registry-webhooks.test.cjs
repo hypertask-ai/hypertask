@@ -66,7 +66,7 @@ test("legacy agent webhook bodies keep their default action, aliases and statuse
   for (const [body, status, action] of [
     [{ agent_id: " self " }, 201, "configure"],
     [{ agent_id: "agent-1", action: null, rotate_secret: true }, 201, "rotate"],
-    [{ agent_id: "self", action: "test", client: "old" }, 202, "test"],
+    [{ agent_id: "self", action: "test" }, 202, "test"],
     [{ agent_id: "self", action: "replay", delivery_id: "d-1" }, 202, "replay"],
   ]) {
     const { call, managed } = webhookRoute();
@@ -84,7 +84,7 @@ test("legacy agent webhook bodies keep their default action, aliases and statuse
 
 test("legacy board webhook requests keep their statuses, fields and response shape", async () => {
   const { call, created } = webhookRoute();
-  const create = await call("POST", "", { project_id: "15", url: " https://a.example/hook ", events: null, client: "old" });
+  const create = await call("POST", "", { project_id: "15", url: " https://a.example/hook ", events: null });
   assert.equal(create.status, 201, JSON.stringify(create.body));
   assert.deepEqual([created[0].projectId, created[0].url, created[0].events], [15, "https://a.example/hook", []]);
   const list = await call("GET", "?project_id=15");
@@ -105,6 +105,17 @@ test("legacy board webhook requests keep their statuses, fields and response sha
   ]) {
     assert.deepEqual(await call(method, query, body), { status: 400, body: { success: false, error, code: "invalid_field", field } });
   }
+});
+
+test("agent and board webhook bodies refuse unknown fields before anything is saved", async () => {
+  const { call, managed, created } = webhookRoute();
+  for (const target of [{ agent_id: "self", url: "https://a.example" }, { project_id: 15, url: "https://a.example" }]) {
+    for (const [field, value] of [["evnts", ["x"]], ["dry_run", true]]) {
+      const { status, body } = await call("POST", "", { ...target, [field]: value });
+      assert.deepEqual([status, body.code, body.field], [400, "invalid_field", field]);
+    }
+  }
+  assert.deepEqual([managed, created], [[], []]);
 });
 
 test("an unexpected webhook failure keeps its JSON 500", async () => {
