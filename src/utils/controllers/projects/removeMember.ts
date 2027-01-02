@@ -13,20 +13,19 @@ const membersRemove = async (userId:number, projectId:number, actingUserId:numbe
             if (!(await isProjectAdmin(actingUserId, projectId))) {
                 return({status:401, json:{message:"Only Board owner or admin can remove members"}})
             }
-            const user = await prisma.user.findUnique({
-                where: {
-                    id: userId
-                }
+            const userPromise = prisma.user.findUnique({
+                where: { id: userId },
+                select: { id: true },
             })
+            const projectPromise = prisma.project.findUnique({
+                where: { id: projectId },
+                select: { ownerId: true },
+            })
+            const [user, project] = await Promise.all([userPromise, projectPromise])
             if (!user) {
                 return({status:400, json:{message:"User not found"}})
             }
 
-            const project = await prisma.project.findUnique({
-                where: {
-                    id: projectId
-                }
-            })
             if (!project) {
                 return({status:400, json:{ message:"Project not valid"}})
             }
@@ -34,21 +33,15 @@ const membersRemove = async (userId:number, projectId:number, actingUserId:numbe
             if(project.ownerId === userId) {
                 return({status:400, json:{ message:"Cannot remove project owner"}})
             }
-            const member = await prisma.member.findFirst({
-                where:{
-                    userId:userId,
-                    projectId:projectId,
-                    agentId: null,
-                }
+            const memberPromise = prisma.member.findFirst({
+                where: { userId, projectId, agentId: null },
+                select: { id: true },
             })
-
-            const memberAgents = await prisma.member.findMany({
-                where:{
-                    userId:userId,
-                    projectId:projectId,
-                    agentId: { not: null }
-                }
+            const memberAgentsPromise = prisma.member.findMany({
+                where: { userId, projectId, agentId: { not: null } },
+                select: { id: true },
             })
+            const [member, memberAgents] = await Promise.all([memberPromise, memberAgentsPromise])
 
             for (const agent of memberAgents) {
                 await prisma.member.delete({
