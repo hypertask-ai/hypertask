@@ -39,18 +39,19 @@ async function readNumberedTicket(
       select: { id: true },
     }),
     prisma.taskNumberAlias.findUnique({
+      relationLoadStrategy: "join",
       where: { projectId_uniqueIndex: slug },
       select: { task: { select: { id: true, projectId: true, uniqueIndex: true } } },
     }),
   ]);
+  if (visible) return { id: visible.id as TaskId };
   const follow = !live && alias?.task ? alias.task : null;
+  if (!follow) return null;
   const destination = await prisma.task.findFirst({
-    where: taskWhere(follow ?? slug, userId),
+    where: taskWhere(follow, userId),
     select: { id: true },
   });
-  if (visible) return { id: visible.id as TaskId };
-  if (!follow || !destination) return null;
-  return { id: destination.id as TaskId };
+  return destination ? { id: destination.id as TaskId } : null;
 }
 
 export async function openTicketForAccount(
@@ -74,21 +75,22 @@ export async function siblingSessions(
   accounts: DeviceAccount[],
   now = new Date(),
 ): Promise<DeviceAccount[]> {
+  const candidates = accounts.filter(
+    ({ userId, sessionToken }) =>
+      Number.isInteger(userId) && userId > 0 && typeof sessionToken === "string" && sessionToken.length > 0,
+  );
+  const uniqueTokens = [...new Set(candidates.map((account) => account.sessionToken))];
+  if (uniqueTokens.length === 0) return [];
+  const rows = await prisma.betterAuthSession.findMany({
+    where: { token: { in: uniqueTokens }, expiresAt: { gt: now } },
+    select: { userId: true, token: true },
+  });
+  const validPairs = new Set(rows.map((row) => `${row.userId}:${row.token}`));
   const verified: DeviceAccount[] = [];
   const seen = new Set<number>();
-  for (const account of accounts) {
-    if (!Number.isInteger(account.userId) || account.userId <= 0) continue;
-    if (typeof account.sessionToken !== "string" || account.sessionToken.length === 0) continue;
+  for (const account of candidates) {
     if (seen.has(account.userId)) continue;
-    const row = await prisma.betterAuthSession.findFirst({
-      where: {
-        token: account.sessionToken,
-        userId: account.userId,
-        expiresAt: { gt: now },
-      },
-      select: { userId: true },
-    });
-    if (!row || row.userId !== account.userId) continue;
+    if (!validPairs.has(`${account.userId}:${account.sessionToken}`)) continue;
     seen.add(account.userId);
     verified.push({ userId: account.userId, sessionToken: account.sessionToken });
   }
