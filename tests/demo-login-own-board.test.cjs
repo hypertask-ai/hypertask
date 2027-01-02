@@ -54,6 +54,7 @@ function makeHarness({ existing = true, membershipOnly = false, previousBoard = 
     },
     member: {
       count: async () => existing ? 1 : 0,
+      findFirst: async () => existing ? { id: 1 } : null,
       deleteMany: async () => {},
       updateMany: async ({ where, data }) => projects.filter((project) => where.projectId.in.includes(project.id)).forEach((project) => { project.members = [data.userId] }),
     },

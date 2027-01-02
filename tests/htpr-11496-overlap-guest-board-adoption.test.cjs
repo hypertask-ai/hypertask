@@ -33,8 +33,8 @@ function harness() {
     },
     "@/lib/prisma": { default: {
       user: { findUnique: async ({ where }) => where.id === 50 ? { id: 50, uid: "guest_local" } : { accountId: "account" } },
-      project: { count: query("ownedBoards"), findMany: query("guestBoards") },
-      member: { count: query("memberships") },
+      project: { findFirst: query("ownedBoards"), findMany: query("guestBoards") },
+      member: { findFirst: query("memberships") },
       $transaction: async (run) => { started.push("transaction"); return run(tx); },
     } },
   }, { globals: { console: { error: (...args) => errors.push(args) } } });
@@ -45,8 +45,8 @@ function harness() {
   return { adopt: () => adoptGuestBoards("guest-session", 123), pending, processed, errors, nextStarted };
 }
 
-for (const [ownedBoards, memberships] of [[1, 0], [0, 1]]) {
-  test(`adoption stops cleanly for ${ownedBoards} owned boards and ${memberships} memberships`, async () => {
+for (const [ownedBoards, memberships] of [[{ id: 1 }, null], [null, { id: 1 }]]) {
+  test(`adoption stops cleanly for ${ownedBoards ? "an owned board" : "no owned board"} and ${memberships ? "a membership" : "no membership"}`, async () => {
     const h = harness();
     const done = h.adopt();
     assert.deepEqual(await h.nextStarted(), ["ownedBoards", "memberships", "guestBoards"]);
@@ -62,8 +62,8 @@ test("adoption overlaps disjoint transfers and keeps member, assignee and analyt
   const h = harness();
   const done = h.adopt();
   await h.nextStarted();
-  h.pending.ownedBoards.resolve(0);
-  h.pending.memberships.resolve(0);
+  h.pending.ownedBoards.resolve(null);
+  h.pending.memberships.resolve(null);
   h.pending.guestBoards.resolve([{ id: 7 }, { id: 3 }]);
   assert.deepEqual(await h.nextStarted(), ["transaction", "team", "project"]);
   h.pending.project.resolve();

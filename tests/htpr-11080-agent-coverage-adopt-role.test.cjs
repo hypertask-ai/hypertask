@@ -32,10 +32,10 @@ function adoptHarness() {
           },
         },
         project: {
-          count: async () => { checks.push("ownedBoards"); return 0; },
+          findFirst: async () => { checks.push("ownedBoards"); return null; },
           findMany: async () => { checks.push("guestBoards"); return []; },
         },
-        member: { count: async () => { checks.push("memberships"); return 0; } },
+        member: { findFirst: async () => { checks.push("memberships"); return null; } },
       },
     },
   });

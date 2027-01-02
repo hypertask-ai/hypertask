@@ -49,14 +49,15 @@ export const resetUserAccount = async (
         }
 
         if (!isTransfer) {
-            const liveSubscriptions = await prisma.subscriptionPlan.count({
+            const liveSubscription = await prisma.subscriptionPlan.findFirst({
                 where: {
                     owner: { userId: userToResetId },
                     subscriptionStatus: { notIn: [...TERMINAL_SUBSCRIPTION_STATUSES] }
-                }
+                },
+                select: { id: true }
             });
 
-            if (liveSubscriptions > 0) {
+            if (liveSubscription) {
                 return {
                     status: 400,
                     json: { message: "Cancel your subscription before deleting your account." }
@@ -133,11 +134,12 @@ export const resetUserAccount = async (
                             data: { googleAccountId: newOwnerGoogleAccount.id }
                         });
 
-                        const remainingTeams = await tx.team.count({
-                            where: { googleAccountId: userGoogleAccount.id }
+                        const remainingTeam = await tx.team.findFirst({
+                            where: { googleAccountId: userGoogleAccount.id },
+                            select: { id: true }
                         });
 
-                        if (remainingTeams === 0) {
+                        if (!remainingTeam) {
                             await tx.subscriptionPlan.updateMany({
                                 where: { ownerId: userGoogleAccount.id },
                                 data: { ownerId: newOwnerGoogleAccount.id }
