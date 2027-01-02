@@ -403,13 +403,13 @@ export async function duplicateTags(taskId: number, newProjectId: number, userId
     if (!value) continue;
     const cached = labelIdByValue.get(value);
     if (cached !== undefined) {
-      await prisma.taskLabel.create({ data: { taskId, labelId: cached } });
+      await prisma.taskLabel.create({ data: { taskId, labelId: cached }, select: { id: true } });
       continue;
     }
     const existing = await prisma.label.findFirst({ where: { projectId: newProjectId, value } });
     if (existing) {
       labelIdByValue.set(value, existing.id);
-      await prisma.taskLabel.create({ data: { taskId, labelId: existing.id } });
+      await prisma.taskLabel.create({ data: { taskId, labelId: existing.id }, select: { id: true } });
       continue;
     }
     const createdLabel = await prisma.label.create({

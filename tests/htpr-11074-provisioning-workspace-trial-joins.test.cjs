@@ -72,7 +72,7 @@ function loadProfilePicture(foundUser) {
 const joinedPictureQuery = {
   relationLoadStrategy: "join",
   where: { id: 985 },
-  include: { userPicture: true },
+  select: { userPicture: { select: { photoSet: true } } },
 };
 
 test("a user with a set picture gets the joined picture row updated", async () => {
@@ -85,7 +85,7 @@ test("a user with a set picture gets the joined picture row updated", async () =
 
   assert.deepEqual(queries, [joinedPictureQuery]);
   assert.deepEqual(updates, [
-    ["userPicture", { where: { userId: 985 }, data: { basePhotoURL: "https://example.com/new.png", displayName: "Ada" } }],
+    ["userPicture", { where: { userId: 985 }, data: { basePhotoURL: "https://example.com/new.png", displayName: "Ada" }, select: { id: true } }],
   ]);
 });
 
@@ -100,7 +100,7 @@ for (const [label, userPicture] of [
 
     assert.deepEqual(queries, [joinedPictureQuery]);
     assert.deepEqual(updates, [
-      ["user", { where: { id: 985 }, data: { photoURL: "https://example.com/new.png" } }],
+      ["user", { where: { id: 985 }, data: { photoURL: "https://example.com/new.png" }, select: { id: true } }],
     ]);
   });
 }
