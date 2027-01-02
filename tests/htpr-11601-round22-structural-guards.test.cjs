@@ -70,11 +70,8 @@ test("an unknown body field answers 400 before the write and a documented body a
 test("the guard covers the v1 alias, keeps client fields and leaves sign-in errors and uploads to the route", async () => {
   assert.equal((await send("/api/v1/projects/archive", "POST", { project_id: 15, dry_run: true })).status, 400);
   for (const [path, method, sent] of [
-    ["pages/update", "POST", { id: 1 }], ["projects/15/members", "POST", { projectId: 15 }],
-    ["teams/1/boards", "POST", { source_summary: "x" }], ["view/1", "PATCH", { board_empty_sections: "show" }],
-  ]) {
-    assert.equal((await send(`/api/mcp/${path}`, method, sent)).handled, 1, path);
-  }
+    ["pages/update", "POST", { id: 1 }], ["projects/15/members", "POST", { projectId: 15 }], ["teams/1/boards", "POST", { source_summary: "x" }], ["view/1", "PATCH", { board_empty_sections: "show" }],
+  ]) assert.equal((await send(`/api/mcp/${path}`, method, sent)).handled, 1, path);
   assert.equal((await send("/api/mcp/projects/archive", "POST", { bogus: 1 }, "multipart/form-data; boundary=x")).handled, 1);
   caller = null;
   for (const path of ["projects/archive", "admin/keys", "agents/create"]) {
@@ -126,8 +123,7 @@ test("boards, sections and labels refuse filters they do not apply before listin
   assert.deepEqual(listed, []);
 });
 
-const toolStubs = {
-  "server-only": {}, "@/lib/prisma": { __esModule: true, default: {} }, "@/lib/auth/getSessionUser": { getSessionUser: async () => null },
+const toolStubs = { "server-only": {}, "@/lib/prisma": { __esModule: true, default: {} }, "@/lib/auth/getSessionUser": { getSessionUser: async () => null },
   "@/lib/flags": stubFlags({ "htpr-9816-mcp-code-mode": true }),
 };
 const toolOptions = { cache: new Map() };

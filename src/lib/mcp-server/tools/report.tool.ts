@@ -9,7 +9,8 @@ export const reportTool = {
   name: TOOL_METADATA.REPORT_CRUD.name,
   description: TOOL_METADATA.REPORT_CRUD.description,
   parameters: getReportCrudBaseSchema(),
-  actionParameters: reportsActionSchemas,
+  actionParameters: { list: reportsActionSchemas.list },
+  checkedActionParameters: reportsActionSchemas,
   execute: async (
     args: unknown,
     context: unknown,

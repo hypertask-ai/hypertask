@@ -4,9 +4,15 @@ import { positiveIdParam } from './rest-fields';
 
 const decisionsRequestSchema = getDecisionRequestCrudBaseSchema();
 const requestFields = decisionsRequestSchema.shape;
+const decisionTaskFields = { action: true, id: true, task_id: true, ticket_number: true, unique_index: true, project_id: true } as const;
+const decisionFields = { action: true, decision_request_id: true } as const;
 
 export const decisionsActionSchemas = {
-  list: decisionsRequestSchema.pick({ action: true, id: true, task_id: true, ticket_number: true, unique_index: true, project_id: true, status: true }),
+  create: decisionsRequestSchema.pick({ ...decisionTaskFields, question: true, options: true }),
+  list: decisionsRequestSchema.pick({ ...decisionTaskFields, status: true }),
+  get: decisionsRequestSchema.pick(decisionFields),
+  answer: decisionsRequestSchema.pick({ ...decisionFields, selected_option: true, note: true }),
+  cancel: decisionsRequestSchema.pick(decisionFields),
 };
 
 const decisionStatusSchema = z.enum(requestFields.status.unwrap().options, 'status must be pending, answered, or cancelled');

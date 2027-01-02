@@ -333,7 +333,7 @@ export function selectMcpTools(
           throw new ValidationError(`as_agent is not supported on ${definition.name} ${args.action}; send the call without as_agent.`, { code: 'invalid_value', field: 'input.as_agent' })
         }
         const input = { ...oldInput, ...legacyArguments(actionInput, action, tool, taskNumberAlias) }
-        const actionParameters = parametersFor(tool, action)
+        const actionParameters = (action.legacy_action && tool.checkedActionParameters?.[action.legacy_action]) || parametersFor(tool, action)
         const { shape } = actionParameters
         const documentedFields = Object.keys(shape).map((field) => RENAMED_PARAMETERS[field] ?? field)
         const supportsOffset = 'offset' in shape
