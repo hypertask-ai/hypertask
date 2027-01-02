@@ -50,7 +50,8 @@ export function readTaskWriteBody<Body extends object>(
   const unknownFields = Object.keys(sent).filter((field) => !acceptedFields.includes(field));
   if (unknownFields.length > 0) {
     const named = unknownFields.slice(0, MAX_NAMED_FIELDS).map((field) => describeUnknownField(field, acceptedFields));
-    return refuse(sent, unknownFields[0], `${named.join(' ')} Accepted fields: ${acceptedFields.join(', ')}.`);
+    const choices = acceptedFields.length > 0 ? `Accepted fields: ${acceptedFields.join(', ')}.` : 'This route takes no body fields.';
+    return refuse(sent, unknownFields[0], `${named.join(' ')} ${choices}`);
   }
 
   const body = { ...sent };

@@ -120,7 +120,6 @@ export const BODYLESS_WRITES = new Set([
 
 const REGISTRY_BODIES = {
   "PATCH /api/mcp/decisions/{}": { required: ["action"] },
-  "POST /api/mcp/webhooks": { passthrough: ["url", "project_id", "events", "active", "delivery_id", "auth_header_name", "auth_header_value", "bearer_secret", "clear_auth_header"] },
 };
 
 export const QUERY_VALIDATORS = {
@@ -242,13 +241,12 @@ export function createSchemaReader(root) {
   }
 
   function registryRequest({ request, requestExtraFields = {}, restTask, restRequest }, key) {
-    const { required, passthrough = [] } = REGISTRY_BODIES[key] ?? {};
+    const { required } = REGISTRY_BODIES[key] ?? {};
     const validators = [restTask, restRequest].filter(Boolean);
     const parsed = validators.map((validator) => toJsonSchema(validator));
     const requested = request ? toJsonSchema(request).properties : {};
     const documented = { ...validatorSchema(TASK_ID).properties, ...toJsonSchema(z.object(requestExtraFields)).properties, ...requested };
-    const extra = Object.fromEntries(passthrough.filter((name) => requested[name]).map((name) => [name, requested[name]]));
-    const properties = Object.entries(Object.assign({}, ...parsed.map((schema) => schema.properties), extra))
+    const properties = Object.entries(Object.assign({}, ...parsed.map((schema) => schema.properties)))
       .map(([name, property]) => [name, isUntyped(property) ? documented[name] ?? property : property]);
     const needed = required ?? validators.flatMap(requiredFields);
     return { ...Object.assign({}, ...parsed), properties: withoutDefaults(Object.fromEntries(properties)), required: needed.length > 0 ? needed : undefined };

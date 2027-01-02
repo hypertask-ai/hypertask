@@ -19,12 +19,12 @@ export const projectsListRequestSchema = withListQuerySchema(
       .refine((value) => projectSortFieldSchema.safeParse(parseSort(value).sortBy).success, 'sort must be title or createdAt')
       .optional()
       .describe('Sort by title or createdAt, optionally with :asc or :desc. Boards do not track update times.'),
-    filter: listFilterSchema.unwrap().omit({ updated_since: true }).optional(),
+    filter: listFilterSchema.unwrap().pick({ status: true }).optional(),
   })
   .strict();
 
 export const projectsListRestRequestSchema = z.object({
-  limit: strictLimitParam(50, 100),
+  limit: strictLimitParam(50, 100, 100),
   offset: z.coerce.number().int().min(0).max(2_147_483_647).default(0),
 } satisfies Partial<Record<keyof typeof projectsListRequestSchema.shape, z.ZodType>>);
 

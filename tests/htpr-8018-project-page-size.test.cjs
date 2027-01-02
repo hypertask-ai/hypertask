@@ -32,7 +32,7 @@ test('valid sizes retain their page and cap', async () => {
   assert.deepEqual(page.projects.map(project => project.id), [15]);
   assert.equal(page.limit, 1);
   assert.equal(page.nextCursor, '15');
-  const capped = await f.GET(request('?limit=1000'));
+  const capped = await f.GET(request('?limit=100'));
   assert.equal(capped.status, 200);
   const cap = await capped.json();
   assert.equal(cap.limit, 100);

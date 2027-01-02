@@ -45,7 +45,7 @@ for (const [resource, query, ids, limit = 50] of [
   ["tasks", "boardId=15&search=&has_due_date=&created_by=&sort_by=", [150]],
   ["tasks", "project_id=15&updated_since=2020-01-01&search=Task&search=absent", [150]],
   ["tasks", "project_id=15&created_by=7", []],
-  ["projects", "status=Deleted&limit=500", [17, 4062], 100],
+  ["projects", "status=Deleted&limit=100", [17, 4062], 100],
   ["projects", `${deletedFilter}&fields=id`, [17, 4062]],
   ["projects", "status=open&limit=&unknown=1", [15, 4060]],
 ]) {

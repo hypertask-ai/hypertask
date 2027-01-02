@@ -209,7 +209,7 @@ export function validateCreateTaskBody(
                             'Validation error',
                             ESTIMATE_ALLOWED_VALUES
                         ),
-                        message: 'estimate must be a number between 0 and 7',
+                        message: `estimate must be one of ${ESTIMATE_ALLOWED_VALUES.join(', ')}`,
                         details: { field: 'estimate', code: 'invalid_range' },
                         ...(dryRun && { valid: false }),
                         ...(correlationId && { correlationId })

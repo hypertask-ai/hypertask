@@ -33,7 +33,7 @@ async function send(path, method = "GET", sent = undefined, contentType = "appli
 }
 
 const jsonBodies = Object.entries(spec.paths).flatMap(([template, item]) =>
-  ["post", "patch", "put"].flatMap((verb) => {
+  ["post", "patch", "put", "delete"].flatMap((verb) => {
     const schema = item[verb]?.requestBody?.content?.["application/json"]?.schema;
     return schema && !item[verb]["x-internal"] ? [{ template, method: verb.toUpperCase(), schema }] : [];
   }));
@@ -43,11 +43,12 @@ test("every documented write is guarded centrally, strict already, or listed her
   const unguarded = jsonBodies
     .filter((route) => !acceptedBy(route) && route.schema.additionalProperties !== false)
     .map(({ template, method }) => `${method} ${template.replace("/api/mcp/", "")}`);
+  const freeForm = ["agents/runs/{id}/activities", "agents/runtime-heartbeat"];
   assert.deepEqual(unguarded.sort(), [
-    "agents/runs/{id}/activities", "agents/runtime-heartbeat", "assignees/assign", "comments", "custom-fields/value",
+    ...freeForm, "assignees/assign", "comments", "custom-fields/value",
     "inbox/archive", "inbox/seen", "inbox/unarchive", "pages/create", "tasks/archive", "tasks/batch", "tasks/create",
     "tasks/delete", "tasks/follow", "tasks/lease/claim", "tasks/move", "tasks/session", "tasks/update", "tasks/waiting-on",
-    "time/log", "webhooks",
+    "time/log",
   ].map((path) => `POST ${path}`).sort());
 });
 
@@ -61,7 +62,8 @@ test("an unknown body field answers 400 before the write and a documented body a
       const refused = await send(path, method, { [field]: true });
       assert.deepEqual([refused.status, refused.body.code, refused.body.field, refused.handled], [400, "invalid_field", field, 0], `${method} ${path}`);
     }
-    const documented = Object.fromEntries(Object.keys(schema.properties).map((name) => [name, "x"]));
+    const names = (schema.anyOf ?? [schema]).flatMap(({ properties }) => Object.keys(properties));
+    const documented = Object.fromEntries(names.map((name) => [name, "x"]));
     const passed = await send(path, method, documented);
     assert.deepEqual([passed.status, passed.body.received], [200, JSON.stringify(documented)], `${method} ${path}`);
   }

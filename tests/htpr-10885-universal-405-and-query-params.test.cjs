@@ -113,7 +113,7 @@ test("documented, dotted and client-sent parameters are never refused", async ()
   assert.ok(documented.length >= 150, String(documented.length));
   for (const path of [
     ...documented,
-    "/api/mcp/projects?filter.updated_since=2026-12-01",
+    "/api/mcp/projects?filter.status=Archive",
     "/api/mcp/projects/15/sections?filter.section_not=Done",
     "/api/mcp/inbox/list?user_id=6",
     "/api/mcp/tasks/next?project_id=15&cursor=abc",
