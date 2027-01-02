@@ -82,9 +82,13 @@ test('ordinary scoped listings preserve metadata, pagination and projections', a
   assert.equal(defaults.status, 200)
   assert.equal(defaults.body.limit, 50)
   assert.equal(defaults.body.offset, 0)
-  const capped = await read('?limit=1000')
-  assert.equal(capped.status, 200)
-  assert.equal(capped.body.limit, 100)
+  const maxPage = await read('?limit=100')
+  assert.equal(maxPage.status, 200)
+  assert.equal(maxPage.body.limit, 100)
+  const overMax = await read('?limit=1000')
+  assert.equal(overMax.status, 400)
+  assert.equal(overMax.body.code, 'invalid_field')
+  assert.equal(overMax.body.field, 'limit')
 })
 
 test('invalid sort orders return 400; uppercase sort remains usable', async () => {
