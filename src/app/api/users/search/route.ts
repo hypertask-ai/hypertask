@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
         const searchTerm = query.trim().toLowerCase();
 
         const users = await prisma.user.findMany({
+            relationLoadStrategy: 'join',
             where: {
                 OR: [
                     {

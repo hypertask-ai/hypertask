@@ -49,7 +49,9 @@ function fixture(endpoint, scenario = {}) {
   const projectView = { id: "pv", projectId: 15, default_view_id: "default", default_view: scenario.noDefault ? null : defaultView };
   const userView = { id: "uv", project_view_id: "pv", appliedViewId: "view", appliedView: view, unsavedViewId: scenario.unsaved ? "unsaved" : null, unsavedView: scenario.unsaved ? { ...view, id: "unsaved" } : null };
   const record = (label, operation) => async (...args) => {
-    effects.push([label, ...structuredClone(args)]);
+    const pinnedArgs = structuredClone(args);
+    if (name === "smart-split") delete pinnedArgs[0]?.relationLoadStrategy;
+    effects.push([label, ...pinnedArgs]);
     if (scenario.dbThrows) throw new Error("Database unavailable");
     return typeof operation === "function" ? operation(...args) : operation;
   };

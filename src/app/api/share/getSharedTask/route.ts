@@ -18,6 +18,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const [shareId] = parsed.data;
   try {
     const taskShared = await prisma.taskSharing.findUnique({
+      relationLoadStrategy: "join",
       where: { id: shareId },
       select: {
         id: true,
