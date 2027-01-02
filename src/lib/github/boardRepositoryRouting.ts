@@ -72,7 +72,7 @@ async function updateRenamedPullRequestsIndividually(repositoryId: string, owner
   const pullRequests = await prisma.taskPullRequest.findMany({ where: { githubRepositoryId: repositoryId, OR: [{ repositoryOwner: { not: owner } }, { repositoryName: { not: repository } }] }, select: { id: true, number: true } });
   const updates = await Promise.all(pullRequests.map(async (pr) => {
     try {
-      await prisma.taskPullRequest.update({ where: { id: pr.id }, data: { repositoryOwner: owner, repositoryName: repository, url: `https://github.com/${owner}/${repository}/pull/${pr.number}` } });
+      await prisma.taskPullRequest.update({ where: { id: pr.id }, data: { repositoryOwner: owner, repositoryName: repository, url: `https://github.com/${owner}/${repository}/pull/${pr.number}` }, select: { id: true } });
       return 1;
     } catch (error) {
       console.warn("[GitHub webhook] Could not sync renamed pull request link.", { pullRequestId: pr.id, error });

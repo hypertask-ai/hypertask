@@ -161,6 +161,7 @@ export async function postSearchIndexDriftCount(found: number, date: string): Pr
   if (existing) return true;
   await prisma.comment.create({
     data: { taskId: task.id, text: `<p>${text}</p>`, commentText: text, agentDisplayName: "Hypertask" },
+    select: { id: true },
   });
   return true;
 }
