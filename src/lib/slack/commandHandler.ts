@@ -246,6 +246,7 @@ async function handleConnectConfirmation(
           slackUserId: confirmation.slackUserId,
           userId: confirmation.userId,
         },
+        select: { id: true },
       });
     } catch (error) {
       if (

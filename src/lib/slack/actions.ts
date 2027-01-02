@@ -596,6 +596,7 @@ async function archiveInbox(actor: SlackActor, notificationId: number): Promise<
   await prisma.notification.update({
     where: { id: notification.id },
     data: { status: "Archive", archivedAt: new Date() },
+    select: { id: true },
   });
   void broadcastInboxChange(actor.user.id as UserId, { originUserId: actor.user.id as UserId });
   return confirmBlock("Notification archived.");
@@ -629,6 +630,7 @@ async function setPriority(
         priority_index: priorityIndex,
         Priority_Value: constant.Priority_Value,
       },
+      select: { id: true },
     });
   }
   await createPriorityActivity({
