@@ -87,6 +87,7 @@ export async function POST(request: NextRequest) {
       select: { id: true, email: true, displayName: true, photoURL: true },
     }),
     prisma.project.findFirst({
+      relationLoadStrategy: "join",
       where: {
         id: projectId,
         ownerId: principal.user.id,

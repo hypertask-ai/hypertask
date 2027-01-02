@@ -475,6 +475,7 @@ async function runHeartbeat(request: NextRequest) {
       if (agent.heartbeatAt && claimedAt <= agent.heartbeatAt) continue;
       const previousHeartbeatAt = agent.heartbeatAt?.toISOString() ?? null;
       const probe = await prisma.agent.findFirst({
+        relationLoadStrategy: "join",
         where: { id: agent.id, userId: agent.userId, revokedAt: null },
         select: {
           notificationsToAgent: {
