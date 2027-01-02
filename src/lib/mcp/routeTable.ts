@@ -1,6 +1,6 @@
 import routeTable from '../../generated/mcp-routes.json';
 
-export type McpRoute = { methods: readonly string[]; query?: readonly string[] };
+export type McpRoute = { methods: readonly string[]; query?: readonly string[]; body?: Readonly<Record<string, readonly string[]>> };
 
 const isParameter = (segment: string) => segment.startsWith('{');
 

@@ -1,3 +1,4 @@
+import { decisionsActionSchemas } from '@/lib/mcp/registry/decisions'
 import { TOOL_METADATA } from '../config/tool-metadata'
 import { DecisionRequestService } from '../lib/services/decision-request.service'
 import { normalizeTaskInput } from '../utils/normalize-task-input'
@@ -14,6 +15,7 @@ export const decisionRequestTool = {
   name: TOOL_METADATA.DECISION_REQUEST.name,
   description: TOOL_METADATA.DECISION_REQUEST.description,
   parameters: DecisionRequestCrudBaseSchema,
+  actionParameters: decisionsActionSchemas,
   execute: async (args: unknown, context: any, invocation?: McpInvocationIdentity) => {
     const rawArgs = args as Record<string, any>
     const action = rawArgs?.action ?? 'create'

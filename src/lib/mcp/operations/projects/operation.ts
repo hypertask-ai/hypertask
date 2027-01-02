@@ -68,7 +68,7 @@ export async function GET(request: NextRequest) {
     const user = ctx.user;
     const searchParams = request.nextUrl.searchParams
 
-    const parsedListQuery = readListQuery(searchParams)
+    const parsedListQuery = readListQuery(searchParams, ['status'])
     if (parsedListQuery.error) return parsedListQuery.error
     const listQuery = parsedListQuery.listQuery
     const unknownFields = rejectUnknownFields(listQuery?.fields ?? [], PROJECT_LIST_FIELDS, request)
@@ -126,12 +126,6 @@ export async function GET(request: NextRequest) {
     if (sortOrder !== 'asc' && sortOrder !== 'desc') {
       return NextResponse.json(
         { success: false, error: 'Validation error', message: 'sort_order must be asc or desc' },
-        { status: 400 },
-      )
-    }
-    if (listQuery?.filter.updated_since) {
-      return NextResponse.json(
-        { success: false, error: 'Validation error', message: 'filter.updated_since is not supported; boards do not track update times' },
         { status: 400 },
       )
     }

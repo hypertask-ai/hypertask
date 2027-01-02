@@ -44,7 +44,7 @@ test("routes return nextCursor and project after building link", () => {
   assert.match(search, /return withTaskPresentation/);
   assert.match(comments, /sort must be createdAt or id/);
   assert.match(comments, /requestedSortOrder/);
-  assert.match(projects, /filter\.updated_since/);
+  assert.match(projects, /readListQuery\(searchParams, \['status'\]\)/);
   assert.match(projects, /nextCursor/);
   assert.match(sections, /projected\?\.value\.nextCursor/);
   assert.match(labels, /projected\?\.value\.nextCursor/);

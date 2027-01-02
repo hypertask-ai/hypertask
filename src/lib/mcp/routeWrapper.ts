@@ -9,10 +9,11 @@ import { attachRequestId } from '@/lib/api/requestId'
 import {
   checkMcpRateLimit,
   mcpUnauthorizedResponse,
+  validateManagementOrSessionAuth,
   validateMcpAuth,
 } from '@/lib/mcp/auth'
 import type { McpAuthContext, McpAuthFailureSnapshot, McpAuthTimings, ValidateMcpAuthOptions } from './auth/types'
-import { mayCarryJsonBody, rejectNulBody, rejectNulQuery, rejectUnknownRouteQuery } from '@/lib/mcp/routeQuery'
+import { mayCarryJsonBody, rejectNulBody, rejectNulQuery, rejectUnknownRouteBody, rejectUnknownRouteQuery } from '@/lib/mcp/routeQuery'
 import { withRateLimitHeaders } from '@/lib/mcp/rateLimitHeaders'
 import { readJsonBody } from '@/lib/mcp/readJsonBody'
 import { getMcpOperationContext } from './operationContext'
@@ -117,6 +118,20 @@ export function reportServerFault(request: Request, error: unknown): void {
   }
 }
 
+const MANAGEMENT_ROUTE = /^\/api\/(?:mcp|v1)\/admin\//
+const AGENT_ROUTE = /^\/api\/(?:mcp|v1)\/agents\//
+
+async function refuseUnknownBodyFields(request: NextRequest): Promise<NextResponse | null> {
+  const refused = mayCarryJsonBody(request) ? await rejectUnknownRouteBody(request) : null
+  if (!refused) return null
+  const { pathname } = new URL(request.url)
+  const caller = MANAGEMENT_ROUTE.test(pathname)
+    ? await validateManagementOrSessionAuth(request, 'write')
+    : await validateMcpRouteAuth(request, { deferManagementPermissionCheck: AGENT_ROUTE.test(pathname) })
+  if (!caller) return null
+  return (await checkMcpRouteRateLimit(request)) ?? refused
+}
+
 export function wrapMcpRoute<Args extends unknown[], Result>(
   legacy: (request: NextRequest, ...args: Args) => Promise<Result>,
 ): (request: NextRequest, ...args: Args) => Promise<Result | NextResponse> {
@@ -130,7 +145,8 @@ export function wrapMcpRoute<Args extends unknown[], Result>(
     const execute = async (input: NextRequest) => {
       try {
         if (operationContext) await prepareAgentScope(operationContext.auth.user.id, operationContext.auth.agentId)
-        const result = withBearerChallenge(withRateLimitHeaders(await withProblemContentType(await legacy(input, ...args), request), input, request), request)
+        const response = (operationContext ? null : await refuseUnknownBodyFields(input)) ?? await legacy(input, ...args)
+        const result = withBearerChallenge(withRateLimitHeaders(await withProblemContentType(response, request), input, request), request)
         if (result instanceof Response && result.status >= 500 && !reportedServerFaults.has(input)) {
           try {
             queueRestFailure(request, result.status)

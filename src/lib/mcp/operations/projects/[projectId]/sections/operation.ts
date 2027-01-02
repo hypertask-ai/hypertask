@@ -14,6 +14,7 @@ import { describeSectionCreateIssue, sectionsCreateOperation, sectionsListOperat
 import type { CreateSectionSuccessResponse, ListSectionsResponse } from '@/lib/mcp/registry/management'
 import { SECTION_LIST_FIELDS } from '@/lib/mcp/projects/readFields'
 import { rejectUnknownFields } from '@/lib/mcp/rejectUnknownFields'
+import { COLLECTION_FILTER_KEYS } from '@/lib/mcp/listQuery'
 import { readListQuery, tryApplyCollectionQuery } from '@/lib/mcp/readListQuery'
 
 export interface SectionListItem {
@@ -221,7 +222,7 @@ export async function GET(request: NextRequest, props: { params: Promise<Record<
     const searchParams = request.nextUrl.searchParams
     const { include_hidden: includeHidden } = sectionsListOperation.restRequest.parse({ include_hidden: searchParams.get('include_hidden') })
 
-    const parsedListQuery = readListQuery(searchParams)
+    const parsedListQuery = readListQuery(searchParams, COLLECTION_FILTER_KEYS)
     if (parsedListQuery.error) return parsedListQuery.error
     const listQuery = parsedListQuery.listQuery
     const unknownFields = rejectUnknownFields(listQuery?.fields ?? [], SECTION_LIST_FIELDS, request)
