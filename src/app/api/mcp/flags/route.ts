@@ -218,7 +218,7 @@ export async function PATCH(request: NextRequest) {
           log: JSON.stringify({ event: "flag_owner_request", key: body.key, mode: body.mode,
             agentId: ctx.agentId, source: request.source ?? "direct-chat", reason: switchReason,
             requestedAt: requestTime.toISOString(),
-            quoteSha256: createHash("sha256").update(request.quote).digest("hex") }) } });
+            quoteSha256: createHash("sha256").update(request.quote).digest("hex") }) }, select: { id: true } });
       };
       if (attestation && requestedAt && isDirectChatRequest) {
         await recordOwnerRequest(attestation, requestedAt);

@@ -84,7 +84,7 @@ async function recordDelivered(
       },
     })
     if (kept.count === 0) return
-    await tx.webhookSubscription.update({ where: { id: claim.subscriptionId }, data: health })
+    await tx.webhookSubscription.update({ where: { id: claim.subscriptionId }, data: health, select: { id: true } })
     return
   }
   await recordAttemptAndHealth(tx, claim.subscriptionId, {

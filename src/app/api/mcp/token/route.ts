@@ -230,6 +230,7 @@ export async function DELETE(request: NextRequest) {
       await prisma.user.update({
         where: { id: ctx.user.id },
         data: { mcpTokensRevokedAt: new Date() },
+        select: { id: true },
       })
     }
 
