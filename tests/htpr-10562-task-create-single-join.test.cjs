@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const ts = require("typescript");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-function createHarness({ count }) {
+function createHarness({ existingTask }) {
   const sectionQueries = [];
   const createQueries = [];
   const tx = {
@@ -39,7 +39,7 @@ function createHarness({ count }) {
         return { id: 9, section_title: "Backlog" };
       },
     },
-    task: { count: async () => count },
+    task: { findFirst: async () => existingTask },
     team_Activity: { updateMany: async () => ({ count: 1 }) },
     drafts: { create: async () => undefined },
   };
@@ -75,9 +75,9 @@ function createHarness({ count }) {
   return { create, sectionQueries, createQueries };
 }
 
-for (const [label, index, count] of [["urgent", 0, 1], ["normal", 1, 0]]) {
+for (const [label, index, existingTask] of [["urgent", 0, { id: 1 }], ["normal", 1, null]]) {
   test(`task create joins both ${label} task create branches and slims the section lookup`, async () => {
-    const harness = createHarness({ count });
+    const harness = createHarness({ existingTask });
     const result = await harness.create({
       title: "Task",
       description: "",

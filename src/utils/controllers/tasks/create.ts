@@ -100,7 +100,7 @@ const create = async ({title, description, section, userId, ranking, projectId,s
             await assertBoardTakesNewTickets(allowedProject, currentUser.id);
 
             recordAgentBoardScopeMiss(allowedProject.id, "write");
-            const [sectionExists, count] = await Promise.all([
+            const [sectionExists, existingTask] = await Promise.all([
                 prisma.section.findFirst({
                     where:{
                         id:sectionId
@@ -108,13 +108,14 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                     select: { id: true, section_title: true }
                 }),
                 index == 0
-                    ? prisma.task.count({
-                        where:{
-                            sectionId:sectionId,
-                            status:"Normal"
-                        }
+                    ? prisma.task.findFirst({
+                        where: {
+                            sectionId: sectionId,
+                            status: "Normal",
+                        },
+                        select: { id: true },
                     })
-                    : Promise.resolve(0),
+                    : Promise.resolve(null),
             ])
             console.log("🚀 ~ create ~ sectionExists:", sectionExists)
 
@@ -156,7 +157,7 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                 if (indexResult.status === "rejected") throw indexResult.reason;
                 return { getProject: projectResult.value, nextUniqueIndex: indexResult.value };
             }
-            if (index==0 && count!==0){
+            if (index == 0 && existingTask != null){
 
                 const created = await createTaskWithBoardWebhookOutbox(prisma, taskCreatedActor, async (tx) => {
                   const { getProject, nextUniqueIndex } = await lockAndAllocateTicket(tx);
