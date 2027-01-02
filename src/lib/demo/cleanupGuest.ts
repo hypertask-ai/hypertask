@@ -107,14 +107,16 @@ export async function deleteGuestCascade(userId: UserId): Promise<void> {
     throw new Error(`refusing to cascade-delete non-guest user ${userId}`);
   }
 
-  const projects = await prisma.project.findMany({
-    where: { ownerId: userId, ...anyStatus },
-    select: { id: true },
-  });
-  const teams = await prisma.team.findMany({
-    where: { googleAccount: { userId } },
-    select: { id: true },
-  });
+  const [projects, teams] = await Promise.all([
+    prisma.project.findMany({
+      where: { ownerId: userId, ...anyStatus },
+      select: { id: true },
+    }),
+    prisma.team.findMany({
+      where: { googleAccount: { userId } },
+      select: { id: true },
+    }),
+  ]);
   const teamIds = teams.map((team) => team.id);
 
   for (const project of projects) {
