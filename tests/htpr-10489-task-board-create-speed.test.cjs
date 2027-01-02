@@ -21,10 +21,10 @@ function barrier(expected, label) {
   };
 }
 
-function taskHarness({ index, countValue = 1, overlapSection = false } = {}) {
+function taskHarness({ index, existingTask = { id: 1 }, overlapSection = false } = {}) {
   const events = [];
-  let countCalls = 0;
-  const arriveSectionCount = overlapSection ? barrier(2, "section and count") : null;
+  let existingTaskCalls = 0;
+  const arriveSectionLookups = overlapSection ? barrier(2, "section and existing task") : null;
   const arriveCreateWave = barrier(5, "post-create");
   const tx = {
     $executeRaw: async () => {
@@ -60,16 +60,16 @@ function taskHarness({ index, countValue = 1, overlapSection = false } = {}) {
     section: {
       findFirst: async () => {
         events.push("section");
-        if (arriveSectionCount) await arriveSectionCount();
+        if (arriveSectionLookups) await arriveSectionLookups();
         return { id: 9, section_title: "Backlog" };
       },
     },
     task: {
-      count: async () => {
-        countCalls += 1;
-        events.push("count");
-        if (arriveSectionCount) await arriveSectionCount();
-        return countValue;
+      findFirst: async () => {
+        existingTaskCalls += 1;
+        events.push("existingTask");
+        if (arriveSectionLookups) await arriveSectionLookups();
+        return existingTask;
       },
     },
     team_Activity: {
@@ -137,10 +137,10 @@ function taskHarness({ index, countValue = 1, overlapSection = false } = {}) {
       },
     },
   }).default;
-  return { create, events, countCalls: () => countCalls };
+  return { create, events, existingTaskCalls: () => existingTaskCalls };
 }
 
-test("task create skips count for non-first index and overlaps the post-create wave", async () => {
+test("task create skips the existing task lookup for non-first index and overlaps the post-create wave", async () => {
   const h = taskHarness({ index: 1 });
   const result = await h.create({
     title: "Speed task",
@@ -155,7 +155,7 @@ test("task create skips count for non-first index and overlaps the post-create w
   });
 
   assert.equal(result.status, 200);
-  assert.equal(h.countCalls(), 0);
+  assert.equal(h.existingTaskCalls(), 0);
   assert.ok(h.events.indexOf("lock") < h.events.indexOf("findUnique"));
   assert.ok(h.events.indexOf("findUnique") < h.events.indexOf("allocate"));
   for (const event of ["teamActivity", "logCreated", "publish", "draft:Description", "draft:Comment"]) {
@@ -163,8 +163,8 @@ test("task create skips count for non-first index and overlaps the post-create w
   }
 });
 
-test("task create with index zero overlaps section existence and task count", async () => {
-  const h = taskHarness({ index: 0, countValue: 1, overlapSection: true });
+test("task create with index zero overlaps section and existing task lookups", async () => {
+  const h = taskHarness({ index: 0, existingTask: { id: 1 }, overlapSection: true });
   const result = await h.create({
     title: "Urgent task",
     description: "",
@@ -178,7 +178,7 @@ test("task create with index zero overlaps section existence and task count", as
   });
 
   assert.equal(result.status, 200);
-  assert.equal(h.countCalls(), 1);
+  assert.equal(h.existingTaskCalls(), 1);
   assert.ok(h.events.includes("section"));
-  assert.ok(h.events.includes("count"));
+  assert.ok(h.events.includes("existingTask"));
 });

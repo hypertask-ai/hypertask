@@ -124,7 +124,7 @@ function createHarness() {
   const prisma = {
     project: { findFirst: async () => ({ id: 15, name: "Board", title: "Board", status: "Normal" }) },
     section: { findFirst: async () => ({ id: 9, section_title: "Backlog" }) },
-    task: { count: async () => 0 },
+    task: { findFirst: async () => null },
     team_Activity: { updateMany: async () => ({ count: 1 }) },
     drafts: { create: async () => undefined },
   };

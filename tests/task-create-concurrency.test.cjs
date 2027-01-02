@@ -38,7 +38,7 @@ function harness({ uniqueIndexes = [41], issuedUniqueIndex = 0, teamActivityRow 
       findUnique: async () => ({ id: 15, uniqueIdentifier: "TEST", issuedUniqueIndex: issued, firstTaskPointerTaskId: null }),
     },
     section: { findFirst: async () => ({ id: 9, section_title: "Backlog" }) },
-    task: { aggregate, count: async () => 1 },
+    task: { aggregate, findFirst: async () => ({ id: 1 }) },
     team_Activity: {
       updateMany: async ({ data }) => {
         teamActivity.push({ kind: "updateMany", data });

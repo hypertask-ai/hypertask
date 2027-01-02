@@ -34,7 +34,7 @@ function startCreate(index) {
     "@/lib/prisma": { default: {
       project: { findFirst: async () => ({ id: 15 }) },
       section: { findFirst: async () => ({ id: 9, section_title: "Backlog" }) },
-      task: { count: async () => 1 },
+      task: { findFirst: async () => ({ id: 1 }) },
       drafts: { create: async () => {} },
     } },
     "@/lib/ai/labelClassifier": { scheduleClassifyNewTaskAiLabels: () => {} },
