@@ -28,6 +28,7 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
             }
                 
               const followersRaw = await prisma.follower.findMany({
+                  relationLoadStrategy: "join",
                   where: { taskId: taskId },
                   select: {
                     id: true,

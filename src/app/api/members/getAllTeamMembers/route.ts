@@ -15,6 +15,7 @@ export const GET = sharedSessionRead(async (userId, request) => {
   }
 
   const teamRead = prisma.team.findUnique({
+    relationLoadStrategy: "join",
     where: { id: teamId },
     select: { googleAccount: { select: { userId: true } } },
   });

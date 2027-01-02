@@ -111,7 +111,7 @@ test("member and owner lookup joins with slim owner and member ids", async () =>
   assert.deepEqual(calls[0].select, { ownerId: true, members: { where: { agentId: null }, select: { userId: true } } });
   assert.equal(await getMemberAndOwner(999), "something went wrong");
 });
-test("team members list joins member rows without changing team or user reads", async () => {
+test("team members list joins team and member rows without changing the user read", async () => {
   const calls = { team: [], memberTeam: [], user: [] };
   const { GET } = load("src/app/api/members/getAllTeamMembers/route.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6 }) },
@@ -126,5 +126,5 @@ test("team members list joins member rows without changing team or user reads", 
   const reply = await GET(new Request("https://example.invalid/api/members/getAllTeamMembers?teamId=team-1"));
   assert.deepEqual(await reply.json(), { owner: { id: 1, displayName: "Owner" }, members: [{ id: 2, displayName: "Member" }] });
   assert.equal(reply.status, 200); assert.equal(calls.memberTeam.length, 1); assert.equal(calls.memberTeam[0].relationLoadStrategy, "join");
-  assert.equal(Object.hasOwn(calls.team[0], "relationLoadStrategy"), false); assert.equal(Object.hasOwn(calls.user[0], "relationLoadStrategy"), false);
+  assert.equal(calls.team[0].relationLoadStrategy, "join"); assert.equal(Object.hasOwn(calls.user[0], "relationLoadStrategy"), false);
 });
