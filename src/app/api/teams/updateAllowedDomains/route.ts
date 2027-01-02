@@ -32,7 +32,11 @@ export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = appTaskWriteHand
         if (!result.ok) return reply(400, result.reason);
         allowed.add(result.domain);
       }
-      await prisma.team.update({ where, data: { allowedEmailDomains: Array.from(allowed) } });
+      await prisma.team.update({
+        where,
+        data: { allowedEmailDomains: Array.from(allowed) },
+        select: { id: true },
+      });
       return reply(200, "success");
     } catch {
       console.error("[teams/updateAllowedDomains] request failed");

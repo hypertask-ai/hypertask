@@ -131,6 +131,7 @@ const handler: NextApiHandler = async (
           data: {
             shareType: newType,
           },
+          select: { id: true },
         });
 
         return res.status(200).json({ message: "Task share link updated" });

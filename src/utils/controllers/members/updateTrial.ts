@@ -8,5 +8,6 @@ export const updateTrial = async (id: number) => {
     data: {
       trialStatus: true,
     },
+    select: { id: true },
   });
 };
