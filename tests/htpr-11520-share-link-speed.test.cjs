@@ -89,7 +89,9 @@ test("changing a share type checks access by id and refuses a missing link", asy
   assert.deepEqual(h.argsOf("find share"), {
     where: { id: "share-1", task: { project: { ownerId: 42 } } }, select: { id: true },
   });
-  assert.deepEqual(h.argsOf("update share"), { where: { id: "share-1" }, data: { shareType: "Private" } });
+  assert.deepEqual(h.argsOf("update share"), {
+    where: { id: "share-1" }, data: { shareType: "Private" }, select: { id: true },
+  });
   const missing = harness({ shared: null });
   assert.equal((await missing.send("PUT", change)).statusCode, 404);
   assert.deepEqual(missing.names(), ["find share"]);

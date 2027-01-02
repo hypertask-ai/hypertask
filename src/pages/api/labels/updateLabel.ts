@@ -248,6 +248,7 @@ const filterAndRemoveTags = async (
         data: {
           board_filters: sanitizeBoardFilters(newBoardFilter) as unknown as Prisma.InputJsonValue,
         },
+        select: { id: true },
       });
     }
   }

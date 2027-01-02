@@ -64,7 +64,7 @@ test("updateAllowedDomains joins the owner account and saves the owner's domains
     },
   ]);
   assert.deepEqual(updates, [
-    { where: { id: "team-1" }, data: { allowedEmailDomains: ["example.com"] } },
+    { where: { id: "team-1" }, data: { allowedEmailDomains: ["example.com"] }, select: { id: true } },
   ]);
 });
 
