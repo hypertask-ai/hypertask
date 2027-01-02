@@ -60,11 +60,10 @@ function fixture(options = {}) {
     team: {
       findUnique: record('team.findUnique', ({ where }) => where.id === team.id ? team : null),
       findFirst: record('team.findFirst', ({ where }) => matches(team, where) ? team : null),
-      count: record('team.count', () => options.teamsOwned ?? 0),
     },
     project: { findFirst: record('project.findFirst', ({ where }) => matches(project, where) ? project : null) },
     userSetting: { update: record('userSetting.update', ({ where, data }) => ({ ...where, ...data })) },
-    member_Team: { count: record('member_Team.count', () => options.memberships ?? 0) },
+    member_Team: { findFirst: record('member_Team.findFirst', () => options.membership ?? null) },
     attachment: { create: record('attachment.create', ({ data }) => ({ id: 9, ...data })) },
     aI_Custom_Instructions: {
       findFirst: record('instruction.findFirst', ({ where }) =>
@@ -191,12 +190,12 @@ for (const [name, expected] of [
 }
 
 test('new-user checks retain owned-team and membership behavior for the session account', async () => {
-  for (const [teamsOwned, memberships, expected] of [[0, 0, true], [1, 0, false], [0, 1, false]]) {
-    const f = fixture({ teamsOwned, memberships });
+  for (const [ownerId, membership, expected] of [[986, null, true], [userId, null, false], [986, { id: 1 }, false]]) {
+    const f = fixture({ ownerId, membership });
     assert.equal(await f.actions.checkIfUserIsNew(userId), expected);
     assert.deepEqual(f.calls, [
-      ['team.count', { where: { googleAccount: { userId } } }],
-      ['member_Team.count', { where: { userId } }],
+      ['team.findFirst', { where: { googleAccount: { userId } }, select: { id: true } }],
+      ['member_Team.findFirst', { where: { userId }, select: { id: true } }],
     ]);
   }
 });
