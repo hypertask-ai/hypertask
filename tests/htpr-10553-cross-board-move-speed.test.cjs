@@ -162,7 +162,7 @@ test("moveTaskToDifferentBoard joins page queries, selects ranking, reuses secti
   assert.equal(nestedLoads.length, 2);
   for (const query of nestedLoads) assert.equal(query.relationLoadStrategy, "join");
 
-  const joinedPageQueries = pageQueries.filter((query) => query.include);
+  const joinedPageQueries = pageQueries.filter((query) => query.select?.links || query.select?.parentPage);
   assert.equal(joinedPageQueries.length >= 2, true);
   for (const query of joinedPageQueries) assert.equal(query.relationLoadStrategy, "join");
 

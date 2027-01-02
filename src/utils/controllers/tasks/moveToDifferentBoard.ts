@@ -184,7 +184,7 @@ async function syncTaskPagesInTx(
   `;
   const pages = await tx.page.findMany({
     where: { id: { in: pageIds } },
-    include: { links: true },
+    select: { id: true, projectId: true, links: { select: { removedAt: true, taskId: true } } },
     relationLoadStrategy: "join",
   });
   const movingIds = pages
@@ -224,7 +224,7 @@ async function detachSplitPageHierarchy(taskIds: number[]) {
     `;
     const pages = await tx.page.findMany({
       where: { OR: [{ id: { in: pageIds } }, { parentPageId: { in: pageIds } }] },
-      include: { parentPage: { select: { projectId: true } } },
+      select: { id: true, projectId: true, parentPage: { select: { projectId: true } } },
       relationLoadStrategy: "join",
     });
     const splitIds = pages.filter((page) => page.parentPage && page.parentPage.projectId !== page.projectId)
@@ -251,7 +251,7 @@ async function moveAllSubtasksRecursively(
   sectionTitle?: string,
 ): Promise<MoveTaskToDifferentBoardResult> {
   const resolvedSectionTitle = sectionTitle === undefined
-    ? (await prisma.section.findUnique({ where: { id: sectionId } }))?.section_title ?? ""
+    ? (await prisma.section.findUnique({ where: { id: sectionId }, select: { section_title: true } }))?.section_title ?? ""
     : sectionTitle;
   for (const subtask of subtasks) {
     const result = await moveTaskWithDestinationIdentity({
