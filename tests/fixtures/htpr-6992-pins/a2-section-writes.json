@@ -1,8 +1,8 @@
 {
-  "create": "6dcc73986c623322",
-  "getAll": "e4ac0a8769f4c852",
-  "getProjectSections": "013ff8ee7f16c817",
-  "rename": "31971dccd5d4def4",
-  "resetRanks": "c8a0aa1537a9a9af",
-  "update": "e8d3f1b61d7eba95"
+ "create": "6dcc73986c623322",
+ "getAll": "e4ac0a8769f4c852",
+ "getProjectSections": "013ff8ee7f16c817",
+ "rename": "68cd8ac90407d120",
+ "resetRanks": "c8a0aa1537a9a9af",
+ "update": "d05e160ef1f90e5c"
 }
