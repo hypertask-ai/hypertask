@@ -16,13 +16,12 @@ const archiveProject = async(projectId:number, userId:number) =>{
           json:{message:"Missing Required Data"}
         })
 
-      const project = await prisma.project.findUnique({
-        where:{
-            id:projectId
-        }
-      })
-        
-      if (!project || !(await isProjectAdmin(userId, projectId))){
+      const [project, isAdmin] = await Promise.all([
+        prisma.project.findUnique({ where: { id: projectId }, select: { id: true, status: true } }),
+        isProjectAdmin(userId, projectId),
+      ]);
+
+      if (!project || !isAdmin){
         return ({
             status:401,
             json:{message:"Only Board owner or admin can archive this board."}

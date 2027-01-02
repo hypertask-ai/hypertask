@@ -37,16 +37,18 @@ const route = taskWriteRoute({
             create: { userId, project_view_id: pv.id, appliedViewId },
             update: { appliedViewId },
             where: { user_project: { userId, project_view_id: pv.id } },
+            select: { unsavedViewId: true },
           }),
-          tx.view.update({ where, data: { lastUsedAt: currentDate } }),
+          tx.view.update({ where, data: { lastUsedAt: currentDate }, select: { id: true } }),
           tx.view_Last_Used.upsert({
             create: { userId, viewId: newViewId, lastUsedAt: currentDate },
             update: { lastUsedAt: currentDate },
             where: { user_view_last_used: { userId, viewId: newViewId } },
+            select: { id: true },
           }),
         ]);
         if (state.unsavedViewId) {
-          const draft = await tx.view.findFirst({ where: { id: state.unsavedViewId, userId, project_view_id: pv.id } });
+          const draft = await tx.view.findFirst({ where: { id: state.unsavedViewId, userId, project_view_id: pv.id }, select: { id: true } });
           if (draft) await tx.view.delete({ where: { id: draft.id, userId, project_view_id: pv.id, project_view: { project: savedViewBoardAccessWhere(userId) } } });
         }
         return true;
