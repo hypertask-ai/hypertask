@@ -33,6 +33,7 @@ export function createNextTasksTool(context: ToolContext) {
         sendStatus("hypertask_next_tasks");
         const projectAccessWhere = getProjectWhere(user.id);
         const project = await prisma.project.findFirst({
+          relationLoadStrategy: "join",
           where: {
             id: input.project_id,
             status: "Normal",
