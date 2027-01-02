@@ -89,7 +89,7 @@ test("global create starts the section, project and index reads together", async
 test("a missing section wins over project and index failures", async () => {
   const down = { section: async () => null, project: fail("project down"), index: fail("index down") };
   assert.deepEqual(await refusal(down), [400, "Section does not belong to this project"]);
-  assert.deepEqual(await refusal({ ...down, sectionId: undefined }), [400, "No active section found"]);
+  assert.deepEqual(await refusal({ ...down, sectionId: null }), [400, "No active section found"]);
 });
 
 test("read failures surface in section, project, index order", async () => {
