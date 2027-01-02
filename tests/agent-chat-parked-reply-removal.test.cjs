@@ -140,7 +140,7 @@ test("a message with no connected runtime stays unanswered", async () => {
   assert.equal(writes[0].data.isDelivered, true);
   assert.equal(writes[0].data.content, "are you there?");
   assert.equal(writes[0].data.replyToMessageId, undefined);
-  assert.deepEqual(updates, [{ where: { id: "chatMessage-1" }, data: { isDelivered: false } }]);
+  assert.deepEqual(updates, [{ where: { id: "chatMessage-1" }, data: { isDelivered: false }, select: { id: true } }]);
   assert.deepEqual(broadcasts, [{ sessionId: "session-1", alsoUserIds: [6] }]);
 });
 
@@ -169,6 +169,7 @@ test("a fresh polling runtime queues an undelivered message without a parked not
     {
       where: { id: "chatMessage-1" },
       data: { isDelivered: false },
+      select: { id: true },
     },
   ]);
 });
@@ -181,7 +182,7 @@ test("an expired heartbeat keeps the message for the next poll without posting a
   assert.equal(body.delivered, false);
   assert.equal(body.notice, null);
   assert.equal(writes.length, 1);
-  assert.deepEqual(updates, [{ where: { id: "chatMessage-1" }, data: { isDelivered: false } }]);
+  assert.deepEqual(updates, [{ where: { id: "chatMessage-1" }, data: { isDelivered: false }, select: { id: true } }]);
 });
 
 test("legacy parked rows remain recognized for runtime exclusion", () => {

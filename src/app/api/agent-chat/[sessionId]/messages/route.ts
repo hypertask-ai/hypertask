@@ -221,6 +221,7 @@ export async function POST(
         await tx.chatMessage.update({
           where: { id: message.id },
           data: { isDelivered: false },
+          select: { id: true },
         });
       }
 
