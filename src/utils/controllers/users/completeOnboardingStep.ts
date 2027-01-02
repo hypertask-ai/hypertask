@@ -423,6 +423,7 @@ const createCustomerIfNull = async (
       data: {
         stripe_customer_id: customer.id,
       },
+      select: { id: true },
     });
     return customer;
   }

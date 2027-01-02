@@ -197,9 +197,7 @@ export const updateUserProfilePicture = async (
     where: {
       id: userId,
     },
-    include: {
-      userPicture: true,
-    },
+    select: { userPicture: { select: { photoSet: true } } },
   });
 
   if (foundUser?.userPicture?.photoSet) {
@@ -211,6 +209,7 @@ export const updateUserProfilePicture = async (
         basePhotoURL: photoURLFromGoogle,
         displayName,
       },
+      select: { id: true },
     });
   } else {
     await prisma.user.update({
@@ -220,6 +219,7 @@ export const updateUserProfilePicture = async (
       data: {
         photoURL: photoURLFromGoogle,
       },
+      select: { id: true },
     });
   }
 };
