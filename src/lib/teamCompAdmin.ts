@@ -114,27 +114,28 @@ export async function setTeamComp(
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT "id" FROM "Team" WHERE "id" = ${team.id} FOR UPDATE`;
     const current = await tx.team.findUniqueOrThrow({
-      relationLoadStrategy: "join",
       where: { id: team.id },
-      select: teamCompSelect,
+      select: { id: true, title: true, compedPlan: true, compedUntil: true },
     });
-    const updated = await tx.team.update({
-      relationLoadStrategy: "join",
-      where: { id: team.id },
-      data: { compedPlan, compedUntil },
-      select: teamCompSelect,
-    });
-    await tx.logs.create({
-      data: {
-        log:
-          `Team comp changed for team ${current.id} (${current.title ?? "untitled"}): ` +
-          `${compLabel(current.compedPlan, current.compedUntil)} -> ${compLabel(compedPlan, compedUntil)}`,
-        type: LogType.Team,
-        status: Status.Normal,
-        LoggedById: actorUserId,
-      },
-      select: { id: true },
-    });
+    const [updated] = await Promise.all([
+      tx.team.update({
+        relationLoadStrategy: "join",
+        where: { id: team.id },
+        data: { compedPlan, compedUntil },
+        select: teamCompSelect,
+      }),
+      tx.logs.create({
+        data: {
+          log:
+            `Team comp changed for team ${current.id} (${current.title ?? "untitled"}): ` +
+            `${compLabel(current.compedPlan, current.compedUntil)} -> ${compLabel(compedPlan, compedUntil)}`,
+          type: LogType.Team,
+          status: Status.Normal,
+          LoggedById: actorUserId,
+        },
+        select: { id: true },
+      }),
+    ]);
     return updated;
   });
 }

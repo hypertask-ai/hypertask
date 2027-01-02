@@ -99,7 +99,7 @@ test("looking up a team by email joins the subscription plan and keeps the membe
   });
 });
 
-test("setting a comp joins both team queries, returns only the audit id and resolves to the updated team", async () => {
+test("setting a comp reads only audited fields, joins the update, returns only the audit id and resolves to the updated team", async () => {
   const { admin, calls } = setup();
   const until = new Date("2030-01-01T00:00:00.000Z");
   const updated = await admin.setTeamComp({ id: TEAM_ID }, { plan: "Pro", until }, ACTOR_ID);
@@ -108,7 +108,7 @@ test("setting a comp joins both team queries, returns only the audit id and reso
     { name: "tx.lock", query: { sql: 'SELECT "id" FROM "Team" WHERE "id" = ? FOR UPDATE', id: TEAM_ID } },
     {
       name: "tx.team.findUniqueOrThrow",
-      query: { relationLoadStrategy: "join", where: { id: TEAM_ID }, select: teamSelect },
+      query: { where: { id: TEAM_ID }, select: { id: true, title: true, compedPlan: true, compedUntil: true } },
     },
     {
       name: "tx.team.update",

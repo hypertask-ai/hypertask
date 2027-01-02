@@ -12,7 +12,8 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
             const task = await prisma.task.findUnique({
                 where: {
                     id: taskId
-                }
+                },
+                select: { id: true, projectId: true, userId: true }
             })
 
             if (!task) return res.status(400).json({ message: "Bad request" });
@@ -35,7 +36,8 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
                         { userId: ownerId }
                       ]
                     
-                }     
+                },
+                select: { userId: true }
             }
             )
 

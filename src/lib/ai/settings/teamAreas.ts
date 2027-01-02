@@ -39,7 +39,7 @@ async function applyColumnChange(userId: UserId, projectId: ProjectId, sectionId
     const view = context?.personal?.unsavedView ?? context?.personal?.appliedView ?? context?.defaultView ?? null;
     if (columnVisibleIn(view?.board_columns_view, section.id as SectionId, section.visibility) !== expected) throw new Error(stale);
     if (restore) {
-      const currentView = restore.viewId ? await tx.view.findFirst({ where: { id: restore.viewId } }) : null;
+      const currentView = restore.viewId ? await tx.view.findFirst({ where: { id: restore.viewId }, select: { id: true, board_columns_view: true } }) : null;
       if (restore.viewId && !currentView) throw new Error(stale);
       const priorColumns = viewColumnEntries(restore.boardColumnsView), priorEntry = priorColumns.find((column) => (column.id ?? column.sectionId) === sectionId);
       const currentColumns = viewColumnEntries(currentView?.board_columns_view);
@@ -56,7 +56,7 @@ async function applyColumnChange(userId: UserId, projectId: ProjectId, sectionId
     if (existing) {
       await Promise.all([writeViewColumns(tx, existing.id, nextColumns), writeSectionVisibility(tx, sectionId, projectId, next)]);
     } else if (context) {
-      const created = await tx.view.create({ data: { ...(source ?? {}), id: undefined, createdAt: undefined, userId, project_view_id: context.projectViewId, title: null, slug: null, lastUsedAt: null, visibility: "Private", board_columns_view: nextColumns } as unknown as Prisma.ViewUncheckedCreateInput });
+      const created = await tx.view.create({ data: { ...(source ?? {}), id: undefined, createdAt: undefined, userId, project_view_id: context.projectViewId, title: null, slug: null, lastUsedAt: null, visibility: "Private", board_columns_view: nextColumns } as unknown as Prisma.ViewUncheckedCreateInput, select: { id: true } });
       viewId = created.id;
       await Promise.all([
         personal
