@@ -274,6 +274,7 @@ const createSmartSplit = async (
   return runSerializableTransaction(async (tx) => {
     await acquireBoardFilterWriteLock(tx, projectId);
     const projectView = await tx.project_View.findUnique({
+      relationLoadStrategy: "join",
       where: { projectId },
       select: {
         id: true,
@@ -412,6 +413,7 @@ const deleteSmartSplit = async (
   runSerializableTransaction(async (tx) => {
     await acquireBoardFilterWriteLock(tx, projectId);
     const view = await tx.view.findFirst({
+      relationLoadStrategy: "join",
       where: {
         id: viewId,
         project_view: { projectId },

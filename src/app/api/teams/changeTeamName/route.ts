@@ -23,6 +23,7 @@ const renameTeam: TaskWriteRoute = async (request, session) => {
   const { teamId, updatedTitle } = parsed.data;
 
   const team = await prisma.team.findUnique({
+    relationLoadStrategy: "join",
     where: { id: teamId },
     select: { googleAccount: { select: { userId: true } } },
   });
