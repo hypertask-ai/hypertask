@@ -34,6 +34,7 @@ Shared house rules govern; [HT Product Lead](.claude/agents/product-lead.md) and
 - Hypertask board: 15 (https://app.hypertask.ai/project?id=15).
 - Agent work runs on subscriptions; pay-per-use AI APIs need Valentin's yes; monthly free Anthropic and Google API gifts are client-only.
 - Never re-ask a settled policy decision in .claude/reference/settled-decisions.json (Option 1 AI auto-release and 400-line flag-deletion cap exemption are live).
+- Every action and picker belongs in the Ctrl+K menu or existing modals, never popover or dropdown menus.
 
 Enforcement: [rule checks](.claude/reference/rule-checks.md).
 

@@ -25,6 +25,7 @@
 | Hypertask board: 15 (https://app.hypertask.ai/project?id=15). | `tests/board-sync-stop-hook.test.cjs` |
 | Agent work runs on subscriptions; pay-per-use AI APIs need Valentin's yes; monthly free Anthropic and Google API gifts are client-only. | `scripts/check-no-paid-api-tooling.mjs`, `tests/no-paid-api-tooling.test.cjs` |
 | Never re-ask a settled policy decision in .claude/reference/settled-decisions.json (Option 1 AI auto-release and 400-line flag-deletion cap exemption are live). | `scripts/check-settled-decisions.mjs`, `tests/settled-decisions.test.cjs`, `.claude/skills/vcc/bin/vcc` |
+| Every action and picker belongs in the Ctrl+K menu or existing modals, never popover or dropdown menus. | `eslint-local-rules/ui-patterns.mjs`, `tests/ui-patterns.test.cjs`, `scripts/check-wireframe-hypertask.mjs`, `tests/wireframe-hypertask.test.cjs` |
 ## Codebase and CI gates
 | Constraint | Gate file | Check or ESLint rule |
 | --- | --- | --- |

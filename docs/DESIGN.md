@@ -4,7 +4,7 @@ The canonical visual contract is [`.claude/skills/reuse-existing-ui/reference/st
 
 ## The one rule
 
-Hypertask is **minimal and keyboard-first, modeled on Superhuman.** The design is "invisible until you summon it." On-canvas chrome (buttons, pills, chips, banners, count badges, toggles, settings panels) on task / board / feed / detail surfaces **breaks the product** and is never acceptable. New affordances ship through keyboard shortcuts + the Ctrl+K command palette + the `?` cheatsheet — never a new visible element. Any genuinely-new visible element needs a mockup approved by Valentin first.
+Hypertask is **minimal and keyboard-first, modeled on Superhuman.** The design is "invisible until you summon it." On-canvas chrome (buttons, pills, chips, banners, count badges, toggles, settings panels, and floating popover or dropdown menus) on task / board / feed / detail / rail surfaces **breaks the product** and is never acceptable. New affordances ship through keyboard shortcuts + the Ctrl+K command palette + existing centered modals + the `?` cheatsheet — never a floating popover menu or new visible dropdown. Any genuinely-new visible element needs a mockup approved by Valentin first.
 
 **Never design from memory.** Open the live app or `~/projects/hypertasks-dev` and read the actual component before drawing. Generic "modern SaaS" mockups are rejected on sight.
 
@@ -19,38 +19,18 @@ Capture from the live app (logged in) via `zsb` and host on R2. Re-capture when 
 
 ## Colors
 
-Brand accents (static, not themed):
+Canonical theme surfaces are Light (`porcelain.css`), AMOLED (`amoled.css`), and Graphite 2 (`graphite-2.css`). Never use purple (`hypertasks-purple`, `hypertasks-ai-purple`, `#4455BB`, `#C668FF`) or sparkle icons on new or changed UI.
 
-| Name | Value |
-|---|---|
-| `hypertasks-purple` | `#4455BB` |
-| `hypertasks-green` | `#C2CFA5` |
-| `hypertasks-ai-purple` | `#C668FF` |
-| `hypertasks-header-blue` | `rgb(35, 131, 226)` |
-
-Dark mode is the primary theme (`darkMode: "class"`, `.dark` on root). Theme files imported in `src/styles/globals.scss`.
-
-| Role | CSS var | Dark | Light |
-|---|---|---|---|
-| Page background | `--bg-pageBackground` | `#0e0e0e` | `#ffffff` |
-| Task-detail page bg | `--bg-taskDetailPage` | `#0e0e0e` | `rgb(250,250,252)` |
-| Container / panel | `--bg-containerBackground` | `#212429` | `white` |
-| Card | `--bg-cardBackground` | `#2a2d34` | `#f9f9f9` |
-| **Ticket-detail rail** | `--bg-comment-description` | `#2F343C` | `#f9f9f9` |
-| Modal / Ctrl+K | `--bg-modalBackground` | `#333B47` | `white` |
-| Sidebar | `--bg-sidebar` | `#202124` | `#f3f3f3` |
-| Hover (card) | `--hover-cardBackground` | `#2f343c` | `#d0d0d0` |
-| Hover (active) | `--bg-hover-active` | `#4c5362` | `#e9e9e9` |
-| Selected element | `--active-modal-element` | `#4f5766` | `#ececec` |
-| Border | `--border` | `#272729` (`240 3.7% 15.9%`) | `#e4e4e7` (`240 5.9% 90%`) |
-| Thin border | `--border-light-gray-thin` | `rgb(35,37,42)` | `rgb(224,224,224)` |
-| Text primary | `--color-white-black` | `white` | `#262525` |
-| Text muted | `--muted-foreground` | `#9FA2A8` (`240 5% 64.9%`) | `#737380` (`240 3.8% 46.1%`) |
-| **Label / faint text** | `--color-text-light-gray` | `#8e9093` | `#858585` |
-| Label component text | `--color-text-labelComponent` | `#d3d3d3` | `#858585` |
-| Focus/active border | `--border-active` | `white` | `#262525` |
-
-Other named: `icon-dark-gray #999a9d`, `icon-hover-gray #95999e`, `header-text #76777a`.
+| Role | CSS var | Graphite 2 (primary dark) | Light | AMOLED |
+|---|---|---|---|---|
+| Page background | `--bg-pageBackground` | `#17181b` | `#ffffff` | `#000000` |
+| Container / rail | `--bg-containerBackground` | `#17181b` | `#f5f5f6` | `#000000` |
+| Card | `--bg-cardBackground` | `#1f2125` | `#ffffff` | `#1d1d1d` |
+| **Ctrl+K / sub-menu modal** | `--bg-modalBackground` | `#1f2125` | `#ffffff` | `#141414` |
+| Hover / selected row | `--bg-hover-active` | `#2b2e36` | `#ececef` | `#262626` |
+| Thin border | `--border-light-gray-thin` | `#2a2c31` | `#e2e2e6` | `#333333` |
+| Text primary | `--color-white-black` | `#ececed` | `#18181b` | `#ececec` |
+| Text muted | `--color-text-light-gray` | `#9a9ca1` | `#727279` | `#8a8a8a` |
 
 ## Shape
 
@@ -78,9 +58,14 @@ Each property row:
 
 Empty value = `ClickableSpan` → `text-text-light-gray cursor-pointer` (e.g. "No Priority", "No due date"). Existing values render as dedicated components: `PriorityLabelComponent` (pill), `AssigneesContainer` (avatar `w-4 h-4 rounded-full` + name), `DueDateLabel`, etc. **A new field is the same row — do not invent a different layout.**
 
-### Ctrl+K command (how new affordances enter the product)
+### Ctrl+K command palette and sub-menus (how every action and sub-menu looks)
 
-Files: `src/components/Modals/commands/HTC/AllCommands.ts` (data), `HTCTypes.ts` (types), `commands.tsx` (modal). Modal is always dark `#333B47`, white text. Group header `p-3 text-text-light-gray font-bold text-[14px]`. Row `h-[60px] px-6`, selected `bg-[#4f5766]`. Key badge `<kbd>` `px-[6px] rounded-[2px] bg-[#555B64] font-extrabold`.
+Files: `src/components/Modals/commands/HTC/AllCommands.ts` (data), `HTCTypes.ts` (types), `commands.tsx` (modal).
+
+- **Width and position:** `560px` wide (`sm:min-w-[560px]`), `top-[24%]`, `4px` corners (`rounded-[4px]`), deep elevation (`12px 12px 80px`), no outer border. Never shrink a sub-menu to a cramped 380px/420px dialog that truncates emails or rows.
+- **No bottom footer bar:** Ctrl+K and its sub-menus have **no keyboard-shortcuts footer bar** at the bottom (`HTPR-8947`).
+- **Surface and rows:** Theme-aware `--bg-modalBackground` (`#1F2125` Graphite 2, `#FFFFFF` Light, `#141414` AMOLED). Integrated top tabs (`Search` / `New Task` or clean sub-menu header), recessed search input (`Type a command or search`), quiet uppercase section label (`11px`), crisp full-bleed rows (`h-[38px]`–`h-[44px]`), right-aligned `2px` kbd chips, and zero purple accents.
+- **Elevate legacy violations:** If an existing modal on production violates this standard (for example the legacy `380px` purple-check `SwitchAccountModal`), wireframes and redesigns must upgrade it to this `560px` Ctrl+K shell rather than copying the broken layout.
 
 ```ts
 // ICommandList
@@ -104,7 +89,7 @@ Register the entry, wire the actual listener in the relevant keyboard hook, opti
 
 ## Wireframe checklist
 
-Before sharing any mockup, confirm: dark `#0e0e0e` base, real container/rail/modal colors above, `#4455BB` accent (not violet), `#8E9093` labels, 4–5px radius (not 2xl), 14px system font, and every new affordance routed through Ctrl+K / shortcut / cheatsheet — not a button. If it could be a Linear or Notion screenshot, it's wrong.
+Before sharing any HTML mockup or prototype, run `node scripts/check-wireframe-hypertask.mjs <file.html>` and compare it visually against a live screenshot of the real app (`Graphite 2` `#17181b` + `Light` `#ffffff`, `4px` corners, zero purple, `560px` Ctrl+K shell with no bottom keyboard-shortcuts footer bar, zero popovers). Wireframes must improve on legacy live defects, never start worse than the live app. If it could be a Slack, Linear, or Notion screenshot, it is wrong.
 
 ## Confirm dialogs
 

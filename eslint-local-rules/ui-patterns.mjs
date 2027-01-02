@@ -65,7 +65,7 @@ function ratchet(id, message, matches, owners = []) {
 
 const noNewChoiceMenus = ratchet(
   "no-new-choice-menus",
-  'Use the Ctrl+K command system in src/components/Modals/commands/HTC/commands.tsx. Reuse OptionPickerModal from @/components/Modals/OptionPicker, TableColumnsPicker for columns, AssignModal for board scope, and BoardPriorityMode for board sort. Do not add a native select, dropdown or floating choice panel. Existing per-file debt cannot increase.',
+  'Use the Ctrl+K command system in src/components/Modals/commands/HTC/commands.tsx or centered modals (OptionPickerModal from @/components/Modals/OptionPicker, SwitchAccountModal, TableColumnsPicker, AssignModal, BoardPriorityMode). Never add a popover menu, dropdown, native select or floating choice panel. Existing per-file debt cannot increase.',
   (node, source, imports) => {
     const tag = name(node.name);
     const binding = imports.get(tag.split(".")[0]);
@@ -74,8 +74,12 @@ const noNewChoiceMenus = ratchet(
     if (tag === "select" || [tag, imported ?? ""].some((value) => /(?:Dropdown|Select|Listbox|Menu|Popover)(?:\.|$)/.test(value)) || /(?:^|[\/.-])(?:react-)?(?:dropdown|select|listbox|menu|popover)(?:$|[\/.-])/i.test(binding?.source ?? "")) return true;
     if (["menu", "listbox"].includes(attribute(node, "role", source))) return true;
     const classes = attribute(node, "className", source);
+    if (!/\b(?:absolute|fixed)\b/.test(classes)) return false;
     const body = source.getText(node.parent);
-    return /\b(?:absolute|fixed)\b/.test(classes) && /\btop-full\b/.test(classes) && /<(?:button|select|CheckRow|\w*MenuItem)\b/.test(body);
+    if (!/<(?:button|select|CheckRow|\w*MenuItem)\b/.test(body)) return false;
+    if (/(?<!:)\b(?:top|left|right)-full\b/.test(classes)) return true;
+    const markers = `${classes} ${attribute(node, "id", source)} ${attribute(node, "data-testid", source)}`;
+    return /\b(?:popover|(?:account|action|choice|context|floating|rail|sidebar)-menu)\b/i.test(markers);
   },
 );
 

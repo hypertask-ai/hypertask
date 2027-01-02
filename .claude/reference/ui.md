@@ -1,6 +1,6 @@
 # Shared UI reference
 ## Reuse existing UI (enforced)
-Before UI work, follow [reuse-existing-ui](../../.claude/skills/reuse-existing-ui/SKILL.md). Use the Ctrl+K command system and existing shared pickers, view-save controls, and selection components. Do not copy markup or invent a parallel control.
+Before UI work or prototypes, follow [reuse-existing-ui](../../.claude/skills/reuse-existing-ui/SKILL.md). Every action and picker belongs in the Ctrl+K command system or existing centered modals (`OptionPickerModal`, `SwitchAccountModal`, shared pickers, view-save controls, selection components) — never in floating popover menus, side rail popovers, or dropdowns. Do not copy markup or invent a parallel control.
 
 | Rule | Enforcement |
 |---|---|
