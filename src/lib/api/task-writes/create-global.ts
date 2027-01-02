@@ -389,14 +389,22 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         if (session.teamScope != null && !await tx.project.findFirst({
           where: { id: projectId, ...taskWriteAccessWhere(userId, agentId, session.teamScope) }, select: { id: true },
         })) throw new TaskSectionValidationError('Project not found or access denied');
-        const sectionRow = await tx.section.findFirst({
-          where: sectionWhere,
-          ...(sectionOrderBy ? { orderBy: sectionOrderBy } : {}),
-          select: { id: true, section_title: true },
-        });
+        const [sectionResult, projectResult, indexResult] = await Promise.allSettled([
+          tx.section.findFirst({
+            where: sectionWhere,
+            ...(sectionOrderBy ? { orderBy: sectionOrderBy } : {}),
+            select: { id: true, section_title: true },
+          }),
+          (async () => await tx.project.findUnique({ where: { id: projectId }, select: { uniqueIdentifier: true, firstTaskPointerTaskId: true } }))(),
+          getNextUniqueTaskIndex(projectId, tx),
+        ]);
+        if (sectionResult.status === "rejected") throw sectionResult.reason;
+        const sectionRow = sectionResult.value;
         if (!sectionRow) throw new TaskSectionValidationError(sectionErrorMessage);
-        const currentProject = await tx.project.findUnique({ where: { id: projectId }, select: { uniqueIdentifier: true, firstTaskPointerTaskId: true } });
-        const nextUniqueIndex = await getNextUniqueTaskIndex(projectId, tx);
+        if (projectResult.status === "rejected") throw projectResult.reason;
+        if (indexResult.status === "rejected") throw indexResult.reason;
+        const currentProject = projectResult.value;
+        const nextUniqueIndex = indexResult.value;
         const currentDate = new Date();
         const taskRanking = ranking == null || typeof ranking === "string"
           ? ranking
