@@ -40,19 +40,23 @@ export async function adoptGuestBoards(
     const { id: guestId, uid: guestUid } = guest;
     if (!target?.accountId) return 0;
 
-    const [ownedBoardsResult, membershipsResult, projectsResult] = await Promise.allSettled([
-      (async () => prisma.project.count({
+    const [ownedBoardResult, membershipResult, projectsResult] = await Promise.allSettled([
+      (async () => prisma.project.findFirst({
         where: { ownerId: targetUserId, status: Status.Normal },
+        select: { id: true },
       }))(),
-      (async () => prisma.member.count({ where: { userId: targetUserId } }))(),
+      (async () => prisma.member.findFirst({
+        where: { userId: targetUserId },
+        select: { id: true },
+      }))(),
       (async () => prisma.project.findMany({
         where: { ownerId: guestId, status: Status.Normal },
         select: { id: true },
       }))(),
     ]);
-    if (ownedBoardsResult.status === "rejected") throw ownedBoardsResult.reason;
-    if (membershipsResult.status === "rejected") throw membershipsResult.reason;
-    if (ownedBoardsResult.value > 0 || membershipsResult.value > 0) return 0;
+    if (ownedBoardResult.status === "rejected") throw ownedBoardResult.reason;
+    if (membershipResult.status === "rejected") throw membershipResult.reason;
+    if (Boolean(ownedBoardResult.value) || Boolean(membershipResult.value)) return 0;
     if (projectsResult.status === "rejected") throw projectsResult.reason;
     const projects = projectsResult.value;
     if (projects.length === 0) return 0;

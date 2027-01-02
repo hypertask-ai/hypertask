@@ -41,7 +41,7 @@ function setup({ ownerHasGoogleAccount = true, ownerExists = true } = {}) {
     team: {
       findMany: async () => [{ id: 5 }],
       updateMany: many("team.updateMany", 1),
-      count: async () => 0,
+      findFirst: async () => null,
     },
     subscriptionPlan: { updateMany: many("subscriptionPlan.updateMany", 1) },
     userSetting: { upsert: record("userSetting.upsert", () => ({ id: "setting", userId: USER_ID })) },
@@ -54,7 +54,7 @@ function setup({ ownerHasGoogleAccount = true, ownerExists = true } = {}) {
   };
   const prisma = {
     user: { findUnique: record("user.findUnique", ({ where }) => users.get(where.id) ?? null) },
-    subscriptionPlan: { count: async () => 0 },
+    subscriptionPlan: { findFirst: async () => null },
     $transaction: async (run) => run(tx),
   };
 
