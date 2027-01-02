@@ -697,16 +697,20 @@ export async function POST(request: NextRequest) {
           { userId: user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }
         )
 
-        const commentWithAttachments = await prisma.comment.findUnique({
+        const commentWithAttachmentsPromise = prisma.comment.findUnique({
           where: { id: comment.id, task: { project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope) } },
-          include: commentInclude(user.id, task.projectId)
+          include: commentInclude(user.id, task.projectId),
+          relationLoadStrategy: 'join'
         })
 
-        const editorAgents = await loadVisibleReactionAgents(
-          comment.editedByAgentId ? [comment.editedByAgentId] : [],
-          user.id,
-          task.projectId
-        )
+        const [commentWithAttachments, editorAgents] = await Promise.all([
+          commentWithAttachmentsPromise,
+          loadVisibleReactionAgents(
+            comment.editedByAgentId ? [comment.editedByAgentId] : [],
+            user.id,
+            task.projectId
+          )
+        ])
         const mappedComment = commentWithAttachments
           ? mapCommentToResponse(commentWithAttachments, user.id, task.projectId, false, editorAgents)
           : null
