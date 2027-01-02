@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
 import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
+import { refuseUnknownFields } from '@/lib/mcp/registry/task-write-body'
 import prisma from '@/lib/prisma'
 import { broadcastInboxChange } from '@/lib/realtime/server'
 
@@ -59,6 +60,8 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const unknownField = refuseUnknownFields(body, Object.keys(inboxSeenBodySchema.shape))
+    if (unknownField) return unknownField
     const parsed = inboxSeenBodySchema.safeParse(body)
     if (!parsed.success) {
       return NextResponse.json(

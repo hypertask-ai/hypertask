@@ -1,17 +1,21 @@
 import { z } from 'zod';
 import { DATABASE_INT_MAX } from '@/lib/ids';
+import { VELOCITY_RANGES } from '@/lib/velocity';
 import { REPORT_BODY_MAX, REPORT_CAPABILITIES, REPORT_SLUG_RE } from '@/utils/controllers/reports/reportLimits';
 import { responseObject } from './list-fields';
-import { databaseIdRange } from './list-params';
+import { blankAsMissing, databaseIdRange } from './list-params';
 
 const REPORT_SLUG_MAX_LENGTH = 64;
 const REPORT_TITLE_MAX_LENGTH = 200;
 const projectIdMessage = 'project_id must be a positive integer';
 const emptySlugMessage = 'slug must be a non-empty string';
 
+const velocityRangeKeys = VELOCITY_RANGES.map(({ key }) => key);
+const velocityRangeSchema = z.enum(velocityRangeKeys, `range must be one of ${velocityRangeKeys.join(', ')}`).optional();
+
 export const reportsRequestSchema = z.strictObject({
   action: z.enum(['list', 'get', 'velocity', 'status_update', 'create', 'update', 'delete']),
-  range: z.string().max(8).optional(),
+  range: velocityRangeSchema,
   project_id: z.coerce.number().int().positive(projectIdMessage).max(DATABASE_INT_MAX, projectIdMessage).optional(),
   slug: z
     .string()
@@ -74,7 +78,7 @@ export const reportsVelocityOperation = {
   method: 'GET',
   path: '/api/mcp/reports/velocity',
   request: reportsRequestSchema,
-  restRequest: z.object({ project_id: projectIdParam, range: z.string().nullable().default(null) } satisfies RestFields),
+  restRequest: z.object({ project_id: projectIdParam, range: z.preprocess(blankAsMissing, velocityRangeSchema) } satisfies RestFields),
   response: z.object({ success: z.literal(true), report: responseObject() }),
 } as const;
 

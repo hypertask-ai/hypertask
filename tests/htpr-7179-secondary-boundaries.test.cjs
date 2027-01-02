@@ -21,7 +21,7 @@ for (const mode of ['WATCH', 'ENFORCE', 'FLAG_ERROR']) {
         const route = f.load(action === 'session' ? 'src/app/api/mcp/tasks/session/route.ts' : `src/app/api/mcp/tasks/lease/${action}/route.ts`);
         for (const taskId of [150, 250]) {
           const before = [mutations, f.writes.length];
-          const response = await route.POST(request(`tasks/${action}`, 'POST', { task_id: taskId, session_id: `session-${taskId}` }));
+          const response = await route.POST(request(`tasks/${action}`, 'POST', { task_id: taskId, ...(action === 'session' ? { session_id: `session-${taskId}` } : {}) }));
           assert.equal(response.status, taskId === 250 && actor === 'bound' ? 404 : 200);
           if (response.status === 404) assert.deepEqual([mutations, f.writes.length], before);
         }

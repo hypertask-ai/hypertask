@@ -9,7 +9,7 @@ import {
 } from './listQuery'
 import { strictBooleanParam } from './registry/list-params'
 
-const BOOLEAN_PARAMS = ['include_activity']
+const BOOLEAN_PARAMS = ['include_activity', 'include_hidden']
 
 function listQueryValidationError(message: string): NextResponse {
   return NextResponse.json(
@@ -22,16 +22,22 @@ function listQueryValidationError(message: string): NextResponse {
   )
 }
 
-export function readListQuery(
-  searchParams: URLSearchParams,
-): { listQuery: ParsedListQuery | null; error?: NextResponse } {
-  for (const name of BOOLEAN_PARAMS) {
+export function refuseLooseBooleans(searchParams: URLSearchParams, names: readonly string[]): NextResponse | null {
+  for (const name of names) {
     const parsed = strictBooleanParam(name).safeParse(searchParams.get(name))
     if (!parsed.success) {
       const refused = buildFieldError('invalid_field', name, parsed.error.issues[0].message, [true, false])
-      return { listQuery: null, error: NextResponse.json(refused, { status: 400 }) }
+      return NextResponse.json(refused, { status: 400 })
     }
   }
+  return null
+}
+
+export function readListQuery(
+  searchParams: URLSearchParams,
+): { listQuery: ParsedListQuery | null; error?: NextResponse } {
+  const looseBoolean = refuseLooseBooleans(searchParams, BOOLEAN_PARAMS)
+  if (looseBoolean) return { listQuery: null, error: looseBoolean }
   try {
     return { listQuery: parseListQueryFromSearchParams(searchParams) }
   } catch (error) {

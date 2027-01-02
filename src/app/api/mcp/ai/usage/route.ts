@@ -13,6 +13,7 @@ import {
   hasUsageReadPermission,
 } from '@/lib/mcp/managementPermissions'
 import prisma from '@/lib/prisma'
+import { namesRealCalendarDay } from '@/lib/mcp/listQuery'
 import { parsePositiveInt32 } from '@/lib/mcp/parseInt32Id'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { reportAiRequestError } from "@/app/api/ai/_lib/aiErrorReport";
@@ -293,7 +294,7 @@ export async function GET(request: NextRequest) {
     const sinceRaw = sp.get('since')
     if (sinceRaw) {
       const d = new Date(sinceRaw)
-      if (Number.isNaN(d.getTime())) return validationError('since must be an ISO date', 'since')
+      if (Number.isNaN(d.getTime()) || !namesRealCalendarDay(sinceRaw)) return validationError('since must be an ISO date', 'since')
       since = d
     }
 

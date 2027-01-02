@@ -7,6 +7,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import type { McpAuthContext } from '@/lib/mcp/auth'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
+import { readTaskWriteBody, refuseUnknownFields } from '@/lib/mcp/registry/task-write-body'
+import { tasksUpdateAcceptedFields, tasksUpdateFieldAliases } from '@/lib/mcp/registry/tasks-update'
 import {
   mapTaskToMcpGetResponse,
   taskMcpGetInclude,
@@ -27,6 +29,9 @@ import getMemberAndOwner from '@/utils/controllers/getMemberAndOwnerForBoard'
 import { requireRole } from '@/lib/mcp/agents/scopes'
 
 const MAX_BATCH_ITEMS = 100
+const BATCH_FIELDS = ['op', 'task_ids', 'ticket_numbers', 'identifiers', 'project_id', 'updates']
+const IDENTIFIER_FIELDS = ['task_id', 'ticket_number', 'unique_index', 'project_id']
+const BATCH_UPDATE_FIELDS = tasksUpdateAcceptedFields.filter((field) => field !== 'dry_run')
 
 type BatchGetIdentifier = { task_id?: number; ticket_number?: string; unique_index?: number; project_id?: number }
 
@@ -229,11 +234,14 @@ async function handleBatchUpdateItem(
     )
   }
 
+  const read = readTaskWriteBody(rawUpdate, BATCH_UPDATE_FIELDS, tasksUpdateFieldAliases)
+  if (!read.ok) return perItemFieldError(taskId, 'invalid_field', read.refused.field, read.refused.error)
+
   try {
     const execution = await executeTaskUpdate({
       request,
       ctx,
-      requestBody: rawUpdate as UpdateTaskBody,
+      requestBody: read.body as UpdateTaskBody,
       assignAssignees: dependencies.assignAssignees,
       clearAssignees: dependencies.clearAssignees,
       strictSideEffectFailures: true,
@@ -380,6 +388,8 @@ export async function handleBatchBody(
   if (!isRecord(body)) {
     return fieldErrorResponse('body', 'Request body must be a JSON object')
   }
+  const unknownField = refuseUnknownFields(body, BATCH_FIELDS)
+  if (unknownField) return unknownField
 
   if (body.op === 'get') {
     if (Array.isArray(body.ticket_numbers)) {
@@ -389,6 +399,8 @@ export async function handleBatchBody(
     }
     if (Array.isArray(body.identifiers)) {
       if (!body.identifiers.every(isRecord)) return fieldErrorResponse('identifiers', 'identifiers must be an array of identifier objects')
+      const unknownIdentifier = body.identifiers.map((item) => refuseUnknownFields(item, IDENTIFIER_FIELDS)).find(Boolean)
+      if (unknownIdentifier) return unknownIdentifier
       return handleBatchGetByIdentifiers(ctx, body.identifiers as BatchGetIdentifier[], 'identifiers')
     }
     if (!Array.isArray(body.task_ids)) {

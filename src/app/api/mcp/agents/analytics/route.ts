@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 
 import prisma from '@/lib/prisma'
+import { namesRealCalendarDay } from '@/lib/mcp/listQuery'
 import { parsePositiveInt32 } from '@/lib/mcp/parseInt32Id'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { doneColumnTitles, isDoneColumn } from '@/lib/doneColumns'
@@ -42,7 +43,7 @@ export async function GET(request: NextRequest) {
     const sinceRaw = sp.get('since')
     if (sinceRaw) {
       const d = new Date(sinceRaw)
-      if (Number.isNaN(d.getTime())) return validationError('since must be an ISO date', 'since')
+      if (Number.isNaN(d.getTime()) || !namesRealCalendarDay(sinceRaw)) return validationError('since must be an ISO date', 'since')
       since = d
     }
 

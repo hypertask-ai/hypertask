@@ -13,7 +13,10 @@ import type { AgentId, UserId } from "@/lib/ids";
 import { findIdParamOutOfRange, idOutOfRangeMessage } from "@/lib/mcp/listParams";
 import { setTaskWaitingOn } from "@/lib/tasks/setWaitingOn";
 import { loadSessionUserRecord } from "@/lib/auth/sessionUserRecord";
+import { refuseUnknownFields } from "@/lib/mcp/registry/task-write-body";
 import prisma from "@/lib/prisma";
+
+const ACCEPTED_FIELDS = ["taskId", "userId", "agentId", "blockerCommentId", "reason"];
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -30,6 +33,8 @@ export async function POST(request: NextRequest) {
       } catch {
         return NextResponse.json({ success: false, error: "Invalid request body", message: "Request body must be valid JSON" }, { status: 400 });
       }
+      const unknownField = refuseUnknownFields(body, ACCEPTED_FIELDS);
+      if (unknownField) return unknownField;
       if (!body || Array.isArray(body) || typeof body.taskId !== "number" || !Number.isInteger(body.taskId)
         || (body.userId !== undefined && body.userId !== null && (typeof body.userId !== "number" || !Number.isInteger(body.userId)))
         || (body.agentId !== undefined && body.agentId !== null && typeof body.agentId !== "string")

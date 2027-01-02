@@ -156,7 +156,7 @@ const ambiguousRoutes = [
   [appRoute('evidence'), 'GET', {}, 'ticket_number=DUP-7'],
   [appRoute('evidence'), 'POST', { ticket_number: 'DUP-7', type: 'test', title: 'Proof', url: 'https://example.com' }],
   [appRoute('session'), 'GET', {}, 'ticket_number=DUP-7'],
-  [appRoute('session'), 'POST', { ticket_number: 'DUP-7', session_id: 's-1', action: 'start' }],
+  [appRoute('session'), 'POST', { ticket_number: 'DUP-7', session_id: 's-1' }],
   [appRoute('escalate'), 'POST', { ticket_number: 'DUP-7', reason: 'Need help' }],
   [operation('time/report'), 'GET', {}, 'task=DUP-7'],
   ...['log', 'start', 'pause', 'resume', 'status', 'stop'].map((name) => [operation(`time/${name}`), 'POST', { task: 'DUP-7', minutes: 10 }]),

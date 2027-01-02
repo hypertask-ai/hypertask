@@ -60,7 +60,7 @@ test("legacy time bodies with padding, unknown fields and odd timezones still wo
 
   for (const [offset, forwarded] of [[-120, -120], ["120", undefined], [900, undefined], [null, undefined]]) {
     const log = timeRoute("log", "POST");
-    const { status, body } = await log.call("", { task: "HTPR-1", minutes: 30, note: null, date: "2026-12-01", timezone_offset_minutes: offset, client: "old" });
+    const { status, body } = await log.call("", { task: "HTPR-1", minutes: 30, note: null, date: "2026-12-01", timezone_offset_minutes: offset });
     assert.equal(status, 200, JSON.stringify(body));
     assert.deepEqual(log.calls[0].slice(2, 7), [30, "agent-1", "2026-12-01", forwarded, null]);
     assert.deepEqual(timeOperations.log.response.parse(body), body);

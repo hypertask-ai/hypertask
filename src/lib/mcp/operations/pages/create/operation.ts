@@ -10,6 +10,7 @@ import type { ProjectId, UserId } from '@/lib/ids'
 import { getFeaturePageWarnings } from '@/lib/mcp/featureCatalog'
 import { storedPageContentType } from '@/utils/controllers/pages/standaloneContent'
 import { buildFieldError } from '@/lib/mcp/fieldError'
+import { refuseUnknownFields } from '@/lib/mcp/registry/task-write-body'
 import { checkMcpRateLimit, validateMcpAuth } from '@/lib/mcp/auth'
 import { requireRole } from '@/lib/mcp/agents/scopes'
 import {
@@ -44,6 +45,11 @@ type CreatePageBody = {
   parent_page_id?: unknown
 }
 
+const ACCEPTED_FIELDS = Object.keys({
+  task_id: true, ticket_number: true, unique_index: true, project_id: true,
+  title: true, content: true, content_type: true, parent_page_id: true,
+} satisfies Record<keyof CreatePageBody, true>)
+
 const CONTENT_TYPES = ['markdown', 'html', 'html_canvas'] as const
 
 export async function POST(request: NextRequest) {
@@ -76,6 +82,8 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       )
     }
+    const unknownField = refuseUnknownFields(parsedBody, ACCEPTED_FIELDS)
+    if (unknownField) return unknownField
     const body = parsedBody as CreatePageBody
 
     const taskId = body.task_id === undefined

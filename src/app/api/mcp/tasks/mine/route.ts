@@ -1,5 +1,6 @@
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { parseInt32Id } from '@/lib/mcp/parseInt32Id'
+import { refuseLooseBooleans } from '@/lib/mcp/readListQuery'
 import { NextRequest, NextResponse } from 'next/server'
 import type { AgentId, ProjectId, UserId } from '@/lib/ids'
 
@@ -31,6 +32,8 @@ export async function GET(request: NextRequest) {
     }
 
     const searchParams = request.nextUrl.searchParams
+    const looseBoolean = refuseLooseBooleans(searchParams, ['overdue_only', 'include_tasks'])
+    if (looseBoolean) return looseBoolean
     const projectIdRaw = searchParams.get('project_id')
     if (projectIdRaw !== null && parsePositiveInteger(projectIdRaw) === null) {
       return NextResponse.json(

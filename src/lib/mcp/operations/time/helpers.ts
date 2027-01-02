@@ -2,6 +2,7 @@ import type { AgentId, TaskId, UserId } from "@/lib/ids";
 import { validateMcpAuth, checkMcpRateLimit } from "@/lib/mcp/auth";
 import type { McpAuthContext } from "@/lib/mcp/auth/types";
 import { parseInt32IdOrNaN } from "@/lib/mcp/parseInt32Id";
+import { refuseUnknownFields } from "@/lib/mcp/registry/task-write-body";
 import { timeTaskRestRequestSchema } from "@/lib/mcp/registry/time";
 import { findTaskByStringIdentifier, taskIdentifierErrorResponse } from "@/lib/mcp/tasks/resolveTask";
 import prisma from "@/lib/prisma";
@@ -51,13 +52,15 @@ export function readEntryId(body: any) {
 
 export async function resolveMcpTimeTask(
   request: NextRequest,
-  options: { allowArchived?: boolean } = {}
+  options: { allowArchived?: boolean; acceptedFields?: readonly string[] } = {}
 ) {
   const { ctx, body, response } = await authenticateMcpTime(request);
   if (response) {
     return { ctx, task: null, body, response };
   }
 
+  const unknownField = options.acceptedFields ? refuseUnknownFields(body, options.acceptedFields) : null;
+  if (unknownField) return { ctx, task: null, body, response: unknownField };
   const parsed = timeTaskRestRequestSchema.safeParse(body);
   if (!parsed.success) {
     return {

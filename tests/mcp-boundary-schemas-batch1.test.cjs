@@ -37,13 +37,13 @@ const cases = {
     "clientMessageId must be 8 to 64 letters, digits, dashes or underscores": ['{"text":"a"}', '{"text":"a","clientMessageId":12345678}', '{"text":"a","clientMessageId":"short"}'],
   }],
   "chat/heartbeat": [200, ["{}"], { "Invalid JSON": ["{"], "Expected an empty object": ["null", "[]", '{"extra":1}', '{"__proto__":1}'] }],
-  "inbox/seen": [200, ['{"notification_ids":["7",7," 8 ",true,[5],-1],"extra":1}'], {
+  "inbox/seen": [200, ['{"notification_ids":["7",7," 8 ",true,[5],-1]}'], {
     "Invalid JSON body.": ["{"], "JSON body must be an object.": ["null", "[]"],
     "notification_ids must be a non-empty array.": ["{}", '{"notification_ids":"1"}', '{"notification_ids":[]}'],
     "notification_ids cannot exceed 100 entries.": [`{"notification_ids":[${Array(101).fill(1)}]}`],
     "Provide between 1 and 100 valid notification ids.": ['{"notification_ids":[true,[5],null,0,-1,1.5,"x"]}'],
   }],
-  "tasks/lease/claim": [404, ['{"task_id":42}', `${leased},"ttl_seconds":-5,"require_assignment":true,"require_unassigned":false}`], {
+  "tasks/lease/claim": [404, ['{"task_id":42}', `${leased.replace(',"extra":1', "")},"ttl_seconds":-5,"require_assignment":true,"require_unassigned":false}`], {
     ...lease, ...ttl,
     "assignment preconditions must be booleans": ['{"task_id":1,"require_assignment":null}', '{"task_id":1,"require_unassigned":"true"}', '{"task_id":1,"require_no_agent_assignment":1}'],
     "assignment preconditions are mutually exclusive": ['{"task_id":1,"require_assignment":true,"require_unassigned":true}'],

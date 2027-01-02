@@ -133,9 +133,40 @@ export function parseSectionNot(value: unknown): string[] {
   return [...new Set(asStringArray(value))]
 }
 
+const isText = (value: unknown) => typeof value === 'string'
+const TEXT_FILTER = { expected: 'a string', accepts: isText }
+const TEXT_LIST_FILTER = {
+  expected: 'a string or a list of strings',
+  accepts: (value: unknown) => isText(value) || (Array.isArray(value) && value.every(isText)),
+}
+
+const FILTER_VALUE_RULES: Record<ListFilterKey, { expected: string; accepts: (value: unknown) => boolean }> = {
+  section: TEXT_FILTER,
+  section_not: TEXT_LIST_FILTER,
+  label: TEXT_LIST_FILTER,
+  assignee: { expected: 'a string or a number', accepts: (value) => isText(value) || typeof value === 'number' },
+  status: TEXT_FILTER,
+  updated_since: TEXT_FILTER,
+  has_pr: { expected: 'a string or a boolean', accepts: (value) => isText(value) || typeof value === 'boolean' },
+}
+
+function assertFilterShape(input: Record<string, unknown>): void {
+  for (const [name, value] of Object.entries(input)) {
+    const key = LIST_FILTER_KEYS.find((known) => known === name)
+    if (!key) {
+      throw new ListQueryParseError(`Unknown filter key "${name}". Use one of: ${LIST_FILTER_KEYS.join(', ')}`)
+    }
+    const { expected, accepts } = FILTER_VALUE_RULES[key]
+    if (value !== undefined && value !== null && !accepts(value)) {
+      throw new ListQueryParseError(`filter.${key} must be ${expected}`)
+    }
+  }
+}
+
 function parseFilterValue(raw: unknown): ListFilter {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
   const input = raw as Record<string, unknown>
+  assertFilterShape(input)
   const filter: ListFilter = {}
   if (typeof input.section === 'string' && input.section.trim()) {
     filter.section = input.section.trim()

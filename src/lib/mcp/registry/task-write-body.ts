@@ -1,3 +1,4 @@
+import { NextResponse } from 'next/server';
 import { buildFieldError } from '../fieldError';
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '../listParams';
 import { nearestKey } from './unknown-query-params';
@@ -63,4 +64,10 @@ export function readTaskWriteBody<Body extends object>(
     Reflect.deleteProperty(body, alias);
   }
   return { ok: true, body };
+}
+
+export function refuseUnknownFields(sent: unknown, acceptedFields: readonly string[]): NextResponse | null {
+  if (typeof sent !== 'object' || sent === null || Array.isArray(sent)) return null;
+  const read = readTaskWriteBody(sent, acceptedFields, {});
+  return read.ok ? null : NextResponse.json(read.refused, { status: 400 });
 }

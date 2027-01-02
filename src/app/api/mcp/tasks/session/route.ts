@@ -5,6 +5,7 @@ import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpR
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
+import { refuseUnknownFields } from '@/lib/mcp/registry/task-write-body'
 import prisma from '@/lib/prisma'
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
 import { normalizeSessionStatus, sessionStatuses } from '@/lib/mcp/tasks/sessionStatus'
@@ -65,6 +66,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Request body must be valid JSON' }, { status: 400 })
     }
 
+    const unknownField = refuseUnknownFields(body, Object.keys(sessionBodySchema.shape))
+    if (unknownField) return unknownField
     const taskId = idFor(body.task_id)
     const ticketNumber = ticketFor(body.ticket_number)
     const projectId = idFor(body.project_id)

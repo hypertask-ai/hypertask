@@ -291,7 +291,7 @@ for (const operation of ['create', 'update', 'restore', 'archive']) {
   test(`MCP ${operation}: read-only credential denied next to successful write credential`, async () => {
     for (const [role, expected] of [['read', 403], ['write', 200]]) {
       const h = harness({ role });
-      const result = await h.mcp(operation, { id: 10, task_id: 202, content: 'Updated', version_id: 5 });
+      const result = await h.mcp(operation, { task_id: 202, content: 'Updated', ...(operation === 'create' ? {} : { id: 10, version_id: 5 }) });
       assert.equal(result.status, expected);
       assert.equal(h.writes.length, role === 'write' ? 1 : 0);
       if (role === 'read') assert.equal(h.reads.length, 0);
