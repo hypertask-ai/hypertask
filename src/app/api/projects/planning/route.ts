@@ -151,8 +151,7 @@ async function updatePlanning(request: NextRequest) {
     );
   }
 
-  const canManage = await isProjectAdmin(session.userId, projectId);
-  if (body.action !== "post_status" && !canManage) {
+  if (body.action !== "post_status" && !(await isProjectAdmin(session.userId, projectId))) {
     return NextResponse.json(
       { success: false, error: "Board admin access is required" },
       { status: 403 },
@@ -172,6 +171,7 @@ async function updatePlanning(request: NextRequest) {
     await prisma.project.update({
       where: { id: projectId, AND: [taskWriteAccessWhere(session.userId, session.agentId, session.teamScope)] },
       data: { targetDate },
+      select: { id: true },
     });
   } else if (body.action === "create_milestone") {
     const title = cleanPlanningText(body.title, 120);
@@ -181,6 +181,7 @@ async function updatePlanning(request: NextRequest) {
     }
     await prisma.projectMilestone.create({
       data: { projectId, title, targetDate, createdById: session.userId },
+      select: { id: true },
     });
   } else if (body.action === "toggle_milestone") {
     if (body.milestoneId === undefined || body.completed === undefined) {
@@ -217,6 +218,7 @@ async function updatePlanning(request: NextRequest) {
     }
     await prisma.projectStatusUpdate.create({
       data: { projectId, health, message, authorId: session.userId },
+      select: { id: true },
     });
   } else {
     return invalid("Unknown planning action");
