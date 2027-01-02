@@ -155,6 +155,10 @@ const UNSUPPORTED_REQUESTS: ReadonlyArray<readonly [asks: RegExp, reason: string
     'No tool sends email. To write to people on a board, add a comment to the ticket with hypertask_comments add.',
   ],
   [
+    new RegExp(String.raw`${ASKING}(?:(?:send|post|write)\s+(?:(?:a|an|the|this|that|my|our|new)\s+)*(?:slack\s+(?:message|dm|notification)s?|(?:message|dm|note|update|notification)s?\s+(?:to|in|on|into)\s+(?:(?:a|the|my|our)\s+)*slack)|(?:message|dm|ping|notify)\s+(?:(?:a|the|my|our|someone|people)\s+(?:(?:in|on)\s+)?)*slack)\b(?!.*\b(?:when|whenever|every\s+time)\b)`, 'i'),
+    'No tool sends Slack messages. To write to people on a board, add a comment to the ticket with hypertask_comments add.',
+  ],
+  [
     new RegExp(String.raw`${ASKING}(?:export\b.*\b(?:csv|excel|xlsx|spreadsheet|pdf)|download\b.*\b(?:as|to|into)\s+(?:an?\s+)?(?:csv|excel|xlsx|spreadsheet|pdf)|(?:csv|pdf)\s+export)\b`, 'i'),
     'No tool exports to CSV, a spreadsheet or PDF. Read the rows with hypertask_tasks list and build the file from them.',
   ],

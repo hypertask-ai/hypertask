@@ -150,12 +150,14 @@ const FILTER_VALUE_RULES: Record<ListFilterKey, { expected: string; accepts: (va
   has_pr: { expected: 'a string or a boolean', accepts: (value) => isText(value) || typeof value === 'boolean' },
 }
 
-function assertFilterShape(input: Record<string, unknown>): void {
+export function unknownFilterKeyMessage(name: string, supported: readonly string[]): string {
+  return `Unknown filter key "${name}". Use one of: ${supported.join(', ')}`
+}
+
+function assertFilterShape(input: Record<string, unknown>, supported: readonly ListFilterKey[]): void {
   for (const [name, value] of Object.entries(input)) {
-    const key = LIST_FILTER_KEYS.find((known) => known === name)
-    if (!key) {
-      throw new ListQueryParseError(`Unknown filter key "${name}". Use one of: ${LIST_FILTER_KEYS.join(', ')}`)
-    }
+    const key = supported.find((known) => known === name)
+    if (!key) throw new ListQueryParseError(unknownFilterKeyMessage(name, supported))
     const { expected, accepts } = FILTER_VALUE_RULES[key]
     if (value !== undefined && value !== null && !accepts(value)) {
       throw new ListQueryParseError(`filter.${key} must be ${expected}`)
@@ -163,10 +165,10 @@ function assertFilterShape(input: Record<string, unknown>): void {
   }
 }
 
-function parseFilterValue(raw: unknown): ListFilter {
+function parseFilterValue(raw: unknown, supported: readonly ListFilterKey[] = LIST_FILTER_KEYS): ListFilter {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
   const input = raw as Record<string, unknown>
-  assertFilterShape(input)
+  assertFilterShape(input, supported)
   const filter: ListFilter = {}
   if (typeof input.section === 'string' && input.section.trim()) {
     filter.section = input.section.trim()
@@ -193,7 +195,7 @@ function parseFilterValue(raw: unknown): ListFilter {
   return filter
 }
 
-function parseFilterParam(raw: string | null): ListFilter {
+function parseFilterParam(raw: string | null, supported: readonly ListFilterKey[]): ListFilter {
   if (!raw) return {}
   const trimmed = raw.trim()
   if (!trimmed) return {}
@@ -205,7 +207,7 @@ function parseFilterParam(raw: string | null): ListFilter {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       throw new ListQueryParseError('filter must be a JSON object')
     }
-    return parseFilterValue(parsed)
+    return parseFilterValue(parsed, supported)
   } catch (error) {
     if (error instanceof ListQueryParseError) throw error
     throw new ListQueryParseError('filter must be valid JSON')
@@ -276,13 +278,17 @@ function assertKnownFilters(filter: ListFilter): void {
   }
 }
 
-export function parseListQueryFromSearchParams(searchParams: URLSearchParams): ParsedListQuery {
+export function parseListQueryFromSearchParams(
+  searchParams: URLSearchParams,
+  allowedFilterKeys: readonly ListFilterKey[] = LIST_FILTER_KEYS,
+): ParsedListQuery {
   const filter = {
-    ...parseFilterParam(searchParams.get('filter')),
+    ...parseFilterParam(searchParams.get('filter'), allowedFilterKeys),
   }
   for (const key of LIST_FILTER_KEYS) {
     const dotted = searchParams.getAll(`filter.${key}`)
     if (dotted.length === 0) continue
+    if (!allowedFilterKeys.includes(key)) throw new ListQueryParseError(unknownFilterKeyMessage(key, allowedFilterKeys))
     if (key === 'label') {
       filter.label = dotted.length === 1 ? dotted[0] : dotted
     } else if (key === 'section_not') {
@@ -500,6 +506,8 @@ function compareSortValues(left: unknown, right: unknown): number {
   const b = stringifySearchable(right)
   return a < b ? -1 : a > b ? 1 : 0
 }
+
+export const COLLECTION_FILTER_KEYS = ['status', 'section', 'updated_since'] as const satisfies readonly ListFilterKey[]
 
 export type CollectionQueryResult<T> = { items: T[]; total: number; nextCursor: string | null }
 

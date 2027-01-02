@@ -5,6 +5,7 @@ import {
   ListQueryParseError,
   parseListQueryFromSearchParams,
   type CollectionQueryResult,
+  type ListFilterKey,
   type ParsedListQuery,
 } from './listQuery'
 import { strictBooleanParam } from './registry/list-params'
@@ -35,11 +36,12 @@ export function refuseLooseBooleans(searchParams: URLSearchParams, names: readon
 
 export function readListQuery(
   searchParams: URLSearchParams,
+  allowedFilterKeys?: readonly ListFilterKey[],
 ): { listQuery: ParsedListQuery | null; error?: NextResponse } {
   const looseBoolean = refuseLooseBooleans(searchParams, BOOLEAN_PARAMS)
   if (looseBoolean) return { listQuery: null, error: looseBoolean }
   try {
-    return { listQuery: parseListQueryFromSearchParams(searchParams) }
+    return { listQuery: parseListQueryFromSearchParams(searchParams, allowedFilterKeys) }
   } catch (error) {
     if (error instanceof ListQueryParseError) {
       return {

@@ -24,6 +24,18 @@ const IGNORED_CLIENT_QUERY = {
   "/api/mcp/agents": ["project_id"],
   "/api/mcp/tasks/next": ["cursor"],
 };
+const OWN_BODY_CHECK = new Set([
+  "assignees/assign", "comments", "custom-fields/value", "inbox/archive", "inbox/seen", "inbox/unarchive", "pages/create", "tasks/archive", "tasks/batch",
+  "tasks/create", "tasks/delete", "tasks/follow", "tasks/lease/claim", "tasks/move", "tasks/session", "tasks/update", "tasks/waiting-on", "time/log",
+].map((route) => `POST /api/mcp/${route}`));
+const LOOSE_BODIES_WITH_FIXED_FIELDS = new Set(["tasks/evidence", "time/pause", "time/resume", "time/start", "time/status", "time/stop"].map((route) => `POST /api/mcp/${route}`));
+const UNDOCUMENTED_BODY_FIELDS = {
+  "POST /api/mcp/pages/update": ["id"],
+  "POST /api/mcp/projects/{projectId}/members": ["projectId"],
+  "POST /api/mcp/teams/{teamId}/boards": ["source_summary"],
+  "POST /api/mcp/view": ["projectId", "board_empty_sections"],
+  "PATCH /api/mcp/view/{viewId}": ["board_empty_sections"],
+};
 const JSON_OBJECT = { "application/json": { schema: { type: "object" } } };
 const JSON_BODY_READ = /\b(?:request|req)\.json\(\)|readJsonBody|readMcpRouteJsonBody/;
 const OPERATION_IMPORT = /from\s+["'](@\/lib\/mcp\/operations\/[^"']+)["']/g;
@@ -255,6 +267,21 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
   });
 }
 
+function acceptedBodyFields(template, item = {}) {
+  const bodies = Object.entries(item).flatMap(([verb, operation]) => {
+    const method = verb.toUpperCase();
+    const entry = `${method} ${template}`;
+    const schema = operation.requestBody?.content["application/json"].schema;
+    if (!schema || !BODY_METHODS.has(method) || operation["x-internal"] || OWN_BODY_CHECK.has(entry)) return [];
+    const variants = schema.anyOf ?? [schema];
+    const ignoresUnknownFields = variants.every(({ additionalProperties }) => additionalProperties === undefined);
+    if (!ignoresUnknownFields && !LOOSE_BODIES_WITH_FIXED_FIELDS.has(entry)) return [];
+    const documented = variants.flatMap(({ properties }) => Object.keys(properties ?? {}));
+    return [[method, [...new Set([...documented, ...(UNDOCUMENTED_BODY_FIELDS[entry] ?? [])])]]];
+  });
+  return bodies.length > 0 ? { body: Object.fromEntries(bodies) } : {};
+}
+
 export function buildRouteTable(spec, { root = defaultRoot } = {}) {
   const queryOf = (operation) => (operation.parameters ?? []).filter((parameter) => parameter.in === "query");
   const filterKeys = new Set(
@@ -269,10 +296,11 @@ export function buildRouteTable(spec, { root = defaultRoot } = {}) {
       .map(({ route, sources }) => {
         const template = nextRouteToOpenApiPath(route);
         const methods = servedMethods(sources[0]);
-        if (!methods.includes("GET") || sources.some((source) => OWN_QUERY_CHECK.test(source))) return [template, { methods }];
+        const body = acceptedBodyFields(template, spec.paths[template]);
+        if (!methods.includes("GET") || sources.some((source) => OWN_QUERY_CHECK.test(source))) return [template, { methods, ...body }];
         const names = queryOf(spec.paths[template]?.get ?? {}).map(({ name }) => name);
         const dotted = names.includes("filter") ? Array.from(filterKeys, (key) => `filter.${key}`) : [];
-        return [template, { methods, query: [...names, ...dotted, ...(IGNORED_CLIENT_QUERY[template] ?? [])] }];
+        return [template, { methods, query: [...names, ...dotted, ...(IGNORED_CLIENT_QUERY[template] ?? [])], ...body }];
       })
       .sort(([left], [right]) => byCodeUnit(left, right)),
   );
